@@ -66,7 +66,9 @@
     "typecheck:ui": "bun node_modules/@typescript/native/bin/tsc -p packages/ui/workbench/tsconfig.json --noEmit",
     "test:browser": "playwright test",
     "test:browser:headed": "playwright test --headed",
-    "cycles:check": "bun scripts/ci/check_dependency_cycles.ts"
+    "cycles:check": "bun scripts/ci/check_dependency_cycles.ts",
+    "api:check": "bun scripts/ci/check_api_snapshot.ts",
+    "api:update": "bun scripts/ci/check_api_snapshot.ts --update"
   },
   "dependencies": {
     "react": "^19.3.1",
