@@ -81,13 +81,108 @@ feed, and get a working app with core unchanged.
       would set each.
 - [ ] Owner review of the policy list before phase 7.
 
-### 3. Mechanical moves inside core
+### 3. Mechanical moves inside core — first pass done
 
 - Create the blueprint folders in `packages/core/src`.
 - Move files that are already cleanly one layer. No logic changes.
 - Add the boundary check to CI in report-only mode, then enforce it folder by
   folder as each becomes clean.
 - Move `scripts/ci` checks to `tools/`.
+
+Done on `restructure` on 2026-11-22 (steps 0a, 0b, 0c, 1, 2 and 3 of the
+restructure map, section 7). Every commit is a `git mv` plus import-path
+changes; no logic, exported name or module-level state changed.
+
+Safety net:
+
+- `bun run api:check` compares the names exported by `@conduit/core` with
+  `scripts/ci/api_snapshot/core_root.txt` (1,919 names: 1,092 values, 798
+  types, 29 both). The file is byte-identical before and after the moves.
+  `core_entry_points.txt` records the other subpaths of the package `exports`
+  map. `bun run api:update` rewrites both.
+- `bun run boundaries:check` reports imports that break the blueprint's
+  layering and direct I/O in `protocol/`. It is report-only except for
+  `protocol`, which is enforced (`--enforce protocol`).
+- 60 deep import lines in tests now go through the barrel and 11 were split;
+  10 keep deep paths (namespace imports and names the barrel does not export).
+
+Moved to their destination (94 files, about 25,600 lines):
+
+| Destination     | Files | Lines | Contents                                                                                             |
+| --------------- | ----- | ----- | ---------------------------------------------------------------------------------------------------- |
+| `protocol/`     | 26    | 5,466 | kernel 6, checkout 5, catalog 3, messaging 3, shipping 3, identity 2, orders 2, network 1, pricing 1 |
+| `engine/`       | 26    | 5,941 | account 7, runtime 5, wallet 5, messaging 3, ports 2, merchant 2, shop 2                             |
+| `platform-web/` | 24    | 9,945 | signers 12, relay 5, storage-dexie 3, rates 2, media 1, storage 1                                    |
+| `wallets/`      | 4     | 2,144 | nwc 3, webln 1                                                                                       |
+| `react/`        | 14    | 2,134 | `ConduitSessionContext` and 13 hooks                                                                 |
+
+Parked in `packages/core/src/legacy/` (67 files, 63,890 lines): everything
+else from the old flat `protocol/` folder, including its barrel
+(`legacy/index.ts`). These are the files that need splitting, plus the files
+that are pure by body but import one of them. `legacy/` empties as phase 4
+splits them. `protocol/` now holds only pure modules.
+
+Each `protocol/<module>/` has an `index.ts` (`export *`), and core code outside
+`protocol/` imports a module through it. The two barrels (`src/index.ts`,
+`legacy/index.ts`) keep file-level paths so the exported name list does not
+widen.
+
+Boundary check after this pass (violations, of which type-only):
+
+| Rule                                                  | Count | Type-only |
+| ----------------------------------------------------- | ----- | --------- |
+| `protocol/` imports outside `protocol/`               | 7     | 7         |
+| `protocol/` direct I/O                                | 1     | 1         |
+| `engine/` imports outside `protocol/`                 | 67    | 17        |
+| `engine/shop` and `engine/merchant` import each other | 0     | 0         |
+| `platform-web/` imports above `engine/ports`          | 31    | 3         |
+| `wallets/` imports above `engine/ports`               | 8     | 3         |
+| `react/` imports below `sdk/`                         | 33    | 7         |
+
+`protocol` has no runtime violation. Its seven type-only imports reach record
+types in `db/`, `schemas/`, `types/` and three `legacy/` files; they go when
+the record types move (map step 5), after which `--enforce-types` can be
+turned on.
+
+Deferred, with reasons:
+
+- **`verify-worker.ts`** stays in `legacy/` beside `verified-public-event.ts`,
+  which builds the Worker URL relative to its own file. Both move when that
+  file is split (map step 4d).
+- **Four files the map lists as pure are not**: `account-network-evidence.ts`,
+  `account-network-routing-policy.ts`, `network-preference-delivery.ts` and
+  `product-deletion.ts` import `isVerifiedNostrEvent` from
+  `verified-public-event.ts` (a Worker pool and a `window` read) at runtime,
+  directly or through each other. They wait in `legacy/` for step 4d. The
+  provably pure set is 26 files, not 30.
+- **Index-only entry outside `protocol/`.** For `engine/messaging`,
+  `engine/runtime`, `engine/wallet` and `platform-web/signers` an index would
+  close a runtime import cycle through a file that is still tangled with
+  `legacy/`, and the cycle check allows none. The other folders could take
+  one, but they hold module-level state, so a change in evaluation order is
+  not a mechanical change. Revisit as each folder becomes clean.
+- **Root and area files not in the flat `protocol/` folder that need
+  splitting** (`config.ts`, `app-links.ts`, `checkout-intent.ts`,
+  `db/index.ts`, `schemas/index.ts`, `pricing/rates.ts`, `AuthContext.tsx`,
+  four hooks, `wallet-migration.ts`) stay where they are.
+- **Files leaving core** (`bug-report.ts`, `build-info.ts`,
+  `wallet-provider-label.ts`) and `mock-invoice.ts` (to `testing/`) are later
+  steps.
+- **Characterisation tests for the money paths** (map step 0d) are not
+  written. They are required before any step that changes behaviour.
+- **`scripts/ci` to `tools/`** is not done.
+- Seven lint findings that already existed in five core files (core has no
+  lint script) carry `eslint-disable-next-line` comments so the pre-commit hook
+  accepts the moved files. They need real fixes; one of them
+  (`preserve-caught-error`) changes behaviour slightly.
+
+Package `exports`: new patterns `./engine/*`, `./platform-web/*`, `./react/*`
+and `./legacy/*`; `./protocol/*` now resolves under the pure folder; the
+local-key subpath is blocked at its new location. Aliases remain for one
+release for the old subpaths of every file moved out of `hooks/`, `context/`,
+`wallets/` and `pricing/`, and for the four `./protocol/<name>` subpaths that
+apps and tests imported. Deep imports in apps, `ui`, tests and scripts that
+pointed at a moved file already use the new path.
 
 ### 4. Split mixed files
 
