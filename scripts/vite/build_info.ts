@@ -109,9 +109,16 @@ export function createConduitBuildContract(appDir: string): {
         ? "true"
         : "false"
     ),
-    "import.meta.env.VITE_LIGHTNING_NETWORK": JSON.stringify(
+  }
+
+  // A local run without an explicit VITE_LIGHTNING_NETWORK in the process
+  // environment must leave the value to Vite's dotenv files, so that
+  // `vite --mode mock` picks up `.env.mock`. Defining it here would pin the
+  // browser to the profile default ("mainnet") and silently disable mock mode.
+  if (profile.name !== "local" || process.env.VITE_LIGHTNING_NETWORK?.trim()) {
+    define["import.meta.env.VITE_LIGHTNING_NETWORK"] = JSON.stringify(
       profile.lightningNetwork
-    ),
+    )
   }
 
   // Local Vite dotenv settings are loaded after this contract is created.

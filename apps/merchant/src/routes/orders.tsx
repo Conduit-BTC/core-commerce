@@ -2497,7 +2497,11 @@ function OrdersWorkspace() {
         )
       )
         return
-      flash(buyerInboxKnown ? "Status update sent to buyer" : "Status recorded")
+      flash(
+        delivery && buyerInboxKnown
+          ? "Status update sent to buyer"
+          : "Status recorded"
+      )
       void invalidateOrderQueries().catch(() =>
         console.warn("Could not refresh accepted status update")
       )
