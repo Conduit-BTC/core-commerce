@@ -1,18 +1,11 @@
 import { ChevronDown, SearchX, ShoppingCart, Store } from "lucide-react"
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
-import { useQuery } from "@tanstack/react-query"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import {
   buildMarketProductShareUrl,
-  encodeEventMarketNaddr,
-  createEventMarketPickupSnapshot,
   formatNpub,
   getListingAvailabilityDisplay,
   getProfileName,
-  getPublicFeedReadScopeKey,
   isCommerceReadIncomplete,
-  parseAddressableCoordinate,
-  readEventMarketProduct,
-  readEventMarketRoster,
   pubkeyToNpub,
   useAuth,
   useConduitSession,
@@ -25,21 +18,11 @@ import {
   AvatarImage,
   Badge,
   Button,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   getResultPresentation,
   RefreshChip,
   ShareLinkButton,
 } from "@conduit/ui"
 import { CopyButton } from "../../components/CopyButton"
-import {
-  EventActorName,
-  EventActorProvenance,
-} from "../../components/EventActorIdentity"
 import {
   MerchantAvatarFallback,
   Nip05TrustIndicator,
@@ -56,15 +39,12 @@ import { ProductVariationSelector } from "../../components/ProductVariationSelec
 import { useShopperPricing } from "../../hooks/useShopperPricing"
 import { useCart } from "../../hooks/useCart"
 import { useProductCartFulfillment } from "../../hooks/useProductCartFulfillment"
-import { useEventActorIdentity } from "../../hooks/useEventActorIdentity"
 import {
   useProgressiveProductDetail,
   useProgressiveProducts,
 } from "../../hooks/useProgressiveProducts"
 import { getProductAddAvailability, selectCartLine } from "../../lib/cart-model"
 import { getProductDisplaySummary } from "../../lib/productDisplaySummary"
-import { getEventMarketProductPreview } from "../../lib/event-market-product-preview"
-import { assertReviewedEventMarketProductRevision } from "../../lib/event-market-product-revision"
 import {
   cartItemInputFromProductSelection,
   getProductSelection,
@@ -72,15 +52,6 @@ import {
 } from "../../lib/productVariations"
 
 export const Route = createFileRoute("/products/$productId")({
-  validateSearch: (
-    raw: Record<string, unknown>
-  ): { event?: string; occurrence?: string } => ({
-    ...(typeof raw.event === "string" ? { event: raw.event } : {}),
-    ...(typeof raw.occurrence === "string" &&
-    parseAddressableCoordinate(raw.occurrence, [31922, 31923])
-      ? { occurrence: raw.occurrence }
-      : {}),
-  }),
   component: ProductPage,
 })
 
@@ -112,7 +83,6 @@ function getMarketProductShareUrl(
 }
 
 function ProductPage() {
-  const navigate = useNavigate({ from: Route.fullPath })
   const { authGeneration, isAuthGenerationCurrent, isGuestGenerationCurrent } =
     useAuth()
   const authGenerationRef = useRef(authGeneration)
@@ -125,8 +95,6 @@ function ProductPage() {
   const accountPubkey = authenticatedPubkey
   const cart = useCart()
   const { productId } = Route.useParams()
-  const { event: eventMarketReference, occurrence: selectedOccurrence } =
-    Route.useSearch()
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const [selectedProductId, setSelectedProductId] = useState("")
   const [quantity, setQuantity] = useState(1)
@@ -148,41 +116,6 @@ function ProductPage() {
     readScope: "public_feed",
   })
   const product = productQuery.product
-  const futureEventReference = product?.eventMarketRefs?.[0]
-  const futureEventQuery = useQuery({
-    queryKey: [
-      "product-future-event-display",
-      getPublicFeedReadScopeKey("public_feed"),
-      futureEventReference,
-      product?.id,
-      session.relayScope,
-      authenticatedPubkey,
-    ],
-    enabled: !!futureEventReference && !!product && session.relaySettingsReady,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      const marketRead = await readEventMarketRoster({
-        readScope: "public_feed",
-        reference: futureEventReference!,
-        authenticatedPubkey,
-        signal,
-      })
-      if (marketRead.resolution.state !== "current" || !marketRead.calendar)
-        return null
-      const productRead = await readEventMarketProduct({
-        readScope: "public_feed",
-        marketRead,
-        productCoordinate: product!.id,
-        selectedOccurrenceCoordinate: marketRead.calendar.coordinate,
-        authenticatedPubkey,
-        signal,
-      })
-      return productRead.resolution.state === "eligible"
-        ? encodeEventMarketNaddr(marketRead.coordinate)
-        : null
-    },
-  })
-  const futureEventNaddr = futureEventQuery.data
   const family = productQuery.family ?? undefined
   const routeProductSelection = useMemo(
     () => (product ? getProductSelection(product, family, productId) : null),
@@ -190,51 +123,6 @@ function ProductPage() {
   )
   const selectedProduct = product
     ? getProductSelection(product, family, selectedProductId)
-    : null
-  const eventMarketQuery = useQuery({
-    queryKey: [
-      "product-event-market",
-      getPublicFeedReadScopeKey("public_feed"),
-      eventMarketReference,
-      selectedOccurrence,
-      selectedProduct?.id,
-      session.relayScope,
-      authenticatedPubkey,
-    ],
-    queryFn: async ({ signal }) => {
-      const marketRead = await readEventMarketRoster({
-        readScope: "public_feed",
-        reference: eventMarketReference!,
-        authenticatedPubkey,
-        signal,
-      })
-      const productRead = await readEventMarketProduct({
-        readScope: "public_feed",
-        marketRead,
-        productCoordinate: selectedProduct!.id,
-        selectedOccurrenceCoordinate:
-          selectedOccurrence ??
-          (marketRead.schedule?.kind === "series"
-            ? undefined
-            : marketRead.calendar?.coordinate),
-        authenticatedPubkey,
-        signal,
-      })
-      return { marketRead, productRead }
-    },
-    enabled:
-      !!eventMarketReference && !!selectedProduct && session.relaySettingsReady,
-    retry: false,
-  })
-  const eventMarketPreview = eventMarketQuery.data
-    ? getEventMarketProductPreview({
-        ...eventMarketQuery.data,
-        selectedOccurrenceCoordinate:
-          selectedOccurrence ??
-          (eventMarketQuery.data.marketRead.schedule?.kind === "series"
-            ? undefined
-            : eventMarketQuery.data.marketRead.calendar?.coordinate),
-      })
     : null
   const productCartFulfillment = useProductCartFulfillment(
     selectedProduct,
@@ -245,11 +133,7 @@ function ProductPage() {
     ? getListingAvailabilityDisplay(listingAvailability)
     : null
   const productUnavailable =
-    !!product &&
-    !!listingAvailability &&
-    !productQuery.isMarketVisible &&
-    (!eventMarketReference ||
-      (!eventMarketQuery.isPending && !eventMarketPreview))
+    !!product && !!listingAvailability && !productQuery.isMarketVisible
   const productSoldOut = selectedProduct?.stock === 0
 
   const merchantProfile = useProfile(product?.pubkey, {
@@ -299,11 +183,7 @@ function ProductPage() {
     : ""
   const merchantNip05 = getProfileNip05(merchantProfile.data)
   const productCartResolution = productCartFulfillment.resolution
-  const productPickupHandoff = eventMarketPreview?.handoff ?? null
-  const pickupHandlerIdentity = useEventActorIdentity(
-    productPickupHandoff?.handlerPubkey
-  )
-  const ordinaryProductCartCandidate =
+  const productCartCandidate =
     productCartResolution?.status === "standard"
       ? cartItemInputFromProductSelection(
           product!,
@@ -311,46 +191,16 @@ function ProductPage() {
           { type: productCartResolution.type }
         )
       : null
-  const productCartCandidate = ordinaryProductCartCandidate
-  const cartItem = eventMarketReference
-    ? cart.items.find(
-        (item) =>
-          item.productId === selectedProduct?.id &&
-          item.fulfillment?.type === "event_market_pickup" &&
-          item.fulfillment.market.coordinate ===
-            eventMarketPreview?.marketCoordinate &&
-          item.fulfillment.calendar.coordinate ===
-            eventMarketPreview?.occurrenceCoordinate &&
-          item.fulfillment.product.eventId ===
-            eventMarketPreview?.productEventId &&
-          item.fulfillment.mode === eventMarketPreview?.mode &&
-          item.fulfillment.assignment === eventMarketPreview?.assignment
-      )
-    : productCartCandidate
-      ? selectCartLine(cart.items, productCartCandidate)
-      : undefined
-  const productCartBlocked = eventMarketReference
-    ? eventMarketQuery.isFetching || !eventMarketPreview
-    : productCartFulfillment.isChecking || !productCartCandidate
-  const productEventNaddr = eventMarketReference
-  const productFulfillmentNotice = eventMarketReference
-    ? eventMarketQuery.isFetching
-      ? "Checking current signed Event Market participation."
-      : eventMarketPreview
-        ? null
-        : "This product is not currently eligible at this Event Market. Review the event catalog or try again."
-    : null
-  const showPickupIdentityNotice =
-    !!productPickupHandoff &&
-    !!pickupHandlerIdentity &&
-    !productFulfillmentNotice
+  const cartItem = productCartCandidate
+    ? selectCartLine(cart.items, productCartCandidate)
+    : undefined
+  const productCartBlocked =
+    productCartFulfillment.isChecking || !productCartCandidate
   const cartQuantity = cartItem?.quantity ?? 0
   const cartActionScope = JSON.stringify([
     productId,
     selectedProduct?.id,
     selectedProduct?.sourceEventId,
-    eventMarketReference,
-    selectedOccurrence,
     quantity,
     session.relayScope,
     authGeneration,
@@ -368,9 +218,7 @@ function ProductPage() {
     quantity
   )
   const priceDisplay = selectedProduct
-    ? shopperPricing.formatListingPrice(selectedProduct, {
-        allowZero: !!eventMarketReference && !!eventMarketPreview,
-      })
+    ? shopperPricing.formatPrice(selectedProduct)
     : null
   const updatedLabel = product
     ? new Intl.DateTimeFormat("en-US", {
@@ -389,22 +237,12 @@ function ProductPage() {
           (variation) => variation.product.id === selectedProduct.id
         )?.sourceRelayUrls ?? [])
       : productQuery.sourceRelayUrls
-  const ordinaryProductShareUrl = selectedProduct
+  const productShareUrl = selectedProduct
     ? getMarketProductShareUrl(
         selectedProduct.id,
         selectedProductSourceRelayUrls
       )
     : null
-  const productShareUrl = (() => {
-    if (!ordinaryProductShareUrl || !eventMarketReference) {
-      return ordinaryProductShareUrl
-    }
-    const url = new URL(ordinaryProductShareUrl)
-    url.searchParams.set("event", eventMarketReference)
-    if (selectedOccurrence)
-      url.searchParams.set("occurrence", selectedOccurrence)
-    return url.toString()
-  })()
 
   const visibleTags = useMemo(() => {
     if (!product) return []
@@ -502,7 +340,7 @@ function ProductPage() {
       cartActionLock.current ||
       !product ||
       !selectedProduct ||
-      (!eventMarketReference && !productCartCandidate) ||
+      !productCartCandidate ||
       productCartBlocked ||
       !productAddAvailability.canAdd
     ) {
@@ -518,66 +356,7 @@ function ProductPage() {
         ? isGuestGenerationCurrent(authGeneration)
         : isAuthGenerationCurrent(authGeneration))
     try {
-      let candidate = productCartCandidate
-      if (eventMarketReference) {
-        const marketRead = await readEventMarketRoster({
-          reference: eventMarketReference,
-          authenticatedPubkey,
-          shouldContinue,
-        })
-        if (!shouldContinue()) return
-        const productRead = await readEventMarketProduct({
-          marketRead,
-          productCoordinate: selectedProduct.id,
-          selectedOccurrenceCoordinate:
-            selectedOccurrence ??
-            (marketRead.schedule?.kind === "series"
-              ? undefined
-              : marketRead.calendar?.coordinate),
-          authenticatedPubkey,
-          shouldContinue,
-        })
-        if (!shouldContinue()) return
-        if (
-          productRead.resolution.state !== "eligible" ||
-          !productRead.actionable
-        )
-          throw new Error(
-            "This product is not currently available for event pickup."
-          )
-        await assertReviewedEventMarketProductRevision(
-          selectedProduct.sourceEventId,
-          productRead.resolution.revision
-        )
-        if (!shouldContinue()) return
-        const fulfillment = createEventMarketPickupSnapshot({
-          marketRead,
-          productRead,
-          selectedOccurrenceCoordinate:
-            selectedOccurrence ??
-            (marketRead.schedule?.kind === "series"
-              ? undefined
-              : marketRead.calendar?.coordinate),
-        })
-        const current = cartItemInputFromProductSelection(
-          product,
-          productRead.resolution.product,
-          fulfillment
-        )
-        const freshPreview = getEventMarketProductPreview({
-          marketRead,
-          productRead,
-          selectedOccurrenceCoordinate: fulfillment.calendar.coordinate,
-        })
-        if (
-          !eventMarketPreview ||
-          freshPreview?.termsKey !== eventMarketPreview.termsKey
-        )
-          throw new Error(
-            "Pickup terms changed. Review the refreshed item before adding it."
-          )
-        candidate = current
-      }
+      const candidate = productCartCandidate
       if (!shouldContinue() || !candidate) return
       const currentCartItem = selectCartLine(cart.items, candidate)
       const added = currentCartItem
@@ -598,10 +377,7 @@ function ProductPage() {
             ? cause.message
             : "Could not add this product. Refresh the listing and try again."
         )
-        await Promise.all([
-          productQuery.refetch(),
-          ...(eventMarketReference ? [eventMarketQuery.refetch()] : []),
-        ])
+        await productQuery.refetch()
       }
     } finally {
       cartActionLock.current = false
@@ -945,13 +721,6 @@ function ProductPage() {
                   ) : null}
                 </div>
 
-                {eventMarketReference &&
-                selectedProduct?.format === "physical" ? (
-                  <p className="text-sm text-[var(--text-secondary)]">
-                    Take it at the event
-                  </p>
-                ) : null}
-
                 {family && selectedProduct ? (
                   <ProductVariationSelector
                     family={family}
@@ -975,11 +744,8 @@ function ProductPage() {
                     </div>
                   )}
                   <div className="mt-3 text-xs text-[var(--text-secondary)]">
-                    {eventMarketReference
-                      ? "Pickup at this event. Review the full total at checkout."
-                      : priceDisplay?.feeEstimateIncluded
-                        ? "Estimated order total; shipping, if needed, is added at checkout. Combining items may lower the fee per item."
-                        : "Payment and shipping are finalized with the merchant during the order flow."}
+                    Payment and shipping are finalized with the merchant during
+                    the order flow.
                   </div>
                 </div>
 
@@ -1042,50 +808,6 @@ function ProductPage() {
                     </button>
                   </div>
 
-                  {eventMarketQuery.data?.marketRead.schedule?.kind ===
-                  "series" ? (
-                    <div className="min-w-[12rem] space-y-1">
-                      <Label htmlFor="product-event-date">Choose date</Label>
-                      <Select
-                        value={selectedOccurrence ?? ""}
-                        onValueChange={(coordinate) =>
-                          void navigate({
-                            search: {
-                              event: eventMarketReference,
-                              occurrence: coordinate,
-                            },
-                            replace: true,
-                          })
-                        }
-                      >
-                        <SelectTrigger
-                          id="product-event-date"
-                          aria-label="Choose date"
-                        >
-                          <SelectValue placeholder="Confirm pickup date" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {eventMarketQuery.data.marketRead.schedule.occurrences.map(
-                            (entry) => (
-                              <SelectItem
-                                key={entry.occurrence.coordinate}
-                                value={entry.occurrence.coordinate}
-                                disabled={
-                                  (entry.coverage !== "complete" &&
-                                    entry.coverage !== "partial") ||
-                                  entry.occurrence.end <= Date.now()
-                                }
-                              >
-                                {new Date(
-                                  entry.occurrence.start
-                                ).toLocaleString()}
-                              </SelectItem>
-                            )
-                          )}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  ) : null}
                   <Button
                     className="min-w-[12rem] flex-1"
                     disabled={
@@ -1099,66 +821,13 @@ function ProductPage() {
                       ? "Checking product…"
                       : productSoldOut
                         ? "Sold out"
-                        : eventMarketReference && eventMarketQuery.isFetching
-                          ? "Checking Event Market"
-                          : eventMarketReference && !eventMarketPreview
-                            ? "Review event catalog"
-                            : productCartFulfillment.isChecking
-                              ? "Checking event pickup"
-                              : productAddAvailability.remainingStock === 0
-                                ? "Stock limit reached"
-                                : cartQuantity > 0
-                                  ? `Add more (${cartQuantity} in cart)`
-                                  : `Add ${quantity} to cart`}
+                        : productAddAvailability.remainingStock === 0
+                          ? "Stock limit reached"
+                          : cartQuantity > 0
+                            ? `Add more (${cartQuantity} in cart)`
+                            : `Add ${quantity} to cart`}
                   </Button>
                 </div>
-
-                {productFulfillmentNotice || showPickupIdentityNotice ? (
-                  <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] p-3 text-xs leading-5 text-[var(--text-secondary)]">
-                    {showPickupIdentityNotice &&
-                    productPickupHandoff &&
-                    pickupHandlerIdentity ? (
-                      <>
-                        <span>
-                          {productPickupHandoff.label}. Handled by{" "}
-                          <EventActorName identity={pickupHandlerIdentity} />.
-                          No delivery address is requested.
-                        </span>
-                        <EventActorProvenance
-                          pubkey={productPickupHandoff.handlerPubkey}
-                          copyLabel="Copy pickup handler npub"
-                          className="mt-1 flex"
-                        />{" "}
-                      </>
-                    ) : (
-                      <span>{productFulfillmentNotice}</span>
-                    )}{" "}
-                    {productEventNaddr ? (
-                      <Link
-                        to="/events/$collectionRef"
-                        params={{ collectionRef: productEventNaddr }}
-                        search={
-                          selectedOccurrence
-                            ? { occurrence: selectedOccurrence }
-                            : {}
-                        }
-                        className="font-medium text-secondary-400 hover:text-secondary-300"
-                      >
-                        View event catalog
-                      </Link>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {futureEventNaddr ? (
-                  <Link
-                    to="/events/$collectionRef"
-                    params={{ collectionRef: futureEventNaddr }}
-                    className="text-sm font-medium text-secondary-400 hover:text-secondary-300"
-                  >
-                    View eligible Event Market listing
-                  </Link>
-                ) : null}
 
                 <Button asChild variant="outline" className="w-full">
                   <Link

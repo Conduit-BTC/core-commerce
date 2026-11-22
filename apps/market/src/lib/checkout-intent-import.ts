@@ -93,15 +93,14 @@ export async function prepareCheckoutIntent(
     ) {
       return { status: "error", error: "product_unavailable" }
     }
-    // V1 links use ordinary fulfillment. Event pickup requires an explicit
-    // selection with current signed market evidence on the event surface.
+    // V1 links use ordinary fulfillment.
     items.push({
       ...createCartItemFromProduct(product),
       quantity: requested.quantity,
     })
   }
   const groups = groupCartPurchases(items)
-  if (groups.length !== 1 || groups[0]?.kind !== "delivery") {
+  if (groups.length !== 1) {
     return { status: "error", error: "incompatible_checkout" }
   }
   return {

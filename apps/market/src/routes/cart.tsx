@@ -3,7 +3,6 @@ import {
   ChevronDown,
   Check,
   Copy,
-  MapPin,
   ReceiptText,
   RefreshCw,
   ShoppingCart,
@@ -14,7 +13,6 @@ import {
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 import {
-  formatEventMarketPickupDate,
   getProfilePaymentAddress,
   getShippingOptionsByCoordinates,
   formatNpub,
@@ -24,7 +22,6 @@ import {
   getPublicFeedReadScopeKey,
   getMerchantStorefront,
   getProfileName,
-  isQuantumRouterEnabled,
   normalizePublicMediaUrl,
   normalizePubkey,
   pubkeyToNpub,
@@ -96,13 +93,8 @@ import {
 } from "../lib/checkout-session"
 import { buildCheckoutPricingIntent } from "../lib/checkout-payment"
 import {
-  coordinationPricingEnabled,
-  getCartCoordinationEstimate,
-} from "../lib/checkout-coordination-pricing"
-import {
   getCartCostSummary,
   getCartItemStockEvidenceForAvailability,
-  getMixedFulfillmentBlockingMessage,
   getCartItemKey,
   getCartPurchaseReference,
   getProductAddAvailability,
@@ -133,7 +125,6 @@ type CartSearch = {
 type CartSummaryPrice = {
   primary: string
   secondary?: string | null
-  estimateNote?: string
 }
 
 type SuggestedProduct = {
@@ -190,30 +181,11 @@ function getCartSummaryPrice(
     }
   }
 
-  const includeCoordination = coordinationPricingEnabled()
-  const estimate = includeCoordination
-    ? getCartCoordinationEstimate(items, btcUsdRate)
-    : null
-  const display = formatPrice(
-    {
-      price: estimate?.totalSats ?? pricing.totalSats,
-      currency: "SATS",
-      priceSats: estimate?.totalSats ?? pricing.totalSats,
-    },
-    { allowZero: !pricing.paymentRequired }
-  )
-
-  return estimate && pricing.paymentRequired
-    ? {
-        ...display,
-        primary: display.primary.startsWith("~ ")
-          ? display.primary
-          : `~ ${display.primary}`,
-        estimateNote: estimate.shippingPending
-          ? "Estimated total · unquoted shipping extra"
-          : "Estimated total · final amounts at checkout",
-      }
-    : display
+  return formatPrice({
+    price: pricing.totalSats,
+    currency: "SATS",
+    priceSats: pricing.totalSats,
+  })
 }
 
 async function fetchSuggestedProducts(
@@ -539,15 +511,11 @@ function RelatedProductRow({
           <CartIcon className="h-4 w-4" />
           {soldOut
             ? "Sold out"
-            : fulfillment.isChecking
-              ? "Checking pickup"
-              : fulfillmentBlocked
-                ? "Review event"
-                : atStockLimit
-                  ? "Stock limit reached"
-                  : cartQuantity > 0
-                    ? `In cart (${cartQuantity})`
-                    : "Add"}
+            : atStockLimit
+              ? "Stock limit reached"
+              : cartQuantity > 0
+                ? `In cart (${cartQuantity})`
+                : "Add"}
         </Button>
       </div>
     </div>
@@ -558,7 +526,6 @@ function CartLineItem({
   item,
   availability,
   formatPrice,
-  allowZeroPrice,
   onIncrement,
   onDecrement,
   onRemove,
@@ -566,7 +533,6 @@ function CartLineItem({
   item: CartItem
   availability?: CartProductAvailability
   formatPrice: PriceFormatter
-  allowZeroPrice: boolean
   onIncrement: () => void
   onDecrement: () => void
   onRemove: () => void
@@ -577,39 +543,22 @@ function CartLineItem({
   const incrementDisabled =
     isCartProductAvailabilityBlocking(availability) ||
     (typeof availability?.stock === "number" &&
-      item.quantity >= availability.stock) ||
-    (item.fulfillment?.type === "event_market_pickup" &&
-      item.fulfillment.occurrenceAssignment?.signedEvent.tags.some(
-        (tag) =>
-          tag[0] === "inventory" &&
-          tag[1] === "tracked" &&
-          item.quantity >= Number(tag[2])
-      ) === true)
-  const futurePickup =
-    item.fulfillment?.type === "event_market_pickup"
-      ? item.fulfillment
-      : undefined
-  const zeroPriceOptions = {
-    allowZero: allowZeroPrice && futurePickup !== undefined,
-  }
-  const linePrice = formatPrice(
-    {
-      price: item.price * item.quantity,
-      currency: item.currency,
-      priceSats:
-        typeof item.priceSats === "number"
-          ? item.priceSats * item.quantity
-          : undefined,
-      sourcePrice: item.sourcePrice
-        ? {
-            ...item.sourcePrice,
-            amount: item.sourcePrice.amount * item.quantity,
-          }
+      item.quantity >= availability.stock)
+  const linePrice = formatPrice({
+    price: item.price * item.quantity,
+    currency: item.currency,
+    priceSats:
+      typeof item.priceSats === "number"
+        ? item.priceSats * item.quantity
         : undefined,
-    },
-    zeroPriceOptions
-  )
-  const unitPrice = formatPrice(item, zeroPriceOptions)
+    sourcePrice: item.sourcePrice
+      ? {
+          ...item.sourcePrice,
+          amount: item.sourcePrice.amount * item.quantity,
+        }
+      : undefined,
+  })
+  const unitPrice = formatPrice(item)
 
   return (
     <div
@@ -638,7 +587,7 @@ function CartLineItem({
         <Link
           to="/products/$productId"
           params={{ productId: item.productId }}
-          search={futurePickup ? { event: futurePickup.market.coordinate } : {}}
+          search={{}}
           className="line-clamp-2 text-base font-medium leading-tight text-[var(--text-primary)] transition-colors hover:text-secondary-300 sm:text-lg"
         >
           {item.title}
@@ -662,19 +611,6 @@ function CartLineItem({
         <div className="mt-2 text-sm text-[var(--text-secondary)]">
           Qty {item.quantity}
         </div>
-        {futurePickup ? (
-          <div className="mt-2 flex items-start gap-2 text-xs leading-5 text-[var(--text-secondary)]">
-            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary-400" />
-            <span>
-              {futurePickup.mode === "organizer_handoff"
-                ? "Pickup from event organizer"
-                : "Pickup from merchant booth"}
-              {` · ${futurePickup.assignment}`}
-              {` · ${formatEventMarketPickupDate(futurePickup)}`}
-            </span>
-          </div>
-        ) : null}
-
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
           <button
@@ -769,7 +705,6 @@ function MerchantCartCard({
   })
   const summary = getCartSummaryPrice(group.items, btcUsdRate, formatPrice)
   const pricing = buildCheckoutPricingIntent(group.items, btcUsdRate)
-  const allowZeroPrice = pricing.status === "ok" && !pricing.paymentRequired
   const availabilityByProductId =
     readiness?.availabilityByProductId ??
     (new Map() as ReadonlyMap<string, CartProductAvailability>)
@@ -782,9 +717,6 @@ function MerchantCartCard({
       "insufficient_stock"
   )
   const hasUnavailableItems = hasSoldOutItems || hasInsufficientStockItems
-  const mixedFulfillmentMessage = getMixedFulfillmentBlockingMessage(
-    group.items
-  )
   // Same shared derivation as the HUD, so cart cards cannot advertise Zap
   // Out from weaker gates (stock + lud16 only) than checkout applies.
   const { capability } = useMerchantCheckoutCapability({
@@ -793,35 +725,27 @@ function MerchantCartCard({
     merchantLud16: getProfilePaymentAddress(profileContext),
     wallets,
   })
-  const canZapOut =
-    !isQuantumRouterEnabled() &&
-    capability.outcome === "zap_candidate" &&
-    !mixedFulfillmentMessage
+  const canZapOut = capability.outcome === "zap_candidate"
   // Only the initial no-evidence read blocks the card; a background refresh
   // keeps the prepared state actionable.
   const availabilityChecking = readiness?.isChecking === true
   const primaryActionLabel = availabilityChecking
     ? "Checking stock"
-    : mixedFulfillmentMessage
-      ? "Separate fulfillment"
-      : hasSoldOutItems && hasInsufficientStockItems
-        ? "Update cart items"
-        : hasSoldOutItems
-          ? "Remove sold-out items"
-          : hasInsufficientStockItems
-            ? "Reduce item quantity"
-            : canZapOut
-              ? "Zap out"
-              : "Order"
+    : hasSoldOutItems && hasInsufficientStockItems
+      ? "Update cart items"
+      : hasSoldOutItems
+        ? "Remove sold-out items"
+        : hasInsufficientStockItems
+          ? "Reduce item quantity"
+          : canZapOut
+            ? "Zap out"
+            : "Order"
   const reviewItemsLabel = `${expanded ? "Hide" : "Review"} ${group.totalItems} item${group.totalItems === 1 ? "" : "s"}`
   const detailsId = `cart-group-${encodeURIComponent(group.id)}`
   const purchaseReference = getCartPurchaseReference(group.id)
-  const purchaseLabel =
-    group.kind === "pickup"
-      ? `Event pickup · ${group.items[0]?.fulfillment?.type === "event_market_pickup" ? `${group.items[0].fulfillment.assignment} · ${formatEventMarketPickupDate(group.items[0].fulfillment)}` : "Pickup"}`
-      : group.items.some((item) => item.format !== "digital")
-        ? "Shipping / delivery"
-        : "Digital delivery"
+  const purchaseLabel = group.items.some((item) => item.format !== "digital")
+    ? "Shipping / delivery"
+    : "Digital delivery"
 
   return (
     <section className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
@@ -859,15 +783,13 @@ function MerchantCartCard({
           </div>
         </div>
 
-        {group.kind === "delivery" &&
-          group.items.some((item) => item.format !== "digital") && (
-            <p className="mt-4 text-sm text-[var(--text-muted)]">
-              {pricing.status === "ok" &&
-              pricing.shippingCost.status !== "manual"
-                ? `Shipping estimate: ${formatPrice({ price: pricing.shippingCost.totalSats, currency: "SATS", priceSats: pricing.shippingCost.totalSats }, { allowZero: true }).primary}. Confirm your full address at checkout.`
-                : "Enter a supported destination in Estimate shipping, or coordinate shipping with the merchant after sending an order."}
-            </p>
-          )}
+        {group.items.some((item) => item.format !== "digital") && (
+          <p className="mt-4 text-sm text-[var(--text-muted)]">
+            {pricing.status === "ok" && pricing.shippingCost.status !== "manual"
+              ? `Shipping estimate: ${formatPrice({ price: pricing.shippingCost.totalSats, currency: "SATS", priceSats: pricing.shippingCost.totalSats }, { allowZero: true }).primary}. Confirm your full address at checkout.`
+              : "Enter a supported destination in Estimate shipping, or coordinate shipping with the merchant after sending an order."}
+          </p>
+        )}
         <div className="mt-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <div className="text-3xl font-semibold leading-tight text-secondary-400 sm:text-4xl">
@@ -878,21 +800,12 @@ function MerchantCartCard({
                 {summary.secondary}
               </div>
             )}
-            {summary.estimateNote && (
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
-                {summary.estimateNote}
-              </p>
-            )}
           </div>
 
           <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap lg:w-auto lg:justify-end">
             <Button
               className="h-11 px-5 text-sm"
-              disabled={
-                availabilityChecking ||
-                hasUnavailableItems ||
-                mixedFulfillmentMessage !== null
-              }
+              disabled={availabilityChecking || hasUnavailableItems}
               onClick={onCheckout}
             >
               {canZapOut ? (
@@ -924,16 +837,6 @@ function MerchantCartCard({
           </div>
         </div>
 
-        {mixedFulfillmentMessage ? (
-          <div
-            role="alert"
-            className="mt-5 flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_8%,transparent)] p-4 text-sm leading-6 text-[var(--text-secondary)]"
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning-text)]" />
-            {mixedFulfillmentMessage}
-          </div>
-        ) : null}
-
         {expanded && (
           <div id={detailsId} className="mt-5 border-t border-[var(--border)]">
             <div className="divide-y divide-[var(--border)]">
@@ -943,7 +846,6 @@ function MerchantCartCard({
                   item={item}
                   availability={availabilityByProductId.get(item.productId)}
                   formatPrice={formatPrice}
-                  allowZeroPrice={allowZeroPrice}
                   onIncrement={() => onIncrement(item)}
                   onDecrement={() => onDecrement(item)}
                   onRemove={() => onRemove(item)}
@@ -1119,8 +1021,6 @@ function CartPage() {
     if (cartReadiness.byPurchase.get(group.id)?.hasUnavailableItems) {
       return
     }
-    if (getMixedFulfillmentBlockingMessage(group.items)) return
-
     continueToCheckout(group)
   }
 
@@ -1332,11 +1232,7 @@ function CartPage() {
             </div>
           </div>
 
-          {cart.items.some(
-            (item) =>
-              item.format !== "digital" &&
-              item.fulfillment?.type !== "event_market_pickup"
-          ) && (
+          {cart.items.some((item) => item.format !== "digital") && (
             <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
               <Button
                 variant="ghost"
@@ -1489,7 +1385,7 @@ function CartPage() {
           {(search.purchase || search.merchant) && !expandedGroup && (
             <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] p-4 text-sm text-[var(--text-secondary)]">
               {matchingMerchantGroups.length > 1 && !search.purchase
-                ? "This merchant has multiple compatible purchases. Choose the delivery or pickup purchase you want to review."
+                ? "This merchant has multiple compatible purchases. Choose the purchase you want to review."
                 : "That purchase is not in your cart anymore."}
             </div>
           )}
@@ -1554,11 +1450,6 @@ function CartPage() {
               <div className="mt-1 text-sm text-[var(--text-muted)]">
                 {allCartsSummary.secondary}
               </div>
-            )}
-            {allCartsSummary.estimateNote && (
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
-                {allCartsSummary.estimateNote}
-              </p>
             )}
             <div className="mt-3 text-sm text-[var(--text-secondary)]">
               {cart.totals.count} item{cart.totals.count === 1 ? "" : "s"}{" "}

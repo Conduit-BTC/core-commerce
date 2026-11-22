@@ -28,7 +28,6 @@ import {
 } from "../components/MarketHeader"
 import { MarketCartHud } from "../components/MarketCartHud"
 import { MarketProjectTip } from "../components/MarketProjectTip"
-import { EventActorIdentityProvider } from "../hooks/useEventActorIdentity"
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -274,14 +273,12 @@ function MarketProductRoot({ pathname }: { pathname: string }) {
   }, [pathname])
 
   return (
-    <EventActorIdentityProvider>
-      <RootShell cartHud={<MarketCartHud pathname={pathname} />}>
-        <Outlet />
-        {authUrl && (
-          <SignerAuthUrlNotice authUrl={authUrl} onDismiss={dismissAuthUrl} />
-        )}
-      </RootShell>
-    </EventActorIdentityProvider>
+    <RootShell cartHud={<MarketCartHud pathname={pathname} />}>
+      <Outlet />
+      {authUrl && (
+        <SignerAuthUrlNotice authUrl={authUrl} onDismiss={dismissAuthUrl} />
+      )}
+    </RootShell>
   )
 }
 
@@ -326,12 +323,6 @@ function getPageTitle(pathname: string): string {
   }
   if (pathname.startsWith("/products/")) {
     return "Product"
-  }
-  if (pathname === "/events" || pathname === "/events/") {
-    return "Events"
-  }
-  if (pathname.startsWith("/events/")) {
-    return "Event"
   }
   if (pathname === "/merchants" || pathname === "/sellers") {
     return "Merchants"

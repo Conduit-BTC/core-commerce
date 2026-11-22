@@ -241,24 +241,6 @@ export function validateGuestShippingFields(
   )
 }
 
-export function validatePickupContactFields(
-  shipping: ShippingFormState
-): ShippingValidationError[] {
-  return validateContactFields(shipping)
-}
-
-export function validateGuestPickupContactFields(
-  shipping: ShippingFormState
-): ShippingValidationError[] {
-  const errors = validateContactFields(shipping)
-  if (!shipping.email.trim() && !shipping.phone.trim())
-    errors.push({
-      field: "email",
-      message: "Email or phone is required for guest pickup",
-    })
-  return errors
-}
-
 function shippingErrorFromAddressIssue(
   issue: AddressValidationIssue,
   hasNameError: boolean

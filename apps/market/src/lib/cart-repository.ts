@@ -818,93 +818,6 @@ function productQuantity(
     )
 }
 
-/** Moved quantities get new batch identities so prior claims cannot consume them. */
-export function changeCartRepositoryFulfillment(
-  identity: CartItemIdentity,
-  input: CartItemInput,
-  expectedRevision: number
-): Promise<CartMutationResult> {
-  return mutateCart((record) => {
-    if (record.revision !== expectedRevision || !identity.cartLineId)
-      return false
-    const index = findLineIndex(record, identity)
-    if (index < 0) return false
-    const line = record.lines[index]!
-    if (
-      input.productId !== line.item.productId ||
-      input.merchantPubkey !== line.item.merchantPubkey ||
-      input.format !== "physical" ||
-      hasStrictlyOlderProductRevision(line.item, input) ||
-      !input.eventMarketContext
-    )
-      return false
-    const parsed = orderItemFulfillmentSchema.safeParse(input.fulfillment)
-    if (
-      !parsed.success ||
-      (parsed.data.type !== "shipping" &&
-        parsed.data.type !== "event_market_pickup")
-    )
-      return false
-    if (
-      parsed.data.type === "event_market_pickup" &&
-      (parsed.data.product.coordinate !== input.productId ||
-        parsed.data.product.eventId !== input.productEventId ||
-        parsed.data.market.coordinate !==
-          input.eventMarketContext.marketCoordinate ||
-        parsed.data.calendar.coordinate !==
-          input.eventMarketContext.calendarCoordinate)
-    )
-      return false
-    if (
-      parsed.data.type === "shipping" &&
-      (!input.shippingOptionId || input.shippingOptionLaunchUnsupported)
-    )
-      return false
-    if (
-      typeof input.stock === "number" &&
-      productQuantity(record, input) > input.stock
-    )
-      return false
-    if (isSameCartLineFulfillment(line.item, input)) return false
-    const quantity = line.batches.reduce(
-      (sum, batch) => sum + batch.quantity,
-      0
-    )
-    const nextItem = sanitizeCartItemImage({
-      ...input,
-      fulfillment: parsed.data,
-      quantity,
-      merchantAddedAt: line.item.merchantAddedAt,
-    })
-    const target = record.lines.find(
-      (candidate) =>
-        candidate !== line &&
-        candidate.item.productId === input.productId &&
-        candidate.item.merchantPubkey === input.merchantPubkey &&
-        isSameCartLineFulfillment(candidate.item, nextItem)
-    )
-    if (target) {
-      if (hasStrictlyOlderProductRevision(target.item, nextItem)) return false
-      const mergedItem = selectCartItemSnapshot(target.item, nextItem)
-      if (
-        typeof mergedItem.stock === "number" &&
-        productQuantity(record, input) > mergedItem.stock
-      )
-        return false
-      target.item = mergedItem
-      // Keep existing destination allocations valid, but give the moved
-      // quantity a new batch so neither earlier claim can consume it.
-      appendBatch(record, target, quantity)
-      record.lines.splice(index, 1)
-      return true
-    }
-    line.id = takeId(record, "line")
-    line.item = nextItem
-    line.batches = [{ id: takeId(record, "batch"), quantity }]
-    return true
-  })
-}
-
 export function addCartRepositoryItem(
   input: CartItemInput & { merchantAddedAt?: number },
   quantity = 1
@@ -927,23 +840,8 @@ export function addCartRepositoryItem(
     if (index >= 0) {
       const line = record.lines[index]!
       const nextItem = selectCartItemSnapshot(line.item, sanitized)
-      const pickupInventory =
-        nextItem.fulfillment?.type === "event_market_pickup"
-          ? nextItem.fulfillment.occurrenceAssignment
-          : undefined
-      const pickupQuantity = pickupInventory?.signedEvent.tags.find(
-        (tag) => tag[0] === "inventory"
-      )
-      const pickupLimit =
-        pickupQuantity?.[1] === "tracked"
-          ? Number(pickupQuantity[2])
-          : undefined
       if (
         nextItem.stock === 0 ||
-        (pickupLimit !== undefined &&
-          line.batches.reduce((sum, batch) => sum + batch.quantity, 0) +
-            requested >
-            pickupLimit) ||
         (typeof nextItem.stock === "number" &&
           productQuantity(record, input) + requested > nextItem.stock)
       ) {
@@ -956,13 +854,6 @@ export function addCartRepositoryItem(
 
     if (
       sanitized.stock === 0 ||
-      (sanitized.fulfillment?.type === "event_market_pickup" &&
-        sanitized.fulfillment.occurrenceAssignment?.signedEvent.tags.some(
-          (tag) =>
-            tag[0] === "inventory" &&
-            tag[1] === "tracked" &&
-            requested > Number(tag[2])
-        )) ||
       (typeof sanitized.stock === "number" &&
         productQuantity(record, input) + requested > sanitized.stock)
     ) {
@@ -997,7 +888,6 @@ export async function installCheckoutIntentPurchase(
     const incoming = groupCartPurchases([...proposed])
     if (
       incoming.length !== 1 ||
-      incoming[0]?.kind !== "delivery" ||
       proposed.length === 0 ||
       proposed.length > 20 ||
       !Number.isSafeInteger(expectedRevision) ||
@@ -1010,7 +900,6 @@ export async function installCheckoutIntentPurchase(
           item.quantity < 1 ||
           item.quantity > 99 ||
           item.merchantPubkey !== incoming[0]?.merchantPubkey ||
-          item.fulfillment?.type === "event_market_pickup" ||
           (item.stock !== undefined && item.quantity > item.stock)
       ) ||
       proposed.reduce((sum, item) => sum + item.quantity, 0) > 100
@@ -1024,10 +913,7 @@ export async function installCheckoutIntentPurchase(
         const merchant = incoming[0]!.merchantPubkey
         const existing = groupCartPurchases(
           materializeLines(record.lines)
-        ).find(
-          (group) =>
-            group.merchantPubkey === merchant && group.kind === "delivery"
-        )
+        ).find((group) => group.merchantPubkey === merchant)
         const same =
           existing?.items.length === proposed.length &&
           proposed.every((item) =>
@@ -1096,10 +982,7 @@ export async function installCheckoutIntentPurchase(
         await db.shoppingCarts.put(record)
         const purchase = groupCartPurchases(
           materializeLines(record.lines)
-        ).find(
-          (group) =>
-            group.merchantPubkey === merchant && group.kind === "delivery"
-        )
+        ).find((group) => group.merchantPubkey === merchant)
         return {
           status: same ? "unchanged" : "installed",
           purchaseId: purchase!.id,
@@ -1142,17 +1025,8 @@ export function incrementCartRepositoryItem(
             ? line.item.stock
             : Math.min(line.item.stock, currentStockEvidence.stock)
     if (
-      (line.item.fulfillment?.type === "event_market_pickup" &&
-        line.item.fulfillment.occurrenceAssignment?.signedEvent.tags.some(
-          (tag) =>
-            tag[0] === "inventory" &&
-            tag[1] === "tracked" &&
-            line.batches.reduce((sum, batch) => sum + batch.quantity, 0) +
-              requested >
-              Number(tag[2])
-        )) ||
-      (typeof stock === "number" &&
-        productQuantity(record, identity) + requested > stock)
+      typeof stock === "number" &&
+      productQuantity(record, identity) + requested > stock
     ) {
       return false
     }
@@ -1194,13 +1068,6 @@ export function refreshAndIncrementCartRepositoryItem(
     const nextItem = selectCartItemSnapshot(line.item, sanitized)
     if (
       nextItem.stock === 0 ||
-      (nextItem.fulfillment?.type === "event_market_pickup" &&
-        nextItem.fulfillment.occurrenceAssignment?.signedEvent.tags.some(
-          (tag) =>
-            tag[0] === "inventory" &&
-            tag[1] === "tracked" &&
-            current + requested > Number(tag[2])
-        )) ||
       (typeof nextItem.stock === "number" &&
         productQuantity(record, input) + requested > nextItem.stock)
     ) {

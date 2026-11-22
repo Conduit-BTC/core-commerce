@@ -1,7 +1,6 @@
 import { getOrderLifecycle } from "@conduit/core"
 import type { OrderPaymentAddressUpdate } from "./order-payment-address"
 import { hasCheckoutPaymentProgress } from "./checkout-order-attempt"
-import { assertLegacyOrderPaymentAllowed } from "./checkout-spark-order-admission"
 import {
   runOrderPayment,
   runOrderPaymentWithUpdatedAddress,
@@ -17,7 +16,6 @@ export async function runOrderRetryPayment(
 ) {
   const readOrder = dependencies.getOrderLifecycle ?? getOrderLifecycle
   const lifecycle = await readOrder(context.orderId)
-  assertLegacyOrderPaymentAllowed(lifecycle)
   if (
     context.zapMode === "anonymous_public_zap" &&
     lifecycle &&

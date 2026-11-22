@@ -6,7 +6,6 @@ export type ProductCartFulfillmentResolution = {
   product: Product
 }
 
-/** Event pickup is selected explicitly from a current signed Event Market. */
 export function resolveProductCartFulfillment(
   product: Product
 ): ProductCartFulfillmentResolution {

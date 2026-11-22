@@ -1,8 +1,52 @@
 import {
-  allocateCheckoutSparkShippingPolicySats,
+  convertShippingMinor,
   hasSameShippingPolicyQuote,
+  type ShippingPolicyQuote,
 } from "@conduit/core"
 import type { CartItem } from "./cart-model"
+
+/** One canonical whole-line allocation rule used by pricing. */
+function allocateShippingPolicySats(
+  quote: ShippingPolicyQuote
+): ReadonlyMap<string, number> {
+  const unavailable = (): never => {
+    throw new Error("Shipping policy allocation is unavailable.")
+  }
+  const amount =
+    quote.amountSats ??
+    convertShippingMinor(quote.amountMinor, quote.currency, "SATS")
+  const totalQuantity = quote.items.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  )
+  if (
+    !Number.isSafeInteger(amount) ||
+    amount < 0 ||
+    !Number.isSafeInteger(totalQuantity) ||
+    totalQuantity <= 0 ||
+    quote.items.some(
+      (item) => !Number.isSafeInteger(item.quantity) || item.quantity <= 0
+    )
+  )
+    unavailable()
+  const ordered = [...quote.items].sort((a, b) =>
+    a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0
+  )
+  const result = new Map(
+    ordered.map((item) => [
+      item.productId,
+      Number((BigInt(amount) * BigInt(item.quantity)) / BigInt(totalQuantity)),
+    ])
+  )
+  if (result.size !== ordered.length) unavailable()
+  let remaining =
+    amount - [...result.values()].reduce((sum, value) => sum + value, 0)
+  for (const item of ordered) {
+    if (remaining-- <= 0) break
+    result.set(item.productId, result.get(item.productId)! + 1)
+  }
+  return result
+}
 
 function handlingFingerprint(value: CartItem["shippingHandling"]): string {
   return JSON.stringify(
@@ -21,12 +65,7 @@ export function allocateShippingPolicyCosts(
   const groups = new Map<string, CartItem[]>()
   for (const item of result) {
     const quote = item.shippingPolicyQuote
-    if (
-      !quote ||
-      item.format === "digital" ||
-      item.fulfillment?.type === "event_market_pickup"
-    )
-      continue
+    if (!quote || item.format === "digital") continue
     const key = `${item.merchantPubkey}:${quote.policyCoordinate}:${quote.policyEventId}`
     const group = groups.get(key) ?? []
     group.push(item)
@@ -66,7 +105,7 @@ export function allocateShippingPolicyCosts(
     // Converted quotes retain the exact settlement amount.
     // A later display-rate refresh must not reinterpret its agreed result.
     try {
-      const allocations = allocateCheckoutSparkShippingPolicySats(quote)
+      const allocations = allocateShippingPolicySats(quote)
       for (const item of group)
         item.shippingAllocatedCostSats = allocations.get(item.productId)
     } catch {

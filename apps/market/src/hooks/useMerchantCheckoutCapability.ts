@@ -23,7 +23,6 @@ import {
 import {
   cartItemsMatchCurrentProducts,
   getCartCostSummary,
-  isPickupCartItem,
   type CartItem,
 } from "../lib/cart-model"
 import { buildCheckoutPricingIntent } from "../lib/checkout-payment"
@@ -145,9 +144,6 @@ export function useMerchantCheckoutCapability(input: {
   const readyWalletIds = new Set(
     eligibleWallets
       .filter((wallet) => {
-        if (wallet.providerId === "spark") {
-          return wallets.runtime[wallet.id]?.status === "ready"
-        }
         const snapshot = wallets.nwcSnapshots[wallet.id]
         return Boolean(
           snapshot &&
@@ -179,9 +175,6 @@ export function useMerchantCheckoutCapability(input: {
     if (paymentTarget.type === "webln") return webLnAvailable
     if (wallets.initializationError) return false
     if (!selectedWallet) return false
-    if (selectedWallet.providerId === "spark") {
-      return wallets.runtime[selectedWallet.id]?.status === "ready"
-    }
     const snapshot = wallets.nwcSnapshots[selectedWallet.id]
     return Boolean(
       snapshot &&
@@ -195,7 +188,6 @@ export function useMerchantCheckoutCapability(input: {
   const authSignerReady = signerReadiness === "ready"
 
   const capability = deriveMerchantCheckoutCapability({
-    pickupReviewRequired: items.some(isPickupCartItem),
     readiness: enabled
       ? (input.readiness?.state ?? "not_started")
       : "not_started",

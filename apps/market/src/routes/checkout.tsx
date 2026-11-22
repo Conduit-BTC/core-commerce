@@ -1,13 +1,9 @@
-import { CheckoutCoordinationSummary } from "../components/CheckoutCoordinationSummary"
-import { CheckoutEventOrganizerFeeDisclosure } from "../components/CheckoutEventOrganizerFeeDisclosure"
-import { CheckoutSparkNativeTreasuryNotice } from "../components/CheckoutSparkNativeTreasuryNotice"
 import {
   AlertCircle,
   AlertTriangle,
   Check,
   KeyRound,
   LoaderCircle,
-  MapPin,
   ReceiptText,
   ShoppingCart,
   Zap,
@@ -23,9 +19,6 @@ import {
 } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
-  isContactFreeEventHandoff,
-  getEventGuestReceiptCommitment,
-  formatEventMarketPickupDate,
   getProfilePaymentAddress,
   hasFreshProfilePaymentAddress,
   EVENT_KINDS,
@@ -34,8 +27,6 @@ import {
   appendConduitClientTag,
   getBtcUsdRateQueryKey,
   config,
-  isQuantumRouterEnabled,
-  isQuantumRouterExecutionEnabled,
   fetchLnurlPayMetadata,
   formatNpub,
   getWalletDisplayLabels,
@@ -44,15 +35,12 @@ import {
   hasWebLN,
   isCommerceReadIncomplete,
   getOrderLifecycle,
-  retryOrderRelayDelivery,
   getShippingOptionsByCoordinates,
   listOrderLifecycles,
   normalizePubkey,
   normalizePublicMediaUrl,
   orderSchema,
   serializeOrderRumorContent,
-  buildEventMarketOrderRumorTags,
-  selectCheckoutSparkTreasuryAddress,
   patchOrderLifecycle,
   pubkeyToNpub,
   resolveWalletPaymentInstance,
@@ -83,7 +71,6 @@ import {
   AvatarImage,
   Badge,
   Button,
-  Checkbox,
   Combobox,
   HoldToReleaseButton,
   Input,
@@ -93,11 +80,6 @@ import {
   SignerRecoveryNotice,
   Textarea,
 } from "@conduit/ui"
-import {
-  EventGuestReceiptDetails,
-  type EventGuestReceiptDraft,
-} from "../components/EventGuestReceiptDetails"
-import { CartEventFulfillmentChoice } from "../components/CartEventFulfillmentChoice"
 import {
   MerchantAvatarFallback,
   Nip05TrustIndicator,
@@ -110,7 +92,6 @@ import {
   PaymentTargetSelectValue,
 } from "../components/PaymentTargetSelectContent"
 import { CheckoutMerchantPaymentNotice } from "../components/CheckoutMerchantPaymentNotice"
-import { EventActorName } from "../components/EventActorIdentity"
 import { SignerSwitch } from "../components/SignerSwitch"
 import {
   type CartItem,
@@ -125,11 +106,9 @@ import {
   type MerchantCartRefreshResult,
 } from "../hooks/useCartReadiness"
 import { useMerchantTrustContext } from "../hooks/useMerchantTrustContext"
-import { useEventActorIdentity } from "../hooks/useEventActorIdentity"
 import { useShopperPricing } from "../hooks/useShopperPricing"
 import { useWallets, type WalletRuntimeState } from "../hooks/useWallets"
 import { useShopperPresets } from "../hooks/useShopperPresets"
-import type { EventActorIdentityView } from "../lib/event-actor-identity"
 import {
   type NwcSessionBalanceState,
   type NwcSessionBudgetState,
@@ -151,9 +130,7 @@ import {
   getCartAvailabilityVerificationMessage,
   getCartFulfillmentLane,
   getCartItemKey,
-  getCartCommerceFingerprint,
   getCartPurchaseReference,
-  getMixedFulfillmentBlockingMessage,
   getCartPublicZapPolicy,
   groupCartPurchases,
   isCartProductAvailabilityBlocking,
@@ -177,7 +154,6 @@ import {
   SHIPPING_PHONE_ERROR_ID,
   shippingFieldLabel,
   validateGuestContactFields,
-  validateGuestPickupContactFields,
   validateGuestShippingFields,
   validateShippingFields,
   type ShippingFormState,
@@ -211,11 +187,6 @@ import {
   isPublicZapContentEditable,
   type CheckoutZapMode,
 } from "../lib/checkout-payment"
-import { getCheckoutCoordinationPriceEstimate } from "../lib/checkout-coordination-pricing"
-import {
-  assertCheckoutEventDirectCheckoutAllowed,
-  getCheckoutEventFeePreview,
-} from "../lib/checkout-event-fee-preview"
 import {
   findCheckoutOrderRecovery,
   forgetCheckoutOrderAttempt,
@@ -225,16 +196,13 @@ import {
 import {
   publishBuyerOrderMessage,
   shouldPreserveCheckoutOrderAttempt,
-  BuyerOrderPublishError,
   type BuyerOrderSigningIdentity,
 } from "../lib/order-publish"
 import {
   clearSessionGuestOrderSigningIdentity,
   createSessionGuestOrderSigningIdentity,
   getSessionGuestOrderSigningIdentity,
-  isCurrentGuestOrderSigningIdentity,
   listSessionGuestOrderIds,
-  type GuestOrderSigningIdentity,
 } from "../lib/guest-order-identity"
 import {
   consumeHudZapIntent,
@@ -246,8 +214,6 @@ import {
   runOrderPayment,
   type OrderPaymentContext,
 } from "../lib/order-payment-service"
-import { queueSparkPaymentHandoff } from "../lib/order-payment-handoff"
-import { getCartPickupHandoffSummary } from "../lib/pickup-handoff"
 import {
   getCheckoutOrderPaymentTarget,
   getCheckoutPaymentTargetOptions,
@@ -256,45 +222,6 @@ import {
 } from "../lib/checkout-payment-target"
 import type { CheckoutPaymentTarget } from "../lib/payment-rails"
 import { getNwcPaymentReadiness } from "../lib/wallet-payment-coordinator"
-import { buildCheckoutSparkQuoteAuthority } from "../lib/checkout-spark-quote-authority"
-import { buildCheckoutSparkCommerceEvidence } from "../lib/checkout-spark-commerce-evidence"
-import { createEventMarketFreePurchase } from "@conduit/core/protocol/event-market-free-purchase"
-import {
-  loadEventMarketFreePurchaseDeliveries,
-  createFreePurchaseScope,
-  discardUnsubmittedFreePurchaseDelivery,
-  markFreePurchaseMerchantDelivered,
-  prepareEventMarketFreePurchaseDelivery,
-  retryStoredEventMarketFreePurchaseDelivery,
-  type EventMarketFreePurchaseDelivery,
-} from "../lib/event-market-free-purchase-delivery"
-import { fetchCheckoutSparkNewFiatPricing } from "../lib/checkout-spark-new-fiat-pricing"
-import { CHECKOUT_SPARK_HISTORICAL_PRICING_POLICY } from "@conduit/core/protocol/checkout-spark-commerce-pricing"
-import { getCheckoutSparkRequiredFiatCurrencies } from "@conduit/core/protocol/checkout-spark-commerce-pricing-authority"
-import { withCheckoutSparkRouterPreparationLock } from "../lib/checkout-spark-router-preparation-lock"
-import {
-  createCheckoutSparkPurchaseClaimDigest,
-  findBlockingCheckoutSparkPreparation,
-} from "../lib/checkout-spark-router-purchase-claim"
-import {
-  canRetryCheckoutSparkSettledPreparation,
-  prepareCheckoutSparkSettledOrder,
-  resumeCheckoutSparkSettledOrder,
-  CheckoutSparkSettledContinuationManualRecoveryError,
-} from "../lib/checkout-spark-settled-entry"
-import {
-  listCheckoutSparkSettledContinuations,
-  pruneExpiredCheckoutSparkSettledContinuations,
-  type CheckoutSparkSettledContinuation,
-} from "../lib/checkout-spark-settled-continuation"
-import {
-  getCheckoutSparkSettledPreparation,
-  CheckoutSparkSettledFundingExpiredError,
-  CheckoutSparkSettledPreparationAbandonedError,
-  listCheckoutSparkSettledPreparations,
-} from "../lib/checkout-spark-settled-preparation"
-import { getSparkConfiguration } from "../lib/spark-sdk"
-import { assessCheckoutSparkCheckoutAdmission } from "../lib/checkout-spark-checkout-admission"
 import { checkoutReferralSessionFence } from "../lib/checkout-referral-session"
 import { useCheckoutIntentImport } from "../hooks/useCheckoutIntentImport"
 import { getCheckoutReferralClaim } from "../lib/checkout-referral"
@@ -557,8 +484,7 @@ const CHECKOUT_LINK_ERRORS = {
     "Product availability could not be confirmed from the checked relays. Try again.",
   product_unavailable:
     "A linked product is unavailable or does not have enough stock.",
-  incompatible_checkout:
-    "These items need a different checkout or event pickup link.",
+  incompatible_checkout: "These items need a different checkout link.",
   cart_changed:
     "Your cart changed while this link was opening. Review and try again.",
   navigation_failed:
@@ -836,14 +762,9 @@ function OrderSummary({
   shouldContinue,
   btcUsdRate,
   availabilityByProductId,
-  pickupHandlerIdentity,
   formatPrice,
-  routerFundingSeparate = false,
-  nativeTreasuryConfigured = false,
   className = "",
-  fulfillmentChangesDisabled = false,
 }: {
-  fulfillmentChangesDisabled?: boolean
   items: CartItem[]
   merchantPubkey: string
   accountPubkey: string | null
@@ -851,10 +772,7 @@ function OrderSummary({
   shouldContinue?: () => boolean
   btcUsdRate: PricingRateInput
   availabilityByProductId: ReadonlyMap<string, CartProductAvailability>
-  pickupHandlerIdentity: EventActorIdentityView | null
   formatPrice: PriceFormatter
-  routerFundingSeparate?: boolean
-  nativeTreasuryConfigured?: boolean
   className?: string
 }) {
   const { data: merchantProfile } = useProfile(merchantPubkey, {
@@ -864,19 +782,6 @@ function OrderSummary({
   })
   const merchantName = getMerchantDisplayName(merchantProfile, merchantPubkey)
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0)
-  const fulfillmentLane = getCartFulfillmentLane(items)
-  const pickupHandoff = getCartPickupHandoffSummary(items)
-  const pickupFulfillment = items.find(
-    (item) => item.fulfillment?.type === "event_market_pickup"
-  )?.fulfillment
-  const pickupLocation =
-    pickupFulfillment?.type === "event_market_pickup"
-      ? pickupFulfillment.assignment
-      : null
-  const pickupDate =
-    pickupFulfillment?.type === "event_market_pickup"
-      ? formatEventMarketPickupDate(pickupFulfillment)
-      : null
   const pricing = buildCheckoutPricingIntent(items, btcUsdRate)
   const pricingUnavailable = {
     state: "invalid" as const,
@@ -892,25 +797,19 @@ function OrderSummary({
   }
   const itemSubtotalPrice =
     pricing.status === "ok"
-      ? formatPrice(
-          {
-            price: pricing.itemSubtotalSats,
-            currency: "SATS",
-            priceSats: pricing.itemSubtotalSats,
-          },
-          { allowZero: !pricing.paymentRequired }
-        )
+      ? formatPrice({
+          price: pricing.itemSubtotalSats,
+          currency: "SATS",
+          priceSats: pricing.itemSubtotalSats,
+        })
       : pricingUnavailable
   const totalPrice =
     pricing.status === "ok"
-      ? formatPrice(
-          {
-            price: pricing.totalSats,
-            currency: "SATS",
-            priceSats: pricing.totalSats,
-          },
-          { allowZero: !pricing.paymentRequired }
-        )
+      ? formatPrice({
+          price: pricing.totalSats,
+          currency: "SATS",
+          priceSats: pricing.totalSats,
+        })
       : pricingUnavailable
   const shippingCost =
     pricing.status === "ok"
@@ -930,30 +829,6 @@ function OrderSummary({
                 currency: "SATS",
                 priceSats: shippingCost.totalSats,
               }).primary
-  const eventFeePreview = getCheckoutEventFeePreview(
-    items,
-    pricing.status === "ok" ? pricing.totalSats : 0,
-    Date.now()
-  )
-  const organizerFeeIdentity = useEventActorIdentity(
-    eventFeePreview.status === "ready" &&
-      eventFeePreview.terms.state === "active"
-      ? eventFeePreview.terms.organizerPubkey
-      : null
-  )
-  const routerPrice =
-    routerFundingSeparate &&
-    pricing.status === "ok" &&
-    eventFeePreview.status !== "unavailable"
-      ? getCheckoutCoordinationPriceEstimate({
-          itemSubtotalSats: pricing.itemSubtotalSats,
-          shippingSubtotalSats: pricing.shippingCost.totalSats,
-          ...(eventFeePreview.status === "ready"
-            ? { organizerFeeSats: eventFeePreview.organizerFeeSats }
-            : {}),
-        })
-      : null
-
   return (
     <aside
       className={`min-w-0 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6 ${className}`}
@@ -982,25 +857,20 @@ function OrderSummary({
           const insufficientStock =
             availability?.status === "insufficient_stock"
           const unavailable = isCartProductAvailabilityBlocking(availability)
-          const linePrice = formatPrice(
-            {
-              price: item.price * item.quantity,
-              currency: item.currency,
-              priceSats:
-                typeof item.priceSats === "number"
-                  ? item.priceSats * item.quantity
-                  : undefined,
-              sourcePrice: item.sourcePrice
-                ? {
-                    ...item.sourcePrice,
-                    amount: item.sourcePrice.amount * item.quantity,
-                  }
+          const linePrice = formatPrice({
+            price: item.price * item.quantity,
+            currency: item.currency,
+            priceSats:
+              typeof item.priceSats === "number"
+                ? item.priceSats * item.quantity
                 : undefined,
-            },
-            {
-              allowZero: item.fulfillment?.type === "event_market_pickup",
-            }
-          )
+            sourcePrice: item.sourcePrice
+              ? {
+                  ...item.sourcePrice,
+                  amount: item.sourcePrice.amount * item.quantity,
+                }
+              : undefined,
+          })
           const imageUrl = normalizePublicMediaUrl(item.image)
           return (
             <div
@@ -1028,12 +898,6 @@ function OrderSummary({
                 <div className="line-clamp-2 text-sm font-medium leading-5 text-[var(--text-primary)] sm:text-base">
                   {item.title}
                 </div>
-                <CartEventFulfillmentChoice
-                  disabled={fulfillmentChangesDisabled}
-                  shouldContinue={shouldContinue}
-                  item={item}
-                  authenticatedPubkey={authenticatedPubkey}
-                />
                 {soldOut || insufficientStock ? (
                   <Badge variant="warning" className="mt-1.5">
                     {soldOut
@@ -1061,115 +925,35 @@ function OrderSummary({
       </div>
 
       <div className="mt-5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] p-4">
-        {routerPrice ? (
-          <>
-            <CheckoutCoordinationSummary
-              price={routerPrice}
-              estimate
-              formatSats={(sats) =>
-                sats === 0
-                  ? "0 sats"
-                  : formatPrice({
-                      price: sats,
-                      currency: "SATS",
-                      priceSats: sats,
-                    }).primary
-              }
-            />
-            {eventFeePreview.status === "ready" &&
-              eventFeePreview.terms.state === "active" && (
-                <CheckoutEventOrganizerFeeDisclosure
-                  terms={eventFeePreview.terms}
-                  organizerIdentity={organizerFeeIdentity}
-                />
-              )}
-            {nativeTreasuryConfigured ? (
-              <div className="mt-3">
-                <CheckoutSparkNativeTreasuryNotice
-                  estimatedBaseConduitAllocationSats={
-                    routerPrice.conduitFeeSats
-                  }
-                  fixedCheckoutTotalSats={routerPrice.totalSats}
-                  prepared={null}
-                />
+        <div className="flex items-center justify-between gap-3 text-sm text-[var(--text-secondary)]">
+          <span>
+            Subtotal ({items.reduce((sum, item) => sum + item.quantity, 0)} item
+            {items.reduce((sum, item) => sum + item.quantity, 0) === 1
+              ? ""
+              : "s"}
+            )
+          </span>
+          <span>{itemSubtotalPrice.primary}</span>
+        </div>
+        <div className="mt-3 flex items-start justify-between gap-3 text-sm text-[var(--text-secondary)]">
+          <span className="min-w-0">Shipping</span>
+          <span>{shippingLabel}</span>
+        </div>
+        <div className="mt-5 flex items-end justify-between gap-3 border-t border-[var(--border)] pt-4">
+          <div className="text-lg font-semibold text-[var(--text-primary)]">
+            Total
+          </div>
+          <div className="text-right">
+            <div className="text-3xl font-semibold text-secondary-400">
+              {totalPrice.primary}
+            </div>
+            {totalPrice.secondary && (
+              <div className="mt-1 text-sm text-[var(--text-muted)]">
+                {totalPrice.secondary}
               </div>
-            ) : null}
-            {pickupHandoff && pickupHandlerIdentity && (
-              <p className="mt-3 text-xs text-[var(--text-secondary)]">
-                <span>
-                  {pickupHandoff.label}
-                  {pickupLocation ? ` · ${pickupLocation}` : ""}
-                  {pickupDate ? ` · ${pickupDate}` : ""}
-                </span>
-                <span className="mt-1 block">
-                  Handled by <EventActorName identity={pickupHandlerIdentity} />
-                </span>
-              </p>
             )}
-            {shippingCost.status === "manual" && (
-              <p className="mt-3 text-xs leading-5 text-[var(--text-secondary)]">
-                Shipping is not included until quoted by the merchant.
-              </p>
-            )}
-          </>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-3 text-sm text-[var(--text-secondary)]">
-              <span>
-                Subtotal ({items.reduce((sum, item) => sum + item.quantity, 0)}{" "}
-                item
-                {items.reduce((sum, item) => sum + item.quantity, 0) === 1
-                  ? ""
-                  : "s"}
-                )
-              </span>
-              <span>{itemSubtotalPrice.primary}</span>
-            </div>
-            <div className="mt-3 flex items-start justify-between gap-3 text-sm text-[var(--text-secondary)]">
-              <span className="min-w-0">
-                {pickupHandoff && pickupHandlerIdentity ? (
-                  <>
-                    <span className="flex items-start gap-1.5 text-pretty">
-                      <MapPin
-                        className="mt-0.5 size-3.5 shrink-0 text-secondary-400"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {pickupHandoff.label}
-                        {pickupLocation ? ` · ${pickupLocation}` : ""}
-                        {pickupDate ? ` · ${pickupDate}` : ""}
-                      </span>
-                    </span>
-                    <span className="mt-0.5 block text-xs text-[var(--text-muted)]">
-                      Handled by{" "}
-                      <EventActorName identity={pickupHandlerIdentity} />
-                    </span>
-                  </>
-                ) : fulfillmentLane === "pickup" ? (
-                  "Event pickup"
-                ) : (
-                  "Shipping"
-                )}
-              </span>
-              <span>{shippingLabel}</span>
-            </div>
-            <div className="mt-5 flex items-end justify-between gap-3 border-t border-[var(--border)] pt-4">
-              <div className="text-lg font-semibold text-[var(--text-primary)]">
-                Total
-              </div>
-              <div className="text-right">
-                <div className="text-3xl font-semibold text-secondary-400">
-                  {totalPrice.primary}
-                </div>
-                {totalPrice.secondary && (
-                  <div className="mt-1 text-sm text-[var(--text-muted)]">
-                    {totalPrice.secondary}
-                  </div>
-                )}
-              </div>
-            </div>
-          </>
-        )}
+          </div>
+        </div>
       </div>
     </aside>
   )
@@ -1283,10 +1067,6 @@ function CheckoutPage() {
   const [shipping, setShipping] = useState<ShippingFormState>(
     DEFAULT_CHECKOUT_SHIPPING
   )
-  const [contactFreeRequested, setContactFreeRequested] = useState(false)
-  const [pickupLabel, setPickupLabel] = useState("")
-  const [eventReceiptDraft, setEventReceiptDraft] =
-    useState<EventGuestReceiptDraft | null>(null)
   const [note, setNote] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [shippingAttempted, setShippingAttempted] = useState(false)
@@ -1304,17 +1084,6 @@ function CheckoutPage() {
   // first tick so a second click is rejected before it can publish a duplicate
   // order (CND-89).
   const paymentInFlightRef = useRef(false)
-  const routerPreparedOrderRef = useRef<string | null>(null)
-  const [routerContinuations, setRouterContinuations] = useState<
-    CheckoutSparkSettledContinuation[]
-  >([])
-  const [routerContinuationError, setRouterContinuationError] = useState<
-    string | null
-  >(null)
-  const [routerContinuedOrder, setRouterContinuedOrder] = useState<{
-    order: string
-    counterparty: string
-  } | null>(null)
   const autoZapStartedRef = useRef(false)
   const autoZapAuthorizationGenerationRef = useRef<number | null>(null)
   const payNowRef = useRef<
@@ -1343,55 +1112,6 @@ function CheckoutPage() {
     signedBuyerPubkey
       ? isAuthGenerationCurrent(authGeneration)
       : isGuestGenerationCurrent(authGeneration)
-  const refreshRouterContinuations = useCallback(() => {
-    if (
-      signedBuyerPubkey
-        ? !isAuthGenerationCurrent(authGeneration)
-        : !isGuestCheckout || !isGuestGenerationCurrent(authGeneration)
-    )
-      return
-    try {
-      const now = Date.now()
-      pruneExpiredCheckoutSparkSettledContinuations(now)
-      const rows = signedBuyerPubkey
-        ? listCheckoutSparkSettledContinuations(signedBuyerPubkey, now)
-        : isGuestCheckout
-          ? listSessionGuestOrderIds(undefined, now).flatMap((orderId) => {
-              const identity = getSessionGuestOrderSigningIdentity(
-                orderId,
-                undefined,
-                now
-              )
-              return identity
-                ? listCheckoutSparkSettledContinuations(
-                    identity.pubkey,
-                    now
-                  ).filter((row) => row.order.id === orderId)
-                : []
-            })
-          : []
-      setRouterContinuations(rows)
-    } catch {
-      setRouterContinuations([])
-      setRouterContinuationError(
-        "Saved checkout recovery is unreadable. Do not create another invoice for the original purchase."
-      )
-    }
-  }, [
-    signedBuyerPubkey,
-    isGuestCheckout,
-    authGeneration,
-    isAuthGenerationCurrent,
-    isGuestGenerationCurrent,
-  ])
-  useEffect(() => {
-    setRouterContinuationError(null)
-    setRouterContinuedOrder(null)
-    if (isQuantumRouterExecutionEnabled() && !authPending)
-      refreshRouterContinuations()
-    else setRouterContinuations([])
-    // Restored continuations are buyer-scoped, not derived from the new cart.
-  }, [authGeneration, authPending, refreshRouterContinuations])
   async function resolveCheckoutOrderAttempt(
     orderId: string,
     isCurrent: () => boolean = shouldContinueBuyerSession
@@ -1583,32 +1303,6 @@ function CheckoutPage() {
       ? matchingMerchantPurchases[0]
       : undefined
   const selectedMerchant = selectedPurchase?.merchantPubkey
-  const freePurchaseDeliveriesQuery = useQuery({
-    queryKey: [
-      "event-free-purchase-deliveries",
-      authGeneration,
-      selectedPurchase?.id,
-    ],
-    queryFn: async () => {
-      const scope = await createFreePurchaseScope(selectedPurchase!.id)
-      return (
-        await loadEventMarketFreePurchaseDeliveries({
-          merchantPubkey: selectedMerchant,
-        })
-      ).filter(
-        (row) =>
-          !row.acknowledged &&
-          row.purchaseScope === scope &&
-          row.merchantPubkey === selectedMerchant &&
-          (signedBuyerPubkey
-            ? row.senderPubkey === signedBuyerPubkey
-            : isGuestCheckout && row.buyerIdentityKind === "guest_ephemeral")
-      )
-    },
-    enabled: cart.hydrated && Boolean(selectedPurchase) && !authPending,
-    retry: false,
-  })
-  const pendingFreePurchase = freePurchaseDeliveriesQuery.data?.[0] ?? null
   // Async work must keep its originating buyer frame, not adopt a newer session.
   const getCheckoutReferralScope = useCallback(
     () => checkoutReferralSessionFence.getScope(accountPubkey, authGeneration),
@@ -1806,19 +1500,7 @@ function CheckoutPage() {
     () => getCartFulfillmentLane(checkoutItems),
     [checkoutItems]
   )
-  const isPickupCheckout = fulfillmentLane === "pickup"
   const isShippingCheckout = fulfillmentLane === "shipping"
-  const pickupHandoff = useMemo(
-    () => getCartPickupHandoffSummary(checkoutItems),
-    [checkoutItems]
-  )
-  const pickupHandlerIdentity = useEventActorIdentity(
-    pickupHandoff?.handlerPubkey
-  )
-  const mixedFulfillmentMessage =
-    getMixedFulfillmentBlockingMessage(checkoutItems)
-  // Pickup is reviewed from the cart; live authorization runs at submission.
-  const fulfillmentBlockingMessage = mixedFulfillmentMessage
   const checkoutAvailability = {
     availabilityByProductId:
       selectedMerchantReadiness?.availabilityByProductId ?? emptyAvailability,
@@ -1864,48 +1546,9 @@ function CheckoutPage() {
       : publicZapPolicy.missingPolicyProductIds.length > 0
         ? "At least one product is missing public zap policy metadata, so checkout will use a private invoice."
         : null
-  const contactFreeEligible =
-    isGuestCheckout && isContactFreeEventHandoff(checkoutItems, Date.now())
-  const contactFreeActive = contactFreeEligible && contactFreeRequested
-  const receiptScope = JSON.stringify([
-    selectedMerchant,
-    getCartCommerceFingerprint(checkoutItems),
-    rawCheckoutItems.map((item) => [item.cartLineId, item.quantity]),
-  ])
-  const currentEventReceipt =
-    eventReceiptDraft?.scope === receiptScope ? eventReceiptDraft : null
-  const contactFreeDetailsErrors: ShippingValidationError[] = contactFreeActive
-    ? [
-        ...(pickupLabel.trim().length === 0 || pickupLabel.trim().length > 80
-          ? [
-              {
-                field: "firstName" as const,
-                message:
-                  "Enter a name or pseudonym for handoff (up to 80 characters).",
-              },
-            ]
-          : []),
-        ...(!currentEventReceipt?.saved
-          ? [
-              {
-                field: "email" as const,
-                message:
-                  "Save your event receipt and confirm that you kept it.",
-              },
-            ]
-          : []),
-      ]
-    : []
   const requiresCheckoutDetailsStep = isShippingCheckout || isGuestCheckout
-  const requiresBothContactMethods = isGuestCheckout && !isPickupCheckout
+  const requiresBothContactMethods = isGuestCheckout
   const liveShippingErrors = (() => {
-    if (isPickupCheckout) {
-      return contactFreeActive
-        ? contactFreeDetailsErrors
-        : isGuestCheckout
-          ? validateGuestPickupContactFields(shipping)
-          : []
-    }
     if (isAllDigital) {
       return isGuestCheckout ? validateGuestContactFields(shipping) : []
     }
@@ -1927,53 +1570,7 @@ function CheckoutPage() {
     () => buildCheckoutPricingIntent(checkoutItems, btcUsdRate, Date.now()),
     [btcUsdRate, checkoutItems]
   )
-  const eventFeePreview = getCheckoutEventFeePreview(
-    checkoutItems,
-    pricingPreview.status === "ok" ? pricingPreview.totalSats : 0,
-    Date.now()
-  )
-  const eventPaymentRequired =
-    eventFeePreview.status === "ready" && eventFeePreview.organizerFeeSats > 0
-  const verifiedZeroCostPickup =
-    pricingPreview.status === "ok" &&
-    !pricingPreview.paymentRequired &&
-    !eventPaymentRequired &&
-    eventFeePreview.status !== "unavailable"
-  const routerAdmission = assessCheckoutSparkCheckoutAdmission({
-    enabled: isQuantumRouterEnabled(),
-    freeOrderVerified: verifiedZeroCostPickup,
-    items: rawCheckoutItems,
-    fulfillment: preparedFulfillment.resolutions,
-  })
-  const routerBranchTargetCheckout = routerAdmission.mode === "router"
-  const routerPreparationUnavailableMessage =
-    routerAdmission.mode === "router" && !routerAdmission.ready
-      ? eventFeePreview.status === "unavailable"
-        ? "The signed event fee terms are unavailable. Refresh the event before paying."
-        : !isQuantumRouterEnabled()
-          ? "Event fee payments are not available here yet."
-          : "This checkout’s fulfillment is not supported by the router yet."
-      : null
-  const nativeTreasuryConfigured = (() => {
-    if (!routerBranchTargetCheckout) return false
-    const configuration = getSparkConfiguration()
-    if (configuration.status !== "ready") return false
-    try {
-      return selectCheckoutSparkTreasuryAddress(configuration.network) !== null
-    } catch {
-      // A malformed configured value is still a selected native deployment.
-      // Preparation performs the authoritative SDK validation before creating
-      // wallet material and reports the configuration error without falling
-      // back to a Lightning fee leg.
-      return true
-    }
-  })()
-  const paymentRequired =
-    pricingPreview.status !== "ok" ||
-    pricingPreview.paymentRequired ||
-    eventPaymentRequired ||
-    eventFeePreview.status === "unavailable"
-  const paymentPathEnabled = pricingPreview.status === "ok" && paymentRequired
+  const paymentPathEnabled = pricingPreview.status === "ok"
   const hasUnpricedCheckoutItems = pricingPreview.status !== "ok"
   const merchantTrust = useMerchantTrustContext({
     merchantPubkey: selectedMerchant ?? null,
@@ -1993,18 +1590,16 @@ function CheckoutPage() {
   const lnurlPayMetadata = lnurlPreflight.metadata
   const lnurlAllowsNostr = lnurlPayMetadata?.allowsNostr === true
   const merchantPaymentReadiness = getMerchantPaymentReadiness({
-    paymentRequired,
     profileState: merchantTrust.profileEvidenceState,
     lud16: merchantLud16,
     lnurlStatus: lnurlPreflight.status,
   })
   const guestZapMode: CheckoutZapMode = "private_checkout"
-  const selectedZapMode =
-    isPickupCheckout || hasShippingPolicyQuote
-      ? "private_checkout"
-      : isGuestCheckout
-        ? guestZapMode
-        : zapMode
+  const selectedZapMode = hasShippingPolicyQuote
+    ? "private_checkout"
+    : isGuestCheckout
+      ? guestZapMode
+      : zapMode
 
   const zapVisibility = getCheckoutZapVisibility(selectedZapMode)
   const zapContentEditable = isPublicZapContentEditable(
@@ -2203,18 +1798,13 @@ function CheckoutPage() {
     !!wallet.connection &&
     wallet.status === "pay-capable" &&
     !walletPaymentConstraint
-  const canTrySelectedSparkWallet =
-    paymentPathEnabled &&
-    selectedWallet?.providerId === "spark" &&
-    selectedWalletRuntime?.status === "ready" &&
-    !walletPaymentConstraint
   const canAttemptLightningPayment =
     paymentPathEnabled &&
     !wallets.loading &&
     !isGuestCheckout &&
     !selectedPaymentTargetIsStale &&
     (selectedPaymentTarget.type === "wallet"
-      ? canTrySelectedNwcWallet || canTrySelectedSparkWallet
+      ? canTrySelectedNwcWallet
       : selectedPaymentTarget.type === "webln"
         ? weblnAvailable
         : false)
@@ -2247,25 +1837,19 @@ function CheckoutPage() {
     addressValidForDirectPayment: currentAddressValidity.canDirectPay,
   }
   const fastEligible =
-    paymentPathEnabled &&
-    !fulfillmentBlockingMessage &&
-    isFastCheckoutEligible(fastEligibilityInput)
+    paymentPathEnabled && isFastCheckoutEligible(fastEligibilityInput)
   const usesManualInvoice =
     isGuestCheckout || selectedPaymentTarget.type === "manual"
   const getSelectedPaymentUnavailableReasons = usesManualInvoice
     ? getInvoiceCheckoutUnavailableReasons
     : getFastCheckoutUnavailableReasons
-  const fastUnavailableReasons = !paymentRequired
-    ? []
-    : fulfillmentBlockingMessage
-      ? [fulfillmentBlockingMessage]
-      : getSelectedPaymentUnavailableReasons(fastEligibilityInput)
+  const fastUnavailableReasons =
+    getSelectedPaymentUnavailableReasons(fastEligibilityInput)
   const firstFastUnavailableReason = fastUnavailableReasons[0]
   const manualInvoiceEligible =
     paymentPathEnabled &&
     !wallets.loading &&
     usesManualInvoice &&
-    !fulfillmentBlockingMessage &&
     getInvoiceCheckoutUnavailableReasons(fastEligibilityInput).length === 0
   const directCheckoutEligible = fastEligible || manualInvoiceEligible
   const fastUnavailableReasonsWithoutPricing =
@@ -2274,10 +1858,7 @@ function CheckoutPage() {
       pricingReady: true,
     })
   const pricingOnlyFastCheckoutBlocker =
-    paymentRequired &&
-    !fulfillmentBlockingMessage &&
-    pricingPreviewIsStale &&
-    fastUnavailableReasonsWithoutPricing.length === 0
+    pricingPreviewIsStale && fastUnavailableReasonsWithoutPricing.length === 0
   const showFastCheckoutSurface =
     directCheckoutEligible || pricingOnlyFastCheckoutBlocker
   const addressStatusMessage = (() => {
@@ -2333,13 +1914,6 @@ function CheckoutPage() {
   function validateCheckoutDetails(
     nextShipping: ShippingFormState
   ): ShippingValidationError[] {
-    if (isPickupCheckout) {
-      return contactFreeActive
-        ? contactFreeDetailsErrors
-        : isGuestCheckout
-          ? validateGuestPickupContactFields(nextShipping)
-          : []
-    }
     if (isAllDigital) {
       return isGuestCheckout ? validateGuestContactFields(nextShipping) : []
     }
@@ -2398,9 +1972,6 @@ function CheckoutPage() {
         subdivision: shipping.state,
         postalCode: shipping.postalCode,
       },
-      accountPubkey: draftOwnerIdentity,
-      authenticatedPubkey: signedBuyerPubkey,
-      shouldContinue: shouldContinueBuyerSession,
     })
     if (authorization.status === "changed") {
       if (rateEvidenceRefresh && rateInput && typeof rateInput === "object") {
@@ -2418,8 +1989,7 @@ function CheckoutPage() {
     }
 
     // Keep the final signed product and shipping-option evidence together
-    // with the rebuilt cart. The router must freeze its quote from this same
-    // authorization read, not from another potentially changed relay view.
+    // with the rebuilt cart.
     return authorization
   }
 
@@ -2456,10 +2026,6 @@ function CheckoutPage() {
 
   function validateCheckoutDetailsForSubmit(): boolean {
     if (!requiresCheckoutDetailsStep) return true
-    if (fulfillmentBlockingMessage) {
-      setError(fulfillmentBlockingMessage)
-      return false
-    }
     if (checkoutEvidenceIsChecking) {
       setError(
         "Wait while Conduit checks current product and fulfillment evidence."
@@ -2553,7 +2119,6 @@ function CheckoutPage() {
   }
 
   function buildContactNote(): string | undefined {
-    if (isPickupCheckout) return buildBuyerNote()
     const lines = [
       note.trim() || undefined,
       shipping.phone.trim() ? `Phone: ${shipping.phone.trim()}` : undefined,
@@ -2567,31 +2132,11 @@ function CheckoutPage() {
   }
 
   function buildGuestContact(): OrderGuestContact | undefined {
-    if (!isGuestCheckout || contactFreeActive) return undefined
+    if (!isGuestCheckout) return undefined
     const email = shipping.email.trim()
     const phone = shipping.phone.trim()
-    if (isPickupCheckout ? !email && !phone : !email || !phone) return undefined
+    if (!email || !phone) return undefined
     return { ...(email ? { email } : {}), ...(phone ? { phone } : {}) }
-  }
-
-  function buildContactFreePickup(items: CartItem[], createdAt: number) {
-    if (!contactFreeActive) return undefined
-    if (
-      !currentEventReceipt?.saved ||
-      currentEventReceipt.receipt.merchantPubkey !== selectedMerchant ||
-      !isContactFreeEventHandoff(items, createdAt) ||
-      pickupLabel.trim().length === 0 ||
-      pickupLabel.trim().length > 80
-    )
-      throw new Error(
-        "Review current event terms, enter a handoff name and retain your receipt before ordering."
-      )
-    return {
-      label: pickupLabel.trim(),
-      receiptCommitment: getEventGuestReceiptCommitment(
-        currentEventReceipt.receipt
-      ),
-    }
   }
 
   /**
@@ -2708,489 +2253,7 @@ function CheckoutPage() {
 
   // ─── Order-first path (existing flow) ───────────────────────────────────
 
-  /** Exact original-order continuation; this action never submits payment. */
-  async function continueSavedRouterOrder(
-    saved: CheckoutSparkSettledContinuation
-  ): Promise<void> {
-    const generationCurrent = () =>
-      saved.identityKind === "guest_ephemeral"
-        ? isGuestCheckout && isGuestGenerationCurrent(authGeneration)
-        : signedBuyerPubkey === saved.buyerPubkey &&
-          isAuthGenerationCurrent(authGeneration)
-    if (
-      paymentInFlightRef.current ||
-      !isQuantumRouterExecutionEnabled() ||
-      !generationCurrent()
-    )
-      return
-    const guest =
-      saved.identityKind === "guest_ephemeral"
-        ? getSessionGuestOrderSigningIdentity(saved.order.id)
-        : null
-    const connectedBuyer = guest ? null : getCheckoutBuyerIdentity()
-    const buyer =
-      guest ??
-      (connectedBuyer?.signer && signedBuyerPubkey === saved.buyerPubkey
-        ? {
-            kind: "signed_in" as const,
-            pubkey: signedBuyerPubkey,
-            signer: connectedBuyer.signer,
-          }
-        : null)
-    if (
-      !buyer ||
-      buyer.pubkey !== saved.buyerPubkey ||
-      buyer.kind !== saved.identityKind
-    ) {
-      setRouterContinuationError(
-        "Reconnect the original buyer session to continue this checkout."
-      )
-      return
-    }
-    const shouldContinue = () =>
-      generationCurrent() &&
-      isQuantumRouterExecutionEnabled() &&
-      (buyer.kind === "signed_in"
-        ? (() => {
-            const current = getCheckoutBuyerIdentity()
-            return (
-              current?.pubkey === buyer.pubkey &&
-              current.signer === buyer.signer
-            )
-          })()
-        : (() => {
-            const current = getSessionGuestOrderSigningIdentity(saved.order.id)
-            return (
-              current?.pubkey === buyer.pubkey &&
-              current.createdAt === buyer.createdAt &&
-              current.expiresAt === buyer.expiresAt
-            )
-          })())
-    paymentInFlightRef.current = true
-    setRouterContinuationError(null)
-    setStep("sending")
-    let deliveredOrderId: string | null = null
-    try {
-      const result = await withCheckoutSparkRouterPreparationLock(
-        () => {
-          if (!shouldContinue())
-            throw new Error("Checkout Spark buyer session changed.")
-        },
-        () =>
-          resumeCheckoutSparkSettledOrder({
-            checkoutId: saved.checkoutId,
-            buyer,
-            shouldContinue,
-            relayAuthMethod: guest ? undefined : (authMethod ?? undefined),
-          })
-      )
-      if (!shouldContinue()) return
-      deliveredOrderId = result.orderId
-      await resolveCheckoutOrderAttempt(result.orderId, shouldContinue)
-      if (!shouldContinue()) return
-      routerPreparedOrderRef.current = result.orderId
-      refreshRouterContinuations()
-      if (result.nextStep === "merchant_recovery") {
-        setRouterContinuedOrder({
-          order: result.orderId,
-          counterparty: saved.order.merchantPubkey,
-        })
-        setRouterContinuationError(
-          "The original private order was delivered. This browser no longer has its temporary wallet; coordinate recovery with the merchant. No new wallet, invoice, or payment was created."
-        )
-      } else {
-        void navigate({
-          to: "/orders",
-          search: {
-            order: result.orderId,
-            counterparty: saved.order.merchantPubkey,
-          },
-          replace: true,
-        })
-      }
-    } catch (cause) {
-      if (!shouldContinue()) return
-      if (
-        cause instanceof CheckoutSparkSettledContinuationManualRecoveryError
-      ) {
-        setRouterContinuedOrder({
-          order: saved.order.id,
-          counterparty: saved.order.merchantPubkey,
-        })
-      }
-      if (deliveredOrderId)
-        setRouterContinuedOrder({
-          order: deliveredOrderId,
-          counterparty: saved.order.merchantPubkey,
-        })
-      setRouterContinuationError(
-        deliveredOrderId
-          ? "The original private order was delivered, but its local recovery marker could not be finished. Open the original order to check it; do not create or pay another invoice."
-          : cause instanceof CheckoutSparkSettledFundingExpiredError
-            ? "The saved funding invoice expired. Keep the original checkout and coordinate recovery with the merchant; do not create or pay another invoice."
-            : cause instanceof
-                CheckoutSparkSettledContinuationManualRecoveryError
-              ? "The saved original order needs manual merchant recovery. Open the original order; do not rebuild it or create or pay another invoice."
-              : "The original checkout still needs recovery. Retry its exact saved delivery here; do not prepare or pay another invoice."
-      )
-      refreshRouterContinuations()
-    } finally {
-      paymentInFlightRef.current = false
-      if (shouldContinue()) setStep("payment")
-    }
-  }
-
-  /** Explicit checkout preparation; this action never submits payment. */
-  async function prepareSettledRouterOrder(): Promise<void> {
-    if (routerPreparationUnavailableMessage) {
-      setError(routerPreparationUnavailableMessage)
-      return
-    }
-    if (
-      !isQuantumRouterEnabled() ||
-      !routerBranchTargetCheckout ||
-      !selectedMerchant ||
-      !selectedPurchase ||
-      routerPreparedOrderRef.current ||
-      paymentInFlightRef.current
-    ) {
-      return
-    }
-    if (!validateCheckoutDetailsForSubmit()) return
-    if (
-      checkoutRecoveryIsChecking ||
-      checkoutRecoveryBlockingMessage ||
-      checkoutEvidenceIsChecking ||
-      fulfillmentBlockingMessage ||
-      hasUnavailableCheckoutItems
-    ) {
-      setError(
-        checkoutRecoveryBlockingMessage ??
-          fulfillmentBlockingMessage ??
-          "Wait for current checkout and saved-order verification."
-      )
-      return
-    }
-    const connectedBuyer = isGuestCheckout ? null : getCheckoutBuyerIdentity()
-    const signedIdentity = connectedBuyer?.signer
-      ? {
-          kind: "signed_in" as const,
-          pubkey: connectedBuyer.pubkey,
-          signer: connectedBuyer.signer,
-        }
-      : null
-    if (!isGuestCheckout && !signedIdentity) return
-    const guestContact = buildGuestContact()
-    if (isGuestCheckout && !guestContact && !contactFreeActive) return
-    // Freeze the submitted private details before the authoritative quote reads.
-    // Entry rechecks address consistency and the exact signed option's coverage.
-    const shippingAddress = buildShippingAddress()
-    const submittedNote = isGuestCheckout
-      ? buildBuyerNote()
-      : buildContactNote()
-    const configuration = getSparkConfiguration()
-    if (configuration.status !== "ready") {
-      setError(
-        "The temporary checkout wallet is unavailable. No order or payment was started."
-      )
-      return
-    }
-    paymentInFlightRef.current = true
-    setStep(isGuestCheckout ? "sending" : "signing")
-    setError(null)
-    const checkoutId = crypto.randomUUID()
-    const orderId =
-      contactFreeActive && currentEventReceipt?.saved
-        ? currentEventReceipt.receipt.orderId
-        : crypto.randomUUID()
-    let guestIdentity: GuestOrderSigningIdentity | null = null
-    const canContinueSettledPreparation = () => {
-      if (!shouldContinueBuyerSession() || !isQuantumRouterEnabled()) {
-        return false
-      }
-      if (!guestIdentity) return true
-      const currentGuestIdentity = getSessionGuestOrderSigningIdentity(orderId)
-      return (
-        currentGuestIdentity !== null &&
-        currentGuestIdentity.pubkey === guestIdentity.pubkey &&
-        currentGuestIdentity.createdAt === guestIdentity.createdAt &&
-        currentGuestIdentity.expiresAt === guestIdentity.expiresAt &&
-        isCurrentGuestOrderSigningIdentity(currentGuestIdentity, {
-          orderId,
-          merchantPubkey: selectedMerchant,
-        })
-      )
-    }
-    let published = false
-    let preparationStarted = false
-    let lockedPurchaseClaimDigest: string | null = null
-    try {
-      await withCheckoutSparkRouterPreparationLock(
-        async () => {
-          if (!isQuantumRouterEnabled()) {
-            throw new Error("Quantum Router is unavailable in this deployment.")
-          }
-          const claim = await cart.capturePurchase(
-            selectedPurchase.id,
-            rawCheckoutItems
-          )
-          const digest = await createCheckoutSparkPurchaseClaimDigest(claim)
-          if (
-            findBlockingCheckoutSparkPreparation(
-              listCheckoutSparkSettledPreparations(),
-              digest,
-              Date.now()
-            )
-          ) {
-            throw new Error(
-              "This cart already has a saved checkout. Continue or recover that order in Orders; do not create another funding invoice."
-            )
-          }
-          lockedPurchaseClaimDigest = digest
-        },
-        async () => {
-          if (!isQuantumRouterEnabled()) {
-            throw new Error("Quantum Router is unavailable in this deployment.")
-          }
-          const reviewedRateInput = btcUsdRateQuery.data ?? null
-          let rateInput = await getFreshPricingRateInput(checkoutItems)
-          let authorization = await assertCheckoutItemsAvailable(
-            "private_checkout",
-            rateInput
-          )
-          if (!canContinueSettledPreparation()) {
-            throw new Error(
-              "Buyer session or router availability changed before preparation."
-            )
-          }
-          let quoteAuthority = buildCheckoutSparkQuoteAuthority({
-            authorization,
-            rateInput,
-          })
-          const fiatCurrencies = getCheckoutSparkRequiredFiatCurrencies(
-            buildCheckoutSparkCommerceEvidence(quoteAuthority)
-          )
-          if (fiatCurrencies.length) {
-            rateInput = await fetchCheckoutSparkNewFiatPricing({
-              currencies: fiatCurrencies,
-              shouldContinue: canContinueSettledPreparation,
-            })
-            if (!canContinueSettledPreparation())
-              throw new Error(
-                "Buyer session changed while checking currency pricing."
-              )
-            authorization = await assertCheckoutItemsAvailable(
-              "private_checkout",
-              rateInput,
-              { reviewedRateInput }
-            )
-            quoteAuthority = buildCheckoutSparkQuoteAuthority({
-              authorization,
-              rateInput,
-              pricingPolicy: CHECKOUT_SPARK_HISTORICAL_PRICING_POLICY,
-            })
-          }
-          const purchaseClaim = await cart.capturePurchase(
-            selectedPurchase.id,
-            rawCheckoutItems
-          )
-          const purchaseClaimDigest =
-            await createCheckoutSparkPurchaseClaimDigest(purchaseClaim)
-          if (purchaseClaimDigest !== lockedPurchaseClaimDigest) {
-            throw new Error(
-              "The cart changed during checkout preparation. Review it again before continuing."
-            )
-          }
-          if (!canContinueSettledPreparation()) {
-            throw new Error("Buyer session changed before order preparation.")
-          }
-          guestIdentity = isGuestCheckout
-            ? createSessionGuestOrderSigningIdentity(orderId, selectedMerchant)
-            : null
-          const buyer = guestIdentity ?? signedIdentity
-          if (!buyer)
-            throw new Error("The checkout signing identity is unavailable.")
-          preparationStarted = true
-          const result = await prepareCheckoutSparkSettledOrder({
-            checkoutId,
-            orderId,
-            purchaseClaimDigest,
-            quoteAuthority,
-            buyer,
-            network: configuration.network,
-            nowMs: Date.now(),
-            shouldContinue: canContinueSettledPreparation,
-            note: submittedNote,
-            guestContact,
-            contactFreePickup: buildContactFreePickup(
-              authorization.items,
-              Date.now()
-            ),
-            shippingAddress,
-            relayAuthMethod: guestIdentity
-              ? undefined
-              : (authMethod ?? undefined),
-          })
-          published = true
-          routerPreparedOrderRef.current = orderId
-          clearCheckoutShippingSession()
-          if (!canContinueSettledPreparation()) {
-            throw new Error(
-              "The private order was accepted, but the buyer session or router availability changed. Continue it in Orders; do not start another checkout."
-            )
-          }
-          if (purchaseClaim) await cart.consumePurchase(purchaseClaim)
-          await resolveCheckoutOrderAttempt(orderId)
-          void result.published.delivery.startPostAcceptanceWork?.()
-          void navigate({
-            to: "/orders",
-            search: { order: orderId, counterparty: selectedMerchant },
-            replace: true,
-          })
-        }
-      )
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Private router preparation failed."
-      if (published) {
-        routerPreparedOrderRef.current = orderId
-        setError(
-          "The private router order was prepared. Continue it in Orders; do not prepare another invoice. " +
-            message
-        )
-      } else {
-        let recoveryState: "absent" | "present" | "unreadable" = "unreadable"
-        try {
-          recoveryState = getCheckoutSparkSettledPreparation(checkoutId)
-            ? "present"
-            : "absent"
-        } catch {
-          // An unreadable store is not proof that no wallet was prepared.
-        }
-        if (
-          canRetryCheckoutSparkSettledPreparation({
-            cause,
-            recoveryState,
-            preparationStarted,
-          })
-        ) {
-          // A failed admission or typed preflight with no saved wallet is safe
-          // to retry. Once preparation starts, all other failures stay closed.
-          if (guestIdentity) clearSessionGuestOrderSigningIdentity(orderId)
-          setError(
-            cause instanceof CheckoutSparkSettledPreparationAbandonedError
-              ? `The unfunded preparation was safely closed before any recovery publication or funding exposure. Setup stopped while ${cause.preparationStepDescription}. You can retry this purchase.`
-              : preparationStarted
-                ? "A required recipient's payout setup could not be verified. No checkout wallet or order was created; retry after their profile, payment endpoint, or network is ready. " +
-                  message
-                : message
-          )
-        } else {
-          routerPreparedOrderRef.current = orderId
-          setError(
-            "Settled router preparation could not be confirmed. Do not retry this checkout without checking recovery first. " +
-              message
-          )
-        }
-      }
-      setStep("payment")
-    } finally {
-      paymentInFlightRef.current = false
-      if (canContinueSettledPreparation()) refreshRouterContinuations()
-    }
-  }
-
-  async function continueFreePurchaseDelivery(
-    saved: EventMarketFreePurchaseDelivery,
-    capturedClaim?: CartPurchaseClaim | null
-  ): Promise<void> {
-    if (!shouldContinueBuyerSession())
-      throw new Error("The buyer session changed.")
-    let row = saved
-    if (!row.merchantDelivered) {
-      let lifecycle = await getOrderLifecycle(row.orderId)
-      if (
-        lifecycle &&
-        lifecycle.buyerPubkey === row.senderPubkey &&
-        lifecycle.merchantPubkey === row.merchantPubkey &&
-        lifecycle.orderDeliveryStatus !== "sent"
-      ) {
-        lifecycle = await retryOrderRelayDelivery(
-          row.orderId,
-          row.senderPubkey,
-          {
-            allowGuest: row.buyerIdentityKind === "guest_ephemeral",
-            shouldContinue: shouldContinueBuyerSession,
-          }
-        )
-      }
-      if (lifecycle?.orderDeliveryStatus !== "sent") {
-        throw new Error(
-          "The original Merchant order still needs delivery. Open the existing order in Orders; do not submit a new one."
-        )
-      }
-      row = await markFreePurchaseMerchantDelivered({
-        handoffId: row.handoffId,
-        shouldContinue: shouldContinueBuyerSession,
-      })
-    }
-    await retryStoredEventMarketFreePurchaseDelivery({
-      handoffId: row.handoffId,
-      shouldContinue: shouldContinueBuyerSession,
-    })
-    if (!shouldContinueBuyerSession())
-      throw new Error("The buyer session changed after relay acceptance.")
-    const claim =
-      capturedClaim ??
-      (selectedPurchase
-        ? await cart.capturePurchase(selectedPurchase.id, rawCheckoutItems)
-        : null)
-    // Do not consume newly-added cart batches while finishing an older order.
-    if (
-      claim &&
-      (await createCheckoutSparkPurchaseClaimDigest(claim)) ===
-        row.purchaseClaimDigest
-    )
-      await cart.consumePurchase(claim)
-    await resolveCheckoutOrderAttempt(row.orderId)
-    clearCheckoutShippingSession()
-    void freePurchaseDeliveriesQuery.refetch()
-    void navigate({
-      to: "/orders",
-      search: { order: row.orderId },
-      replace: true,
-    })
-  }
-
-  async function retryFreePurchaseDelivery(): Promise<void> {
-    if (!pendingFreePurchase || paymentInFlightRef.current) return
-    paymentInFlightRef.current = true
-    setError(null)
-    setStep("sending")
-    try {
-      await continueFreePurchaseDelivery(pendingFreePurchase)
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Saved pickup delivery needs retry."
-      )
-      setStep("payment")
-    } finally {
-      paymentInFlightRef.current = false
-      void freePurchaseDeliveriesQuery.refetch()
-    }
-  }
-
   async function placeOrder(): Promise<void> {
-    if (routerBranchTargetCheckout) {
-      setError(
-        "This purchase requires the private router order. Direct checkout is disabled for this purchase."
-      )
-      return
-    }
     if (!selectedMerchant || !selectedPurchase || checkoutItems.length === 0) {
       return
     }
@@ -3206,17 +2269,11 @@ function CheckoutPage() {
       ? getCheckoutBuyerIdentity()
       : null
     if (signedBuyerPubkey && !signedBuyerIdentity) return
-    if (!signedBuyerIdentity && !(isGuestCheckout && verifiedZeroCostPickup)) {
-      return
-    }
+    if (!signedBuyerIdentity) return
     if (checkoutEvidenceIsChecking) {
       setError(
         "Wait while Conduit checks current product and fulfillment evidence."
       )
-      return
-    }
-    if (fulfillmentBlockingMessage) {
-      setError(fulfillmentBlockingMessage)
       return
     }
     if (paymentInFlightRef.current) return
@@ -3228,7 +2285,6 @@ function CheckoutPage() {
     let startOrderPostAcceptanceWork: (() => Promise<unknown>) | null = null
 
     let purchaseClaim: CartPurchaseClaim | null = null
-    let freePurchaseDelivery: EventMarketFreePurchaseDelivery | null = null
 
     setError(null)
     setStep(isGuestCheckout ? "sending" : "signing")
@@ -3247,12 +2303,7 @@ function CheckoutPage() {
       if (checkoutPricing.status !== "ok") {
         throw new Error(checkoutPricing.reason)
       }
-      assertCheckoutEventDirectCheckoutAllowed(
-        authoritativeCheckoutItems,
-        checkoutPricing.totalSats,
-        Date.now()
-      )
-      if (!signedBuyerPubkey && checkoutPricing.paymentRequired) {
+      if (!signedBuyerPubkey) {
         throw new Error(
           "Connect a signer or use Lightning for an order that requires payment."
         )
@@ -3261,44 +2312,9 @@ function CheckoutPage() {
         selectedPurchase.id,
         rawCheckoutItems
       )
-      const freeOrganizerPurchase =
-        checkoutPricing.totalSats === 0 &&
-        authoritativeCheckoutItems.some(
-          (item) =>
-            item.fulfillment?.type === "event_market_pickup" &&
-            item.fulfillment.mode === "organizer_handoff"
-        )
-      const purchaseClaimDigest = freeOrganizerPurchase
-        ? await createCheckoutSparkPurchaseClaimDigest(purchaseClaim)
-        : null
-      const previousFreePurchase = freeOrganizerPurchase
-        ? (
-            await loadEventMarketFreePurchaseDeliveries({
-              merchantPubkey: selectedMerchant,
-            })
-          ).find(
-            (row) =>
-              row.purchaseClaimDigest === purchaseClaimDigest &&
-              row.merchantPubkey === selectedMerchant &&
-              (signedBuyerPubkey
-                ? row.senderPubkey === signedBuyerPubkey
-                : row.buyerIdentityKind === "guest_ephemeral")
-          )
-        : undefined
-      if (previousFreePurchase) {
-        freePurchaseDelivery = previousFreePurchase
-        publishedOrderId = previousFreePurchase.orderId
-        await continueFreePurchaseDelivery(previousFreePurchase, purchaseClaim)
-        paymentInFlightRef.current = false
-        return
-      }
-
       const orderTotalSats = checkoutPricing.totalSats
 
-      const orderId =
-        contactFreeActive && currentEventReceipt?.saved
-          ? currentEventReceipt.receipt.orderId
-          : crypto.randomUUID()
+      const orderId = crypto.randomUUID()
       publishedOrderId = orderId
       const guestIdentity = signedBuyerPubkey
         ? null
@@ -3312,12 +2328,8 @@ function CheckoutPage() {
         ? ("guest_ephemeral" as const)
         : ("signed_in" as const)
       const guestContact = buildGuestContact()
-      if (guestIdentity && !guestContact && !contactFreeActive) {
-        throw new Error(
-          isPickupCheckout
-            ? "Email or phone is required for guest pickup."
-            : "Phone and email are required for guest checkout."
-        )
+      if (guestIdentity && !guestContact) {
+        throw new Error("Phone and email are required for guest checkout.")
       }
       const orderCreatedAt = guestIdentity?.createdAt ?? Date.now()
       const currency = "SATS"
@@ -3338,49 +2350,10 @@ function CheckoutPage() {
         shippingCostStatus: checkoutPricing.shippingCost.status,
         shippingAddress: buildShippingAddress(),
         guestContact,
-        contactFreePickup: buildContactFreePickup(
-          authoritativeCheckoutItems,
-          orderCreatedAt
-        ),
         note: guestIdentity ? buildBuyerNote() : buildContactNote(),
         createdAt: orderCreatedAt,
       }
       const validatedPayload = orderSchema.parse(payload)
-      if (
-        orderTotalSats === 0 &&
-        validatedPayload.items.some(
-          (item) =>
-            item.fulfillment?.type === "event_market_pickup" &&
-            item.fulfillment.mode === "organizer_handoff"
-        )
-      ) {
-        const authority = buildCheckoutSparkQuoteAuthority({
-          authorization: checkoutAuthorization,
-          rateInput: freshPricingRate,
-          nowMs: orderCreatedAt,
-        })
-        if (!authority.eventMarket || !authority.pickupSourceEvents)
-          throw new Error("Current organizer pickup evidence is unavailable.")
-        const freePurchase = createEventMarketFreePurchase({
-          order: validatedPayload,
-          commerceQuote: buildCheckoutSparkCommerceEvidence(authority),
-          eventMarket: authority.eventMarket,
-          sourceEvents: authority.pickupSourceEvents,
-        })
-        freePurchaseDelivery = await prepareEventMarketFreePurchaseDelivery({
-          payload: freePurchase,
-          deferPersistence: true,
-          identity: guestIdentity ?? {
-            kind: "signed_in",
-            pubkey: buyerIdentity.pubkey,
-            signer: buyerIdentity.signer,
-          },
-          purchaseId: selectedPurchase.id,
-          purchaseClaimDigest: purchaseClaimDigest!,
-          shouldContinue: shouldContinueBuyerSession,
-        })
-      }
-
       const rumor = {
         id: "",
         pubkey: buyerPubkey,
@@ -3403,7 +2376,6 @@ function CheckoutPage() {
           rumor.tags.push(["shipping", item.shippingOptionId])
         }
       }
-      rumor.tags.push(...buildEventMarketOrderRumorTags(validatedPayload))
       rumor.tags = appendConduitClientTag(rumor.tags, "market")
       rumor.content = serializeOrderRumorContent({
         ...payload,
@@ -3414,9 +2386,6 @@ function CheckoutPage() {
       const addressValidity = computeAddressValidity(shippingAddress)
       const orderLifecycle: StagedOrderLifecycleInput = {
         orderId,
-        ...(freePurchaseDelivery
-          ? { eventMarketFreePurchaseDelivery: freePurchaseDelivery }
-          : {}),
         claimedReferralSource: getCheckoutReferralClaim(
           selectedMerchant,
           selectedPurchase?.id,
@@ -3428,9 +2397,7 @@ function CheckoutPage() {
         buyerIdentityKind,
         merchantPubkey: selectedMerchant,
         checkoutMode: "pay_later",
-        merchantLightningAddress: checkoutPricing.paymentRequired
-          ? (merchantLud16 ?? undefined)
-          : undefined,
+        merchantLightningAddress: merchantLud16 ?? undefined,
         items: buildLifecycleItems(items),
         itemSubtotalSats: checkoutPricing.itemSubtotalSats,
         shippingCostSats:
@@ -3467,19 +2434,8 @@ function CheckoutPage() {
       )
       startOrderPostAcceptanceWork = delivery.startPostAcceptanceWork ?? null
       orderDelivered = true
-      // Merchant delivery ends the contact draft's lifetime, even if the
-      // separate organizer packet still needs exact-wrap delivery repair.
+      // Merchant delivery ends the contact draft's lifetime.
       clearCheckoutShippingSession()
-      if (freePurchaseDelivery) {
-        freePurchaseDelivery = await markFreePurchaseMerchantDelivered({
-          handoffId: freePurchaseDelivery.handoffId,
-          shouldContinue: shouldContinueBuyerSession,
-        })
-        await retryStoredEventMarketFreePurchaseDelivery({
-          handoffId: freePurchaseDelivery.handoffId,
-          shouldContinue: shouldContinueBuyerSession,
-        })
-      }
 
       if (!shouldContinueBuyerSession()) {
         throw new Error(
@@ -3515,37 +2471,6 @@ function CheckoutPage() {
       const acceptedOrder =
         orderDelivered || stagedOrder?.orderDeliveryStatus === "sent"
       const buyerSessionCurrent = shouldContinueBuyerSession()
-      if (
-        freePurchaseDelivery &&
-        !stagedOrderReadFailed &&
-        !stagedOrder &&
-        !acceptedOrder &&
-        e instanceof BuyerOrderPublishError &&
-        e.phase === "not_staged"
-      ) {
-        try {
-          await discardUnsubmittedFreePurchaseDelivery({
-            handoffId: freePurchaseDelivery.handoffId,
-            originalOrderFailure: e,
-          })
-          freePurchaseDelivery = null
-        } catch {
-          // Retain the exact attempt when durable cleanup cannot be confirmed.
-        }
-      }
-      if (freePurchaseDelivery) {
-        // Merchant acceptance is not organizer delivery. Retain the original
-        // order and exact ciphertext rather than silently consuming the cart.
-        setError(
-          e instanceof Error
-            ? e.message
-            : "Continue the saved pickup request; do not send a new order."
-        )
-        setStep("payment")
-        paymentInFlightRef.current = false
-        void freePurchaseDeliveriesQuery.refetch()
-        return
-      }
       if (acceptedOrder && publishedOrderId && !buyerSessionCurrent) {
         setError(
           "A merchant relay accepted this order, but checkout stopped because the buyer session changed. Switch back to the original session and open Orders; do not submit another order."
@@ -3686,12 +2611,6 @@ function CheckoutPage() {
   async function payNow(
     zapAuthorization: HudZapAuthorization | null = null
   ): Promise<void> {
-    if (routerBranchTargetCheckout) {
-      setError(
-        "This purchase requires the private router order. Direct payment is disabled for this purchase."
-      )
-      return
-    }
     if (!selectedMerchant || !selectedPurchase || checkoutItems.length === 0) {
       return
     }
@@ -3707,18 +2626,10 @@ function CheckoutPage() {
       ? getCheckoutBuyerIdentity()
       : null
     if (signedBuyerPubkey && !connectedBuyerIdentity) return
-    if (pricingPreview.status === "ok" && !pricingPreview.paymentRequired) {
-      setError("This free pickup order must be sent without starting payment.")
-      return
-    }
     if (checkoutEvidenceIsChecking) {
       setError(
         "Wait while Conduit checks current product and fulfillment evidence."
       )
-      return
-    }
-    if (fulfillmentBlockingMessage) {
-      setError(fulfillmentBlockingMessage)
       return
     }
     if (selectedPaymentTargetIsStale) {
@@ -3866,16 +2777,6 @@ function CheckoutPage() {
       if (pricingIntent.status !== "ok") {
         throw new Error(pricingIntent.reason)
       }
-      assertCheckoutEventDirectCheckoutAllowed(
-        authoritativeCheckoutItems,
-        pricingIntent.totalSats,
-        Date.now()
-      )
-      if (!pricingIntent.paymentRequired) {
-        throw new Error(
-          "This free pickup order must be sent without starting payment."
-        )
-      }
       assertClaimedZapAuthorization(
         zapAuthorization,
         pricingIntent.totalMsats,
@@ -3926,16 +2827,8 @@ function CheckoutPage() {
         !!wallet.connection &&
         wallet.status === "pay-capable" &&
         !finalWalletPaymentConstraint
-      const shouldTrySelectedSparkWallet =
-        !isGuestCheckout &&
-        selectedWallet?.providerId === "spark" &&
-        selectedWalletRuntime?.status === "ready" &&
-        !finalWalletPaymentConstraint
 
-      const orderId =
-        contactFreeActive && currentEventReceipt?.saved
-          ? currentEventReceipt.receipt.orderId
-          : crypto.randomUUID()
+      const orderId = crypto.randomUUID()
       publishedOrderId = orderId
 
       const guestIdentity = connectedBuyerIdentity
@@ -3950,12 +2843,8 @@ function CheckoutPage() {
         ? ("guest_ephemeral" as const)
         : ("signed_in" as const)
       const guestContact = buildGuestContact()
-      if (guestIdentity && !guestContact && !contactFreeActive) {
-        throw new Error(
-          isPickupCheckout
-            ? "Email or phone is required for guest pickup."
-            : "Phone and email are required for guest checkout."
-        )
+      if (guestIdentity && !guestContact) {
+        throw new Error("Phone and email are required for guest checkout.")
       }
       const orderCreatedAt = guestIdentity?.createdAt ?? Date.now()
       const currency = "SATS"
@@ -3971,10 +2860,6 @@ function CheckoutPage() {
         shippingCostStatus: checkoutPricing.shippingCost.status,
         shippingAddress,
         guestContact,
-        contactFreePickup: buildContactFreePickup(
-          authoritativeCheckoutItems,
-          orderCreatedAt
-        ),
         note: guestIdentity ? buildBuyerNote() : buildContactNote(),
         createdAt: orderCreatedAt,
         pricingQuote: checkoutPricing.quote,
@@ -4003,9 +2888,6 @@ function CheckoutPage() {
           orderRumor.tags.push(["shipping", item.shippingOptionId])
         }
       }
-      orderRumor.tags.push(
-        ...buildEventMarketOrderRumorTags(validatedOrderPayload)
-      )
       orderRumor.tags = appendConduitClientTag(orderRumor.tags, "market")
       orderRumor.content = serializeOrderRumorContent({
         ...orderPayload,
@@ -4015,7 +2897,7 @@ function CheckoutPage() {
       const canAutoPay =
         !guestIdentity &&
         (selectedPaymentTarget.type === "wallet"
-          ? shouldTrySelectedNwcWallet || shouldTrySelectedSparkWallet
+          ? shouldTrySelectedNwcWallet
           : selectedPaymentTarget.type === "webln"
             ? webLnAvailableNow
             : false)
@@ -4102,8 +2984,7 @@ function CheckoutPage() {
       clearCheckoutShippingSession()
 
       // Payment continues on the focused surface after the durable first ACK.
-      // The non-interactive rails can run in the background; Spark's fee
-      // approval is owned by the focused order detail.
+      // The non-interactive rails run in the background.
       const purchaseCleanup = Promise.resolve()
         .then(() =>
           purchaseClaim ? cart.consumePurchase(purchaseClaim) : undefined
@@ -4138,19 +3019,12 @@ function CheckoutPage() {
         },
       }
 
-      if (
-        storedPaymentTarget.type === "wallet" &&
-        storedPaymentTarget.providerId === "spark"
-      ) {
-        queueSparkPaymentHandoff(serviceCtx, purchaseCleanup)
-      } else {
-        void runOrderPayment(serviceCtx)
-          .then(async () => {
-            await purchaseCleanup
-            await resolveCheckoutOrderAttemptAfterPaymentProgress(orderId)
-          })
-          .catch(() => {})
-      }
+      void runOrderPayment(serviceCtx)
+        .then(async () => {
+          await purchaseCleanup
+          await resolveCheckoutOrderAttemptAfterPaymentProgress(orderId)
+        })
+        .catch(() => {})
 
       void purchaseCleanup.catch(() => {
         // Orders retains the accepted-order recovery marker if cleanup fails.
@@ -4301,30 +3175,6 @@ function CheckoutPage() {
     ) {
       return
     }
-    if (routerBranchTargetCheckout) {
-      // The HUD authorized the commerce estimate, not this route's final gross
-      // funding total. Consume it as review intent only; never auto-fund.
-      const generationChanged =
-        autoZapAuthorizationGenerationRef.current !== authGeneration
-      const rejection = getHudZapAuthorizationRejection(autoZapAuthorization, {
-        merchantPubkey: selectedMerchant,
-        purchaseId: selectedPurchase?.id,
-        buyerPubkey: signedBuyerPubkey,
-        items: checkoutItems,
-        totalMsats:
-          pricingPreview.status === "ok" ? pricingPreview.totalMsats : null,
-      })
-      autoZapAuthorizationGenerationRef.current = null
-      setAutoZapAuthorization(null)
-      autoZapStartedRef.current = true
-      if (!signerConnected || generationChanged || rejection) {
-        setError("Zap out details changed. Review checkout before paying.")
-      } else {
-        setError(null)
-      }
-      setStep("payment")
-      return
-    }
     if (!signerConnected) {
       autoZapAuthorizationGenerationRef.current = null
       setAutoZapAuthorization(null)
@@ -4391,7 +3241,6 @@ function CheckoutPage() {
     firstFastUnavailableReason,
     hasUnavailableCheckoutItems,
     pricingPreview,
-    routerBranchTargetCheckout,
     selectedMerchant,
     selectedPurchase?.id,
     signerConnected,
@@ -4411,55 +3260,6 @@ function CheckoutPage() {
 
   // ─── Empty / multi-merchant guards ──────────────────────────────────────
 
-  const pendingPreparationPanel =
-    routerContinuations.length > 0 ||
-    routerContinuationError ||
-    routerContinuedOrder ? (
-      <section
-        aria-label="Saved checkout recovery"
-        className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4"
-      >
-        <h2 className="font-semibold text-[var(--text-primary)]">
-          Continue the original checkout
-        </h2>
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">
-          This uses the saved order and its exact delivery, not the current
-          cart. It creates no new funding invoice and sends no payment.
-        </p>
-        {routerContinuationError && (
-          <p role="alert" className="mt-2 text-sm text-[var(--text-secondary)]">
-            {routerContinuationError}
-          </p>
-        )}
-        <div className="mt-3 flex flex-wrap gap-3">
-          {routerContinuations.map((saved, index) => (
-            <Button
-              key={saved.checkoutId}
-              type="button"
-              disabled={
-                step === "sending" ||
-                step === "signing" ||
-                authPending ||
-                !!signerBlockedMessage
-              }
-              onClick={() => void continueSavedRouterOrder(saved)}
-            >
-              {routerContinuations.length > 1
-                ? `Continue saved checkout ${index + 1}`
-                : "Continue saved checkout"}
-            </Button>
-          ))}
-          {routerContinuedOrder && (
-            <Button asChild variant="outline">
-              <Link to="/orders" search={routerContinuedOrder}>
-                Open original order
-              </Link>
-            </Button>
-          )}
-        </div>
-      </section>
-    ) : null
-
   if (!cart.hydrated) {
     return (
       <div
@@ -4476,28 +3276,23 @@ function CheckoutPage() {
     return (
       <div className="space-y-6">
         <CheckoutBreadcrumb current="order" />
-        {pendingPreparationPanel}
         <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-8 sm:p-10">
           <h1 className="text-balance text-4xl font-semibold text-[var(--text-primary)]">
             Choose a purchase before ordering
           </h1>
           <p className="mt-3 max-w-2xl text-pretty text-sm leading-7 text-[var(--text-secondary)]">
-            Orders use one merchant and one compatible delivery or event pickup
-            group at a time. Nothing else in your cart will be removed.
+            Orders use one merchant and one compatible delivery group at a time.
+            Nothing else in your cart will be removed.
           </p>
           {choices.length > 0 ? (
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               {choices.map((group) => {
                 const purchaseReference = getCartPurchaseReference(group.id)
-                const futurePickup =
-                  group.items[0]?.fulfillment?.type === "event_market_pickup"
-                    ? group.items[0].fulfillment
-                    : null
-                const label = futurePickup
-                  ? `Event pickup · ${futurePickup.assignment} · ${formatEventMarketPickupDate(futurePickup)}`
-                  : group.items.some((item) => item.format !== "digital")
-                    ? "Shipping / delivery"
-                    : "Digital delivery"
+                const label = group.items.some(
+                  (item) => item.format !== "digital"
+                )
+                  ? "Shipping / delivery"
+                  : "Digital delivery"
                 return (
                   <Button
                     key={group.id}
@@ -4549,7 +3344,6 @@ function CheckoutPage() {
     return (
       <div className="space-y-6">
         <CheckoutBreadcrumb current="order" />
-        {pendingPreparationPanel}
         <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-8 sm:p-10">
           <h1 className="text-4xl font-semibold tracking-tight text-[var(--text-primary)]">
             Cart is empty
@@ -4597,7 +3391,6 @@ function CheckoutPage() {
   return (
     <div className="space-y-6">
       <CheckoutBreadcrumb current="order" includesShippingStep={false} />
-      {pendingPreparationPanel}
 
       <h1 className="text-balance text-3xl font-semibold text-[var(--text-primary)] sm:text-4xl">
         Checkout
@@ -4657,40 +3450,11 @@ function CheckoutPage() {
         </div>
       ) : null}
 
-      {mixedFulfillmentMessage ? (
-        <div
-          role="alert"
-          className="flex flex-col gap-4 rounded-[var(--radius-md)] border border-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_8%,transparent)] p-4 text-sm text-[var(--text-secondary)] sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warning-text)]" />
-            <div>
-              <div className="font-medium text-[var(--text-primary)]">
-                Separate fulfillment required
-              </div>
-              <p className="mt-1 leading-6">{mixedFulfillmentMessage}</p>
-            </div>
-          </div>
-          <Button asChild variant="outline" className="shrink-0">
-            <Link
-              to="/cart"
-              search={{
-                merchant: pubkeyToNpub(selectedMerchant!),
-                purchase: selectedPurchase?.id,
-              }}
-            >
-              Review cart
-            </Link>
-          </Button>
-        </div>
-      ) : null}
-
       <div
         inert={step === "signing" || step === "sending"}
         className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,520px)]"
       >
         <OrderSummary
-          fulfillmentChangesDisabled={step !== "shipping"}
           items={checkoutItems}
           merchantPubkey={selectedMerchant!}
           accountPubkey={draftOwnerIdentity}
@@ -4698,10 +3462,7 @@ function CheckoutPage() {
           shouldContinue={() => authGenerationRef.current === authGeneration}
           btcUsdRate={btcUsdRate}
           availabilityByProductId={checkoutAvailability.availabilityByProductId}
-          pickupHandlerIdentity={pickupHandlerIdentity}
           formatPrice={shopperPricing.formatPrice}
-          routerFundingSeparate={routerBranchTargetCheckout}
-          nativeTreasuryConfigured={nativeTreasuryConfigured}
           className="lg:order-2 lg:sticky lg:top-6"
         />
         <section className="space-y-5">
@@ -4712,37 +3473,6 @@ function CheckoutPage() {
                 <h2 className="text-balance text-xl font-semibold text-[var(--text-primary)]">
                   {isShippingCheckout ? "Delivery details" : "Contact"}
                 </h2>
-                {isGuestCheckout && isPickupCheckout ? (
-                  <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                    Email or phone is required for this guest pickup unless you
-                    choose an eligible contact-free handoff. Only the merchant
-                    receives your details.
-                  </p>
-                ) : null}
-
-                {contactFreeEligible ? (
-                  <div className="mt-4 space-y-3">
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={contactFreeActive}
-                        onCheckedChange={(checked) =>
-                          setContactFreeRequested(checked === true)
-                        }
-                      />
-                      Use a name only for handoff
-                    </label>
-                    {contactFreeActive && selectedMerchant ? (
-                      <EventGuestReceiptDetails
-                        merchantPubkey={selectedMerchant}
-                        scope={receiptScope}
-                        label={pickupLabel}
-                        onLabelChange={setPickupLabel}
-                        draft={currentEventReceipt}
-                        onDraftChange={setEventReceiptDraft}
-                      />
-                    ) : null}
-                  </div>
-                ) : null}
                 <div className="mt-5 grid gap-4">
                   {shippingAttempted && shippingErrors.length > 0 && (
                     <div className="rounded-[var(--radius-md)] border border-error/30 bg-error/10 px-4 py-3 text-sm text-[var(--error-text)]">
@@ -4958,147 +3688,140 @@ function CheckoutPage() {
                   )}
 
                   {/* Contact */}
-                  {!contactFreeActive && (
+                  <div
+                    className={
+                      isShippingCheckout
+                        ? "border-t border-[var(--border)] pt-5"
+                        : ""
+                    }
+                  >
+                    {isShippingCheckout ? (
+                      <div className="text-sm font-medium text-[var(--text-primary)]">
+                        Contact
+                      </div>
+                    ) : null}
                     <div
-                      className={
-                        isShippingCheckout
-                          ? "border-t border-[var(--border)] pt-5"
-                          : ""
-                      }
+                      className={`${isShippingCheckout ? "mt-4" : ""} grid gap-4 sm:grid-cols-2`}
                     >
-                      {isShippingCheckout ? (
-                        <div className="text-sm font-medium text-[var(--text-primary)]">
-                          Contact
-                        </div>
-                      ) : null}
-                      <div
-                        className={`${isShippingCheckout ? "mt-4" : ""} grid gap-4 sm:grid-cols-2`}
-                      >
-                        <div className="grid gap-1 [&>p]:mt-1">
-                          {!isShippingCheckout ? (
+                      <div className="grid gap-1 [&>p]:mt-1">
+                        {!isShippingCheckout ? (
+                          <>
+                            <Label htmlFor="phone-country">Phone country</Label>
+                            <Combobox
+                              id="phone-country"
+                              value={shipping.country}
+                              selectedLabel={getCountryLabel(shipping.country)}
+                              options={COUNTRY_COMBOBOX_OPTIONS}
+                              onValueChange={(countryCode) =>
+                                updateShipping("country", countryCode)
+                              }
+                              placeholder="Choose country for a local number"
+                              searchPlaceholder="Search countries..."
+                              emptyText="No supported countries found."
+                              triggerClassName="h-10 rounded-[var(--radius-md)] bg-[var(--surface-elevated)]"
+                              contentClassName="rounded-[var(--radius-md)] border-[var(--border-overlay)] bg-[var(--surface-overlay)]"
+                            />
+                          </>
+                        ) : null}
+                        <Label htmlFor="ship-phone">
+                          Phone
+                          {requiresBothContactMethods && (
                             <>
-                              <Label htmlFor="phone-country">
-                                Phone country
-                              </Label>
-                              <Combobox
-                                id="phone-country"
-                                value={shipping.country}
-                                selectedLabel={getCountryLabel(
-                                  shipping.country
-                                )}
-                                options={COUNTRY_COMBOBOX_OPTIONS}
-                                onValueChange={(countryCode) =>
-                                  updateShipping("country", countryCode)
-                                }
-                                placeholder="Choose country for a local number"
-                                searchPlaceholder="Search countries..."
-                                emptyText="No supported countries found."
-                                triggerClassName="h-10 rounded-[var(--radius-md)] bg-[var(--surface-elevated)]"
-                                contentClassName="rounded-[var(--radius-md)] border-[var(--border-overlay)] bg-[var(--surface-overlay)]"
-                              />
+                              {" "}
+                              <span className="text-[var(--error-text)]">
+                                *
+                              </span>
                             </>
-                          ) : null}
-                          <Label htmlFor="ship-phone">
-                            Phone
-                            {requiresBothContactMethods && (
-                              <>
-                                {" "}
-                                <span className="text-[var(--error-text)]">
-                                  *
-                                </span>
-                              </>
-                            )}
-                          </Label>
-                          <Input
-                            id="ship-phone"
-                            type="tel"
-                            inputMode="tel"
-                            value={shipping.phone}
-                            onChange={(e) =>
-                              updateShipping("phone", e.target.value)
-                            }
-                            onBlur={() => {
-                              updateShipping(
-                                "phone",
-                                normalizeCheckoutPhone(
-                                  shipping.phone,
-                                  shipping.country
-                                )
+                          )}
+                        </Label>
+                        <Input
+                          id="ship-phone"
+                          type="tel"
+                          inputMode="tel"
+                          value={shipping.phone}
+                          onChange={(e) =>
+                            updateShipping("phone", e.target.value)
+                          }
+                          onBlur={() => {
+                            updateShipping(
+                              "phone",
+                              normalizeCheckoutPhone(
+                                shipping.phone,
+                                shipping.country
                               )
-                              markShippingFieldTouched("phone")
-                            }}
-                            autoComplete="tel"
-                            placeholder="Local or + country code number"
-                            aria-invalid={fieldInvalid("phone")}
-                            aria-required={requiresBothContactMethods}
-                            required={requiresBothContactMethods}
-                            aria-describedby={
-                              fieldInvalid("phone")
-                                ? SHIPPING_PHONE_ERROR_ID
-                                : undefined
-                            }
-                            className={fieldClassName("phone")}
-                          />
-                          <p className="text-sm text-[var(--text-muted)]">
-                            {isShippingCheckout
-                              ? "Local numbers use your delivery country. "
-                              : "Local numbers use the country selected above. "}
-                            Or include + and the country code for another
-                            country.
+                            )
+                            markShippingFieldTouched("phone")
+                          }}
+                          autoComplete="tel"
+                          placeholder="Local or + country code number"
+                          aria-invalid={fieldInvalid("phone")}
+                          aria-required={requiresBothContactMethods}
+                          required={requiresBothContactMethods}
+                          aria-describedby={
+                            fieldInvalid("phone")
+                              ? SHIPPING_PHONE_ERROR_ID
+                              : undefined
+                          }
+                          className={fieldClassName("phone")}
+                        />
+                        <p className="text-sm text-[var(--text-muted)]">
+                          {isShippingCheckout
+                            ? "Local numbers use your delivery country. "
+                            : "Local numbers use the country selected above. "}
+                          Or include + and the country code for another country.
+                        </p>
+                        {fieldInvalid("phone") && (
+                          <p
+                            id={SHIPPING_PHONE_ERROR_ID}
+                            className="text-xs text-[var(--error-text)]"
+                          >
+                            {fieldError("phone")}
                           </p>
-                          {fieldInvalid("phone") && (
-                            <p
-                              id={SHIPPING_PHONE_ERROR_ID}
-                              className="text-xs text-[var(--error-text)]"
-                            >
-                              {fieldError("phone")}
-                            </p>
+                        )}
+                      </div>
+                      <div className="grid gap-1 [&>p]:mt-1">
+                        <Label htmlFor="ship-email">
+                          Email
+                          {requiresBothContactMethods && (
+                            <>
+                              {" "}
+                              <span className="text-[var(--error-text)]">
+                                *
+                              </span>
+                            </>
                           )}
-                        </div>
-                        <div className="grid gap-1 [&>p]:mt-1">
-                          <Label htmlFor="ship-email">
-                            Email
-                            {requiresBothContactMethods && (
-                              <>
-                                {" "}
-                                <span className="text-[var(--error-text)]">
-                                  *
-                                </span>
-                              </>
-                            )}
-                          </Label>
-                          <Input
-                            id="ship-email"
-                            type="email"
-                            value={shipping.email}
-                            onChange={(e) =>
-                              updateShipping("email", e.target.value)
-                            }
-                            onBlur={() => markShippingFieldTouched("email")}
-                            autoComplete="email"
-                            placeholder="jane@example.com"
-                            aria-invalid={fieldInvalid("email")}
-                            aria-required={requiresBothContactMethods}
-                            aria-describedby={
-                              fieldInvalid("email")
-                                ? SHIPPING_EMAIL_ERROR_ID
-                                : undefined
-                            }
-                            required={requiresBothContactMethods}
-                            className={fieldClassName("email")}
-                          />
-                          {fieldInvalid("email") && (
-                            <p
-                              id={SHIPPING_EMAIL_ERROR_ID}
-                              className="text-xs text-[var(--error-text)]"
-                            >
-                              {fieldError("email")}
-                            </p>
-                          )}
-                        </div>
+                        </Label>
+                        <Input
+                          id="ship-email"
+                          type="email"
+                          value={shipping.email}
+                          onChange={(e) =>
+                            updateShipping("email", e.target.value)
+                          }
+                          onBlur={() => markShippingFieldTouched("email")}
+                          autoComplete="email"
+                          placeholder="jane@example.com"
+                          aria-invalid={fieldInvalid("email")}
+                          aria-required={requiresBothContactMethods}
+                          aria-describedby={
+                            fieldInvalid("email")
+                              ? SHIPPING_EMAIL_ERROR_ID
+                              : undefined
+                          }
+                          required={requiresBothContactMethods}
+                          className={fieldClassName("email")}
+                        />
+                        {fieldInvalid("email") && (
+                          <p
+                            id={SHIPPING_EMAIL_ERROR_ID}
+                            className="text-xs text-[var(--error-text)]"
+                          >
+                            {fieldError("email")}
+                          </p>
+                        )}
                       </div>
                     </div>
-                  )}
+                  </div>
 
                   {isShippingCheckout &&
                   (!currentAddressValidity.canSubmitOrder ||
@@ -5158,7 +3881,7 @@ function CheckoutPage() {
           {/* ── Order action ──────────────────────────────────────────────── */}
           {
             <>
-              {!routerBranchTargetCheckout && !isGuestCheckout && (
+              {!isGuestCheckout && (
                 <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                     <div className="min-w-0 flex-1">
@@ -5211,7 +3934,7 @@ function CheckoutPage() {
                       </Select>
                       <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
                         {wallets.loading
-                          ? "Wait while Conduit checks the Portable and Connected Wallets saved on this device."
+                          ? "Wait while Conduit checks the Connected Wallets saved on this device."
                           : selectedPaymentTargetIsStale
                             ? "The previously selected saved wallet is no longer available."
                             : selectedPaymentTarget.type === "manual"
@@ -5285,40 +4008,16 @@ function CheckoutPage() {
                       Manage wallets
                     </Link>
                   </div>
-                  {selectedWallet?.providerId === "spark" &&
-                    selectedWalletRuntime?.status === "locked" && (
-                      <p className="mt-3 text-xs leading-5 text-[var(--text-secondary)]">
-                        Unlock this Portable Wallet on the Wallets page before
-                        starting payment.
-                      </p>
-                    )}
                 </div>
               )}
 
               <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
-                {routerBranchTargetCheckout ? (
-                  <div
-                    role="status"
-                    className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] p-4 text-sm"
-                  >
-                    <div className="font-medium text-[var(--text-primary)]">
-                      Payment
-                    </div>
-                    <p className="mt-1 leading-6 text-[var(--text-secondary)]">
-                      Review and approve the full order total next. Your order
-                      details stay private.
-                    </p>
-                  </div>
-                ) : (
-                  <CheckoutMerchantPaymentNotice
-                    state={merchantPaymentReadiness}
-                    isGuestCheckout={isGuestCheckout}
-                  />
-                )}
+                <CheckoutMerchantPaymentNotice
+                  state={merchantPaymentReadiness}
+                  isGuestCheckout={isGuestCheckout}
+                />
 
-                {!routerBranchTargetCheckout &&
-                  paymentRequired &&
-                  !isGuestCheckout &&
+                {!isGuestCheckout &&
                   !lnurlProbing &&
                   showFastCheckoutSurface && (
                     <div className="rounded-[var(--radius-md)] border border-secondary-500/30 bg-secondary-500/8 p-5">
@@ -5354,9 +4053,7 @@ function CheckoutPage() {
                     </div>
                   )}
 
-                {!routerBranchTargetCheckout &&
-                  paymentRequired &&
-                  !isGuestCheckout &&
+                {!isGuestCheckout &&
                   !lnurlProbing &&
                   directCheckoutEligible &&
                   !hasShippingPolicyQuote && (
@@ -5486,221 +4183,135 @@ function CheckoutPage() {
                   </div>
                 )}
 
-                {pendingFreePurchase && (
-                  <div className="mt-5 grid gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] p-3">
-                    <p className="text-sm text-[var(--text-secondary)]">
-                      This free order has a saved pickup request. Continue it
-                      without creating another order. Relay acceptance does not
-                      reserve stock or confirm pickup.
-                    </p>
-                    <div className="flex flex-wrap gap-3">
-                      <Button onClick={() => void retryFreePurchaseDelivery()}>
-                        Continue saved pickup request
-                      </Button>
-                      <Link
-                        to="/orders"
-                        search={{ order: pendingFreePurchase.orderId }}
-                        className="self-center text-sm text-[var(--link-text)] underline"
-                      >
-                        Open existing order
-                      </Link>
-                    </div>
-                  </div>
-                )}
                 {/* Action buttons */}
-                {!pendingFreePurchase && (
-                  <div className="mt-6 flex flex-wrap gap-3 border-t border-[var(--border)] pt-4 sm:border-0 sm:pt-0">
-                    {routerBranchTargetCheckout && (
-                      <div className="w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] p-3">
-                        <Button
-                          type="button"
-                          className="h-11 w-full px-5 text-sm sm:w-auto"
-                          disabled={
-                            checkoutRecoveryIsChecking ||
-                            checkoutRecoveryBlockingMessage !== null ||
-                            checkoutEvidenceIsChecking ||
-                            hasUnavailableCheckoutItems ||
-                            fulfillmentBlockingMessage !== null ||
-                            routerPreparationUnavailableMessage !== null ||
-                            authPending ||
-                            !!signerBlockedMessage ||
-                            !!routerPreparedOrderRef.current
-                          }
-                          onClick={() => void prepareSettledRouterOrder()}
-                        >
-                          Continue to payment
-                        </Button>
-                        {routerPreparationUnavailableMessage && (
-                          <p
-                            role="status"
-                            className="mt-2 text-sm text-[var(--text-secondary)]"
-                          >
-                            {routerPreparationUnavailableMessage}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    {!routerBranchTargetCheckout &&
-                      !isGuestCheckout &&
-                      directCheckoutEligible && (
-                        <HoldToReleaseButton
-                          className="h-11 w-full px-5 text-sm sm:w-auto"
-                          disabled={
-                            checkoutRecoveryIsChecking ||
-                            checkoutRecoveryBlockingMessage !== null ||
-                            checkoutEvidenceIsChecking ||
-                            hasUnavailableCheckoutItems ||
-                            fulfillmentBlockingMessage !== null ||
-                            selectedPaymentTargetIsStale ||
-                            authPending ||
-                            !!signerBlockedMessage
-                          }
-                          canComplete={() =>
-                            directCheckoutEligible &&
-                            !checkoutAvailability.isChecking &&
-                            !checkoutRecoveryIsChecking &&
-                            !checkoutRecoveryBlockingMessage &&
-                            !hasUnavailableCheckoutItems &&
-                            !paymentInFlightRef.current
-                          }
-                          onHoldComplete={() => {
-                            void payNow()
-                          }}
-                          chargedLabel={
-                            selectedPaymentTarget.type === "manual"
-                              ? "Release to show invoice"
-                              : "Release to zap out"
-                          }
-                        >
-                          <LightningIcon className="h-4 w-4" />
-                          {isGuestCheckout
+                <div className="mt-6 flex flex-wrap gap-3 border-t border-[var(--border)] pt-4 sm:border-0 sm:pt-0">
+                  {!isGuestCheckout && directCheckoutEligible && (
+                    <HoldToReleaseButton
+                      className="h-11 w-full px-5 text-sm sm:w-auto"
+                      disabled={
+                        checkoutRecoveryIsChecking ||
+                        checkoutRecoveryBlockingMessage !== null ||
+                        checkoutEvidenceIsChecking ||
+                        hasUnavailableCheckoutItems ||
+                        selectedPaymentTargetIsStale ||
+                        authPending ||
+                        !!signerBlockedMessage
+                      }
+                      canComplete={() =>
+                        directCheckoutEligible &&
+                        !checkoutAvailability.isChecking &&
+                        !checkoutRecoveryIsChecking &&
+                        !checkoutRecoveryBlockingMessage &&
+                        !hasUnavailableCheckoutItems &&
+                        !paymentInFlightRef.current
+                      }
+                      onHoldComplete={() => {
+                        void payNow()
+                      }}
+                      chargedLabel={
+                        selectedPaymentTarget.type === "manual"
+                          ? "Release to show invoice"
+                          : "Release to zap out"
+                      }
+                    >
+                      <LightningIcon className="h-4 w-4" />
+                      {isGuestCheckout
+                        ? "Hold to send order and show invoice"
+                        : selectedPaymentTargetIsStale
+                          ? "Choose how to pay"
+                          : selectedPaymentTarget.type === "manual"
                             ? "Hold to send order and show invoice"
-                            : selectedPaymentTargetIsStale
-                              ? "Choose how to pay"
-                              : selectedPaymentTarget.type === "manual"
-                                ? "Hold to send order and show invoice"
-                                : canAttemptLightningPayment
-                                  ? "Hold to zap out"
-                                  : "Hold to send order and review payment"}
-                        </HoldToReleaseButton>
-                      )}
-                    {!routerBranchTargetCheckout &&
-                      isGuestCheckout &&
-                      !fastEligible &&
-                      manualInvoiceEligible && (
-                        <Button
-                          className="h-11 w-full px-5 text-sm sm:w-auto"
-                          disabled={
-                            checkoutRecoveryIsChecking ||
-                            checkoutRecoveryBlockingMessage !== null ||
-                            checkoutAvailability.isChecking ||
-                            hasUnavailableCheckoutItems
-                          }
-                          onClick={() => void payNow()}
-                        >
-                          <OrderIcon className="h-4 w-4" />
-                          Send order
-                        </Button>
-                      )}
-                    {!routerBranchTargetCheckout &&
-                      pricingOnlyFastCheckoutBlocker &&
-                      !directCheckoutEligible && (
-                        <Button
-                          className="h-11 w-full px-5 text-sm sm:w-auto"
-                          disabled={pricingRefreshState === "refreshing"}
-                          onClick={() => void refreshCheckoutPricing(true)}
-                        >
-                          {pricingRefreshState === "refreshing" ? (
-                            <>
-                              <SpinnerIcon className="h-4 w-4 animate-spin" />
-                              Refreshing total...
-                            </>
-                          ) : (
-                            <>
-                              <LightningIcon className="h-4 w-4" />
-                              Refresh total
-                            </>
-                          )}
-                        </Button>
-                      )}
-
-                    {!routerBranchTargetCheckout &&
-                      isGuestCheckout &&
-                      !fastEligible &&
-                      (verifiedZeroCostPickup ? (
-                        <Button
-                          className="h-11 w-full px-5 text-sm sm:w-auto"
-                          disabled={
-                            checkoutRecoveryIsChecking ||
-                            checkoutRecoveryBlockingMessage !== null ||
-                            checkoutEvidenceIsChecking ||
-                            hasUnavailableCheckoutItems ||
-                            fulfillmentBlockingMessage !== null
-                          }
-                          onClick={placeOrder}
-                        >
-                          <OrderIcon className="h-4 w-4" />
-                          {checkoutEvidenceCheckingLabel
-                            ? checkoutEvidenceCheckingLabel
-                            : "Send order"}
-                        </Button>
-                      ) : !manualInvoiceEligible ? (
-                        <Button
-                          variant={
-                            pricingOnlyFastCheckoutBlocker
-                              ? "outline"
-                              : "primary"
-                          }
-                          className="h-11 w-full px-5 text-sm sm:w-auto"
-                          disabled={hasUnpricedCheckoutItems}
-                          onClick={() => setConnectOpen(true)}
-                        >
-                          <KeyRound className="h-4 w-4" />
-                          {hasUnpricedCheckoutItems
-                            ? "Price unavailable"
-                            : "Connect signer to send order"}
-                        </Button>
-                      ) : null)}
-
-                    {!routerBranchTargetCheckout && !isGuestCheckout && (
+                            : canAttemptLightningPayment
+                              ? "Hold to zap out"
+                              : "Hold to send order and review payment"}
+                    </HoldToReleaseButton>
+                  )}
+                  {isGuestCheckout &&
+                    !fastEligible &&
+                    manualInvoiceEligible && (
                       <Button
-                        variant={
-                          directCheckoutEligible ||
-                          pricingOnlyFastCheckoutBlocker
-                            ? "outline"
-                            : "primary"
-                        }
                         className="h-11 w-full px-5 text-sm sm:w-auto"
                         disabled={
                           checkoutRecoveryIsChecking ||
                           checkoutRecoveryBlockingMessage !== null ||
-                          checkoutEvidenceIsChecking ||
-                          hasUnavailableCheckoutItems ||
-                          fulfillmentBlockingMessage !== null ||
-                          hasUnpricedCheckoutItems ||
-                          authPending ||
-                          !!signerBlockedMessage
+                          checkoutAvailability.isChecking ||
+                          hasUnavailableCheckoutItems
                         }
-                        onClick={placeOrder}
+                        onClick={() => void payNow()}
                       >
                         <OrderIcon className="h-4 w-4" />
-                        {checkoutEvidenceCheckingLabel
-                          ? checkoutEvidenceCheckingLabel
-                          : hasUnavailableCheckoutItems
-                            ? "Update cart quantities"
-                            : hasUnpricedCheckoutItems
-                              ? "Price unavailable"
-                              : "Send order"}
+                        Send order
                       </Button>
                     )}
-                    {pickupHandoff?.mode === "organizer_handoff" && (
-                      <p className="w-full text-pretty text-xs leading-4 text-[var(--text-muted)]">
-                        Keep your private pickup receipt and code. Show the code
-                        to the event organizer when collecting your items.
-                      </p>
+                  {pricingOnlyFastCheckoutBlocker &&
+                    !directCheckoutEligible && (
+                      <Button
+                        className="h-11 w-full px-5 text-sm sm:w-auto"
+                        disabled={pricingRefreshState === "refreshing"}
+                        onClick={() => void refreshCheckoutPricing(true)}
+                      >
+                        {pricingRefreshState === "refreshing" ? (
+                          <>
+                            <SpinnerIcon className="h-4 w-4 animate-spin" />
+                            Refreshing total...
+                          </>
+                        ) : (
+                          <>
+                            <LightningIcon className="h-4 w-4" />
+                            Refresh total
+                          </>
+                        )}
+                      </Button>
                     )}
-                  </div>
-                )}
+
+                  {isGuestCheckout &&
+                    !fastEligible &&
+                    !manualInvoiceEligible && (
+                      <Button
+                        variant={
+                          pricingOnlyFastCheckoutBlocker ? "outline" : "primary"
+                        }
+                        className="h-11 w-full px-5 text-sm sm:w-auto"
+                        disabled={hasUnpricedCheckoutItems}
+                        onClick={() => setConnectOpen(true)}
+                      >
+                        <KeyRound className="h-4 w-4" />
+                        {hasUnpricedCheckoutItems
+                          ? "Price unavailable"
+                          : "Connect signer to send order"}
+                      </Button>
+                    )}
+
+                  {!isGuestCheckout && (
+                    <Button
+                      variant={
+                        directCheckoutEligible || pricingOnlyFastCheckoutBlocker
+                          ? "outline"
+                          : "primary"
+                      }
+                      className="h-11 w-full px-5 text-sm sm:w-auto"
+                      disabled={
+                        checkoutRecoveryIsChecking ||
+                        checkoutRecoveryBlockingMessage !== null ||
+                        checkoutEvidenceIsChecking ||
+                        hasUnavailableCheckoutItems ||
+                        hasUnpricedCheckoutItems ||
+                        authPending ||
+                        !!signerBlockedMessage
+                      }
+                      onClick={placeOrder}
+                    >
+                      <OrderIcon className="h-4 w-4" />
+                      {checkoutEvidenceCheckingLabel
+                        ? checkoutEvidenceCheckingLabel
+                        : hasUnavailableCheckoutItems
+                          ? "Update cart quantities"
+                          : hasUnpricedCheckoutItems
+                            ? "Price unavailable"
+                            : "Send order"}
+                    </Button>
+                  )}
+                </div>
               </div>
             </>
           }

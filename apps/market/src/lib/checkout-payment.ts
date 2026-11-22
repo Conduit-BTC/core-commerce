@@ -93,8 +93,6 @@ export type CheckoutPricingIntent =
         fiatUsdRates?: BtcUsdRateQuote["fiatUsdRates"]
       }
       approximate: boolean
-      /** False only for an authenticated zero-cost pickup order. */
-      paymentRequired: boolean
     }
   | {
       status: "error"
@@ -247,7 +245,6 @@ function getKnownShippingCostSats(
 function isCheckoutShippingCostResolvable(item: CartItem): boolean {
   return (
     item.format === "digital" ||
-    item.fulfillment?.type === "event_market_pickup" ||
     (item.canonicalShippingResolved === true &&
       !!item.shippingOptionId &&
       (!!item.shippingPolicyQuote ||
@@ -256,19 +253,6 @@ function isCheckoutShippingCostResolvable(item: CartItem): boolean {
 }
 
 function getCheckoutShippingResolvableItem(item: CartItem): CartItem {
-  if (item.fulfillment?.type === "event_market_pickup") {
-    return {
-      ...item,
-      shippingCostSats: 0,
-      sourceShippingCost: undefined,
-      shippingPolicyQuote: undefined,
-      shippingAllocatedCostSats: undefined,
-      shippingOptionId: undefined,
-      shippingOptionDTag: undefined,
-      shippingCountries: undefined,
-      shippingCountryRules: undefined,
-    }
-  }
   return isCheckoutShippingCostResolvable(item)
     ? item
     : {
@@ -335,10 +319,7 @@ export function buildCheckoutPricingIntent(
   let needsFreshQuote = false
 
   for (const item of items) {
-    const pickupAllowsZero = item.fulfillment?.type === "event_market_pickup"
-    const priced = getPriceSats(item, rateInput, {
-      allowZero: pickupAllowsZero,
-    })
+    const priced = getPriceSats(item, rateInput)
     if (!priced) {
       return {
         status: "error",
@@ -476,21 +457,7 @@ export function buildCheckoutPricingIntent(
   }
   const totalSats = itemSubtotalSats + shippingCost.totalSats
 
-  const zeroCostPickupOrder =
-    totalSats === 0 &&
-    pricedItems.length > 0 &&
-    pricedItems.every(
-      (item) =>
-        item.fulfillment?.type === "event_market_pickup" &&
-        item.priceAtPurchase === 0 &&
-        item.shippingCostSats === 0
-    )
-
-  if (
-    !Number.isSafeInteger(totalSats) ||
-    totalSats < 0 ||
-    (totalSats === 0 && !zeroCostPickupOrder)
-  ) {
+  if (!Number.isSafeInteger(totalSats) || totalSats <= 0) {
     return {
       status: "error",
       code: "invalid_total",
@@ -506,7 +473,6 @@ export function buildCheckoutPricingIntent(
     items: pricedItems,
     shippingCost,
     approximate: needsFreshQuote,
-    paymentRequired: totalSats > 0,
     quote: isQuoteObject(rateInput)
       ? {
           rate: rateInput.rate,
@@ -577,7 +543,6 @@ export function applyAuthorizedAnonZapPricing(
     },
     quote: authorized.quote,
     approximate: !!authorized.quote,
-    paymentRequired: authorized.totalSats > 0,
   }
 }
 

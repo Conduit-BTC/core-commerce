@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router"
 import {
+  getShopperCardPriceDisplay,
   pubkeyToNpub,
   type PricingRateInput,
   type Product,
@@ -13,11 +14,6 @@ import {
 } from "@conduit/ui"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { getProductAddAvailability } from "../lib/cart-model"
-import {
-  coordinationPricingEnabled,
-  canEstimateCheckoutCoordinationListing,
-  getFeeInclusiveListingCardPriceDisplay,
-} from "../lib/checkout-coordination-pricing"
 import {
   getDefaultProductSelection,
   getProductSelection,
@@ -79,13 +75,11 @@ export type ProductGridCardProps = {
   onIncrement?: (product: Product) => void
   onDecrement?: (product: Product) => void
   onInvalidImage?: (productId: string) => void
-  /** Allow an intentional zero price only after exact pickup evidence resolves. */
-  allowZeroPrice?: boolean
   cartActionDisabled?: boolean
   cartActionDisabledLabel?: string
   /** `null` keeps the card on the current workflow surface. */
   onProductActivate?: (() => void) | null
-  /** Override storefront navigation when browsing within an event. */
+  /** Override storefront navigation. */
   onMerchantActivate?: () => void
 }
 
@@ -108,7 +102,6 @@ export function ProductGridCard({
   onIncrement,
   onDecrement,
   onInvalidImage,
-  allowZeroPrice = false,
   cartActionDisabled = false,
   cartActionDisabledLabel,
   onProductActivate,
@@ -155,24 +148,19 @@ export function ProductGridCard({
   const merchantName =
     merchantNameOverride ||
     getPendingMerchantDisplayName(product.pubkey, { chars: 6 })
-  const feeInclusive =
-    coordinationPricingEnabled() &&
-    canEstimateCheckoutCoordinationListing(selectedProduct)
-  const selectedPriceDisplay = getFeeInclusiveListingCardPriceDisplay(
+  const selectedPriceDisplay = getShopperCardPriceDisplay(
     selectedProduct,
     pricePreference,
     typeof btcUsdRate === "object" ? btcUsdRate : null,
-    feeInclusive,
-    { allowZero: allowZeroPrice }
+    { nowMs: Date.now() }
   )
   const summaryMinimum = family?.priceSummary.minimum?.product
   const summaryPriceDisplay = summaryMinimum
-    ? getFeeInclusiveListingCardPriceDisplay(
+    ? getShopperCardPriceDisplay(
         summaryMinimum,
         pricePreference,
         typeof btcUsdRate === "object" ? btcUsdRate : null,
-        feeInclusive,
-        { allowZero: allowZeroPrice }
+        { nowMs: Date.now() }
       )
     : selectedPriceDisplay
   const displayedPrice = hasReadyFamily
@@ -240,15 +228,6 @@ export function ProductGridCard({
       primaryPrice={primary}
       secondaryPrice={secondary}
       approximateUsdPrice={approximateUsd}
-      priceNote={
-        displayedPrice.feeEstimateIncluded
-          ? selectedProduct.format === "digital" || allowZeroPrice
-            ? "Estimated total"
-            : "Estimated total · shipping extra"
-          : feeInclusive && displayedPrice.sats !== 0
-            ? "Fees calculated at checkout"
-            : null
-      }
       imageLoading={imageLoading}
       disableImageHoverZoom
       mediaClassName={cn(

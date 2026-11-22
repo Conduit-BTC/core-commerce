@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { CalendarDays, LayoutGrid, Store, type LucideIcon } from "lucide-react"
+import { LayoutGrid, Store, type LucideIcon } from "lucide-react"
 import { SegmentedControl, SegmentedControlItem } from "@conduit/ui"
 import {
   DEFAULT_MARKET_CATALOG_SOURCE,
@@ -18,17 +18,16 @@ const MARKET_SOURCE_LABELS: Record<ProductCatalogSourceMode, string> = {
   conduit: "Conduit",
 }
 
-type MarketBrowseSection = "products" | "merchants" | "events"
+type MarketBrowseSection = "products" | "merchants"
 
 const MARKET_BROWSE_SECTIONS: {
   id: MarketBrowseSection
-  to: "/products" | "/merchants" | "/events"
+  to: "/products" | "/merchants"
   label: string
   icon: LucideIcon
 }[] = [
   { id: "products", to: "/products", label: "Products", icon: LayoutGrid },
   { id: "merchants", to: "/merchants", label: "Merchants", icon: Store },
-  { id: "events", to: "/events", label: "Events", icon: CalendarDays },
 ]
 
 export function MarketBrowseNavigation({

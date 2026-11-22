@@ -4,7 +4,6 @@ import {
   Minus,
   Plus,
   ShoppingCart,
-  Store,
   Truck,
   Zap,
   type LucideIcon,
@@ -14,7 +13,6 @@ import {
   getProfilePaymentAddress,
   formatNpub,
   getProfileName,
-  isQuantumRouterEnabled,
   pubkeyToNpub,
   useAuth,
   useProfiles,
@@ -72,22 +70,6 @@ type PurchaseContext = {
 }
 
 function getPurchaseContext(group: CartPurchaseGroup): PurchaseContext {
-  if (group.kind === "pickup") {
-    const pickupTitle = group.items.find(
-      (item) => item.fulfillment?.type === "event_market_pickup"
-    )?.fulfillment
-    const pickupDetail =
-      pickupTitle?.type === "event_market_pickup"
-        ? pickupTitle.assignment.trim()
-        : ""
-    return {
-      Icon: Store,
-      navLabel: "Pickup",
-      label: pickupDetail ? `Event pickup - ${pickupDetail}` : "Event pickup",
-      selectedLabel: pickupDetail || "Event pickup",
-    }
-  }
-
   const digitalOnly = group.items.every(
     (item) => getCartItemFulfillmentType(item) === "digital"
   )
@@ -521,9 +503,7 @@ export function MarketCartHud({ pathname }: MarketCartHudProps) {
     getProfileName(activeProfile) ??
     `Merchant ${formatNpub(selectedMerchant, 6)}`
   const zapReady =
-    preparationEnabled &&
-    !isQuantumRouterEnabled() &&
-    checkoutCapability.outcome === "zap_candidate"
+    preparationEnabled && checkoutCapability.outcome === "zap_candidate"
   const startZapOut = () => {
     if (
       !zapReady ||

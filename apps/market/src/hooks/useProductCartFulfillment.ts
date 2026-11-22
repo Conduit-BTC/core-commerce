@@ -5,7 +5,7 @@ import {
   type ProductCartFulfillmentResolution,
 } from "../lib/product-cart-fulfillment"
 
-/** Ordinary shop fulfillment. Event pickup is explicitly selected and verified on the event surface. */
+/** Ordinary shop fulfillment. */
 export function useProductCartFulfillmentBatch(
   products: readonly Product[],
   _rateInput: PricingRateInput = null

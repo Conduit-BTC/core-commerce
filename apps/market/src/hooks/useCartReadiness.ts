@@ -72,7 +72,6 @@ const lnurlPreflightLimiter = createBoundedLimiter(
 export function merchantCartAvailabilityQueryKey(
   merchantPubkey: string,
   productIds: readonly string[],
-  merchantHiddenProductIds: readonly string[] = [],
   relayScope?: string | null,
   lifecycleKey?: string
 ): readonly unknown[] {
@@ -80,29 +79,15 @@ export function merchantCartAvailabilityQueryKey(
     "merchant-cart-availability",
     merchantPubkey,
     productIds,
-    merchantHiddenProductIds,
     ...(relayScope ? [relayScope] : []),
     ...(lifecycleKey ? ["lifecycle", lifecycleKey] : []),
   ]
-}
-
-export function getCartMerchantHiddenProductIds(
-  items: readonly CartItem[]
-): string[] {
-  return Array.from(
-    new Set(
-      items
-        .filter((item) => item.fulfillment?.type === "event_market_pickup")
-        .map((item) => item.productId)
-    )
-  ).sort()
 }
 
 export type CartAvailabilityReadScope = {
   purchaseId: string
   merchantPubkey: string
   productIds: string[]
-  merchantHiddenProductIds: string[]
 }
 
 export function getCartAvailabilityReadScopes(
@@ -114,21 +99,17 @@ export function getCartAvailabilityReadScopes(
     productIds: Array.from(
       new Set(group.items.map((item) => item.productId))
     ).sort(),
-    merchantHiddenProductIds: getCartMerchantHiddenProductIds(group.items),
   }))
 }
 
 /**
  * Per-purchase prepared cart readiness.
  *
- * The network fetch is keyed by merchant pubkey, the sorted full product
- * coordinates, and the exact event-pickup coordinates allowed to use the
- * merchant-hidden exception. Quantities, shipping, totals, wallet state, and
+ * The network fetch is keyed by merchant pubkey and the sorted full product
+ * coordinates. Quantities, shipping, totals, wallet state, and
  * authorization fingerprints never invalidate the fetch; they are evaluated
- * locally against the prepared stock in the derived layer. The purchase scope
- * is deliberate: a pickup purchase may admit an exact merchant-hidden listing,
- * while a delivery purchase for the same coordinate must still observe the
- * ordinary listing filter. Each purchase resolves independently.
+ * locally against the prepared stock in the derived layer. Each purchase
+ * resolves independently.
  */
 export function useCartReadiness(
   items: CartItem[],
@@ -168,7 +149,6 @@ export function useCartReadiness(
         queryKey: merchantCartAvailabilityQueryKey(
           scope.merchantPubkey,
           scope.productIds,
-          scope.merchantHiddenProductIds,
           session.relayScope,
           options.lifecycleKey
         ),
@@ -180,7 +160,6 @@ export function useCartReadiness(
           return readinessReadLimiter(() =>
             getProductsByIds(scope.productIds, {
               signal,
-              includeMerchantHiddenProductIds: scope.merchantHiddenProductIds,
               authenticatedPubkey,
               shouldContinue: () =>
                 enabledRef.current &&

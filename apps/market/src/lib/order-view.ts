@@ -3,14 +3,12 @@ import {
   deriveOrderFlow,
   extractOrderSummary,
   getEffectiveMerchantOrderStatus,
-  getPriceSats,
   getOrderPublicZapSigner,
   isKnownOrderStatus,
   isMerchantOrderAccepted,
   isMerchantOrderPaid,
   normalizeLightningInvoice,
   orderFlowFromCheckoutMode,
-  parseEventMarketAssignmentEvent,
   validateLightningInvoiceForPayment,
   type BuyerConversationSummary,
   type OrderFlow,
@@ -127,11 +125,6 @@ export interface OrderViewModel {
   items: OrderViewItem[]
   /** False only when every item was explicitly snapshotted as digital. */
   requiresShipping: boolean
-  requiresPickup: boolean
-  futureMarketFulfillments: Extract<
-    CartItemFulfillment,
-    { type: "event_market_pickup" }
-  >[]
   totalSats: number | null
   currency: string
   shippingAddress: OrderSummary["shippingAddress"]
@@ -141,10 +134,6 @@ export interface OrderViewModel {
   orderDeliveryStatus: OrderDeliveryStatus
   invoiceStatus: OrderInvoiceStatus
   paymentStatus: OrderPaymentStatus
-  /** Routed funding and generic status messages are not commerce settlement. */
-  checkoutSparkRouted?: boolean
-  checkoutSparkCommerceVerified?: boolean
-  checkoutSparkRecipientUnverified?: boolean
   proofDeliveryStatus: OrderProofDeliveryStatus
   zapReceiptStatus: OrderZapReceiptStatus
   addressValidity: OrderAddressValidity
@@ -275,54 +264,11 @@ export interface BuildOrderViewModelInput {
   messages?: ParsedOrderMessage[] | null
   paymentAttempt?: StoredPaymentAttempt | null
   nowSeconds?: number
-  /** Exact buyer/order-bound provider facts, never a relay progress claim. */
-  checkoutSparkSettlement?: {
-    commerceVerified: boolean
-    recipientUnverified?: boolean
-  } | null
-}
-
-export function isZeroCostPickupOrder(
-  vm: Pick<OrderViewModel, "items" | "requiresPickup" | "totalSats">
-): boolean {
-  return (
-    vm.totalSats === 0 &&
-    vm.requiresPickup &&
-    vm.items.length > 0 &&
-    vm.items.every((item) => {
-      const fulfillment = item.fulfillment
-      if (fulfillment?.type !== "event_market_pickup") return false
-      const productZero = getPriceSats(
-        {
-          price: item.priceAtPurchase,
-          currency: item.currency,
-          priceSats: item.priceAtPurchase,
-          sourcePrice: item.sourcePrice,
-        },
-        null,
-        { allowZero: true }
-      )
-      return (
-        productZero?.sats === 0 &&
-        productZero.approximate === false &&
-        item.shippingCostSats === 0 &&
-        fulfillment.payeePubkey === fulfillment.merchantPubkey
-      )
-    })
-  )
 }
 
 export function getOrderPaymentMethodLabel(
-  vm: Pick<
-    OrderViewModel,
-    | "checkoutMode"
-    | "items"
-    | "publicZapSigner"
-    | "requiresPickup"
-    | "totalSats"
-  >
+  vm: Pick<OrderViewModel, "checkoutMode" | "publicZapSigner">
 ): string {
-  if (isZeroCostPickupOrder(vm)) return "No payment required"
   const signer =
     vm.publicZapSigner ??
     (vm.checkoutMode ? getOrderPublicZapSigner(vm.checkoutMode) : undefined)
@@ -357,19 +303,11 @@ function isCompletedMerchantStatus(
  * Payment is complete from the buyer's perspective when either the local
  * payment lifecycle confirms it or the merchant has published a status that
  * confirms settlement. The latter keeps relay-only and partial-read views
- * consistent when the buyer's local payment record is unavailable. Routed
- * orders instead require their exact provider-backed commerce projection.
+ * consistent when the buyer's local payment record is unavailable.
  */
 export function isBuyerOrderPaid(
-  vm: Pick<
-    OrderViewModel,
-    | "paymentStatus"
-    | "merchantStatus"
-    | "checkoutSparkRouted"
-    | "checkoutSparkCommerceVerified"
-  >
+  vm: Pick<OrderViewModel, "paymentStatus" | "merchantStatus">
 ): boolean {
-  if (vm.checkoutSparkRouted) return vm.checkoutSparkCommerceVerified === true
   return (
     vm.paymentStatus === "paid" ||
     isMerchantOrderPaid({ status: vm.merchantStatus })
@@ -629,16 +567,6 @@ export function buildOrderViewModel(
           : {}),
       }))
 
-  const futureMarketFulfillments = Array.from(
-    new Map(
-      items.flatMap((item) =>
-        item.fulfillment?.type === "event_market_pickup"
-          ? [[item.fulfillment.market.coordinate, item.fulfillment] as const]
-          : []
-      )
-    ).values()
-  )
-
   const totalSats = lifecycle?.totalSats ?? (summary ? summary.subtotal : null)
 
   // --- Buyer-side statuses (lifecycle wins; else derive from messages) ----
@@ -652,23 +580,12 @@ export function buildOrderViewModel(
     (invoiceFromMessages ? "received" : "not_requested")
 
   const proofFromMessages = summary?.paymentProofReceived ?? false
-  const checkoutSparkRouted =
-    !!lifecycle?.checkoutSparkRouterBinding ||
-    summary?.checkoutSparkRouted === true
-  const checkoutSparkCommerceVerified =
-    checkoutSparkRouted &&
-    input.checkoutSparkSettlement?.commerceVerified === true
   const merchantPaymentConfirmed =
     summary?.paymentConfirmed === true ||
     summary?.shippingUpdateReceived === true
-  const basePaymentStatus: OrderPaymentStatus = checkoutSparkRouted
-    ? checkoutSparkCommerceVerified
-      ? "paid"
-      : "not_started"
-    : merchantPaymentConfirmed
-      ? "paid"
-      : (lifecycle?.paymentStatus ??
-        (proofFromMessages ? "paid" : "not_started"))
+  const basePaymentStatus: OrderPaymentStatus = merchantPaymentConfirmed
+    ? "paid"
+    : (lifecycle?.paymentStatus ?? (proofFromMessages ? "paid" : "not_started"))
 
   const proofDeliveryStatus: OrderProofDeliveryStatus =
     lifecycle?.proofDeliveryStatus ??
@@ -688,8 +605,6 @@ export function buildOrderViewModel(
   const basePaymentPaid = isBuyerOrderPaid({
     paymentStatus: basePaymentStatus,
     merchantStatus,
-    checkoutSparkRouted,
-    checkoutSparkCommerceVerified,
   })
 
   const tracking =
@@ -719,17 +634,15 @@ export function buildOrderViewModel(
               : (lifecycle?.phase ??
                 (orderDeliveryStatus === "sent" ? "in_progress" : "pending"))
 
-  const merchantInvoiceAction = checkoutSparkRouted
-    ? null
-    : deriveMerchantInvoiceAction({
-        orderId: input.orderId,
-        lifecycle,
-        summary,
-        merchantStatus,
-        merchantPaymentConfirmed,
-        effectivePhase: phase,
-        nowSeconds: input.nowSeconds ?? Math.floor(Date.now() / 1_000),
-      })
+  const merchantInvoiceAction = deriveMerchantInvoiceAction({
+    orderId: input.orderId,
+    lifecycle,
+    summary,
+    merchantStatus,
+    merchantPaymentConfirmed,
+    effectivePhase: phase,
+    nowSeconds: input.nowSeconds ?? Math.floor(Date.now() / 1_000),
+  })
   const invoiceStatus: OrderInvoiceStatus =
     merchantInvoiceAction?.status === "payable"
       ? "manual_required"
@@ -743,27 +656,19 @@ export function buildOrderViewModel(
   const paymentPaid = isBuyerOrderPaid({
     paymentStatus,
     merchantStatus,
-    checkoutSparkRouted,
-    checkoutSparkCommerceVerified,
   })
 
   const publicReceiptNotObserved =
     paymentStatus === "ambiguous" && zapReceiptStatus === "receipt_not_observed"
-  const zeroCostPickupOrder = isZeroCostPickupOrder({
-    totalSats,
-    requiresPickup: futureMarketFulfillments.length > 0,
-    items,
-  })
   const actionNeeded =
     orderDeliveryStatus === "failed" ||
-    (!zeroCostPickupOrder &&
-      ((!paymentPaid &&
-        (invoiceStatus === "failed" ||
-          paymentStatus === "manual_required" ||
-          paymentStatus === "failed" ||
-          (paymentStatus === "ambiguous" && !publicReceiptNotObserved))) ||
-        proofDeliveryStatus === "retry_needed" ||
-        proofDeliveryStatus === "failed"))
+    (!paymentPaid &&
+      (invoiceStatus === "failed" ||
+        paymentStatus === "manual_required" ||
+        paymentStatus === "failed" ||
+        (paymentStatus === "ambiguous" && !publicReceiptNotObserved))) ||
+    proofDeliveryStatus === "retry_needed" ||
+    proofDeliveryStatus === "failed"
 
   // Buyer knows the flow authoritatively from checkoutMode; fall back to the
   // merchant-side heuristic when there's no lifecycle record (relay-only view).
@@ -789,14 +694,7 @@ export function buildOrderViewModel(
     updatedAt: lifecycle?.updatedAt ?? conversation?.latestAt ?? Date.now(),
     items,
     requiresShipping:
-      items.length === 0 ||
-      items.some(
-        (item) =>
-          item.format !== "digital" &&
-          item.fulfillment?.type !== "event_market_pickup"
-      ),
-    requiresPickup: futureMarketFulfillments.length > 0,
-    futureMarketFulfillments,
+      items.length === 0 || items.some((item) => item.format !== "digital"),
     totalSats,
     currency: lifecycle?.currency ?? summary?.currency ?? "SATS",
     shippingAddress:
@@ -805,12 +703,7 @@ export function buildOrderViewModel(
     orderDeliveryStatus,
     invoiceStatus,
     paymentStatus,
-    checkoutSparkRouted,
-    checkoutSparkCommerceVerified,
     proofDeliveryStatus,
-    checkoutSparkRecipientUnverified:
-      checkoutSparkRouted &&
-      input.checkoutSparkSettlement?.recipientUnverified === true,
     zapReceiptStatus,
     addressValidity: lifecycle?.addressValidity ?? "not_required",
     merchantStatus,
@@ -959,7 +852,7 @@ const TIMELINE_COPY: Record<
     },
     waiting: {
       title: "Fulfillment / Shipping",
-      subtitle: "Tracking or pickup details will appear here.",
+      subtitle: "Tracking details will appear here.",
     },
   },
   complete: {
@@ -1064,7 +957,7 @@ export function computeOrderTimelineStatuses(
   // 7. Complete
   const complete: StatusStepperRowStatus = completed
     ? "complete"
-    : !vm.requiresShipping && !vm.requiresPickup && merchantConfirmed
+    : !vm.requiresShipping && merchantConfirmed
       ? "in_progress"
       : "waiting"
 
@@ -1109,126 +1002,53 @@ export function getOrderFilterPhase(
   return "pending"
 }
 
-/** Display the saved handover workflow, never infer acceptance or settlement. */
-function hasFiniteOrganizerStockHandover(vm: OrderViewModel): boolean {
-  return (
-    vm.items.length > 0 &&
-    vm.items.every((item) => {
-      const fulfillment = item.fulfillment
-      if (
-        fulfillment?.type !== "event_market_pickup" ||
-        fulfillment.mode !== "organizer_handoff" ||
-        fulfillment.merchantPubkey !== vm.merchantPubkey ||
-        fulfillment.payeePubkey !== fulfillment.merchantPubkey ||
-        !fulfillment.occurrenceAssignment
-      )
-        return false
-      const assignment = parseEventMarketAssignmentEvent(
-        fulfillment.occurrenceAssignment.signedEvent
-      )
-      return (
-        assignment?.state === "active" &&
-        assignment.eventId === fulfillment.occurrenceAssignment.eventId &&
-        assignment.coordinate === fulfillment.occurrenceAssignment.coordinate &&
-        assignment.merchantPubkey === fulfillment.merchantPubkey &&
-        assignment.organizerPubkey === fulfillment.organizerPubkey &&
-        assignment.marketCoordinate === fulfillment.market.coordinate &&
-        assignment.occurrenceCoordinate === fulfillment.calendar.coordinate &&
-        assignment.productCoordinate === fulfillment.product.coordinate &&
-        assignment.productCoordinate === item.productId &&
-        assignment.inventory.mode === "tracked" &&
-        assignment.fulfillmentMethods.includes("pickup") &&
-        assignment.stockPool.state === "valid" &&
-        assignment.stockPool.pool.state === "active" &&
-        assignment.stockPool.pool.organizerPubkey ===
-          fulfillment.organizerPubkey
-      )
-    })
-  )
-}
-
 export function buildOrderTimeline(
   vm: OrderViewModel,
   formatSats: (sats: number) => string = (sats) =>
     `${sats.toLocaleString()} sats`
 ): StatusStepperRow[] {
   const statuses = computeOrderTimelineStatuses(vm)
-  const futureHandoff = vm.futureMarketFulfillments[0]
-  const organizerHandoff = futureHandoff?.mode === "organizer_handoff"
-  const finiteOrganizerHandoff = hasFiniteOrganizerStockHandover(vm)
-  const rowOrder: readonly OrderTimelineRowKey[] = isZeroCostPickupOrder(vm)
-    ? ["order_sent", "merchant_confirmation", "fulfillment", "complete"]
-    : vm.buyerIdentityKind === "guest_ephemeral"
+  const rowOrder: readonly OrderTimelineRowKey[] =
+    vm.buyerIdentityKind === "guest_ephemeral"
       ? TIMELINE_ROW_ORDER.slice(0, 4)
-      : vm.requiresShipping || vm.requiresPickup
+      : vm.requiresShipping
         ? TIMELINE_ROW_ORDER
         : TIMELINE_ROW_ORDER.filter((key) => key !== "fulfillment")
-  return rowOrder
-    .filter((key) => !finiteOrganizerHandoff || key !== "merchant_confirmation")
-    .map((key) => {
-      const status = statuses[key]
-      const copy = copyFor(key, status)
-      let title = copy.title
-      let subtitle = copy.subtitle
-      // Funding a router is not a payment to a merchant or a merchant receipt.
-      if (key === "payment" && vm.checkoutSparkRouted) {
-        title = isBuyerOrderPaid(vm)
-          ? "Order payment verified"
-          : "Payment not yet verified"
-        subtitle = isBuyerOrderPaid(vm)
-          ? "Your order payment was verified on this device. Delivery is confirmed separately."
-          : vm.checkoutSparkRecipientUnverified
-            ? "Payment was sent, but its intended recipient has not been verified on this device. Do not pay it again."
-            : "Payment has not been verified yet. Check the saved payment status; do not start another payment."
-      } else if (key === "invoice" && vm.flow === "prepaid") {
-        title = status === "complete" ? "Paid directly" : "Direct payment"
+  return rowOrder.map((key) => {
+    const status = statuses[key]
+    const copy = copyFor(key, status)
+    let title = copy.title
+    let subtitle = copy.subtitle
+    if (key === "invoice" && vm.flow === "prepaid") {
+      title = status === "complete" ? "Paid directly" : "Direct payment"
+      subtitle =
+        "Paid the merchant directly over Lightning — no invoice needed."
+    } else if (
+      key === "payment" &&
+      vm.paymentStatus === "ambiguous" &&
+      !isBuyerOrderPaid(vm)
+    ) {
+      if (vm.zapReceiptStatus === "receipt_not_observed") {
+        title = "Payment not confirmed"
         subtitle =
-          "Paid the merchant directly over Lightning — no invoice needed."
-      } else if (key === "fulfillment" && vm.requiresPickup) {
-        title =
-          status === "complete"
-            ? "Pickup complete"
-            : organizerHandoff
-              ? "Pickup from event organizer"
-              : "Pickup from merchant booth"
+          "A matching receipt was not observed. If your wallet shows payment, do not pay again."
+      } else {
+        title = "Payment needs review"
         subtitle =
-          status === "complete"
-            ? "The pickup order was marked complete."
-            : organizerHandoff
-              ? finiteOrganizerHandoff
-                ? isZeroCostPickupOrder(vm)
-                  ? "Show your private pickup receipt to the organizer. They'll check reserved stock before handing over your items."
-                  : "Show your private pickup receipt to the organizer. They'll check payment and reserved stock before handing over your items."
-                : isZeroCostPickupOrder(vm)
-                  ? "No payment is required. The organizer handles pickup after the merchant sends the minimal private pickup receipt."
-                  : "The organizer handles pickup after the merchant confirms payment and sends the minimal private pickup receipt."
-              : "The merchant handles pickup at the signed merchant booth location. No organizer receipt is sent."
-      } else if (
-        key === "payment" &&
-        vm.paymentStatus === "ambiguous" &&
-        !isBuyerOrderPaid(vm)
-      ) {
-        if (vm.zapReceiptStatus === "receipt_not_observed") {
-          title = "Payment not confirmed"
-          subtitle =
-            "A matching receipt was not observed. If your wallet shows payment, do not pay again."
-        } else {
-          title = "Payment needs review"
-          subtitle =
-            "We couldn't confirm this payment moved. Check your wallet, then message the merchant before retrying."
-        }
-      } else if (
-        key === "payment" &&
-        status === "complete" &&
-        typeof vm.totalSats === "number"
-      ) {
-        subtitle = `Payment of ${formatSats(vm.totalSats)} was sent over Lightning.`
+          "We couldn't confirm this payment moved. Check your wallet, then message the merchant before retrying."
       }
-      if (key === "fulfillment" && vm.tracking?.number) {
-        subtitle = `Tracking: ${vm.tracking.number}`
-      }
-      return { key, title, subtitle, status }
-    })
+    } else if (
+      key === "payment" &&
+      status === "complete" &&
+      typeof vm.totalSats === "number"
+    ) {
+      subtitle = `Payment of ${formatSats(vm.totalSats)} was sent over Lightning.`
+    }
+    if (key === "fulfillment" && vm.tracking?.number) {
+      subtitle = `Tracking: ${vm.tracking.number}`
+    }
+    return { key, title, subtitle, status }
+  })
 }
 
 // --- Header status pill ---------------------------------------------------
@@ -1281,64 +1101,6 @@ export function deriveOrderHeaderStatus(vm: OrderViewModel): OrderHeaderStatus {
       primaryLabel: "Failed",
       detailLabel: "Order not sent",
       actionNeeded: true,
-      showSpinner: false,
-    }
-  }
-  if (vm.checkoutSparkRouted) {
-    const fulfilling =
-      vm.merchantStatus === "accepted" ||
-      vm.merchantStatus === "processing" ||
-      vm.merchantStatus === "shipped"
-    return {
-      tone: paid || fulfilling ? "info" : "warning",
-      primaryLabel:
-        vm.merchantStatus === "shipped"
-          ? "Shipped"
-          : fulfilling
-            ? "In progress"
-            : paid
-              ? "Paid"
-              : "Pending",
-      detailLabel: paid
-        ? "Order payment verified"
-        : vm.checkoutSparkRecipientUnverified
-          ? "Payment sent; recipient confirmation pending"
-          : "Payment not yet verified on this device",
-      actionNeeded: false,
-      showSpinner: false,
-    }
-  }
-  if (isZeroCostPickupOrder(vm)) {
-    if (
-      vm.merchantStatus === "accepted" ||
-      vm.merchantStatus === "processing" ||
-      vm.merchantStatus === "shipped"
-    ) {
-      return {
-        tone: "info",
-        primaryLabel: "In progress",
-        detailLabel:
-          vm.merchantStatus === "shipped"
-            ? "Pickup ready"
-            : "Merchant confirmed",
-        actionNeeded: false,
-        showSpinner: false,
-      }
-    }
-    if (vm.orderDeliveryStatus === "sent") {
-      return {
-        tone: "warning",
-        primaryLabel: "Pending",
-        detailLabel: "Awaiting merchant",
-        actionNeeded: false,
-        showSpinner: false,
-      }
-    }
-    return {
-      tone: "neutral",
-      primaryLabel: "Pending",
-      detailLabel: "Starting order",
-      actionNeeded: false,
       showSpinner: false,
     }
   }
@@ -1430,9 +1192,7 @@ export function deriveOrderHeaderStatus(vm: OrderViewModel): OrderHeaderStatus {
         return {
           tone: "success",
           primaryLabel: "Receipt sent",
-          detailLabel: vm.requiresPickup
-            ? "Merchant recovery uses email or phone"
-            : "Merchant follow-up uses phone and email",
+          detailLabel: "Merchant follow-up uses phone and email",
           actionNeeded: false,
           showSpinner: false,
         }

@@ -20,7 +20,6 @@ import {
   type NwcSessionPaymentResult,
   type NwcSessionSnapshot,
 } from "./buyer-nwc-session"
-import { payInvoiceWithSparkWallet } from "./spark-sdk"
 import { getMarketWalletRegistry } from "./wallet-storage"
 
 export class WalletProviderRegistry {
@@ -270,51 +269,12 @@ async function payInvoiceWithNwcProvider(
   }
 }
 
-async function payInvoiceWithSparkProvider(
-  walletId: string,
-  input: WalletPayInvoiceInput
-): Promise<WalletPayInvoiceResult> {
-  const result = await payInvoiceWithSparkWallet(walletId, {
-    invoice: input.invoice,
-    amountMsats: input.amountMsats,
-    idempotencyKey: input.idempotencyKey,
-    completionTimeoutSecs: Math.max(1, Math.floor(input.timeoutMs / 1_000)),
-    approveFee: input.approveFee,
-    beforeSend: input.beforeSend,
-  })
-  if (result.status === "paid") {
-    return {
-      status: "paid",
-      preimage: result.preimage,
-      paymentHash: result.paymentHash,
-      feeMsats: result.feeMsats,
-    }
-  }
-  if (result.status === "approval_declined") {
-    return { status: "declined", reason: result.reason }
-  }
-  if (result.status === "ambiguous") {
-    return { status: "ambiguous", reason: result.reason }
-  }
-  return {
-    status: "failed",
-    phase: "before_publish",
-    reason: result.reason,
-  }
-}
-
-const sparkWalletProvider: RegisteredWalletProvider = {
-  providerId: "spark",
-  payInvoice: payInvoiceWithSparkProvider,
-}
-
 const nwcWalletProvider: RegisteredWalletProvider = {
   providerId: "nwc",
   payInvoice: payInvoiceWithNwcProvider,
 }
 
 export const marketWalletProviderRegistry = new WalletProviderRegistry([
-  sparkWalletProvider,
   nwcWalletProvider,
 ])
 

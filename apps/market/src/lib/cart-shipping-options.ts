@@ -23,7 +23,6 @@ export function getCartShippingOptionCoordinates(items: CartItem[]): string[] {
     new Set(
       items
         .filter(isPhysicalItem)
-        .filter((item) => item.fulfillment?.type !== "event_market_pickup")
         .flatMap((item) =>
           item.shippingOptionId ? [item.shippingOptionId] : []
         )
@@ -64,13 +63,6 @@ export function prepareCartFulfillment(
     { option: ParsedShippingOption; items: CartItem[] }
   >()
   const preparedItems = items.map((item) => {
-    if (item.fulfillment?.type === "event_market_pickup") {
-      return {
-        ...item,
-        shippingPolicyQuote: undefined,
-        shippingAllocatedCostSats: undefined,
-      }
-    }
     const policyOption =
       item.format !== "digital"
         ? shippingOptions.find(
@@ -207,7 +199,6 @@ export function getCartShippingOptionSnapshots(
 ): ParsedShippingOption[] {
   return items
     .filter(isPhysicalItem)
-    .filter((item) => item.fulfillment?.type !== "event_market_pickup")
     .filter(hasCartItemShippingSnapshot)
     .map((item) => ({
       eventId: item.shippingOptionId!,
@@ -231,12 +222,9 @@ export function getCartShippingOptionSnapshots(
 export function hasPhysicalItemsMissingShippingZone(
   items: CartItem[]
 ): boolean {
-  return items
-    .filter(isPhysicalItem)
-    .filter((item) => item.fulfillment?.type !== "event_market_pickup")
-    .some((item) => {
-      return !hasCartItemShippingSnapshot(item)
-    })
+  return items.filter(isPhysicalItem).some((item) => {
+    return !hasCartItemShippingSnapshot(item)
+  })
 }
 
 export function hasPhysicalItemsMissingShippingSnapshot(
@@ -246,40 +234,31 @@ export function hasPhysicalItemsMissingShippingSnapshot(
 }
 
 export function getCartShippingOptionsAvailable(items: CartItem[]): boolean {
-  return items
-    .filter(isPhysicalItem)
-    .every(
-      (item) =>
-        item.fulfillment?.type === "event_market_pickup" ||
-        hasCartItemShippingSnapshot(item)
-    )
+  return items.filter(isPhysicalItem).every(hasCartItemShippingSnapshot)
 }
 
 export function getCartShippingDestinationEligibility(
   destination: { country: string; subdivision?: string; postalCode: string },
   items: CartItem[]
 ): ShippingDestinationEligibility {
-  const results = items
-    .filter(isPhysicalItem)
-    .filter((item) => item.fulfillment?.type !== "event_market_pickup")
-    .map((item) => {
-      if (item.shippingPolicyQuote) {
-        const quoted = item.shippingPolicyQuote.destination
-        const country = destination.country.trim().toUpperCase()
-        const subdivision = normalizeShippingPolicySubdivision(
-          country,
-          destination.subdivision
-        )
-        return quoted.country === country &&
-          (quoted.postalCode ?? "") ===
-            normalizeShippingPolicyRegion(destination.postalCode) &&
-          quoted.subdivision === subdivision
-          ? ({ eligible: true } as const)
-          : ({ eligible: null, reason: "unknown" } as const)
-      }
-      const itemOptions = getCartShippingOptionSnapshots([item])
-      return getShippingDestinationEligibility(destination, itemOptions)
-    })
+  const results = items.filter(isPhysicalItem).map((item) => {
+    if (item.shippingPolicyQuote) {
+      const quoted = item.shippingPolicyQuote.destination
+      const country = destination.country.trim().toUpperCase()
+      const subdivision = normalizeShippingPolicySubdivision(
+        country,
+        destination.subdivision
+      )
+      return quoted.country === country &&
+        (quoted.postalCode ?? "") ===
+          normalizeShippingPolicyRegion(destination.postalCode) &&
+        quoted.subdivision === subdivision
+        ? ({ eligible: true } as const)
+        : ({ eligible: null, reason: "unknown" } as const)
+    }
+    const itemOptions = getCartShippingOptionSnapshots([item])
+    return getShippingDestinationEligibility(destination, itemOptions)
+  })
 
   if (results.length === 0) return { eligible: true }
 

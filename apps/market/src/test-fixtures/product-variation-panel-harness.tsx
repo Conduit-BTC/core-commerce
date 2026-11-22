@@ -19,11 +19,6 @@ import {
   PRODUCT_GRID_CLASS_NAME,
 } from "../components/ProductGridCard"
 
-import {
-  EventActorName,
-  EventActorProvenance,
-} from "../components/EventActorIdentity"
-
 const MERCHANT_PUBKEY = "a".repeat(64)
 const FAMILY_ID = `30402:${MERCHANT_PUBKEY}:conduit-shirt`
 const ZERO_AXIS_FAMILY_ID = `30402:${MERCHANT_PUBKEY}:conduit-mug`
@@ -186,19 +181,6 @@ export function mountProductVariationPanelHarness(
             <ProductGridCard
               product={sibling}
               merchantName={LONG_MERCHANT_NAME}
-              notice={
-                <>
-                  Checking current signed event pickup evidence before this
-                  listing can be added.
-                  <EventActorName
-                    identity={{ displayName: "Fixture pickup handler" }}
-                  />
-                  <EventActorProvenance
-                    pubkey={MERCHANT_PUBKEY}
-                    copyLabel="Copy pickup handler npub"
-                  />
-                </>
-              }
               onProductActivate={() => {
                 container.dataset.productActivations = String(
                   Number(container.dataset.productActivations ?? "0") + 1

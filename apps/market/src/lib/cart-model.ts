@@ -5,7 +5,6 @@ import {
   hasExactLiveProductAvailabilityEvidence,
   normalizeProductCoordinate,
   orderItemFulfillmentSchema,
-  parseAddressableCoordinate,
   resolveCartShippingCost,
   type CommerceQueryMeta,
   type ProductAvailabilityDiagnostic,
@@ -14,7 +13,6 @@ import {
   type PricingRateInput,
   type Product,
   type ProductSpecification,
-  type OrderEventMarketPickupFulfillmentSchema,
   type ShippingPolicyQuote,
   type SourcePriceQuote,
   type VerifiedNostrEvent,
@@ -52,8 +50,6 @@ export type CartItem = {
    * carts omit this field and continue to resolve from `format` as shipment or
    * digital delivery.
    */
-  /** Cart-only navigation context; never serialized into an order. */
-  eventMarketContext?: { marketCoordinate: string; calendarCoordinate: string }
   fulfillment?: CartItemFulfillment
   /** Per-item shipping cost in sats. Omitted means shipping is coordinated manually. */
   shippingCostSats?: number
@@ -93,15 +89,9 @@ export type CartItem = {
   quantity: number
 }
 
-/** Shared protocol snapshot; Market only persists and displays this shape. */
-export type CartEventMarketPickupFulfillment =
-  OrderEventMarketPickupFulfillmentSchema
+export type CartItemFulfillment = { type: "digital" } | { type: "shipping" }
 
-export type CartItemFulfillment =
-  { type: "digital" } | { type: "shipping" } | CartEventMarketPickupFulfillment
-
-export type CartFulfillmentLane =
-  "empty" | "digital" | "shipping" | "pickup" | "mixed_shipping_pickup"
+export type CartFulfillmentLane = "empty" | "digital" | "shipping"
 
 export type CartState = {
   items: CartItem[]
@@ -136,7 +126,6 @@ export type CartPurchaseItem = CartItem
 
 export type CartPurchaseGroup = Omit<MerchantCartGroup, "items"> & {
   id: string
-  kind: "delivery" | "pickup"
   items: CartPurchaseItem[]
 }
 
@@ -229,7 +218,6 @@ export function createCartItemFromProduct(
     (product.format === "digital"
       ? ({ type: "digital" } as const)
       : ({ type: "shipping" } as const))
-  const eventMarketPickup = resolvedFulfillment.type === "event_market_pickup"
   return {
     productId: product.id,
     selectedSpecifications:
@@ -246,38 +234,16 @@ export function createCartItemFromProduct(
     tags: product.tags,
     format: product.format,
     fulfillment: resolvedFulfillment,
-    ...(resolvedFulfillment.type === "event_market_pickup"
-      ? {
-          eventMarketContext: {
-            marketCoordinate: resolvedFulfillment.market.coordinate,
-            calendarCoordinate: resolvedFulfillment.calendar.coordinate,
-          },
-        }
-      : {}),
-    shippingCostSats: eventMarketPickup ? 0 : product.shippingCostSats,
-    sourceShippingCost: eventMarketPickup
-      ? undefined
-      : product.sourceShippingCost,
-    shippingOptionId: eventMarketPickup ? undefined : product.shippingOptionId,
-    shippingOptionDTag: eventMarketPickup
-      ? undefined
-      : product.shippingOptionDTag,
-    shippingOptionLaunchUnsupported: eventMarketPickup
-      ? undefined
-      : product.shippingOptionLaunchUnsupported,
-    shippingCountries: eventMarketPickup ? [] : product.shippingCountries,
-    shippingCountryRules: eventMarketPickup ? [] : product.shippingCountryRules,
-    productUpdatedAt:
-      resolvedFulfillment.type === "event_market_pickup"
-        ? resolvedFulfillment.product.createdAt
-        : product.updatedAt,
-    productEventId:
-      resolvedFulfillment.type === "event_market_pickup"
-        ? resolvedFulfillment.product.eventId
-        : product.sourceEventId,
-    canonicalShippingResolved: eventMarketPickup
-      ? false
-      : canonicalShippingResolved,
+    shippingCostSats: product.shippingCostSats,
+    sourceShippingCost: product.sourceShippingCost,
+    shippingOptionId: product.shippingOptionId,
+    shippingOptionDTag: product.shippingOptionDTag,
+    shippingOptionLaunchUnsupported: product.shippingOptionLaunchUnsupported,
+    shippingCountries: product.shippingCountries,
+    shippingCountryRules: product.shippingCountryRules,
+    productUpdatedAt: product.updatedAt,
+    productEventId: product.sourceEventId,
+    canonicalShippingResolved,
     shippingWeightGrams: product.shippingWeightGrams,
     shippingWeightAllowanceGrams: product.shippingWeightAllowanceGrams,
     shippingHandling: product.shippingHandling
@@ -294,20 +260,10 @@ export function createCartItemFromProduct(
 export function getCartItemFulfillmentType(
   item: Pick<CartItem, "format" | "fulfillment">
 ): CartItemFulfillment["type"] {
-  if (item.fulfillment?.type === "event_market_pickup")
-    return "event_market_pickup"
   if (item.format === "digital" || item.fulfillment?.type === "digital") {
     return "digital"
   }
   return "shipping"
-}
-
-export function isPickupCartItem(
-  item: Pick<CartItem, "format" | "fulfillment">
-): item is Pick<CartItem, "format" | "fulfillment"> & {
-  fulfillment: CartEventMarketPickupFulfillment
-} {
-  return item.fulfillment?.type === "event_market_pickup"
 }
 
 export function getCartFulfillmentLane(
@@ -316,82 +272,13 @@ export function getCartFulfillmentLane(
   if (items.length === 0) return "empty"
 
   let hasShipping = false
-  let hasPickup = false
   for (const item of items) {
     const type = getCartItemFulfillmentType(item)
     if (type === "shipping") hasShipping = true
-    if (type === "event_market_pickup") hasPickup = true
   }
 
-  if (hasShipping && hasPickup) return "mixed_shipping_pickup"
-  if (hasPickup) return "pickup"
   if (hasShipping) return "shipping"
   return "digital"
-}
-
-export function getMixedFulfillmentBlockingMessage(
-  items: Array<Pick<CartItem, "format" | "fulfillment">>
-): string | null {
-  if (getCartFulfillmentLane(items) === "mixed_shipping_pickup") {
-    return "Shipping and event pickup cannot be combined in one merchant order yet. Place them as separate orders."
-  }
-
-  const marketItems = items.filter(
-    (item) => item.fulfillment?.type === "event_market_pickup"
-  )
-  const firstMarket = marketItems[0]?.fulfillment
-  if (
-    firstMarket?.type === "event_market_pickup" &&
-    marketItems.some(
-      (item) =>
-        item.fulfillment?.type !== "event_market_pickup" ||
-        item.fulfillment.market.coordinate !== firstMarket.market.coordinate ||
-        item.fulfillment.calendar.coordinate !==
-          firstMarket.calendar.coordinate ||
-        item.fulfillment.merchantPubkey !== firstMarket.merchantPubkey
-    )
-  ) {
-    return "These items belong to different Event Markets. Place them as separate orders."
-  }
-
-  if (
-    firstMarket?.type === "event_market_pickup" &&
-    marketItems.some((item) => {
-      const current = item.fulfillment
-      return (
-        current?.type !== "event_market_pickup" ||
-        current.calendar.eventId !== firstMarket.calendar.eventId ||
-        current.grant.eventId !== firstMarket.grant.eventId ||
-        current.mode !== firstMarket.mode ||
-        current.assignment !== firstMarket.assignment
-      )
-    })
-  )
-    return "Review these items against the same current signed Event Market terms before checkout."
-
-  return null
-}
-
-export function isSameCartFulfillment(
-  left: Pick<CartItem, "format" | "fulfillment">,
-  right: Pick<CartItem, "format" | "fulfillment">
-): boolean {
-  const leftType = getCartItemFulfillmentType(left)
-  const rightType = getCartItemFulfillmentType(right)
-  if (leftType !== rightType) return false
-  if (leftType === "event_market_pickup") {
-    return (
-      left.fulfillment?.type === "event_market_pickup" &&
-      right.fulfillment?.type === "event_market_pickup" &&
-      left.fulfillment.market.coordinate ===
-        right.fulfillment.market.coordinate &&
-      left.fulfillment.calendar.coordinate ===
-        right.fulfillment.calendar.coordinate &&
-      left.fulfillment.merchantPubkey === right.fulfillment.merchantPubkey &&
-      left.fulfillment.payeePubkey === right.fulfillment.payeePubkey
-    )
-  }
-  return true
 }
 
 export function getCartProductAvailability(
@@ -795,26 +682,8 @@ function parseCartItem(value: unknown): CartItem | null {
       value.fulfillment
     )
     if (!fulfillmentResult.success) return null
-    // Historical signed orders retain this snapshot in Core, but an unpaid
-    // persisted cart cannot restart the retired collection-based pickup lane.
-    if (fulfillmentResult.data.type === "pickup") return null
     fulfillment = fulfillmentResult.data
   }
-  const marketContext = isRecord(value.eventMarketContext)
-    ? value.eventMarketContext
-    : null
-  const marketCoordinate =
-    marketContext && typeof marketContext.marketCoordinate === "string"
-      ? parseAddressableCoordinate(marketContext.marketCoordinate, [30409])
-          ?.coordinate
-      : undefined
-  const calendarCoordinate =
-    marketContext && typeof marketContext.calendarCoordinate === "string"
-      ? parseAddressableCoordinate(
-          marketContext.calendarCoordinate,
-          [31922, 31923]
-        )?.coordinate
-      : undefined
   const zapMessagePolicy = normalizeCartZapMessagePolicy(value.zapMessagePolicy)
 
   return {
@@ -835,9 +704,6 @@ function parseCartItem(value: unknown): CartItem | null {
     ...(tags ? { tags } : {}),
     ...(format ? { format } : {}),
     ...(fulfillment ? { fulfillment } : {}),
-    ...(marketCoordinate && calendarCoordinate
-      ? { eventMarketContext: { marketCoordinate, calendarCoordinate } }
-      : {}),
     ...(shippingWeightGrams !== undefined &&
     Number.isSafeInteger(shippingWeightGrams) &&
     shippingWeightGrams > 0
@@ -944,10 +810,7 @@ export function getCartCommerceFingerprint(items: readonly CartItem[]): string {
         priceSats: item.priceSats ?? null,
         sourcePrice: item.sourcePrice ?? null,
         format: item.format ?? "physical",
-        fulfillment:
-          item.fulfillment?.type === "event_market_pickup"
-            ? { ...item.fulfillment }
-            : getCartItemFulfillmentType(item),
+        fulfillment: getCartItemFulfillmentType(item),
         shippingWeightGrams: item.shippingWeightGrams ?? null,
         shippingWeightAllowanceGrams: item.shippingWeightAllowanceGrams ?? null,
         shippingHandling: item.shippingHandling ?? null,
@@ -1003,7 +866,6 @@ export function rebuildCurrentCartItems(
               ...specification,
             }))
           : undefined,
-      eventMarketContext: item.eventMarketContext,
       quantity: item.quantity,
     })
   }
@@ -1202,25 +1064,10 @@ export function groupCartItems(items: CartItem[]): MerchantCartGroup[] {
     })
 }
 
-/**
- * Exact local line identity. This intentionally remains stricter than order
- * grouping so a future compatibility expansion cannot rebind quantities that
- * were added under a different signed pickup snapshot.
- */
+/** Exact local line identity. */
 export function getCartLineFulfillmentId(
   item: Pick<CartItem, "format" | "fulfillment">
 ): string {
-  if (item.fulfillment?.type === "event_market_pickup") {
-    return JSON.stringify([
-      "event_market_pickup",
-      item.fulfillment.market.coordinate,
-      item.fulfillment.calendar.coordinate,
-      item.fulfillment.product.coordinate,
-      item.fulfillment.product.eventId,
-      item.fulfillment.mode,
-      item.fulfillment.assignment,
-    ])
-  }
   return getCartItemFulfillmentType(item)
 }
 
@@ -1248,17 +1095,7 @@ export function selectCartLine(
 export function getCartPurchaseGroupId(
   item: Pick<CartItem, "merchantPubkey" | "format" | "fulfillment">
 ): string {
-  const compatibility =
-    item.fulfillment?.type === "event_market_pickup"
-      ? JSON.stringify([
-          "event_market_pickup",
-          item.fulfillment.market.coordinate,
-          item.fulfillment.calendar.coordinate,
-          item.fulfillment.merchantPubkey,
-          item.fulfillment.payeePubkey,
-        ])
-      : "delivery"
-  return JSON.stringify([item.merchantPubkey, compatibility])
+  return JSON.stringify([item.merchantPubkey, "delivery"])
 }
 
 /** Stable, display-only cue for distinguishing otherwise identical choices. */
@@ -1270,11 +1107,6 @@ export function getCartPurchaseReference(purchaseId: string): string {
   return (hash >>> 0).toString(36).toUpperCase().padStart(7, "0")
 }
 
-/**
- * Purchasable partitions preserve the current exact pickup compatibility
- * contract. PRs that intentionally change pickup equivalence should deepen
- * the shared compatibility helper rather than weakening this grouping layer.
- */
 export function groupCartPurchases(items: CartItem[]): CartPurchaseGroup[] {
   const merchantOrder = new Map(
     groupCartItems(items).map((group, index) => [
@@ -1288,12 +1120,8 @@ export function groupCartPurchases(items: CartItem[]): CartPurchaseGroup[] {
     const item = items[index]
     if (!item) continue
     const purchaseItem = item
-    const kind = isPickupCartItem(item) ? "pickup" : "delivery"
     const compatibleGroups = groups.filter(
-      (group) =>
-        group.merchantPubkey === item.merchantPubkey &&
-        group.kind === kind &&
-        (kind === "delivery" || isSameCartFulfillment(group.items[0]!, item))
+      (group) => group.merchantPubkey === item.merchantPubkey
     )
     const existing = compatibleGroups[0]
     if (existing) {
@@ -1304,7 +1132,6 @@ export function groupCartPurchases(items: CartItem[]): CartPurchaseGroup[] {
 
     groups.push({
       id: getCartPurchaseGroupId(item),
-      kind,
       merchantPubkey: item.merchantPubkey,
       items: [purchaseItem],
       totalItems: purchaseItem.quantity,
@@ -1347,7 +1174,6 @@ export function getCartCostSummary(
   const shippingResolvableItems = items.map((item) => {
     const hasShippingZone =
       item.format === "digital" ||
-      isPickupCartItem(item) ||
       (item.canonicalShippingResolved === true &&
         !!item.shippingOptionId &&
         (item.shippingCountryRules?.length ?? 0) > 0)
@@ -1369,9 +1195,7 @@ export function getCartCostSummary(
   for (const item of items) {
     count += item.quantity
 
-    const price = getPriceSats(item, rateInput, {
-      allowZero: isPickupCartItem(item),
-    })
+    const price = getPriceSats(item, rateInput)
     if (price) {
       itemSubtotalSats += price.sats * item.quantity
     } else {
@@ -1380,10 +1204,9 @@ export function getCartCostSummary(
     if (item.format === "digital") continue
 
     const hasShippingSnapshot =
-      isPickupCartItem(item) ||
-      (item.canonicalShippingResolved === true &&
-        !!item.shippingOptionId &&
-        (item.shippingCountryRules?.length ?? 0) > 0)
+      item.canonicalShippingResolved === true &&
+      !!item.shippingOptionId &&
+      (item.shippingCountryRules?.length ?? 0) > 0
     if (!hasShippingSnapshot || getShippingCostSats(item, rateInput) === null) {
       shippingReadyForZap = false
     }

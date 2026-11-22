@@ -5,7 +5,6 @@ export type MerchantPaymentProfileState =
   "loading" | "available" | "unavailable"
 
 export type MerchantPaymentReadiness =
-  | "not_required"
   | "checking_profile"
   | "missing_address"
   | "profile_unavailable"
@@ -30,18 +29,14 @@ export function getMerchantPaymentProfileState(input: {
 }
 
 /**
- * Shopper-facing payment readiness stays separate from product and pickup
- * evidence. A profile address is only a candidate payment destination; the
- * LNURL endpoint must still resolve before direct payment is considered ready.
+ * Shopper-facing payment readiness stays separate from product evidence. A
+ * profile address is only a candidate payment destination; the LNURL endpoint must still resolve before direct payment is considered ready.
  */
 export function getMerchantPaymentReadiness(input: {
-  paymentRequired: boolean
   profileState: MerchantPaymentProfileState
   lud16: string | null | undefined
   lnurlStatus: MerchantLnurlPreflightStatus
 }): MerchantPaymentReadiness {
-  if (!input.paymentRequired) return "not_required"
-
   if (input.profileState === "loading") return "checking_profile"
   if (input.profileState === "unavailable") return "profile_unavailable"
 
