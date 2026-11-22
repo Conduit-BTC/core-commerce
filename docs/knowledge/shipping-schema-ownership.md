@@ -4,9 +4,9 @@ Product parsing and shipping quote verification share signed terms, but importin
 the general schema barrel from those parsers creates a runtime cycle. The retained
 public schema and shipping-policy exports remain compatibility surfaces.
 
-- `protocol/product-schema.ts` owns product schemas, defaults, shipping adjustments
-  and supplier-allocation shapes. Product and supplier-allocation parsers import
-  this owner directly; `schemas/index.ts` reexports the same schema objects.
+- `protocol/product-schema.ts` owns product schemas, defaults and shipping
+  adjustments. The product parser imports this owner directly;
+  `schemas/index.ts` reexports the same schema objects.
 - `protocol/shipping-policy-model.ts` owns shipping table definitions, monetary
   precision, region normalization and canonical policy tag/draft helpers. Both
   product schemas and shipping transport can use it without importing the quote

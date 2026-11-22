@@ -144,9 +144,7 @@ function ProfileLightningAddressForm({
                   disabled={!confirmed || pending || !signerReady}
                   onClick={() => void saveAddress(scopedSuggestion.address)}
                 >
-                  {scopedSuggestion.address.endsWith("@conduit.cash")
-                    ? "Use the Conduit address"
-                    : "Use this wallet’s address"}
+                  Use this wallet’s address
                 </Button>
                 <Button variant="outline" disabled={pending} onClick={onKeep}>
                   Keep the current address
@@ -158,7 +156,7 @@ function ProfileLightningAddressForm({
           <Input
             id="public-lightning-address"
             value={draft}
-            placeholder="name@conduit.cash"
+            placeholder="name@example.com"
             disabled={pending}
             onChange={(event) => {
               setDraft(event.target.value)

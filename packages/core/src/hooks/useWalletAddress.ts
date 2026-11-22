@@ -81,7 +81,7 @@ export function useWalletAddress({
     address = address.trim().toLowerCase()
     setSaved(false)
     if (address && !isValidLud16Address(address)) {
-      setError("Enter a Lightning address, such as name@conduit.cash.")
+      setError("Enter a Lightning address, such as name@example.com.")
       return false
     }
     const expectedScope = scope

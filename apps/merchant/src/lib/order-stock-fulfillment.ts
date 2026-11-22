@@ -16,7 +16,6 @@ export function captureOrderStockRevision(record: CommerceProductRecord) {
     dTag: record.dTag,
     pubkey: record.product.pubkey,
     stock: record.product.stock,
-    allocation: JSON.stringify(record.product.supplierAllocation ?? null),
   }
 }
 
@@ -34,8 +33,7 @@ export function assertOrderStockRevisionCurrent(input: {
     revision.eventId !== input.expected.eventId ||
     revision.eventCreatedAt !== input.expected.eventCreatedAt ||
     revision.dTag !== input.expected.dTag ||
-    revision.stock !== input.expected.stock ||
-    revision.allocation !== input.expected.allocation
+    revision.stock !== input.expected.stock
   ) {
     throw new Error(
       "The listing changed while preparing the stock update. Refresh orders and try again."

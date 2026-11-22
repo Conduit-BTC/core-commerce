@@ -18,18 +18,12 @@ export {
   productZapMessagePolicySchema,
   productSpecificationSchema,
   productShippingOptionReferenceSchema,
-  productSupplierAllocationIssueSchema,
-  productSupplierAllocationRecipientSchema,
-  productSupplierAllocationSchema,
   productSchema,
 } from "../protocol/product-schema"
 export type {
   ProductZapMessagePolicy,
   ProductSpecificationSchema,
   ProductShippingOptionReference,
-  ProductSupplierAllocationIssue,
-  ProductSupplierAllocationRecipient,
-  ProductSupplierAllocation,
   ProductSchema,
 } from "../protocol/product-schema"
 

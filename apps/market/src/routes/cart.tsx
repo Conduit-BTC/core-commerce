@@ -1221,8 +1221,6 @@ function CartPage() {
               {purchaseGroups.length} purchase
               {purchaseGroups.length === 1 ? "" : "s"}
               <span className="mx-2 text-[var(--text-muted)]">/</span>
-              {merchantCount} merchant{merchantCount === 1 ? "" : "s"}
-              <span className="mx-2 text-[var(--text-muted)]">/</span>
               {cart.totals.count} item{cart.totals.count === 1 ? "" : "s"}
             </div>
           </div>

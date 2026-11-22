@@ -10,7 +10,6 @@ import { config } from "../config"
 import type {
   OrderItemFulfillmentSchema,
   ProductShippingOptionReference,
-  ProductSupplierAllocation,
   ProductZapMessagePolicy,
 } from "../schemas"
 import type { AccountNetworkRoutingPolicy } from "../protocol/account-network-routing-policy"
@@ -149,7 +148,6 @@ export interface CachedProduct {
   publicZapEnabled?: boolean
   zapMessagePolicy?: ProductZapMessagePolicy
   publicZapPolicyKnown?: boolean
-  supplierAllocation?: ProductSupplierAllocation
   location?: string
   geohash?: string
   eventId?: string

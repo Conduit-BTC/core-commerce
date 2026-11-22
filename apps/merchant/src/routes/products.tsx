@@ -67,7 +67,6 @@ import { ProductCombinationMatrix } from "../components/ProductCombinationMatrix
 import { ListingAreaPicker } from "../components/ListingAreaPicker"
 import { ProductInboxReadinessDialog } from "../components/ProductInboxReadinessDialog"
 import { ProductPaymentSetupNotice } from "../components/ProductPaymentSetupNotice"
-import { ProductSupplierAllocationEditor } from "../components/ProductSupplierAllocationEditor"
 import { repairSupersededStagedProductWrite } from "../lib/product-staged-repair"
 import { ProductTagEditor } from "../components/ProductTagEditor"
 import { ProductFulfillmentEditor } from "../components/ProductFulfillmentEditor"
@@ -92,7 +91,6 @@ import {
   isProductDraftPublishAuthorized,
   loadProductVariationAuthoringState,
   ProductDraftStore,
-  restoreProductDraftSupplierAllocation,
   saveProductVariationAuthoringState,
   type ProductDraftLoadResult,
   type ProductDraftTarget,
@@ -109,10 +107,8 @@ import {
   saveProductDraftReturnIntent,
 } from "../lib/productDraftReturn"
 import {
-  applyMerchantProductSupplierAllocationFormChange,
   buildProductShippingMetadata,
   canSubmitProductForm,
-  getMerchantProductSupplierAllocationFormState,
   getProductShippingPricingMode,
   isProductUsingPresetShippingZone,
   MAX_PRODUCT_TAG_COUNT,
@@ -120,7 +116,6 @@ import {
   prepareProductImages,
   reconcileProductFormFulfillmentResolution,
   reconcileProductFormShippingPreset,
-  validateMerchantProductSupplierAllocationForm,
   validateProductPublishForm,
   type MerchantProductFormValues,
 } from "../lib/productForm"
@@ -189,7 +184,7 @@ import {
   generateProductVariationRows,
   getProductVariationCartesianCount,
   getProductVariationCombinations,
-  getProductFamilySupplierAllocationRevisionKey,
+  getProductFamilyRevisionKey,
   getProductVariationMatrix,
   getProductVariationFormState,
   getProductVariationRemovalCount,
@@ -198,7 +193,6 @@ import {
   MAX_PRODUCT_VARIATION_COUNT,
   mergeProductVariationAuthoringState,
   parseProductVariationImageInput,
-  productFamilyReadSupportsAllocationChange,
   reconcileProductVariationDraftResolution,
   reconcileProductVariationForm,
   removeProductVariationAxis,
@@ -207,7 +201,6 @@ import {
   updateProductVariationInheritance,
   updateProductVariationMeasurements,
   updateProductVariationOverride,
-  validateProductFamilySupplierAllocationSaveSnapshot,
   type ProductVariationFormResult,
 } from "../lib/productVariations"
 
@@ -222,7 +215,6 @@ type MerchantProductFamily = MerchantProduct & {
   variations: MerchantProduct[]
   orphanVariation: boolean
   variationForm: ProductVariationFormResult
-  familyEvidenceComplete: boolean
   family?: PreparedProductFamily<MerchantProduct>
 }
 
@@ -234,7 +226,6 @@ type ProductPublishMutationPayload = {
   presetShippingConfig: ShippingConfig
   dTag: string
   existing?: MerchantProductFamily
-  familyEvidenceComplete?: boolean
   /** Durable terminal job being replaced with a newly signed, current revision. */
   recoveryJobId?: string
   signedBundle?: SignedProductWriteBundle
@@ -296,7 +287,6 @@ function createEmptyProductForm(
     customShippingConfig: { countries: [] },
     publicZapEnabled: true,
     zapMessagePolicy: "generic_only",
-    ...getMerchantProductSupplierAllocationFormState(undefined),
     images: [],
     tags: "",
   }
@@ -443,9 +433,6 @@ function productToForm(
     zapMessagePolicy: product.publicZapPolicyKnown
       ? product.zapMessagePolicy
       : "generic_only",
-    ...getMerchantProductSupplierAllocationFormState(
-      product.supplierAllocation
-    ),
     images: product.images.map((image) => ({ ...image })),
     tags: product.tags.join(", "),
   }
@@ -773,7 +760,6 @@ async function publishProduct(
   onSignerRequestsComplete?: () => void,
   authenticatedPubkey?: string | null,
   shouldContinue?: () => boolean,
-  existingFamilyEvidenceComplete?: boolean,
   onDeliveryQueued?: (bundle: SignedProductWriteBundle) => Promise<void>,
   assertCurrentFamilyRevision?: () => void,
   forcePublishDTags?: readonly string[],
@@ -800,15 +786,6 @@ async function publishProduct(
   if (!formValidation.canPublish) {
     throw new Error(
       formValidation.firstError ?? "Product form is not publishable"
-    )
-  }
-
-  const supplierAllocationValidation =
-    validateMerchantProductSupplierAllocationForm(form, merchantPubkey)
-  if (!supplierAllocationValidation.canPublish) {
-    throw new Error(
-      supplierAllocationValidation.error ??
-        "Revenue-split terms are not publishable"
     )
   }
 
@@ -925,9 +902,6 @@ async function publishProduct(
     publicZapEnabled: form.publicZapEnabled,
     zapMessagePolicy: form.zapMessagePolicy,
     publicZapPolicyKnown: true,
-    ...(supplierAllocationValidation.allocation
-      ? { supplierAllocation: supplierAllocationValidation.allocation }
-      : {}),
     location: listingArea.location,
     geohash: listingArea.geohash,
     createdAt: existing?.product.createdAt ?? now,
@@ -951,7 +925,6 @@ async function publishProduct(
           orphanVariation: existing.orphanVariation,
         }
       : undefined,
-    existingFamilyEvidenceComplete,
     forcePublishDTags,
     now,
   })
@@ -1314,12 +1287,6 @@ function ProductsPage() {
     isCommerceReadIncomplete(merchantProductReadMeta) ||
     !!productsQuery.error ||
     productsQuery.isPaused
-  const merchantProductFamilyEvidenceComplete =
-    productFamilyReadSupportsAllocationChange({
-      meta: merchantProductReadMeta,
-      readFailed: !!productsQuery.error,
-      readPaused: productsQuery.isPaused,
-    })
   const merchantProducts = useMemo<MerchantProductFamily[]>(
     () =>
       // Group at the read boundary so edit and delete always operate on the
@@ -1356,23 +1323,13 @@ function ProductsPage() {
           variations: family.variations,
           orphanVariation: family.orphanVariation,
           variationForm,
-          familyEvidenceComplete: merchantProductFamilyEvidenceComplete,
           family: prepared?.kind === "family" ? prepared.family : undefined,
         }
       }),
-    [
-      merchantProductFamilyEvidenceComplete,
-      merchantProductReadMeta,
-      merchantProductRecords,
-    ]
+    [merchantProductReadMeta, merchantProductRecords]
   )
   const merchantProductsRef = useRef(merchantProducts)
   merchantProductsRef.current = merchantProducts
-  const merchantProductFamilyEvidenceCompleteRef = useRef(
-    merchantProductFamilyEvidenceComplete
-  )
-  merchantProductFamilyEvidenceCompleteRef.current =
-    merchantProductFamilyEvidenceComplete
   const shippingConfig = loadShippingConfig(accountPubkey)
   const signedPolicyQuery = useQuery({
     queryKey: ["merchant-shipping-policy", accountPubkey ?? "none"],
@@ -1566,83 +1523,6 @@ function ProductsPage() {
     )
   }
 
-  function bindAllocationEditToCurrentProductFamily(
-    payload: ProductPublishMutationPayload
-  ): {
-    payload: ProductPublishMutationPayload
-    expectedFamilyRevision: string | null
-    requiresCompleteFamilyEvidence: boolean
-  } {
-    if (!payload.existing || payload.signedBundle) {
-      return {
-        payload,
-        expectedFamilyRevision: null,
-        requiresCompleteFamilyEvidence: false,
-      }
-    }
-
-    const allocationValidation = validateMerchantProductSupplierAllocationForm(
-      payload.form,
-      payload.merchantPubkey
-    )
-    if (!allocationValidation.canPublish) {
-      return {
-        payload,
-        expectedFamilyRevision: null,
-        requiresCompleteFamilyEvidence: false,
-      }
-    }
-
-    const baselineFamily = {
-      root: payload.existing,
-      variations: payload.existing.variations,
-      orphanVariation: payload.existing.orphanVariation,
-    }
-    const currentFamily = merchantProductsRef.current.find(
-      (candidate) => candidate.addressId === payload.existing?.addressId
-    )
-    const snapshotValidation =
-      validateProductFamilySupplierAllocationSaveSnapshot({
-        baseline: baselineFamily,
-        current: currentFamily
-          ? {
-              root: currentFamily,
-              variations: currentFamily.variations,
-              orphanVariation: currentFamily.orphanVariation,
-            }
-          : null,
-        nextAllocation: allocationValidation.allocation,
-        evidenceComplete: merchantProductFamilyEvidenceCompleteRef.current,
-      })
-    if (!snapshotValidation.requiresCurrentSnapshot) {
-      return {
-        payload,
-        expectedFamilyRevision:
-          getProductFamilySupplierAllocationRevisionKey(baselineFamily),
-        requiresCompleteFamilyEvidence: false,
-      }
-    }
-    if (!currentFamily) {
-      throw new Error(
-        "Products changed while this editor was open. Refresh and reopen the product before changing supplier allocation terms."
-      )
-    }
-
-    return {
-      payload: {
-        ...payload,
-        existing: currentFamily,
-        familyEvidenceComplete: true,
-      },
-      expectedFamilyRevision: getProductFamilySupplierAllocationRevisionKey({
-        root: currentFamily,
-        variations: currentFamily.variations,
-        orphanVariation: currentFamily.orphanVariation,
-      }),
-      requiresCompleteFamilyEvidence: true,
-    }
-  }
-
   const saveMutation = useMutation({
     mutationFn: async (payload: ProductPublishMutationPayload) => {
       if (payload.signedBundle) {
@@ -1694,12 +1574,12 @@ function ProductsPage() {
             JSON.stringify(
               productToForm(currentFamily, hasPresetShippingZone)
             ) ||
-          getProductFamilySupplierAllocationRevisionKey({
+          getProductFamilyRevisionKey({
             root: currentFamily,
             variations: currentFamily.variations,
             orphanVariation: currentFamily.orphanVariation,
           }) !==
-            getProductFamilySupplierAllocationRevisionKey({
+            getProductFamilyRevisionKey({
               root: payload.existing,
               variations: payload.existing.variations,
               orphanVariation: payload.existing.orphanVariation,
@@ -1711,23 +1591,30 @@ function ProductsPage() {
         }
         recoveryDTags = dTags
         recoveryDeletionJob = companionDeletion
-        recoveryFamilyRevision = getProductFamilySupplierAllocationRevisionKey({
+        recoveryFamilyRevision = getProductFamilyRevisionKey({
           root: currentFamily,
           variations: currentFamily.variations,
           orphanVariation: currentFamily.orphanVariation,
         })
       }
 
-      const boundAllocation = bindAllocationEditToCurrentProductFamily(payload)
-      const currentPayload = boundAllocation.payload
+      const currentPayload = payload
+      const expectedFamilyRevision = payload.existing
+        ? getProductFamilyRevisionKey({
+            root: payload.existing,
+            variations: payload.existing.variations,
+            orphanVariation: payload.existing.orphanVariation,
+          })
+        : null
       const assertCurrentFamilyRevision = () => {
-        if (recoveryFamilyRevision && payload.existing) {
-          const currentFamily = merchantProductsRef.current.find(
-            (candidate) => candidate.addressId === payload.existing?.addressId
-          )
+        if (!expectedFamilyRevision || !payload.existing) return
+        const currentFamily = merchantProductsRef.current.find(
+          (candidate) => candidate.addressId === payload.existing?.addressId
+        )
+        if (recoveryFamilyRevision) {
           if (
             !currentFamily ||
-            getProductFamilySupplierAllocationRevisionKey({
+            getProductFamilyRevisionKey({
               root: currentFamily,
               variations: currentFamily.variations,
               orphanVariation: currentFamily.orphanVariation,
@@ -1738,48 +1625,22 @@ function ProductsPage() {
             )
           }
         }
-        const expected = boundAllocation.expectedFamilyRevision
-        if (!expected || !currentPayload.existing) return
+        // An edit still works from its owned baseline when the current bounded
+        // read has no family.
+        if (!currentFamily) return
         if (
-          boundAllocation.requiresCompleteFamilyEvidence &&
-          !merchantProductFamilyEvidenceCompleteRef.current
-        ) {
-          throw new Error(
-            "Refresh products before changing supplier allocation terms. The current product-family read is incomplete."
-          )
-        }
-        const currentFamily = merchantProductsRef.current.find(
-          (candidate) =>
-            candidate.addressId === currentPayload.existing?.addressId
-        )
-        // An unrelated edit with explicit allocation absence still works from
-        // its owned baseline when the current bounded read has no family.
-        if (!currentFamily && !boundAllocation.requiresCompleteFamilyEvidence) {
-          return
-        }
-        if (
-          !currentFamily ||
-          getProductFamilySupplierAllocationRevisionKey({
+          getProductFamilyRevisionKey({
             root: currentFamily,
             variations: currentFamily.variations,
             orphanVariation: currentFamily.orphanVariation,
-          }) !== expected
+          }) !== expectedFamilyRevision
         ) {
           throw new Error(
-            "Products changed while this editor was open. Refresh and reopen the product before changing supplier allocation terms."
+            "Products changed while this editor was open. Refresh and reopen the product before saving."
           )
         }
       }
 
-      const allocationCheck = validateMerchantProductSupplierAllocationForm(
-        currentPayload.form,
-        currentPayload.merchantPubkey
-      )
-      if (!allocationCheck.canPublish) {
-        throw new Error(
-          allocationCheck.error ?? "Review the revenue split before publishing."
-        )
-      }
       const fallbackSourceScope = getProductImageUploadScopeId(
         getProductDraftTarget(currentPayload.merchantPubkey)
       )
@@ -1835,7 +1696,6 @@ function ProductsPage() {
           },
           authStatus === "connected" ? pubkey : null,
           () => authGenerationRef.current === authGeneration,
-          currentPayload.familyEvidenceComplete,
           async (signedBundle) => {
             if (isCurrentProductOwner(currentPayload.merchantPubkey)) {
               setProductDeliveryRetry({
@@ -2338,8 +2198,6 @@ function ProductsPage() {
       ? `Shipping uses ${signedPolicyQuery.data.policy.currency}; this product uses ${form.currency}.`
       : null
   const preservingFulfillment = !!editing && form.fulfillment === "preserve"
-  const supplierAllocationValidation =
-    validateMerchantProductSupplierAllocationForm(form, pubkey ?? "")
   const productFormValidation = useMemo(() => {
     const validation = validateProductPublishForm(
       preservingFulfillment
@@ -2351,13 +2209,11 @@ function ProductsPage() {
         preserveExistingFulfillment: preservingFulfillment,
       }
     )
-    const blockingError =
-      productTableError ?? supplierAllocationValidation.error
-    return blockingError
+    return productTableError
       ? {
           ...validation,
           canPublish: false,
-          firstError: validation.firstError ?? blockingError,
+          firstError: validation.firstError ?? productTableError,
         }
       : validation
   }, [
@@ -2365,7 +2221,6 @@ function ProductsPage() {
     hasPresetShippingZone,
     effectiveShippingConfig,
     preservingFulfillment,
-    supplierAllocationValidation.error,
     productTableError,
   ])
   const productTagFieldError =
@@ -2810,10 +2665,7 @@ function ProductsPage() {
           ),
         }
       : item
-    const restoredDraft = restoreProductDraftSupplierAllocation(
-      loaded,
-      editingItem.product.supplierAllocation
-    )
+    const restoredDraft = loaded.draft
     const preparedForm = productToForm(item, hasPresetShippingZone)
     // Reopening may already have the prepared product reference, so the refresh
     // effect cannot repair a saved draft. Refresh preserved terms here; without
@@ -3439,10 +3291,6 @@ function ProductsPage() {
                   ...(rejectedEditingRecovery
                     ? { recoveryJobId: rejectedEditingRecovery.job.id }
                     : {}),
-                  familyEvidenceComplete: editing
-                    ? editing.familyEvidenceComplete &&
-                      merchantProductFamilyEvidenceComplete
-                    : true,
                 })
               }}
             >
@@ -4062,23 +3910,6 @@ function ProductsPage() {
                 />
               )}
 
-              <ProductSupplierAllocationEditor
-                value={{
-                  enabled: form.supplierAllocationEnabled,
-                  merchantWeight: form.merchantAllocationWeight,
-                  merchantRelayHint: form.merchantAllocationRelayHint,
-                  suppliers: form.supplierAllocations,
-                }}
-                validation={supplierAllocationValidation}
-                onChange={(allocation) =>
-                  setForm((previous) =>
-                    applyMerchantProductSupplierAllocationFormChange(
-                      previous,
-                      allocation
-                    )
-                  )
-                }
-              />
               <ProductImageUrlCollectionField
                 id="product-image"
                 images={form.images}
