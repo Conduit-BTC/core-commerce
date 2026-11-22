@@ -22,9 +22,9 @@ const configuredGrantOwners = new Set([
 ])
 // Exact adapters, rather than a directory-wide exemption for raw transports.
 const transports = new Map([
-  ["packages/core/src/protocol/relay-reader.ts", "WebSocket"],
-  ["packages/core/src/protocol/relay-writer.ts", "WebSocket"],
-  ["packages/core/src/protocol/relay-executor.ts", "WebSocket"],
+  ["packages/core/src/platform-web/relay/relay-reader.ts", "WebSocket"],
+  ["packages/core/src/platform-web/relay/relay-writer.ts", "WebSocket"],
+  ["packages/core/src/platform-web/relay/relay-executor.ts", "WebSocket"],
   ["scripts/smoke/nip42_protected_read.ts", "WebSocket"],
 ])
 

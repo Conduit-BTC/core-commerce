@@ -1,7 +1,7 @@
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 import { generateId } from "../utils"
-import { withBrowserAuthOperationLock } from "./auth-operation-lock"
+import { withBrowserAuthOperationLock } from "../platform-web/signers/auth-operation-lock"
 import {
   getNip46CredentialIdentity,
   parseNip46AuthSession,

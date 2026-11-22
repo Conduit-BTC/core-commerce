@@ -28,7 +28,7 @@ import {
   verifySignedEventBatches,
   attachEventSourceRelayUrl,
   getEventSourceRelayUrls,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import type { SignedPublicNostrEvent } from "./signed-event"
 import {
   sameSignedPublicEvent,

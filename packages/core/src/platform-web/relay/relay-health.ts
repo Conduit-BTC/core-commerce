@@ -19,7 +19,7 @@
  * A successful call always resets failure counters.
  */
 
-import { tryNormalizeRelayUrl } from "./relay-settings"
+import { tryNormalizeRelayUrl } from "../../protocol/relay-settings"
 
 export interface RelayHealthRecord {
   url: string

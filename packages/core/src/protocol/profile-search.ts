@@ -22,7 +22,7 @@ import {
   fetchSignedEventsFanoutDetailed,
   type PublicRelayReadResult,
   verifySignedEvents,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,

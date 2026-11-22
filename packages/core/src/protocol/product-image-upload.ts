@@ -1,4 +1,4 @@
-import { encodeBlossomAuthorizationHeader } from "./blossom-auth"
+import { encodeBlossomAuthorizationHeader } from "../platform-web/media/blossom-auth"
 import type { EventTemplate } from "nostr-tools"
 import {
   computeBlobSha256,

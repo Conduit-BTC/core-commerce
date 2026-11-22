@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { finalizeEvent, getPublicKey, nip19 } from "nostr-tools"
 import { config } from "../../packages/core/src/config"
-import { useProfiles } from "../../packages/core/src/hooks/useProfiles"
-import { useProfileSearch } from "../../packages/core/src/hooks/useProfileSearch"
+import { useProfiles } from "../../packages/core/src/react/useProfiles"
+import { useProfileSearch } from "../../packages/core/src/react/useProfileSearch"
 import {
   AuthProvider,
   useAuth,
@@ -12,7 +12,7 @@ import {
 import {
   ConduitSessionProvider,
   useConduitSession,
-} from "../../packages/core/src/context/ConduitSessionContext"
+} from "../../packages/core/src/react/ConduitSessionContext"
 import { useProgressiveProducts } from "../../apps/market/src/hooks/useProgressiveProducts"
 import { useSellerDirectory } from "../../apps/market/src/hooks/useSellerDirectory"
 import {
@@ -36,8 +36,8 @@ import {
 import { parseProfileEvent } from "../../packages/core/src/protocol/profiles"
 import { searchNetworkProfiles } from "../../packages/core/src/protocol/profile-search"
 import { ingestRelayListEvent } from "../../packages/core/src/protocol/relay-list"
-import { closePublicRelayConnections } from "../../packages/core/src/protocol/relay-reader"
-import { __resetRelayHealth } from "../../packages/core/src/protocol/relay-health"
+import { closePublicRelayConnections } from "../../packages/core/src/platform-web/relay/relay-reader"
+import { __resetRelayHealth } from "../../packages/core/src/platform-web/relay/relay-health"
 import { admitPublicEvent } from "../../packages/core/src/protocol/verified-public-event"
 
 // Disposable identity and destinations exist only in this isolated test app.

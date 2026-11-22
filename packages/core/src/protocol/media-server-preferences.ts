@@ -28,7 +28,7 @@ import {
   fetchSignedEventsFanoutDetailed,
   type SignedEventRelayReadResult,
   verifySignedEvents,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import {
   admitPublicEvent,
   isVerifiedNostrEvent,

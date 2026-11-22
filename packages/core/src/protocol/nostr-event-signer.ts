@@ -1,5 +1,5 @@
 import type { AuthMethod } from "./auth-session"
-import { isTransientNip07BridgeError } from "./signing-retry"
+import { isTransientNip07BridgeError } from "../platform-web/signers/signing-retry"
 import type { SignedPublicNostrEvent } from "./signed-event"
 
 export interface UnsignedNostrEvent {

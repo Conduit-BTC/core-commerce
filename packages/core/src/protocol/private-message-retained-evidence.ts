@@ -25,7 +25,7 @@ import { EVENT_KINDS } from "./kinds"
 import {
   type fetchPublicEventsWithDiagnostics,
   type PublicRelayReadOptions,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,

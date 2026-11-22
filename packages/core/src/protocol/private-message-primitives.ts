@@ -1,4 +1,4 @@
-import "../types/nip07-window"
+import "../platform-web/signers/nip07-window"
 import { inboxDeclarationEvidenceFacts } from "./account-network-evidence"
 import { getEventHash } from "nostr-tools"
 import { v2 as nip44 } from "nostr-tools/nip44"
@@ -30,7 +30,7 @@ import {
   fetchPublicEvents,
   fetchPublicEventsWithDiagnostics,
   type PublicRelayReadOptions,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import { normalizeSecureOrIsolatedE2eRelayUrls } from "./relay-settings"
 import { MAX_RELAY_MESSAGE_CHARS } from "./relay-wire-limits"
 import {

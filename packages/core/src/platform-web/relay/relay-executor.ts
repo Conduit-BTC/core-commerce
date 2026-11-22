@@ -9,8 +9,8 @@ import {
 import {
   isExactRelayAuthEvent,
   isValidSignedPublicNostrEvent,
-} from "./signed-event"
-import { config } from "../config"
+} from "../../protocol/signed-event"
+import { config } from "../../config"
 import {
   assertProtectedReadAuthorization,
   getProtectedReadAuthenticationSuppression,
@@ -20,17 +20,17 @@ import {
   subscribeProtectedReadSignerRevocation,
   type ProtectedReadAuthorization,
   type ProtectedReadRelayAuthenticationSuppression,
-} from "./protected-read-authorization"
+} from "../../protocol/protected-read-authorization"
 import {
   NostrSignerError,
   type SignedNostrEvent,
   type UnsignedNostrEvent,
-} from "./nostr-event-signer"
+} from "../../protocol/nostr-event-signer"
 import {
   getConfiguredIsolatedE2eRelayUrl,
   normalizeRelayUrl,
-} from "./relay-settings"
-import { serializeSignerOperation } from "./interactive-signer"
+} from "../../protocol/relay-settings"
+import { serializeSignerOperation } from "../signers/interactive-signer"
 
 export interface PlainNostrFilter {
   ids?: string[]

@@ -19,7 +19,7 @@ import {
   assertInboxTransportDeliveryRow,
   isInboxTransportDeliveryRow,
 } from "./commerce-inbox-store"
-import { waitForVisibleDocument } from "./interactive-signer"
+import { waitForVisibleDocument } from "../platform-web/signers/interactive-signer"
 import { EVENT_KINDS } from "./kinds"
 import { type AccountSigner, type NostrKeySigner } from "./nostr-event-signer"
 import {
@@ -64,7 +64,7 @@ import {
   type ProgressivePublishSnapshot,
   type PublishWithPlannerResult,
 } from "./relay-publish"
-import { type PublicRelayReadOptions } from "./relay-reader"
+import { type PublicRelayReadOptions } from "../platform-web/relay/relay-reader"
 import { normalizeOwnerSelectedRelayUrls } from "./relay-settings"
 import {
   isValidSignedPublicNostrEvent,

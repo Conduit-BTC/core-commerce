@@ -8,7 +8,7 @@ import {
 import { config } from "../config"
 import type { AccountNetworkLocalState } from "./account-network-local-state"
 import type { AccountNetworkPreferencesReconciliation } from "./network-preferences"
-import type { RelayAuthEvidenceState } from "./relay-executor"
+import type { RelayAuthEvidenceState } from "../platform-web/relay/relay-executor"
 import { tryNormalizeRelayUrl, type RelayScanResult } from "./relay-settings"
 import { MAX_DECLARED_INBOX_WRITE_RELAYS } from "./private-message-routing"
 

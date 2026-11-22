@@ -14,7 +14,7 @@ import {
   verifySignedEvents,
   type PublicRelayReadOptions,
   type PublicRelayReadResult,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import {
   admitPublicEvent,
   isVerifiedNostrEvent,

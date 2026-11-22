@@ -11,8 +11,8 @@ import { decrypt, encrypt, getConversationKey } from "nostr-tools/nip44"
 import type { BunkerPointer } from "nostr-tools/nip46"
 import { SimplePool } from "nostr-tools/pool"
 
-import { generateId } from "../utils"
-import { isInvalidNip44CiphertextError } from "./nostr-event-signer"
+import { generateId } from "../../utils"
+import { isInvalidNip44CiphertextError } from "../../protocol/nostr-event-signer"
 
 const NIP46_EVENT_KIND = 24133
 const RESPONSE_REPLAY_WINDOW_SECONDS = 10

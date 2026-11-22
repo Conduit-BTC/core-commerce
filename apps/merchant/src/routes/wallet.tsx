@@ -5,7 +5,7 @@ import { useAuth } from "@conduit/core"
 import {
   useWalletAddress,
   type WalletAddressSuggestion,
-} from "@conduit/core/hooks/useWalletAddress"
+} from "@conduit/core/react/useWalletAddress"
 import { Wallets, Button } from "@conduit/ui"
 import { useMerchantPaymentAutomation } from "../hooks/useMerchantPaymentAutomation"
 export const Route = createFileRoute("/wallet")({ component: WalletsPage })

@@ -21,7 +21,7 @@ import {
   fetchPublicEvents,
   getEventSourceRelayUrls,
   type PublicRelayReadOptions,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import { relayTargetsFromUrls } from "./relay-authority"
 import { normalizeSecureOrIsolatedE2eRelayUrls } from "./relay-settings"
 

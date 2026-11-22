@@ -18,7 +18,7 @@ import {
   getWalletNetworkFromLightningConfig,
   type WalletDescriptor,
 } from "../wallets/index"
-import { parseNwcUri } from "../protocol/nwc"
+import { parseNwcUri } from "../wallets/nwc/nwc"
 import { subscribeToWalletDescriptorChanges } from "../db/index"
 
 import {
@@ -26,7 +26,7 @@ import {
   getBuyerNwcSession,
   getBuyerNwcSessionSnapshots,
   type NwcSessionSnapshot,
-} from "../wallets/buyer-nwc-session"
+} from "../wallets/nwc/buyer-nwc-session"
 import {
   getNwcWalletRegistrationDetails,
   type NwcWalletRegistration,
@@ -37,7 +37,7 @@ import {
   getMarketWalletRegistry,
   getMarketWalletStore,
   registerNwcWalletAtomically,
-} from "../wallets/wallet-storage"
+} from "../platform-web/storage-dexie/wallet-storage"
 import {
   getRemovedWalletIdsForProvider,
   LatestWalletReloadCoordinator,
@@ -49,7 +49,7 @@ import {
 import {
   notifyWalletChangeFallback,
   subscribeToWalletChangeFallback,
-} from "../wallets/wallet-change-fallback"
+} from "../platform-web/storage/wallet-change-fallback"
 
 /**
  * Reuse a recent live NWC probe across sequential route mounts. Explicit

@@ -23,7 +23,7 @@ import { EVENT_KINDS } from "./kinds"
 import {
   fetchPublicEventsWithDiagnostics,
   type PublicRelayReadOptions,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import {
   type InboxReadCoverage,
   type InboxReadSource,

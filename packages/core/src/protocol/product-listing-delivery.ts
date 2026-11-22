@@ -19,7 +19,7 @@ import {
 } from "./relay-authority"
 import type { OwnerRelayListEvidenceRepository } from "./owner-relay-list-evidence"
 import { EVENT_KINDS } from "./kinds"
-import { readCurrentProductWriteRevision } from "./local-product-coordinate-lock"
+import { readCurrentProductWriteRevision } from "../platform-web/storage-dexie/local-product-coordinate-lock"
 import {
   getConfiguredIsolatedE2eRelayUrl,
   tryNormalizeRelayUrl,

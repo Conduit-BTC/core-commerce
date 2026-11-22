@@ -3,7 +3,7 @@ import {
   type LocalProductStockCheckpoint,
   type ProductListingDeliveryJob,
 } from "../db"
-import { withLocalProductCoordinateLocks } from "./local-product-coordinate-lock"
+import { withLocalProductCoordinateLocks } from "../platform-web/storage-dexie/local-product-coordinate-lock"
 import { EVENT_KINDS } from "./kinds"
 import {
   getProductListingDeliveryJobId,

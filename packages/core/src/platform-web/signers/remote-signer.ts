@@ -8,15 +8,15 @@ import {
   writeAuthSession,
   type AuthSession,
   type AuthStorage,
-} from "./auth-session"
-import type { Nip46AuthSession } from "./nip46-auth-session"
-import { isInvalidNip44CiphertextError } from "./nostr-event-signer"
+} from "../../protocol/auth-session"
+import type { Nip46AuthSession } from "../../protocol/nip46-auth-session"
+import { isInvalidNip44CiphertextError } from "../../protocol/nostr-event-signer"
 import type {
   AccountSignerCapabilities,
   NostrKeySigner,
   SignedNostrEvent,
   UnsignedNostrEvent,
-} from "./nostr-event-signer"
+} from "../../protocol/nostr-event-signer"
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js"
 import { generateSecretKey, getPublicKey } from "nostr-tools"
 import {
@@ -28,7 +28,7 @@ import {
 } from "nostr-tools/nip46"
 import { SimplePool } from "nostr-tools/pool"
 import type { EventTemplate, VerifiedEvent } from "nostr-tools"
-import { generateId } from "../utils"
+import { generateId } from "../../utils"
 import {
   createBrowserRemoteSignerKeyVault,
   type RemoteSignerKeyVault,
@@ -36,7 +36,7 @@ import {
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "./signed-event"
+} from "../../protocol/signed-event"
 import {
   ConduitNip46Signer,
   Nip46TransportError,

@@ -1,7 +1,7 @@
 import {
   fetchSignedEventsFanoutDetailed,
   closePublicRelayConnections,
-} from "../../packages/core/src/protocol/relay-reader"
+} from "../../packages/core/src/platform-web/relay/relay-reader"
 
 function parseRelayUrls(): string[] {
   const raw =

@@ -1,4 +1,4 @@
-import "../types/nip07-window"
+import "../platform-web/signers/nip07-window"
 import {
   createContext,
   useCallback,
@@ -18,7 +18,7 @@ import {
   LOCAL_KEY_CAPABILITIES,
   type LocalKeyImport,
   type LocalKeyReference,
-} from "../protocol/local-key"
+} from "../platform-web/signers/local-key"
 import type {
   AccountSigner,
   AccountSignerCapabilities,
@@ -27,7 +27,7 @@ import type {
 import {
   Nip07SessionSigner,
   type Nip07SessionSignerError,
-} from "../protocol/nip07-signer"
+} from "../platform-web/signers/nip07-signer"
 import {
   SessionSigner,
   SessionSignerError,
@@ -45,7 +45,7 @@ import {
   verifyRemoteSignerConnection,
   type RemoteSignerAdapterInvalidation,
   type RemoteSignerConnection,
-} from "../protocol/remote-signer"
+} from "../platform-web/signers/remote-signer"
 import {
   authSessionsEqual,
   hasAuthSessionAuthority,
@@ -71,11 +71,11 @@ import {
 import {
   retireAuthSession,
 } from "../protocol/auth-session-lifecycle"
-import { withBrowserAuthOperationLock } from "../protocol/auth-operation-lock"
-import { isTransientNip07BridgeError } from "../protocol/signing-retry"
-import { AuthConnection } from "../protocol/auth-connection"
+import { withBrowserAuthOperationLock } from "../platform-web/signers/auth-operation-lock"
+import { isTransientNip07BridgeError } from "../platform-web/signers/signing-retry"
+import { AuthConnection } from "../platform-web/signers/auth-connection"
 import { createAccountIdentityScope } from "../protocol/session"
-import { RemoteSignerResumeController } from "../protocol/remote-signer-resume"
+import { RemoteSignerResumeController } from "../platform-web/signers/remote-signer-resume"
 
 export type AuthStatus =
   | "disconnected"

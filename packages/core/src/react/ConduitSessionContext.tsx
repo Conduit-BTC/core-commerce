@@ -13,16 +13,14 @@ import {
   disconnectRelaySession,
   refreshRelaySessionSettings,
   refreshRelaySessionSettingsWhenIdle,
-} from "../protocol/relay-session"
+} from "../platform-web/relay/relay-session"
 import {
   getActiveRelaySettingsScope,
   isAccountRelaySettingsScope,
   subscribeRelaySettingsChanges,
   setActiveRelaySettingsScope,
 } from "../protocol/relay-settings"
-import {
-  closeAllProtectedRelayConnections,
-} from "../protocol/relay-executor"
+import { closeAllProtectedRelayConnections } from "../platform-web/relay/relay-executor"
 import {
   isConduitRelaySettingsReady,
   resolveConduitSession,
@@ -33,9 +31,9 @@ import type { Profile } from "../types"
 import {
   useAccountNetworkPreferences,
   type UseAccountNetworkPreferencesResult,
-} from "../hooks/useAccountNetworkPreferences"
-import { useProfile } from "../hooks/useProfile"
-import { useAuth } from "./AuthContext"
+} from "./useAccountNetworkPreferences"
+import { useProfile } from "./useProfile"
+import { useAuth } from "../context/AuthContext"
 
 export interface ConduitSessionContextValue extends ConduitSession {
   identityReady: boolean
@@ -49,8 +47,9 @@ export interface ConduitSessionProviderProps {
   children: ReactNode
 }
 
-const ConduitSessionContext =
-  createContext<ConduitSessionContextValue | null>(null)
+const ConduitSessionContext = createContext<ConduitSessionContextValue | null>(
+  null
+)
 
 function hasProfileName(profile: Profile | undefined): boolean {
   return !!(profile?.displayName?.trim() || profile?.name?.trim())
@@ -101,8 +100,7 @@ export function ConduitSessionProvider({
   const profileQuery = useProfile(
     session.mode === "signed_in" ? session.pubkey : null,
     {
-      accountPubkey:
-        session.mode === "signed_in" ? session.pubkey : null,
+      accountPubkey: session.mode === "signed_in" ? session.pubkey : null,
       authenticatedPubkey:
         session.mode === "signed_in" && canAuthenticateAccountReads
           ? session.pubkey
@@ -216,10 +214,7 @@ export function ConduitSessionProvider({
       profileRelayScopeRef.current = null
       return
     }
-    if (
-      !relaySettingsReady ||
-      profileRelayScopeRef.current === profileScope
-    )
+    if (!relaySettingsReady || profileRelayScopeRef.current === profileScope)
       return
     profileRelayScopeRef.current = profileScope
     void refetchProfile()

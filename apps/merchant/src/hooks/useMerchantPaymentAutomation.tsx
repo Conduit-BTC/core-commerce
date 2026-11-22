@@ -3,7 +3,7 @@ import { migrateAccountNwcConnection } from "@conduit/core/wallets/wallet-migrat
 import {
   getMarketWalletStore,
   getMarketWalletRegistry,
-} from "@conduit/core/wallets/wallet-storage"
+} from "@conduit/core/platform-web/storage-dexie/wallet-storage"
 import { lookupAccountReceivingInvoice } from "@conduit/core/wallets/wallet-receiving"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {

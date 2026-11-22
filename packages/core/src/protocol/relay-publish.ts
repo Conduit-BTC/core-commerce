@@ -1,7 +1,10 @@
 import { isAccountAuthMethod } from "./auth-session"
 /** Plain signed-event publication with explicit relay policy and exact wire writes. */
 import { getRelayLists } from "./relay-list"
-import { recordRelayFailure, recordRelaySuccess } from "./relay-health"
+import {
+  recordRelayFailure,
+  recordRelaySuccess,
+} from "../platform-web/relay/relay-health"
 import {
   planRelayReads,
   planRelayWrites,
@@ -32,7 +35,7 @@ import type { OwnerRelayListEvidenceRepository } from "./owner-relay-list-eviden
 import {
   publishSignedEventFrameToRelay,
   type ExactRelayWriteStatus,
-} from "./relay-writer"
+} from "../platform-web/relay/relay-writer"
 import type { NostrEventSigner } from "./nostr-event-signer"
 import { normalizePublicWebSocketUrl } from "../network-target-safety"
 import {

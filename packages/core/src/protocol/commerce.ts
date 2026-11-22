@@ -107,7 +107,7 @@ import {
   fetchPublicEventsWithDiagnostics,
   getEventSourceRelayUrls,
   mergeEventSourceRelayUrls,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import type { OwnerRelayListEvidenceRepository } from "./owner-relay-list-evidence"
 import {
   resolveInboxDeclaration,

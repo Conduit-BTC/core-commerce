@@ -31,7 +31,7 @@ import {
   fetchPublicEventsProgressive,
   getEventSourceRelayUrls,
   type PublicRelayReadOptions,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,

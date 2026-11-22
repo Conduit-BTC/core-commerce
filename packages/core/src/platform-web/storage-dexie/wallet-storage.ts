@@ -1,6 +1,6 @@
-import { db } from "../db/index"
-import { getAccountSigner } from "../protocol/session-signer"
-import { getNwcUriFingerprint } from "../protocol/nwc"
+import { db } from "../../db/index"
+import { getAccountSigner } from "../../protocol/session-signer"
+import { getNwcUriFingerprint } from "../../wallets/nwc/nwc"
 import {
   getWalletDefaultUpdates,
   WalletRegistry,
@@ -8,10 +8,10 @@ import {
   type WalletDescriptor,
   type WalletNetwork,
   type WalletRegistryStore,
-} from "./index"
-import { readAuthSession } from "../protocol/auth-session"
+} from "../../wallets/index"
+import { readAuthSession } from "../../protocol/auth-session"
 
-import type { NwcCredentialStore } from "./wallet-migration"
+import type { NwcCredentialStore } from "../../wallets/wallet-migration"
 
 export function findMatchingNwcCredentialWalletIds(
   credentials: readonly {

@@ -3,12 +3,14 @@
 # Subpath patterns (any matching source file is importable)
 pattern    ./context/*
 pattern    ./hooks/*
+pattern    ./platform-web/*
 pattern    ./protocol/*
+pattern    ./react/*
 pattern    ./wallets/*
 
 # Blocked subpaths
-blocked    ./protocol/local-key
-blocked    ./protocol/local-key/*
+blocked    ./platform-web/signers/local-key
+blocked    ./platform-web/signers/local-key/*
 
 # @conduit/core/types
 # 13 names: 0 value, 13 type, 0 value+type
@@ -1882,3 +1884,133 @@ value      shopperTrustSnapshotIsExpired
 value      subscribeToProductCacheChanges
 value      subscribeToShoppingCartChanges
 value      subscribeToWalletDescriptorChanges
+
+# @conduit/core/react/ConduitSessionContext
+# 4 names: 2 value, 2 type, 0 value+type
+type       ConduitSessionContextValue
+value      ConduitSessionProvider
+type       ConduitSessionProviderProps
+value      useConduitSession
+
+# @conduit/core/context/ConduitSessionContext
+# 4 names: 2 value, 2 type, 0 value+type
+type       ConduitSessionContextValue
+value      ConduitSessionProvider
+type       ConduitSessionProviderProps
+value      useConduitSession
+
+# @conduit/core/hooks/useAccountNetworkPreferences
+# 5 names: 2 value, 3 type, 0 value+type
+type       AccountNetworkPreferencesState
+type       AccountNetworkPreferencesStatus
+type       UseAccountNetworkPreferencesResult
+value      prepareAccountNetworkPreferencesPresentation
+value      useAccountNetworkPreferences
+
+# @conduit/core/hooks/useCommerceInbox
+# 2 names: 2 value, 0 type, 0 value+type
+value      observeInbox
+value      useCommerceInbox
+
+# @conduit/core/hooks/useInboxDeclaration
+# 6 names: 3 value, 3 type, 0 value+type
+value      INBOX_DECLARATION_QUERY_KEY
+type       InboxDeclarationStatus
+type       UseInboxDeclarationOptions
+type       UseInboxDeclarationResult
+value      selectInboxDeclarationReadiness
+value      useInboxDeclaration
+
+# @conduit/core/hooks/useNip05Verification
+# 3 names: 1 value, 2 type, 0 value+type
+type       Nip05TrustStatus
+type       UseNip05VerificationResult
+value      useNip05Verification
+
+# @conduit/core/hooks/useNip07Availability
+# 1 names: 1 value, 0 type, 0 value+type
+value      useNip07Availability
+
+# @conduit/core/hooks/useProfile
+# 3 names: 1 value, 2 type, 0 value+type
+type       UseProfileOptions
+type       UseProfileResult
+value      useProfile
+
+# @conduit/core/hooks/useProfileSearch
+# 8 names: 6 value, 2 type, 0 value+type
+value      PROFILE_SEARCH_SETTLE_MS
+type       UseProfileSearchOptions
+type       UseProfileSearchResult
+value      getProfileSearchQueryKey
+value      getProfileSearchRepairKey
+value      isRepairedProfileSearchQuery
+value      selectProfileSearchPhaseResult
+value      useProfileSearch
+
+# @conduit/core/hooks/useProfiles
+# 6 names: 4 value, 2 type, 0 value+type
+type       UseProfilesOptions
+type       UseProfilesResult
+value      getProfileQueryPerspectiveKey
+value      getProfileRelayHintKey
+value      getProfileSingletonQueryKey
+value      useProfiles
+
+# @conduit/core/hooks/useProjectTipReceipt
+# 1 names: 1 value, 0 type, 0 value+type
+value      useProjectTipReceipt
+
+# @conduit/core/hooks/useShopperTrustEvidence
+# 3 names: 1 value, 2 type, 0 value+type
+type       UseShopperTrustEvidenceOptions
+type       UseShopperTrustEvidenceResult
+value      useShopperTrustEvidence
+
+# @conduit/core/hooks/useUnreadDirectMessageCount
+# 2 names: 1 value, 1 type, 0 value+type
+type       UnreadDirectMessageCountState
+value      useUnreadDirectMessageCount
+
+# @conduit/core/hooks/useUpdateProfile
+# 3 names: 2 value, 1 type, 0 value+type
+type       UseUpdateProfileOptions
+value      updateProfileQueryCache
+value      useUpdateProfile
+
+# @conduit/core/hooks/useWalletAddress
+# 3 names: 1 value, 2 type, 0 value+type
+type       WalletAddressController
+type       WalletAddressSuggestion
+value      useWalletAddress
+
+# @conduit/core/wallets/buyer-nwc-session
+# 14 names: 4 value, 9 type, 1 value+type
+value+type BuyerNwcSession
+type       NwcSessionBalanceState
+type       NwcSessionBalanceStatus
+type       NwcSessionBudgetState
+type       NwcSessionBudgetStatus
+type       NwcSessionPayInvoiceInput
+type       NwcSessionPaymentPhase
+type       NwcSessionPaymentResult
+type       NwcSessionSnapshot
+type       NwcSessionStatus
+value      __buyerNwcSessionTestInternals
+value      closeBuyerNwcSession
+value      getBuyerNwcSession
+value      getBuyerNwcSessionSnapshots
+
+# @conduit/core/wallets/wallet-storage
+# 5 names: 4 value, 0 type, 1 value+type
+value+type MarketWalletStore
+value      findMatchingNwcCredentialWalletIds
+value      getMarketWalletRegistry
+value      getMarketWalletStore
+value      registerNwcWalletAtomically
+
+# @conduit/core/wallets/wallet-change-fallback
+# 3 names: 2 value, 1 type, 0 value+type
+type       WalletChangeFallbackRuntime
+value      notifyWalletChangeFallback
+value      subscribeToWalletChangeFallback

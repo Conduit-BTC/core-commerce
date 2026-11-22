@@ -1,4 +1,4 @@
-import "../types/nip07-window"
+import "../platform-web/signers/nip07-window"
 import { config, isRetiredDefaultRelayUrl, type ConduitConfig } from "../config"
 import {
   normalizePublicMediaUrl,

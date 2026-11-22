@@ -1,4 +1,4 @@
-import type { WalletAddressController } from "@conduit/core/hooks/useWalletAddress"
+import type { WalletAddressController } from "@conduit/core/react/useWalletAddress"
 import { useState, type RefObject } from "react"
 import { Button } from "./Button"
 import { Input } from "./Input"

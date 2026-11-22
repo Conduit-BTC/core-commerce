@@ -1,5 +1,5 @@
-import { withBrowserAuthOperationLock } from "./auth-operation-lock"
-import { removeLocalKeyRecord } from "./local-key"
+import { withBrowserAuthOperationLock } from "../platform-web/signers/auth-operation-lock"
+import { removeLocalKeyRecord } from "../platform-web/signers/local-key"
 import {
   cleanupInvalidatedAuthSession,
   writePendingLocalKeyRemoval,
@@ -9,8 +9,8 @@ import {
   type AuthSession,
   type InvalidatedAuthSessionCleanupOptions,
 } from "./auth-session"
-import { retireRemoteSignerCredentials } from "./remote-signer"
-import type { RemoteSignerKeyVault } from "./remote-signer-vault"
+import { retireRemoteSignerCredentials } from "../platform-web/signers/remote-signer"
+import type { RemoteSignerKeyVault } from "../platform-web/signers/remote-signer-vault"
 
 /** Provider credential handling is separate from shared metadata retirement. */
 export async function retireAuthSession(

@@ -7,7 +7,7 @@ import type { InboxDeclarationResolution } from "./private-message-routing"
 import type {
   PublicRelayReadDiagnosticsResult,
   PublicRelayReadResult,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import { getEventSourceRelayUrls } from "./relay-read-provenance"
 import type { SignedPublicNostrEvent } from "./signed-event"
 import { isVerifiedNostrEvent } from "./verified-public-event"

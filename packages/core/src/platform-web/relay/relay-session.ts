@@ -1,4 +1,4 @@
-import { setActiveRelaySettingsScope } from "./relay-settings"
+import { setActiveRelaySettingsScope } from "../../protocol/relay-settings"
 import {
   __resetPublicReaderTestState,
   closePublicRelayConnections,

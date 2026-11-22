@@ -2,7 +2,7 @@ import { finalizeEvent, getPublicKey, verifyEvent } from "nostr-tools"
 import {
   WebSocketCommerceRelayExecutor,
   type RelayObservation,
-} from "../../packages/core/src/protocol/relay-executor"
+} from "../../packages/core/src/platform-web/relay/relay-executor"
 import {
   __resetProtectedReadSigner,
   getProtectedReadAuthorization,

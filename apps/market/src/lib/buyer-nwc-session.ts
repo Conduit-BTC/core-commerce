@@ -1,1 +1,1 @@
-export * from "@conduit/core/wallets/buyer-nwc-session"
+export * from "@conduit/core/wallets/nwc/buyer-nwc-session"

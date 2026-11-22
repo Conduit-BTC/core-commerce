@@ -2,8 +2,8 @@ import {
   merchantAcceptanceStore,
   protectMerchantAcceptanceHistory,
   sealMerchantAcceptanceEvidence,
-} from "./merchant-acceptance-privacy"
-import { verifySignedEventBatches } from "./relay-reader"
+} from "../platform-web/storage-dexie/merchant-acceptance-privacy"
+import { verifySignedEventBatches } from "../platform-web/relay/relay-reader"
 import { merchantOrderAcceptanceBindings } from "./merchant-order-acceptance-bindings"
 import { db, type MerchantInventoryAcceptedOrder } from "../db"
 import { normalizeCurrencyIdentity } from "../pricing"
@@ -11,7 +11,7 @@ import { recoverMerchantInventoryProduct } from "./merchant-inventory-recovery"
 import { orderSchema, type OrderSchema, type ProductSchema } from "../schemas"
 import { parseProductEvent } from "./products"
 import { getAccountSigner } from "./session-signer"
-import { waitForVisibleDocument } from "./interactive-signer"
+import { waitForVisibleDocument } from "../platform-web/signers/interactive-signer"
 import {
   compareReplaceableEventFrontiers,
   isValidSignedPublicNostrEvent,

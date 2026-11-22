@@ -15,7 +15,7 @@ import {
   type AuthMethod,
   type AuthStatus,
 } from "../context/AuthContext"
-import { useConduitSession } from "../context/ConduitSessionContext"
+import { useConduitSession } from "../react/ConduitSessionContext"
 import {
   configuredRelayTargets,
   dexieAccountNetworkLocalStateRepository,
@@ -64,7 +64,7 @@ import { invalidateInboxDeclaration } from "../protocol/private-message-routing"
 import {
   getRelayAuthenticationEvidence,
   subscribeRelayAuthenticationEvidence,
-} from "../protocol/relay-executor"
+} from "../platform-web/relay/relay-executor"
 import {
   createRelaySettingsEntryFromScan,
   deriveRelayScanResult,
@@ -72,8 +72,8 @@ import {
   tryNormalizeRelayUrl,
   type RelayScanResult,
 } from "../protocol/relay-settings"
-import type { AccountNetworkPreferencesStatus } from "./useAccountNetworkPreferences"
-import { INBOX_DECLARATION_QUERY_KEY } from "./useInboxDeclaration"
+import type { AccountNetworkPreferencesStatus } from "../react/useAccountNetworkPreferences"
+import { INBOX_DECLARATION_QUERY_KEY } from "../react/useInboxDeclaration"
 import { useMediaServerPreferences } from "./useMediaServerPreferences"
 
 export type AccountNetworkSettingsOperationPhase =

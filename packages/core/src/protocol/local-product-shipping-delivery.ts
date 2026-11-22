@@ -12,7 +12,7 @@ import {
   type AccountNetworkLocalStateRepository,
 } from "./account-network-local-state"
 import { EVENT_KINDS } from "./kinds"
-import { withLocalProductCoordinateLocks } from "./local-product-coordinate-lock"
+import { withLocalProductCoordinateLocks } from "../platform-web/storage-dexie/local-product-coordinate-lock"
 import {
   getConfiguredIsolatedE2eRelayUrl,
   tryNormalizeRelayUrl,

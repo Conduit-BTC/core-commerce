@@ -18,11 +18,11 @@ import {
 import {
   withLocalProductCoordinateLocks,
   readCurrentProductWriteRevision,
-} from "./local-product-coordinate-lock"
+} from "../platform-web/storage-dexie/local-product-coordinate-lock"
 export {
   readCurrentProductWriteRevision,
   withLocalProductCoordinateLocks,
-} from "./local-product-coordinate-lock"
+} from "../platform-web/storage-dexie/local-product-coordinate-lock"
 import {
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,

@@ -8,7 +8,7 @@ import { EVENT_KINDS } from "./kinds"
 import {
   fetchPublicEventsWithDiagnostics,
   type PublicRelayReadDiagnosticsResult,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import { type SignedPublicNostrEvent } from "./signed-event"
 import {
   OWNER_RELAY_LIST_FETCH_LIMIT,

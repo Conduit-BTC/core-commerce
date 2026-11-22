@@ -1,15 +1,15 @@
-import "../types/nip07-window"
+import "./nip07-window"
 import {
   NostrSignerError,
   type NostrKeySigner,
   type AccountSignerOperationOptions,
   type SignedNostrEvent,
   type UnsignedNostrEvent,
-} from "./nostr-event-signer"
+} from "../../protocol/nostr-event-signer"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "./signed-event"
+} from "../../protocol/signed-event"
 import {
   withTransientNip07ReadinessRetry,
   type TransientNip07ReadinessRetryOptions,

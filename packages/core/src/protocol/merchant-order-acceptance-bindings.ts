@@ -1,5 +1,5 @@
 import type { OrderSchema } from "../schemas"
-import { merchantAcceptanceBinding } from "./merchant-acceptance-privacy"
+import { merchantAcceptanceBinding } from "../platform-web/storage-dexie/merchant-acceptance-privacy"
 
 type OrderIdentity = Pick<OrderSchema, "id" | "buyerPubkey" | "merchantPubkey">
 const identityBinding = (order: OrderIdentity) =>

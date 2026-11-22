@@ -1,4 +1,4 @@
-import type { SignedNostrEvent } from "./nostr-event-signer"
+import type { SignedNostrEvent } from "../../protocol/nostr-event-signer"
 export function encodeBlossomAuthorizationHeader(
   event: SignedNostrEvent,
   encoding: "bud11" | "legacy" = "bud11"

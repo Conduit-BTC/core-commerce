@@ -16,7 +16,7 @@ import {
   BTC_USD_DISPLAY_RATE_QUERY_KEY,
   fetchDisplayBtcUsdRate,
 } from "../src/pricing/rates"
-import { PRICING_PROVIDER_URLS } from "../src/pricing/common-rate-provider"
+import { PRICING_PROVIDER_URLS } from "../src/platform-web/rates/common-rate-provider"
 import type { BtcUsdRateQuote } from "../src"
 
 const ECONOMIC_STORAGE = "conduit:btc-usd-rate"

@@ -11,7 +11,7 @@ import {
   loadMediaServerDraft,
 } from "./media-server-preferences"
 import { resolveProductImageUploadTarget } from "./product-image-upload"
-import { encodeBlossomAuthorizationHeader } from "./blossom-auth"
+import { encodeBlossomAuthorizationHeader } from "../platform-web/media/blossom-auth"
 import { getAccountSigner } from "./session-signer"
 import {
   assertProtectedReadAuthorization,

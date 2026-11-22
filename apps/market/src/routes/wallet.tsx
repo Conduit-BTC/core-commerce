@@ -8,7 +8,7 @@ import {
 import {
   useWalletAddress,
   type WalletAddressSuggestion,
-} from "@conduit/core/hooks/useWalletAddress"
+} from "@conduit/core/react/useWalletAddress"
 import { Wallets } from "@conduit/ui"
 export const Route = createFileRoute("/wallet")({ component: WalletsPage })
 function WalletsPage() {

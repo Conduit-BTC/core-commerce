@@ -1,4 +1,4 @@
-import { generateId } from "../utils"
+import { generateId } from "../../utils"
 
 // Preserve the existing lock store for compatibility with other open tabs.
 // This module reads only the auth lease, never provider credential records.

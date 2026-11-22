@@ -3,7 +3,7 @@ import {
   type CommerceRelayExecutor,
   type RelayAuthOutcome,
   type RelayQueryResult,
-} from "./relay-executor"
+} from "../platform-web/relay/relay-executor"
 import {
   filterEligibleAccountRelayTargets,
   type AccountNetworkLocalStateRepository,

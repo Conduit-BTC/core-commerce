@@ -5,8 +5,8 @@ import {
   normalizeFiatRates,
   type BtcUsdRateQuote,
 } from "./index"
-import { fetchTrustedPricingRateQuote } from "./trusted-rate-provider"
-import { fetchCommonPricingRateQuote } from "./common-rate-provider"
+import { fetchTrustedPricingRateQuote } from "../platform-web/rates/trusted-rate-provider"
+import { fetchCommonPricingRateQuote } from "../platform-web/rates/common-rate-provider"
 import { config } from "../config"
 
 const STORAGE_KEY = "conduit:btc-usd-rate"

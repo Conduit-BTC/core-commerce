@@ -19,7 +19,7 @@ import type { Filter } from "nostr-tools"
  */
 
 import { db, type CachedProductSocialSummary } from "../db"
-import { fetchPublicEvents } from "./relay-reader"
+import { fetchPublicEvents } from "../platform-web/relay/relay-reader"
 import { getRelayLists } from "./relay-list"
 import { planRelayReads, type RelayReadIntent } from "./relay-planner"
 

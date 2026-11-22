@@ -46,13 +46,13 @@ import { StatusPill } from "./StatusPill"
 import type {
   WalletAddressController,
   WalletAddressSuggestion,
-} from "@conduit/core/hooks/useWalletAddress"
+} from "@conduit/core/react/useWalletAddress"
 import { ProfileLightningAddressEditor } from "./ProfileLightningAddressEditor"
 import {
   type UseWalletsReturn,
   type WalletRuntimeState,
 } from "@conduit/core/hooks/useWallets"
-import type { NwcSessionSnapshot } from "@conduit/core/wallets/buyer-nwc-session"
+import type { NwcSessionSnapshot } from "@conduit/core/wallets/nwc/buyer-nwc-session"
 import { getWalletProviderDescription } from "@conduit/core/wallets/wallet-provider-label"
 import { PageLayout } from "./Layout"
 

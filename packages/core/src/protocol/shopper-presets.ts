@@ -20,7 +20,7 @@ import { EVENT_KINDS } from "./kinds"
 import {
   fetchSignedEventsFanoutDetailed,
   getEventSourceRelayUrls,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import { appendConduitClientTag, type ConduitAppId } from "./nip89"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"
 import { NostrSignerError } from "./nostr-event-signer"

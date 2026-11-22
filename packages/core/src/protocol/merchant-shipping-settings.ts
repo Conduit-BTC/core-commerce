@@ -9,7 +9,7 @@ import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-prefe
 import { getRelayLists } from "./relay-list"
 import { planRelayReads } from "./relay-planner"
 import { mergeRelayTargets, type RelayTarget } from "./relay-authority"
-import { fetchSignedEventsFanoutDetailed } from "./relay-reader"
+import { fetchSignedEventsFanoutDetailed } from "../platform-web/relay/relay-reader"
 import { publishWithPlanner } from "./relay-publish"
 import {
   compareReplaceableEventFrontiers,

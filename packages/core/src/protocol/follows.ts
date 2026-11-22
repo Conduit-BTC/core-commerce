@@ -32,7 +32,7 @@ import {
   fetchSignedEventsFanoutDetailed,
   type RelayReadSourceStatus,
   verifySignedEvents,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import {
   ReplaceablePublishSafetyError,
   assertSafeReplaceablePublish,

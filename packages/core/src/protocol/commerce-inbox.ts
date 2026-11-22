@@ -62,7 +62,7 @@ import {
   type InboxDeclarationResolution,
 } from "./private-message-routing"
 import { getAccountSigner, SessionSigner } from "./session-signer"
-import type { RelayFailureCode } from "./relay-executor"
+import type { RelayFailureCode } from "../platform-web/relay/relay-executor"
 
 const INBOX_READ_FAILURE_CODES = new Set<RelayFailureCode>([
   "transport_unavailable",

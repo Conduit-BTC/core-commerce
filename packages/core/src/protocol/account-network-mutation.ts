@@ -69,7 +69,7 @@ import {
   publishSignedEventToRelay,
   type ExclusiveRelayPublishStatus,
 } from "./relay-publish"
-import { fetchSignedEventsFanoutDetailed } from "./relay-reader"
+import { fetchSignedEventsFanoutDetailed } from "../platform-web/relay/relay-reader"
 import {
   assertSafeNip65RelayList,
   normalizeOwnerSelectedRelayUrls,

@@ -1,1 +1,1 @@
-export * from "@conduit/core/wallets/wallet-storage"
+export * from "@conduit/core/platform-web/storage-dexie/wallet-storage"

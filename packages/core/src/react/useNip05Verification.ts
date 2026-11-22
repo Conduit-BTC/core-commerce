@@ -6,11 +6,7 @@ import {
 } from "../protocol/nip05"
 
 export type Nip05TrustStatus =
-  | "absent"
-  | "checking"
-  | "valid"
-  | "invalid"
-  | "unknown"
+  "absent" | "checking" | "valid" | "invalid" | "unknown"
 
 export interface UseNip05VerificationResult {
   status: Nip05TrustStatus

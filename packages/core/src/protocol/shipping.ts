@@ -31,7 +31,7 @@ import {
   mergeEventSourceRelayUrls,
   type PublicRelayReadOptions,
   type PublicRelayReadResult,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 import { filterEligibleAccountRelayTargets } from "./account-network-local-state"
 import type { RelayTarget } from "./relay-authority"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"

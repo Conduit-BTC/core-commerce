@@ -35,8 +35,8 @@ export * from "./follows"
 export * from "./orders"
 export * from "./order-status"
 export * from "./order-conversation"
-export * from "./nwc"
-export * from "./webln"
+export * from "../wallets/nwc/nwc"
+export * from "../wallets/webln/webln"
 export * from "./mock-invoice"
 export * from "./nip05"
 export * from "./order-summary"
@@ -59,16 +59,16 @@ export * from "./account-network-routing-policy"
 export * from "./account-network-local-state"
 export * from "./account-network-mutation"
 export * from "./network-settings-view"
-export * from "./interactive-signer"
+export * from "../platform-web/signers/interactive-signer"
 export * from "./nip89"
-export * from "./nip07-signer"
-export * from "./nwc-diagnostics"
+export * from "../platform-web/signers/nip07-signer"
+export * from "../wallets/nwc/nwc-diagnostics"
 export * from "./relay-settings"
 export * from "./relay-list"
-export * from "./relay-health"
+export * from "../platform-web/relay/relay-health"
 export * from "./relay-planner"
 export * from "./relay-authority"
-export * from "./relay-reader"
+export * from "../platform-web/relay/relay-reader"
 export * from "./relay-publish"
 export * from "./product-deletion"
 export * from "./product-deletion-delivery"
@@ -80,8 +80,8 @@ export * from "./replaceable-safety"
 export * from "./auth-session"
 export * from "./auth-session-lifecycle"
 export * from "./nip46-auth-session"
-export * from "./remote-signer"
-export * from "./signing-retry"
+export * from "../platform-web/signers/remote-signer"
+export * from "../platform-web/signers/signing-retry"
 export * from "./social-hydrator"
 export * from "./social-visibility"
 export * from "./shopper-trust"
@@ -99,7 +99,7 @@ export {
   getProtectedReadAuthorization,
 } from "./protected-read-authorization"
 export * from "./protected-read-session-lifecycle"
-export * from "./relay-executor"
+export * from "../platform-web/relay/relay-executor"
 export * from "./protected-inbox-read"
 export * from "./protected-read-state"
 export {
@@ -202,7 +202,7 @@ export {
   disconnectRelaySession,
   refreshRelaySessionSettings,
   refreshRelaySessionSettingsWhenIdle,
-} from "./relay-session"
+} from "../platform-web/relay/relay-session"
 export {
   fetchPublicEvents,
   fetchSignedEventsFanoutDetailed,
@@ -212,12 +212,12 @@ export {
   __setPublicReaderVerifyTimeoutMsForTests,
   type PublicRelayReadResult,
   type PublicRelayReadSourceStatus,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 
 export type {
   VerifySignedPublicNostrEventsOptions,
   VerifySignedPublicNostrEventsResult,
-} from "./relay-reader"
+} from "../platform-web/relay/relay-reader"
 
 export * from "./merchant-order-acceptance-bindings"
 export * from "./merchant-inventory"

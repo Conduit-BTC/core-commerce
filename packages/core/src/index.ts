@@ -94,8 +94,8 @@ export {
   useBtcUsdRate,
   useDisplayBtcUsdRate,
 } from "./pricing/rates"
-export { fetchTrustedPricingRateQuote } from "./pricing/trusted-rate-provider"
-export type { TrustedPricingRateOptions } from "./pricing/trusted-rate-provider"
+export { fetchTrustedPricingRateQuote } from "./platform-web/rates/trusted-rate-provider"
+export type { TrustedPricingRateOptions } from "./platform-web/rates/trusted-rate-provider"
 export type {
   BtcUsdRateQuote,
   CommerceShippingCostLike,
@@ -230,51 +230,51 @@ export {
   useConduitSession,
   type ConduitSessionContextValue,
   type ConduitSessionProviderProps,
-} from "./context/ConduitSessionContext"
+} from "./react/ConduitSessionContext"
 
 // Hooks
-export { useProjectTipReceipt } from "./hooks/useProjectTipReceipt"
-export { useNip07Availability } from "./hooks/useNip07Availability"
+export { useProjectTipReceipt } from "./react/useProjectTipReceipt"
+export { useNip07Availability } from "./react/useNip07Availability"
 export {
   useProfile,
   type UseProfileOptions,
   type UseProfileResult,
-} from "./hooks/useProfile"
+} from "./react/useProfile"
 export {
   useNip05Verification,
   type Nip05TrustStatus,
   type UseNip05VerificationResult,
-} from "./hooks/useNip05Verification"
+} from "./react/useNip05Verification"
 export {
   useUnreadDirectMessageCount,
   type UnreadDirectMessageCountState,
-} from "./hooks/useUnreadDirectMessageCount"
+} from "./react/useUnreadDirectMessageCount"
 export {
   getProfileSearchQueryKey,
   selectProfileSearchPhaseResult,
   useProfileSearch,
   type UseProfileSearchOptions,
   type UseProfileSearchResult,
-} from "./hooks/useProfileSearch"
+} from "./react/useProfileSearch"
 export {
   getProfileQueryPerspectiveKey,
   getProfileSingletonQueryKey,
   useProfiles,
   type UseProfilesOptions,
   type UseProfilesResult,
-} from "./hooks/useProfiles"
+} from "./react/useProfiles"
 export {
   useShopperTrustEvidence,
   type UseShopperTrustEvidenceOptions,
   type UseShopperTrustEvidenceResult,
-} from "./hooks/useShopperTrustEvidence"
+} from "./react/useShopperTrustEvidence"
 export {
   prepareAccountNetworkPreferencesPresentation,
   useAccountNetworkPreferences,
   type AccountNetworkPreferencesState,
   type AccountNetworkPreferencesStatus,
   type UseAccountNetworkPreferencesResult,
-} from "./hooks/useAccountNetworkPreferences"
+} from "./react/useAccountNetworkPreferences"
 export {
   useAccountNetworkSettings,
   type AccountNetworkMediaServerController,
@@ -292,7 +292,7 @@ export {
   type InboxDeclarationStatus,
   type UseInboxDeclarationOptions,
   type UseInboxDeclarationResult,
-} from "./hooks/useInboxDeclaration"
+} from "./react/useInboxDeclaration"
 export {
   useMediaServerPreferences,
   type MediaServerDraftActionResult,
@@ -310,7 +310,7 @@ export {
 export {
   useUpdateProfile,
   type UseUpdateProfileOptions,
-} from "./hooks/useUpdateProfile"
-export { useCommerceInbox } from "./hooks/useCommerceInbox"
+} from "./react/useUpdateProfile"
+export { useCommerceInbox } from "./react/useCommerceInbox"
 
 export * from "./protocol/public-feed-read-scope"

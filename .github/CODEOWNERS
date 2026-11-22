@@ -23,7 +23,7 @@ packages/ui/src/legal/** @ericfj2140 @JamesTsetsekas
 LICENSE @ericfj2140 @JamesTsetsekas
 
 # Imported account secrets and shared authority/input changes need focused review.
-packages/core/src/protocol/local-key/** @ericfj2140 @JamesTsetsekas
+packages/core/src/platform-web/signers/local-key/** @ericfj2140 @JamesTsetsekas
 packages/core/src/context/AuthContext.tsx @ericfj2140 @JamesTsetsekas
 packages/core/src/protocol/auth-session*.ts @ericfj2140 @JamesTsetsekas
 packages/core/src/protocol/session-signer.ts @ericfj2140 @JamesTsetsekas
