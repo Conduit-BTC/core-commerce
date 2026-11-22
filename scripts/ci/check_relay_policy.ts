@@ -5,11 +5,7 @@ import { inspectRelayPolicy, type RelayPolicySource } from "./relay_policy"
 const sources: RelayPolicySource[] = []
 function walk(path: string) {
   for (const entry of readdirSync(path, { withFileTypes: true })) {
-    if (
-      ["node_modules", "dist", "build", ".git", ".vite", ".wrangler"].includes(
-        entry.name
-      )
-    )
+    if (["node_modules", "dist", "build", ".git", ".vite"].includes(entry.name))
       continue
     const file = join(path, entry.name)
     if (entry.isDirectory()) walk(file)
@@ -20,8 +16,7 @@ function walk(path: string) {
       sources.push({ path: file, content: readFileSync(file, "utf8") })
   }
 }
-for (const root of ["apps", "packages", "functions", "scripts", "tests"])
-  walk(root)
+for (const root of ["apps", "packages", "scripts", "tests"]) walk(root)
 const findings = inspectRelayPolicy(sources)
 for (const finding of findings)
   console.error(

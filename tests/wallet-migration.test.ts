@@ -261,8 +261,8 @@ describe("legacy NWC wallet migration", () => {
     const store = createMemoryStore()
     await store.put({
       id: "wrong-wallet",
-      kind: "portable",
-      providerId: "spark",
+      kind: "connected",
+      providerId: "webln",
       label: "Wrong wallet",
       network: "mainnet",
       capabilities: ["pay_invoice"],

@@ -15,13 +15,11 @@ test("HUD preparation leases cannot join or cancel the cart and checkout query o
   const ordinaryStock = merchantCartAvailabilityQueryKey(
     "merchant",
     ["product"],
-    [],
     "account"
   )
   const hudStock = merchantCartAvailabilityQueryKey(
     "merchant",
     ["product"],
-    [],
     "account",
     "hud-route-account"
   )

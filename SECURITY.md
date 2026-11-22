@@ -8,8 +8,7 @@ and the build commit shown on its About page when available. Older commits,
 third-party forks, and modified deployments are not guaranteed to receive
 security updates.
 
-This repository contains Conduit's public client applications, API functions,
-shared packages, repository automation, and build configuration. Reports are in
+This repository contains Conduit's public client applications, shared packages, repository automation, and build configuration. Reports are in
 scope when they affect this public codebase or deployed behavior attributable to
 it, including:
 
@@ -17,7 +16,7 @@ it, including:
 - Lightning and payment-adjacent client flows.
 - Privacy-sensitive data handling in Market and Merchant.
 - Deployable code in `apps/`, including `@conduit/posthog-proxy`.
-- `functions/api`, `@conduit/core`, and `@conduit/ui`.
+- `@conduit/core` and `@conduit/ui`.
 - Dependency integrity, GitHub Actions, build provenance, and release inputs.
 
 Private infrastructure, credentials, customer data, operational runbooks, and

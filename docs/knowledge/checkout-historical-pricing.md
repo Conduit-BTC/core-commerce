@@ -1,7 +1,7 @@
 # Invoice-time historical pricing
 
 `invoice-historical-1pct-v1` is a fixed Conduit pricing policy for new fiat
-orders. It is not a replacement router or a payment receipt. Private order
+orders. It is not a payment receipt. Private order
 messages retain the existing NIP-17 envelope and signed listing/shipping terms.
 
 ## Evidence and time
@@ -71,15 +71,15 @@ including funded recovery long after quote expiry. Older clients that do not
 understand version 2 cannot verify those orders; they must upgrade, not silently
 downgrade the policy. Updated readers retain both versions.
 
-Managed builds bind the new-order selector to their reviewed trust digest.
+Managed builds bind the new-order selector in `deploy/pages-profiles.json`
+(`checkoutPricingPolicy`), covered by the public config digest.
 Preview and production explicitly select historical pricing for new orders;
-staging remains on the default `signed-v1` policy without mainnet trust.
+staging remains on the default `signed-v1` policy.
 Missing/invalid selection never opts into historical pricing. Publish the
 production selector change only after the dual-version reader release is
 served by both apps and the older-client refresh/grace gate is satisfied.
 
-The retired pricing Workers are no longer an issuance dependency. Managed
-profiles retain public verification keyrings with no issuance URL. New fiat
+The retired pricing Workers are no longer an issuance dependency. New fiat
 preparation requires the explicit historical policy; legacy, missing or invalid
 selection fails before creating a funding invoice. Sats-only terms are unchanged.
 
@@ -92,7 +92,7 @@ orders still verify against the retained keys; funded version 2 orders retain
 their original historical policy. Never restore a pre-reader release, downgrade
 funded terms or resend an uncertain payment. Restoring signed issuance would
 require a separate service deployment and qualified configuration. This document
-does not establish live payment settlement or full router completion.
+does not establish live payment settlement.
 
 Sources: [Coinbase candles](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles),
 [Frankfurter API](https://api.frankfurter.dev/v2/openapi.json),

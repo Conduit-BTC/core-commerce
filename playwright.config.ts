@@ -15,7 +15,7 @@ export default defineConfig({
   webServer: {
     command:
       "bun node_modules/vite/bin/vite.js --config tests/browser/vite.config.ts",
-    url: "http://127.0.0.1:4318",
+    url: "http://127.0.0.1:4318/public-feeds.html",
     reuseExistingServer: false,
   },
   outputDir: "test-results/browser",
