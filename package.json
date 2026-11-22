@@ -67,6 +67,7 @@
     "test:browser": "playwright test",
     "test:browser:headed": "playwright test --headed",
     "cycles:check": "bun scripts/ci/check_dependency_cycles.ts",
+    "boundaries:check": "bun scripts/ci/check_boundaries.ts",
     "api:check": "bun scripts/ci/check_api_snapshot.ts",
     "api:update": "bun scripts/ci/check_api_snapshot.ts --update"
   },
