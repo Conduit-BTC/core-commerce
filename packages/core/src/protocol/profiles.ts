@@ -192,6 +192,7 @@ export function buildProfileDetailsUpdatePayload(
   profile: Omit<Profile, "pubkey">,
   latestProfile?: Profile | null
 ): Omit<Profile, "pubkey"> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- existing code; core was not linted before the restructure
   const { lud16: _address, ...details } = profile
   return buildProfileUpdatePayload(details, latestProfile)
 }

@@ -4,6 +4,7 @@ import { parse } from "tldts"
 export function normalizeCheckoutSourceDomain(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 512) return null
   const input = value.trim()
+  // eslint-disable-next-line no-useless-escape -- existing code; core was not linted before the restructure
   if (!input || /[\s:/?#@\\%\[\]]/u.test(input)) return null
   let hostname: string
   try {

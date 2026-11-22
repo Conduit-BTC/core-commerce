@@ -457,6 +457,7 @@ export async function fetchMerchantShippingSettings(
     }
   } catch (error) {
     if (dependencies.shouldContinue?.() === false)
+      // eslint-disable-next-line preserve-caught-error -- existing code; core was not linted before the restructure
       throw new Error("Merchant session changed during shipping settings read")
     if (error instanceof PublicEventVerificationUnavailableError) {
       return retainedRead(false) ?? shippingEvidenceReadFailure(error)

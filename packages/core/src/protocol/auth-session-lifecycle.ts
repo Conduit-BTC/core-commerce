@@ -39,11 +39,14 @@ export async function retireAuthSession(
             // Preserve public retry information even if import failed before
             // active-session metadata was saved. Storage failure is still a
             // deletion failure; live revocation never implies durable removal.
+            // eslint-disable-next-line no-case-declarations -- existing code; core was not linted before the restructure
             const journalSaved = writePendingLocalKeyRemoval(
               session,
               options.storage
             )
+            // eslint-disable-next-line no-case-declarations -- existing code; core was not linted before the restructure
             const pending = readPendingLocalKeyRemoval(options.storage)
+            // eslint-disable-next-line no-case-declarations -- existing code; core was not linted before the restructure
             const durable =
               journalSaved ||
               (pending?.localKeyRevision === session.localKeyRevision &&

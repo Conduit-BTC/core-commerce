@@ -304,6 +304,7 @@ export function authSessionsEqual(
   // A removal marker changes restoration eligibility, not credential identity.
   const identity = (session: AuthSession | null) => {
     if (session?.type !== "local") return session
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- existing code; core was not linted before the restructure
     const { removalPending: _removalPending, ...rest } = session
     return rest
   }
