@@ -20,7 +20,7 @@ import {
   type RelayTarget,
 } from "./relay-authority"
 import { getFollowListPubkeySet } from "./follows"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   decodeLightningInvoiceAmount,
   parseZapReceiptDescription,
@@ -40,7 +40,7 @@ import {
   normalizeSecureOrIsolatedE2eRelayUrls,
   tryNormalizeRelayUrl,
 } from "./relay-settings"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 
 const HEX_PUBKEY = /^[0-9a-f]{64}$/i
 const CONTACT_LIST_LIMIT = 10

@@ -10,7 +10,7 @@ import {
   type ProductDeletionDeliveryJob,
   type ProductListingDeliveryJob,
 } from "../db"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   projectSignedProductDeletionForLocalCommit,
   projectSignedProductListingForLocalCommit,
@@ -29,8 +29,8 @@ import {
   isProductListingEventReplayEligible,
   isTerminalRecoverableProductListingJob,
 } from "./product-listing-delivery"
-import { isValidSignedPublicNostrEvent } from "../protocol/kernel/signed-event"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import { isValidSignedPublicNostrEvent } from "../protocol/kernel"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   admitPublicEvent,
   type VerifiedNostrEvent,

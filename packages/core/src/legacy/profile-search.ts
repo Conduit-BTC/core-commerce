@@ -2,7 +2,7 @@ import {
   getPublicFeedReadPlan,
   type PublicReadScope,
 } from "../engine/shop/public-feed-read-scope"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { Filter } from "nostr-tools"
 import { config } from "../config"
 import { db, type CachedProfile } from "../db"
@@ -17,7 +17,7 @@ import {
   selectRelayTargets,
   type RelayTarget,
 } from "./relay-authority"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   fetchSignedEventsFanoutDetailed,
   type PublicRelayReadResult,

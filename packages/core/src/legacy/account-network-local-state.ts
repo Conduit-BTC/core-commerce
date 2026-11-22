@@ -13,7 +13,7 @@ import {
   normalizeAccountNetworkRoutingPolicy,
   type AccountNetworkRoutingPolicy,
 } from "./account-network-routing-policy"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
@@ -22,7 +22,7 @@ import {
   type RelayScanResult,
   type RelaySettingsState,
 } from "./relay-settings"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import { isVerifiedNostrEvent } from "./verified-public-event"
 import {
   mergeRelayTargets,

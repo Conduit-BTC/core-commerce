@@ -7,8 +7,8 @@ import {
   normalizeProductSummaryForDisplay,
   parseProductEvent,
 } from "./products"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
-import { evaluateListingAvailability } from "../protocol/catalog/listing-availability"
+import { EVENT_KINDS } from "../protocol/kernel"
+import { evaluateListingAvailability } from "../protocol/catalog"
 import {
   withListingAvailability,
   isMarketRenderableRecord,
@@ -29,7 +29,7 @@ import {
   attachEventSourceRelayUrl,
   getEventSourceRelayUrls,
 } from "../platform-web/relay/relay-reader"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   sameSignedPublicEvent,
   admitPublicEvent,

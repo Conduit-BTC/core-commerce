@@ -1,4 +1,4 @@
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
@@ -17,15 +17,15 @@ import {
   type ProductShippingOptionReference,
   type ProductZapMessagePolicy,
 } from "./product-schema"
-import { normalizePublicMediaUrl } from "../protocol/network/network-target-safety"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
-import { parseLegacyConduitInlineShippingTags } from "../protocol/shipping/compat/conduit-inline-shipping"
+import { normalizePublicMediaUrl } from "../protocol/network"
+import { EVENT_KINDS } from "../protocol/kernel"
+import { parseLegacyConduitInlineShippingTags } from "../protocol/shipping"
 import { appendConduitClientTag, type ConduitAppId } from "./nip89"
 import {
   parseSignedProductPriceTag as parsePriceTag,
   parseSignedProductShippingOptionTags as parseShippingOptionTags,
   signedProductPriceEvidenceIsMalformed,
-} from "../protocol/catalog/product-event-evidence"
+} from "../protocol/catalog"
 
 export const PRODUCT_SHIPPING_ADJUSTMENTS_TAG = "conduit_shipping_adjustments"
 export const MAX_PRODUCT_IMAGE_CANDIDATES = 12

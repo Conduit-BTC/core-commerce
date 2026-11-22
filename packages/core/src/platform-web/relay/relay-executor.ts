@@ -9,7 +9,7 @@ import {
 import {
   isExactRelayAuthEvent,
   isValidSignedPublicNostrEvent,
-} from "../../protocol/kernel/signed-event"
+} from "../../protocol/kernel"
 import { config } from "../../config"
 import {
   assertProtectedReadAuthorization,

@@ -1,6 +1,6 @@
 // Retained kind-10002 authority is shared by transport and final grant checks.
 // Keep relay I/O in owner-relay-list-evidence so reading authority cannot start it.
-import { getEventSourceRelayUrls } from "../protocol/kernel/relay-read-provenance"
+import { getEventSourceRelayUrls } from "../protocol/kernel"
 import { type RelayTarget } from "./relay-authority"
 import {
   compareAccountNetworkRevisions,
@@ -19,7 +19,7 @@ import {
   type OwnerRelayListLookupEvidence,
   type PendingOwnerRelayListDistribution,
 } from "../db"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   type fetchPublicEventsWithDiagnostics,
   type PublicRelayReadOptions,
@@ -35,7 +35,7 @@ import {
   hasCompletedExactNetworkPreferenceReadback,
   type NetworkPreferenceDistributionOutcomeUpdate,
 } from "./network-preference-delivery"
-import { type SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import { type SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   admitPublicEvent,
   isVerifiedNostrEvent,

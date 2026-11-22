@@ -39,7 +39,7 @@ import {
   INBOX_DECLARATION_CUTOVER_POLICY_VERSION,
   normalizeInboxDeclarationEvidencePubkey,
 } from "./inbox-declaration-evidence"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   unresolvedNetworkPreferencePublishRelayUrls,
   unresolvedNetworkPreferenceReadbackRelayUrls,
@@ -83,7 +83,7 @@ import {
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 import {
   admitPublicEvent,
   sameSignedPublicEvent,

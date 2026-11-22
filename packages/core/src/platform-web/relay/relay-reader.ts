@@ -1,14 +1,14 @@
 import {
   attachEventSourceRelayUrl,
   getEventSourceRelayUrls,
-} from "../../protocol/kernel/relay-read-provenance"
+} from "../../protocol/kernel"
 export {
   attachEventSourceRelayUrl,
   getEventSourceRelayUrls,
   mergeEventSourceRelayUrls,
-} from "../../protocol/kernel/relay-read-provenance"
+} from "../../protocol/kernel"
 /** Public reads own isolated sockets, bounded verification and source coverage. */
-import type { SignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import { matchFilter, validateEvent, type Filter } from "nostr-tools"
 import { config } from "../../config"
 import {

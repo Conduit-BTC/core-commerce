@@ -3,7 +3,7 @@ import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js"
 
 import { config } from "../config"
-import { normalizePublicHttpsUrl } from "../protocol/network/network-target-safety"
+import { normalizePublicHttpsUrl } from "../protocol/network"
 import {
   isSatsLikeCurrency,
   isUsdCurrencyCode,
@@ -11,12 +11,12 @@ import {
   type PricingRateInput,
 } from "../protocol/pricing"
 import { normalizePubkey } from "../utils"
-import { ANON_ZAP_PROVIDER_ATTESTATION_TAG } from "../protocol/checkout/anon-zap"
+import { ANON_ZAP_PROVIDER_ATTESTATION_TAG } from "../protocol/checkout"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+} from "../protocol/kernel"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   fetchPublicEvents,
   getEventSourceRelayUrls,

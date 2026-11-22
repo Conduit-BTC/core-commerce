@@ -6,7 +6,7 @@ import {
   getNip46CredentialIdentity,
   parseNip46AuthSession,
   type Nip46AuthSession,
-} from "../protocol/identity/nip46-auth-session"
+} from "../protocol/identity"
 
 export const AUTH_STORAGE_KEY = "conduit:auth"
 export const AUTH_REVISION_STORAGE_KEY = "conduit:auth:revision"

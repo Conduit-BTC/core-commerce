@@ -1,8 +1,8 @@
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { Filter } from "nostr-tools"
 import { db, type CachedRelayList } from "../db"
 import { config } from "../config"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   compareAccountNetworkRevisions,
   reconcileAccountNetworkReadDiagnostics,

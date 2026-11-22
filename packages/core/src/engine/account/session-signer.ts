@@ -11,7 +11,7 @@ import {
   type SignedNostrEvent,
   type UnsignedNostrEvent,
 } from "../ports/nostr-event-signer"
-import { isValidSignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
+import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"
 
 export type SessionSignerErrorCode =
   | "authority_changed"

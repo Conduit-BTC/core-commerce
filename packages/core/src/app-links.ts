@@ -1,4 +1,4 @@
-import { normalizeCheckoutSourceDomain } from "./protocol/checkout/checkout-source-domain"
+import { normalizeCheckoutSourceDomain } from "./protocol/checkout"
 import { encodeProductNaddr } from "./legacy/product-reference"
 import {
   isCheckoutPartnerCode,

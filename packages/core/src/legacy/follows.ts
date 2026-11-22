@@ -11,9 +11,9 @@ import {
  */
 
 import { db, type CachedOwnContactListSnapshot } from "../db"
-import { normalizePublicWebSocketUrl } from "../protocol/network/network-target-safety"
+import { normalizePublicWebSocketUrl } from "../protocol/network"
 import type { AccountNetworkLocalStateRepository } from "./account-network-local-state"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import { appendConduitClientTag, type ConduitAppId } from "./nip89"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import {
@@ -39,8 +39,8 @@ import {
 import {
   ReplaceablePublishSafetyError,
   assertSafeReplaceablePublish,
-} from "../protocol/kernel/replaceable-safety"
-import { type SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
+import { type SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   admitPublicEvent,
   isVerifiedNostrEvent,

@@ -1,11 +1,11 @@
 import { privateMessageCounterparty } from "../../legacy/private-message-delivery"
 import { createUploadAuth } from "nostr-tools/nipb7"
-import { normalizePublicHttpsUrl } from "../../protocol/network/network-target-safety"
+import { normalizePublicHttpsUrl } from "../../protocol/network"
 import {
   encryptPrivateFileBytes,
   MAX_PRIVATE_FILE_BYTES,
   buildPrivateFileRumor,
-} from "../../protocol/messaging/private-file-message"
+} from "../../protocol/messaging"
 import {
   readMediaServerPreferences,
   loadMediaServerDraft,
@@ -17,7 +17,7 @@ import {
   assertProtectedReadAuthorization,
   getProtectedReadAuthorization,
 } from "../account/protected-read-authorization"
-import { isValidSignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
+import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"
 import {
   sendAccountInboxRumor,
   type AccountInboxSendResult,

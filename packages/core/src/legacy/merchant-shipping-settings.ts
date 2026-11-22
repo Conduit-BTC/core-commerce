@@ -6,8 +6,8 @@ import { getAccountSigner } from "../engine/account/session-signer"
 import { config } from "../config"
 import { configuredRelayTargets } from "./account-network-local-state"
 import { db, type ConduitDB } from "../db"
-import { SHIPPING_COUNTRIES } from "../protocol/shipping/countries"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { SHIPPING_COUNTRIES } from "../protocol/shipping"
+import { EVENT_KINDS } from "../protocol/kernel"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import { getRelayLists } from "./relay-list"
 import { planRelayReads } from "./relay-planner"
@@ -17,7 +17,7 @@ import { publishWithPlanner } from "./relay-publish"
 import {
   compareReplaceableEventFrontiers,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 import {
   admitPublicEvent,
   isVerifiedNostrEvent,

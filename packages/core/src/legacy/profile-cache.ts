@@ -5,9 +5,9 @@ import {
 import { db, type CachedProfile } from "../db"
 import type { Profile } from "../types"
 import { getProfileName } from "../utils"
-import { normalizePublicMediaUrl } from "../protocol/network/network-target-safety"
+import { normalizePublicMediaUrl } from "../protocol/network"
 import { isValidLud16Address } from "./lightning"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 
 export type ProfileMap = Record<string, Profile | undefined>
 

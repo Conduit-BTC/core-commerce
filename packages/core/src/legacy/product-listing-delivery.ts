@@ -18,7 +18,7 @@ import {
   type RelayTarget,
 } from "./relay-authority"
 import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import { readCurrentProductWriteRevision } from "../platform-web/storage-dexie/local-product-coordinate-lock"
 import {
   getConfiguredIsolatedE2eRelayUrl,
@@ -27,7 +27,7 @@ import {
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 
 const DEFAULT_RETRY_DELAY_MS = 30_000
 const MAX_PAIR_DELIVERY_CONCURRENCY = 6

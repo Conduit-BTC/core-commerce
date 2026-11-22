@@ -9,7 +9,7 @@ import {
   type AuthSession,
   type AuthStorage,
 } from "../../legacy/auth-session"
-import type { Nip46AuthSession } from "../../protocol/identity/nip46-auth-session"
+import type { Nip46AuthSession } from "../../protocol/identity"
 import { isInvalidNip44CiphertextError } from "../../engine/ports/nostr-event-signer"
 import type {
   AccountSignerCapabilities,
@@ -36,7 +36,7 @@ import {
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../../protocol/kernel/signed-event"
+} from "../../protocol/kernel"
 import {
   ConduitNip46Signer,
   Nip46TransportError,

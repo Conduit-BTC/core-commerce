@@ -11,7 +11,7 @@ import {
   type RelayWriteIntent,
   type RelayWritePlan,
 } from "./relay-planner"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   assertSafeNip65RelayTags,
   getConfiguredIsolatedE2eRelayUrl,
@@ -25,11 +25,11 @@ import { config } from "../config"
 import {
   assertSafeReplaceablePublish,
   type ReplaceablePublishSafetyOptions,
-} from "../protocol/kernel/replaceable-safety"
+} from "../protocol/kernel"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
 import {
@@ -37,7 +37,7 @@ import {
   type ExactRelayWriteStatus,
 } from "../platform-web/relay/relay-writer"
 import type { NostrEventSigner } from "../engine/ports/nostr-event-signer"
-import { normalizePublicWebSocketUrl } from "../protocol/network/network-target-safety"
+import { normalizePublicWebSocketUrl } from "../protocol/network"
 import {
   dexieAccountNetworkLocalStateRepository,
   filterEligibleAccountRelayTargets,

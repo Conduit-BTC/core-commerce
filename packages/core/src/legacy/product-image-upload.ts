@@ -6,7 +6,7 @@ import {
   getHashFromURL,
   type BlobDescriptor,
 } from "nostr-tools/nipb7"
-import { normalizePublicHttpsUrl } from "../protocol/network/network-target-safety"
+import { normalizePublicHttpsUrl } from "../protocol/network"
 import {
   loadMediaServerDraft,
   normalizeBlossomServerRoot,

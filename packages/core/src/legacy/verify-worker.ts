@@ -3,7 +3,7 @@
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 
 type VerifyItem = SignedPublicNostrEvent
 type VerifyRequest = { reqId: number; items: VerifyItem[] }

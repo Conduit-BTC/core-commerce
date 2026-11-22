@@ -11,7 +11,7 @@ import {
   filterEligibleAccountRelayTargets,
   type AccountNetworkLocalStateRepository,
 } from "./account-network-local-state"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import { withLocalProductCoordinateLocks } from "../platform-web/storage-dexie/local-product-coordinate-lock"
 import {
   getConfiguredIsolatedE2eRelayUrl,
@@ -20,7 +20,7 @@ import {
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 import {
   getProductListingDeliveryJobId,
   getProductListingDeliveryRelayTarget,

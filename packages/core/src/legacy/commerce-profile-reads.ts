@@ -9,7 +9,7 @@ import type {
   ProfileBatchResult,
 } from "./commerce"
 import { loadCachedProducts } from "./commerce-product-cache"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   projectProfileContent,
   areProfileProjectionsEqual,
@@ -35,7 +35,7 @@ import {
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 import type { VerifiedNostrEvent } from "./verified-public-event"
 
 type ContextualRelayHints = {

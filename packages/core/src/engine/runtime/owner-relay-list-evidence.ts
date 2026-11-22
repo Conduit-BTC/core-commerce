@@ -7,12 +7,12 @@ import {
   reconcileAccountNetworkReadDiagnostics,
 } from "../../legacy/account-network-evidence"
 import { type OwnerRelayListEvidenceRecord } from "../../db"
-import { EVENT_KINDS } from "../../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   fetchPublicEventsWithDiagnostics,
   type PublicRelayReadDiagnosticsResult,
 } from "../../platform-web/relay/relay-reader"
-import { type SignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
+import { type SignedPublicNostrEvent } from "../../protocol/kernel"
 import {
   OWNER_RELAY_LIST_FETCH_LIMIT,
   type OwnerRelayListEventObservation,

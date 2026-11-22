@@ -10,7 +10,7 @@ import {
   type DecodedCommerceMessage,
 } from "./commerce-message-codec"
 import type { InboxDeclarationEvidenceRepository } from "./inbox-declaration-evidence"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import { appendConduitClientTag, type ConduitAppId } from "./nip89"
 import {
   NostrSignerError,
@@ -32,11 +32,11 @@ import {
   type PublicRelayReadOptions,
 } from "../platform-web/relay/relay-reader"
 import { normalizeSecureOrIsolatedE2eRelayUrls } from "./relay-settings"
-import { MAX_RELAY_MESSAGE_CHARS } from "../protocol/kernel/relay-wire-limits"
+import { MAX_RELAY_MESSAGE_CHARS } from "../protocol/kernel"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 
 /**
  * NIP-17 rumor/envelope construction, parsing and retained inbox readiness.

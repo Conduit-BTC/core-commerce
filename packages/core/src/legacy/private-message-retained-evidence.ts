@@ -1,6 +1,6 @@
 // One owner for retained inbox evidence and process caches. Transport workflows
 // in private-message-routing and final grant checks share these exact bindings.
-import { getEventSourceRelayUrls } from "../protocol/kernel/relay-read-provenance"
+import { getEventSourceRelayUrls } from "../protocol/kernel"
 import { type RelayTarget } from "./relay-authority"
 import {
   interpretAccountNetworkPreference,
@@ -21,7 +21,7 @@ import {
   type MergeInboxDeclarationEvidenceInput,
   type NetworkPreferenceRelayOutcome,
 } from "./inbox-declaration-evidence"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   type fetchPublicEventsWithDiagnostics,
   type PublicRelayReadOptions,
@@ -35,7 +35,7 @@ import {
   readRetainedOwnerRelayList,
   type OwnerRelayListEvidenceRepository,
 } from "./owner-relay-list-evidence-store"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,

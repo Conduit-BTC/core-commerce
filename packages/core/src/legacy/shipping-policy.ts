@@ -14,7 +14,7 @@ import {
   type SourcePriceQuote,
 } from "../protocol/pricing"
 import { parsePrivateOrderProductFields, parseProductEvent } from "./products"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import { getAccountSigner } from "../engine/account/session-signer"
 import type {
   AccountSigner,
@@ -32,7 +32,7 @@ import {
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 import { isVerifiedNostrEvent } from "./verified-public-event"
 
 import {

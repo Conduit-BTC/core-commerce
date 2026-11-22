@@ -16,7 +16,7 @@ import {
   compareReplaceableEventFrontiers,
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 import { isVerifiedNostrEvent } from "./verified-public-event"
 import {
   acceptMerchantInventoryOrder,

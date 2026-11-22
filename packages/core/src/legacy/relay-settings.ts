@@ -3,7 +3,7 @@ import { config, isRetiredDefaultRelayUrl, type ConduitConfig } from "../config"
 import {
   normalizePublicMediaUrl,
   normalizePublicWebSocketUrl,
-} from "../protocol/network/network-target-safety"
+} from "../protocol/network"
 
 export type RelaySettingsSection = "commerce" | "public"
 export type RelaySettingsSource = "default" | "manual" | "signer" | "published"

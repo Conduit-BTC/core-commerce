@@ -1,4 +1,4 @@
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { Filter } from "nostr-tools"
 import { xchacha20poly1305 } from "@noble/ciphers/chacha.js"
 import { argon2idAsync } from "@noble/hashes/argon2.js"
@@ -14,12 +14,12 @@ import {
   SUPPORTED_SHOPPER_DISPLAY_CURRENCIES,
   type ShopperPricePreference,
 } from "../protocol/pricing"
-import { SHIPPING_COUNTRIES } from "../protocol/shipping/countries"
+import { SHIPPING_COUNTRIES } from "../protocol/shipping"
 import {
   configuredRelayTargets,
   type AccountNetworkLocalStateRepository,
 } from "./account-network-local-state"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   fetchSignedEventsFanoutDetailed,
   getEventSourceRelayUrls,

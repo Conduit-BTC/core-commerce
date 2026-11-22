@@ -5,7 +5,7 @@ import type {
 } from "./commerce"
 import type { ParsedOrderMessage } from "./orders"
 import type { ParsedDirectMessage } from "./messaging"
-import { groupOrderConversationMessages } from "../protocol/orders/order-conversation"
+import { groupOrderConversationMessages } from "../protocol/orders"
 import { extractOrderSummary } from "./order-summary"
 import { getEffectiveMerchantOrderStatus } from "./order-status"
 

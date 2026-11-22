@@ -9,10 +9,10 @@ import {
   HISTORICAL_COMPATIBILITY_ORDER_RELAYS,
   RETIRED_CONDUIT_RELAY_URL,
 } from "../../config"
-import { normalizePublicWebSocketUrl } from "../../protocol/network/network-target-safety"
+import { normalizePublicWebSocketUrl } from "../../protocol/network"
 import { relayTargetsFromUrls } from "../../legacy/relay-authority"
 import { type AccountNetworkLocalStateRepository } from "../../legacy/account-network-local-state"
-import { EVENT_KINDS } from "../../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   deriveOrderLifecyclePhase,
   isGuestOrderDataExpired,
@@ -34,7 +34,7 @@ import {
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../../protocol/kernel/signed-event"
+} from "../../protocol/kernel"
 
 const RETRY_DELAY_MS = 60_000
 const FOREGROUND_RETRY_DELAY_MS = 15_000

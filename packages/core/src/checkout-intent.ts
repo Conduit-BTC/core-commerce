@@ -1,8 +1,8 @@
 import {
   checkoutSourceFromReferrer,
   normalizeCheckoutSourceDomain,
-} from "./protocol/checkout/checkout-source-domain"
-import type { CheckoutSource } from "./protocol/checkout/checkout-attribution"
+} from "./protocol/checkout"
+import type { CheckoutSource } from "./protocol/checkout"
 import {
   decodeProductReference,
   encodeProductNaddr,

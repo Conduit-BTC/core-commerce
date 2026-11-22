@@ -30,11 +30,11 @@ import {
   getCachedMarketplaceProducts as readCachedMarketplaceProducts,
   type MarketplaceReadDependencies,
 } from "./commerce-product-reads"
-import { groupOrderConversationMessages } from "../protocol/orders/order-conversation"
+import { groupOrderConversationMessages } from "../protocol/orders"
 import {
   cachedDirectMessageRow,
   parseCachedDirectMessage,
-} from "../protocol/messaging/cached-direct-message"
+} from "../protocol/messaging"
 import type { Filter } from "nostr-tools"
 import {
   getCommerceInbox as getDefaultCommerceInbox,
@@ -90,7 +90,7 @@ export {
   subscribeLocalProductDeletionChanges,
   getLocalProductDeletionSnapshot,
 } from "./commerce-product-cache"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import { NostrSignerError } from "../engine/ports/nostr-event-signer"
 import {
   extractFollowPubkeys,
@@ -132,7 +132,7 @@ import {
   type ProfileFrontierState,
   type SelectedProfileContext,
 } from "./profile-cache"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import { type VerifiedNostrEvent } from "./verified-public-event"
 import type { ProductDeletionEvidence } from "./product-deletion"
 import {

@@ -1,4 +1,4 @@
-import { parseCachedDirectMessage } from "../protocol/messaging/cached-direct-message"
+import { parseCachedDirectMessage } from "../protocol/messaging"
 import {
   db,
   type ConduitDB,
@@ -23,8 +23,8 @@ import {
   assertProtectedReadAuthorization,
   type ProtectedReadAuthorization,
 } from "../engine/account/protected-read-authorization"
-import { isValidSignedPublicNostrEvent } from "../protocol/kernel/signed-event"
-import { MAX_RELAY_MESSAGE_CHARS } from "../protocol/kernel/relay-wire-limits"
+import { isValidSignedPublicNostrEvent } from "../protocol/kernel"
+import { MAX_RELAY_MESSAGE_CHARS } from "../protocol/kernel"
 
 export type InboxDecodeState =
   | "queued"

@@ -22,7 +22,7 @@ import {
   type PricingRateInput,
 } from "../protocol/pricing"
 import type { ProductSchema } from "../schemas"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   fetchPublicEvents,
   fetchSignedEventsFanoutDetailed,
@@ -40,7 +40,7 @@ import { planRelayReads } from "./relay-planner"
 import { normalizeOwnerSelectedRelayUrls } from "./relay-settings"
 import type { ConduitAppId } from "./nip89"
 import { appendConduitClientTag } from "./nip89"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   admitPublicEvent,
   isVerifiedNostrEvent,

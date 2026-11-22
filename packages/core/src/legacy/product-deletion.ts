@@ -1,5 +1,5 @@
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import { EVENT_KINDS } from "../protocol/kernel"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,

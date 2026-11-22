@@ -5,7 +5,7 @@ import { type PrivateMessageEvent } from "./messaging"
 import type { CommerceInboxStore } from "./commerce-inbox-store"
 import { cacheParsedOrderMessage } from "./commerce"
 import { getCommerceInbox, type CommerceInbox } from "./commerce-inbox"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   createAcceptedInboxSendCheckpoint,
   type AccountInboxSendResult,

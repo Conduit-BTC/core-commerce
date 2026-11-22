@@ -7,7 +7,7 @@ import type {
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 
 const MAX_STOCK = 2_147_483_647
 const HEX_ID = /^[0-9a-f]{64}$/

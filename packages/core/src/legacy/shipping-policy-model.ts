@@ -5,8 +5,8 @@ import {
   isSupportedCommercePriceCurrency,
   normalizeCurrencyIdentity,
 } from "../protocol/pricing"
-import { normalizeAddressRegion } from "../protocol/shipping/address-validation"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { normalizeAddressRegion } from "../protocol/shipping"
+import { EVENT_KINDS } from "../protocol/kernel"
 import { appendConduitClientTag, type ConduitAppId } from "./nip89"
 import {
   isVerifiedNostrEvent,

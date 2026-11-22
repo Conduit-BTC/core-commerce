@@ -1,4 +1,4 @@
-import type { Nip17CompatibilityOutcome } from "../protocol/messaging/nip17-compatibility-observation"
+import type { Nip17CompatibilityOutcome } from "../protocol/messaging"
 import { relayTargetsFromUrls, type RelayTarget } from "./relay-authority"
 import type {
   OrderDeliveryRoute,
@@ -20,7 +20,7 @@ import {
   isInboxTransportDeliveryRow,
 } from "./commerce-inbox-store"
 import { waitForVisibleDocument } from "../platform-web/signers/interactive-signer"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   type AccountSigner,
   type NostrKeySigner,
@@ -72,7 +72,7 @@ import { normalizeOwnerSelectedRelayUrls } from "./relay-settings"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 
 export interface PrivateDeliveryLeg {
   recipientPubkey: string

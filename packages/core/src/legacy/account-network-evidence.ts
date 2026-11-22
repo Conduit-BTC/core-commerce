@@ -8,8 +8,8 @@ import type {
   PublicRelayReadDiagnosticsResult,
   PublicRelayReadResult,
 } from "../platform-web/relay/relay-reader"
-import { getEventSourceRelayUrls } from "../protocol/kernel/relay-read-provenance"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import { getEventSourceRelayUrls } from "../protocol/kernel"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import { isVerifiedNostrEvent } from "./verified-public-event"
 
 /** Account Network meaning, independent of transport, persistence and UI. */

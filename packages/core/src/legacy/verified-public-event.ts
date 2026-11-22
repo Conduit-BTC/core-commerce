@@ -1,7 +1,7 @@
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 
 // Process-local cryptographic evidence, never persisted or inferred from a
 // display cache. Bound both entries and retained signed text, evicting oldest

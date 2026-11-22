@@ -40,7 +40,7 @@ import {
 import { filterRelayListForContext, type RelayList } from "./relay-list"
 import { partitionByHealth } from "../platform-web/relay/relay-health"
 import type { AccountNetworkRoutingPolicy } from "./account-network-routing-policy"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,

@@ -1,5 +1,5 @@
 import { db, type CachedNip05Verification } from "../db"
-import { isPublicNetworkHostname } from "../protocol/network/network-target-safety"
+import { isPublicNetworkHostname } from "../protocol/network"
 
 export type Nip05VerificationStatus = "valid" | "invalid" | "unknown"
 

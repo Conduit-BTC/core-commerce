@@ -17,7 +17,7 @@ import {
   type NetworkPreferenceReadbackObservation,
 } from "./network-preference-delivery"
 import { kinds, type Filter } from "nostr-tools"
-import { normalizePublicHttpsUrl } from "../protocol/network/network-target-safety"
+import { normalizePublicHttpsUrl } from "../protocol/network"
 import {
   filterEligibleAccountRelayTargets,
   orderEquivalentAccountRelayOperations,
@@ -56,7 +56,7 @@ import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/accou
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 import {
   NostrSignerError,
   type NostrEventSigner,

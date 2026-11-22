@@ -4,7 +4,7 @@ import { verifySignedEventBatches } from "../../platform-web/relay/relay-reader"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../../protocol/kernel/signed-event"
+} from "../../protocol/kernel"
 
 type Coverage = "complete" | "partial" | "unavailable"
 

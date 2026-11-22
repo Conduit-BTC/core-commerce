@@ -8,22 +8,22 @@ import {
   normalizeCommercePrice,
   type BtcUsdRateQuote,
 } from "../protocol/pricing"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import { encodeLnurl, isValidLud16Address } from "./lightning"
-import { evaluateListingAvailability } from "../protocol/catalog/listing-availability"
+import { evaluateListingAvailability } from "../protocol/catalog"
 import { parseProductEvent } from "./products"
 import {
   applyPreparedProductFulfillment,
   resolveProductFulfillment,
   selectLatestShippingOptions,
 } from "./shipping"
-import type { AnonZapRequestDraft } from "../protocol/checkout/anon-zap"
-import { type SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { AnonZapRequestDraft } from "../protocol/checkout"
+import { type SignedPublicNostrEvent } from "../protocol/kernel"
 
 export {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel/signed-event"
+} from "../protocol/kernel"
 
 export type AnonZapCheckoutItem = {
   productAddress: string

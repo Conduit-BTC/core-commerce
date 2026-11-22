@@ -42,7 +42,7 @@ import {
   type ReviewedAccountNetworkMutation,
 } from "../legacy/account-network-mutation"
 
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   planAccountNetworkInspectionTargets,
   type AccountNetworkPreferencesReconciliation,

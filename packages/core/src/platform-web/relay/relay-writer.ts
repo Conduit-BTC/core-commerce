@@ -6,7 +6,7 @@ import { serializeSignerOperation } from "../signers/interactive-signer"
 import {
   isExactRelayAuthEvent,
   type SignedPublicNostrEvent,
-} from "../../protocol/kernel/signed-event"
+} from "../../protocol/kernel"
 
 export type ExactRelayWriteStatus =
   | "acked"

@@ -1,4 +1,4 @@
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { Filter } from "nostr-tools"
 /**
  * Social commerce event-graph hydrator (scaffold).

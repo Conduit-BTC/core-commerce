@@ -1,6 +1,6 @@
 import { compareCommercePrices } from "../protocol/pricing"
 import type { Product } from "../types"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import { NostrSignerError } from "../engine/ports/nostr-event-signer"
 import { canonicalizeProductTags } from "./products"
 import type { PublicReadScope } from "../engine/shop/public-feed-read-scope"

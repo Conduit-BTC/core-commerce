@@ -18,14 +18,14 @@ import {
   type NormalizedInboxDeclarationPubkey,
   type PendingInboxDeclarationDistribution,
 } from "../db"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   applyNetworkPreferenceDistributionOutcomes,
   hasCompletedExactNetworkPreferenceReadback,
   type NetworkPreferenceDistributionOutcomeUpdate,
   type NetworkPreferenceReadbackObservation,
 } from "./network-preference-delivery"
-import { type SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import { type SignedPublicNostrEvent } from "../protocol/kernel"
 import { admitPublicEvent, isVerifiedNostrEvent } from "./verified-public-event"
 import {
   normalizeOwnerSelectedRelayUrls,

@@ -1,4 +1,4 @@
-import { decodeConduitCommerceExtension } from "../protocol/orders/commerce-wire"
+import { decodeConduitCommerceExtension } from "../protocol/orders"
 import type { PrivateMessageEvent } from "./messaging"
 import { z } from "zod"
 import {

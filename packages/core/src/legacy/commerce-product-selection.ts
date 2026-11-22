@@ -1,10 +1,10 @@
 import type { Product } from "../types"
-import { normalizePublicMediaUrl } from "../protocol/network/network-target-safety"
+import { normalizePublicMediaUrl } from "../protocol/network"
 import {
   evaluateListingAvailability,
   isListingMarketVisible,
   type ListingAvailabilityEvaluation,
-} from "../protocol/catalog/listing-availability"
+} from "../protocol/catalog"
 import {
   prepareProductCatalog,
   type PreparedProductFamily,
@@ -15,7 +15,7 @@ import {
   type ProductDeletionEvidence,
 } from "./product-deletion"
 import { decodeProductReference } from "./product-reference"
-import { compareReplaceableEventFrontiers } from "../protocol/kernel/signed-event"
+import { compareReplaceableEventFrontiers } from "../protocol/kernel"
 import { isVerifiedNostrEvent } from "./verified-public-event"
 
 export interface CommerceProductRecord {

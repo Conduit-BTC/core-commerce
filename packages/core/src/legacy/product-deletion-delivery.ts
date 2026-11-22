@@ -8,17 +8,17 @@ import {
   type ProductDeletionRelayTarget,
   type ProductListingDeliveryJob,
 } from "../db"
-import { normalizePublicWebSocketUrl } from "../protocol/network/network-target-safety"
+import { normalizePublicWebSocketUrl } from "../protocol/network"
 import {
   isProductDeletedByNip09,
   validateProductDeletionEvent,
 } from "./product-deletion"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,
 } from "./product-listing-delivery"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   admitPublicEvent,
   type VerifiedNostrEvent,

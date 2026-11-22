@@ -1,9 +1,9 @@
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { Profile } from "../types"
 import type { ProfileFormValues } from "../schemas"
 import type { CachedProfile } from "../db"
-import { normalizePublicMediaUrl } from "../protocol/network/network-target-safety"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { normalizePublicMediaUrl } from "../protocol/network"
+import { EVENT_KINDS } from "../protocol/kernel"
 import { getProfiles, type ProfileBatchQuery } from "./commerce"
 import { appendConduitClientTag, type ConduitAppId } from "./nip89"
 import { getAccountSigner } from "../engine/account/session-signer"
@@ -18,7 +18,7 @@ import { publishWithPlanner } from "./relay-publish"
 import {
   assertSafeReplaceablePublish,
   countMeaningfulProfileFields,
-} from "../protocol/kernel/replaceable-safety"
+} from "../protocol/kernel"
 
 const PROFILE_CONTENT_FIELDS = [
   ["name", "name"],

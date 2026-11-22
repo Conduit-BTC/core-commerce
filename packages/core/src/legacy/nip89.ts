@@ -1,5 +1,5 @@
 import { config } from "../config"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 
 export type ConduitAppId = "market" | "merchant"
 

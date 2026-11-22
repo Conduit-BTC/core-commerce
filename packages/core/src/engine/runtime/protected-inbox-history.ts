@@ -9,7 +9,7 @@ import {
   assertProtectedReadAuthorization,
   type ProtectedReadAuthorization,
 } from "../account/protected-read-authorization"
-import { isValidSignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
+import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"
 import type { RelayTarget } from "../../legacy/relay-authority"
 
 const PAGE_LIMIT = 50

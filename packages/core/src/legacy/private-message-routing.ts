@@ -19,7 +19,7 @@ import {
   type InboxDeclarationEvidenceRecord,
   type InboxDeclarationEvidenceRepository,
 } from "./inbox-declaration-evidence"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   fetchPublicEventsWithDiagnostics,
   type PublicRelayReadOptions,

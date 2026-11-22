@@ -1,6 +1,6 @@
 import { nip19 } from "nostr-tools"
 
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import { normalizePublicOrIsolatedE2eRelayHints } from "./relay-settings"
 
 const PRODUCT_ADDRESS_PATTERN = /^30402:([0-9a-f]{64}):([\s\S]+)$/i

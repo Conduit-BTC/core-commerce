@@ -14,7 +14,7 @@ import type {
 } from "../schemas"
 import type { AccountNetworkRoutingPolicy } from "../legacy/account-network-routing-policy"
 import type { RelayScanResult } from "../legacy/relay-settings"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { ProductSpecification } from "../types"
 import type { WalletDescriptor, WalletProviderId } from "../engine/wallet"
 import type {

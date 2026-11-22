@@ -4,7 +4,7 @@ import {
   type ProductListingDeliveryJob,
 } from "../db"
 import { withLocalProductCoordinateLocks } from "../platform-web/storage-dexie/local-product-coordinate-lock"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 import {
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,
@@ -13,8 +13,8 @@ import {
 } from "./product-listing-delivery"
 import { parsePrivateOrderProductFields } from "./products"
 import { readCurrentProductWriteRevision } from "./local-product-write"
-import { isValidSignedPublicNostrEvent } from "../protocol/kernel/signed-event"
-import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
+import { isValidSignedPublicNostrEvent } from "../protocol/kernel"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 
 export interface LocalProductStockRecovery {
   checkpoint: LocalProductStockCheckpoint

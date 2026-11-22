@@ -9,9 +9,9 @@ import {
   hasSameShippingPolicyQuote,
   MERCHANT_SHIPPING_POLICY_D_TAG,
 } from "../legacy/shipping-policy"
-import { EVENT_KINDS } from "../protocol/kernel/kinds"
+import { EVENT_KINDS } from "../protocol/kernel"
 export { shippingPolicyQuoteSchema } from "../legacy/shipping-policy"
-import { normalizePublicMediaUrl } from "../protocol/network/network-target-safety"
+import { normalizePublicMediaUrl } from "../protocol/network"
 
 export {
   productShippingAdjustmentsSchema,
