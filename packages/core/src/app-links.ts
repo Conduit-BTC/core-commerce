@@ -1,12 +1,6 @@
 import { normalizeCheckoutSourceDomain } from "./checkout-source-domain"
 import { encodeProductNaddr } from "./protocol/product-reference"
 import {
-  decodeEventMarketReference,
-  encodeEventMarketNaddr,
-  parseAddressableCoordinate,
-} from "./protocol/event-market"
-import { normalizePubkey, pubkeyToNpub } from "./utils"
-import {
   isCheckoutPartnerCode,
   parseCheckoutIntentFragment,
 } from "./checkout-intent"
@@ -253,86 +247,5 @@ export function buildMarketCheckoutCartUrl(
   if (parseCheckoutIntentFragment(hash.toString()).status !== "valid")
     throw new Error("Checkout link has invalid items or quantity.")
   url.hash = hash.toString()
-  return url.toString()
-}
-
-export function normalizeExactEventCatalogNaddr(value: string): string {
-  const trimmed = value.trim()
-  if (!/^naddr1[023456789acdefghjklmnpqrstuvwxyz]+$/i.test(trimmed)) {
-    throw new Error("Event link requires an exact event catalog naddr.")
-  }
-  const decoded = decodeEventMarketReference(trimmed, [30409])
-  if (!decoded) {
-    throw new Error("Event link requires a supported Event Market naddr.")
-  }
-  return encodeEventMarketNaddr(decoded.coordinate, decoded.relayHints)
-}
-
-export interface MarketEventCatalogUrlOptions {
-  merchantPubkey?: string
-  occurrenceCoordinate?: string
-}
-
-/** Build a canonical Market event-catalog URL on a safe Conduit origin. */
-export function buildMarketEventCatalogUrl(
-  marketOrigin: string,
-  eventNaddr: string,
-  options: MarketEventCatalogUrlOptions = {}
-): string {
-  let url: URL
-  try {
-    url = new URL(marketOrigin)
-  } catch {
-    throw new Error("Event catalog URL requires an absolute Market origin.")
-  }
-  if (!isConduitMarketOrigin(url)) {
-    throw new Error("Event catalog URL requires a safe Market origin.")
-  }
-
-  const naddr = normalizeExactEventCatalogNaddr(eventNaddr)
-  url.pathname = `/events/${naddr}`
-  if (options.merchantPubkey !== undefined) {
-    const merchantPubkey = normalizePubkey(options.merchantPubkey)
-    if (!merchantPubkey) {
-      throw new Error(
-        "Event catalog merchant filter requires a valid public key."
-      )
-    }
-    url.searchParams.set("merchant", pubkeyToNpub(merchantPubkey))
-  }
-  if (options.occurrenceCoordinate !== undefined) {
-    const occurrence = parseAddressableCoordinate(
-      options.occurrenceCoordinate,
-      [31922, 31923]
-    )
-    if (!occurrence) {
-      throw new Error(
-        "Event catalog link requires a valid event occurrence coordinate."
-      )
-    }
-    url.searchParams.set("occurrence", occurrence.coordinate)
-  }
-  return url.toString()
-}
-
-/** Build a canonical Merchant event-detail URL for one exact event catalog. */
-export function buildMerchantEventParticipationUrl(
-  merchantOrigin: string,
-  eventNaddr: string
-): string {
-  let url: URL
-  try {
-    url = new URL(merchantOrigin)
-  } catch {
-    throw new Error(
-      "Event participation URL requires an absolute Merchant origin."
-    )
-  }
-  if (!isConduitMerchantOrigin(url)) {
-    throw new Error("Event participation URL requires a safe Merchant origin.")
-  }
-
-  const naddr = normalizeExactEventCatalogNaddr(eventNaddr)
-  url.pathname = `/events/${naddr}`
   return url.toString()
 }

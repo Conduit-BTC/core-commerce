@@ -134,9 +134,7 @@ describe("commerce product cache owner", () => {
     const event = listing("roundtrip")
     await cacheSignedProductListingEvent(event)
     // A later non-cache override must not discard the cache's previous clock.
-    __setCommerceTestOverrides({
-      allowMissingProtectedReadAuthorization: false,
-    })
+    __setCommerceTestOverrides({ readLatestFollowLists: undefined })
     const [record] = await getCachedProductRecords(author)
     const stored = await db.products.get(coordinate("roundtrip"))
     expect(record?.eventId).toBe(event.id)

@@ -569,7 +569,7 @@ export function canonicalizeProductPrice<T extends CommercePriceLike>(
     rateInput,
     // Canonical projection records an exact native zero without authorizing a
     // payment or checkout. Consequential callers still need explicit
-    // `allowZero` plus authenticated pickup evidence.
+    // `allowZero`.
     { allowZero: true, currencyPolicy: "historical" }
   )
 
@@ -926,7 +926,7 @@ export interface ShopperPriceDisplayOptions {
   nowMs?: number
   maxRateAgeMs?: number
   settledSatsAreAuthoritative?: boolean
-  /** Display a canonical native zero only after the caller verifies pickup. */
+  /** Display a canonical native zero only when the caller allows it. */
   allowZero?: boolean
 }
 

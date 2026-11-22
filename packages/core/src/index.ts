@@ -129,15 +129,11 @@ export {
   getRelayBucketConfigs,
   isRetiredDefaultRelayUrl,
   resolveDmCompatibilityOrderRoutingEnabled,
-  resolveQuantumRouterEnabled,
-  resolveQuantumRouterExecutionEnabled,
   resolveE2eRelayIsolation,
   isMockPayments,
   isSignet,
   isTestnet,
   isMainnet,
-  isQuantumRouterEnabled,
-  isQuantumRouterExecutionEnabled,
   type AppRelayDefinition,
   type AppRelayNip65Mode,
   type ConduitConfig,
@@ -158,15 +154,11 @@ export {
   SHOPPER_TRUST_SNAPSHOT_RETENTION_MS,
   type StoredOrder,
   type ConduitDB,
-  type EventMarketOrganizerStockPool,
-  type EventMarketOrganizerStockEntry,
   type MerchantInventoryProduct,
-  type MerchantInventoryAssignment,
   type StoredMessage,
   type CachedProduct,
   type CachedProductTombstone,
   type CachedShippingOptionFrontier,
-  type CachedEventMarketEvidence,
   type ProductDeletionDeliveryJob,
   type ProductListingDeliveryJob,
   type ProductListingDeliveryState,
@@ -319,18 +311,6 @@ export {
   useUpdateProfile,
   type UseUpdateProfileOptions,
 } from "./hooks/useUpdateProfile"
-export {
-  useProgressiveEventMarketDiscovery,
-  createProgressiveEventMarketDiscoveryQuery,
-} from "./hooks/useProgressiveEventMarketDiscovery"
-
 export { useCommerceInbox } from "./hooks/useCommerceInbox"
-
-export {
-  observeCheckoutSparkOperation,
-  type CheckoutSparkOperationStep,
-  type CheckoutSparkPerformanceObservation,
-  type CheckoutSparkPerformanceObserver,
-} from "./protocol/checkout-spark-performance"
 
 export * from "./protocol/public-feed-read-scope"

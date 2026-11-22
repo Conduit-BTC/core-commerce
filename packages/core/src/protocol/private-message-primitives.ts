@@ -426,11 +426,6 @@ export type UnwrapOutcome =
       record: DecodedCommerceMessage
     }
   | { status: "ignored"; wrapId: string; kind: number | undefined }
-  | {
-      status: "deferred_machine"
-      wrapId: string
-      kind: number
-    }
   | { status: "decrypt_failed"; wrapId: string; reason: DecryptFailureReason }
 
 /** Injectable unwrap implementation (tests / capability overrides). */
@@ -440,8 +435,6 @@ export type GiftUnwrapFn = (
 ) => Promise<PrivateMessageEvent | null>
 
 export interface UnwrapGiftWrapOptions {
-  /** Dedicated handoff recovery only; general inbox consumers defer these records. */
-  machineConsumer?: "future_market"
   /** Visible wait threshold only; provider deadlines belong to SessionSigner. */
   timeoutMs?: number
   onWaiting?: () => void
@@ -696,24 +689,6 @@ export async function unwrapGiftWrap(
   const decodedRecord = decodeCommerceMessageRumor(
     completePrivateMessageEvent(rumor)
   )
-  if (decodedRecord.category === "machine") {
-    if (options.machineConsumer === "future_market") {
-      try {
-        const message = parseOrderMessageRumorEvent(rumor)
-        if (
-          [
-            "future_market_ready",
-            "future_market_revoked",
-            "future_market_handed_out",
-          ].includes(message.type)
-        )
-          return { status: "ok", wrapId, rumor, category: "order" }
-      } catch {
-        // Invalid recovery never gains generic rendering or domain authority.
-      }
-    }
-    return { status: "deferred_machine", wrapId, kind: rumor.kind }
-  }
   if (decodedRecord.category === "commerce") {
     if (decodedRecord.parsedOrderMessage)
       return { status: "ok", wrapId, rumor, category: "order" }

@@ -546,7 +546,7 @@ export interface ShippingPolicyQuoteItem {
   currency: string
   subtotalMinor: number
   format?: "physical" | "digital"
-  fulfillmentType?: "shipping" | "pickup" | "digital"
+  fulfillmentType?: "shipping" | "digital"
 }
 export interface ShippingPolicyDestination {
   country: string
@@ -575,7 +575,7 @@ export interface ShippingPolicyPreviewItem {
   currency: string
   subtotalMinor: number
   format?: "physical" | "digital"
-  fulfillmentType?: "shipping" | "pickup" | "digital"
+  fulfillmentType?: "shipping" | "digital"
 }
 export type ShippingPolicyCalculation = Pick<
   ShippingPolicyQuote,
@@ -692,10 +692,7 @@ function previewShippingPolicyWithCurrencyPolicy(
   )
     return { status: "rate_required" }
   const items = input.items.filter(
-    (item) =>
-      item.format !== "digital" &&
-      item.fulfillmentType !== "pickup" &&
-      item.fulfillmentType !== "digital"
+    (item) => item.format !== "digital" && item.fulfillmentType !== "digital"
   )
   if (!items.length) return { status: "not_required" }
   if (
@@ -923,10 +920,7 @@ function quoteShippingPolicyWithEvidence(
   )
     return { status: "invalid_policy" }
   const items = input.items.filter(
-    (item) =>
-      item.format !== "digital" &&
-      item.fulfillmentType !== "pickup" &&
-      item.fulfillmentType !== "digital"
+    (item) => item.format !== "digital" && item.fulfillmentType !== "digital"
   )
   if (
     new Set(items.map((item) => item.productId)).size !== items.length ||

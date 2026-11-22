@@ -1,7 +1,4 @@
-import type { InboxCipher } from "../protocol/commerce-inbox-store"
-import type { EventMarketFreePurchaseDelivery } from "../protocol/event-market-free-purchase-delivery-record"
 import type { ReceivingWalletBinding } from "../wallets/receiving"
-import type { PortableWalletAccount } from "../wallets/portable-wallet-sync"
 import Dexie, {
   liveQuery,
   type DexieOptions,
@@ -9,7 +6,6 @@ import Dexie, {
   type Table,
 } from "dexie"
 import type { ShippingPolicyQuote } from "../protocol/shipping-policy"
-import type { PrivateMessageRumor } from "../protocol/private-message-primitives"
 import { config } from "../config"
 import type {
   OrderItemFulfillmentSchema,
@@ -18,25 +14,6 @@ import type {
   ProductZapMessagePolicy,
 } from "../schemas"
 import type { AccountNetworkRoutingPolicy } from "../protocol/account-network-routing-policy"
-import type {
-  CheckoutSparkReconciliation,
-  CheckoutSparkRetirementTombstone,
-} from "../protocol/checkout-spark-reconciliation"
-import type { CheckoutSparkSettledReconciliation } from "../protocol/checkout-spark-settled-router"
-import type { CheckoutSparkMerchantSettlementRecord } from "../protocol/checkout-spark-merchant-settlement"
-import type { CheckoutSparkInvoiceOriginRecord } from "../protocol/checkout-spark-invoice-origin"
-import type { CheckoutSparkInvoiceRecipientRecord } from "../protocol/checkout-spark-invoice-recipient"
-import type { CheckoutSparkMerchantOrderWitness } from "../protocol/checkout-spark-merchant-order-witness"
-import type { CheckoutSparkPlanSourceValidation } from "../protocol/checkout-spark-plan-sources"
-import type { StoredMerchantCheckoutSparkProgressDelivery } from "../protocol/checkout-spark-merchant-progress-repository"
-import type {
-  CheckoutSparkSupplierNotification,
-  StoredCheckoutSparkSupplierNotification,
-} from "../protocol/checkout-spark-supplier-notification"
-import type {
-  CheckoutSparkBuyerOrderBinding,
-  CheckoutSparkRetiredSettlementSummary,
-} from "../protocol/checkout-spark-retired-settlement"
 import type { RelayScanResult } from "../protocol/relay-settings"
 import type { SignedPublicNostrEvent } from "../protocol/signed-event"
 import type { ProductSpecification } from "../types"
@@ -158,7 +135,6 @@ export interface CachedProduct {
   shippingOptionLaunchUnsupported?: boolean
   shippingOptionRefs?: ProductShippingOptionReference[]
   collectionRefs?: string[]
-  eventMarketRefs?: string[]
   shippingCountries?: string[]
   shippingCountryRules?: Array<{
     code: string
@@ -174,7 +150,6 @@ export interface CachedProduct {
   zapMessagePolicy?: ProductZapMessagePolicy
   publicZapPolicyKnown?: boolean
   supplierAllocation?: ProductSupplierAllocation
-  eventGuestContactOptional?: boolean
   location?: string
   geohash?: string
   eventId?: string
@@ -212,49 +187,10 @@ export interface CachedShippingOptionFrontier {
   cachedAt: number
 }
 
-/**
- * Bounded signed evidence scoped to an organizer's event markets. Besides the
- * organizer-owned graph, the scope may retain validated merchant product
- * withdrawals and same-author kind-5 records so a later relay omission cannot
- * resurrect participation. Cached positive requests are never authorization.
- */
-export interface CachedEventMarketEvidence {
-  id: string
-  organizerPubkey: string
-  kind: number
-  addressId?: string
-  signedEvent: SignedPublicNostrEvent
-  sourceRelayUrls: string[]
-  cachedAt: number
-}
-
-/** Retained public revisions for the experimental merchant-roster contract. */
-export interface CachedEventMarketRosterEvidence {
-  id: string
-  marketCoordinate: string
-  signedEvent: SignedPublicNostrEvent
-  cachedAt: number
-  /** Bounded browsing cache only; absent on durable and legacy evidence. */
-  discoveryBytes?: number
-}
-
 /** Account-scoped signed settings evidence; relay omission cannot erase it. */
 export interface StoredMerchantShippingSettingsEvidence {
   pubkey: string
   signedEvent: SignedPublicNostrEvent
-}
-
-/** Exact paired organizer signatures kept outside admitted relay evidence. */
-export interface EventMarketMerchantDecisionJob {
-  id: string
-  marketCoordinate: string
-  merchantPubkey: string
-  action: "approve" | "revoke"
-  roster: SignedPublicNostrEvent
-  authorization: SignedPublicNostrEvent
-  status: "pending" | "acknowledged"
-  createdAt: number
-  updatedAt: number
 }
 
 export type ProductDeletionRelayRole = "author_write" | "source" | "conduit"
@@ -933,13 +869,6 @@ export type OrderCheckoutMode =
   | "pay_later"
   | "external_wallet"
 
-/** Exact local-only plan identity; never included in the encrypted order payload. */
-export interface OrderCheckoutSparkRouterBinding {
-  checkoutId: string
-  planDigest: string
-  walletId: string
-}
-
 export type OrderPublicZapSigner = "anon" | "shopper"
 
 export type OrderBuyerIdentityKind = "signed_in" | "guest_ephemeral"
@@ -1078,7 +1007,6 @@ export interface OrderLifecycleItem {
   title?: string
   /** Fulfillment type at purchase time. Missing legacy values require shipping. */
   format?: "physical" | "digital"
-  /** Exact signed pickup graph captured before the order is sent. */
   fulfillment?: OrderItemFulfillmentSchema
   quantity: number
   priceAtPurchase: number
@@ -1132,10 +1060,6 @@ export interface OrderLifecycle {
   guestSessionExpiresAt?: number
   merchantPubkey: string
   checkoutMode: OrderCheckoutMode
-  /** When present, legacy direct-payment retries must not pay this order. */
-  checkoutSparkRouterBinding?: OrderCheckoutSparkRouterBinding
-  /** Organizer ciphertext committed atomically with the original Merchant wrap. */
-  eventMarketFreePurchaseDelivery?: EventMarketFreePurchaseDelivery
   publicZapSigner?: OrderPublicZapSigner
   /** A public anon-zap attempt failed before invoice issuance and continued privately. */
   publicZapFallback?: boolean
@@ -1244,45 +1168,6 @@ export interface OrderLifecycle {
   completedAt?: number
 }
 
-export interface StoredCheckoutSparkPlanBinding {
-  checkoutId: string
-  planDigest: string
-  /** Exact authenticated buyer order; absent for older local preparations. */
-  orderWitness?: CheckoutSparkMerchantOrderWitness
-  /** Local signed-source admission; never copied from buyer recovery payloads. */
-  sourceValidation?: CheckoutSparkPlanSourceValidation
-  /** Exact verified public sources retained only while this plan is active. */
-  sourceEvents?: SignedPublicNostrEvent[]
-  /** Local exact-invoice resolution attestations; never imported from recovery. */
-  invoiceOrigins?: CheckoutSparkInvoiceOriginRecord[]
-  /** Independent provider attribution, verified on this device; never imported. */
-  invoiceRecipients?: CheckoutSparkInvoiceRecipientRecord[]
-  /** Private provider-verified facts retained when the active plan retires. */
-  merchantSettlement?: CheckoutSparkMerchantSettlementRecord
-  /** Bound to the delivered buyer order; no order body or session authority. */
-  buyerOrderBinding?: CheckoutSparkBuyerOrderBinding
-  /** Minimal frozen accounting facts kept after active state retirement. */
-  retiredSettlementSummary?: CheckoutSparkRetiredSettlementSummary
-  /** Exact signed ciphertext wraps pending private relay delivery; never plaintext. */
-  merchantProgressOutbox?: StoredMerchantCheckoutSparkProgressDelivery[]
-  /** Exact organizer execution ciphertext only; authenticated afresh on recovery. */
-  organizerProgressOutbox?: unknown[]
-  /** Immutable supplier notices; retained after wallet retirement for exact retry/dedup. */
-  supplierNotificationOutbox?: StoredCheckoutSparkSupplierNotification[]
-  /** Minimal provider-verified notification eligibility; contains no wallet recovery data. */
-  supplierNotificationIntents?: CheckoutSparkSupplierNotification[]
-}
-
-export interface StoredCheckoutSparkReconciliation {
-  checkoutId: string
-  revision: number
-  state: CheckoutSparkReconciliation | CheckoutSparkSettledReconciliation
-}
-
-export interface StoredCheckoutSparkRetirement extends CheckoutSparkRetirementTombstone {
-  checkoutId: string
-}
-
 /** Durable merchant inventory, separate from the relay-scoped product cache. */
 export interface MerchantInventoryPublicationJob {
   id: string
@@ -1291,12 +1176,6 @@ export interface MerchantInventoryPublicationJob {
   revision: number
   createdAt: number
   productStock?: number
-  assignmentSnapshot?: {
-    state: "active" | "removed"
-    inventory: { mode: "tracked"; quantity: number } | { mode: "untracked" }
-    fulfillmentMethods: Array<"pickup" | "shipping" | "digital">
-    organizerStockHold?: MerchantInventoryAssignment["organizerStockHold"]
-  }
   draft?: {
     pubkey: string
     kind: number
@@ -1316,45 +1195,6 @@ export interface MerchantInventoryProduct {
   sourceProductEvent: SignedPublicNostrEvent
   signedProductEvent: SignedPublicNostrEvent
   publicationJobs: MerchantInventoryPublicationJob[]
-  /** Exact Merchant-only encrypted stock checkpoint; not a relay cache. */
-  organizerStockCheckpoint?: {
-    sequence: number
-    previousId: string | null
-    snapshotKey: string
-    /** Legacy plaintext is repaired on authenticated use. New writes retain ciphertext only. */
-    rumor?: PrivateMessageRumor
-    rumorId?: string
-    sealedRumor?: InboxCipher
-    selfEnvelope?: SignedPublicNostrEvent
-    acknowledgedRelayUrls: string[]
-  }
-}
-
-export interface MerchantInventoryAssignment {
-  coordinate: string
-  merchantPubkey: string
-  productCoordinate: string
-  marketCoordinate: string
-  occurrenceCoordinate: string
-  inventory: { mode: "tracked"; quantity: number } | { mode: "untracked" }
-  state: "active" | "removed"
-  fulfillmentMethods: Array<"pickup" | "shipping" | "digital">
-  /** Exclusive end from a validated signed occurrence snapshot. */
-  occurrenceEndMs: number
-  /** Only verified terminal cancellation or applicable deletion sets this. */
-  terminal: boolean
-  /** Private advance handover. Lifecycle expiry never releases this stock. */
-  organizerStockHold?: {
-    poolId: string
-    organizerPubkey: string
-    quantity: number
-    importedQuantity: number
-    /** Only a completely reconciled organizer closing frontier sets this. */
-    closed: boolean
-  }
-  revision: number
-  signedAssignmentEvent?: SignedPublicNostrEvent
-  publicationJobs: MerchantInventoryPublicationJob[]
 }
 
 export interface MerchantInventoryAcceptedOrder {
@@ -1369,132 +1209,14 @@ export interface MerchantInventoryAcceptedOrder {
   evidenceBinding?: string
   items: Array<{
     productCoordinate: string
-    assignmentCoordinate?: string
-    method: "ordinary" | "pickup" | "shipping" | "digital"
+    method: "ordinary"
     quantity: number
     remainingStock?: number
-    remainingAllocation?: number
   }>
   acceptedAt: number
-  /** Authenticated delegated stock provenance, not payment or handout proof. */
-  organizerImport?: {
-    originalOrderRumorId: string
-    organizerPubkey: string
-    claimRef: string
-    entries: Array<{
-      poolId: string
-      entryId: string
-      writerId: string
-      quantity: number
-    }>
-  }
-}
-
-/** Durable, account-scoped private stock authority; never a relay cache. */
-export interface EventMarketOrganizerStockPool {
-  id: string
-  accountPubkey: string
-  poolId: string
-  merchantPubkey: string
-  organizerPubkey: string
-  writerId: string
-  assignmentCoordinate: string
-  productCoordinate: string
-  grantRumor: PrivateMessageRumor
-  /** Original Merchant-authenticated grant delivered to the organizer. */
-  receivedEnvelope?: SignedPublicNostrEvent
-  quantity: number
-  acceptedQuantity: number
-  acceptedSequence: number
-  lastAcceptedId: string
-  importedQuantity: number
-  importedSequence: number
-  lastImportedId: string
-  /** Preparation consumes Merchant availability before any external signing. */
-  state: "prepared" | "active" | "closing" | "closed"
-  closingRumor?: PrivateMessageRumor
-  /** Authenticated incoming organizer close retained by the Merchant. */
-  receivedClosingEnvelope?: SignedPublicNostrEvent
-  /** Closed-prefix history on a replacement device never reactivates its writer. */
-  readOnlyRecovery?: true
-  /** Exact encrypted retries, not proof of recipient observation. */
-  grantWraps?: {
-    recipient: SignedPublicNostrEvent
-    self: SignedPublicNostrEvent
-  }
-  closingWraps?: {
-    recipient: SignedPublicNostrEvent
-    self: SignedPublicNostrEvent
-  }
-}
-
-export interface EventMarketOrganizerStockEntry {
-  id: string
-  accountPubkey: string
-  poolId: string
-  sequence: number
-  orderId: string
-  claimRef: string
-  rumor: PrivateMessageRumor
-  quantity: number
-  /** Exact original evidence retained privately, never displayed as a message. */
-  evidence: string
-  /** Exact private whole-order pool manifest; prevents subset replay. */
-  orderPoolBinding?: string
-  wraps?: { recipient: SignedPublicNostrEvent; self: SignedPublicNostrEvent }
-  /** Original incoming organizer seal, independently rechecked on close. */
-  receivedEnvelope?: SignedPublicNostrEvent
-  /** Authenticated whole-order handout, independent of stock import/payment. */
-  handout?: {
-    rumor: PrivateMessageRumor
-    wraps?: { recipient: SignedPublicNostrEvent; self: SignedPublicNostrEvent }
-    receivedEnvelope?: SignedPublicNostrEvent
-  }
-  imported: boolean
-}
-
-/** Durable local device ownership; never inferred from an inbox/cache miss. */
-export interface EventMarketOrganizerStockWriter {
-  id: string
-  accountPubkey: string
-  marketCoordinate: string
-  deviceId: string
-  /** Immutable logical writer in the original Merchant grants and plans. */
-  writerId?: string
-  state: "target" | "active" | "retired"
-  /** Monotonic positive installation frontier, including closed pools. */
-  installedPoolIds: string[]
-  generation: number
-  transferId?: string
-  previousTransferId?: string
-  /** Retired source keeps the exact complete draft and ciphertext for retry. */
-  outgoing?: {
-    rumor: PrivateMessageRumor
-    envelope?: SignedPublicNostrEvent
-    relayAccepted?: true
-    /** Root plus ordered chunks; all ciphertext is saved before the first I/O. */
-    packets?: Array<{
-      rumor: PrivateMessageRumor
-      envelope?: SignedPublicNostrEvent
-      relayAccepted?: true
-    }>
-  }
-  /** Positive authenticated activation evidence on the replacement device. */
-  receivedEnvelope?: SignedPublicNostrEvent
 }
 
 export class ConduitDB extends Dexie {
-  /** Exact encrypted checkout delivery state; never an evictable cache. */
-  checkoutRecoveryStorage!: EntityTable<
-    {
-      key: string
-      value: string | null
-      legacyDigest: string | null
-    },
-    "key"
-  >
-  sparkRecoveryEvidence!: EntityTable<{ ownerPubkey: string }, "ownerPubkey">
-  portableWalletAccounts!: EntityTable<PortableWalletAccount, "ownerPubkey">
   orders!: EntityTable<StoredOrder, "id">
   messages!: EntityTable<StoredMessage, "id">
   commerceInboxDeletions!: EntityTable<InboxDeletionRow, "id">
@@ -1535,50 +1257,16 @@ export class ConduitDB extends Dexie {
     "pubkey"
   >
   ownContactListSnapshots!: EntityTable<CachedOwnContactListSnapshot, "pubkey">
-  eventMarketEvidence!: EntityTable<CachedEventMarketEvidence, "id">
-  eventMarketRosterEvidence!: EntityTable<CachedEventMarketRosterEvidence, "id">
-  eventMarketMerchantDecisionJobs!: EntityTable<
-    EventMarketMerchantDecisionJob,
-    "id"
-  >
   wallets!: EntityTable<WalletDescriptor, "id">
   walletCredentials!: EntityTable<StoredWalletCredential, "walletId">
   shoppingCarts!: EntityTable<StoredShoppingCart, "id">
-  checkoutSparkPlanBindings!: EntityTable<
-    StoredCheckoutSparkPlanBinding,
-    "checkoutId"
-  >
-  checkoutSparkReconciliations!: EntityTable<
-    StoredCheckoutSparkReconciliation,
-    "checkoutId"
-  >
-  checkoutSparkRetirements!: EntityTable<
-    StoredCheckoutSparkRetirement,
-    "checkoutId"
-  >
   merchantInventoryProducts!: EntityTable<
     MerchantInventoryProduct,
-    "coordinate"
-  >
-  merchantInventoryAssignments!: EntityTable<
-    MerchantInventoryAssignment,
     "coordinate"
   >
   merchantInventoryAcceptedOrders!: EntityTable<
     MerchantInventoryAcceptedOrder,
     "orderId"
-  >
-  eventMarketOrganizerStockPools!: EntityTable<
-    EventMarketOrganizerStockPool,
-    "id"
-  >
-  eventMarketOrganizerStockEntries!: EntityTable<
-    EventMarketOrganizerStockEntry,
-    "id"
-  >
-  eventMarketOrganizerStockWriters!: EntityTable<
-    EventMarketOrganizerStockWriter,
-    "id"
   >
 
   constructor(databaseName = "conduit", options?: DexieOptions) {
@@ -1737,19 +1425,8 @@ export class ConduitDB extends Dexie {
     })
 
     this.version(15).stores({
-      // Version 15 shipped independently on main and the durable-invoice
-      // preview. Keep the union here so Dexie does not delete either lineage's
-      // store before version 16 converges both schemas.
       merchantPendingInvoices:
         "id, merchantPubkey, orderId, deliveryState, invoiceExpiresAt, updatedAt",
-      // Keep this schema disjoint from the version-13 wallet-store migration.
-      eventMarketEvidence: "id, organizerPubkey, kind, addressId, cachedAt",
-    })
-
-    this.version(16).stores({
-      merchantPendingInvoices:
-        "id, merchantPubkey, orderId, deliveryState, invoiceExpiresAt, updatedAt",
-      eventMarketEvidence: "id, organizerPubkey, kind, addressId, cachedAt",
     })
 
     this.version(17).stores({
@@ -1771,15 +1448,6 @@ export class ConduitDB extends Dexie {
     })
 
     this.version(20).stores({
-      // Version 20 shipped independently with Spark checkout recovery and
-      // event-market roster evidence. Keep both stores in the historical
-      // schema so neither lineage is removed when upgrading through v21.
-      // Payment recovery state is device-local, never relay-synced or pruned
-      // as a cache. The binding survives retirement to reject plan replay.
-      checkoutSparkPlanBindings: "checkoutId",
-      checkoutSparkReconciliations: "checkoutId",
-      checkoutSparkRetirements: "checkoutId",
-      eventMarketRosterEvidence: "id, marketCoordinate, cachedAt",
       // The local product-write preview used v20/v21 independently. Retain its
       // stores while upgrading either lineage; v24 also adds them to main.
       productListingOutbox:
@@ -1787,21 +1455,11 @@ export class ConduitDB extends Dexie {
     })
 
     this.version(21).stores({
-      eventMarketMerchantDecisionJobs:
-        "id, [marketCoordinate+merchantPubkey], status, createdAt",
       localProductWriteIntents: "id, merchantPubkey, listingJobId, committedAt",
       localProductWriteFrontiers: "id, merchantPubkey, intentId",
       localProductShippingOutbox: "id, merchantPubkey, createdAt",
       localProductStockCheckpoints:
         "id, merchantPubkey, orderId, productAddressId, state, committedAt",
-    })
-
-    this.version(22).stores({
-      // A browser that already opened the roster/jobs v21 schema never runs
-      // the amended v20 declaration; add Spark stores at a new version too.
-      checkoutSparkPlanBindings: "checkoutId",
-      checkoutSparkReconciliations: "checkoutId",
-      checkoutSparkRetirements: "checkoutId",
     })
 
     this.version(23).stores({
@@ -1816,15 +1474,8 @@ export class ConduitDB extends Dexie {
       localProductWriteIntents: "id, merchantPubkey, listingJobId, committedAt",
       localProductWriteFrontiers: "id, merchantPubkey, intentId",
       localProductShippingOutbox: "id, merchantPubkey, createdAt",
-      // v24 also opened on recovery previews. Retain their additive stores in
-      // the historical union so Dexie does not delete/recreate their rows.
-      sparkRecoveryEvidence: "ownerPubkey",
       localProductStockCheckpoints:
         "id, merchantPubkey, orderId, productAddressId, state, committedAt",
-      // Restore direct per-market recovery queries while keeping the current
-      // merchant and update-time indexes available for organizer decisions.
-      eventMarketMerchantDecisionJobs:
-        "id, marketCoordinate, merchantPubkey, status, updatedAt",
     })
     // Both development histories introduced version 24 independently. Reapply
     // their union so an already-v24 database acquires every durable table/index.
@@ -1836,11 +1487,6 @@ export class ConduitDB extends Dexie {
       localProductShippingOutbox: "id, merchantPubkey, createdAt",
       localProductStockCheckpoints:
         "id, merchantPubkey, orderId, productAddressId, state, committedAt",
-      // v24 exists in concurrent recovery branches. Preserve their additive
-      // stores/indexes without rewriting an already-opened database lineage.
-      sparkRecoveryEvidence: "ownerPubkey",
-      eventMarketMerchantDecisionJobs:
-        "id, marketCoordinate, merchantPubkey, [marketCoordinate+merchantPubkey], status, updatedAt, createdAt",
       commerceInboxDeletions: "id, accountPubkey",
       commerceInboxKeys: "id",
       commerceInboxWrappers: "id, accountPubkey, state, observedAt",
@@ -1851,8 +1497,6 @@ export class ConduitDB extends Dexie {
       // Keep the concurrent v25 assignment preview's populated stores here;
       // adding them only at a later version would delete/recreate their rows.
       merchantInventoryProducts: "coordinate, merchantPubkey",
-      merchantInventoryAssignments:
-        "coordinate, productCoordinate, merchantPubkey, occurrenceCoordinate",
       merchantInventoryAcceptedOrders: "orderId, merchantPubkey, acceptedAt",
     })
     // Both preview lineages already opened v25. Add the complete union at a
@@ -1865,9 +1509,6 @@ export class ConduitDB extends Dexie {
       localProductShippingOutbox: "id, merchantPubkey, createdAt",
       localProductStockCheckpoints:
         "id, merchantPubkey, orderId, productAddressId, state, committedAt",
-      sparkRecoveryEvidence: "ownerPubkey",
-      eventMarketMerchantDecisionJobs:
-        "id, marketCoordinate, merchantPubkey, [marketCoordinate+merchantPubkey], status, updatedAt, createdAt",
       commerceInboxDeletions: "id, accountPubkey",
       commerceInboxKeys: "id",
       commerceInboxWrappers: "id, accountPubkey, state, observedAt",
@@ -1876,30 +1517,18 @@ export class ConduitDB extends Dexie {
       commerceInboxDeliveries: "id, accountPubkey, state, updatedAt",
     })
 
-    this.version(27).stores({
-      // Main and discovery previews independently used v26. A fresh version
-      // applies their complete additive union to either installed lineage.
-      // Size keys bound background discovery without scanning signed payloads.
-      // The additive index does not rewrite durable or legacy evidence rows.
-      eventMarketRosterEvidence:
-        "id, marketCoordinate, cachedAt, discoveryBytes",
-    })
-
-    this.version(28).stores({
-      // Additive only: preserve the complete installed inventory/discovery union.
-      // Account-scoped unique bindings prevent a replay from consuming twice.
-      eventMarketOrganizerStockPools:
-        "id, accountPubkey, &[accountPubkey+poolId], [accountPubkey+assignmentCoordinate]",
-      eventMarketOrganizerStockEntries:
-        "id, accountPubkey, [accountPubkey+poolId], &[accountPubkey+poolId+sequence], &[accountPubkey+poolId+orderId], &[accountPubkey+poolId+claimRef]",
-    })
-    this.version(29).stores({
-      // Additive device handover owner. All installed stock/inventory rows stay.
-      eventMarketOrganizerStockWriters:
-        "id, accountPubkey, &[accountPubkey+marketCoordinate]",
-    })
-    this.version(30).stores({ checkoutRecoveryStorage: "key" })
-    this.version(31).stores({ portableWalletAccounts: "ownerPubkey" })
+    // Versions 27-31 only declared stores that are no longer part of the
+    // schema. A fresh version lets installed databases drop them on upgrade,
+    // together with wallet rows of the removed provider so they cannot remain
+    // a selectable or default payment target.
+    this.version(32)
+      .stores({})
+      .upgrade(async (transaction) => {
+        const removed = (row: { providerId?: unknown }) =>
+          row.providerId === "spark"
+        await transaction.table("wallets").filter(removed).delete()
+        await transaction.table("walletCredentials").filter(removed).delete()
+      })
   }
 }
 

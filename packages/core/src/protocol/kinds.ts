@@ -57,19 +57,6 @@ export const EVENT_KINDS = {
   /** Shipping option for a product */
   SHIPPING_OPTION: 30406,
 
-  /** Experimental Open Markets: organizer-signed Event Market roster */
-  EVENT_MARKET: 30409,
-
-  /** Experimental Open Markets: immutable merchant grant/revoke transition */
-  EVENT_MARKET_AUTH: 3841,
-
-  /** NIP-52: Date-based calendar event (addressable) */
-  CALENDAR_DATE: 31922,
-
-  /** NIP-52: Time-based calendar event (addressable) */
-  CALENDAR_TIME: 31923,
-  CALENDAR: 31924,
-
   /** NIP-04: Legacy encrypted DM */
   DM_LEGACY: 4,
 } as const

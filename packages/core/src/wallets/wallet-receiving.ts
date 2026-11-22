@@ -7,7 +7,6 @@ import {
 } from "../protocol/nwc"
 import { getAccountSigner } from "../protocol/session-signer"
 import { getMarketWalletStore } from "./wallet-storage"
-import { getSparkWalletManager } from "./spark-sdk"
 import { type ReceivingWalletBinding } from "./receiving"
 
 async function ownedReceivingWallet(
@@ -20,11 +19,7 @@ async function ownedReceivingWallet(
     throw new Error("Reconnect the receiving wallet's Nostr identity.")
   const wallet = (await getMarketWalletStore().listVisible(owner)).find(
     (wallet) =>
-      wallet.id === walletId &&
-      (wallet.capabilities.includes(capability) ||
-        (capability === "verify_invoice" &&
-          wallet.providerId === "spark" &&
-          wallet.capabilities.includes("receive")))
+      wallet.id === walletId && wallet.capabilities.includes(capability)
   )
   if (!wallet || getAccountSigner() !== signer)
     throw new Error("The original receiving wallet is unavailable.")
@@ -44,15 +39,7 @@ export async function createWalletReceivingInvoice(
 ) {
   const { wallet, assertCurrent } = await ownedReceivingWallet(owner, walletId)
   let result: { invoice: string; receivingWallet: ReceivingWalletBinding }
-  if (wallet.providerId === "spark") {
-    const manager = getSparkWalletManager()
-    if (!manager?.canVerifyReceiving(walletId))
-      throw new Error("Open this wallet in Wallets before creating an invoice.")
-    result = await manager.createReceivingInvoice(walletId, {
-      amountSats,
-      description,
-    })
-  } else if (wallet.providerId === "nwc") {
+  if (wallet.providerId === "nwc") {
     const uri = await getMarketWalletStore().getNwcCredential(walletId)
     assertCurrent()
     if (!uri) throw new Error("Reconnect this external wallet.")
@@ -90,29 +77,15 @@ export async function lookupWalletReceivingInvoice(
     wallet.network !== binding.network
   )
     throw new Error("The original receiving destination changed.")
-  let result: NwcLookupInvoiceResult
-  if (wallet.providerId === "spark") {
-    const manager = getSparkWalletManager()
-    if (!manager?.canVerifyReceiving(wallet.id))
-      throw new Error(
-        "Open the original wallet in Wallets to check its invoice."
-      )
-    result = await manager.lookupReceivingInvoice(
-      wallet.id,
-      invoice,
-      binding.requestId
-    )
-  } else {
-    const uri = await getMarketWalletStore().getNwcCredential(wallet.id)
-    assertCurrent()
-    if (!uri) throw new Error("Reconnect the original external wallet.")
-    result = await nwcLookupInvoice(
-      parseNwcUri(uri),
-      { invoice },
-      10000,
-      "merchant"
-    )
-  }
+  const uri = await getMarketWalletStore().getNwcCredential(wallet.id)
+  assertCurrent()
+  if (!uri) throw new Error("Reconnect the original external wallet.")
+  const result = await nwcLookupInvoice(
+    parseNwcUri(uri),
+    { invoice },
+    10000,
+    "merchant"
+  )
   assertCurrent()
   return result
 }

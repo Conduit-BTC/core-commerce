@@ -343,34 +343,6 @@ describe("committed order conversation projections through the commerce facade",
   })
 
   const previews: Array<[string, ParsedOrderMessage, string]> = [
-    [
-      "other order update",
-      {
-        ...base("latest", merchant, buyer, 2),
-        type: "future_market_revoked",
-        payload: {
-          version: 2,
-          type: "future_market_revoked",
-          claimRef: "d".repeat(64),
-          merchantPubkey: merchant,
-          organizerPubkey: other,
-          market: {
-            coordinate: `30409:${other}:fixture`,
-            eventId: "e".repeat(64),
-            createdAt: 1,
-          },
-          calendar: {
-            coordinate: `31922:${other}:fixture`,
-            eventId: "f".repeat(64),
-            createdAt: 1,
-          },
-          grant: { eventId: "d".repeat(64), createdAt: 1 },
-          readyReceiptId: "e".repeat(64),
-          issuedAt: 2,
-        },
-      },
-      "Order update",
-    ],
     ["order", order(), "Order for 42 SATS"],
     [
       "invoice fallback",

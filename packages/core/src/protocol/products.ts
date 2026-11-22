@@ -4,10 +4,6 @@ import {
   type VerifiedNostrEvent,
 } from "./verified-public-event"
 import {
-  EVENT_GUEST_CONTACT_TAG,
-  hasSignedEventGuestOptIn,
-} from "./event-guest-checkout"
-import {
   canonicalizeProductPrice,
   isSupportedCommercePriceCurrency,
   normalizeCurrencyCode,
@@ -25,7 +21,6 @@ import { normalizePublicMediaUrl } from "../network-target-safety"
 import { EVENT_KINDS } from "./kinds"
 import { parseLegacyConduitInlineShippingTags } from "./compat/conduit-inline-shipping"
 import { appendConduitClientTag, type ConduitAppId } from "./nip89"
-import { parseAddressableCoordinate } from "./event-market"
 import {
   parseSignedProductPriceTag as parsePriceTag,
   parseSignedProductShippingOptionTags as parseShippingOptionTags,
@@ -320,13 +315,6 @@ export function buildProductListingEventDraft({
     [PRODUCT_ZAP_MESSAGE_POLICY_TAG, emittedZapMessagePolicy],
   ]
 
-  if (
-    product.eventGuestContactOptional === true &&
-    product.format === "physical"
-  ) {
-    tags.push([EVENT_GUEST_CONTACT_TAG, "contact_optional"])
-  }
-
   if (product.visibility === "private") {
     tags.push(["visibility", "hidden"])
   }
@@ -412,17 +400,6 @@ export function buildProductListingEventDraft({
       "1",
       JSON.stringify(adjustments),
     ])
-  }
-  for (const marketRef of uniqueNonEmptyStrings(
-    product.eventMarketRefs ?? []
-  )) {
-    const coordinate = parseAddressableCoordinate(marketRef, [
-      EVENT_KINDS.EVENT_MARKET,
-    ])
-    if (!coordinate) {
-      throw new Error("Event Market coordinate is invalid")
-    }
-    tags.push(["a", coordinate.coordinate])
   }
   tags.push(...buildShippingOptionTags(product, priceCurrency))
   for (const image of getProductProtocolImages(product)) {
@@ -538,6 +515,49 @@ function getTagValues(
   return tags
     .filter((t) => t[0] === name && typeof t[1] === "string")
     .map((t) => t[1] as string)
+}
+
+function parseAddressableCoordinate(
+  value: string | null | undefined,
+  allowedKinds: readonly number[]
+): {
+  kind: number
+  authorPubkey: string
+  dTag: string
+  coordinate: string
+} | null {
+  const trimmed = value?.trim()
+  if (!trimmed) return null
+
+  const firstSeparator = trimmed.indexOf(":")
+  const secondSeparator = trimmed.indexOf(":", firstSeparator + 1)
+  if (firstSeparator < 1 || secondSeparator < 0) return null
+
+  const kindText = trimmed.slice(0, firstSeparator)
+  if (!/^\d{1,5}$/.test(kindText)) return null
+  const kind = Number(kindText)
+  const authorPubkey = trimmed.slice(firstSeparator + 1, secondSeparator)
+  const dTag = trimmed.slice(secondSeparator + 1)
+  if (
+    !Number.isSafeInteger(kind) ||
+    kind < 30_000 ||
+    kind >= 40_000 ||
+    !allowedKinds.includes(kind) ||
+    !/^[0-9a-f]{64}$/i.test(authorPubkey) ||
+    dTag.length === 0 ||
+    dTag.length > 128 ||
+    /\p{Cc}/u.test(dTag)
+  ) {
+    return null
+  }
+
+  const normalizedAuthor = authorPubkey.toLowerCase()
+  return {
+    kind,
+    authorPubkey: normalizedAuthor,
+    dTag,
+    coordinate: `${kind}:${normalizedAuthor}:${dTag}`,
+  }
 }
 
 function uniqueNonEmptyStrings(values: readonly string[]): string[] {
@@ -756,16 +776,6 @@ function parseProductShippingAdjustments(
   }
 }
 
-function parseProductEventMarketRefs(
-  tags: readonly (readonly string[])[] | undefined
-): string[] {
-  return uniqueNonEmptyStrings(
-    (tags ?? [])
-      .filter((tag) => tag[0] === "a" && tag[1]?.startsWith("30409:"))
-      .map((tag) => tag[1]!)
-  )
-}
-
 function parseProductShippingTags(
   tags: readonly (readonly string[])[] | undefined,
   productCurrency: string | undefined
@@ -794,7 +804,6 @@ function parseProductShippingTags(
       : {}),
     canonicalShippingResolved: false,
     collectionRefs: parseProductCollectionRefs(tags),
-    eventMarketRefs: parseProductEventMarketRefs(tags),
   }
 }
 
@@ -1204,7 +1213,6 @@ function parseProductFields(
       pubkey: event.pubkey,
       ...zapPolicy,
       supplierAllocation,
-      eventGuestContactOptional: hasSignedEventGuestOptIn(event.tags),
       canonicalShippingResolved: false,
       createdAt: createdAtMs,
       updatedAt: createdAtMs,
@@ -1319,7 +1327,6 @@ function parseProductFields(
       ...shippingTags,
       ...zapPolicy,
       supplierAllocation,
-      eventGuestContactOptional: hasSignedEventGuestOptIn(event.tags),
       ...stockTag,
       images,
       tags,

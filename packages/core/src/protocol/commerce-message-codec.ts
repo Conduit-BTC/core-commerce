@@ -1,7 +1,4 @@
 import { parseOrderMessageRumorEvent, type ParsedOrderMessage } from "./orders"
-import { isEventMarketStockAuthorityRumor } from "./event-market-stock-marker"
-import { isCheckoutSparkRecoveryMachineRumor } from "./checkout-spark-recovery-marker"
-import { isEventMarketFreePurchaseRumor } from "./event-market-free-purchase-marker"
 
 /** An already authenticated inner NIP-17 rumor. Authentication belongs to unwrap. */
 export interface CommerceRumor {
@@ -39,7 +36,6 @@ export interface CommerceFields {
 }
 
 export type DecodedCommerceMessage =
-  | { category: "machine"; provenance: CommerceProvenance }
   | { category: "unrelated"; provenance: CommerceProvenance }
   | {
       category: "direct"
@@ -84,9 +80,6 @@ const CONDUIT_TYPES = new Set([
   "receipt",
   "message",
   "payment_proof",
-  "organizer_fulfillment_receipt",
-  "organizer_fulfillment_revocation",
-  "organizer_handoff_ack",
 ])
 const OMF_TYPES = new Map([
   ["1", "order"],
@@ -248,41 +241,9 @@ export function decodeCommerceMessageRumor(
   rumor: CommerceRumor
 ): DecodedCommerceMessage {
   const source = provenance(rumor)
-  if (
-    isEventMarketStockAuthorityRumor(rumor) ||
-    isEventMarketFreePurchaseRumor(rumor) ||
-    isCheckoutSparkRecoveryMachineRumor(rumor)
-  )
-    return { category: "machine", provenance: source }
   const tags = rumor.tags ?? []
   const typeTags = values(tags, "type")
   const contentObject = rumor.kind === 16 ? objectContent(rumor.content) : null
-  if (
-    rumor.kind === 16 &&
-    (typeTags.some((tag) =>
-      [
-        "checkout_spark_recovery",
-        "checkout_spark_recovery_progress",
-        "checkout_spark_merchant_progress",
-      ].includes(tag[1] ?? "")
-    ) ||
-      [
-        "checkout_spark_recovery",
-        "checkout_spark_recovery_progress",
-        "checkout_spark_merchant_progress",
-      ].includes(String(contentObject?.type ?? "")) ||
-      typeTags.some(
-        (tag) =>
-          tag[1]?.startsWith("organizer_") ||
-          [
-            "future_market_ready",
-            "future_market_revoked",
-            "future_market_handed_out",
-          ].includes(tag[1] ?? "")
-      ))
-  ) {
-    return { category: "machine", provenance: source }
-  }
   if (rumor.kind === 14) {
     return {
       category: "direct",
@@ -388,11 +349,7 @@ export function decodeCommerceMessageRumor(
         fields,
       }
     }
-    if (
-      !validSingle(tags, "p") ||
-      (!fields.orderId && !type.startsWith("organizer_")) ||
-      !contentObject
-    ) {
+    if (!validSingle(tags, "p") || !fields.orderId || !contentObject) {
       return {
         category: "commerce",
         provenance: source,
@@ -479,8 +436,7 @@ export function decodeCommerceMessageRumor(
 export function commerceMessageSearchText(
   message: DecodedCommerceMessage
 ): string {
-  if (message.category === "machine" || message.category === "unrelated")
-    return ""
+  if (message.category === "unrelated") return ""
   if (message.category === "direct") return message.text
   if (message.category === "file")
     return [message.mimeType, "attachment"].filter(Boolean).join(" ")

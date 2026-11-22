@@ -1,4 +1,3 @@
-import { parseEventMarketFreePurchaseDelivery } from "./event-market-free-purchase-delivery-record"
 import {
   db,
   type OrderLifecycle,
@@ -75,8 +74,6 @@ export type StagedOrderLifecycleInput = Pick<
   | "guestSessionExpiresAt"
   | "merchantPubkey"
   | "checkoutMode"
-  | "checkoutSparkRouterBinding"
-  | "eventMarketFreePurchaseDelivery"
   | "publicZapSigner"
   | "publicZapFallback"
   | "merchantLightningAddress"
@@ -161,34 +158,6 @@ export function createOrderRelayDeliveryRepository(
           assertCompatible(current)
           return { lifecycle: current, inserted: false }
         }
-        const packet = record.eventMarketFreePurchaseDelivery
-        if (packet) {
-          const previous = await database.orderLifecycles.toArray()
-          const pending = previous.flatMap((order) =>
-            order.eventMarketFreePurchaseDelivery &&
-            !order.eventMarketFreePurchaseDelivery.acknowledged
-              ? [order.eventMarketFreePurchaseDelivery]
-              : []
-          )
-          if (
-            pending.length >= 64 ||
-            JSON.stringify([...pending, packet]).length > 4 * 1024 * 1024
-          )
-            throw new Error(
-              "Finish a saved free pickup delivery before another order."
-            )
-          if (
-            previous.some((order) => {
-              const saved = order.eventMarketFreePurchaseDelivery
-              return (
-                saved &&
-                (saved.handoffId === packet.handoffId ||
-                  saved.purchaseClaimDigest === packet.purchaseClaimDigest)
-              )
-            })
-          )
-            throw new OrderRelayDeliveryStageConflictError()
-        }
         await database.orderLifecycles.put(record)
         return { lifecycle: record, inserted: true }
       }),
@@ -259,14 +228,6 @@ function immutableLifecycleSnapshot(
     guestSessionExpiresAt: lifecycle.guestSessionExpiresAt,
     merchantPubkey: lifecycle.merchantPubkey,
     checkoutMode: lifecycle.checkoutMode,
-    checkoutSparkRouterBinding: lifecycle.checkoutSparkRouterBinding,
-    eventMarketFreePurchaseDelivery: lifecycle.eventMarketFreePurchaseDelivery
-      ? {
-          ...lifecycle.eventMarketFreePurchaseDelivery,
-          merchantDelivered: false,
-          acknowledged: false,
-        }
-      : undefined,
     publicZapSigner: lifecycle.publicZapSigner,
     publicZapFallback: lifecycle.publicZapFallback,
     merchantLightningAddress: lifecycle.merchantLightningAddress,
@@ -403,25 +364,6 @@ export async function stageOrderRelayDelivery(
     now?: () => number
   } = {}
 ): Promise<OrderRelayDeliveryStageResult> {
-  if (input.lifecycle.eventMarketFreePurchaseDelivery) {
-    const packet = parseEventMarketFreePurchaseDelivery(
-      input.lifecycle.eventMarketFreePurchaseDelivery
-    )
-    if (
-      packet.orderId !== input.lifecycle.orderId ||
-      packet.senderPubkey !== input.lifecycle.buyerPubkey ||
-      packet.merchantPubkey !== input.lifecycle.merchantPubkey ||
-      packet.buyerIdentityKind !== input.lifecycle.buyerIdentityKind ||
-      packet.createdAt !== input.lifecycle.createdAt ||
-      input.lifecycle.totalSats !== 0 ||
-      input.lifecycle.totalMsats !== 0 ||
-      input.lifecycle.checkoutMode !== "pay_later" ||
-      packet.merchantDelivered ||
-      packet.acknowledged
-    ) {
-      throw new Error("Free pickup delivery does not match the original order.")
-    }
-  }
   const merchantPubkey = input.lifecycle.merchantPubkey.trim().toLowerCase()
   const authority = input.prepared.routingAuthority
   const compatibilityPlan = input.prepared.compatibilityPlan

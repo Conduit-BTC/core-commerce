@@ -590,7 +590,7 @@ export interface PublishPrivateMessageInput {
   shouldContinue?: PublicRelayReadOptions["shouldContinue"]
   signer: NostrKeySigner
   rumorKind: 14 | 15 | 16 | 17
-  /** Domain recovery evidence required by enrollment/handoff before publication.
+  /** Domain recovery evidence required by the caller before publication.
    * Ordinary delivery never requires a self-wrap. This does not require its relay ACK.
    */
   requireSelfWrap?: boolean

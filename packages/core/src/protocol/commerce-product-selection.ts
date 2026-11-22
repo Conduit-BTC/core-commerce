@@ -2,9 +2,7 @@ import type { Product } from "../types"
 import { normalizePublicMediaUrl } from "../network-target-safety"
 import {
   evaluateListingAvailability,
-  isMerchantHiddenOnlyListingAvailable,
   isListingMarketVisible,
-  type ListingAvailabilityContext,
   type ListingAvailabilityEvaluation,
 } from "./listing-availability"
 import {
@@ -37,12 +35,10 @@ interface RetainedProductFamilyContext {
   /** Raw revisions, without nested projections; shared by one family's results. */
   records: CommerceProductRecord[]
   includeMarketHidden?: boolean
-  includeMerchantHiddenProductIds?: readonly string[]
 }
 
 interface ProductSelectionOptions {
   includeMarketHidden?: boolean
-  includeMerchantHiddenProductIds?: readonly string[]
 }
 
 // Product selection does no relay or storage I/O. The commerce facade supplies
@@ -244,16 +240,6 @@ export function filterExactProductRecordsForRead(
     delete candidate.exactReadContext
     context.records.push(candidate)
   }
-  const hiddenAddresses = new Set(
-    (options.includeMerchantHiddenProductIds ?? [])
-      .map((id) => getProductLookupIds(id).addressId)
-      .filter((id): id is string => !!id)
-  )
-  for (const context of contexts.values()) {
-    context.includeMerchantHiddenProductIds = context.records
-      .map((record) => record.addressId)
-      .filter((address) => hiddenAddresses.has(address))
-  }
   return selected.map((record) => {
     const parentAddress = getVariationParentAddress(record)
     return parentAddress
@@ -283,21 +269,7 @@ function selectExactProductRecordsForRead(
     )
   }
 
-  const merchantHiddenAddresses = new Set(
-    (options.includeMerchantHiddenProductIds ?? [])
-      .map((productId) => getProductLookupIds(productId).addressId)
-      .filter((addressId): addressId is string => !!addressId)
-  )
-  const merchantHiddenByAddress =
-    merchantHiddenAddresses.size > 0
-      ? prepareMerchantHiddenExactRecords(records, merchantHiddenAddresses, now)
-      : new Map<string, CommerceProductRecord>()
-
   return targets.flatMap((target) => {
-    if (merchantHiddenAddresses.has(target.addressId)) {
-      const allowed = merchantHiddenByAddress.get(target.addressId)
-      return allowed ? [allowed] : []
-    }
     if (target.product.type === "simple") {
       return isMarketRenderableRecord(target) ? [target] : []
     }
@@ -324,121 +296,6 @@ function selectExactProductRecordsForRead(
       },
     ]
   })
-}
-
-function isMerchantHiddenExactRecordAllowed(
-  record: CommerceProductRecord,
-  context?: ListingAvailabilityContext
-): boolean {
-  return isMerchantHiddenOnlyListingAvailable(
-    evaluateListingAvailability(record.product, context)
-  )
-}
-
-function prepareMerchantHiddenExactRecords(
-  records: CommerceProductRecord[],
-  allowedAddresses: ReadonlySet<string>,
-  now: () => number
-): Map<string, CommerceProductRecord> {
-  const prepared = new Map<string, CommerceProductRecord>()
-  const catalog = prepareProductCatalog(records, {
-    source: records.some((record) => (record.sourceRelayUrls?.length ?? 0) > 0)
-      ? "commerce"
-      : "local_cache",
-    fetchedAt: now(),
-    stale: false,
-    degraded: false,
-    capped: false,
-  })
-
-  for (const item of catalog.items) {
-    if (item.kind === "simple") {
-      if (
-        allowedAddresses.has(item.record.addressId) &&
-        isMerchantHiddenExactRecordAllowed(item.record)
-      ) {
-        prepared.set(item.record.addressId, item.record)
-      }
-      continue
-    }
-
-    const parent = item.family.parent
-    const parentAllowed = allowedAddresses.has(parent.addressId)
-    const structuralContext: ListingAvailabilityContext = {
-      variationGroupRole: "parent",
-      hasGroupImage: true,
-    }
-    if (!isMerchantHiddenExactRecordAllowed(parent, structuralContext)) {
-      continue
-    }
-
-    const ownImageChildContext: ListingAvailabilityContext = {
-      variationGroupRole: "variation",
-      hasGroupImage: true,
-    }
-    const structurallyAllowedChildren = item.family.children.filter(
-      (child) =>
-        allowedAddresses.has(child.addressId) &&
-        isMerchantHiddenExactRecordAllowed(child, ownImageChildContext)
-    )
-    const hasGroupImage =
-      (parentAllowed && hasMarketProductImage(parent.product)) ||
-      structurallyAllowedChildren.some((child) =>
-        hasMarketProductImage(child.product)
-      )
-    const childContext: ListingAvailabilityContext = {
-      variationGroupRole: "variation",
-      hasGroupImage,
-    }
-    const children = structurallyAllowedChildren
-      .filter((child) =>
-        isMerchantHiddenExactRecordAllowed(child, childContext)
-      )
-      .map((child) => ({
-        ...child,
-        availability: evaluateListingAvailability(child.product, childContext),
-      }))
-
-    // An accepted child can be rendered atomically without accepting its
-    // parent. The parent still proves family structure and availability, but an
-    // unaccepted parent or sibling cannot donate an image or enter the result.
-    for (const child of children) {
-      prepared.set(child.addressId, child)
-    }
-
-    if (!parentAllowed) continue
-    const parentContext: ListingAvailabilityContext = {
-      variationGroupRole: "parent",
-      hasGroupImage,
-    }
-    if (!isMerchantHiddenExactRecordAllowed(parent, parentContext)) continue
-
-    const rebuilt = prepareProductCatalog(
-      [
-        {
-          ...parent,
-          family: undefined,
-          availability: evaluateListingAvailability(
-            parent.product,
-            parentContext
-          ),
-        },
-        ...children,
-      ],
-      item.family.readEvidence
-    ).items[0]
-    if (rebuilt?.kind !== "family" || rebuilt.family.state !== "ready") {
-      continue
-    }
-
-    const parentRecord: CommerceProductRecord = {
-      ...rebuilt.family.parent,
-      family: rebuilt.family,
-    }
-    prepared.set(parentRecord.addressId, parentRecord)
-  }
-
-  return prepared
 }
 
 /** Re-project only existing targets after merging stronger local dependencies.

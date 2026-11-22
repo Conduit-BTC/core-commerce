@@ -48,8 +48,6 @@ import {
 } from "./relay-authority"
 import { createDefaultAccountNetworkRoutingPolicy } from "./account-network-routing-policy"
 
-import { PORTABLE_WALLET_PREFIX } from "../wallets/portable-wallet-address"
-
 const STANDARD_PUBLISH_TIMEOUT_MS = 5_000
 const CRITICAL_PUBLISH_TIMEOUT_MS = 10_000
 const CRITICAL_RETRY_PUBLISH_TIMEOUT_MS = 15_000
@@ -297,19 +295,7 @@ function assertRelayAuthenticationConfiguration(
   const accountPubkey = input.accountPubkey?.trim().toLowerCase()
   if (
     !(
-      (event.kind === EVENT_KINDS.GIFT_WRAP &&
-        input.intent === "recipient_event") ||
-      (event.kind === 30078 &&
-        input.intent === "author_event" &&
-        event.pubkey === expectedPubkey &&
-        event.tags.filter((tag) => tag[0] === "d").length === 1 &&
-        event.tags.some(
-          (tag) =>
-            tag[0] === "d" &&
-            new RegExp("^" + PORTABLE_WALLET_PREFIX + "[0-9a-f]{64}$").test(
-              tag[1] ?? ""
-            )
-        ))
+      event.kind === EVENT_KINDS.GIFT_WRAP && input.intent === "recipient_event"
     ) ||
     !input.exclusiveRelayUrls ||
     input.deliveryMode !== "critical" ||

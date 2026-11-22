@@ -3,7 +3,6 @@ import { getAccountSigner } from "../protocol/session-signer"
 import { getNwcUriFingerprint } from "../protocol/nwc"
 import {
   getWalletDefaultUpdates,
-  isWalletNetwork,
   WalletRegistry,
   type SetWalletDefaultInput,
   type WalletDescriptor,
@@ -13,17 +12,6 @@ import {
 import { readAuthSession } from "../protocol/auth-session"
 
 import type { NwcCredentialStore } from "./wallet-migration"
-import {
-  isValidSparkAccountNumber,
-  type SparkRecoveryBinding,
-} from "./spark-recovery"
-
-const MAX_STORED_WALLET_ID_LENGTH = 128
-const MAX_STORED_SPARK_RECOVERY_LENGTH = 8_192
-
-import type { SignerSparkRecovery } from "./signer-spark-recovery"
-
-export type StoredSparkWalletRecovery = SignerSparkRecovery
 
 export function findMatchingNwcCredentialWalletIds(
   credentials: readonly {
@@ -43,48 +31,6 @@ export function findMatchingNwcCredentialWalletIds(
     } catch {
       return []
     }
-  })
-}
-
-export interface AtomicSparkWalletRegistrationStore {
-  transaction<T>(operation: () => Promise<T>): Promise<T>
-  putSparkRecovery(
-    walletId: string,
-    recovery: StoredSparkWalletRecovery
-  ): Promise<void>
-  getSparkRecovery(walletId: string): Promise<StoredSparkWalletRecovery | null>
-}
-
-/**
- * Keeps the public wallet descriptor and its local recovery reference in one
- * commit. Verification happens before that transaction is allowed to commit.
- */
-export async function registerSparkWalletAtomically(input: {
-  store: AtomicSparkWalletRegistrationStore
-  register(): Promise<WalletDescriptor>
-  recovery: StoredSparkWalletRecovery
-  findExisting?(): Promise<WalletDescriptor | undefined>
-  shouldContinue?: () => boolean
-}): Promise<WalletDescriptor> {
-  return input.store.transaction(async () => {
-    if (input.shouldContinue?.() === false)
-      throw new Error("Wallet sign-in changed.")
-    const existing = await input.findExisting?.()
-    if (existing) return existing
-    const wallet = await input.register()
-    assertSparkRecoveryMatchesWallet(wallet, input.recovery)
-    await input.store.putSparkRecovery(wallet.id, input.recovery)
-    const storedRecovery = await input.store.getSparkRecovery(wallet.id)
-    if (
-      !storedRecovery ||
-      serializeStoredSparkWalletRecovery(storedRecovery) !==
-        serializeStoredSparkWalletRecovery(input.recovery)
-    ) {
-      throw new Error("Portable Wallet recovery verification failed.")
-    }
-    if (input.shouldContinue?.() === false)
-      throw new Error("Wallet sign-in changed.")
-    return wallet
   })
 }
 
@@ -171,47 +117,21 @@ export class MarketWalletStore
   async transaction<T>(operation: () => Promise<T>): Promise<T> {
     return this.database.transaction(
       "rw",
-      [
-        this.database.wallets,
-        this.database.walletCredentials,
-        this.database.portableWalletAccounts,
-      ],
+      [this.database.wallets, this.database.walletCredentials],
       operation
     )
   }
 
   async list(): Promise<WalletDescriptor[]> {
-    return (await this.database.wallets.toArray()).filter(
-      (w) => w.providerId !== "spark" || w.portableRecordVersion === 1
-    )
+    return this.database.wallets.toArray()
   }
 
   async listVisible(ownerPubkey: string | null): Promise<WalletDescriptor[]> {
-    const wallets = await this.list()
-    const visible = await Promise.all(
-      wallets.map(async (wallet) => {
-        if (wallet.providerId !== "spark") return true
-        const recovery = await this.getSparkRecovery(wallet.id)
-        return (
-          wallet.portableRecordVersion === 1 &&
-          !wallet.accountRemoved &&
-          recovery?.type === "signer" &&
-          recovery.ownerPubkey === ownerPubkey
-        )
-      })
-    )
-    return resolveWalletDefaults(
-      wallets.filter((_wallet, index) => visible[index]),
-      ownerPubkey
-    )
+    return resolveWalletDefaults(await this.list(), ownerPubkey)
   }
 
   async put(wallet: WalletDescriptor): Promise<void> {
-    await this.database.wallets.put(
-      wallet.providerId === "spark"
-        ? { ...wallet, portableRecordVersion: 1 }
-        : wallet
-    )
+    await this.database.wallets.put(wallet)
   }
 
   async rename(walletId: string, label: string): Promise<void> {
@@ -240,7 +160,6 @@ export class MarketWalletStore
       "rw",
       this.database.wallets,
       this.database.walletCredentials,
-      this.database.portableWalletAccounts,
       async () => {
         const wallets = await this.listVisible(owner)
         if (
@@ -319,39 +238,6 @@ export class MarketWalletStore
   async deleteNwcCredential(walletId: string): Promise<void> {
     await this.database.walletCredentials.delete(walletId)
   }
-
-  async putSparkRecovery(
-    walletId: string,
-    recovery: StoredSparkWalletRecovery
-  ): Promise<void> {
-    if (recovery.walletId !== walletId || recovery.providerId !== "spark") {
-      throw new Error("Portable Wallet recovery binding is invalid.")
-    }
-    const existing = await this.database.walletCredentials.get(walletId)
-    const now = Date.now()
-    await this.database.walletCredentials.put({
-      walletId,
-      providerId: "spark",
-      credential: serializeStoredSparkWalletRecovery(recovery),
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    })
-  }
-
-  async getSparkRecovery(
-    walletId: string
-  ): Promise<StoredSparkWalletRecovery | null> {
-    const wallet = await this.database.wallets.get(walletId)
-    if (wallet?.portableRecordVersion !== 1) return null
-    const credential = await this.database.walletCredentials.get(walletId)
-    if (credential?.providerId !== "spark") {
-      return null
-    }
-    const recovery = parseStoredSparkWalletRecovery(credential.credential)
-    return recovery?.walletId === walletId && recovery.providerId === "spark"
-      ? recovery
-      : null
-  }
 }
 
 function getWalletPreferenceOwner(): string | null {
@@ -426,93 +312,4 @@ export function getMarketWalletStore(): MarketWalletStore {
 export function getMarketWalletRegistry(): WalletRegistry {
   walletRegistry ??= new WalletRegistry(getMarketWalletStore())
   return walletRegistry
-}
-
-export function serializeStoredSparkWalletRecovery(
-  recovery: StoredSparkWalletRecovery
-): string {
-  const parsed = parseStoredSparkWalletRecovery(JSON.stringify(recovery))
-  if (!parsed) throw new Error("Wallet recovery data is invalid.")
-  return JSON.stringify(parsed)
-}
-
-export function parseStoredSparkWalletRecovery(
-  value: string
-): StoredSparkWalletRecovery | null {
-  if (!value || value.length > MAX_STORED_SPARK_RECOVERY_LENGTH) {
-    return null
-  }
-  try {
-    const parsed = JSON.parse(value) as Record<string, unknown>
-    const walletId = parsed.walletId
-    const providerId = parsed.providerId
-    const network = parsed.network
-    const accountNumber = parsed.accountNumber
-    if (
-      typeof walletId !== "string" ||
-      !walletId ||
-      walletId.length > MAX_STORED_WALLET_ID_LENGTH ||
-      providerId !== "spark" ||
-      !isWalletNetwork(network) ||
-      !isValidSparkAccountNumber(accountNumber)
-    ) {
-      return null
-    }
-
-    if (
-      parsed.type === "signer" &&
-      parsed.version === 1 &&
-      typeof parsed.ownerPubkey === "string" &&
-      /^[0-9a-f]{64}$/.test(parsed.ownerPubkey) &&
-      typeof parsed.identityKey === "string" &&
-      /^[0-9a-f]{64}$/.test(parsed.identityKey) &&
-      typeof parsed.ciphertext === "string" &&
-      parsed.ciphertext.length > 0 &&
-      parsed.ciphertext.length <= 4096
-    ) {
-      return {
-        type: "signer",
-        version: 1,
-        walletId,
-        providerId,
-        network,
-        accountNumber,
-        ownerPubkey: parsed.ownerPubkey,
-        identityKey: parsed.identityKey,
-        ciphertext: parsed.ciphertext,
-      }
-    }
-    return null
-  } catch {
-    return null
-  }
-}
-
-export function getSparkRecoveryBinding(
-  wallet: WalletDescriptor,
-  recovery: StoredSparkWalletRecovery
-): SparkRecoveryBinding {
-  assertSparkRecoveryMatchesWallet(wallet, recovery)
-  return {
-    walletId: recovery.walletId,
-    providerId: recovery.providerId,
-    network: recovery.network,
-    accountNumber: recovery.accountNumber,
-  }
-}
-
-function assertSparkRecoveryMatchesWallet(
-  wallet: WalletDescriptor,
-  recovery: StoredSparkWalletRecovery
-): void {
-  if (
-    wallet.id !== recovery.walletId ||
-    wallet.kind !== "portable" ||
-    wallet.providerId !== recovery.providerId ||
-    wallet.network !== recovery.network
-  ) {
-    throw new Error(
-      "Portable Wallet recovery data does not match its registration."
-    )
-  }
 }

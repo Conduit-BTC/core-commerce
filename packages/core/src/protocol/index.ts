@@ -23,7 +23,6 @@ export {
   parseProductEvent,
 } from "./products"
 export * from "./product-supplier-allocation"
-export * from "./product-supplier-readiness"
 export * from "./product-reference"
 export * from "./product-family"
 export * from "./listing-availability"
@@ -48,72 +47,6 @@ export * from "./private-message-routing"
 export * from "./address-validation"
 export * from "./anon-zap"
 export * from "./anon-zap-checkout"
-export * from "./checkout-spark-reconciliation"
-export * from "./checkout-spark-receive-credit"
-export * from "./checkout-spark-pricing-authority"
-export * from "./checkout-spark-commerce-pricing-authority"
-export * from "./checkout-spark-pricing-config"
-export * from "./checkout-spark-router-obligations"
-export * from "./checkout-spark-settled-allocation"
-export * from "./checkout-spark-event-market"
-export * from "./checkout-spark-event-market-sources"
-export * from "./checkout-spark-organizer-recovery"
-export * from "./checkout-spark-organizer-commerce"
-export * from "./checkout-spark-organizer-execution"
-export * from "./checkout-spark-organizer-progress"
-export * from "./checkout-spark-organizer-discovery"
-export * from "./event-market-stock-checkpoint"
-export * from "./event-market-free-purchase"
-export * from "./event-market-organizer-purchase"
-export * from "./event-market-order-handoff-policy"
-export * from "./event-market-stock-merchant-inbox"
-export * from "./checkout-spark-settled-router"
-export * from "./checkout-spark-treasury-finalization"
-export * from "./checkout-spark-treasury-sdk"
-export * from "./checkout-spark-treasury-policy"
-export * from "./checkout-spark-settled-returned"
-export * from "./spark-lightning-returned-attempt"
-export * from "./checkout-spark-lnurl-invoice"
-export * from "./checkout-spark-lnurl-readiness"
-export * from "./checkout-spark-invoice-origin"
-export * from "./checkout-spark-invoice-recipient"
-export * from "./checkout-spark-receiver-capability"
-export * from "./checkout-spark-receiver-verification"
-export * from "./checkout-spark-settled-leg-preparation"
-export * from "./checkout-spark-merchant-settlement"
-export * from "./checkout-spark-merchant-reconciliation-worker"
-export * from "./checkout-spark-merchant-order-witness"
-export * from "./checkout-spark-retired-settlement"
-export * from "./checkout-spark-settled-router-repository"
-export {
-  runCheckoutSparkFinancialWorkflow,
-  type CheckoutSparkFinancialWorkflowInput,
-  type CheckoutSparkFinancialWorkflowPorts,
-  type CheckoutSparkFinancialWorkflowResult,
-} from "./checkout-spark-financial-workflow"
-export * from "./checkout-spark-settled-outgoing"
-export * from "./checkout-spark-settled-outgoing-history"
-export * from "./checkout-spark-settled-native-outgoing"
-export * from "./spark-lightning-exact-history"
-export * from "./checkout-spark-signed-allocation"
-export { parseCheckoutSparkSignedProductFields } from "./checkout-spark-product-fields"
-export * from "./checkout-spark-shipping-evidence"
-export * from "./checkout-spark-commerce-pricing"
-export * from "./checkout-spark-pickup-evidence"
-export * from "./checkout-spark-native-retirement"
-export * from "./checkout-spark-plan-sources"
-export * from "./checkout-spark-invoice-expiry"
-export * from "./checkout-spark-recipient-profile"
-export * from "./checkout-spark-recovery"
-export * from "./checkout-spark-merchant-progress"
-export * from "./checkout-spark-merchant-event-progress"
-export * from "./checkout-spark-merchant-progress-delivery"
-export * from "./checkout-spark-merchant-progress-repository"
-export * from "./checkout-spark-supplier-notification"
-export * from "./checkout-spark-supplier-notification-repository"
-export * from "./checkout-spark-merchant-progress-selection"
-export * from "./checkout-spark-repository"
-export * from "./spark-private-mode-readiness"
 export * from "./lightning"
 export * from "./project-tip"
 export * from "./commerce"
@@ -259,66 +192,7 @@ export {
   quoteShippingPolicy,
   getShippingDimensionWarnings,
 } from "./shipping-policy"
-export {
-  EVENT_MARKET_ADDRESSABLE_KINDS,
-  EVENT_MARKET_CALENDAR_KINDS,
-  type AddressableEventCoordinate,
-  type DecodedEventMarketReference,
-  type EventMarketEventDraft,
-  type EventMarketCalendarDraftInput,
-  type ParsedEventMarketCalendar,
-  parseAddressableCoordinate,
-  buildEventMarketShareRelayHints,
-  decodeEventMarketReference,
-  encodeEventMarketNaddr,
-  encodeEventMarketShareLink,
-  buildEventMarketCalendarDraft,
-  EVENT_MARKET_CALENDAR_SUMMARY_MAX_LENGTH,
-  normalizeEventMarketCalendarSummary,
-  parseEventMarketCalendarEvent,
-  type EventMarketDeletionEvidence,
-  isEventMarketAddressableRevisionDeleted,
-  __setEventMarketTestOverrides,
-  __resetEventMarketTestOverrides,
-  type EventMarketReadPlan,
-  getEventMarketReadPlan,
-} from "./event-market"
-export * from "./event-market-enrollment"
-export * from "./event-market-roster"
-export * from "./event-market-organizer-fee"
-export {
-  type ParsedEventMarketSeries,
-  type EventMarketSeriesResolution,
-  type EventMarketSchedule,
-  buildEventMarketSeriesDraft,
-  parseEventMarketSeriesEvent,
-  resolveEventMarketSeries,
-  resolveEventMarketOccurrence,
-} from "./event-market-schedule"
-export {
-  type EventMarketAuthorizationState,
-  type EventMarketAuthorizationRepair,
-  type ParsedEventMarketAuthorization,
-  type EventMarketAuthorizationDraftInput,
-  type EventMarketAuthorizationResolution,
-  buildEventMarketAuthorizationDraft,
-  parseEventMarketAuthorizationEvent,
-  resolveEventMarketAuthorization,
-} from "./event-market-authorization"
-export * from "./event-market-authorization-read"
-export * from "./event-market-authorization-publish"
-export * from "./event-guest-checkout"
-export * from "./event-market-order-evidence"
-export * from "./future-market-handoff"
-export * from "./future-market-merchandise"
-export * from "./event-market-roster-read"
-export * from "./event-market-write-readiness"
-export * from "./event-market-roster-publish"
-export * from "./event-market-discovery"
-export * from "./event-market-handoff"
-export * from "./event-market-merchandise"
 export * from "./signed-event"
-export * from "./checkout-spark-public-zap"
 export * from "./shopper-presets"
 export * from "./merchant-shipping-settings"
 export * from "./media-server-preferences"
@@ -344,15 +218,7 @@ export type {
   VerifySignedPublicNostrEventsOptions,
   VerifySignedPublicNostrEventsResult,
 } from "./relay-reader"
-export * from "./event-market-calendar-retry"
 
-export * from "./event-market-assignment"
-export * from "./event-market-stock-authority"
-export * from "./event-market-stock-journal"
-export * from "./event-market-stock-writer-handover"
-export * from "./event-market-stock-workflow"
-export * from "./event-market-stock-import"
-export * from "./event-market-stock-handout"
 export * from "./merchant-order-acceptance-bindings"
 export * from "./merchant-inventory"
 export * from "./merchant-occurrence-workflow"

@@ -84,18 +84,6 @@ export function evaluateListingAvailability(
   }
 }
 
-/** Exact pickup reads can recover merchant-hidden listings, never broken ones. */
-export function isMerchantHiddenOnlyListingAvailable(
-  availability: ListingAvailabilityEvaluation
-): boolean {
-  return (
-    availability.state === "active" ||
-    (availability.state === "hidden" &&
-      availability.reasons.length > 0 &&
-      availability.reasons.every((reason) => reason.code === "merchant_hidden"))
-  )
-}
-
 export function isListingMarketVisible(
   evaluation: Pick<ListingAvailabilityEvaluation, "marketVisible">
 ): boolean {

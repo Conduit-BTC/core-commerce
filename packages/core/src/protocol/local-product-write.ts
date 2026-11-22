@@ -1,6 +1,4 @@
 import { sameSignedPublicEvent } from "./verified-public-event"
-import { effectiveAllocation } from "./merchant-inventory"
-import { reconcileKnownOccurrenceLifecycle } from "./merchant-occurrence-lifecycle"
 import {
   db,
   type CachedProduct,
@@ -1588,9 +1586,7 @@ export async function commitLocalProductWrite(
         db.products,
         db.productTombstones,
         db.merchantInventoryProducts,
-        db.merchantInventoryAssignments,
         db.merchantInventoryAcceptedOrders,
-        db.eventMarketRosterEvidence,
       ],
       async () => {
         if (input.shouldContinue?.() === false) {
@@ -1786,31 +1782,6 @@ export async function commitLocalProductWrite(
           )
             throw new Error(
               "Committed inventory changed before the product edit"
-            )
-          // A known postponement protects remaining units even when the
-          // assignment panel has not been opened since the calendar changed.
-          await reconcileKnownOccurrenceLifecycle(intent.merchantPubkey, row.id)
-          const assignments = await db.merchantInventoryAssignments
-            .where("productCoordinate")
-            .equals(row.id)
-            .toArray()
-          const reserved = assignments.reduce(
-            (sum, assignment) =>
-              sum + effectiveAllocation(assignment, Date.now()),
-            0
-          )
-          if (
-            (row.stock === undefined && reserved > 0) ||
-            assignments.some(
-              (assignment) =>
-                assignment.state === "active" &&
-                (assignment.inventory.mode === "untracked") !==
-                  (row.stock === undefined)
-            ) ||
-            (row.stock !== undefined && row.stock < reserved)
-          )
-            throw new Error(
-              "Reconcile occurrence allocations before changing stock"
             )
           inventory.stock = row.stock
           inventory.revision += 1

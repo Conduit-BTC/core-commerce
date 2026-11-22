@@ -1,11 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js"
-import {
-  db,
-  type ConduitDB,
-  type MerchantInventoryAcceptedOrder,
-  type MerchantInventoryProduct,
-} from "../db"
+import { db, type ConduitDB, type MerchantInventoryAcceptedOrder } from "../db"
 import { CommerceInboxStore, type InboxCipher } from "./commerce-inbox-store"
 import { getProtectedReadAuthorization } from "./protected-read-authorization"
 
@@ -48,12 +43,6 @@ export function merchantAcceptanceStore(
     )
   return new CommerceInboxStore(authorization, database)
 }
-
-/** Exact CAS comparison also includes persisted binary ciphertext bytes. */
-export const merchantPrivateStorageJSON = (value: unknown) =>
-  JSON.stringify(value, (_key, item) =>
-    item instanceof ArrayBuffer ? bytesToHex(new Uint8Array(item)) : item
-  )
 
 function evidenceKey(orderId: string): string {
   return `merchant-inventory-acceptance:${orderId}`
@@ -113,38 +102,11 @@ export async function protectMerchantAcceptanceHistory(
     .toArray()
   for (const original of rows) {
     store.assertCurrent()
-    const entries = await database.eventMarketOrganizerStockEntries
-      .where("accountPubkey")
-      .equals(store.principal)
-      .filter((entry) => entry.orderId === original.orderId)
-      .toArray()
-    if (
-      original.evidenceFormat === FORMAT &&
-      entries.every((entry) => entry.evidence === original.evidenceBinding)
-    )
-      continue
-    const evidence =
-      original.evidenceFormat === FORMAT
-        ? await openMerchantAcceptanceEvidence(original, store)
-        : original.evidence
-    const sealed =
-      original.evidenceFormat === FORMAT
-        ? original
-        : await protectMerchantAcceptanceRecord(store, original)
-    if (
-      entries.some(
-        (entry) =>
-          entry.evidence !== evidence &&
-          entry.evidence !== sealed.evidenceBinding
-      )
-    )
-      throw new Error("Imported accepted evidence requires reconciliation.")
+    if (original.evidenceFormat === FORMAT) continue
+    const sealed = await protectMerchantAcceptanceRecord(store, original)
     await database.transaction(
       "rw",
-      [
-        database.merchantInventoryAcceptedOrders,
-        database.eventMarketOrganizerStockEntries,
-      ],
+      database.merchantInventoryAcceptedOrders,
       async () => {
         store.assertCurrent()
         const current = await database.merchantInventoryAcceptedOrders.get(
@@ -152,62 +114,11 @@ export async function protectMerchantAcceptanceHistory(
         )
         if (!current)
           throw new Error("Accepted order changed during privacy migration.")
-        if (
-          current.evidenceFormat === FORMAT &&
-          original.evidenceFormat !== FORMAT
-        )
-          throw new Error(
-            "Accepted order changed during privacy migration. Retry the original order."
-          )
         if (JSON.stringify(current) !== JSON.stringify(original))
           throw new Error(
             "Accepted order changed during privacy migration. Retry the original order."
           )
-        const currentEntries = await database.eventMarketOrganizerStockEntries
-          .where("accountPubkey")
-          .equals(store.principal)
-          .filter((entry) => entry.orderId === original.orderId)
-          .toArray()
-        if (JSON.stringify(currentEntries) !== JSON.stringify(entries))
-          throw new Error(
-            "Imported accepted evidence changed during privacy migration."
-          )
         await database.merchantInventoryAcceptedOrders.put(sealed)
-        for (const entry of currentEntries)
-          await database.eventMarketOrganizerStockEntries.put({
-            ...entry,
-            evidence: sealed.evidenceBinding!,
-          })
-        store.assertCurrent()
-      }
-    )
-  }
-  // Checkpoint rumors contain portable original order bytes. They are private
-  // transport values, not safe plaintext local publication metadata.
-  const products = await database.merchantInventoryProducts
-    .where("merchantPubkey")
-    .equals(store.principal)
-    .toArray()
-  for (const original of products) {
-    const checkpoint = original.organizerStockCheckpoint
-    if (!checkpoint?.rumor) continue
-    const sealed = await sealMerchantStockCheckpoint(store, checkpoint)
-    await database.transaction(
-      "rw",
-      database.merchantInventoryProducts,
-      async () => {
-        store.assertCurrent()
-        const current = await database.merchantInventoryProducts.get(
-          original.coordinate
-        )
-        if (
-          !current ||
-          merchantPrivateStorageJSON(current.organizerStockCheckpoint) !==
-            merchantPrivateStorageJSON(checkpoint)
-        )
-          throw new Error("Stock checkpoint changed during privacy migration.")
-        current.organizerStockCheckpoint = sealed
-        await database.merchantInventoryProducts.put(current)
         store.assertCurrent()
       }
     )
@@ -237,72 +148,4 @@ export async function protectMerchantAcceptanceRecord(
       original.evidence
     )),
   }
-}
-
-/** In-memory checkpoint representation; only the encrypted private transport may retain it. */
-export async function merchantAcceptanceForPrivateTransport(
-  accepted: MerchantInventoryAcceptedOrder,
-  store: CommerceInboxStore
-): Promise<MerchantInventoryAcceptedOrder> {
-  store.assertCurrent()
-  if (accepted.merchantPubkey !== store.principal)
-    throw new Error("Accepted order belongs to another account.")
-  if (!accepted.evidenceFormat) return structuredClone(accepted)
-  const evidence = await openMerchantAcceptanceEvidence(accepted, store)
-  const order = JSON.parse(evidence) as {
-    id: string
-    buyerPubkey: string
-    merchantPubkey: string
-  }
-  const identity = JSON.stringify([
-    order.id,
-    order.buyerPubkey,
-    order.merchantPubkey,
-  ])
-  if (
-    order.id !== accepted.orderId ||
-    order.merchantPubkey !== accepted.merchantPubkey ||
-    merchantAcceptanceBinding("identity", identity) !==
-      accepted.identityBinding ||
-    merchantAcceptanceBinding("terms", evidence) !== accepted.termsBinding
-  )
-    throw new Error(
-      "Accepted order attribution bindings require reconciliation."
-    )
-  const result = {
-    ...accepted,
-    identityBinding: identity,
-    termsBinding: evidence,
-    evidence,
-  }
-  delete result.evidenceFormat
-  delete result.evidenceBinding
-  return result
-}
-
-export type StoredMerchantStockCheckpoint = NonNullable<
-  MerchantInventoryProduct["organizerStockCheckpoint"]
->
-export function merchantStockCheckpointKey(id: string) {
-  return `merchant-stock-checkpoint:${id}`
-}
-
-/** Keep immutable rumor bytes recoverable, without a second plaintext DB copy. */
-export async function sealMerchantStockCheckpoint(
-  store: CommerceInboxStore,
-  checkpoint: StoredMerchantStockCheckpoint
-): Promise<StoredMerchantStockCheckpoint> {
-  store.assertCurrent()
-  if (!checkpoint.rumor) {
-    if (!checkpoint.rumorId || !checkpoint.sealedRumor)
-      throw new Error("Private checkpoint evidence is unavailable.")
-    return checkpoint
-  }
-  const sealedRumor = await store.seal(
-    checkpoint.rumor,
-    merchantStockCheckpointKey(checkpoint.rumor.id)
-  )
-  const result = { ...checkpoint, rumorId: checkpoint.rumor.id, sealedRumor }
-  delete result.rumor
-  return result
 }

@@ -15,38 +15,25 @@ import {
   useDisplayBtcUsdRate,
 } from "../src/pricing/rates"
 import { PRICING_PROVIDER_URLS } from "../src/pricing/common-rate-provider"
-import { verifyCheckoutSparkPricingRateAttestation } from "../src/protocol/checkout-spark-pricing-authority"
-import {
-  createCheckoutSparkPricingRateAttestation,
-  getCheckoutSparkPricingAuthorityPublicKey,
-} from "./fixtures/checkout-spark-pricing-authority"
-import { freezeCheckoutSparkCommercePricing } from "../src/protocol/checkout-spark-commerce-pricing"
 import type { BtcUsdRateQuote } from "../src/pricing"
 
-const WORKER = "https://pricing.example.test/api/checkout-spark-pricing"
 const ECONOMIC_STORAGE = "conduit:btc-usd-rate"
 const DISPLAY_STORAGE = "conduit:btc-usd-display-rate"
 const HISTORICAL_STORAGE = "conduit:btc-usd-rate:invoice-historical-1pct-v1"
 const originalFetch = globalThis.fetch
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 const originalConfig = {
-  url: config.checkoutSparkPricingUrl,
-  keys: config.checkoutSparkPricingPublicKeys,
   policy: config.checkoutSparkPricingPolicy,
 }
 const originalEnv = [
   process.env.VITE_BTC_USD_RATE,
   process.env.VITE_FIAT_USD_RATES,
 ]
-const signingKeyHex = `${"0".repeat(63)}1`
-const publicKey = getCheckoutSparkPricingAuthorityPublicKey(signingKeyHex)!
 const stored = new Map<string, string>()
 const calls: string[] = []
 const clients: QueryClient[] = []
 
 beforeEach(() => {
-  config.checkoutSparkPricingUrl = WORKER
-  config.checkoutSparkPricingPublicKeys = `display-test:${publicKey}`
   config.checkoutSparkPricingPolicy = "signed-v1"
   delete process.env.VITE_BTC_USD_RATE
   delete process.env.VITE_FIAT_USD_RATES
@@ -63,8 +50,6 @@ beforeEach(() => {
 
 afterEach(() => {
   globalThis.fetch = originalFetch
-  config.checkoutSparkPricingUrl = originalConfig.url
-  config.checkoutSparkPricingPublicKeys = originalConfig.keys
   config.checkoutSparkPricingPolicy = originalConfig.policy
   for (const [index, name] of [
     "VITE_BTC_USD_RATE",
@@ -129,40 +114,22 @@ function quote(rate: number): BtcUsdRateQuote {
   return { rate, source: "mempool", fetchedAt: Date.now() - 60_000 }
 }
 
-function signedSnapshot(fetchedAt = Date.now() - 100) {
-  const pricing = freezeCheckoutSparkCommercePricing({
-    version: 1,
-    rate: { rate: 90_000, source: "coinbase", fetchedAt },
-  })
-  return {
-    pricing,
-    pricingAuthority: createCheckoutSparkPricingRateAttestation({
-      rate: pricing.rate,
-      keyId: "display-test",
-      privateKeyHex: signingKeyHex,
-      issuedAtMs: fetchedAt,
-    }),
-  }
-}
-
 describe("display-only currency estimates", () => {
-  it("uses public rates even with obsolete signed issuance settings", async () => {
+  it("uses public rates", async () => {
     publicPrices()
     const result = await fetchDisplayBtcUsdRate()
     expect(result.rate).toBe(80_000)
     expect(result.source).toBe("mempool")
     expect(result.fiatUsdRates?.EUR).toBeCloseTo(1 / 0.9)
     expect(calls).toContain(PRICING_PROVIDER_URLS.mempool)
-    expect(calls).not.toContain(WORKER)
   })
 
-  it("fails over between public providers without making a Worker request", async () => {
+  it("fails over between public providers", async () => {
     publicPrices({ primaryDown: true })
     const result = await fetchDisplayBtcUsdRate()
     expect(result.rate).toBe(81_000)
     expect(result.source).toBe("coinbase")
     expect(calls).toContain(PRICING_PROVIDER_URLS.coinbase)
-    expect(calls).not.toContain(WORKER)
   })
 
   it("refreshes display cache/storage without changing the economic cache/storage", async () => {
@@ -189,7 +156,6 @@ describe("display-only currency estimates", () => {
     expect(JSON.parse(stored.get(DISPLAY_STORAGE)!).rate).toBe(80_000)
     expect(queries.getQueryData(BTC_USD_RATE_QUERY_KEY)).toEqual(economic)
     expect(JSON.parse(stored.get(ECONOMIC_STORAGE)!)).toEqual(economic)
-    expect(calls).not.toContain(WORKER)
   })
 
   it("uses only the display's saved estimate during a public-provider outage", async () => {
@@ -210,10 +176,9 @@ describe("display-only currency estimates", () => {
     )
     expect(JSON.parse(stored.get(DISPLAY_STORAGE)!)).toEqual(display)
     expect(calls.length).toBeGreaterThan(0)
-    expect(calls).not.toContain(WORKER)
   })
 
-  it("ignores obsolete issuance settings while retaining original-attestation recovery", async () => {
+  it("prefers the configured environment rate outside historical pricing", async () => {
     process.env.VITE_BTC_USD_RATE = "100000"
     publicPrices()
     expect((await fetchBtcUsdRate()).source).toBe("env")
@@ -221,21 +186,6 @@ describe("display-only currency estimates", () => {
     expect(calls).toEqual([])
     delete process.env.VITE_BTC_USD_RATE
     expect((await fetchBtcUsdRate()).rate).toBe(80_000)
-    expect(calls).not.toContain(WORKER)
-
-    const original = signedSnapshot(Date.now() - 86_400_000)
-    expect(
-      verifyCheckoutSparkPricingRateAttestation({
-        pricing: original.pricing,
-        attestation: original.pricingAuthority,
-        acceptedAtMs: original.pricingAuthority.issuedAtMs + 1,
-        trustedPublicKeys: new Map([["display-test", publicKey]]),
-      })
-    ).toBe("verified")
-    expect(original.pricing.rate.fetchedAt).toBe(
-      original.pricingAuthority.rate.fetchedAt
-    )
-    expect(calls).not.toContain(WORKER)
   })
 
   it("uses current public observations for historical pricing while display overrides remain display-only", async () => {
@@ -247,7 +197,6 @@ describe("display-only currency estimates", () => {
     const observed = await fetchBtcUsdRate()
     expect(observed.rate).toBe(80_000)
     expect(observed.source).toBe("mempool")
-    expect(calls).not.toContain(WORKER)
     expect((await fetchDisplayBtcUsdRate()).source).toBe("env")
   })
 

@@ -1,8 +1,3 @@
-import {
-  resolveCheckoutSparkPublicTrust,
-  type CheckoutSparkPricingPolicy,
-} from "./checkout-spark-deployment-trust"
-
 export type RelayBucketId =
   | "app_backplane"
   | "core_public_fallback"
@@ -227,10 +222,6 @@ export interface ConduitConfig {
   dmCompatibilityOrderRelayUrls: string[]
   /** Redeploy-controlled flag for the validated-order compatibility lane. */
   dmCompatibilityOrderRoutingEnabled: boolean
-  /** Compiled admission for new supported Quantum Router checkouts. */
-  quantumRouterEnabled: boolean
-  /** Compiled execution gate; never authorizes an unbound checkout by itself. */
-  quantumRouterExecutionEnabled: boolean
   zapRelayUrls: string[]
   cacheApiUrl: string | null
   lightningNetwork: "mainnet" | "signet" | "testnet" | "mock"
@@ -239,11 +230,7 @@ export interface ConduitConfig {
   nip89MerchantPubkey: string | null
   nip89MarketDTag: string
   nip89MerchantDTag: string
-  /** Public receiver-contract descriptors; parsed at the payment boundary. */
-  checkoutSparkReceiverContracts: string | null
-  checkoutSparkPricingUrl: string | null
-  checkoutSparkPricingPublicKeys: string | null
-  checkoutSparkPricingPolicy: CheckoutSparkPricingPolicy
+  checkoutSparkPricingPolicy: "signed-v1" | "invoice-historical-1pct-v1"
 }
 
 // Vite only statically replaces direct property access (import.meta.env.VITE_FOO).
@@ -251,7 +238,6 @@ export interface ConduitConfig {
 // Use direct access for each variable so Vite can inline them at build time.
 function getViteEnv(): {
   mode: string
-  dev: boolean
   e2eRelayUrl: string
   e2ePublicZapReceiptHints: string
   relayUrl: string
@@ -264,25 +250,16 @@ function getViteEnv(): {
   lightningNetwork: string
   deploymentProfile: string
   dmCompatibilityOrderRouting: string
-  quantumRouter: string
-  quantumRouterExecution: string
-  localRouterCanary: string
-  checkoutSparkRehearsal: string
   nip89RelayHint: string
   nip89MarketPubkey: string
   nip89MerchantPubkey: string
   nip89MarketDTag: string
   nip89MerchantDTag: string
-  checkoutSparkReceiverContracts: string
-  checkoutSparkPricingUrl: string
-  checkoutSparkPricingPublicKeys: string
   checkoutSparkPricingPolicy: string
-  checkoutSparkPublicTrustDigest: string
 } {
   if (typeof import.meta !== "undefined" && import.meta.env) {
     return {
       mode: import.meta.env.MODE ?? "",
-      dev: (import.meta.env.DEV as unknown) === true,
       e2eRelayUrl: import.meta.env.VITE_E2E_RELAY_URL ?? "",
       e2ePublicZapReceiptHints:
         import.meta.env.VITE_E2E_PUBLIC_ZAP_RECEIPT_HINTS ?? "",
@@ -297,33 +274,17 @@ function getViteEnv(): {
       deploymentProfile: import.meta.env.VITE_DEPLOYMENT_PROFILE ?? "",
       dmCompatibilityOrderRouting:
         import.meta.env.VITE_DM_BOOTSTRAP_WRITES ?? "",
-      quantumRouter: import.meta.env.VITE_QUANTUM_ROUTER_ENABLED ?? "",
-      quantumRouterExecution:
-        import.meta.env.VITE_QUANTUM_ROUTER_EXECUTION_ENABLED ?? "",
-      localRouterCanary:
-        import.meta.env.VITE_CHECKOUT_SPARK_LOCAL_ROUTER_CANARY ?? "",
-      checkoutSparkRehearsal:
-        import.meta.env.VITE_CHECKOUT_SPARK_SETTLED_REHEARSAL ?? "",
       nip89RelayHint: import.meta.env.VITE_NIP89_RELAY_HINT ?? "",
       nip89MarketPubkey: import.meta.env.VITE_NIP89_MARKET_PUBKEY ?? "",
       nip89MerchantPubkey: import.meta.env.VITE_NIP89_MERCHANT_PUBKEY ?? "",
       nip89MarketDTag: import.meta.env.VITE_NIP89_MARKET_D_TAG ?? "",
       nip89MerchantDTag: import.meta.env.VITE_NIP89_MERCHANT_D_TAG ?? "",
-      checkoutSparkReceiverContracts:
-        import.meta.env.VITE_CHECKOUT_SPARK_RECEIVER_CONTRACTS ?? "",
-      checkoutSparkPricingUrl:
-        import.meta.env.VITE_CHECKOUT_SPARK_PRICING_URL ?? "",
-      checkoutSparkPricingPublicKeys:
-        import.meta.env.VITE_CHECKOUT_SPARK_PRICING_PUBLIC_KEYS ?? "",
       checkoutSparkPricingPolicy:
         import.meta.env.VITE_CHECKOUT_SPARK_PRICING_POLICY ?? "",
-      checkoutSparkPublicTrustDigest:
-        import.meta.env.VITE_CHECKOUT_SPARK_PUBLIC_TRUST_DIGEST ?? "",
     }
   }
   return {
     mode: "",
-    dev: false,
     e2eRelayUrl: "",
     e2ePublicZapReceiptHints: "",
     relayUrl: "",
@@ -336,20 +297,12 @@ function getViteEnv(): {
     lightningNetwork: "",
     deploymentProfile: "",
     dmCompatibilityOrderRouting: "",
-    quantumRouter: "",
-    quantumRouterExecution: "",
-    localRouterCanary: "",
-    checkoutSparkRehearsal: "",
     nip89RelayHint: "",
     nip89MarketPubkey: "",
     nip89MerchantPubkey: "",
     nip89MarketDTag: "",
     nip89MerchantDTag: "",
-    checkoutSparkReceiverContracts: "",
-    checkoutSparkPricingUrl: "",
-    checkoutSparkPricingPublicKeys: "",
     checkoutSparkPricingPolicy: "",
-    checkoutSparkPublicTrustDigest: "",
   }
 }
 
@@ -528,98 +481,6 @@ export function resolveDmCompatibilityOrderRoutingEnabled(input: {
   return true
 }
 
-/**
- * Public capability admission only: signed plans and payout evidence still
- * authorize payments. Local rehearsal flags never activate a hosted profile
- * or grant the separate local fee, invoice, or accelerated-timing exceptions.
- */
-type QuantumRouterCapabilityInput = {
-  profileEnabled: boolean
-  executionEnabled?: boolean
-  deploymentProfile: string
-  lightningNetwork: string
-  hostname?: string | null
-  dev?: boolean
-  localRouterCanaryFlag?: string
-  localRehearsalFlag?: string
-  e2eRelayIsolationEnabled?: boolean
-}
-
-function resolveQuantumRouterCapability(
-  input: QuantumRouterCapabilityInput
-): boolean {
-  const deploymentProfile = input.deploymentProfile.trim().toLowerCase()
-  const lightningNetwork = input.lightningNetwork.trim().toLowerCase()
-  const hostname = (input.hostname ?? "")
-    .trim()
-    .toLowerCase()
-    .replace(/\.+$/, "")
-
-  if (deploymentProfile === "local") {
-    const localRehearsalEnabled =
-      input.localRouterCanaryFlag === "true" &&
-      input.localRehearsalFlag === "true"
-    // Mock maps to regtest only in the explicitly isolated browser rehearsal.
-    const localNetworkSupported =
-      lightningNetwork === "mainnet" ||
-      lightningNetwork === "regtest" ||
-      (lightningNetwork === "mock" &&
-        input.e2eRelayIsolationEnabled === true &&
-        localRehearsalEnabled)
-    return (
-      input.dev === true &&
-      localNetworkSupported &&
-      ["localhost", "127.0.0.1", "[::1]", "::1"].includes(hostname) &&
-      (input.profileEnabled || localRehearsalEnabled)
-    )
-  }
-
-  if (
-    !input.profileEnabled ||
-    lightningNetwork !== "mainnet" ||
-    (deploymentProfile !== "preview" && deploymentProfile !== "production")
-  ) {
-    return false
-  }
-
-  if (OFFICIAL_PRODUCTION_APP_HOSTNAMES.has(hostname)) {
-    return deploymentProfile === "production"
-  }
-  if (
-    SIGNET_PAGES_PROJECT_HOSTNAMES.some(
-      (projectHostname) =>
-        hostname === projectHostname || hostname.endsWith(`.${projectHostname}`)
-    )
-  ) {
-    return false
-  }
-  return true
-}
-
-/** Execution is independent of new admission but retains the same boundaries. */
-export function resolveQuantumRouterExecutionEnabled(
-  input: QuantumRouterCapabilityInput
-): boolean {
-  if (input.executionEnabled === undefined) {
-    // Preserve only the explicit local rehearsal's established default.
-    return input.deploymentProfile.trim().toLowerCase() === "local"
-      ? resolveQuantumRouterCapability(input)
-      : false
-  }
-  if (!input.executionEnabled) return false
-  return resolveQuantumRouterCapability({ ...input, profileEnabled: true })
-}
-
-/** New checkouts require both admission and execution, never either alone. */
-export function resolveQuantumRouterEnabled(
-  input: QuantumRouterCapabilityInput
-): boolean {
-  return (
-    resolveQuantumRouterCapability(input) &&
-    resolveQuantumRouterExecutionEnabled(input)
-  )
-}
-
 function getConfiguredRelayUrl(raw: string, fallback: string): string {
   return uniqueConfiguredRelayUrls([raw])[0] ?? fallback
 }
@@ -720,16 +581,6 @@ function logRelayDebugConfig(input: {
 }
 
 const env = getViteEnv()
-const checkoutSparkPublicTrust = resolveCheckoutSparkPublicTrust({
-  deploymentProfile: env.deploymentProfile,
-  compiledDigest: env.checkoutSparkPublicTrustDigest,
-  configuration: {
-    receiverContracts: env.checkoutSparkReceiverContracts,
-    pricingUrl: env.checkoutSparkPricingUrl,
-    pricingPublicKeys: env.checkoutSparkPricingPublicKeys,
-    pricingPolicy: env.checkoutSparkPricingPolicy,
-  },
-})
 const e2eRelayUrls = resolveE2eRelayIsolation(env.mode, env.e2eRelayUrl)
 const e2ePublicZapReceiptHints = resolveE2ePublicZapReceiptHints(
   env.mode,
@@ -809,29 +660,6 @@ const dmCompatibilityOrderRoutingEnabled =
     runtimeHostname:
       typeof window === "undefined" ? null : window.location.hostname,
   })
-const quantumRouterCapabilityInput: QuantumRouterCapabilityInput = {
-  profileEnabled: ["1", "true", "on"].includes(
-    env.quantumRouter.trim().toLowerCase()
-  ),
-  executionEnabled: env.quantumRouterExecution.trim()
-    ? ["1", "true", "on"].includes(
-        env.quantumRouterExecution.trim().toLowerCase()
-      )
-    : undefined,
-  deploymentProfile: env.deploymentProfile,
-  lightningNetwork: env.lightningNetwork || "mainnet",
-  hostname: typeof window === "undefined" ? null : window.location.hostname,
-  dev: env.dev,
-  localRouterCanaryFlag: env.localRouterCanary,
-  localRehearsalFlag: env.checkoutSparkRehearsal,
-  e2eRelayIsolationEnabled: e2eRelayUrls.length === 1,
-}
-const quantumRouterExecutionEnabled = resolveQuantumRouterExecutionEnabled(
-  quantumRouterCapabilityInput
-)
-const quantumRouterEnabled = resolveQuantumRouterEnabled(
-  quantumRouterCapabilityInput
-)
 const zapRelayUrls = uniqueConfiguredRelayUrls(CANONICAL_ZAP_PUBLIC_RELAYS)
 const commerceRelayUrls = uniqueConfiguredRelayUrls([
   ...appCommercePublishRelayUrls,
@@ -870,8 +698,6 @@ const configuredRelayConfig: ConduitConfig = {
   dmInboxDefaultRelayUrls,
   dmCompatibilityOrderRelayUrls,
   dmCompatibilityOrderRoutingEnabled,
-  quantumRouterEnabled,
-  quantumRouterExecutionEnabled,
   zapRelayUrls,
   cacheApiUrl: env.cacheApiUrl.trim() || null,
   lightningNetwork: (env.lightningNetwork ||
@@ -881,12 +707,10 @@ const configuredRelayConfig: ConduitConfig = {
   nip89MerchantPubkey: env.nip89MerchantPubkey.trim() || null,
   nip89MarketDTag: env.nip89MarketDTag.trim() || "conduit-market",
   nip89MerchantDTag: env.nip89MerchantDTag.trim() || "conduit-merchant",
-  checkoutSparkReceiverContracts:
-    checkoutSparkPublicTrust.receiverContracts || null,
-  checkoutSparkPricingUrl: checkoutSparkPublicTrust.pricingUrl || null,
-  checkoutSparkPricingPublicKeys:
-    checkoutSparkPublicTrust.pricingPublicKeys || null,
-  checkoutSparkPricingPolicy: checkoutSparkPublicTrust.pricingPolicy,
+  checkoutSparkPricingPolicy:
+    env.checkoutSparkPricingPolicy === "invoice-historical-1pct-v1"
+      ? "invoice-historical-1pct-v1"
+      : "signed-v1",
 }
 
 export const config = applyE2eRelayIsolation(
@@ -1007,14 +831,6 @@ export function getRelayBucketConfigs(
 
 export function isMockPayments(): boolean {
   return config.lightningNetwork === "mock"
-}
-
-export function isQuantumRouterEnabled(): boolean {
-  return config.quantumRouterEnabled && config.quantumRouterExecutionEnabled
-}
-
-export function isQuantumRouterExecutionEnabled(): boolean {
-  return config.quantumRouterExecutionEnabled
 }
 
 export function isSignet(): boolean {

@@ -2,21 +2,6 @@ import { planLegacyDirectMessageRead } from "./commerce-read-relay-plan"
 import type { RelayTarget } from "./relay-authority"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
-import {
-  parseCheckoutSparkRecoveryRumor,
-  checkoutRecoveryPayloadDigest,
-  type CheckoutRecoveryDescriptor,
-} from "./checkout-spark-recovery"
-import { parseCheckoutSparkMerchantProgressRumor } from "./checkout-spark-merchant-progress"
-import { parseCheckoutSparkOrganizerExecutionRumor } from "./checkout-spark-organizer-progress"
-import { parseCheckoutSparkMerchantEventProgressRumor } from "./checkout-spark-merchant-event-progress"
-import { parseEventMarketFreePurchaseRumor } from "./event-market-free-purchase"
-import { EVENT_MARKET_FREE_PURCHASE_TYPE } from "./event-market-free-purchase-marker"
-import {
-  parseCheckoutSparkOrganizerRecoveryRumor,
-  parseCheckoutSparkOrganizerRecoveryProgressRumor,
-  checkoutSparkOrganizerRecoveryPayloadDigest,
-} from "./checkout-spark-organizer-recovery"
 import { sendPrivateAttachment } from "./private-file-upload"
 import { sendAccountInboxRumor } from "./inbox-send"
 import type { AccountInboxSendResult } from "./inbox-send"
@@ -54,11 +39,7 @@ import {
   type NostrKeySigner,
   type SignedNostrEvent,
 } from "./nostr-event-signer"
-import {
-  parseOrderMessageRumorEvent,
-  type ParsedEventMarketPrivateMessage,
-  type ParsedOrderMessage,
-} from "./orders"
+import type { ParsedOrderMessage } from "./orders"
 import {
   assertProtectedReadAuthorization,
   getProtectedReadAuthorization,
@@ -250,7 +231,6 @@ function projectRetainedInboxRecords(
     else if (projection.kind === "order") orderMessages.push(projection.message)
     else if (
       projection.kind === "record" &&
-      projection.record.category !== "machine" &&
       projection.record.category !== "unrelated"
     )
       externalRecords.push(projection.record)
@@ -599,171 +579,7 @@ export class CommerceInbox {
             )
             let projection: InboxProjection | undefined
             let state: InboxDecodeState = "opened"
-            if (record.category === "machine") {
-              state = "machine"
-              const type = rumor.tags.find((tag) => tag[0] === "type")?.[1]
-              if (type === EVENT_MARKET_FREE_PURCHASE_TYPE) {
-                const payload = parseEventMarketFreePurchaseRumor(rumor)
-                if (payload.organizerPubkey !== this.store.principal)
-                  throw new Error("Free organizer purchase recipient changed.")
-                projection = {
-                  kind: "event_free_purchase",
-                  message: {
-                    id: rumor.id,
-                    senderPubkey: rumor.pubkey,
-                    createdAt: payload.createdAt,
-                    wrapId: row.event.id,
-                    orderId: payload.orderId,
-                    merchantPubkey: payload.merchantPubkey,
-                    organizerPubkey: payload.organizerPubkey,
-                    marketCoordinate: payload.eventMarket.marketCoordinate,
-                    handoffId: payload.handoffId,
-                  },
-                }
-              } else if (
-                type === "checkout_spark_recovery" ||
-                type === "checkout_spark_recovery_progress"
-              ) {
-                const payload = parseCheckoutSparkRecoveryRumor(rumor)
-                projection = {
-                  kind: "checkout_recovery",
-                  message: {
-                    id: rumor.id,
-                    senderPubkey: rumor.pubkey,
-                    createdAt: (rumor.created_at ?? 0) * 1000,
-                    wrapId: row.event.id,
-                    checkoutId: payload.plan.checkoutId,
-                    orderId: payload.plan.orderId,
-                    planDigest: payload.plan.planDigest,
-                    takeoverAt: payload.plan.takeoverAt,
-                    preparedAt: payload.preparedAt,
-                    payloadDigest: checkoutRecoveryPayloadDigest(payload),
-                  },
-                }
-              } else if (
-                type === "checkout_spark_organizer_recovery" ||
-                type === "checkout_spark_organizer_recovery_progress"
-              ) {
-                const payload =
-                  type === "checkout_spark_organizer_recovery"
-                    ? parseCheckoutSparkOrganizerRecoveryRumor(rumor)
-                    : parseCheckoutSparkOrganizerRecoveryProgressRumor(rumor)
-                if (payload.organizerPubkey !== this.store.principal)
-                  throw new Error("Organizer recovery recipient changed.")
-                projection = {
-                  kind: "checkout_recovery",
-                  message: {
-                    recipientRole: "organizer",
-                    organizerMessage:
-                      payload.schemaVersion === 4
-                        ? "initial"
-                        : "buyer_progress",
-                    marketCoordinate:
-                      payload.plan.eventMarket!.marketCoordinate,
-                    id: rumor.id,
-                    senderPubkey: rumor.pubkey,
-                    createdAt: (rumor.created_at ?? 0) * 1000,
-                    wrapId: row.event.id,
-                    checkoutId: payload.plan.checkoutId,
-                    orderId: payload.plan.orderId,
-                    planDigest: payload.plan.planDigest,
-                    takeoverAt: payload.plan.takeoverAt,
-                    preparedAt: payload.preparedAt,
-                    payloadDigest:
-                      checkoutSparkOrganizerRecoveryPayloadDigest(payload),
-                  },
-                }
-              } else if (type === "checkout_spark_organizer_execution") {
-                const payload = parseCheckoutSparkOrganizerExecutionRumor(rumor)
-                if (
-                  ![payload.organizerPubkey, payload.merchantPubkey].includes(
-                    this.store.principal
-                  )
-                )
-                  throw new Error("Organizer progress recipient changed.")
-                projection = {
-                  kind: "checkout_recovery",
-                  message: {
-                    ...(payload.organizerPubkey === this.store.principal
-                      ? { recipientRole: "organizer" as const }
-                      : {}),
-                    organizerMessage: "execution",
-                    marketCoordinate:
-                      payload.state.plan.eventMarket!.marketCoordinate,
-                    id: rumor.id,
-                    senderPubkey: rumor.pubkey,
-                    createdAt: (rumor.created_at ?? 0) * 1000,
-                    wrapId: row.event.id,
-                    checkoutId: payload.state.plan.checkoutId,
-                    orderId: payload.state.plan.orderId,
-                    planDigest: payload.state.plan.planDigest,
-                    takeoverAt: payload.state.plan.takeoverAt,
-                    preparedAt: payload.recordedAt,
-                    payloadDigest: payload.snapshotId,
-                  },
-                }
-              } else if (type === "checkout_spark_merchant_event_progress") {
-                const payload =
-                  parseCheckoutSparkMerchantEventProgressRumor(rumor)
-                if (payload.organizerPubkey !== this.store.principal)
-                  throw new Error("Merchant Event progress recipient changed.")
-                projection = {
-                  kind: "checkout_recovery",
-                  message: {
-                    recipientRole: "organizer",
-                    organizerMessage: "merchant_progress",
-                    marketCoordinate:
-                      payload.state.plan.eventMarket!.marketCoordinate,
-                    id: rumor.id,
-                    senderPubkey: rumor.pubkey,
-                    createdAt: (rumor.created_at ?? 0) * 1000,
-                    wrapId: row.event.id,
-                    checkoutId: payload.state.plan.checkoutId,
-                    orderId: payload.state.plan.orderId,
-                    planDigest: payload.state.plan.planDigest,
-                    takeoverAt: payload.state.plan.takeoverAt,
-                    preparedAt: payload.recordedAt,
-                    payloadDigest: payload.snapshotId,
-                  },
-                }
-              } else if (type === "checkout_spark_merchant_progress") {
-                const payload = parseCheckoutSparkMerchantProgressRumor(rumor)
-                projection = {
-                  kind: "checkout_recovery",
-                  message: {
-                    id: rumor.id,
-                    senderPubkey: rumor.pubkey,
-                    createdAt: (rumor.created_at ?? 0) * 1000,
-                    wrapId: row.event.id,
-                    checkoutId: payload.state.plan.checkoutId,
-                    orderId: payload.state.plan.orderId,
-                    planDigest: payload.state.plan.planDigest,
-                    takeoverAt: payload.state.plan.takeoverAt,
-                    preparedAt: payload.recordedAt,
-                    payloadDigest: payload.snapshotId,
-                  },
-                }
-              } else if (
-                type?.startsWith("organizer_") ||
-                type?.startsWith("future_market_")
-              ) {
-                const message = parseOrderMessageRumorEvent(rumor)
-                if (
-                  [
-                    "organizer_fulfillment_receipt",
-                    "organizer_fulfillment_revocation",
-                    "organizer_handoff_ack",
-                    "future_market_ready",
-                    "future_market_revoked",
-                    "future_market_handed_out",
-                  ].includes(message.type)
-                )
-                  projection = {
-                    kind: "recovery",
-                    message: message as ParsedEventMarketPrivateMessage,
-                  }
-              }
-            } else if (record.category === "unrelated") state = "unrelated"
+            if (record.category === "unrelated") state = "unrelated"
             else if (record.category === "commerce") {
               if (record.parsedOrderMessage)
                 projection = {
@@ -1210,86 +1026,6 @@ export class CommerceInbox {
       }
     await this.refresh()
     return this.snapshot
-  }
-  async recoveryEvidence(relayUrls?: readonly string[]): Promise<{
-    messages: ParsedEventMarketPrivateMessage[]
-    authenticatedWraps: Record<string, SignedNostrEvent>
-    decryptFailures: DecryptFailure[]
-    unresolved: boolean
-  }> {
-    await this.initialize()
-    this.assertCurrent()
-    const permitted = new Map(
-      (await this.store.wrappers())
-        .filter(
-          (row) =>
-            row.event.kind === 1059 &&
-            (!relayUrls || row.sources.some((url) => relayUrls.includes(url)))
-        )
-        .map((row) => [row.event.id, row])
-    )
-    const messages: ParsedEventMarketPrivateMessage[] = []
-    const authenticatedWraps: Record<string, SignedNostrEvent> = {}
-    const resolvedWrapIds = new Set<string>()
-    for (const { row, projection } of await this.store.projections()) {
-      if (!row.wrapId || !permitted.has(row.wrapId)) continue
-      resolvedWrapIds.add(row.wrapId)
-      if (projection.kind !== "recovery") continue
-      messages.push(projection.message)
-      authenticatedWraps[projection.message.id] = permitted.get(
-        row.wrapId
-      )!.event
-    }
-    const decryptFailures: DecryptFailure[] = []
-    let unresolved = false
-    for (const row of permitted.values()) {
-      if (
-        resolvedWrapIds.has(row.event.id) &&
-        row.state !== "malformed" &&
-        row.state !== "invalid_envelope"
-      )
-        continue
-      switch (row.state) {
-        case "queued":
-        case "waiting_for_signer":
-        case "opening":
-          unresolved = true
-          break
-        case "permission_declined":
-        case "provider_unavailable":
-        case "retryable_failure":
-        case "malformed":
-        case "invalid_envelope":
-          unresolved = true
-          decryptFailures.push({
-            wrapId: row.event.id,
-            reason:
-              row.state === "malformed" || row.state === "invalid_envelope"
-                ? "malformed"
-                : "nip44_failed",
-          })
-          break
-      }
-    }
-    this.assertCurrent()
-    return { messages, authenticatedWraps, decryptFailures, unresolved }
-  }
-  async checkoutRecoveryDescriptors(
-    relayUrls: readonly string[]
-  ): Promise<CheckoutRecoveryDescriptor[]> {
-    await this.initialize()
-    const wrappers = await this.store.wrappers()
-    const permitted = new Set(
-      wrappers
-        .filter((row) => row.sources.some((url) => relayUrls.includes(url)))
-        .map((row) => row.event.id)
-    )
-    return (await this.store.projections()).flatMap(({ projection }) =>
-      projection.kind === "checkout_recovery" &&
-      permitted.has(projection.message.wrapId)
-        ? [projection.message]
-        : []
-    )
   }
   async search(query: string): Promise<DecodedCommerceMessage[]> {
     await this.initialize()

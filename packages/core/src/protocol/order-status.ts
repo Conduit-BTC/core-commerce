@@ -58,19 +58,12 @@ export interface MerchantOrderState {
   accepted?: boolean
   /** The merchant has sent a payment request (invoice) for this order. */
   invoiceSent?: boolean
-  /** Buyer declared the private Spark router; this does not prove payment. */
-  checkoutSparkRouted?: boolean
   /** A merchant shipping update has been recorded, with or without tracking. */
   shippingUpdated?: boolean
   /** False only for an explicitly digital-only order. */
   requiresShipping?: boolean
   /** Exact fulfillment lane when the order snapshot is available. */
-  fulfillmentMode?: "shipping" | "pickup" | "digital" | "unknown"
-  /**
-   * Authenticated order and public pricing evidence prove this pickup has no
-   * product or fulfillment cost. This is not payment evidence.
-   */
-  isZeroCostPickup?: boolean
+  fulfillmentMode?: "shipping" | "digital" | "unknown"
   /** False for a known out-of-band guest; `unknown` for partial identity reads. */
   buyerReplyable?: boolean | "unknown"
 }
@@ -337,29 +330,17 @@ function toState(
 
 export function getMerchantOrderFulfillmentMode(
   state: Pick<MerchantOrderState, "fulfillmentMode" | "requiresShipping">
-): "shipping" | "pickup" | "digital" | "unknown" {
+): "shipping" | "digital" | "unknown" {
   if (state.fulfillmentMode) return state.fulfillmentMode
   if (state.requiresShipping === false) return "digital"
   return "unknown"
 }
 
 export function isMerchantOrderPaid(state: MerchantOrderState): boolean {
-  // The private router cannot inherit paid authority from a status message or
-  // a prior shipping action. Only the exact provider-verified projection sets
-  // `paid` for this lane; ordinary historical orders retain their own flow.
-  if (state.checkoutSparkRouted) return state.paid === true
   return (
     !!state.paid ||
     !!state.shippingUpdated ||
     PAID_STATUSES.has(normalizeStatus(state.status))
-  )
-}
-
-function isAuthorizedZeroCostPickup(state: MerchantOrderState): boolean {
-  return (
-    state.isZeroCostPickup === true &&
-    state.fulfillmentMode === "pickup" &&
-    state.requiresShipping !== true
   )
 }
 
@@ -408,9 +389,7 @@ export function deriveOrderFlow(
   input: MerchantOrderState | string | null | undefined
 ): OrderFlow {
   const state = toState(input)
-  return (isMerchantOrderPaid(state) ||
-    !!state.paymentObserved ||
-    !!state.checkoutSparkRouted) &&
+  return (isMerchantOrderPaid(state) || !!state.paymentObserved) &&
     !state.invoiceSent
     ? "prepaid"
     : "invoice"
@@ -446,7 +425,6 @@ export function buildOrderStatusTimeline(
   const stoppedStatus =
     status === "cancelled" || status === "refund_requested" ? status : null
   const paid = isMerchantOrderPaid(state)
-  const zeroCostPickup = isAuthorizedZeroCostPickup(state)
   const paymentObserved = paid || !!state.paymentObserved
   const acceptedGate = isMerchantOrderAccepted(state)
   const flow = deriveOrderFlow(state)
@@ -470,52 +448,40 @@ export function buildOrderStatusTimeline(
   }
   const payment: StageSpec = {
     key: "payment",
-    done: paid || zeroCostPickup,
-    complete: zeroCostPickup
-      ? {
-          title: "No payment required",
-          subtitle: "Verified zero-cost pickup order.",
-        }
-      : {
-          title: "Payment confirmed",
-          subtitle: "Settlement confirmed by merchant.",
-        },
+    done: paid,
+    complete: {
+      title: "Payment confirmed",
+      subtitle: "Settlement confirmed by merchant.",
+    },
     active: paymentObserved
       ? {
           title: "Confirm payment",
           subtitle: "Verify settlement before fulfilling the order.",
         }
-      : state.checkoutSparkRouted && !state.invoiceSent
+      : flow === "prepaid"
         ? {
-            title: "Await checkout settlement",
-            subtitle: "Verify the routed payment when evidence arrives.",
+            title: "Await payment evidence",
+            subtitle: "Verify the checkout payment when evidence arrives.",
           }
-        : flow === "prepaid"
+        : state.invoiceSent
           ? {
-              title: "Await payment evidence",
-              subtitle: "Verify the checkout payment when evidence arrives.",
+              title: "Await payment",
+              subtitle: "Confirm payment after the buyer pays the invoice.",
             }
-          : state.invoiceSent
-            ? {
-                title: "Await payment",
-                subtitle: "Confirm payment after the buyer pays the invoice.",
-              }
-            : {
-                title: "Request payment",
-                subtitle:
-                  state.buyerReplyable === false
-                    ? "Contact the buyer outside Nostr to request payment."
-                    : state.buyerReplyable === "unknown"
-                      ? "Recover the buyer identity before requesting payment."
-                      : "Send an invoice to the buyer.",
-              },
+          : {
+              title: "Request payment",
+              subtitle:
+                state.buyerReplyable === false
+                  ? "Contact the buyer outside Nostr to request payment."
+                  : state.buyerReplyable === "unknown"
+                    ? "Recover the buyer identity before requesting payment."
+                    : "Send an invoice to the buyer.",
+            },
     waiting: {
       title: "Payment",
       subtitle:
         flow === "prepaid"
-          ? state.checkoutSparkRouted && !state.invoiceSent
-            ? "Verify the routed payment when evidence arrives."
-            : "Verify payment evidence when it arrives."
+          ? "Verify payment evidence when it arrives."
           : "Accept the order before requesting payment.",
     },
   }
@@ -564,41 +530,29 @@ export function buildOrderStatusTimeline(
     key: "delivered",
     done: DELIVERED_STATUSES.has(status),
     complete: {
-      title: fulfillmentMode === "pickup" ? "Picked up" : "Delivered",
-      subtitle:
-        fulfillmentMode === "pickup" ? "Pickup completed." : "Order completed.",
+      title: "Delivered",
+      subtitle: "Order completed.",
     },
     active: {
-      title:
-        fulfillmentMode === "pickup" ? "Complete pickup" : "Confirm delivery",
-      subtitle:
-        fulfillmentMode === "pickup"
-          ? "Mark the order complete after the buyer picks it up."
-          : "Mark the order delivered when fulfillment is complete.",
+      title: "Confirm delivery",
+      subtitle: "Mark the order delivered when fulfillment is complete.",
     },
     waiting: {
-      title: fulfillmentMode === "pickup" ? "Pickup" : "Delivery",
+      title: "Delivery",
       subtitle:
-        fulfillmentMode === "pickup"
-          ? zeroCostPickup
-            ? "Complete pickup after accepting the order."
-            : "Complete pickup after payment is confirmed."
-          : fulfillmentMode === "digital" || state.requiresShipping === false
-            ? "Confirm delivery after fulfilling the digital order."
-            : "Confirm delivery after shipment.",
+        fulfillmentMode === "digital" || state.requiresShipping === false
+          ? "Confirm delivery after fulfilling the digital order."
+          : "Confirm delivery after shipment.",
     },
   }
 
   // Payment and acceptance are ordered by the flow; everything else is shared.
   const fulfillmentStages =
-    fulfillmentMode === "pickup" ||
-    fulfillmentMode === "digital" ||
-    state.requiresShipping === false
+    fulfillmentMode === "digital" || state.requiresShipping === false
       ? []
       : [shipped]
-  const ordered = zeroCostPickup
-    ? [placed, payment, accepted, ...fulfillmentStages, delivered]
-    : paymentObserved && !paid
+  const ordered =
+    paymentObserved && !paid
       ? [placed, payment, accepted, ...fulfillmentStages, delivered]
       : flow === "prepaid"
         ? [placed, payment, accepted, ...fulfillmentStages, delivered]
@@ -692,22 +646,6 @@ export function getMerchantOrderActions(
   if (TERMINAL_ACTION_STATUSES.has(status)) return []
 
   if (isMerchantOrderPaid(state)) {
-    if (state.fulfillmentMode === "pickup") {
-      return [
-        {
-          action: "cancel",
-          status: "cancelled",
-          label: "Cancel order",
-          kind: "destructive",
-        },
-        {
-          action: "complete",
-          status: "complete",
-          label: "Mark picked up / complete",
-          kind: "primary",
-        },
-      ]
-    }
     if (state.requiresShipping === false) {
       return [
         {
@@ -744,23 +682,6 @@ export function getMerchantOrderActions(
       {
         action: "record_shipment",
         label: "Add shipping details",
-        kind: "primary",
-      },
-    ]
-  }
-
-  if (isAuthorizedZeroCostPickup(state) && isMerchantOrderAccepted(state)) {
-    return [
-      {
-        action: "cancel",
-        status: "cancelled",
-        label: "Cancel order",
-        kind: "destructive",
-      },
-      {
-        action: "complete",
-        status: "complete",
-        label: "Mark picked up / complete",
         kind: "primary",
       },
     ]

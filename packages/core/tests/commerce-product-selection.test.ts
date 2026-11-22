@@ -91,53 +91,6 @@ describe("commerce product selection", () => {
     ).toBe(records)
   })
 
-  it("does not borrow an unaccepted parent or sibling image for hidden pickup", () => {
-    const { parent, red, blue } = family()
-    const privateParent = {
-      ...parent,
-      product: { ...parent.product, visibility: "private" as const },
-    }
-    const privateRed = {
-      ...red,
-      product: { ...red.product, visibility: "private" as const, images: [] },
-    }
-    const options = { includeMerchantHiddenProductIds: [red.addressId] }
-    const wanted = new Set([red.addressId])
-    expect(
-      filterExactProductRecordsForRead(
-        [privateParent, privateRed, blue],
-        wanted,
-        options,
-        clock
-      )
-    ).toEqual([])
-    const accepted = filterExactProductRecordsForRead(
-      [
-        privateParent,
-        {
-          ...privateRed,
-          product: { ...privateRed.product, images: red.product.images },
-        },
-        blue,
-      ],
-      wanted,
-      options,
-      clock
-    )
-    expect(accepted.map((item) => item.addressId)).toEqual([red.addressId])
-    expect(
-      accepted[0]?.exactReadContext?.includeMerchantHiddenProductIds
-    ).toEqual([red.addressId])
-    expect(
-      filterExactProductRecordsForRead(
-        [privateParent, privateRed, blue],
-        wanted,
-        {},
-        clock
-      )
-    ).toEqual([])
-  })
-
   it("shares exact-family context and preserves no-op reconciliation identity", () => {
     const { parent, red, blue, records } = family()
     const selected = filterExactProductRecordsForRead(

@@ -1,8 +1,8 @@
 import type { ConduitConfig } from "../config"
 
-export type WalletKind = "portable" | "connected"
+export type WalletKind = "connected"
 
-export type WalletProviderId = "spark" | "nwc" | (string & {})
+export type WalletProviderId = "nwc" | (string & {})
 
 export type WalletNetwork = "mainnet" | "testnet" | "signet" | "regtest"
 
@@ -22,12 +22,7 @@ export function getWalletNetworkFromLightningConfig(
 }
 
 export type WalletCapability =
-  | "pay_invoice"
-  | "receive"
-  | "verify_invoice"
-  | "balance"
-  | "history"
-  | "spark_transfer"
+  "pay_invoice" | "receive" | "verify_invoice" | "balance" | "history"
 
 export type WalletDefaultIntent = "pay_invoice" | "receive"
 
@@ -35,10 +30,6 @@ export type WalletLifecycleStatus =
   "registered" | "connecting" | "ready" | "unavailable" | "locked" | "error"
 
 export interface WalletDescriptor {
-  portableRecordVersion?: 1
-  accountRemoved?: boolean
-  accountPaySelectedAt?: number
-  accountReceiveSelectedAt?: number
   id: string
   kind: WalletKind
   providerId: WalletProviderId
@@ -335,5 +326,3 @@ export class WalletRegistry {
 }
 
 export * from "./provider"
-
-export * from "./breez-lightning-address"
