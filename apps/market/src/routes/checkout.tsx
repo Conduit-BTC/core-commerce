@@ -3375,17 +3375,23 @@ function CheckoutPage() {
         inert={step === "signing" || step === "sending"}
         className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,520px)]"
       >
-        <OrderSummary
-          items={checkoutItems}
-          merchantPubkey={selectedMerchant!}
-          accountPubkey={draftOwnerIdentity}
-          authenticatedPubkey={signedBuyerPubkey}
-          shouldContinue={() => authGenerationRef.current === authGeneration}
-          btcUsdRate={btcUsdRate}
-          availabilityByProductId={checkoutAvailability.availabilityByProductId}
-          formatPrice={shopperPricing.formatPrice}
-          className="lg:order-2 lg:sticky lg:top-6"
-        />
+        {/* The cart empties just before navigation after an order is sent,
+            so there can be one render with no selected merchant. */}
+        {selectedMerchant ? (
+          <OrderSummary
+            items={checkoutItems}
+            merchantPubkey={selectedMerchant}
+            accountPubkey={draftOwnerIdentity}
+            authenticatedPubkey={signedBuyerPubkey}
+            shouldContinue={() => authGenerationRef.current === authGeneration}
+            btcUsdRate={btcUsdRate}
+            availabilityByProductId={
+              checkoutAvailability.availabilityByProductId
+            }
+            formatPrice={shopperPricing.formatPrice}
+            className="lg:order-2 lg:sticky lg:top-6"
+          />
+        ) : null}
         <section className="space-y-5">
           {/* ── Shipping step ─────────────────────────────────────────────── */}
           {requiresCheckoutDetailsStep && (
