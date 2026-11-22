@@ -66,13 +66,13 @@ function fetchCurrentPublicRate(): Promise<BtcUsdRateQuote> {
 }
 
 export function getBtcUsdRateQueryKey() {
-  return config.checkoutSparkPricingPolicy === "invoice-historical-1pct-v1"
+  return config.checkoutPricingPolicy === "invoice-historical-1pct-v1"
     ? HISTORICAL_RATE_QUERY_KEY
     : BTC_USD_RATE_QUERY_KEY
 }
 
 export async function fetchBtcUsdRate(): Promise<BtcUsdRateQuote> {
-  if (config.checkoutSparkPricingPolicy === "invoice-historical-1pct-v1")
+  if (config.checkoutPricingPolicy === "invoice-historical-1pct-v1")
     return fetchCurrentPublicRate()
   const env = parseEnvRate()
   if (env) return env
@@ -142,14 +142,12 @@ function readStoredRate(
 }
 
 export function getConfiguredBtcUsdRate(): number | null {
-  if (config.checkoutSparkPricingPolicy === "invoice-historical-1pct-v1")
-    return null
+  if (config.checkoutPricingPolicy === "invoice-historical-1pct-v1") return null
   return parseEnvRate()?.rate ?? null
 }
 
 export function getConfiguredPricingRateQuote(): BtcUsdRateQuote | null {
-  if (config.checkoutSparkPricingPolicy === "invoice-historical-1pct-v1")
-    return null
+  if (config.checkoutPricingPolicy === "invoice-historical-1pct-v1") return null
   return parseEnvRate()
 }
 
@@ -164,7 +162,7 @@ export function isBtcUsdRateQuoteFresh(
 function useRateQuery(displayOnly: boolean) {
   const historical =
     !displayOnly &&
-    config.checkoutSparkPricingPolicy === "invoice-historical-1pct-v1"
+    config.checkoutPricingPolicy === "invoice-historical-1pct-v1"
   const env = historical ? null : parseEnvRate()
   const storageKey = displayOnly
     ? DISPLAY_STORAGE_KEY

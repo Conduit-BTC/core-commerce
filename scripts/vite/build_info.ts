@@ -121,8 +121,9 @@ export function createConduitBuildContract(appDir: string): {
     define["import.meta.env.VITE_ENABLE_LOCAL_KEY_SIGNER"] = JSON.stringify(
       profile.publicFeatures.localKeySignerEnabled ? "true" : "false"
     )
-    define["import.meta.env.VITE_CHECKOUT_SPARK_PRICING_POLICY"] =
-      JSON.stringify(profile.checkoutPricingPolicy)
+    define["import.meta.env.VITE_CHECKOUT_PRICING_POLICY"] = JSON.stringify(
+      profile.checkoutPricingPolicy
+    )
   }
 
   const deploymentManifestPlugin: Plugin = {

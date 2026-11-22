@@ -230,7 +230,7 @@ export interface ConduitConfig {
   nip89MerchantPubkey: string | null
   nip89MarketDTag: string
   nip89MerchantDTag: string
-  checkoutSparkPricingPolicy: "signed-v1" | "invoice-historical-1pct-v1"
+  checkoutPricingPolicy: "signed-v1" | "invoice-historical-1pct-v1"
 }
 
 // Vite only statically replaces direct property access (import.meta.env.VITE_FOO).
@@ -255,7 +255,7 @@ function getViteEnv(): {
   nip89MerchantPubkey: string
   nip89MarketDTag: string
   nip89MerchantDTag: string
-  checkoutSparkPricingPolicy: string
+  checkoutPricingPolicy: string
 } {
   if (typeof import.meta !== "undefined" && import.meta.env) {
     return {
@@ -279,8 +279,7 @@ function getViteEnv(): {
       nip89MerchantPubkey: import.meta.env.VITE_NIP89_MERCHANT_PUBKEY ?? "",
       nip89MarketDTag: import.meta.env.VITE_NIP89_MARKET_D_TAG ?? "",
       nip89MerchantDTag: import.meta.env.VITE_NIP89_MERCHANT_D_TAG ?? "",
-      checkoutSparkPricingPolicy:
-        import.meta.env.VITE_CHECKOUT_SPARK_PRICING_POLICY ?? "",
+      checkoutPricingPolicy: import.meta.env.VITE_CHECKOUT_PRICING_POLICY ?? "",
     }
   }
   return {
@@ -302,7 +301,7 @@ function getViteEnv(): {
     nip89MerchantPubkey: "",
     nip89MarketDTag: "",
     nip89MerchantDTag: "",
-    checkoutSparkPricingPolicy: "",
+    checkoutPricingPolicy: "",
   }
 }
 
@@ -707,8 +706,8 @@ const configuredRelayConfig: ConduitConfig = {
   nip89MerchantPubkey: env.nip89MerchantPubkey.trim() || null,
   nip89MarketDTag: env.nip89MarketDTag.trim() || "conduit-market",
   nip89MerchantDTag: env.nip89MerchantDTag.trim() || "conduit-merchant",
-  checkoutSparkPricingPolicy:
-    env.checkoutSparkPricingPolicy === "invoice-historical-1pct-v1"
+  checkoutPricingPolicy:
+    env.checkoutPricingPolicy === "invoice-historical-1pct-v1"
       ? "invoice-historical-1pct-v1"
       : "signed-v1",
 }

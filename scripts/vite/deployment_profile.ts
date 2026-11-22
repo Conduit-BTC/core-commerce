@@ -220,7 +220,7 @@ export function resolveDeploymentProfile(
         ),
       },
       checkoutPricingPolicy: resolveCheckoutPricingPolicy(
-        env.VITE_CHECKOUT_SPARK_PRICING_POLICY
+        env.VITE_CHECKOUT_PRICING_POLICY
       ),
     }
     return {

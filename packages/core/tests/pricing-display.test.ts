@@ -23,7 +23,7 @@ const HISTORICAL_STORAGE = "conduit:btc-usd-rate:invoice-historical-1pct-v1"
 const originalFetch = globalThis.fetch
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 const originalConfig = {
-  policy: config.checkoutSparkPricingPolicy,
+  policy: config.checkoutPricingPolicy,
 }
 const originalEnv = [
   process.env.VITE_BTC_USD_RATE,
@@ -34,7 +34,7 @@ const calls: string[] = []
 const clients: QueryClient[] = []
 
 beforeEach(() => {
-  config.checkoutSparkPricingPolicy = "signed-v1"
+  config.checkoutPricingPolicy = "signed-v1"
   delete process.env.VITE_BTC_USD_RATE
   delete process.env.VITE_FIAT_USD_RATES
   Object.defineProperty(globalThis, "window", {
@@ -50,7 +50,7 @@ beforeEach(() => {
 
 afterEach(() => {
   globalThis.fetch = originalFetch
-  config.checkoutSparkPricingPolicy = originalConfig.policy
+  config.checkoutPricingPolicy = originalConfig.policy
   for (const [index, name] of [
     "VITE_BTC_USD_RATE",
     "VITE_FIAT_USD_RATES",
@@ -189,7 +189,7 @@ describe("display-only currency estimates", () => {
   })
 
   it("uses current public observations for historical pricing while display overrides remain display-only", async () => {
-    config.checkoutSparkPricingPolicy = "invoice-historical-1pct-v1"
+    config.checkoutPricingPolicy = "invoice-historical-1pct-v1"
     process.env.VITE_BTC_USD_RATE = "100000"
     publicPrices()
     expect(getConfiguredBtcUsdRate()).toBeNull()
@@ -210,7 +210,7 @@ describe("display-only currency estimates", () => {
     const queries = client()
     queries.setQueryData(BTC_USD_RATE_QUERY_KEY, signed)
     queries.setQueryData(BTC_USD_DISPLAY_RATE_QUERY_KEY, display)
-    config.checkoutSparkPricingPolicy = "invoice-historical-1pct-v1"
+    config.checkoutPricingPolicy = "invoice-historical-1pct-v1"
     const historicalKey = getBtcUsdRateQueryKey()
     expect(historicalKey).toEqual([
       "btc-usd-rate",
@@ -232,7 +232,7 @@ describe("display-only currency estimates", () => {
     expect(JSON.parse(stored.get(ECONOMIC_STORAGE)!)).toEqual(signed)
     expect(JSON.parse(stored.get(DISPLAY_STORAGE)!)).toEqual(display)
     delete process.env.VITE_BTC_USD_RATE
-    config.checkoutSparkPricingPolicy = "signed-v1"
+    config.checkoutPricingPolicy = "signed-v1"
     expect(getBtcUsdRateQueryKey()).toBe(BTC_USD_RATE_QUERY_KEY)
     expect(renderRate(queries, useBtcUsdRate).data).toEqual(signed)
   })

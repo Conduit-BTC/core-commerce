@@ -24,6 +24,8 @@ export {
 } from "./products"
 export * from "./product-supplier-allocation"
 export * from "./product-reference"
+export * from "./catalog-perspective-authors"
+export * from "./shipping-policy-allocation"
 export * from "./product-family"
 export * from "./listing-availability"
 export * from "./profiles"
