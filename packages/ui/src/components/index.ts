@@ -2,11 +2,6 @@ export {
   CheckoutPaymentProgress,
   type CheckoutPaymentProgressProps,
 } from "./CheckoutPaymentProgress"
-export {
-  EventFulfillmentChoice,
-  type EventFulfillmentSelection,
-} from "./EventFulfillmentChoice"
-export { EventGuestReceiptVerifier } from "./EventGuestReceiptVerifier"
 export { Avatar, AvatarImage, AvatarFallback } from "./Avatar"
 export {
   SearchSuggestions,
@@ -40,14 +35,6 @@ export {
   CollapsibleTrigger,
   type CollapsibleProps,
 } from "./Collapsible"
-export {
-  EventTimelineEntry,
-  EventTimelineLoading,
-  EventTimelineViewport,
-  type EventTimelineDateParts,
-  type EventTimelineEntryProps,
-  type EventTimelineViewportProps,
-} from "./EventTimeline"
 export { ShareLinkButton, type ShareLinkButtonProps } from "./ShareLinkButton"
 export {
   HoldToReleaseButton,
@@ -206,12 +193,6 @@ export {
   type ClaveConnectButtonProps,
 } from "./ClaveConnectButton"
 export { claveConnectUrl } from "./signer-platform"
-export {
-  EventMarketCard,
-  type EventMarketCardProps,
-  type EventMarketCardStatusTone,
-} from "./EventMarketCard"
-export { EventPageHeader, type EventPageHeaderProps } from "./EventPageHeader"
 export {
   NoSignerSetupGuide,
   SignerConnectPanel,

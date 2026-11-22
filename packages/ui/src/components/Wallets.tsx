@@ -1,12 +1,7 @@
 import { cn } from "../utils"
-import { walletAddressStatus } from "./wallet-address-status"
 import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
   ArrowRight,
   Check,
-  ExternalLink,
-  KeyRound,
   Link2,
   Loader2,
   MoreHorizontal,
@@ -14,22 +9,11 @@ import {
   Plus,
   RefreshCw,
 } from "lucide-react"
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react"
+import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import {
   formatBitcoinBaseUnits,
   type AuthContextValue,
-  type BreezAddressState,
-  type BtcUsdRateQuote,
-  decodeLightningInvoiceMetadata,
-  decodeLightningInvoicePaymentHash,
   getWalletDisplayLabels,
-  isAmountlessLightningInvoice,
   type WalletDescriptor,
 } from "@conduit/core"
 import {
@@ -58,51 +42,19 @@ import {
 import { Input } from "./Input"
 import { Label } from "./Label"
 import { StatusPill } from "./StatusPill"
-import { Switch } from "./Switch"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs"
-import { Textarea } from "./Textarea"
 
 import type {
   WalletAddressController,
   WalletAddressSuggestion,
 } from "@conduit/core/hooks/useWalletAddress"
 import { ProfileLightningAddressEditor } from "./ProfileLightningAddressEditor"
-import { WalletCashAppFunding } from "./WalletCashAppFunding"
-import { CashAppIcon } from "./CashAppIcon"
-import { WalletReceiveRequest } from "./WalletReceiveRequest"
-import { SparkLightningAddress } from "./SparkLightningAddress"
-import { SparkRecoveryBundleDetails } from "./SparkRecoveryBundleDetails"
-import { AddressNameRequestForm } from "./AddressNameRequestForm"
-import { WalletAddressSetup } from "./WalletAddressSetup"
 import {
   type UseWalletsReturn,
-  type WalletSetupPhase,
   type WalletRuntimeState,
 } from "@conduit/core/hooks/useWallets"
 import type { NwcSessionSnapshot } from "@conduit/core/wallets/buyer-nwc-session"
-import {
-  resolvePortableWalletAccountNumber,
-  type PortableWalletMode,
-} from "@conduit/core/wallets/portable-wallet-form"
-import { MAX_SPARK_ACCOUNT_NUMBER } from "@conduit/core/wallets/spark-recovery"
-import type { SparkRecoveryBundle } from "@conduit/core/wallets/spark-recovery-bundle"
-import { getDefaultSparkAccountNumber } from "@conduit/core/wallets/portable-wallet-form"
-import type {
-  SparkPaymentSummary,
-  SparkSendQuote,
-  SparkSendRequest,
-} from "@conduit/core/wallets/spark-wallet"
 import { getWalletProviderDescription } from "@conduit/core/wallets/wallet-provider-label"
-import { Field } from "./Field"
 import { PageLayout } from "./Layout"
-
-type SparkRecoveryState =
-  | { status: "idle" }
-  | { status: "checking" }
-  | { status: "ready"; method: "signer" }
-  | { status: "missing"; reason: string }
-
-const SPARK_HISTORY_LOAD_TIMEOUT_MS = 15_000
 
 export function Wallets({
   auth,
@@ -111,7 +63,6 @@ export function Wallets({
   onSuggestAddress,
   formatSats = (sats: number) => formatBitcoinBaseUnits(sats, "sats"),
   footer,
-  rateQuote = null,
 }: {
   auth: AuthContextValue
   wallets: UseWalletsReturn
@@ -119,9 +70,7 @@ export function Wallets({
   onSuggestAddress(suggestion: WalletAddressSuggestion): void
   formatSats?: (sats: number) => string
   footer?: React.ReactNode
-  rateQuote?: BtcUsdRateQuote | null
 }) {
-  const [setupMode, setSetupMode] = useState<PortableWalletMode>("create")
   const [profileReviewOpen, setProfileReviewOpen] = useState(false)
   const profileAddress = addressController.confirmed
     ? addressController.existing
@@ -133,30 +82,10 @@ export function Wallets({
   const addWalletTouchRef = useRef(false)
   const [addWalletMenuOpen, setAddWalletMenuOpen] = useState(false)
   const profileTriggerRef = useRef<HTMLElement>(null)
-  const suggestAddress = (suggestion: WalletAddressSuggestion) => {
-    profileTriggerRef.current = addWalletTriggerRef.current
-    onSuggestAddress(suggestion)
-  }
   const walletsHeadingRef = useRef<HTMLHeadingElement>(null)
   const dialogTriggerRef = useRef<HTMLButtonElement | null>(null)
-  const signerReady =
-    auth.signerReadiness === "ready" && wallets.signerUnlockSupported
-  const [portableOpen, setPortableOpen] = useState(false)
   const [connectedOpen, setConnectedOpen] = useState(false)
-  const [recoveryWallet, setRecoveryWallet] = useState<WalletDescriptor | null>(
-    null
-  )
   const [removeWallet, setRemoveWallet] = useState<WalletDescriptor | null>(
-    null
-  )
-  const [receiveWallet, setReceiveWallet] = useState<WalletDescriptor | null>(
-    null
-  )
-  const [receiveMethod, setReceiveMethod] = useState<"lightning" | "cash-app">(
-    "lightning"
-  )
-  const [sendWallet, setSendWallet] = useState<WalletDescriptor | null>(null)
-  const [historyWallet, setHistoryWallet] = useState<WalletDescriptor | null>(
     null
   )
   const authScopeRef = useRef({
@@ -169,14 +98,9 @@ export function Wallets({
       generation: auth.authGeneration,
     }
     setProfileReviewOpen(false)
-    setPortableOpen(false)
     setConnectedOpen(false)
     dialogTriggerRef.current = null
     profileTriggerRef.current = null
-    setRecoveryWallet(null)
-    setReceiveWallet(null)
-    setSendWallet(null)
-    setHistoryWallet(null)
     setRemoveWallet(null)
     setRenameWallet(null)
   }, [auth.accountPubkey, auth.authGeneration])
@@ -203,9 +127,6 @@ export function Wallets({
       }
       walletsHeadingRef.current?.focus()
     })
-  }
-  const openWallet: WalletDialogAction = async (wallet) => {
-    await wallets.unlockSpark(wallet.id)
   }
 
   return (
@@ -250,37 +171,6 @@ export function Wallets({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem
-                    disabled={
-                      wallets.sparkAvailability.status !== "ready" ||
-                      !signerReady
-                    }
-                    onSelect={() => {
-                      dialogTriggerRef.current = addWalletTriggerRef.current
-                      setSetupMode("create")
-                      setPortableOpen(true)
-                    }}
-                  >
-                    <Plus className="mr-2 size-4" aria-hidden="true" />
-                    Create a wallet
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={
-                      wallets.sparkAvailability.status !== "ready" ||
-                      !signerReady
-                    }
-                    onSelect={() => {
-                      dialogTriggerRef.current = addWalletTriggerRef.current
-                      setSetupMode("restore")
-                      setPortableOpen(true)
-                    }}
-                  >
-                    <ArrowDownToLine
-                      className="mr-2 size-4"
-                      aria-hidden="true"
-                    />
-                    Import an existing wallet
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
                     onSelect={() => {
                       dialogTriggerRef.current = addWalletTriggerRef.current
                       setConnectedOpen(true)
@@ -294,13 +184,6 @@ export function Wallets({
             </div>
           </div>
           <div className="space-y-8 py-5 sm:p-8">
-            {!wallets.initializationError &&
-              wallets.recoverySync === "blocked" && (
-                <RecoverySyncNotice
-                  key={`${auth.accountPubkey}:${auth.authGeneration}`}
-                  wallets={wallets}
-                />
-              )}
             {wallets.initializationError ? (
               <div
                 role="alert"
@@ -324,14 +207,6 @@ export function Wallets({
                   Retry
                 </Button>
               </div>
-            ) : wallets.sparkAvailability.status === "unavailable" ? (
-              <div
-                role="status"
-                className="rounded-[var(--radius-md)] border border-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_9%,transparent)] px-4 py-3 text-sm leading-6 text-[var(--text-secondary)]"
-              >
-                <p className="font-medium">My wallets are unavailable</p>
-                <p className="mt-1">{wallets.sparkAvailability.reason}</p>
-              </div>
             ) : null}
 
             {!wallets.initializationError && (
@@ -354,52 +229,19 @@ export function Wallets({
                         }
                       : undefined
                   }
-                  description={
-                    signerReady
-                      ? "Self-custodial. Opens with your Nostr sign-in. Encrypted recovery can sync between apps."
-                      : "Self-custodial. Connect a Nostr signer with NIP-44 encryption to create or import a wallet."
-                  }
-                  empty="Create or import your first wallet."
-                  addressResolver={wallets.getSparkLightningAddress}
-                  requestAddressName={wallets.requestAddressName}
-                  getSparkRecoveryType={wallets.getSparkRecoveryType}
-                  accountPubkey={auth.accountPubkey}
+                  description="External wallet authorizations are stored on this device."
+                  empty="Connect your first wallet."
                   onRename={(wallet, trigger) =>
                     openWalletDialog(setRenameWallet, wallet, trigger)
                   }
                   loading={wallets.loading}
-                  wallets={[
-                    ...wallets.portableWallets,
-                    ...wallets.connectedWallets,
-                  ]}
+                  wallets={wallets.connectedWallets}
                   runtime={wallets.runtime}
                   nwcSnapshots={wallets.nwcSnapshots}
-                  providerActionsDisabled={
-                    wallets.sparkAvailability.status !== "ready"
-                  }
                   formatSats={formatSats}
                   onDefault={wallets.setDefaultPaymentWallet}
                   onReceiving={wallets.setReceivingWallet}
-                  onMain={signerReady ? wallets.setMainWallet : undefined}
                   onRefresh={wallets.refreshBalance}
-                  onUnlock={openWallet}
-                  onRecovery={(wallet, trigger) =>
-                    openWalletDialog(setRecoveryWallet, wallet, trigger)
-                  }
-                  onReceive={(wallet, trigger) => {
-                    setReceiveMethod("lightning")
-                    openWalletDialog(setReceiveWallet, wallet, trigger)
-                  }}
-                  onAddFunds={(wallet, trigger) => {
-                    setReceiveMethod("cash-app")
-                    openWalletDialog(setReceiveWallet, wallet, trigger)
-                  }}
-                  onSend={(wallet, trigger) =>
-                    openWalletDialog(setSendWallet, wallet, trigger)
-                  }
-                  onHistory={(wallet, trigger) =>
-                    openWalletDialog(setHistoryWallet, wallet, trigger)
-                  }
                   onRemove={(wallet, trigger) =>
                     openWalletDialog(setRemoveWallet, wallet, trigger)
                   }
@@ -421,19 +263,6 @@ export function Wallets({
         {footer}
       </div>
 
-      <PortableWalletDialog
-        auth={auth}
-        key={`${auth.accountPubkey}:${auth.authGeneration}:${setupMode}`}
-        open={portableOpen}
-        onOpenChange={(open) => {
-          if (!isDialogScopeCurrent()) return
-          setPortableOpen(open)
-          if (!open) restoreDialogFocus()
-        }}
-        wallets={wallets}
-        mode={setupMode}
-        onSaved={suggestAddress}
-      />
       <RenameWalletDialog
         key={`rename:${auth.accountPubkey}:${auth.authGeneration}:${renameWallet?.id ?? "closed"}`}
         wallet={renameWallet}
@@ -453,58 +282,6 @@ export function Wallets({
           if (!isDialogScopeCurrent()) return
           setConnectedOpen(open)
           if (!open) restoreDialogFocus()
-        }}
-        wallets={wallets}
-      />
-      <ReceiveWalletDialog
-        method={receiveMethod}
-        rateQuote={rateQuote}
-        auth={auth}
-        key={`receive:${auth.accountPubkey}:${auth.authGeneration}:${receiveWallet?.id ?? "closed"}`}
-        wallet={receiveWallet}
-        onOpenChange={(open) => {
-          if (!isDialogScopeCurrent()) return
-          if (!open) {
-            setReceiveWallet(null)
-            restoreDialogFocus()
-          }
-        }}
-        wallets={wallets}
-      />
-      <SendWalletDialog
-        auth={auth}
-        key={`send:${auth.accountPubkey}:${auth.authGeneration}:${sendWallet?.id ?? "closed"}`}
-        wallet={sendWallet}
-        onOpenChange={(open) => {
-          if (!isDialogScopeCurrent()) return
-          if (!open) {
-            setSendWallet(null)
-            restoreDialogFocus()
-          }
-        }}
-        wallets={wallets}
-      />
-      <WalletHistoryDialog
-        key={`history:${auth.accountPubkey}:${auth.authGeneration}:${historyWallet?.id ?? "closed"}`}
-        wallet={historyWallet}
-        onOpenChange={(open) => {
-          if (!isDialogScopeCurrent()) return
-          if (!open) {
-            setHistoryWallet(null)
-            restoreDialogFocus()
-          }
-        }}
-        wallets={wallets}
-      />
-      <RecoveryWalletDialog
-        key={`recovery:${auth.accountPubkey}:${auth.authGeneration}:${recoveryWallet?.id ?? "closed"}`}
-        wallet={recoveryWallet}
-        onOpenChange={(open) => {
-          if (!isDialogScopeCurrent()) return
-          if (!open) {
-            setRecoveryWallet(null)
-            restoreDialogFocus()
-          }
         }}
         wallets={wallets}
       />
@@ -530,90 +307,6 @@ type WalletDialogAction = (
   trigger: HTMLButtonElement
 ) => void | Promise<void>
 
-export function WalletRecoveryNotice({
-  wallets,
-}: {
-  wallets: UseWalletsReturn
-}) {
-  return (
-    <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-5 text-sm leading-6 text-[var(--text-secondary)]">
-      <div className="flex items-start gap-3">
-        <KeyRound className="mt-1 h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-        <p>
-          New wallet recovery is encrypted to your Nostr identity.
-          {wallets.recoverySync === "ready" &&
-          wallets.portableWallets.some(
-            (wallet) => wallet.providerId === "spark"
-          )
-            ? " Encrypted relay recovery is confirmed."
-            : " Relay recovery is not confirmed yet."}{" "}
-          Save your phrase, account number and network to recover elsewhere.
-          Your Nostr signer can see recovery details and account-backed wallet
-          names when encrypting or opening them. Account-backed names sync
-          across your devices; other names stay on this device. External wallet
-          authorizations are stored on this device. Copying a recovery phrase
-          puts it on your system clipboard, where other apps or sync services
-          may retain it. Never include wallet secrets in support reports,
-          telemetry, screenshots, or public issues.
-        </p>
-      </div>
-      <a
-        href="https://docs.spark.money/wallets/identity-key-derivation"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-3 inline-flex items-center gap-1 text-sm underline-offset-2 hover:text-[var(--text-primary)] hover:underline"
-      >
-        About wallet recovery
-        <ExternalLink className="h-3 w-3" />
-      </a>
-    </div>
-  )
-}
-
-function RecoverySyncNotice({
-  wallets,
-}: {
-  wallets: UseWalletsReturn
-  compactBlocked?: boolean
-}) {
-  const [error, setError] = useState<string | null>(null)
-  if (wallets.recoverySync !== "blocked") return null
-  return (
-    <section role="alert" className="grid gap-3 text-sm">
-      <p>
-        {wallets.recoverySyncReason === "storage"
-          ? "Wallet storage is unavailable. Allow browser storage, then continue."
-          : "Approve wallet access in your signer to continue."}
-      </p>
-      <Button
-        variant="outline"
-        className="justify-self-start"
-        onClick={() => {
-          setError(null)
-          void wallets
-            .retryRecovery()
-            .catch(() =>
-              setError(
-                "Wallet access is still unavailable. Check the message above and try again."
-              )
-            )
-        }}
-      >
-        Continue
-      </Button>
-      <details className="text-[var(--text-secondary)]">
-        <summary>Details</summary>
-        <p>
-          {error ??
-            (wallets.recoverySyncReason === "storage"
-              ? "This browser could not save wallet data. Check its storage permissions and available space."
-              : "Your saved wallets remain encrypted. Wallet access resumes after your signer approves the request.")}
-        </p>
-      </details>
-    </section>
-  )
-}
-
 function WalletSection({
   title,
   profileAddress,
@@ -623,23 +316,11 @@ function WalletSection({
   wallets,
   runtime,
   nwcSnapshots,
-  providerActionsDisabled = false,
-  addressResolver,
-  requestAddressName,
-  getSparkRecoveryType,
-  accountPubkey,
   onRename,
   formatSats,
   onDefault,
   onReceiving,
-  onMain,
   onRefresh,
-  onUnlock,
-  onRecovery,
-  onReceive,
-  onAddFunds,
-  onSend,
-  onHistory,
   onRemove,
   onPublicAddress,
 }: {
@@ -652,23 +333,11 @@ function WalletSection({
   wallets: WalletDescriptor[]
   runtime: Record<string, WalletRuntimeState>
   nwcSnapshots: Record<string, NwcSessionSnapshot>
-  providerActionsDisabled?: boolean
-  requestAddressName?: UseWalletsReturn["requestAddressName"]
-  getSparkRecoveryType: UseWalletsReturn["getSparkRecoveryType"]
-  accountPubkey?: string | null
-  addressResolver?: UseWalletsReturn["getSparkLightningAddress"]
   onRename: WalletDialogAction
   formatSats: (sats: number) => string
   onDefault: (walletId: string) => Promise<void>
   onReceiving: (walletId: string) => Promise<void>
-  onMain?: (walletId: string) => Promise<void>
   onRefresh: (walletId: string) => Promise<void>
-  onUnlock: WalletDialogAction
-  onRecovery: WalletDialogAction
-  onReceive: WalletDialogAction
-  onAddFunds: WalletDialogAction
-  onSend: WalletDialogAction
-  onHistory: WalletDialogAction
   onRemove: WalletDialogAction
 }) {
   const displayLabels = getWalletDisplayLabels(wallets)
@@ -680,26 +349,12 @@ function WalletSection({
       displayLabel={displayLabels.get(wallet.id) ?? wallet.label}
       runtime={runtime[wallet.id] ?? lockedRuntime()}
       nwcSnapshot={nwcSnapshots[wallet.id]}
-      providerActionsDisabled={
-        wallet.providerId === "spark" && providerActionsDisabled
-      }
       formatSats={formatSats}
-      addressResolver={addressResolver}
-      requestAddressName={requestAddressName}
-      getSparkRecoveryType={getSparkRecoveryType}
-      accountPubkey={accountPubkey}
       onPublicAddress={onPublicAddress}
       onRename={onRename}
       onDefault={onDefault}
       onReceiving={onReceiving}
-      onMain={onMain}
       onRefresh={onRefresh}
-      onUnlock={onUnlock}
-      onRecovery={onRecovery}
-      onReceive={onReceive}
-      onAddFunds={onAddFunds}
-      onSend={onSend}
-      onHistory={onHistory}
       onRemove={onRemove}
     />
   )
@@ -747,24 +402,12 @@ function WalletRow({
   displayLabel,
   runtime,
   nwcSnapshot,
-  providerActionsDisabled,
   formatSats,
   onDefault,
   onReceiving,
-  onMain,
   onRefresh,
-  onUnlock,
-  onRecovery,
-  onReceive,
-  onAddFunds,
-  onSend,
-  onHistory,
   onRemove,
   onRename,
-  addressResolver,
-  requestAddressName,
-  getSparkRecoveryType,
-  accountPubkey,
   onPublicAddress,
 }: {
   onPublicAddress?: (address: string, trigger: HTMLElement) => void
@@ -773,48 +416,20 @@ function WalletRow({
   displayLabel: string
   runtime: WalletRuntimeState
   nwcSnapshot?: NwcSessionSnapshot
-  providerActionsDisabled: boolean
   formatSats: (sats: number) => string
   onDefault: (walletId: string) => Promise<void>
   onReceiving: (walletId: string) => Promise<void>
-  onMain?: (walletId: string) => Promise<void>
   onRefresh: (walletId: string) => Promise<void>
-  onUnlock: WalletDialogAction
-  onRecovery: WalletDialogAction
-  onReceive: WalletDialogAction
-  onAddFunds: WalletDialogAction
-  onSend: WalletDialogAction
-  onHistory: WalletDialogAction
   onRemove: WalletDialogAction
   onRename: WalletDialogAction
-  requestAddressName?: UseWalletsReturn["requestAddressName"]
-  accountPubkey?: string | null
-  addressResolver?: UseWalletsReturn["getSparkLightningAddress"]
-  getSparkRecoveryType: UseWalletsReturn["getSparkRecoveryType"]
 }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
-  const [addressState, setAddressState] = useState<BreezAddressState | null>(
-    null
-  )
   const menuTrigger = useRef<HTMLButtonElement>(null)
-  const isSpark = wallet.providerId === "spark"
-  const recoveryState = useSparkRecoveryState(
-    isSpark ? wallet.id : null,
-    getSparkRecoveryType
-  )
-  const ready = runtime.status === "ready" && !providerActionsDisabled
+  const ready = runtime.status === "ready"
   const isDefault = wallet.defaultIntents.includes("pay_invoice")
   const receivesByDefault = wallet.defaultIntents.includes("receive")
-  const removeLabel = !isSpark
-    ? "Disconnect"
-    : recoveryState.status === "ready" && recoveryState.method === "signer"
-      ? "Remove wallet from account"
-      : recoveryState.status === "ready"
-        ? "Remove from this device"
-        : "Check recovery before removing"
-  const removalUnavailable = isSpark && recoveryState.status !== "ready"
   const run = async (action: () => Promise<void>) => {
     setPending(true)
     setError(null)
@@ -829,36 +444,12 @@ function WalletRow({
   const dialog = (action: WalletDialogAction) => {
     if (menuTrigger.current) action(wallet, menuTrigger.current)
   }
-  useEffect(() => {
-    if (!isSpark || !ready || !addressResolver) return
-    let active = true
-    void addressResolver(wallet.id)
-      .then((state) => {
-        if (active) setAddressState(state)
-      })
-      .catch(() => {
-        if (active)
-          setAddressState({
-            status: "unavailable",
-            reason: "provider_unavailable",
-          })
-      })
-    return () => {
-      active = false
-    }
-  }, [isSpark, ready, addressResolver, wallet.id, runtime])
-  const receivingAddress = isSpark
-    ? ready
-      ? addressState?.status === "registered"
-        ? addressState.address
-        : null
-      : null
-    : (nwcSnapshot?.info?.lud16 ?? nwcSnapshot?.connection?.lud16 ?? null)
+  const receivingAddress =
+    nwcSnapshot?.info?.lud16 ?? nwcSnapshot?.connection?.lud16 ?? null
   const inUse =
     !!receivingAddress &&
     profileAddress?.toLowerCase() === receivingAddress.toLowerCase()
-  const balanceSupported =
-    isSpark || !!nwcSnapshot?.info?.methods.includes("get_balance")
+  const balanceSupported = !!nwcSnapshot?.info?.methods.includes("get_balance")
   const balanceChecking =
     refreshing || nwcSnapshot?.balance.status === "checking"
   const balanceNeedsAttention =
@@ -901,9 +492,7 @@ function WalletRow({
           </h3>
           <div className="col-start-1 row-start-2 min-w-0">
             <p className="text-sm text-[var(--text-secondary)]">
-              {isSpark
-                ? "Spark · Self-custodial"
-                : getWalletProviderDescription(wallet)}
+              {getWalletProviderDescription(wallet)}
             </p>
             {runtime.status !== "ready" && (
               <div className="mt-2">
@@ -914,18 +503,6 @@ function WalletRow({
               {runtime.status === "ready" ? "Ready" : ""}
             </span>
           </div>
-          {isSpark && wallet.network === "mainnet" && (
-            <Button
-              variant="outline"
-              className="col-start-2 row-start-2 h-11 justify-self-end gap-2 px-2 sm:row-start-1 sm:px-3"
-              aria-label={`Add funds with Cash App to ${displayLabel}`}
-              disabled={!ready || pending}
-              onClick={(event) => onAddFunds(wallet, event.currentTarget)}
-            >
-              <CashAppIcon className="size-5 shrink-0 text-[var(--cash-app-green)]" />
-              Add funds
-            </Button>
-          )}
           <div className="col-start-2 row-start-1 flex shrink-0 items-center justify-self-end gap-1 sm:col-start-3">
             {balanceSupported && (
               <Button
@@ -941,7 +518,6 @@ function WalletRow({
                 disabled={
                   pending ||
                   balanceChecking ||
-                  providerActionsDisabled ||
                   runtime.status === "locked" ||
                   runtime.status === "connecting"
                 }
@@ -1013,29 +589,12 @@ function WalletRow({
                       Make default for merchant invoices
                     </DropdownMenuItem>
                   )}
-                {isSpark &&
-                  onMain &&
-                  recoveryState.status === "ready" &&
-                  recoveryState.method === "signer" && (
-                    <DropdownMenuItem
-                      onSelect={() => void run(() => onMain(wallet.id))}
-                    >
-                      Make main wallet across apps
-                    </DropdownMenuItem>
-                  )}
-                {isSpark && (
-                  <DropdownMenuItem onSelect={() => dialog(onRecovery)}>
-                    <KeyRound className="mr-2 size-4" aria-hidden="true" />
-                    Recovery details
-                  </DropdownMenuItem>
-                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-[var(--error-text)] focus:text-[var(--error-text)]"
-                  disabled={removalUnavailable}
                   onSelect={() => dialog(onRemove)}
                 >
-                  {removeLabel}
+                  Disconnect
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -1044,7 +603,7 @@ function WalletRow({
         <div
           className={cn(
             "mt-6 grid min-w-0 gap-6",
-            (isSpark || receivingAddress) && "md:grid-cols-2 md:gap-7"
+            receivingAddress && "md:grid-cols-2 md:gap-7"
           )}
         >
           <div className="min-w-0">
@@ -1080,43 +639,7 @@ function WalletRow({
               )}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
-              {isSpark && !ready ? (
-                <Button
-                  disabled={
-                    pending ||
-                    providerActionsDisabled ||
-                    runtime.status === "connecting"
-                  }
-                  onClick={(event) => {
-                    const trigger = event.currentTarget
-                    void run(async () => {
-                      await onUnlock(wallet, trigger)
-                    })
-                  }}
-                >
-                  {runtime.status === "connecting" || pending
-                    ? "Opening…"
-                    : "Open wallet"}
-                </Button>
-              ) : isSpark ? (
-                <>
-                  <Button
-                    disabled={!ready || pending}
-                    onClick={(event) => onReceive(wallet, event.currentTarget)}
-                  >
-                    <ArrowDownToLine className="size-4" aria-hidden="true" />
-                    Receive
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={!ready || pending}
-                    onClick={(event) => onSend(wallet, event.currentTarget)}
-                  >
-                    <ArrowUpFromLine className="size-4" aria-hidden="true" />
-                    Send
-                  </Button>
-                </>
-              ) : wallet.capabilities.includes("pay_invoice") ? (
+              {wallet.capabilities.includes("pay_invoice") ? (
                 isDefault ? (
                   <p className="text-sm text-[var(--text-secondary)]">
                     Used for spending at checkout
@@ -1136,33 +659,8 @@ function WalletRow({
                 </p>
               )}
             </div>
-            {isSpark && ready && (
-              <Button
-                variant="ghost"
-                className="mt-4 justify-start px-0 text-[var(--text-secondary)]"
-                disabled={pending}
-                onClick={(event) => onHistory(wallet, event.currentTarget)}
-              >
-                History
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Button>
-            )}
           </div>
-          {isSpark && addressResolver && (
-            <div className="min-w-0 border-t border-[var(--border)] pt-6 md:border-l md:border-t-0 md:pl-7 md:pt-0">
-              <WalletReceivingAddress
-                state={addressState}
-                setState={setAddressState}
-                walletId={wallet.id}
-                onPendingChange={setPending}
-                ready={ready}
-                resolve={addressResolver}
-                requestAddressName={requestAddressName}
-                accountPubkey={accountPubkey}
-              />
-            </div>
-          )}
-          {!isSpark && receivingAddress && (
+          {receivingAddress && (
             <div className="min-w-0 border-t border-[var(--border)] pt-6 md:border-l md:border-t-0 md:pl-7 md:pt-0">
               <h4 className="text-base font-semibold">Lightning address</h4>
               <WalletAddressActions address={receivingAddress} />
@@ -1216,21 +714,13 @@ function WalletRow({
   )
 }
 
-function WalletAddressActions({
-  address,
-  showAddress = true,
-}: {
-  address: string
-  showAddress?: boolean
-}) {
+function WalletAddressActions({ address }: { address: string }) {
   const [feedback, setFeedback] = useState("")
   return (
     <div className="grid min-w-0 gap-3 text-sm">
-      {showAddress && (
-        <p data-wallet-address className="mt-3 break-all text-base">
-          {address}
-        </p>
-      )}
+      <p data-wallet-address className="mt-3 break-all text-base">
+        {address}
+      </p>
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
@@ -1272,88 +762,6 @@ function WalletAddressActions({
   )
 }
 
-function WalletReceivingAddress({
-  walletId,
-  onPendingChange,
-  ready,
-  resolve,
-  state,
-  setState,
-  requestAddressName,
-  accountPubkey,
-}: {
-  requestAddressName?: UseWalletsReturn["requestAddressName"]
-  accountPubkey?: string | null
-  state: BreezAddressState | null
-  setState(state: BreezAddressState): void
-  walletId: string
-  onPendingChange(pending: boolean): void
-  ready: boolean
-  resolve: UseWalletsReturn["getSparkLightningAddress"]
-}) {
-  const [feedback, setFeedback] = useState("")
-  return (
-    <div className="grid min-w-0 gap-3 text-sm">
-      <h4 className="text-pretty text-base font-semibold">Lightning address</h4>
-      <p
-        data-wallet-address
-        className="break-all text-base text-[var(--text-primary)]"
-      >
-        {state?.status === "registered"
-          ? state.address
-          : ready
-            ? walletAddressStatus(state)
-            : "Open wallet to check"}
-      </p>
-      {ready &&
-        state?.status === "unavailable" &&
-        !["unconfigured", "unsupported_network"].includes(state.reason) && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              onPendingChange(true)
-              void resolve(walletId, false, undefined, undefined, {
-                priority: "foreground",
-              })
-                .then(setState)
-                .catch(() =>
-                  setFeedback("Could not refresh the receiving address.")
-                )
-                .finally(() => onPendingChange(false))
-            }}
-          >
-            Retry receiving address
-          </Button>
-        )}
-      {state?.status === "registered" && (
-        <WalletAddressActions address={state.address} showAddress={false} />
-      )}
-      {feedback && <p role="status">{feedback}</p>}
-      {ready && requestAddressName && accountPubkey && (
-        <AddressNameRequestForm
-          key={`${accountPubkey}:${walletId}`}
-          ownerPubkey={accountPubkey}
-          walletId={walletId}
-          submit={requestAddressName}
-          onActivated={async () => {
-            setState(
-              await resolve(walletId, false, undefined, undefined, {
-                priority: "foreground",
-              })
-            )
-          }}
-        />
-      )}
-      {state?.status === "registered" && state.publicLookup !== "verified" && (
-        <p className="text-xs">
-          Receiving availability needs verification. Open Receive to retry.
-        </p>
-      )}
-    </div>
-  )
-}
-
 function RenameWalletDialog({
   wallet,
   wallets,
@@ -1372,8 +780,7 @@ function RenameWalletDialog({
         <DialogHeader>
           <DialogTitle>Rename wallet</DialogTitle>
           <DialogDescription>
-            Saved on this device immediately. Names for account-backed wallets
-            also sync across your devices through your Nostr signer.
+            Saved on this device immediately.
           </DialogDescription>
         </DialogHeader>
         <Label htmlFor="wallet-name">Wallet name</Label>
@@ -1433,595 +840,6 @@ function WalletRuntimePill({ runtime }: { runtime: WalletRuntimeState }) {
     case "error":
       return <StatusPill variant="error">Needs attention</StatusPill>
   }
-}
-
-function useSparkRecoveryState(
-  walletId: string | null,
-  hasRecovery: UseWalletsReturn["getSparkRecoveryType"],
-  revision?: WalletDescriptor
-): SparkRecoveryState {
-  const [state, setState] = useState<SparkRecoveryState>({
-    status: "idle",
-  })
-
-  useEffect(() => {
-    if (!walletId) {
-      setState({ status: "idle" })
-      return
-    }
-
-    let current = true
-    setState({ status: "checking" })
-    void hasRecovery(walletId)
-      .then((available) => {
-        if (!current) return
-        setState(
-          available
-            ? {
-                status: "ready",
-                method: available,
-              }
-            : {
-                status: "missing",
-                reason:
-                  "No local recovery method was found. Restore this wallet again before using it.",
-              }
-        )
-      })
-      .catch(() => {
-        if (current) {
-          setState({
-            status: "missing",
-            reason:
-              "The local recovery method could not be read. Retry or restore this wallet again.",
-          })
-        }
-      })
-    return () => {
-      current = false
-    }
-  }, [hasRecovery, walletId, revision])
-
-  return state
-}
-
-function PortableWalletDialog({
-  auth,
-  open,
-  onOpenChange,
-  wallets,
-  mode,
-  onSaved,
-}: {
-  auth: AuthContextValue
-  open: boolean
-  onOpenChange(open: boolean): void
-  wallets: UseWalletsReturn
-  mode: PortableWalletMode
-  onSaved(suggestion: WalletAddressSuggestion): void
-}) {
-  const {
-    authGeneration,
-    isAuthGenerationCurrent,
-    isAccountIdentityCurrent,
-    accountPubkey,
-  } = auth
-  const network =
-    wallets.sparkAvailability.status === "ready"
-      ? wallets.sparkAvailability.network
-      : null
-  const defaultAccount = network ? getDefaultSparkAccountNumber(network) : 1
-  const [mnemonic, setMnemonic] = useState("")
-  const [accountNumber, setAccountNumber] = useState(String(defaultAccount))
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [recovery, setRecovery] = useState<SparkRecoveryBundle | null>(null)
-  const [saved, setSaved] = useState(false)
-  const [completedWallet, setCompletedWallet] =
-    useState<WalletDescriptor | null>(null)
-  const [makeMain, setMakeMain] = useState(false)
-  const [phase, setPhase] = useState<WalletSetupPhase>("checking")
-  const [address, setAddress] = useState<BreezAddressState | null>(null)
-  const [recoveredFromRelay, setRecoveredFromRelay] = useState(false)
-  const [firstWallet, setFirstWallet] = useState(false)
-  const [setupSettled, setSetupSettled] = useState(false)
-  const [setupReady, setSetupReady] = useState(false)
-  const [dismissedDuringSetup, setDismissedDuringSetup] = useState(false)
-  const dismissedDuringSetupRef = useRef(false)
-  const acknowledgedDuringSetupRef = useRef(false)
-  const started = useRef(false)
-  const runScope = useRef(0)
-  const dismissDuringSetup = () => {
-    dismissedDuringSetupRef.current = true
-    acknowledgedDuringSetupRef.current = !!recovery && saved
-    setDismissedDuringSetup(true)
-    setRecovery(null)
-    setMnemonic("")
-    setSaved(false)
-    setCompletedWallet(null)
-    setAddress(null)
-    setError(null)
-    onOpenChange(false)
-  }
-  const close = () => {
-    runScope.current++
-    started.current = false
-    dismissedDuringSetupRef.current = false
-    acknowledgedDuringSetupRef.current = false
-    setDismissedDuringSetup(false)
-    setMnemonic("")
-    setAccountNumber(String(defaultAccount))
-    setRecovery(null)
-    setCompletedWallet(null)
-    setAddress(null)
-    setSetupSettled(false)
-    setSetupReady(false)
-    setSaved(false)
-    setError(null)
-    onOpenChange(false)
-  }
-  const acknowledgeAndClose = async (duringSetup: boolean) => {
-    if (!completedWallet) return
-    const scope = runScope.current
-    try {
-      if (mode === "create" && !recoveredFromRelay && saved)
-        await wallets.completeSparkCreation(completedWallet.id)
-      if (
-        scope !== runScope.current ||
-        !isAuthGenerationCurrent(authGeneration)
-      )
-        return
-      if (duringSetup) dismissDuringSetup()
-      else close()
-    } catch (caught) {
-      if (scope === runScope.current && isAuthGenerationCurrent(authGeneration))
-        setError(
-          getErrorMessage(
-            caught,
-            "Recovery acknowledgement could not be saved. Retry to finish."
-          )
-        )
-    }
-  }
-  const finish = async () => {
-    if (!completedWallet) return
-    if (pending && recovery && saved && !makeMain) {
-      // Recovery is retained; an explicit acknowledgement can finish while sync continues.
-      await acknowledgeAndClose(true)
-      return
-    }
-    const scope = runScope.current
-    setPending(true)
-    setError(null)
-    try {
-      if (mode === "create" && !recoveredFromRelay && saved)
-        await wallets.completeSparkCreation(completedWallet.id)
-      if (makeMain) await wallets.setMainWallet(completedWallet.id)
-      if (
-        scope !== runScope.current ||
-        !isAuthGenerationCurrent(authGeneration)
-      )
-        return
-      if (address?.status === "registered")
-        onSaved({
-          address: address.address,
-          ownerPubkey: auth.accountPubkey!,
-          authGeneration,
-          firstWallet: firstWallet && !recoveredFromRelay,
-          imported: mode === "restore" || recoveredFromRelay,
-        })
-      close()
-    } catch (caught) {
-      if (scope === runScope.current && isAuthGenerationCurrent(authGeneration))
-        setError(
-          getErrorMessage(
-            caught,
-            "Main-wallet sync is pending. You can finish without changing the main wallet."
-          )
-        )
-    } finally {
-      setPending(false)
-    }
-  }
-  const submit = useCallback(async () => {
-    const scope = ++runScope.current
-    const generation = authGeneration
-    const owner = accountPubkey
-    const current = () =>
-      runScope.current === scope &&
-      isAuthGenerationCurrent(generation) &&
-      !!owner &&
-      isAccountIdentityCurrent(owner)
-    setPending(true)
-    setError(null)
-    try {
-      const first = wallets.portableWallets.length === 0
-      let wallet: WalletDescriptor
-      let bundle: SparkRecoveryBundle
-      let imported = mode === "restore"
-      let publicDefaultAllowed = false
-      if (mode === "create") {
-        const result = await wallets.createSpark("", {
-          onRecoveryReady: ({
-            wallet: readyWallet,
-            mnemonic: readyMnemonic,
-            accountNumber: readyAccountNumber,
-            recovered,
-          }) => {
-            if (!current()) return
-            setRecovery({
-              mnemonic: readyMnemonic,
-              accountNumber: readyAccountNumber,
-              network: readyWallet.network,
-            })
-            setCompletedWallet(readyWallet)
-            setRecoveredFromRelay(recovered)
-            setSaved(recovered)
-          },
-          onProgress: (value) => {
-            if (current()) setPhase(value)
-          },
-        })
-        if (current()) setRecoveredFromRelay(result.recovered === true)
-        imported = result.recovered === true
-        publicDefaultAllowed = result.publicDefaultAllowed === true
-        wallet = result.wallet
-        bundle = {
-          mnemonic: result.mnemonic,
-          accountNumber: result.accountNumber,
-          network: wallet.network,
-        }
-      } else {
-        const number = resolvePortableWalletAccountNumber(
-          accountNumber,
-          defaultAccount
-        )
-        wallet = await wallets.importSpark(
-          {
-            label: "",
-            mnemonic,
-            accountNumber: number,
-          },
-          {
-            onRecoveryReady: ({
-              wallet: readyWallet,
-              mnemonic: readyMnemonic,
-              accountNumber: readyAccountNumber,
-            }) => {
-              if (!current()) return
-              setRecovery({
-                mnemonic: readyMnemonic,
-                accountNumber: readyAccountNumber,
-                network: readyWallet.network,
-              })
-              setCompletedWallet(readyWallet)
-              setSaved(true)
-            },
-          }
-        )
-        bundle = { mnemonic, accountNumber: number, network: wallet.network }
-      }
-      if (!current()) return
-      if (!dismissedDuringSetupRef.current) {
-        setFirstWallet(first && publicDefaultAllowed)
-        setCompletedWallet(wallet)
-        setMakeMain(
-          mode === "restore" || (first && !imported && publicDefaultAllowed)
-        )
-        setSaved((acknowledged) => acknowledged || imported)
-        setMnemonic("")
-        setRecovery(bundle)
-        setPhase("address")
-      }
-      const value = await wallets.getSparkLightningAddress(wallet.id)
-      if (current()) {
-        if (!dismissedDuringSetupRef.current) {
-          setAddress(value)
-          setSetupReady(true)
-        } else if (
-          acknowledgedDuringSetupRef.current &&
-          mode === "create" &&
-          first &&
-          !imported &&
-          publicDefaultAllowed &&
-          owner &&
-          value.status === "registered"
-        ) {
-          // Done may precede relay sync and address registration. Carry only
-          // the acknowledged default choice through that background work.
-          onSaved({
-            address: value.address,
-            ownerPubkey: owner,
-            authGeneration: generation,
-            firstWallet: true,
-            imported: false,
-          })
-        }
-      }
-    } catch (caught) {
-      if (current())
-        setError(getErrorMessage(caught, "Could not set up wallet."))
-    } finally {
-      if (current()) setSetupSettled(true)
-      setPending(false)
-    }
-  }, [
-    authGeneration,
-    accountPubkey,
-    isAccountIdentityCurrent,
-    isAuthGenerationCurrent,
-    wallets,
-    mode,
-    mnemonic,
-    accountNumber,
-    defaultAccount,
-    onSaved,
-  ])
-  useEffect(() => {
-    if (!open) return
-    if (mode === "create" && !started.current) {
-      started.current = true
-      void submit()
-    }
-  }, [open, mode, submit])
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next && dismissedDuringSetup) {
-          onOpenChange(false)
-          return
-        }
-        if (!next && pending && recovery && saved && !makeMain) {
-          void finish()
-          return
-        }
-        if (!next && !pending && recovery && saved) {
-          // Dismissing setup acknowledges recovery only; it never changes defaults.
-          void acknowledgeAndClose(false)
-          return
-        }
-        if (!next && !pending && !recovery) close()
-      }}
-    >
-      <DialogContent
-        showCloseButton={!pending && !recovery}
-        className="max-h-[90dvh]"
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {recovery
-              ? mode === "restore" || recoveredFromRelay
-                ? "Wallet imported"
-                : "Save your recovery details"
-              : mode === "create"
-                ? "Creating your wallet"
-                : "Import wallet"}
-          </DialogTitle>
-          <DialogDescription>
-            {recovery
-              ? mode === "restore" || recoveredFromRelay
-                ? "Your existing wallet is recovered. Its public receiving address changes only if you choose."
-                : "Keep the recovery phrase, actual Spark account number and network together somewhere private. They restore this wallet on another device."
-              : "Your Nostr signer opens this wallet."}
-          </DialogDescription>
-        </DialogHeader>
-        {dismissedDuringSetup ? (
-          <div className="grid gap-4">
-            <p role="status" className="text-sm">
-              {pending
-                ? "Wallet setup is still syncing in the background. The saved recovery phrase was cleared from this dialog."
-                : error
-                  ? `Wallet setup needs attention: ${error}`
-                  : "Wallet setup finished. Check your wallet list for its current status."}
-            </p>
-            <DialogFooter>
-              <Button disabled={pending} onClick={close}>
-                Done
-              </Button>
-            </DialogFooter>
-          </div>
-        ) : recovery ? (
-          <>
-            {mode === "restore" || recoveredFromRelay ? (
-              <p className="text-sm">
-                Recovered account {recovery.accountNumber} · {recovery.network}.
-                Keep your existing recovery details.
-              </p>
-            ) : (
-              <SparkRecoveryBundleDetails {...recovery} />
-            )}
-            <p role="status" className="text-sm">
-              Encrypted recovery:{" "}
-              {completedWallet &&
-              wallets.recoverySyncByWallet[completedWallet.id] === "ready"
-                ? "Synced to recovery relays."
-                : pending
-                  ? "Sync pending. You can close this dialog; wallet setup will keep syncing in the background. Keep your recovery details before switching apps."
-                  : "Sync pending. Keep your recovery details before switching apps."}
-            </p>
-            {error && (
-              <p role="alert" className="text-sm">
-                {error}
-              </p>
-            )}
-            {completedWallet && (
-              <div className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--border)] p-3">
-                <Label htmlFor="wallet-main">Make this my main wallet</Label>
-                <Switch
-                  id="wallet-main"
-                  checked={makeMain}
-                  disabled={pending || !setupReady}
-                  onCheckedChange={setMakeMain}
-                />
-                <p className="text-pretty text-xs">
-                  Use it for spending and new Merchant invoices in both apps.
-                  Existing invoices and your public address stay unchanged.
-                </p>
-              </div>
-            )}
-            {address?.status === "registered" ? (
-              <p className="break-all text-sm">
-                Receiving address: {address.address}.{" "}
-                {mode === "restore" || recoveredFromRelay
-                  ? "Payments to an existing address continue reaching this recovered wallet. Your public profile address stays unchanged unless you choose to change it in Wallets."
-                  : firstWallet
-                    ? "If your profile has no receiving address, this becomes its public default after you save these recovery details. An existing profile address stays unchanged until you choose to replace it in Wallets."
-                    : "Your public profile receiving address stays unchanged."}
-              </p>
-            ) : (
-              completedWallet && (
-                <WalletAddressSetup
-                  walletId={completedWallet.id}
-                  value={address}
-                  resolve={wallets.getSparkLightningAddress}
-                  onChange={setAddress}
-                  onPendingChange={setPending}
-                />
-              )
-            )}
-            {mode === "create" && !recoveredFromRelay && (
-              <div className="flex items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--border)] p-3">
-                <Label htmlFor="recovery-saved">
-                  I saved the phrase, Spark account number and network somewhere
-                  private
-                </Label>
-                <Switch
-                  id="recovery-saved"
-                  checked={saved}
-                  onCheckedChange={setSaved}
-                />
-              </div>
-            )}
-            <DialogFooter>
-              <Button
-                disabled={
-                  !saved || (pending && makeMain) || (!setupSettled && makeMain)
-                }
-                onClick={() => void finish()}
-              >
-                Done
-              </Button>
-            </DialogFooter>
-          </>
-        ) : mode === "restore" ? (
-          <form
-            className="grid gap-4"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void submit()
-            }}
-          >
-            <p className="text-sm">
-              We encrypt recovery to your Nostr identity and request relay
-              storage. Setup shows whether sync is confirmed or pending.
-            </p>
-            <Field
-              id="portable-mnemonic"
-              label="Recovery phrase"
-              description="Use the recovery phrase from the original wallet. Keep its Spark account number and network with it."
-            >
-              {(props) => (
-                <Textarea
-                  {...props}
-                  value={mnemonic}
-                  onChange={(event) => setMnemonic(event.target.value)}
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  required
-                  disabled={pending}
-                />
-              )}
-            </Field>
-            <details className="rounded-[var(--radius-md)] border border-[var(--border)] p-3">
-              <summary className="cursor-pointer text-sm">
-                Advanced settings
-              </summary>
-              <div className="mt-3">
-                <Field
-                  id="portable-account"
-                  label="Spark account number"
-                  description={`Default: ${defaultAccount}. Use the number saved with the source wallet.`}
-                >
-                  {(props) => (
-                    <Input
-                      {...props}
-                      type="number"
-                      min={0}
-                      max={MAX_SPARK_ACCOUNT_NUMBER}
-                      step={1}
-                      value={accountNumber}
-                      onChange={(event) => setAccountNumber(event.target.value)}
-                      disabled={pending}
-                    />
-                  )}
-                </Field>
-              </div>
-            </details>
-            {error && (
-              <p role="alert" className="text-sm">
-                {error}
-              </p>
-            )}
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={pending}
-                onClick={close}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={pending || !mnemonic.trim()}>
-                {pending ? "Importing…" : "Import wallet"}
-              </Button>
-            </DialogFooter>
-          </form>
-        ) : (
-          <>
-            <p
-              role="status"
-              aria-live="polite"
-              aria-busy={pending}
-              className="flex items-center gap-2 text-sm"
-            >
-              {!error && (
-                <Loader2
-                  aria-hidden="true"
-                  className="size-4 animate-spin motion-reduce:animate-none"
-                />
-              )}
-              {error ??
-                {
-                  checking: "Checking wallet recovery…",
-                  creating: "Creating your wallet…",
-                  opening: "Opening your wallet…",
-                  encrypting: "Saving encrypted recovery…",
-                  syncing: "Syncing encrypted recovery…",
-                  address: "Setting up your receiving address…",
-                }[phase]}
-            </p>
-            {pending && auth.authUrl && (
-              <p role="status" className="text-sm">
-                Your signer is waiting for approval. Complete its request to
-                continue.
-              </p>
-            )}
-            {error && (
-              <DialogFooter>
-                <Button variant="ghost" onClick={close}>
-                  Cancel
-                </Button>
-                <Button onClick={() => void submit()}>Retry creation</Button>
-              </DialogFooter>
-            )}
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
-  )
 }
 
 function ConnectedWalletDialog({
@@ -2162,1110 +980,6 @@ function useWalletDialogCurrent(
   return useCallback(() => scopeRef.current === scope, [scope])
 }
 
-function ReceiveWalletDialog({
-  method,
-  rateQuote,
-  auth,
-  wallet,
-  onOpenChange,
-  wallets,
-}: {
-  method: "lightning" | "cash-app"
-  rateQuote: BtcUsdRateQuote | null
-  auth: AuthContextValue
-  wallet: WalletDescriptor | null
-  onOpenChange: (open: boolean) => void
-  wallets: UseWalletsReturn
-}) {
-  const current = useWalletDialogCurrent(auth, wallet)
-
-  const [view, setView] = useState<"address" | "amount" | "spark-address">(
-    "address"
-  )
-  const [amount, setAmount] = useState("")
-  const [addressPending, setAddressPending] = useState(false)
-  const [request, setRequest] = useState("")
-  const [pendingAction, setPendingAction] = useState<
-    "lightning" | "spark-address" | null
-  >(null)
-  const [requestAnnouncement, setRequestAnnouncement] = useState("")
-  const [error, setError] = useState<string | null>(null)
-  const [cashPending, setCashPending] = useState(false)
-  const pending = pendingAction !== null || addressPending || cashPending
-
-  const clearRequest = (announceInvalidation = false) => {
-    if (announceInvalidation && request) {
-      setRequestAnnouncement(
-        "Payment request cleared. Create a new request for the updated amount."
-      )
-    } else if (!announceInvalidation) {
-      setRequestAnnouncement("")
-    }
-    setRequest("")
-    setError(null)
-  }
-
-  const close = () => {
-    if (!current()) return
-    setAmount("")
-    setRequest("")
-    setPendingAction(null)
-    setRequestAnnouncement("")
-    setError(null)
-    onOpenChange(false)
-  }
-
-  const createLightningInvoice = async () => {
-    if (!wallet || !current()) return
-    setPendingAction("lightning")
-    clearRequest()
-    try {
-      const amountSats = amount ? Number(amount) : undefined
-      if (
-        amountSats !== undefined &&
-        (!Number.isSafeInteger(amountSats) || amountSats <= 0)
-      ) {
-        throw new Error("Enter a whole-number amount greater than zero.")
-      }
-      const nextRequest = await wallets.receiveSparkLightning(
-        wallet.id,
-        amountSats
-      )
-      if (current()) setRequest(nextRequest.paymentRequest)
-    } catch (caught) {
-      if (!current()) return
-      setError(getErrorMessage(caught, "Could not create invoice."))
-    } finally {
-      if (current()) setPendingAction(null)
-    }
-  }
-
-  const createSparkAddress = async () => {
-    if (!wallet || !current()) return
-    setPendingAction("spark-address")
-    setAmount("")
-    clearRequest()
-    try {
-      const nextRequest = await wallets.getSparkAddress(wallet.id)
-      if (current()) setRequest(nextRequest)
-    } catch (caught) {
-      if (!current()) return
-      setError(getErrorMessage(caught, "Could not read Spark address."))
-    } finally {
-      if (current()) setPendingAction(null)
-    }
-  }
-
-  return (
-    <Dialog
-      open={!!wallet}
-      onOpenChange={(open) => {
-        if (!open && !pending) close()
-      }}
-    >
-      <DialogContent showCloseButton={!pending} className="max-w-[400px]">
-        <DialogHeader className="text-left">
-          <DialogTitle className="pr-8">
-            {method === "cash-app" ? "Add funds with Cash App" : "Receive"}
-          </DialogTitle>
-          <DialogDescription className="break-words text-sm">
-            To {wallet?.label}
-          </DialogDescription>
-        </DialogHeader>
-        {method === "cash-app" ? (
-          wallet && (
-            <WalletCashAppFunding
-              walletId={wallet.id}
-              wallets={wallets}
-              current={current}
-              ready={wallets.runtime[wallet.id]?.status === "ready"}
-              quote={rateQuote}
-              onPendingChange={setCashPending}
-            />
-          )
-        ) : (
-          <div className="grid min-w-0 gap-3">
-            {view === "address" ? (
-              <>
-                <SparkLightningAddress
-                  key={wallet?.id ?? "closed"}
-                  walletId={wallet?.id ?? null}
-                  resolve={wallets.getSparkLightningAddress}
-                  disabled={pending}
-                  onPendingChange={setAddressPending}
-                />
-                <Button
-                  variant="ghost"
-                  disabled={pending}
-                  onClick={() => setView("amount")}
-                >
-                  Request a specific amount
-                </Button>
-                <details className="text-sm text-[var(--text-secondary)]">
-                  <summary className="cursor-pointer py-3">
-                    Other ways to receive
-                  </summary>
-                  <p className="mb-2">For transfers from a Spark wallet.</p>
-                  <Button
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() => {
-                      setView("spark-address")
-                      void createSparkAddress()
-                    }}
-                  >
-                    Spark address
-                  </Button>
-                </details>
-              </>
-            ) : (
-              <>
-                <Button
-                  variant="ghost"
-                  className="justify-self-start px-0"
-                  disabled={pending}
-                  onClick={() => {
-                    clearRequest()
-                    setView("address")
-                  }}
-                >
-                  Back to Lightning address
-                </Button>
-                {view === "amount" && (
-                  <>
-                    <div className="grid gap-2">
-                      <Label htmlFor="receive-amount">
-                        Amount in sats (optional)
-                      </Label>
-                      <Input
-                        id="receive-amount"
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        step={1}
-                        value={amount}
-                        aria-describedby="receive-amount-help"
-                        onChange={(event) => {
-                          setAmount(event.target.value)
-                          clearRequest(true)
-                        }}
-                        disabled={pending}
-                      />
-                      <p
-                        id="receive-amount-help"
-                        className="text-sm text-[var(--text-secondary)]"
-                      >
-                        Leave blank to let the sender choose.
-                      </p>
-                      <p aria-live="polite" className="sr-only">
-                        {requestAnnouncement}
-                      </p>
-                    </div>
-                    {!request && (
-                      <Button
-                        onClick={() => void createLightningInvoice()}
-                        disabled={pending}
-                        aria-busy={pendingAction === "lightning"}
-                      >
-                        {pendingAction === "lightning"
-                          ? "Creating…"
-                          : "Create Lightning invoice"}
-                      </Button>
-                    )}
-                  </>
-                )}
-                {request && (
-                  <WalletReceiveRequest
-                    key={request}
-                    request={request}
-                    kind={view === "amount" ? "lightning" : "spark"}
-                    current={current}
-                  />
-                )}
-              </>
-            )}
-            {error && (
-              <p role="alert" className="text-sm text-[var(--text-secondary)]">
-                {error}
-              </p>
-            )}
-          </div>
-        )}
-        {method === "cash-app" && (
-          <DialogFooter>
-            <Button variant="ghost" onClick={close} disabled={pending}>
-              Done
-            </Button>
-          </DialogFooter>
-        )}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function SendWalletDialog({
-  auth,
-  wallet,
-  onOpenChange,
-  wallets,
-}: {
-  auth: AuthContextValue
-  wallet: WalletDescriptor | null
-  onOpenChange: (open: boolean) => void
-  wallets: UseWalletsReturn
-}) {
-  const current = useWalletDialogCurrent(auth, wallet)
-
-  const [method, setMethod] = useState<"lightning" | "spark">("lightning")
-  const [paymentRequest, setPaymentRequest] = useState("")
-  const [amount, setAmount] = useState("")
-  const [useMax, setUseMax] = useState(false)
-  const [quote, setQuote] = useState<SparkSendQuote | null>(null)
-  const [reviewedPaymentRequest, setReviewedPaymentRequest] = useState("")
-  const [pending, setPending] = useState(false)
-  const [outcome, setOutcome] = useState<"sent" | "ambiguous" | null>(null)
-  const [sentMethod, setSentMethod] = useState<"lightning" | "spark" | null>(
-    null
-  )
-  const [error, setError] = useState<string | null>(null)
-  const lightningRequestRef = useRef<HTMLTextAreaElement>(null)
-  const sparkRequestRef = useRef<HTMLInputElement>(null)
-  const reviewHeadingRef = useRef<HTMLHeadingElement>(null)
-  const resultAlertRef = useRef<HTMLParagraphElement>(null)
-  const successStatusRef = useRef<HTMLDivElement>(null)
-  const hasUnresolvedSparkSend = wallets.hasUnresolvedSparkSend
-  const acknowledgeUnresolvedSparkSend = wallets.acknowledgeUnresolvedSparkSend
-  const invoiceMetadata =
-    method === "lightning" && paymentRequest.trim()
-      ? decodeLightningInvoiceMetadata(paymentRequest)
-      : null
-  const isValidInvoice =
-    invoiceMetadata !== null &&
-    invoiceMetadata.createdAt !== null &&
-    decodeLightningInvoicePaymentHash(paymentRequest) !== null
-  const isFixedAmountInvoice =
-    invoiceMetadata !== null &&
-    isValidInvoice &&
-    invoiceMetadata.msats !== null &&
-    !isAmountlessLightningInvoice(paymentRequest)
-  const isAmountlessInvoice =
-    isValidInvoice && isAmountlessLightningInvoice(paymentRequest)
-  const hasUnsupportedSubSatAmount =
-    isFixedAmountInvoice && invoiceMetadata?.sats === null
-  const canPrepare =
-    !pending &&
-    !!paymentRequest.trim() &&
-    !hasUnsupportedSubSatAmount &&
-    (method !== "spark" || !!amount.trim()) &&
-    (!isAmountlessInvoice || useMax || !!amount.trim())
-
-  useEffect(() => {
-    if (!wallet) {
-      return
-    }
-    try {
-      if (hasUnresolvedSparkSend(wallet.id)) {
-        setOutcome("ambiguous")
-        setError(
-          "A previous Spark payment is unresolved. Check this wallet's payment history before clearing the safety lock."
-        )
-        requestAnimationFrame(() => resultAlertRef.current?.focus())
-      }
-    } catch (caught) {
-      if (!current()) return
-      setOutcome("ambiguous")
-      setError(
-        getErrorMessage(
-          caught,
-          "Spark payment safety state is unavailable. Sending is disabled."
-        )
-      )
-      requestAnimationFrame(() => resultAlertRef.current?.focus())
-    }
-  }, [hasUnresolvedSparkSend, wallet, current])
-
-  const close = () => {
-    if (!current()) return
-    if (wallet && quote && outcome !== "ambiguous") {
-      wallets.discardSparkSendQuote(wallet.id, quote.id)
-    }
-    setMethod("lightning")
-    setPaymentRequest("")
-    setAmount("")
-    setUseMax(false)
-    setQuote(null)
-    setReviewedPaymentRequest("")
-    setPending(false)
-    setOutcome(null)
-    setSentMethod(null)
-    setError(null)
-    onOpenChange(false)
-  }
-
-  const resetQuote = (returnFocus = false) => {
-    if (outcome === "ambiguous") {
-      return
-    }
-    if (wallet && quote) {
-      wallets.discardSparkSendQuote(wallet.id, quote.id)
-    }
-    setQuote(null)
-    setReviewedPaymentRequest("")
-    setOutcome(null)
-    setError(null)
-    if (returnFocus) {
-      requestAnimationFrame(() => {
-        if (method === "lightning") {
-          lightningRequestRef.current?.focus()
-        } else {
-          sparkRequestRef.current?.focus()
-        }
-      })
-    }
-  }
-
-  const changeMethod = (value: string) => {
-    if (pending || (value !== "lightning" && value !== "spark")) return
-    resetQuote()
-    setMethod(value)
-    setPaymentRequest("")
-    setAmount("")
-    setUseMax(false)
-  }
-
-  const updatePaymentRequest = (value: string) => {
-    setPaymentRequest(value)
-    resetQuote()
-    if (method === "lightning") {
-      setUseMax(false)
-      setAmount("")
-    }
-  }
-
-  const prepare = async () => {
-    if (!wallet || !current()) return
-    setPending(true)
-    setError(null)
-    try {
-      const paymentRequestSnapshot = paymentRequest.trim()
-      let request: SparkSendRequest
-      if (method === "lightning") {
-        request = {
-          destination: {
-            type: "lightning_invoice",
-            invoice: paymentRequestSnapshot,
-          },
-          amount: useMax
-            ? { type: "max" }
-            : amount.trim()
-              ? { type: "exact", amountSats: Number(amount) }
-              : { type: "invoice" },
-        }
-      } else {
-        request = {
-          destination: {
-            type: "spark_address",
-            address: paymentRequestSnapshot,
-          },
-          amount: { type: "exact", amountSats: Number(amount) },
-        }
-      }
-      const nextQuote = await wallets.prepareSparkSend(wallet.id, request)
-      if (!current()) return
-      setReviewedPaymentRequest(paymentRequestSnapshot)
-      setQuote(nextQuote)
-      requestAnimationFrame(() => reviewHeadingRef.current?.focus())
-    } catch (caught) {
-      if (!current()) return
-      let nextError = getErrorMessage(
-        caught,
-        "Could not prepare the Spark payment."
-      )
-      try {
-        if (hasUnresolvedSparkSend(wallet.id)) {
-          setOutcome("ambiguous")
-        }
-      } catch (safetyError) {
-        setOutcome("ambiguous")
-        nextError = getErrorMessage(
-          safetyError,
-          "Spark payment safety state is unavailable. Sending is disabled."
-        )
-      }
-      setError(nextError)
-      requestAnimationFrame(() => resultAlertRef.current?.focus())
-    } finally {
-      if (current()) setPending(false)
-    }
-  }
-
-  const confirm = async () => {
-    if (!wallet || !quote || !current()) return
-    setPending(true)
-    setError(null)
-    try {
-      const result = await wallets.confirmSparkSend(wallet.id, quote.id)
-      if (!current()) return
-      if (result.status === "sent") {
-        setSentMethod(result.method)
-        setOutcome("sent")
-        setQuote(null)
-        requestAnimationFrame(() => successStatusRef.current?.focus())
-        return
-      }
-      if (result.status === "ambiguous") {
-        setOutcome("ambiguous")
-      } else {
-        setQuote(null)
-      }
-      setError(result.reason)
-      requestAnimationFrame(() => resultAlertRef.current?.focus())
-    } catch (caught) {
-      if (!current()) return
-      setOutcome("ambiguous")
-      setError(
-        getErrorMessage(
-          caught,
-          "Spark payment status is unknown. Check history before trying again."
-        )
-      )
-      requestAnimationFrame(() => resultAlertRef.current?.focus())
-    } finally {
-      if (current()) setPending(false)
-    }
-  }
-
-  const acknowledgeUnresolvedPayment = () => {
-    if (!wallet || !current()) return
-    setPending(true)
-    setError(null)
-    try {
-      acknowledgeUnresolvedSparkSend(wallet.id)
-      close()
-    } catch (caught) {
-      if (!current()) return
-      setError(
-        getErrorMessage(
-          caught,
-          "Could not clear the Spark payment safety lock."
-        )
-      )
-      requestAnimationFrame(() => resultAlertRef.current?.focus())
-    } finally {
-      if (current()) setPending(false)
-    }
-  }
-
-  return (
-    <Dialog
-      open={!!wallet}
-      onOpenChange={(open) => {
-        if (!open && !pending) close()
-      }}
-    >
-      <DialogContent
-        aria-busy={pending}
-        showCloseButton={!pending}
-        onEscapeKeyDown={(event) => {
-          if (pending) {
-            event.preventDefault()
-          }
-        }}
-        onPointerDownOutside={(event) => {
-          if (pending) {
-            event.preventDefault()
-          }
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>Send from {wallet?.label}</DialogTitle>
-          <DialogDescription>
-            Pay a Lightning invoice from this Spark Portable Wallet. Direct
-            Spark address transfers remain available as an advanced option.
-          </DialogDescription>
-        </DialogHeader>
-        {outcome === "sent" ? (
-          <>
-            <div
-              ref={successStatusRef}
-              role="status"
-              tabIndex={-1}
-              className="rounded-[var(--radius-md)] border border-[var(--success)] bg-[color-mix(in_srgb,var(--success)_8%,transparent)] p-4 text-sm text-[var(--text-secondary)] outline-none"
-            >
-              {sentMethod === "spark"
-                ? "Spark transfer sent."
-                : "Lightning payment sent."}
-            </div>
-            <DialogFooter>
-              <Button onClick={close}>Done</Button>
-            </DialogFooter>
-          </>
-        ) : (
-          <>
-            {outcome !== "ambiguous" &&
-              (quote ? (
-                <form
-                  id="spark-send-confirm-form"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    if (!pending) void confirm()
-                  }}
-                  className="rounded-[var(--radius-md)] border border-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_7%,transparent)] p-4 text-sm text-[var(--text-secondary)]"
-                >
-                  <h3
-                    ref={reviewHeadingRef}
-                    tabIndex={-1}
-                    className="font-semibold text-[var(--text-primary)] outline-none"
-                  >
-                    Review payment
-                  </h3>
-                  <dl className="mt-3 grid gap-2">
-                    <div className="flex items-start justify-between gap-4">
-                      <dt>Method</dt>
-                      <dd className="text-right font-medium text-[var(--text-primary)]">
-                        {quote.method === "lightning"
-                          ? "Lightning invoice"
-                          : "Direct Spark address"}
-                      </dd>
-                    </div>
-                    <div className="flex items-start justify-between gap-4">
-                      <dt>Send</dt>
-                      <dd className="text-right font-medium text-[var(--text-primary)]">
-                        {quote.amountSats.toLocaleString()} sats
-                      </dd>
-                    </div>
-                    <div className="flex items-start justify-between gap-4">
-                      <dt>
-                        {quote.method === "lightning"
-                          ? "Maximum Lightning fee"
-                          : "Fee"}
-                      </dt>
-                      <dd className="text-right font-medium text-[var(--text-primary)]">
-                        {quote.feeSats.toLocaleString()} sats
-                      </dd>
-                    </div>
-                    <div className="flex items-start justify-between gap-4 border-t border-[var(--border)] pt-2">
-                      <dt>
-                        {quote.method === "lightning"
-                          ? "Maximum total"
-                          : "Total"}
-                      </dt>
-                      <dd className="text-right font-semibold text-[var(--text-primary)]">
-                        {quote.totalSats.toLocaleString()} sats
-                      </dd>
-                    </div>
-                    <div className="flex items-start justify-between gap-4">
-                      <dt>
-                        {quote.method === "lightning"
-                          ? "Estimated remaining after maximum fee"
-                          : "Estimated remaining"}
-                      </dt>
-                      <dd className="text-right font-medium text-[var(--text-primary)]">
-                        {quote.remainingSats.toLocaleString()} sats
-                      </dd>
-                    </div>
-                  </dl>
-                  <div className="mt-3 border-t border-[var(--border)] pt-3">
-                    <p className="text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                      Payment request
-                    </p>
-                    <code className="mt-1 block max-h-24 overflow-y-auto break-all font-mono text-xs leading-5 text-[var(--text-secondary)]">
-                      {reviewedPaymentRequest}
-                    </code>
-                  </div>
-                  {quote.amountMode === "max" && (
-                    <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
-                      Max reserves the approved maximum Lightning fee and sends
-                      the rest. If the final fee is lower, some sats will
-                      remain.
-                    </p>
-                  )}
-                </form>
-              ) : (
-                <form
-                  id="spark-send-draft-form"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    if (canPrepare) void prepare()
-                  }}
-                  className="space-y-4"
-                >
-                  <Tabs value={method} onValueChange={changeMethod}>
-                    <TabsList className="grid w-full grid-cols-2">
-                      <TabsTrigger value="lightning" disabled={pending}>
-                        Lightning
-                      </TabsTrigger>
-                      <TabsTrigger value="spark" disabled={pending}>
-                        Spark address
-                      </TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="lightning" className="space-y-2">
-                      <Label htmlFor="spark-send-lightning-invoice">
-                        Lightning invoice
-                      </Label>
-                      <Textarea
-                        ref={lightningRequestRef}
-                        id="spark-send-lightning-invoice"
-                        value={paymentRequest}
-                        onChange={(event) =>
-                          updatePaymentRequest(event.target.value)
-                        }
-                        placeholder="lnbc..."
-                        autoComplete="off"
-                        autoCorrect="off"
-                        autoCapitalize="off"
-                        spellCheck={false}
-                        disabled={pending}
-                        className="min-h-24 font-mono text-xs"
-                      />
-                      <p className="text-xs leading-5 text-[var(--text-muted)]">
-                        Paste a BOLT11 invoice from the wallet receiving the
-                        funds.
-                      </p>
-                    </TabsContent>
-                    <TabsContent value="spark" className="space-y-2">
-                      <Label htmlFor="spark-send-address">
-                        Direct Spark address
-                      </Label>
-                      <Input
-                        ref={sparkRequestRef}
-                        id="spark-send-address"
-                        value={paymentRequest}
-                        onChange={(event) =>
-                          updatePaymentRequest(event.target.value)
-                        }
-                        placeholder="spark1..."
-                        autoComplete="off"
-                        autoCorrect="off"
-                        autoCapitalize="off"
-                        spellCheck={false}
-                        disabled={pending}
-                        className="font-mono text-xs"
-                      />
-                      <p className="text-xs leading-5 text-[var(--text-muted)]">
-                        Advanced: send directly to another compatible Spark
-                        wallet without using Lightning.
-                      </p>
-                    </TabsContent>
-                  </Tabs>
-                  <div className="grid gap-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <Label htmlFor="spark-send-amount">
-                        {method === "lightning" && isFixedAmountInvoice
-                          ? "Invoice amount"
-                          : "Amount in sats"}
-                      </Label>
-                      {method === "lightning" && isAmountlessInvoice && (
-                        <Button
-                          type="button"
-                          variant={useMax ? "primary" : "outline"}
-                          size="sm"
-                          aria-pressed={useMax}
-                          onClick={() => {
-                            resetQuote()
-                            setUseMax((current) => !current)
-                            setAmount("")
-                          }}
-                          disabled={pending}
-                        >
-                          Max
-                        </Button>
-                      )}
-                    </div>
-                    {method === "lightning" && isFixedAmountInvoice ? (
-                      <Input
-                        id="spark-send-amount"
-                        value={
-                          invoiceMetadata?.sats === null
-                            ? "Unsupported sub-sat amount"
-                            : `${invoiceMetadata?.sats.toLocaleString()} sats`
-                        }
-                        readOnly
-                        aria-invalid={hasUnsupportedSubSatAmount}
-                        aria-describedby="spark-send-amount-help"
-                      />
-                    ) : (
-                      <Input
-                        id="spark-send-amount"
-                        type="number"
-                        min={1}
-                        step={1}
-                        value={amount}
-                        onChange={(event) => {
-                          setAmount(event.target.value)
-                          resetQuote()
-                        }}
-                        aria-describedby="spark-send-amount-help"
-                        disabled={
-                          pending ||
-                          useMax ||
-                          (method === "lightning" && !isAmountlessInvoice)
-                        }
-                        placeholder={
-                          method === "lightning"
-                            ? paymentRequest.trim()
-                              ? "Enter amount"
-                              : "Paste invoice first"
-                            : undefined
-                        }
-                      />
-                    )}
-                    <p
-                      id="spark-send-amount-help"
-                      className="text-xs leading-5 text-[var(--text-muted)]"
-                    >
-                      {method === "spark"
-                        ? "Direct Spark transfers require an exact amount."
-                        : isFixedAmountInvoice
-                          ? hasUnsupportedSubSatAmount
-                            ? "Sub-sat Lightning invoices are not supported. Request a whole-sat invoice."
-                            : "This amount is encoded in the invoice and cannot be changed."
-                          : isAmountlessInvoice
-                            ? useMax
-                              ? "Max reserves the approved maximum Lightning fee and sends the rest. If the final fee is lower, some sats will remain."
-                              : "Enter an amount or choose Max for this amountless invoice."
-                            : "Paste a valid Lightning invoice to use its amount or enter sats for an amountless invoice."}
-                    </p>
-                  </div>
-                </form>
-              ))}
-            {error && (
-              <p
-                ref={resultAlertRef}
-                role="alert"
-                tabIndex={-1}
-                className={
-                  outcome === "ambiguous"
-                    ? "rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--warning)_45%,transparent)] bg-[color-mix(in_srgb,var(--warning)_6%,transparent)] px-3 py-2 text-sm leading-6 text-[var(--text-secondary)] outline-none"
-                    : "text-sm text-[var(--text-secondary)] outline-none"
-                }
-              >
-                {error}
-                {outcome === "ambiguous" && (
-                  <span className="mt-2 block font-medium text-[var(--text-primary)]">
-                    If a matching payment appears in history, do not retry. Only
-                    clear the lock after confirming no matching payment exists.
-                  </span>
-                )}
-              </p>
-            )}
-            <DialogFooter>
-              {outcome === "ambiguous" ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={close}
-                    disabled={pending}
-                    className="w-full whitespace-normal sm:w-auto"
-                  >
-                    Close and check history
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={acknowledgeUnresolvedPayment}
-                    disabled={pending}
-                    className="w-full whitespace-normal sm:w-auto"
-                  >
-                    {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {pending ? "Clearing…" : "No matching payment; allow retry"}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={close}
-                  disabled={pending}
-                >
-                  Cancel
-                </Button>
-              )}
-              {quote && outcome !== "ambiguous" ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => resetQuote(true)}
-                    disabled={pending}
-                  >
-                    Back
-                  </Button>
-                  <Button
-                    type="submit"
-                    form="spark-send-confirm-form"
-                    disabled={pending}
-                  >
-                    {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {pending
-                      ? "Sending…"
-                      : `Send ${quote.amountSats.toLocaleString()} sats`}
-                  </Button>
-                </>
-              ) : outcome !== "ambiguous" ? (
-                <Button
-                  type="submit"
-                  form="spark-send-draft-form"
-                  disabled={!canPrepare}
-                >
-                  {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {pending ? "Preparing…" : "Review payment"}
-                </Button>
-              ) : null}
-            </DialogFooter>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function WalletHistoryDialog({
-  wallet,
-  onOpenChange,
-  wallets,
-}: {
-  wallet: WalletDescriptor | null
-  onOpenChange: (open: boolean) => void
-  wallets: UseWalletsReturn
-}) {
-  const [payments, setPayments] = useState<SparkPaymentSummary[]>([])
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [requestVersion, setRequestVersion] = useState(0)
-  const listSparkPayments = wallets.listSparkPayments
-
-  useEffect(() => {
-    if (!wallet) {
-      setPayments([])
-      setPending(false)
-      setError(null)
-      return
-    }
-    let active = true
-    let timeoutId: ReturnType<typeof setTimeout> | null = null
-    setPayments([])
-    setPending(true)
-    setError(null)
-    const historyRequest = Promise.race([
-      listSparkPayments(wallet.id),
-      new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => {
-          reject(
-            new Error(
-              "Payment history took too long to load. Check your connection and try again."
-            )
-          )
-        }, SPARK_HISTORY_LOAD_TIMEOUT_MS)
-      }),
-    ])
-    void historyRequest
-      .then((nextPayments) => {
-        if (active) setPayments(nextPayments)
-      })
-      .catch((caught) => {
-        if (active) {
-          setError(getErrorMessage(caught, "Could not load payment history."))
-        }
-      })
-      .finally(() => {
-        if (timeoutId !== null) clearTimeout(timeoutId)
-        if (active) setPending(false)
-      })
-    return () => {
-      active = false
-      if (timeoutId !== null) clearTimeout(timeoutId)
-    }
-  }, [listSparkPayments, requestVersion, wallet])
-
-  const close = () => {
-    setPayments([])
-    setPending(false)
-    setError(null)
-    onOpenChange(false)
-  }
-
-  return (
-    <Dialog
-      open={!!wallet}
-      onOpenChange={(open) => {
-        if (!open) close()
-      }}
-    >
-      <DialogContent className="max-h-[85vh]">
-        <DialogHeader>
-          <DialogTitle>{wallet?.label} history</DialogTitle>
-          <DialogDescription>
-            Recent activity reported by this Spark wallet.
-          </DialogDescription>
-        </DialogHeader>
-        {pending ? (
-          <div
-            role="status"
-            className="flex items-center gap-2 py-6 text-sm text-[var(--text-muted)]"
-          >
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Loading history
-          </div>
-        ) : error ? (
-          <div className="grid justify-items-start gap-3">
-            <p role="alert" className="text-sm text-[var(--text-secondary)]">
-              {error}
-            </p>
-            <Button
-              variant="outline"
-              onClick={() => setRequestVersion((current) => current + 1)}
-            >
-              <RefreshCw className="h-4 w-4" />
-              Retry history
-            </Button>
-          </div>
-        ) : payments.length === 0 ? (
-          <p role="status" className="py-6 text-sm text-[var(--text-muted)]">
-            No payment history yet.
-          </p>
-        ) : (
-          <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)]">
-            {payments.map((payment) => (
-              <div
-                key={payment.id}
-                className="flex items-center justify-between gap-4 p-3"
-              >
-                <div>
-                  <div className="text-sm font-medium capitalize text-[var(--text-primary)]">
-                    {payment.paymentType} via {payment.method}
-                  </div>
-                  <div className="mt-1 text-xs text-[var(--text-muted)]">
-                    {formatSparkTimestamp(payment.timestamp)}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-sm font-medium text-[var(--text-primary)]">
-                    {payment.paymentType === "send" ? "-" : "+"}
-                    {payment.amountSats.toLocaleString()} sats
-                  </div>
-                  <StatusPill
-                    variant={
-                      payment.status === "completed"
-                        ? "success"
-                        : payment.status === "pending"
-                          ? "warning"
-                          : "error"
-                    }
-                  >
-                    {payment.status}
-                  </StatusPill>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        <DialogFooter>
-          <Button variant="ghost" onClick={close}>
-            Done
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function RecoveryWalletDialog({
-  wallet,
-  onOpenChange,
-  wallets,
-}: {
-  wallet: WalletDescriptor | null
-  onOpenChange(open: boolean): void
-  wallets: UseWalletsReturn
-}) {
-  const [recovery, setRecovery] = useState<SparkRecoveryBundle | null>(null)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const recoveryHeadingRef = useRef<HTMLHeadingElement>(null)
-  const generation = useRef(0)
-  useEffect(() => {
-    generation.current++
-    setRecovery(null)
-    setError(null)
-    setPending(false)
-    const currentGeneration = generation
-    return () => {
-      currentGeneration.current++
-    }
-  }, [wallet?.id])
-  useEffect(() => {
-    if (recovery) recoveryHeadingRef.current?.focus()
-  }, [recovery])
-  const close = () => {
-    generation.current++
-    setRecovery(null)
-    setError(null)
-    setPending(false)
-    onOpenChange(false)
-  }
-  const reveal = async () => {
-    if (!wallet) return
-    const attempt = generation.current
-    setPending(true)
-    setError(null)
-    try {
-      const bundle = await wallets.revealSparkRecovery(wallet.id)
-      if (attempt === generation.current)
-        setRecovery({ ...bundle, network: wallet.network })
-    } catch {
-      if (attempt === generation.current)
-        setError(
-          "Approve this request in your signer to show the recovery phrase."
-        )
-    } finally {
-      if (attempt === generation.current) setPending(false)
-    }
-  }
-  return (
-    <Dialog
-      open={!!wallet}
-      onOpenChange={(open) => {
-        if (!open) close()
-      }}
-    >
-      <DialogContent showCloseButton={!pending}>
-        <DialogHeader>
-          <DialogTitle ref={recoveryHeadingRef} tabIndex={-1}>
-            Recovery for {wallet?.label}
-          </DialogTitle>
-          <DialogDescription>
-            Keep the recovery phrase, account number and network together
-            somewhere private.
-          </DialogDescription>
-        </DialogHeader>
-        {recovery ? (
-          <SparkRecoveryBundleDetails {...recovery} />
-        ) : (
-          <p className="text-sm">Your signer will ask you to approve access.</p>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-[var(--error-text)]">
-            {error}
-          </p>
-        )}
-        <DialogFooter>
-          <Button variant="ghost" onClick={close}>
-            Done
-          </Button>
-          {!recovery && (
-            <Button disabled={pending} onClick={() => void reveal()}>
-              {pending ? "Opening…" : "Show recovery phrase"}
-            </Button>
-          )}
-        </DialogFooter>
-        <WalletRecoveryNotice wallets={wallets} />
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 function RemoveWalletDialog({
   auth,
   wallet,
@@ -3278,19 +992,11 @@ function RemoveWalletDialog({
   wallets: UseWalletsReturn
 }) {
   const current = useWalletDialogCurrent(auth, wallet)
-  const portable = wallet?.kind === "portable"
-  const recoveryState = useSparkRecoveryState(
-    portable ? (wallet?.id ?? null) : null,
-    wallets.getSparkRecoveryType
-  )
-
-  const [confirmed, setConfirmed] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const close = () => {
     if (!current()) return
-    setConfirmed(false)
     setPending(false)
     setError(null)
     onOpenChange(false)
@@ -3301,9 +1007,7 @@ function RemoveWalletDialog({
     setPending(true)
     setError(null)
     try {
-      await wallets.removeWallet(wallet.id, {
-        recoveryConfirmed: wallet.kind !== "portable" || confirmed,
-      })
+      await wallets.removeWallet(wallet.id)
       close()
     } catch (caught) {
       if (!current()) return
@@ -3313,14 +1017,6 @@ function RemoveWalletDialog({
     }
   }
 
-  const accountOwned =
-    portable &&
-    recoveryState.status === "ready" &&
-    recoveryState.method === "signer"
-  const recoveryScopeReady = !portable || recoveryState.status === "ready"
-  const signerReadyForRemoval =
-    !accountOwned ||
-    (auth.accountPubkey !== null && auth.signerReadiness === "ready")
   return (
     <AlertDialog
       open={!!wallet}
@@ -3330,39 +1026,12 @@ function RemoveWalletDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            {accountOwned
-              ? "Remove wallet from account?"
-              : portable && recoveryState.status === "ready"
-                ? "Remove from this device?"
-                : portable
-                  ? "Check recovery before removing"
-                  : "Disconnect wallet?"}
-          </AlertDialogTitle>
+          <AlertDialogTitle>Disconnect wallet?</AlertDialogTitle>
           <AlertDialogDescription>
-            {portable
-              ? accountOwned
-                ? `This removes the wallet from the active account list across devices. Its encrypted recovery remains available independently. Removing it does not delete the underlying wallet or move funds.${signerReadyForRemoval ? "" : " Sign in with this account to confirm removal."}`
-                : recoveryState.status === "ready"
-                  ? "This removes the wallet registration and encrypted recovery from this browser. It does not delete the Portable Wallet or move its funds."
-                  : "Wallet recovery ownership could not be confirmed. Close this dialog and check recovery before removing it."
-              : "This removes the private NWC authorization from this browser. The external wallet and its funds are unchanged."}
+            This removes the private NWC authorization from this browser. The
+            external wallet and its funds are unchanged.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {portable && (
-          <div className="flex items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_7%,transparent)] p-3">
-            <Label htmlFor="remove-recovery" className="leading-5">
-              I have the recovery details required to restore this Portable
-              Wallet
-            </Label>
-            <Switch
-              id="remove-recovery"
-              checked={confirmed}
-              onCheckedChange={setConfirmed}
-              disabled={pending || !recoveryScopeReady}
-            />
-          </div>
-        )}
         {error && (
           <p role="alert" className="text-sm text-[var(--text-secondary)]">
             {error}
@@ -3375,20 +1044,10 @@ function RemoveWalletDialog({
           <Button
             variant="destructive"
             onClick={() => void remove()}
-            disabled={
-              pending ||
-              (portable && (!confirmed || !recoveryScopeReady)) ||
-              !signerReadyForRemoval
-            }
+            disabled={pending}
           >
             {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {accountOwned
-              ? "Remove wallet from account"
-              : portable && recoveryState.status === "ready"
-                ? "Remove from this device"
-                : portable
-                  ? "Check recovery first"
-                  : "Disconnect"}
+            Disconnect
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -3398,11 +1057,6 @@ function RemoveWalletDialog({
 
 function lockedRuntime(): WalletRuntimeState {
   return { status: "locked", balanceMsats: null, error: null }
-}
-
-function formatSparkTimestamp(timestamp: number): string {
-  const timestampMs = timestamp < 10_000_000_000 ? timestamp * 1_000 : timestamp
-  return new Date(timestampMs).toLocaleString()
 }
 
 function getErrorMessage(error: unknown, fallback: string): string {

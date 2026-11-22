@@ -1,19 +1,14 @@
 import { useState } from "react"
 import { ArrowRight, Package } from "lucide-react"
 import { getShopperCardPriceDisplay } from "@conduit/core"
-import { EventTimelineExample } from "./EventTimelineExample"
 import {
-  ActionRow,
   Button,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-  Checkbox,
-  EventMarketCard,
   Field,
-  Input,
   ProductCard,
   ProductCartAction,
   ProductCardSkeleton,
@@ -89,8 +84,8 @@ export function Commerce({
           Product cards
         </h2>
         <p className="text-pretty text-base text-[var(--text-secondary)]">
-          Freshly roasted Colombian coffee in two bag sizes, ready for Saturday
-          market pickup.
+          Freshly roasted Colombian coffee in two bag sizes, shipped every
+          Saturday.
         </p>
         <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2 sm:gap-4">
           {state === "loading" ? (
@@ -250,7 +245,7 @@ function SampleProduct({
           )}
         </Field>
       }
-      notice="Pickup at the Saturday market. Availability is checked at checkout."
+      notice="Ships every Saturday. Availability is checked at checkout."
       action={
         <ProductCartAction
           title={`${size} g Colombia whole-bean coffee`}
@@ -320,18 +315,18 @@ function CheckoutExample({
             </div>
             <SummaryList>
               <SummaryRow label="Items">{total} sats</SummaryRow>
-              <SummaryRow label="Pickup">Included</SummaryRow>
+              <SummaryRow label="Shipping">Included</SummaryRow>
               <SummaryRow label="Total" total>
                 {total} sats
               </SummaryRow>
             </SummaryList>
             <SummaryList>
-              <SummaryRow label="Pickup location">
+              <SummaryRow label="Ship to">
                 {long
-                  ? "Community hall, north entrance, ground floor collection desk beside the accessible courtyard entrance. Bring your order reference."
-                  : "Community hall · North entrance"}
+                  ? "Sample customer, 123 Example Street, Apartment 4B, north entrance beside the accessible courtyard, Springfield 00000"
+                  : "123 Example Street · Springfield"}
               </SummaryRow>
-              <SummaryRow label="Pickup time">Saturday · 10 am–4 pm</SummaryRow>
+              <SummaryRow label="Ships">Saturday</SummaryRow>
             </SummaryList>
             {state === "pending" ? (
               <StatePanel
@@ -424,7 +419,7 @@ export function Orders({ compact, long }: { compact: boolean; long: boolean }) {
                 <p className="max-w-sm text-pretty text-[var(--text-secondary)]">
                   {long
                     ? "Coffee sampler with an exceptionally long product description that remains readable without hiding the order amount or its status"
-                    : "Colombia coffee · Pickup"}
+                    : "Colombia coffee · Shipping"}
                 </p>
               </TableCell>
               <TableCell>
@@ -441,184 +436,5 @@ export function Orders({ compact, long }: { compact: boolean; long: boolean }) {
         description="The status label describes the evidence available. A successful message delivery does not establish payment confirmation."
       />
     </section>
-  )
-}
-
-export function Events({
-  state,
-  long,
-  compact,
-}: {
-  state: ExampleState
-  long: boolean
-  compact: boolean
-}) {
-  const [notice, setNotice] = useState("")
-  return (
-    <div className="space-y-6">
-      <SectionGrid>
-        <section className="space-y-4" aria-labelledby="event-heading">
-          <h2 id="event-heading" className="text-balance text-xl font-semibold">
-            Event Market
-          </h2>
-          <EventMarketCard
-            title={
-              long
-                ? "Saturday neighborhood market, independent makers and seasonal food collective"
-                : "Saturday neighborhood market"
-            }
-            summary="Meet local makers, browse seasonal produce and pick up your weekly coffee."
-            organizerName="Sample community collective"
-            schedule="Saturday, October 17 · 10 am–4 pm"
-            location="Community hall · North entrance"
-            statusLabel="Upcoming"
-            topics={["Coffee", "Crafts", "Local pickup"]}
-            action={
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setNotice("Sample event selected")}
-              >
-                View event
-              </Button>
-            }
-          />
-          <p role="status" className="text-sm text-[var(--text-secondary)]">
-            {notice}
-          </p>
-        </section>
-        <Card>
-          <CardHeader>
-            <CardTitle>Inventory assignment</CardTitle>
-            <CardDescription>
-              Presentation of occurrence-specific stock. These controls are
-              sample state only.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {state === "loading" ? (
-              <>
-                <ProductCardSkeleton />
-                <p role="status">Loading sample inventory…</p>
-              </>
-            ) : state === "empty" ? (
-              <StatePanel
-                title="No products assigned"
-                description="Choose existing inventory for this occurrence."
-                action={
-                  <Button
-                    onClick={() => setNotice("Sample inventory picker opened")}
-                  >
-                    Choose inventory
-                  </Button>
-                }
-              />
-            ) : state === "error" ? (
-              <StatePanel
-                tone="error"
-                title="Inventory is unavailable"
-                description="Stock could not be loaded. Refresh to check availability; unavailable data must not be treated as zero inventory."
-                action={
-                  <Button
-                    variant="outline"
-                    onClick={() => setNotice("Sample refresh requested")}
-                  >
-                    Refresh inventory
-                  </Button>
-                }
-              />
-            ) : (
-              <>
-                <InventoryRows
-                  state={state}
-                  compact={compact}
-                  onNotice={setNotice}
-                />
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </SectionGrid>
-      <EventTimelineExample state={state} long={long} />
-    </div>
-  )
-}
-
-function InventoryRows({
-  state,
-  compact,
-  onNotice,
-}: {
-  state: ExampleState
-  compact: boolean
-  onNotice: (message: string) => void
-}) {
-  const [assigned, setAssigned] = useState(true)
-  return (
-    <>
-      <ActionRow>
-        <StatusPill variant={state === "pending" ? "warning" : "success"}>
-          {state === "pending" ? "Assignment pending" : "Assignment confirmed"}
-        </StatusPill>
-        <span className="text-sm tabular-nums text-[var(--text-secondary)]">
-          12 available
-        </span>
-      </ActionRow>
-      <Table
-        scrollLabel="Sample inventory allocation"
-        density={compact ? "compact" : "comfortable"}
-      >
-        <TableCaption>Stock for this occurrence</TableCaption>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Product</TableHead>
-            <TableHead>Assigned</TableHead>
-            <TableHead>Quantity</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow data-selected={assigned}>
-            <TableCell>
-              Colombia coffee
-              <p className="text-sm text-[var(--text-secondary)]">340 g bag</p>
-            </TableCell>
-            <TableCell>
-              <Checkbox
-                aria-label="Assign Colombia coffee"
-                checked={assigned}
-                onCheckedChange={setAssigned}
-                disabled={state === "pending"}
-              />
-            </TableCell>
-            <TableCell>
-              <Input
-                aria-label="Allocated quantity"
-                type="number"
-                min={0}
-                max={12}
-                defaultValue={6}
-                disabled={!assigned || state === "pending"}
-                className="w-20"
-              />
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-      <p className="text-pretty text-base text-[var(--text-secondary)]">
-        Display availability is not checkout authority. Feature code supplies
-        verified assignment and stock evidence.
-      </p>
-      <Button
-        disabled={state === "pending"}
-        aria-busy={state === "pending"}
-        onClick={() =>
-          onNotice("Sample assignment reviewed. Nothing published.")
-        }
-      >
-        {state === "pending"
-          ? "Waiting for confirmation…"
-          : "Review assignment"}
-      </Button>
-    </>
   )
 }

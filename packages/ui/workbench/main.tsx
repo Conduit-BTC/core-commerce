@@ -24,7 +24,7 @@ import {
   setThemePreference,
   subscribeToTheme,
 } from "@conduit/ui/theme"
-import { Commerce, Events, Orders, type ExampleState } from "./Commerce"
+import { Commerce, Orders, type ExampleState } from "./Commerce"
 import { Controls, FormExample, Overlays, Settings } from "./Controls"
 import { Foundations } from "./Reference"
 import "@conduit/ui/styles/site.css"
@@ -38,7 +38,6 @@ const sections = [
   ["forms", "Forms"],
   ["overlays", "Overlays"],
   ["orders", "Orders"],
-  ["events", "Event / inventory"],
   ["settings", "Settings / status"],
 ] as const
 
@@ -181,9 +180,9 @@ function Workbench() {
             change your browser settings.
           </p>
           <p className="basis-full text-pretty text-sm leading-normal text-[var(--text-secondary)]">
-            State controls apply to Commerce and Event / inventory. All data is
-            fictional; no signer, wallet, relay or account action runs. Resize
-            the browser to inspect phone and desktop layouts.
+            State controls apply to Commerce. All data is fictional; no signer,
+            wallet, relay or account action runs. Resize the browser to inspect
+            phone and desktop layouts.
           </p>
         </div>
       </details>
@@ -234,9 +233,6 @@ function Workbench() {
           </TabsContent>
           <TabsContent value="orders">
             <Orders compact={compact} long={long} />
-          </TabsContent>
-          <TabsContent value="events">
-            <Events state={state} long={long} compact={compact} />
           </TabsContent>
           <TabsContent value="settings">
             <Settings />
