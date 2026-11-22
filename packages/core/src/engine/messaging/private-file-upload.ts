@@ -1,23 +1,23 @@
-import { privateMessageCounterparty } from "../../protocol/private-message-delivery"
+import { privateMessageCounterparty } from "../../legacy/private-message-delivery"
 import { createUploadAuth } from "nostr-tools/nipb7"
-import { normalizePublicHttpsUrl } from "../../network-target-safety"
+import { normalizePublicHttpsUrl } from "../../protocol/network/network-target-safety"
 import {
   encryptPrivateFileBytes,
   MAX_PRIVATE_FILE_BYTES,
   buildPrivateFileRumor,
-} from "../../protocol/private-file-message"
+} from "../../protocol/messaging/private-file-message"
 import {
   readMediaServerPreferences,
   loadMediaServerDraft,
-} from "../../protocol/media-server-preferences"
-import { resolveProductImageUploadTarget } from "../../protocol/product-image-upload"
+} from "../../legacy/media-server-preferences"
+import { resolveProductImageUploadTarget } from "../../legacy/product-image-upload"
 import { encodeBlossomAuthorizationHeader } from "../../platform-web/media/blossom-auth"
 import { getAccountSigner } from "../account/session-signer"
 import {
   assertProtectedReadAuthorization,
   getProtectedReadAuthorization,
 } from "../account/protected-read-authorization"
-import { isValidSignedPublicNostrEvent } from "../../protocol/signed-event"
+import { isValidSignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
 import {
   sendAccountInboxRumor,
   type AccountInboxSendResult,

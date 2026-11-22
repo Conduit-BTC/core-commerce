@@ -1,15 +1,15 @@
 import {
   createPrivateMessageRumor,
   type PrivateMessageEvent,
-} from "../../protocol/private-message-primitives"
+} from "../../legacy/private-message-primitives"
 import {
   publishPrivateMessage,
   privateMessageCounterparty,
-} from "../../protocol/private-message-delivery"
+} from "../../legacy/private-message-delivery"
 import {
   CommerceInboxStore,
   projectDirectOrFileRumor,
-} from "../../protocol/commerce-inbox-store"
+} from "../../legacy/commerce-inbox-store"
 import {
   getProtectedReadAuthorization,
   assertProtectedReadAuthorization,

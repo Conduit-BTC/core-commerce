@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import type { ConduitAppId } from "../protocol/nip89"
+import type { ConduitAppId } from "../legacy/nip89"
 import {
   disconnectRelaySession,
   refreshRelaySessionSettings,
@@ -19,7 +19,7 @@ import {
   isAccountRelaySettingsScope,
   subscribeRelaySettingsChanges,
   setActiveRelaySettingsScope,
-} from "../protocol/relay-settings"
+} from "../legacy/relay-settings"
 import { closeAllProtectedRelayConnections } from "../platform-web/relay/relay-executor"
 import {
   isConduitRelaySettingsReady,

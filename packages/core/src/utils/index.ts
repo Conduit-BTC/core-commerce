@@ -6,7 +6,7 @@ import {
   formatSats,
   getComparablePriceValue,
   getProductPriceDisplay,
-} from "../pricing"
+} from "../protocol/pricing"
 import type { Profile } from "../types"
 
 /**

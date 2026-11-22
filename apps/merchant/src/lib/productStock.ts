@@ -5,7 +5,7 @@ import {
   type ProductFamilyInventorySummary,
   type SignedPublicNostrEvent,
 } from "@conduit/core"
-import { parsePrivateOrderProductFields } from "@conduit/core/protocol/products"
+import { parsePrivateOrderProductFields } from "@conduit/core/legacy/products"
 
 export const LOW_STOCK_THRESHOLD = 5
 

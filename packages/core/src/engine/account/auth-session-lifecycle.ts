@@ -8,7 +8,7 @@ import {
   readPendingLocalKeyRemoval,
   type AuthSession,
   type InvalidatedAuthSessionCleanupOptions,
-} from "../../protocol/auth-session"
+} from "../../legacy/auth-session"
 import { retireRemoteSignerCredentials } from "../../platform-web/signers/remote-signer"
 import type { RemoteSignerKeyVault } from "../../platform-web/signers/remote-signer-vault"
 

@@ -1,10 +1,10 @@
 import type { ConduitDB, MerchantInventoryProduct } from "../../db"
-import { parseProductEvent } from "../../protocol/products"
+import { parseProductEvent } from "../../legacy/products"
 import { verifySignedEventBatches } from "../../platform-web/relay/relay-reader"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../../protocol/signed-event"
+} from "../../protocol/kernel/signed-event"
 
 type Coverage = "complete" | "partial" | "unavailable"
 

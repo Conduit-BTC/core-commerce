@@ -1,13 +1,13 @@
 import { describe, expect, it } from "bun:test"
 import { finalizeEvent } from "nostr-tools"
-import { classifyAccountNetworkReadback } from "../packages/core/src/protocol/account-network-evidence"
+import { classifyAccountNetworkReadback } from "../packages/core/src/legacy/account-network-evidence"
 import {
   attachEventSourceRelayUrl,
   getEventSourceRelayUrls,
   mergeEventSourceRelayUrls,
   verifySignedEvents,
 } from "@conduit/core"
-import * as provenance from "../packages/core/src/protocol/relay-read-provenance"
+import * as provenance from "../packages/core/src/protocol/kernel/relay-read-provenance"
 
 const firstRelay = "wss://first.provenance.test"
 const secondRelay = "wss://second.provenance.test"

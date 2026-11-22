@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   getShopperTrustEvidence,
   type ShopperTrustEvidence,
-} from "../protocol/shopper-trust"
-import { subscribeRelaySettingsChanges } from "../protocol/relay-settings"
+} from "../legacy/shopper-trust"
+import { subscribeRelaySettingsChanges } from "../legacy/relay-settings"
 
 export interface UseShopperTrustEvidenceOptions {
   enabled?: boolean

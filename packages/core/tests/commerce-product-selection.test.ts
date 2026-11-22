@@ -10,7 +10,7 @@ import {
   mergeProductRecordSources,
   reconcileProductRecordsWithDeletions,
   reconcileProductRecordsWithRevisions,
-} from "../src/protocol/commerce-product-selection"
+} from "../src/legacy/commerce-product-selection"
 import type { Product } from "../src"
 
 const author = "a".repeat(64)

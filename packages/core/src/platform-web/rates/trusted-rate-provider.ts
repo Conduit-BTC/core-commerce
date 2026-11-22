@@ -1,4 +1,7 @@
-import { normalizeFiatRates, type BtcUsdRateQuote } from "../../pricing/index"
+import {
+  normalizeFiatRates,
+  type BtcUsdRateQuote,
+} from "../../protocol/pricing/index"
 
 const MEMPOOL_PRICE_URL = "https://mempool.space/api/v1/prices"
 const COINBASE_SPOT_URL = "https://api.coinbase.com/v2/prices/BTC-USD/spot"

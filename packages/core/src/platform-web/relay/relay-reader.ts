@@ -1,14 +1,14 @@
 import {
   attachEventSourceRelayUrl,
   getEventSourceRelayUrls,
-} from "../../protocol/relay-read-provenance"
+} from "../../protocol/kernel/relay-read-provenance"
 export {
   attachEventSourceRelayUrl,
   getEventSourceRelayUrls,
   mergeEventSourceRelayUrls,
-} from "../../protocol/relay-read-provenance"
+} from "../../protocol/kernel/relay-read-provenance"
 /** Public reads own isolated sockets, bounded verification and source coverage. */
-import type { SignedPublicNostrEvent } from "../../protocol/signed-event"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
 import { matchFilter, validateEvent, type Filter } from "nostr-tools"
 import { config } from "../../config"
 import {
@@ -16,7 +16,7 @@ import {
   getGeneralReadRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
   tryNormalizeRelayUrl,
-} from "../../protocol/relay-settings"
+} from "../../legacy/relay-settings"
 import {
   isRelayRateLimited,
   partitionByHealth,
@@ -27,12 +27,12 @@ import {
 import {
   filterEligibleAccountRelayTargets,
   type AccountNetworkLocalStateRepository,
-} from "../../protocol/account-network-local-state"
+} from "../../legacy/account-network-local-state"
 import {
   mergeRelayTargets,
   selectRelayTargets,
   type RelayTarget,
-} from "../../protocol/relay-authority"
+} from "../../legacy/relay-authority"
 import { NostrSignerError } from "../../engine/ports/nostr-event-signer"
 import {
   verifySignedEvents as admitSignedEvents,
@@ -44,7 +44,7 @@ import {
   PublicEventVerificationUnavailableError,
   type VerifiedNostrEvent,
   type VerifySignedPublicNostrEventsOptions,
-} from "../../protocol/verified-public-event"
+} from "../../legacy/verified-public-event"
 export async function verifySignedEvents(
   events: readonly unknown[],
   options: VerifySignedPublicNostrEventsOptions = {}
@@ -109,7 +109,7 @@ export async function verifySignedEventBatches(
 export type {
   VerifySignedPublicNostrEventsOptions,
   VerifySignedPublicNostrEventsResult,
-} from "../../protocol/verified-public-event"
+} from "../../legacy/verified-public-event"
 
 export interface PublicRelayReadSocket {
   readyState: number

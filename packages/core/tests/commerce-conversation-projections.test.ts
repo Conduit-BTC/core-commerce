@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test"
-import * as inbox from "../src/protocol/commerce-inbox"
+import * as inbox from "../src/legacy/commerce-inbox"
 import type { CommerceInboxSnapshot } from "../src"
 import {
   __resetCommerceTestOverrides,

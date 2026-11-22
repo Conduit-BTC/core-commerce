@@ -1,5 +1,5 @@
-import type { VerifiedNostrEvent } from "../protocol/verified-public-event"
-import type { ShippingPolicyQuote } from "../protocol/shipping-policy"
+import type { VerifiedNostrEvent } from "../legacy/verified-public-event"
+import type { ShippingPolicyQuote } from "../legacy/shipping-policy"
 import type {
   KnownOrderStatus,
   OrderItemFulfillmentSchema,

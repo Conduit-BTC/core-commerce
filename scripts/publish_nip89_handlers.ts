@@ -6,7 +6,7 @@ import {
   buildConduitHandlerEventTags,
   getConduitNip89AppDefinition,
   type ConduitAppId,
-} from "../packages/core/src/protocol"
+} from "../packages/core/src/legacy"
 
 type CliOptions = {
   appId: ConduitAppId

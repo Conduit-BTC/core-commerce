@@ -1,4 +1,4 @@
-import { getCommerceInbox } from "@conduit/core/protocol/commerce-inbox"
+import { getCommerceInbox } from "@conduit/core/legacy/commerce-inbox"
 
 interface SeededDirectMessage {
   id: string

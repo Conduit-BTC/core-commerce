@@ -6,8 +6,8 @@ import {
   readRetainedCommerceInbox,
   type CommerceInboxSnapshot,
   type CommerceInbox,
-} from "../protocol/commerce-inbox"
-import { projectCommerceInbox } from "../protocol/commerce"
+} from "../legacy/commerce-inbox"
+import { projectCommerceInbox } from "../legacy/commerce"
 
 /** Own browser wakeups and subscription cleanup independently of React renders. */
 export function observeInbox(

@@ -1,18 +1,18 @@
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,
-} from "../../protocol/relay-authority"
+} from "../../legacy/relay-authority"
 import {
   interpretAccountNetworkRead,
   reconcileAccountNetworkReadDiagnostics,
-} from "../../protocol/account-network-evidence"
+} from "../../legacy/account-network-evidence"
 import { type OwnerRelayListEvidenceRecord } from "../../db"
-import { EVENT_KINDS } from "../../protocol/kinds"
+import { EVENT_KINDS } from "../../protocol/kernel/kinds"
 import {
   fetchPublicEventsWithDiagnostics,
   type PublicRelayReadDiagnosticsResult,
 } from "../../platform-web/relay/relay-reader"
-import { type SignedPublicNostrEvent } from "../../protocol/signed-event"
+import { type SignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
 import {
   OWNER_RELAY_LIST_FETCH_LIMIT,
   type OwnerRelayListEventObservation,
@@ -29,7 +29,7 @@ import {
   newestEvent,
   eventSourceRelayUrls,
   resolutionFromRecord,
-} from "../../protocol/owner-relay-list-evidence-store"
+} from "../../legacy/owner-relay-list-evidence-store"
 export {
   type NormalizedOwnerRelayListPubkey,
   type NetworkPreferenceRelayOutcome,
@@ -60,7 +60,7 @@ export {
   accountNetworkDiscoveryRelayUrls,
   readRetainedOwnerRelayList,
   __resetOwnerRelayListEvidenceForTests,
-} from "../../protocol/owner-relay-list-evidence-store"
+} from "../../legacy/owner-relay-list-evidence-store"
 
 export async function resolveOwnerRelayList(
   pubkey: string,

@@ -1,5 +1,5 @@
 import type { ProtectedReadSessionLifecycle } from "./protected-read-session-lifecycle"
-import type { AuthMethod } from "../../protocol/auth-session"
+import type { AuthMethod } from "../../legacy/auth-session"
 import {
   classifyNostrSignerError,
   isInvalidNip44CiphertextError,
@@ -11,7 +11,7 @@ import {
   type SignedNostrEvent,
   type UnsignedNostrEvent,
 } from "../ports/nostr-event-signer"
-import { isValidSignedPublicNostrEvent } from "../../protocol/signed-event"
+import { isValidSignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
 
 export type SessionSignerErrorCode =
   | "authority_changed"

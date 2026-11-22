@@ -1,5 +1,5 @@
-import { normalizeCheckoutSourceDomain } from "./checkout-source-domain"
-import { encodeProductNaddr } from "./protocol/product-reference"
+import { normalizeCheckoutSourceDomain } from "./protocol/checkout/checkout-source-domain"
+import { encodeProductNaddr } from "./legacy/product-reference"
 import {
   isCheckoutPartnerCode,
   parseCheckoutIntentFragment,

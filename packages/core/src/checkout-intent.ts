@@ -1,12 +1,12 @@
 import {
   checkoutSourceFromReferrer,
   normalizeCheckoutSourceDomain,
-} from "./checkout-source-domain"
-import type { CheckoutSource } from "./checkout-attribution"
+} from "./protocol/checkout/checkout-source-domain"
+import type { CheckoutSource } from "./protocol/checkout/checkout-attribution"
 import {
   decodeProductReference,
   encodeProductNaddr,
-} from "./protocol/product-reference"
+} from "./legacy/product-reference"
 
 export const CHECKOUT_INTENT_MAX_FRAGMENT_BYTES = 8 * 1024
 export const CHECKOUT_INTENT_MAX_JSON_BYTES = 6 * 1024

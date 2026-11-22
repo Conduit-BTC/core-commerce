@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { normalizeCurrencyIdentity } from "../pricing"
+import { normalizeCurrencyIdentity } from "../protocol/pricing"
 import {
   shippingPolicyQuoteSchema,
   shippingMoneyToMinorUnits,
@@ -8,10 +8,10 @@ import {
   normalizeShippingPolicySubdivision,
   hasSameShippingPolicyQuote,
   MERCHANT_SHIPPING_POLICY_D_TAG,
-} from "../protocol/shipping-policy"
-import { EVENT_KINDS } from "../protocol/kinds"
-export { shippingPolicyQuoteSchema } from "../protocol/shipping-policy"
-import { normalizePublicMediaUrl } from "../network-target-safety"
+} from "../legacy/shipping-policy"
+import { EVENT_KINDS } from "../protocol/kernel/kinds"
+export { shippingPolicyQuoteSchema } from "../legacy/shipping-policy"
+import { normalizePublicMediaUrl } from "../protocol/network/network-target-safety"
 
 export {
   productShippingAdjustmentsSchema,
@@ -19,13 +19,13 @@ export {
   productSpecificationSchema,
   productShippingOptionReferenceSchema,
   productSchema,
-} from "../protocol/product-schema"
+} from "../legacy/product-schema"
 export type {
   ProductZapMessagePolicy,
   ProductSpecificationSchema,
   ProductShippingOptionReference,
   ProductSchema,
-} from "../protocol/product-schema"
+} from "../legacy/product-schema"
 
 const publicMediaUrlSchema = z
   .string()

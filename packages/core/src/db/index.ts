@@ -5,16 +5,16 @@ import Dexie, {
   type EntityTable,
   type Table,
 } from "dexie"
-import type { ShippingPolicyQuote } from "../protocol/shipping-policy"
+import type { ShippingPolicyQuote } from "../legacy/shipping-policy"
 import { config } from "../config"
 import type {
   OrderItemFulfillmentSchema,
   ProductShippingOptionReference,
   ProductZapMessagePolicy,
 } from "../schemas"
-import type { AccountNetworkRoutingPolicy } from "../protocol/account-network-routing-policy"
-import type { RelayScanResult } from "../protocol/relay-settings"
-import type { SignedPublicNostrEvent } from "../protocol/signed-event"
+import type { AccountNetworkRoutingPolicy } from "../legacy/account-network-routing-policy"
+import type { RelayScanResult } from "../legacy/relay-settings"
+import type { SignedPublicNostrEvent } from "../protocol/kernel/signed-event"
 import type { ProductSpecification } from "../types"
 import type { WalletDescriptor, WalletProviderId } from "../engine/wallet"
 import type {
@@ -24,7 +24,7 @@ import type {
   InboxProjectionRow,
   InboxRangeRow,
   InboxDeliveryRow,
-} from "../protocol/commerce-inbox-store"
+} from "../legacy/commerce-inbox-store"
 
 export interface StoredOrder {
   id: string
@@ -447,7 +447,7 @@ export type OwnerRelayListLookupCoverage =
   "complete" | "partial" | "unavailable"
 
 export interface OwnerRelayListLookupEvidence {
-  sources?: import("../protocol/account-network-evidence").AccountNetworkReadEvidence["sources"]
+  sources?: import("../legacy/account-network-evidence").AccountNetworkReadEvidence["sources"]
   observedAt: number
   coverage: OwnerRelayListLookupCoverage
   /** True only when this lookup returned a valid, owner-authored kind-10002. */
@@ -547,7 +547,7 @@ export type InboxDeclarationLookupCoverage =
  * observation cannot disappear after a process restart.
  */
 export interface InboxDeclarationLookupEvidence {
-  sources?: import("../protocol/account-network-evidence").AccountNetworkReadEvidence["sources"]
+  sources?: import("../legacy/account-network-evidence").AccountNetworkReadEvidence["sources"]
   observedAt: number
   coverage: InboxDeclarationLookupCoverage
   /** True when the lookup returned an event, including unusable evidence. */

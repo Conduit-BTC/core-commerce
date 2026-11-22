@@ -4,7 +4,7 @@ import {
   isPricingRateQuoteFresh,
   normalizeFiatRates,
   type BtcUsdRateQuote,
-} from "./index"
+} from "../protocol/pricing/index"
 import { fetchTrustedPricingRateQuote } from "../platform-web/rates/trusted-rate-provider"
 import { fetchCommonPricingRateQuote } from "../platform-web/rates/common-rate-provider"
 import { config } from "../config"

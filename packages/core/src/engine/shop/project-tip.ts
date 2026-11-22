@@ -1,13 +1,13 @@
 import { schnorr } from "@noble/curves/secp256k1.js"
 import { config } from "../../config"
 import { normalizePubkey } from "../../utils"
-import { EVENT_KINDS } from "../../protocol/kinds"
+import { EVENT_KINDS } from "../../protocol/kernel/kinds"
 import {
   fetchLnurlPayMetadata,
   fetchZapInvoice,
   validateLightningInvoiceForPayment,
   type LnurlPayMetadata,
-} from "../../protocol/lightning"
+} from "../../legacy/lightning"
 import type {
   NostrEventSigner,
   UnsignedNostrEvent,
@@ -17,11 +17,11 @@ import {
   PROJECT_TIP_MESSAGE,
   PROJECT_TIP_RECIPIENT_PUBKEY,
   validateProjectTipAmount,
-} from "../../protocol/project-tip-authorization"
+} from "../../protocol/checkout/project-tip-authorization"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../../protocol/signed-event"
+} from "../../protocol/kernel/signed-event"
 
 export {
   PROJECT_TIP_AMOUNTS_SATS,
@@ -34,7 +34,7 @@ export {
   isAuthorizedProjectTipDraft,
   validateProjectTipAmount,
   type ProjectTipSigningAuthorization,
-} from "../../protocol/project-tip-authorization"
+} from "../../protocol/checkout/project-tip-authorization"
 
 export function validateProjectTipMetadata(
   metadata: LnurlPayMetadata,

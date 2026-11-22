@@ -1,4 +1,4 @@
-import type { ConduitAppId } from "../../protocol/nip89"
+import type { ConduitAppId } from "../../legacy/nip89"
 
 export type ConduitSessionMode = "guest" | "signed_in"
 

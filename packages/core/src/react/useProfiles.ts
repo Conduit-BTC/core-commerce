@@ -13,14 +13,14 @@ import {
   type CommerceQueryMeta,
   type CommerceReadPolicy,
   type ProfileBatchResult,
-} from "../protocol/commerce"
+} from "../legacy/commerce"
 import {
   hasProfileContent,
   mergeRicherProfile,
   mergeRicherProfiles,
   type ProfileMap,
   type SelectedProfileContext,
-} from "../protocol/profile-cache"
+} from "../legacy/profile-cache"
 import type { Profile } from "../types"
 
 const PROFILE_STALE_TIME_MS = 30 * 60_000

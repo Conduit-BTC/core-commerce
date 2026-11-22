@@ -13,7 +13,7 @@ import {
   searchCachedProfiles,
   searchNetworkProfiles,
   type ProfileSearchResult,
-} from "../protocol/profile-search"
+} from "../legacy/profile-search"
 
 export const PROFILE_SEARCH_SETTLE_MS = 350
 

@@ -13,7 +13,7 @@ import {
   readMediaServerPreferences,
   toReviewedMediaServerEvidence,
   type MediaServerPreferenceResolution,
-} from "../protocol/media-server-preferences"
+} from "../legacy/media-server-preferences"
 import {
   getProductImageUploadErrorMessage,
   prepareProductImageFile,
@@ -24,8 +24,8 @@ import {
   type PreparedProductImage,
   type ProductImageUploadPhase,
   type ProductImageUploadTarget,
-} from "../protocol/product-image-upload"
-import { subscribeRelaySettingsChanges } from "../protocol/relay-settings"
+} from "../legacy/product-image-upload"
+import { subscribeRelaySettingsChanges } from "../legacy/relay-settings"
 
 export interface ProductImageUploadRequest {
   scopeId: string

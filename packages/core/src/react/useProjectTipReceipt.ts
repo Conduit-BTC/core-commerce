@@ -3,7 +3,7 @@ import {
   PROJECT_TIP_RECIPIENT_PUBKEY,
   type PreparedProjectTip,
 } from "../engine/shop/project-tip"
-import { waitForZapReceipt } from "../protocol/lightning"
+import { waitForZapReceipt } from "../legacy/lightning"
 
 /** Observe only the exact prepared tip while its invoice is available. */
 export function useProjectTipReceipt(

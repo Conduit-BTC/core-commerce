@@ -28,17 +28,17 @@ import {
   hasExactLiveProductAvailabilityEvidence,
   type CommerceProductRecord,
   type CommerceQueryMeta,
-} from "../../packages/core/src/protocol/commerce"
+} from "../../packages/core/src/legacy/commerce"
 import {
   getProfilePaymentAddress,
   retainSelectedProfileRows,
-} from "../../packages/core/src/protocol/profile-cache"
-import { parseProfileEvent } from "../../packages/core/src/protocol/profiles"
-import { searchNetworkProfiles } from "../../packages/core/src/protocol/profile-search"
-import { ingestRelayListEvent } from "../../packages/core/src/protocol/relay-list"
+} from "../../packages/core/src/legacy/profile-cache"
+import { parseProfileEvent } from "../../packages/core/src/legacy/profiles"
+import { searchNetworkProfiles } from "../../packages/core/src/legacy/profile-search"
+import { ingestRelayListEvent } from "../../packages/core/src/legacy/relay-list"
 import { closePublicRelayConnections } from "../../packages/core/src/platform-web/relay/relay-reader"
 import { __resetRelayHealth } from "../../packages/core/src/platform-web/relay/relay-health"
-import { admitPublicEvent } from "../../packages/core/src/protocol/verified-public-event"
+import { admitPublicEvent } from "../../packages/core/src/legacy/verified-public-event"
 
 // Disposable identity and destinations exist only in this isolated test app.
 const key = new Uint8Array(32).fill(29)

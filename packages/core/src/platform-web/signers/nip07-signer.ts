@@ -9,7 +9,7 @@ import {
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../../protocol/signed-event"
+} from "../../protocol/kernel/signed-event"
 import {
   withTransientNip07ReadinessRetry,
   type TransientNip07ReadinessRetryOptions,

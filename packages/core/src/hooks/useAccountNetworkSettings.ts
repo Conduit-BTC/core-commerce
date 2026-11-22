@@ -1,4 +1,4 @@
-import { inboxDeclarationEvidenceFacts } from "../protocol/account-network-evidence"
+import { inboxDeclarationEvidenceFacts } from "../legacy/account-network-evidence"
 import {
   useCallback,
   useEffect,
@@ -23,12 +23,12 @@ import {
   filterEligibleAccountRelayTargets,
   subscribeAccountNetworkLocalState,
   type AccountNetworkLocalState,
-} from "../protocol/account-network-local-state"
+} from "../legacy/account-network-local-state"
 import {
   markAccountNetworkSetupPrompt,
   setAccountNetworkRoutingSourceEnabled,
   type AccountNetworkRoutingSource,
-} from "../protocol/account-network-routing-policy"
+} from "../legacy/account-network-routing-policy"
 import {
   publishAccountNetworkMutation,
   recordAccountNetworkRelayScans,
@@ -40,9 +40,9 @@ import {
   type AccountNetworkMutationResult,
   type AccountNetworkSignedKind,
   type ReviewedAccountNetworkMutation,
-} from "../protocol/account-network-mutation"
+} from "../legacy/account-network-mutation"
 
-import { EVENT_KINDS } from "../protocol/kinds"
+import { EVENT_KINDS } from "../protocol/kernel/kinds"
 import {
   planAccountNetworkInspectionTargets,
   type AccountNetworkPreferencesReconciliation,
@@ -60,7 +60,7 @@ import {
   type AccountNetworkRole,
   type AccountNetworkSettingsView,
 } from "../engine/account/network-settings-view"
-import { invalidateInboxDeclaration } from "../protocol/private-message-routing"
+import { invalidateInboxDeclaration } from "../legacy/private-message-routing"
 import {
   getRelayAuthenticationEvidence,
   subscribeRelayAuthenticationEvidence,
@@ -71,7 +71,7 @@ import {
   scanRelaySettingsEntry,
   tryNormalizeRelayUrl,
   type RelayScanResult,
-} from "../protocol/relay-settings"
+} from "../legacy/relay-settings"
 import type { AccountNetworkPreferencesStatus } from "../react/useAccountNetworkPreferences"
 import { INBOX_DECLARATION_QUERY_KEY } from "../react/useInboxDeclaration"
 import { useMediaServerPreferences } from "./useMediaServerPreferences"

@@ -1,7 +1,7 @@
 import {
   hasProfileContent,
   type SelectedProfileContext,
-} from "../protocol/profile-cache"
+} from "../legacy/profile-cache"
 import type { Profile } from "../types"
 import {
   useProfiles,

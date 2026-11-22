@@ -1,4 +1,7 @@
-import type { BtcUsdRateQuote, PricingFiatSource } from "../../pricing/index"
+import type {
+  BtcUsdRateQuote,
+  PricingFiatSource,
+} from "../../protocol/pricing/index"
 
 /** Fixed public destinations. A caller cannot supply an upstream URL. */
 export const PRICING_PROVIDER_URLS = {

@@ -1,12 +1,12 @@
-import { isAccountAuthMethod } from "../../protocol/auth-session"
+import { isAccountAuthMethod } from "../../legacy/auth-session"
 import { config } from "../../config"
-import { getConfiguredIsolatedE2eRelayUrl } from "../../protocol/relay-settings"
+import { getConfiguredIsolatedE2eRelayUrl } from "../../legacy/relay-settings"
 import type { NostrEventSigner } from "../../engine/ports/nostr-event-signer"
 import { serializeSignerOperation } from "../signers/interactive-signer"
 import {
   isExactRelayAuthEvent,
   type SignedPublicNostrEvent,
-} from "../../protocol/signed-event"
+} from "../../protocol/kernel/signed-event"
 
 export type ExactRelayWriteStatus =
   | "acked"

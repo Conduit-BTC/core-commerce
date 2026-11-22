@@ -9,32 +9,32 @@ import {
   HISTORICAL_COMPATIBILITY_ORDER_RELAYS,
   RETIRED_CONDUIT_RELAY_URL,
 } from "../../config"
-import { normalizePublicWebSocketUrl } from "../../network-target-safety"
-import { relayTargetsFromUrls } from "../../protocol/relay-authority"
-import { type AccountNetworkLocalStateRepository } from "../../protocol/account-network-local-state"
-import { EVENT_KINDS } from "../../protocol/kinds"
+import { normalizePublicWebSocketUrl } from "../../protocol/network/network-target-safety"
+import { relayTargetsFromUrls } from "../../legacy/relay-authority"
+import { type AccountNetworkLocalStateRepository } from "../../legacy/account-network-local-state"
+import { EVENT_KINDS } from "../../protocol/kernel/kinds"
 import {
   deriveOrderLifecyclePhase,
   isGuestOrderDataExpired,
   GUEST_ORDER_LOCAL_RETENTION_MS,
-} from "../../protocol/order-lifecycle"
+} from "../../legacy/order-lifecycle"
 import {
   retryPrivateDeliveryTargets,
   type PrivateDeliveryTargetPublisher,
-} from "../../protocol/private-message-delivery"
+} from "../../legacy/private-message-delivery"
 import {
   isApprovedCompatibilityOrderRelayPlan,
   MAX_COMPATIBILITY_ORDER_RELAYS,
   MAX_DECLARED_INBOX_WRITE_RELAYS,
-} from "../../protocol/private-message-routing"
+} from "../../legacy/private-message-routing"
 import {
   normalizeSecureOrIsolatedE2eRelayUrls,
   tryNormalizeRelayUrl,
-} from "../../protocol/relay-settings"
+} from "../../legacy/relay-settings"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../../protocol/signed-event"
+} from "../../protocol/kernel/signed-event"
 
 const RETRY_DELAY_MS = 60_000
 const FOREGROUND_RETRY_DELAY_MS = 15_000
@@ -124,7 +124,7 @@ export interface RetryOrderRelayDeliveryOptions {
     "get"
   >
   inboxDeclarationEvidenceRepository?: Pick<
-    import("../../protocol/inbox-declaration-evidence").InboxDeclarationEvidenceRepository,
+    import("../../legacy/inbox-declaration-evidence").InboxDeclarationEvidenceRepository,
     "get"
   >
   /** Explicit foreground recovery may replay a same-session guest wrap. */

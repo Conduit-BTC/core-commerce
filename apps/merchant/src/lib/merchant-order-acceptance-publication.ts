@@ -1,4 +1,4 @@
-import { sameSignedPublicEvent } from "@conduit/core/protocol/verified-public-event"
+import { sameSignedPublicEvent } from "@conduit/core/legacy/verified-public-event"
 import {
   commitLocalProductWrite,
   getProductListingDeliveryJobId,

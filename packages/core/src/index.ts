@@ -2,20 +2,20 @@
 export * from "./types"
 
 // Protocol
-export * from "./protocol"
-export * from "./protocol/countries"
+export * from "./legacy"
+export * from "./protocol/shipping/countries"
 
 // Schemas
 export * from "./schemas"
 
 // Utils
 export * from "./utils"
-export * from "./network-target-safety"
+export * from "./protocol/network/network-target-safety"
 export * from "./app-links"
 export * from "./checkout-intent"
-export * from "./checkout-partner-registry"
-export * from "./checkout-source-domain"
-export * from "./checkout-attribution"
+export * from "./protocol/checkout/checkout-partner-registry"
+export * from "./protocol/checkout/checkout-source-domain"
+export * from "./protocol/checkout/checkout-attribution"
 
 // Wallets
 export * from "./engine/wallet"
@@ -28,7 +28,7 @@ export {
   type ConduitBuildInfo,
 } from "./build-info"
 
-export { getClientErrorMessage } from "./client-error"
+export { getClientErrorMessage } from "./protocol/kernel/client-error"
 
 export {
   buildBugReportUrl,
@@ -81,7 +81,7 @@ export {
   type ShopperPriceDisplayOptions,
   type ShopperPriceDisplayState,
   type ShopperPricePreference,
-} from "./pricing"
+} from "./protocol/pricing"
 export {
   BTC_USD_RATE_QUERY_KEY,
   getBtcUsdRateQueryKey,
@@ -106,7 +106,7 @@ export type {
   PricingRateInput,
   SourcePriceQuote,
   SupportedProductPriceCurrency,
-} from "./pricing"
+} from "./protocol/pricing"
 
 // Config
 export {

@@ -67,7 +67,7 @@ import {
   type AuthMethod,
   AUTH_REVISION_STORAGE_KEY,
   AUTH_STORAGE_KEY,
-} from "../protocol/auth-session"
+} from "../legacy/auth-session"
 import {
   retireAuthSession,
 } from "../engine/account/auth-session-lifecycle"
@@ -127,7 +127,7 @@ type RemoteSignerState =
   | "active"
   | "recoverable"
 
-export type { AuthMethod } from "../protocol/auth-session"
+export type { AuthMethod } from "../legacy/auth-session"
 export type AuthSignerCapabilities = AccountSignerCapabilities
 
 export type AuthSignerReadiness =

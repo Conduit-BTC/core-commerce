@@ -4,16 +4,16 @@ import {
   ownerRelayListEvidenceFacts,
   inboxDeclarationEvidenceFacts,
   type AccountNetworkPreferenceFacts,
-} from "../../protocol/account-network-evidence"
+} from "../../legacy/account-network-evidence"
 import { config } from "../../config"
-import type { AccountNetworkLocalState } from "../../protocol/account-network-local-state"
+import type { AccountNetworkLocalState } from "../../legacy/account-network-local-state"
 import type { AccountNetworkPreferencesReconciliation } from "./network-preferences"
 import type { RelayAuthEvidenceState } from "../../platform-web/relay/relay-executor"
 import {
   tryNormalizeRelayUrl,
   type RelayScanResult,
-} from "../../protocol/relay-settings"
-import { MAX_DECLARED_INBOX_WRITE_RELAYS } from "../../protocol/private-message-routing"
+} from "../../legacy/relay-settings"
+import { MAX_DECLARED_INBOX_WRITE_RELAYS } from "../../legacy/private-message-routing"
 
 export type AccountNetworkRole = "read" | "publish" | "private_inbox"
 export type AccountNetworkRelayReachability =

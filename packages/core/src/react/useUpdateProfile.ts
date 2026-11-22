@@ -1,15 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useLayoutEffect, useRef } from "react"
-import type { ConduitAppId } from "../protocol/nip89"
-import type { ProfileBatchResult } from "../protocol/commerce"
+import type { ConduitAppId } from "../legacy/nip89"
+import type { ProfileBatchResult } from "../legacy/commerce"
 import {
   compareSelectedProfileContexts,
   type SelectedProfileContext,
-} from "../protocol/profile-cache"
+} from "../legacy/profile-cache"
 import {
   ProfilePublishSupersededError,
   publishProfileContext,
-} from "../protocol/profiles"
+} from "../legacy/profiles"
 import type { Profile } from "../types"
 import {
   getProfileQueryPerspectiveKey,

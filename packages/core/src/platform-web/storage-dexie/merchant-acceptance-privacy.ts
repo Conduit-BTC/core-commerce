@@ -8,7 +8,7 @@ import {
 import {
   CommerceInboxStore,
   type InboxCipher,
-} from "../../protocol/commerce-inbox-store"
+} from "../../legacy/commerce-inbox-store"
 import { getProtectedReadAuthorization } from "../../engine/account/protected-read-authorization"
 
 const FORMAT = "device-encrypted-v1" as const

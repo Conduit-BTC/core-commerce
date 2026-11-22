@@ -5,9 +5,9 @@ import { useConduitSession } from "./ConduitSessionContext"
 import {
   inspectOwnPrivateMessageRelayReadiness,
   type OwnPrivateMessageRelayReadiness,
-} from "../protocol/messaging"
-import { invalidateInboxDeclaration } from "../protocol/private-message-routing"
-import { subscribeRelaySettingsChanges } from "../protocol/relay-settings"
+} from "../legacy/messaging"
+import { invalidateInboxDeclaration } from "../legacy/private-message-routing"
+import { subscribeRelaySettingsChanges } from "../legacy/relay-settings"
 
 /**
  * Read-only NIP-17 inbox-declaration readiness.

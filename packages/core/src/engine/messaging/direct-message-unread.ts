@@ -1,5 +1,5 @@
 import type { StoredMessage } from "../../db"
-import { getCommerceInbox } from "../../protocol/commerce-inbox"
+import { getCommerceInbox } from "../../legacy/commerce-inbox"
 
 /** Legacy migration predicate; unread authority comes from encrypted projections. */
 export function isUnreadInboundDirectMessage(row: StoredMessage): boolean {

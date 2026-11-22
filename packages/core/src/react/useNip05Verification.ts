@@ -3,7 +3,7 @@ import {
   getNip05Verification,
   parseNip05Identifier,
   type Nip05VerificationResult,
-} from "../protocol/nip05"
+} from "../legacy/nip05"
 
 export type Nip05TrustStatus =
   "absent" | "checking" | "valid" | "invalid" | "unknown"

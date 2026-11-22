@@ -7,12 +7,12 @@ import {
 import {
   filterEligibleAccountRelayTargets,
   type AccountNetworkLocalStateRepository,
-} from "../../protocol/account-network-local-state"
+} from "../../legacy/account-network-local-state"
 import {
   mergeRelayTargets,
   selectRelayTargets,
   type RelayTarget,
-} from "../../protocol/relay-authority"
+} from "../../legacy/relay-authority"
 import type { SignedNostrEvent } from "../ports/nostr-event-signer"
 import type { ProtectedReadAuthorization } from "../account/protected-read-authorization"
 

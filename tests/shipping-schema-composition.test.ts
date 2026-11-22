@@ -13,7 +13,7 @@ import {
   quoteShippingPolicy,
   shippingPolicyQuoteSchema,
 } from "@conduit/core"
-import { parsePrivateOrderShippingPolicyTags } from "../packages/core/src/protocol/shipping-policy"
+import { parsePrivateOrderShippingPolicyTags } from "../packages/core/src/legacy/shipping-policy"
 import { admitPublicEvent } from "@conduit/core"
 
 // Disposable deterministic identity for signed offline fixtures only.

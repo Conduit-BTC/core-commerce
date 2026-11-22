@@ -9,7 +9,7 @@ import {
 import {
   isExactRelayAuthEvent,
   isValidSignedPublicNostrEvent,
-} from "../../protocol/signed-event"
+} from "../../protocol/kernel/signed-event"
 import { config } from "../../config"
 import {
   assertProtectedReadAuthorization,
@@ -29,7 +29,7 @@ import {
 import {
   getConfiguredIsolatedE2eRelayUrl,
   normalizeRelayUrl,
-} from "../../protocol/relay-settings"
+} from "../../legacy/relay-settings"
 import { serializeSignerOperation } from "../signers/interactive-signer"
 
 export interface PlainNostrFilter {

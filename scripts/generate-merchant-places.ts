@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { gzipSync } from "node:zlib"
 import { format, resolveConfig } from "prettier"
-import { SHIPPING_COUNTRIES } from "../packages/core/src/protocol/countries"
+import { SHIPPING_COUNTRIES } from "../packages/core/src/protocol/shipping/countries"
 
 // Usage: bun scripts/generate-merchant-places.ts cities500.zip admin1CodesASCII.txt admin2Codes.txt
 const [citiesPath, admin1Path, admin2Path] = process.argv.slice(2)
