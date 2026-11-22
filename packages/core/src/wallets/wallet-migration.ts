@@ -11,7 +11,7 @@ import {
   type WalletNetwork,
   type WalletRegistry,
   type WalletRegistryStore,
-} from "./index"
+} from "../engine/wallet/index"
 import { registerNwcWalletAtomically } from "../platform-web/storage-dexie/wallet-storage"
 import { closeBuyerNwcSession } from "./nwc/buyer-nwc-session"
 import { notifyWalletChangeFallback } from "../platform-web/storage/wallet-change-fallback"

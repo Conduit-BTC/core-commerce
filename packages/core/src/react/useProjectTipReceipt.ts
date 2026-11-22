@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import {
   PROJECT_TIP_RECIPIENT_PUBKEY,
   type PreparedProjectTip,
-} from "../protocol/project-tip"
+} from "../engine/shop/project-tip"
 import { waitForZapReceipt } from "../protocol/lightning"
 
 /** Observe only the exact prepared tip while its invoice is available. */

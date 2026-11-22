@@ -49,18 +49,18 @@ import {
   reconcileAccountNetworkPreferences,
   type AccountNetworkPreferencesReconciliation,
   type ReconcileAccountNetworkPreferencesOptions,
-} from "./network-preferences"
+} from "../engine/account/network-preferences"
 import {
   NostrSignerError,
   type NostrEventSigner,
   type UnsignedNostrEvent,
-} from "./nostr-event-signer"
+} from "../engine/ports/nostr-event-signer"
 import {
   accountNetworkDiscoveryRelayUrls,
   applyOwnerRelayListDistributionOutcomes,
   applyOwnerRelayListDistributionStage,
   normalizeOwnerRelayListPubkey,
-} from "./owner-relay-list-evidence"
+} from "../engine/runtime/owner-relay-list-evidence"
 import {
   sharedInboxDiscoveryRelayUrls,
   type InboxDeclarationResolution,

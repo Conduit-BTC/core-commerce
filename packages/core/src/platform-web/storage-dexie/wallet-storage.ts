@@ -1,5 +1,5 @@
 import { db } from "../../db/index"
-import { getAccountSigner } from "../../protocol/session-signer"
+import { getAccountSigner } from "../../engine/account/session-signer"
 import { getNwcUriFingerprint } from "../../wallets/nwc/nwc"
 import {
   getWalletDefaultUpdates,
@@ -8,7 +8,7 @@ import {
   type WalletDescriptor,
   type WalletNetwork,
   type WalletRegistryStore,
-} from "../../wallets/index"
+} from "../../engine/wallet/index"
 import { readAuthSession } from "../../protocol/auth-session"
 
 import type { NwcCredentialStore } from "../../wallets/wallet-migration"

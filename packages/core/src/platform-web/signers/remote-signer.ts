@@ -10,13 +10,13 @@ import {
   type AuthStorage,
 } from "../../protocol/auth-session"
 import type { Nip46AuthSession } from "../../protocol/nip46-auth-session"
-import { isInvalidNip44CiphertextError } from "../../protocol/nostr-event-signer"
+import { isInvalidNip44CiphertextError } from "../../engine/ports/nostr-event-signer"
 import type {
   AccountSignerCapabilities,
   NostrKeySigner,
   SignedNostrEvent,
   UnsignedNostrEvent,
-} from "../../protocol/nostr-event-signer"
+} from "../../engine/ports/nostr-event-signer"
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js"
 import { generateSecretKey, getPublicKey } from "nostr-tools"
 import {

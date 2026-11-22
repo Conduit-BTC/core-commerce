@@ -1,4 +1,4 @@
-import type { NostrEventSigner } from "./nostr-event-signer"
+import type { NostrEventSigner } from "../ports/nostr-event-signer"
 import {
   installProtectedReadSigner,
   removeProtectedReadSigner,

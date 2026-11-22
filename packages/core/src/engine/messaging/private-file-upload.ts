@@ -1,23 +1,23 @@
-import { privateMessageCounterparty } from "./private-message-delivery"
+import { privateMessageCounterparty } from "../../protocol/private-message-delivery"
 import { createUploadAuth } from "nostr-tools/nipb7"
-import { normalizePublicHttpsUrl } from "../network-target-safety"
+import { normalizePublicHttpsUrl } from "../../network-target-safety"
 import {
   encryptPrivateFileBytes,
   MAX_PRIVATE_FILE_BYTES,
   buildPrivateFileRumor,
-} from "./private-file-message"
+} from "../../protocol/private-file-message"
 import {
   readMediaServerPreferences,
   loadMediaServerDraft,
-} from "./media-server-preferences"
-import { resolveProductImageUploadTarget } from "./product-image-upload"
-import { encodeBlossomAuthorizationHeader } from "../platform-web/media/blossom-auth"
-import { getAccountSigner } from "./session-signer"
+} from "../../protocol/media-server-preferences"
+import { resolveProductImageUploadTarget } from "../../protocol/product-image-upload"
+import { encodeBlossomAuthorizationHeader } from "../../platform-web/media/blossom-auth"
+import { getAccountSigner } from "../account/session-signer"
 import {
   assertProtectedReadAuthorization,
   getProtectedReadAuthorization,
-} from "./protected-read-authorization"
-import { isValidSignedPublicNostrEvent } from "./signed-event"
+} from "../account/protected-read-authorization"
+import { isValidSignedPublicNostrEvent } from "../../protocol/signed-event"
 import {
   sendAccountInboxRumor,
   type AccountInboxSendResult,

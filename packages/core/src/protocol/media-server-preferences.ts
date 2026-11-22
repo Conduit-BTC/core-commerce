@@ -52,12 +52,15 @@ import {
   tryNormalizeRelayUrl,
   type RelaySettingsPlanningSnapshot,
 } from "./relay-settings"
-import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"
+import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "./signed-event"
-import { NostrSignerError, type NostrEventSigner } from "./nostr-event-signer"
+import {
+  NostrSignerError,
+  type NostrEventSigner,
+} from "../engine/ports/nostr-event-signer"
 
 /**
  * BUD-03 ordered Blossom server preferences (kind 10063).

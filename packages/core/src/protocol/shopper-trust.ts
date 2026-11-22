@@ -32,7 +32,7 @@ import {
   type PublicRelayReadResult,
   verifySignedEvents,
 } from "../platform-web/relay/relay-reader"
-import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"
+import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import { getRelayLists } from "./relay-list"
 import { planRelayReads } from "./relay-planner"
 import {

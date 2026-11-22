@@ -9,8 +9,8 @@ import { EVENT_KINDS } from "./kinds"
 import {
   createAcceptedInboxSendCheckpoint,
   type AccountInboxSendResult,
-} from "./inbox-send"
-import { getAccountSigner } from "./session-signer"
+} from "../engine/messaging/inbox-send"
+import { getAccountSigner } from "../engine/account/session-signer"
 import { appendConduitClientTag } from "./nip89"
 import { parseOrderMessageRumorEvent, type ParsedOrderMessage } from "./orders"
 import {

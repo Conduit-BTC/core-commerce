@@ -1,4 +1,7 @@
-import { type WalletDescriptor, type WalletNetwork } from "./index"
+import {
+  type WalletDescriptor,
+  type WalletNetwork,
+} from "../engine/wallet/index"
 
 const PROVIDER_NAMES: Record<string, string> = {
   nwc: "NWC",

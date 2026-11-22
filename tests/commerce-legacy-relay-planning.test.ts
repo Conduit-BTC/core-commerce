@@ -18,7 +18,7 @@ import { getProtectedReadAuthorization } from "@conduit/core"
 import {
   installProtectedReadSigner,
   __resetProtectedReadSigner,
-} from "../packages/core/src/protocol/protected-read-authorization"
+} from "../packages/core/src/engine/account/protected-read-authorization"
 import type { NostrKeySigner } from "@conduit/core"
 import type { InboxDeclarationResolution } from "@conduit/core"
 import { admitPublicEvent } from "@conduit/core"

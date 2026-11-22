@@ -7,8 +7,8 @@ import {
   __resetProtectedReadSigner,
   getProtectedReadAuthorization,
   installProtectedReadSigner,
-} from "../../packages/core/src/protocol/protected-read-authorization"
-import type { NostrEventSigner } from "../../packages/core/src/protocol/nostr-event-signer"
+} from "../../packages/core/src/engine/account/protected-read-authorization"
+import type { NostrEventSigner } from "../../packages/core/src/engine/ports/nostr-event-signer"
 
 const ACCOUNT_KEY = new Uint8Array(32).fill(31)
 const OTHER_ACCOUNT_KEY = new Uint8Array(32).fill(32)

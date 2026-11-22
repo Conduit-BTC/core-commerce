@@ -12,7 +12,7 @@ import type { BunkerPointer } from "nostr-tools/nip46"
 import { SimplePool } from "nostr-tools/pool"
 
 import { generateId } from "../../utils"
-import { isInvalidNip44CiphertextError } from "../../protocol/nostr-event-signer"
+import { isInvalidNip44CiphertextError } from "../../engine/ports/nostr-event-signer"
 
 const NIP46_EVENT_KIND = 24133
 const RESPONSE_REPLAY_WINDOW_SECONDS = 10

@@ -1,7 +1,7 @@
 import { isAccountAuthMethod } from "../../protocol/auth-session"
 import { config } from "../../config"
 import { getConfiguredIsolatedE2eRelayUrl } from "../../protocol/relay-settings"
-import type { NostrEventSigner } from "../../protocol/nostr-event-signer"
+import type { NostrEventSigner } from "../../engine/ports/nostr-event-signer"
 import { serializeSignerOperation } from "../signers/interactive-signer"
 import {
   isExactRelayAuthEvent,

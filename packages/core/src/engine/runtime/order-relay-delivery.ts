@@ -3,38 +3,38 @@ import {
   type OrderLifecycle,
   type OrderRelayDeliveryStatus,
   type ConduitDB,
-} from "../db"
+} from "../../db"
 import {
   CANONICAL_APP_BACKPLANE_RELAYS,
   HISTORICAL_COMPATIBILITY_ORDER_RELAYS,
   RETIRED_CONDUIT_RELAY_URL,
-} from "../config"
-import { normalizePublicWebSocketUrl } from "../network-target-safety"
-import { relayTargetsFromUrls } from "./relay-authority"
-import { type AccountNetworkLocalStateRepository } from "./account-network-local-state"
-import { EVENT_KINDS } from "./kinds"
+} from "../../config"
+import { normalizePublicWebSocketUrl } from "../../network-target-safety"
+import { relayTargetsFromUrls } from "../../protocol/relay-authority"
+import { type AccountNetworkLocalStateRepository } from "../../protocol/account-network-local-state"
+import { EVENT_KINDS } from "../../protocol/kinds"
 import {
   deriveOrderLifecyclePhase,
   isGuestOrderDataExpired,
   GUEST_ORDER_LOCAL_RETENTION_MS,
-} from "./order-lifecycle"
+} from "../../protocol/order-lifecycle"
 import {
   retryPrivateDeliveryTargets,
   type PrivateDeliveryTargetPublisher,
-} from "./private-message-delivery"
+} from "../../protocol/private-message-delivery"
 import {
   isApprovedCompatibilityOrderRelayPlan,
   MAX_COMPATIBILITY_ORDER_RELAYS,
   MAX_DECLARED_INBOX_WRITE_RELAYS,
-} from "./private-message-routing"
+} from "../../protocol/private-message-routing"
 import {
   normalizeSecureOrIsolatedE2eRelayUrls,
   tryNormalizeRelayUrl,
-} from "./relay-settings"
+} from "../../protocol/relay-settings"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "./signed-event"
+} from "../../protocol/signed-event"
 
 const RETRY_DELAY_MS = 60_000
 const FOREGROUND_RETRY_DELAY_MS = 15_000
@@ -124,7 +124,7 @@ export interface RetryOrderRelayDeliveryOptions {
     "get"
   >
   inboxDeclarationEvidenceRepository?: Pick<
-    import("./inbox-declaration-evidence").InboxDeclarationEvidenceRepository,
+    import("../../protocol/inbox-declaration-evidence").InboxDeclarationEvidenceRepository,
     "get"
   >
   /** Explicit foreground recovery may replay a same-session guest wrap. */

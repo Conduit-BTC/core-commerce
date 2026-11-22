@@ -2,9 +2,9 @@ import { planLegacyDirectMessageRead } from "./commerce-read-relay-plan"
 import type { RelayTarget } from "./relay-authority"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
-import { sendPrivateAttachment } from "./private-file-upload"
-import { sendAccountInboxRumor } from "./inbox-send"
-import type { AccountInboxSendResult } from "./inbox-send"
+import { sendPrivateAttachment } from "../engine/messaging/private-file-upload"
+import { sendAccountInboxRumor } from "../engine/messaging/inbox-send"
+import type { AccountInboxSendResult } from "../engine/messaging/inbox-send"
 import { retryPrivateDeliveries } from "./private-message-delivery"
 import { liveQuery } from "dexie"
 import {
@@ -38,30 +38,33 @@ import {
   classifyNostrSignerError,
   type NostrKeySigner,
   type SignedNostrEvent,
-} from "./nostr-event-signer"
+} from "../engine/ports/nostr-event-signer"
 import type { ParsedOrderMessage } from "./orders"
 import {
   assertProtectedReadAuthorization,
   getProtectedReadAuthorization,
   subscribeProtectedReadSignerRevocation,
   type ProtectedReadAuthorization,
-} from "./protected-read-authorization"
+} from "../engine/account/protected-read-authorization"
 import {
   readProtectedInbox,
   type ProtectedInboxReadResult,
   type ReadProtectedInboxOptions,
-} from "./protected-inbox-read"
+} from "../engine/runtime/protected-inbox-read"
 import {
   visitProtectedInboxHistoryPage,
   bindProtectedInboxHistoryCursor,
   isCompleteProtectedInboxRead,
-} from "./protected-inbox-history"
+} from "../engine/runtime/protected-inbox-history"
 import {
   planInboxReadRelays,
   resolveInboxDeclaration,
   type InboxDeclarationResolution,
 } from "./private-message-routing"
-import { getAccountSigner, SessionSigner } from "./session-signer"
+import {
+  getAccountSigner,
+  SessionSigner,
+} from "../engine/account/session-signer"
 import type { RelayFailureCode } from "../platform-web/relay/relay-executor"
 
 const INBOX_READ_FAILURE_CODES = new Set<RelayFailureCode>([

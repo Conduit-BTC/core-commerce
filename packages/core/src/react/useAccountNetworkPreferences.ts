@@ -9,7 +9,7 @@ import {
   hydrateAccountNetworkPreferences,
   reconcileAccountNetworkPreferences,
   type AccountNetworkPreferencesReconciliation,
-} from "../protocol/network-preferences"
+} from "../engine/account/network-preferences"
 
 export type AccountNetworkPreferencesStatus =
   "idle" | "reconciling" | "ready" | "error"

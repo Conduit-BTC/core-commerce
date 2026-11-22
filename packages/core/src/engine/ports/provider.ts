@@ -1,5 +1,5 @@
-import type { ConduitAppId } from "../protocol/nip89"
-import type { WalletProviderId } from "./index"
+import type { ConduitAppId } from "../../protocol/nip89"
+import type { WalletProviderId } from "../wallet/index"
 
 export interface WalletPaymentDiagnostic {
   title: string

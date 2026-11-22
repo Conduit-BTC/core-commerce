@@ -1,4 +1,4 @@
-import type { ConduitConfig } from "../config"
+import type { ConduitConfig } from "../../config"
 
 export type WalletKind = "connected"
 
@@ -325,4 +325,4 @@ export class WalletRegistry {
   }
 }
 
-export * from "./provider"
+export * from "../ports/provider"

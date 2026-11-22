@@ -30,13 +30,13 @@ import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "./signed-event"
-import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"
-import type { OwnerRelayListEvidenceRepository } from "./owner-relay-list-evidence"
+import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
+import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
 import {
   publishSignedEventFrameToRelay,
   type ExactRelayWriteStatus,
 } from "../platform-web/relay/relay-writer"
-import type { NostrEventSigner } from "./nostr-event-signer"
+import type { NostrEventSigner } from "../engine/ports/nostr-event-signer"
 import { normalizePublicWebSocketUrl } from "../network-target-safety"
 import {
   dexieAccountNetworkLocalStateRepository,

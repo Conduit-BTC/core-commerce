@@ -846,7 +846,7 @@ async function currentOwnerGrantSelection(
   relayUrl: string,
   repositories?: {
     owner?: Pick<
-      import("./owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
+      import("../engine/runtime/owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
       "get"
     >
     inbox?: Pick<
@@ -940,7 +940,7 @@ export async function filterEligibleAccountRelayTargets(input: {
   operation: RelayOperation
   repository?: Pick<AccountNetworkLocalStateRepository, "get">
   ownerRelayListEvidenceRepository?: Pick<
-    import("./owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
+    import("../engine/runtime/owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
     "get"
   >
   inboxDeclarationEvidenceRepository?: Pick<

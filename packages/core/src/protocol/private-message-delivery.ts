@@ -21,7 +21,10 @@ import {
 } from "./commerce-inbox-store"
 import { waitForVisibleDocument } from "../platform-web/signers/interactive-signer"
 import { EVENT_KINDS } from "./kinds"
-import { type AccountSigner, type NostrKeySigner } from "./nostr-event-signer"
+import {
+  type AccountSigner,
+  type NostrKeySigner,
+} from "../engine/ports/nostr-event-signer"
 import {
   assertPrivateMessageFitsTransport,
   completePrivateMessageEvent,
@@ -53,7 +56,7 @@ import {
   getProtectedReadAuthorization,
   hasProtectedReadAuthority,
   type ProtectedReadAuthorization,
-} from "./protected-read-authorization"
+} from "../engine/account/protected-read-authorization"
 import { getRelayLists } from "./relay-list"
 import {
   getRelayPublishTargetStatus,

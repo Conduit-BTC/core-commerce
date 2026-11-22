@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { subscribeUnreadDirectMessageCount } from "../protocol/direct-message-unread"
+import { subscribeUnreadDirectMessageCount } from "../engine/messaging/direct-message-unread"
 
 export interface UnreadDirectMessageCountState {
   /** Unread cached direct messages; 0 without a pubkey or while unavailable. */

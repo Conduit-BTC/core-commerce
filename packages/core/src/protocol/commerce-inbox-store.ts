@@ -15,11 +15,14 @@ import {
   type PrivateMessageEvent,
 } from "./private-message-primitives"
 import { parseOrderMessageRumorEvent, type ParsedOrderMessage } from "./orders"
-import { NostrSignerError, type SignedNostrEvent } from "./nostr-event-signer"
+import {
+  NostrSignerError,
+  type SignedNostrEvent,
+} from "../engine/ports/nostr-event-signer"
 import {
   assertProtectedReadAuthorization,
   type ProtectedReadAuthorization,
-} from "./protected-read-authorization"
+} from "../engine/account/protected-read-authorization"
 import { isValidSignedPublicNostrEvent } from "./signed-event"
 import { MAX_RELAY_MESSAGE_CHARS } from "./relay-wire-limits"
 

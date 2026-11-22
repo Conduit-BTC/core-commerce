@@ -1,15 +1,15 @@
 import type { AuthSession } from "../../protocol/auth-session"
 import type { LocalKeySigner } from "./local-key"
-import type { NostrKeySigner } from "../../protocol/nostr-event-signer"
+import type { NostrKeySigner } from "../../engine/ports/nostr-event-signer"
 import type { RemoteSignerConnection } from "./remote-signer"
-import { createProtectedReadSessionLifecycle } from "../../protocol/protected-read-session-lifecycle"
+import { createProtectedReadSessionLifecycle } from "../../engine/account/protected-read-session-lifecycle"
 import {
   installAccountSigner,
   retireAccountSigner,
   SessionSigner,
   SessionSignerError,
   type SessionSignerOptions,
-} from "../../protocol/session-signer"
+} from "../../engine/account/session-signer"
 
 /**
  * One AuthProvider connection owns live resources from acquisition to retirement.

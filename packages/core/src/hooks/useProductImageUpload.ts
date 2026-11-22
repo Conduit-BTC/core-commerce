@@ -7,7 +7,7 @@ import {
   useState,
 } from "react"
 import { useQuery } from "@tanstack/react-query"
-import type { AccountSigner } from "../protocol/nostr-event-signer"
+import type { AccountSigner } from "../engine/ports/nostr-event-signer"
 import { useAuth, type AuthMethod } from "../context/AuthContext"
 import {
   readMediaServerPreferences,

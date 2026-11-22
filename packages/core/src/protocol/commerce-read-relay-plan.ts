@@ -1,8 +1,8 @@
 import {
   getPublicFeedReadPlan,
   type PublicReadScope,
-} from "./public-feed-read-scope"
-import { NostrSignerError } from "./nostr-event-signer"
+} from "../engine/shop/public-feed-read-scope"
+import { NostrSignerError } from "../engine/ports/nostr-event-signer"
 import { config } from "../config"
 import { configuredRelayTargets } from "./account-network-local-state"
 import {
@@ -10,9 +10,9 @@ import {
   relayTargetsFromUrls,
   type RelayTarget,
 } from "./relay-authority"
-import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"
-import type { OwnerRelayListEvidenceRepository } from "./owner-relay-list-evidence"
-import type { ReadProtectedInboxOptions } from "./protected-inbox-read"
+import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
+import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
+import type { ReadProtectedInboxOptions } from "../engine/runtime/protected-inbox-read"
 import {
   getCommerceReadRelayUrls,
   getGeneralReadRelayUrls,

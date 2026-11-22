@@ -15,8 +15,11 @@ import {
 } from "../pricing"
 import { parsePrivateOrderProductFields, parseProductEvent } from "./products"
 import { EVENT_KINDS } from "./kinds"
-import { getAccountSigner } from "./session-signer"
-import type { AccountSigner, UnsignedNostrEvent } from "./nostr-event-signer"
+import { getAccountSigner } from "../engine/account/session-signer"
+import type {
+  AccountSigner,
+  UnsignedNostrEvent,
+} from "../engine/ports/nostr-event-signer"
 import type { ConduitAppId } from "./nip89"
 import { publishWithPlanner } from "./relay-publish"
 import {

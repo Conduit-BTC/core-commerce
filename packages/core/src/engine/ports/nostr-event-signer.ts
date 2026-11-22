@@ -1,6 +1,6 @@
-import type { AuthMethod } from "./auth-session"
-import { isTransientNip07BridgeError } from "../platform-web/signers/signing-retry"
-import type { SignedPublicNostrEvent } from "./signed-event"
+import type { AuthMethod } from "../../protocol/auth-session"
+import { isTransientNip07BridgeError } from "../../platform-web/signers/signing-retry"
+import type { SignedPublicNostrEvent } from "../../protocol/signed-event"
 
 export interface UnsignedNostrEvent {
   kind: number

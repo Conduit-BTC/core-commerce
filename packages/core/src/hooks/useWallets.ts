@@ -1,7 +1,7 @@
 import {
   lockedWalletRuntime as lockedRuntime,
   type WalletRuntimeState,
-} from "../wallets/wallet-runtime"
+} from "../engine/wallet/wallet-runtime"
 import {
   useCallback,
   useEffect,
@@ -12,12 +12,12 @@ import {
 } from "react"
 import { config } from "../config"
 import { useAuth } from "../context/AuthContext"
-import { getAccountSigner } from "../protocol/session-signer"
+import { getAccountSigner } from "../engine/account/session-signer"
 import {
   getWalletDefaultReplacement,
   getWalletNetworkFromLightningConfig,
   type WalletDescriptor,
-} from "../wallets/index"
+} from "../engine/wallet/index"
 import { parseNwcUri } from "../wallets/nwc/nwc"
 import { subscribeToWalletDescriptorChanges } from "../db/index"
 
@@ -45,7 +45,7 @@ import {
   WALLET_STORAGE_INITIALIZATION_ERROR,
   WalletDescriptorSubscriptionCoordinator,
   WalletInitializationCoordinator,
-} from "../wallets/wallet-initialization"
+} from "../engine/wallet/wallet-initialization"
 import {
   notifyWalletChangeFallback,
   subscribeToWalletChangeFallback,
@@ -57,7 +57,7 @@ import {
  */
 const NWC_MOUNT_WARM_MAX_AGE_MS = 30_000
 
-export type { WalletRuntimeState } from "../wallets/wallet-runtime"
+export type { WalletRuntimeState } from "../engine/wallet/wallet-runtime"
 
 export interface UseWalletsReturn {
   wallets: WalletDescriptor[]

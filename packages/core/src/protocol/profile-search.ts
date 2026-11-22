@@ -1,7 +1,7 @@
 import {
   getPublicFeedReadPlan,
   type PublicReadScope,
-} from "./public-feed-read-scope"
+} from "../engine/shop/public-feed-read-scope"
 import type { SignedPublicNostrEvent } from "./signed-event"
 import type { Filter } from "nostr-tools"
 import { config } from "../config"
@@ -33,7 +33,7 @@ import {
   type ProfileFrontier,
 } from "./profile-cache"
 import { parseProfileEvent } from "./profile-cache"
-import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"
+import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 
 export const PROFILE_SEARCH_MIN_QUERY_LENGTH = 1
 /**

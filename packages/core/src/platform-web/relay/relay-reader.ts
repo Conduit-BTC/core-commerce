@@ -33,7 +33,7 @@ import {
   selectRelayTargets,
   type RelayTarget,
 } from "../../protocol/relay-authority"
-import { NostrSignerError } from "../../protocol/nostr-event-signer"
+import { NostrSignerError } from "../../engine/ports/nostr-event-signer"
 import {
   verifySignedEvents as admitSignedEvents,
   __resetPublicEventVerificationForTests,

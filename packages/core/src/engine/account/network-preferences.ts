@@ -2,8 +2,8 @@ import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
-} from "./relay-authority"
-import { inboxDeclarationEvidenceFacts } from "./account-network-evidence"
+} from "../../protocol/relay-authority"
+import { inboxDeclarationEvidenceFacts } from "../../protocol/account-network-evidence"
 import {
   accountNetworkDiscoveryRelayUrls,
   dexieOwnerRelayListEvidenceRepository,
@@ -14,36 +14,36 @@ import {
   type OwnerRelayListEvidenceRepository,
   type OwnerRelayListEvidenceRecord,
   type ResolveOwnerRelayListOptions,
-} from "./owner-relay-list-evidence"
+} from "../runtime/owner-relay-list-evidence"
 import {
   dexieInboxDeclarationEvidenceRepository,
   normalizeInboxDeclarationEvidencePubkey,
   type InboxDeclarationEvidenceRecord,
-} from "./inbox-declaration-evidence"
+} from "../../protocol/inbox-declaration-evidence"
 import {
   applyAuthoritativeAccountNetworkReadds,
   configuredRelayTargets,
   dexieAccountNetworkLocalStateRepository,
   normalizeAccountNetworkLocalState,
   type AccountNetworkLocalStateRepository,
-} from "./account-network-local-state"
+} from "../../protocol/account-network-local-state"
 import {
   readRetainedInboxDeclaration,
   resolveInboxDeclaration,
   type InboxDeclarationResolution,
   type ResolveInboxDeclarationOptions,
-} from "./private-message-routing"
+} from "../../protocol/private-message-routing"
 import {
   createRelaySettingsFromPreferences,
   normalizeOwnerSelectedRelayUrls,
   type RelaySettingsPlanningSnapshot,
   type RelaySettingsState,
-} from "./relay-settings"
+} from "../../protocol/relay-settings"
 import { getAccountRelayScope } from "./session"
 import {
   classifyAccountNetworkPersonalRelayEvidence,
   reconcileAccountNetworkRoutingPolicy,
-} from "./account-network-routing-policy"
+} from "../../protocol/account-network-routing-policy"
 
 export type NetworkRoleMembership = "published" | "pending" | null
 

@@ -1,20 +1,20 @@
 import {
   createPrivateMessageRumor,
   type PrivateMessageEvent,
-} from "./private-message-primitives"
+} from "../../protocol/private-message-primitives"
 import {
   publishPrivateMessage,
   privateMessageCounterparty,
-} from "./private-message-delivery"
+} from "../../protocol/private-message-delivery"
 import {
   CommerceInboxStore,
   projectDirectOrFileRumor,
-} from "./commerce-inbox-store"
+} from "../../protocol/commerce-inbox-store"
 import {
   getProtectedReadAuthorization,
   assertProtectedReadAuthorization,
-} from "./protected-read-authorization"
-import { getAccountSigner } from "./session-signer"
+} from "../account/protected-read-authorization"
+import { getAccountSigner } from "../account/session-signer"
 
 export interface AccountInboxSendResult {
   recipient: "accepted"

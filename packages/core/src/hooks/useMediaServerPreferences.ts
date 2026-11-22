@@ -7,7 +7,7 @@ import {
   useState,
 } from "react"
 import { useQuery } from "@tanstack/react-query"
-import type { AccountSigner } from "../protocol/nostr-event-signer"
+import type { AccountSigner } from "../engine/ports/nostr-event-signer"
 import {
   addMediaServerPreference,
   loadMediaServerDraft,
@@ -27,7 +27,7 @@ import {
   type MediaServerPublishOutcome,
   type MediaServerPublishResult,
 } from "../protocol/media-server-preferences"
-import { NostrSignerError } from "../protocol/nostr-event-signer"
+import { NostrSignerError } from "../engine/ports/nostr-event-signer"
 import { subscribeRelaySettingsChanges } from "../protocol/relay-settings"
 
 const MEDIA_SERVER_PREFERENCES_QUERY_KEY = "media-server-preferences"

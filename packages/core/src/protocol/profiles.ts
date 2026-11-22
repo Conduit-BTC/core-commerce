@@ -6,8 +6,8 @@ import { normalizePublicMediaUrl } from "../network-target-safety"
 import { EVENT_KINDS } from "./kinds"
 import { getProfiles, type ProfileBatchQuery } from "./commerce"
 import { appendConduitClientTag, type ConduitAppId } from "./nip89"
-import { getAccountSigner } from "./session-signer"
-import type { UnsignedNostrEvent } from "./nostr-event-signer"
+import { getAccountSigner } from "../engine/account/session-signer"
+import type { UnsignedNostrEvent } from "../engine/ports/nostr-event-signer"
 import {
   projectProfileContent,
   createSelectedProfileContext,

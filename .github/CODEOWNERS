@@ -26,7 +26,8 @@ LICENSE @ericfj2140 @JamesTsetsekas
 packages/core/src/platform-web/signers/local-key/** @ericfj2140 @JamesTsetsekas
 packages/core/src/context/AuthContext.tsx @ericfj2140 @JamesTsetsekas
 packages/core/src/protocol/auth-session*.ts @ericfj2140 @JamesTsetsekas
-packages/core/src/protocol/session-signer.ts @ericfj2140 @JamesTsetsekas
+packages/core/src/engine/account/auth-session*.ts @ericfj2140 @JamesTsetsekas
+packages/core/src/engine/account/session-signer.ts @ericfj2140 @JamesTsetsekas
 packages/ui/src/components/LocalKeyImportForm.tsx @ericfj2140 @JamesTsetsekas
 packages/ui/src/components/SignerSwitch.tsx @ericfj2140 @JamesTsetsekas
 apps/*/src/components/SignerSwitch.tsx @ericfj2140 @JamesTsetsekas

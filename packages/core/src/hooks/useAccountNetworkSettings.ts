@@ -8,7 +8,7 @@ import {
   useState,
 } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import type { AccountSigner } from "../protocol/nostr-event-signer"
+import type { AccountSigner } from "../engine/ports/nostr-event-signer"
 import { config } from "../config"
 import {
   useAuth,
@@ -46,7 +46,7 @@ import { EVENT_KINDS } from "../protocol/kinds"
 import {
   planAccountNetworkInspectionTargets,
   type AccountNetworkPreferencesReconciliation,
-} from "../protocol/network-preferences"
+} from "../engine/account/network-preferences"
 import {
   buildAccountNetworkSettingsView,
   createCandidateNetworkRelayRow,
@@ -59,7 +59,7 @@ import {
   type AccountNetworkRelayRowView,
   type AccountNetworkRole,
   type AccountNetworkSettingsView,
-} from "../protocol/network-settings-view"
+} from "../engine/account/network-settings-view"
 import { invalidateInboxDeclaration } from "../protocol/private-message-routing"
 import {
   getRelayAuthenticationEvidence,

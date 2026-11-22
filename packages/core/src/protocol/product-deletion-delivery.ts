@@ -158,7 +158,7 @@ export type ProductDeletionRelayPublisher = (input: {
     "get"
   >
   ownerRelayListEvidenceRepository?: Pick<
-    import("./owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
+    import("../engine/runtime/owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
     "get"
   >
 }) => Promise<ProductDeletionPublisherResult>
@@ -189,7 +189,7 @@ export interface ProductDeletionDeliveryOptions {
     "get"
   >
   ownerRelayListEvidenceRepository?: Pick<
-    import("./owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
+    import("../engine/runtime/owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
     "get"
   >
   now?: () => number

@@ -4,7 +4,7 @@ import {
   getMarketWalletStore,
   getMarketWalletRegistry,
 } from "@conduit/core/platform-web/storage-dexie/wallet-storage"
-import { lookupAccountReceivingInvoice } from "@conduit/core/wallets/wallet-receiving"
+import { lookupAccountReceivingInvoice } from "@conduit/core/engine/wallet/wallet-receiving"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   createContext,

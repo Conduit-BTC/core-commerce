@@ -1,4 +1,4 @@
-import type { ReceivingWalletBinding } from "../wallets/receiving"
+import type { ReceivingWalletBinding } from "../engine/wallet/receiving"
 import Dexie, {
   liveQuery,
   type DexieOptions,
@@ -16,7 +16,7 @@ import type { AccountNetworkRoutingPolicy } from "../protocol/account-network-ro
 import type { RelayScanResult } from "../protocol/relay-settings"
 import type { SignedPublicNostrEvent } from "../protocol/signed-event"
 import type { ProductSpecification } from "../types"
-import type { WalletDescriptor, WalletProviderId } from "../wallets"
+import type { WalletDescriptor, WalletProviderId } from "../engine/wallet"
 import type {
   InboxDeletionRow,
   InboxDeviceKey,

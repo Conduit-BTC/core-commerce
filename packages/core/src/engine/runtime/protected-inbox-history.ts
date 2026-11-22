@@ -1,5 +1,5 @@
-import type { AccountNetworkLocalStateRepository } from "./account-network-local-state"
-import type { SignedNostrEvent } from "./nostr-event-signer"
+import type { AccountNetworkLocalStateRepository } from "../../protocol/account-network-local-state"
+import type { SignedNostrEvent } from "../ports/nostr-event-signer"
 import {
   readProtectedInbox,
   type ProtectedInboxReadResult,
@@ -8,9 +8,9 @@ import {
 import {
   assertProtectedReadAuthorization,
   type ProtectedReadAuthorization,
-} from "./protected-read-authorization"
-import { isValidSignedPublicNostrEvent } from "./signed-event"
-import type { RelayTarget } from "./relay-authority"
+} from "../account/protected-read-authorization"
+import { isValidSignedPublicNostrEvent } from "../../protocol/signed-event"
+import type { RelayTarget } from "../../protocol/relay-authority"
 
 const PAGE_LIMIT = 50
 const BOUNDARY_LIMIT = 512

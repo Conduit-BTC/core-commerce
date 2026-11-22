@@ -20,12 +20,12 @@ import {
   subscribeProtectedReadSignerRevocation,
   type ProtectedReadAuthorization,
   type ProtectedReadRelayAuthenticationSuppression,
-} from "../../protocol/protected-read-authorization"
+} from "../../engine/account/protected-read-authorization"
 import {
   NostrSignerError,
   type SignedNostrEvent,
   type UnsignedNostrEvent,
-} from "../../protocol/nostr-event-signer"
+} from "../../engine/ports/nostr-event-signer"
 import {
   getConfiguredIsolatedE2eRelayUrl,
   normalizeRelayUrl,

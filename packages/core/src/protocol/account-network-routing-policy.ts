@@ -1,5 +1,5 @@
 import { ownerRelayListEvidenceFacts } from "./account-network-evidence"
-import type { OwnerRelayListResolution } from "./owner-relay-list-evidence"
+import type { OwnerRelayListResolution } from "../engine/runtime/owner-relay-list-evidence"
 
 export const ACCOUNT_NETWORK_ROUTING_POLICY_VERSION = 1
 

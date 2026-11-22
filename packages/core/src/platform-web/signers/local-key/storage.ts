@@ -1,4 +1,4 @@
-import { NostrSignerError } from "../../../protocol/nostr-event-signer"
+import { NostrSignerError } from "../../../engine/ports/nostr-event-signer"
 
 // Security-critical. This database contains account secret bytes. Never expose
 // records through a barrel, application store, diagnostic or migration payload.

@@ -1,4 +1,4 @@
-import type { PublicReadScope } from "./public-feed-read-scope"
+import type { PublicReadScope } from "../engine/shop/public-feed-read-scope"
 import type { Filter } from "nostr-tools"
 import type { CachedProfile } from "../db"
 import type { Profile } from "../types"

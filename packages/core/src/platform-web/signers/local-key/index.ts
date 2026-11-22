@@ -8,7 +8,7 @@ import {
   type NostrKeySigner,
   type SignedNostrEvent,
   type UnsignedNostrEvent,
-} from "../../../protocol/nostr-event-signer"
+} from "../../../engine/ports/nostr-event-signer"
 import {
   LocalKeyStorage,
   clearRecord,

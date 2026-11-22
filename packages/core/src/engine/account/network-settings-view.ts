@@ -4,13 +4,16 @@ import {
   ownerRelayListEvidenceFacts,
   inboxDeclarationEvidenceFacts,
   type AccountNetworkPreferenceFacts,
-} from "./account-network-evidence"
-import { config } from "../config"
-import type { AccountNetworkLocalState } from "./account-network-local-state"
+} from "../../protocol/account-network-evidence"
+import { config } from "../../config"
+import type { AccountNetworkLocalState } from "../../protocol/account-network-local-state"
 import type { AccountNetworkPreferencesReconciliation } from "./network-preferences"
-import type { RelayAuthEvidenceState } from "../platform-web/relay/relay-executor"
-import { tryNormalizeRelayUrl, type RelayScanResult } from "./relay-settings"
-import { MAX_DECLARED_INBOX_WRITE_RELAYS } from "./private-message-routing"
+import type { RelayAuthEvidenceState } from "../../platform-web/relay/relay-executor"
+import {
+  tryNormalizeRelayUrl,
+  type RelayScanResult,
+} from "../../protocol/relay-settings"
+import { MAX_DECLARED_INBOX_WRITE_RELAYS } from "../../protocol/private-message-routing"
 
 export type AccountNetworkRole = "read" | "publish" | "private_inbox"
 export type AccountNetworkRelayReachability =
@@ -619,7 +622,7 @@ export function buildAccountNetworkSettingsView(input: {
     label: "Read and Publish" | "Private inbox",
     eventId: string,
     urls: readonly string[],
-    outcomes: readonly import("../db").NetworkPreferenceRelayOutcome[]
+    outcomes: readonly import("../../db").NetworkPreferenceRelayOutcome[]
   ) => {
     const byUrl = new Map(
       outcomes.map((outcome) => [outcome.relayUrl, outcome])

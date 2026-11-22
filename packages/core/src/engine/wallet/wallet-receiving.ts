@@ -4,9 +4,9 @@ import {
   nwcGetInfo,
   parseNwcUri,
   type NwcLookupInvoiceResult,
-} from "./nwc/nwc"
-import { getAccountSigner } from "../protocol/session-signer"
-import { getMarketWalletStore } from "../platform-web/storage-dexie/wallet-storage"
+} from "../../wallets/nwc/nwc"
+import { getAccountSigner } from "../account/session-signer"
+import { getMarketWalletStore } from "../../platform-web/storage-dexie/wallet-storage"
 import { type ReceivingWalletBinding } from "./receiving"
 
 async function ownedReceivingWallet(

@@ -1,9 +1,9 @@
 import { compareCommercePrices } from "../pricing"
 import type { Product } from "../types"
 import { EVENT_KINDS } from "./kinds"
-import { NostrSignerError } from "./nostr-event-signer"
+import { NostrSignerError } from "../engine/ports/nostr-event-signer"
 import { canonicalizeProductTags } from "./products"
-import type { PublicReadScope } from "./public-feed-read-scope"
+import type { PublicReadScope } from "../engine/shop/public-feed-read-scope"
 import {
   filterProductRecordsForRead,
   filterExactProductRecordsForRead,

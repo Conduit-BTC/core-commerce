@@ -3,18 +3,18 @@ import {
   type CommerceRelayExecutor,
   type RelayAuthOutcome,
   type RelayQueryResult,
-} from "../platform-web/relay/relay-executor"
+} from "../../platform-web/relay/relay-executor"
 import {
   filterEligibleAccountRelayTargets,
   type AccountNetworkLocalStateRepository,
-} from "./account-network-local-state"
+} from "../../protocol/account-network-local-state"
 import {
   mergeRelayTargets,
   selectRelayTargets,
   type RelayTarget,
-} from "./relay-authority"
-import type { SignedNostrEvent } from "./nostr-event-signer"
-import type { ProtectedReadAuthorization } from "./protected-read-authorization"
+} from "../../protocol/relay-authority"
+import type { SignedNostrEvent } from "../ports/nostr-event-signer"
+import type { ProtectedReadAuthorization } from "../account/protected-read-authorization"
 
 export type ProtectedInboxCoverage = "complete" | "partial" | "unavailable"
 

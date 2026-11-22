@@ -4,13 +4,13 @@ import {
   sealMerchantAcceptanceEvidence,
 } from "../platform-web/storage-dexie/merchant-acceptance-privacy"
 import { verifySignedEventBatches } from "../platform-web/relay/relay-reader"
-import { merchantOrderAcceptanceBindings } from "./merchant-order-acceptance-bindings"
+import { merchantOrderAcceptanceBindings } from "../engine/merchant/merchant-order-acceptance-bindings"
 import { db, type MerchantInventoryAcceptedOrder } from "../db"
 import { normalizeCurrencyIdentity } from "../pricing"
-import { recoverMerchantInventoryProduct } from "./merchant-inventory-recovery"
+import { recoverMerchantInventoryProduct } from "../engine/merchant/merchant-inventory-recovery"
 import { orderSchema, type OrderSchema, type ProductSchema } from "../schemas"
 import { parseProductEvent } from "./products"
-import { getAccountSigner } from "./session-signer"
+import { getAccountSigner } from "../engine/account/session-signer"
 import { waitForVisibleDocument } from "../platform-web/signers/interactive-signer"
 import {
   compareReplaceableEventFrontiers,

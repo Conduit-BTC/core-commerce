@@ -1,7 +1,7 @@
 import {
   getPublicFeedReadScopeKey,
   type PublicReadScope,
-} from "../protocol/public-feed-read-scope"
+} from "../engine/shop/public-feed-read-scope"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {

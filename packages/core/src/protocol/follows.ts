@@ -1,7 +1,7 @@
 import {
   getPublicFeedReadPlan,
   type PublicReadScope,
-} from "./public-feed-read-scope"
+} from "../engine/shop/public-feed-read-scope"
 /**
  * NIP-02 contact-list helpers.
  *
@@ -15,9 +15,12 @@ import { normalizePublicWebSocketUrl } from "../network-target-safety"
 import type { AccountNetworkLocalStateRepository } from "./account-network-local-state"
 import { EVENT_KINDS } from "./kinds"
 import { appendConduitClientTag, type ConduitAppId } from "./nip89"
-import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"
-import { NostrSignerError, type UnsignedNostrEvent } from "./nostr-event-signer"
-import { getAccountSigner } from "./session-signer"
+import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
+import {
+  NostrSignerError,
+  type UnsignedNostrEvent,
+} from "../engine/ports/nostr-event-signer"
+import { getAccountSigner } from "../engine/account/session-signer"
 import {
   getRelayLists,
   getRelayListsDetailed,

@@ -2,7 +2,7 @@ import type {
   NetworkPreferenceReadbackStatus,
   NetworkPreferenceRelayOutcome,
 } from "../db"
-import type { OwnerRelayListResolution } from "./owner-relay-list-evidence"
+import type { OwnerRelayListResolution } from "../engine/runtime/owner-relay-list-evidence"
 import type { InboxDeclarationResolution } from "./private-message-routing"
 import type {
   PublicRelayReadDiagnosticsResult,

@@ -16,7 +16,7 @@ import {
   NostrSignerError,
   type NostrKeySigner,
   type UnsignedNostrEvent,
-} from "./nostr-event-signer"
+} from "../engine/ports/nostr-event-signer"
 import { parseOrderMessageRumorEvent } from "./orders"
 import {
   __resetInboxDeclarationCache,

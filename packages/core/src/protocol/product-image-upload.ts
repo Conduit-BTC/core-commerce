@@ -18,7 +18,7 @@ import {
   NostrSignerError,
   type NostrEventSigner,
   type SignedNostrEvent,
-} from "./nostr-event-signer"
+} from "../engine/ports/nostr-event-signer"
 
 export const PRODUCT_IMAGE_FALLBACK_SERVER = "https://blossom.nostr.build"
 export const PRODUCT_IMAGE_UPLOAD_AUTH_TTL_SECONDS = 5 * 60

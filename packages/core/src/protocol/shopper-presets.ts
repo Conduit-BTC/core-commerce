@@ -2,8 +2,11 @@ import type { SignedPublicNostrEvent } from "./signed-event"
 import type { Filter } from "nostr-tools"
 import { xchacha20poly1305 } from "@noble/ciphers/chacha.js"
 import { argon2idAsync } from "@noble/hashes/argon2.js"
-import type { AccountSigner, UnsignedNostrEvent } from "./nostr-event-signer"
-import { getAccountSigner } from "./session-signer"
+import type {
+  AccountSigner,
+  UnsignedNostrEvent,
+} from "../engine/ports/nostr-event-signer"
+import { getAccountSigner } from "../engine/account/session-signer"
 import { z } from "zod"
 import { config } from "../config"
 import {
@@ -22,8 +25,8 @@ import {
   getEventSourceRelayUrls,
 } from "../platform-web/relay/relay-reader"
 import { appendConduitClientTag, type ConduitAppId } from "./nip89"
-import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"
-import { NostrSignerError } from "./nostr-event-signer"
+import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
+import { NostrSignerError } from "../engine/ports/nostr-event-signer"
 import { getRelayLists } from "./relay-list"
 import { planPublicEventReadbackTargets, planRelayReads } from "./relay-planner"
 import {

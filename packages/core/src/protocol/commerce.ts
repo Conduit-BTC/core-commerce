@@ -1,7 +1,7 @@
 import {
   getPublicFeedReadPlan,
   type PublicReadScope,
-} from "./public-feed-read-scope"
+} from "../engine/shop/public-feed-read-scope"
 import {
   BROAD_AUTHOR_HINT_LIMIT,
   planCommerceReadRelayPlan,
@@ -41,7 +41,7 @@ import {
   type CommerceInbox,
   type CommerceInboxSnapshot,
 } from "./commerce-inbox"
-import { getAccountSigner } from "./session-signer"
+import { getAccountSigner } from "../engine/account/session-signer"
 import type { CachedOrderMessage, CachedProfile, StoredMessage } from "../db"
 import { config } from "../config"
 import { configuredRelayTargets } from "./account-network-local-state"
@@ -91,7 +91,7 @@ export {
   getLocalProductDeletionSnapshot,
 } from "./commerce-product-cache"
 import { EVENT_KINDS } from "./kinds"
-import { NostrSignerError } from "./nostr-event-signer"
+import { NostrSignerError } from "../engine/ports/nostr-event-signer"
 import {
   extractFollowPubkeys,
   isPlausibleFollowListEventTimestamp,
@@ -108,7 +108,7 @@ import {
   getEventSourceRelayUrls,
   mergeEventSourceRelayUrls,
 } from "../platform-web/relay/relay-reader"
-import type { OwnerRelayListEvidenceRepository } from "./owner-relay-list-evidence"
+import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
 import {
   resolveInboxDeclaration,
   type InboxDeclarationResolution,
@@ -147,11 +147,11 @@ import {
   readProtectedInbox,
   type ProtectedInboxAuthSummary,
   type ReadProtectedInboxOptions,
-} from "./protected-inbox-read"
+} from "../engine/runtime/protected-inbox-read"
 import {
   hasProtectedReadAuthority,
   type ProtectedReadAuthorization,
-} from "./protected-read-authorization"
+} from "../engine/account/protected-read-authorization"
 
 // Keep author-scoped product filters small enough for public relays that
 // reject or truncate very large authors arrays. This is a transport batch

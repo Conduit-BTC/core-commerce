@@ -29,7 +29,7 @@ import {
 import { readCurrentProductWriteRevision } from "./local-product-write"
 import { publishSignedEventToRelay } from "./relay-publish"
 import type { RelayTarget } from "./relay-authority"
-import type { OwnerRelayListEvidenceRepository } from "./owner-relay-list-evidence"
+import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
 
 const DEFAULT_MAX_RELAY_ATTEMPTS = 6
 const DEFAULT_MAX_JOBS = 8

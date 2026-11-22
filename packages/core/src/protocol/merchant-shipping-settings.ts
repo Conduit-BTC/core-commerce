@@ -1,11 +1,14 @@
-import type { AccountSigner, UnsignedNostrEvent } from "./nostr-event-signer"
-import { getAccountSigner } from "./session-signer"
+import type {
+  AccountSigner,
+  UnsignedNostrEvent,
+} from "../engine/ports/nostr-event-signer"
+import { getAccountSigner } from "../engine/account/session-signer"
 import { config } from "../config"
 import { configuredRelayTargets } from "./account-network-local-state"
 import { db, type ConduitDB } from "../db"
 import { SHIPPING_COUNTRIES } from "./countries"
 import { EVENT_KINDS } from "./kinds"
-import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"
+import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import { getRelayLists } from "./relay-list"
 import { planRelayReads } from "./relay-planner"
 import { mergeRelayTargets, type RelayTarget } from "./relay-authority"

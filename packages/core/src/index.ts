@@ -18,7 +18,7 @@ export * from "./checkout-source-domain"
 export * from "./checkout-attribution"
 
 // Wallets
-export * from "./wallets"
+export * from "./engine/wallet"
 
 // Build provenance
 export {
@@ -313,4 +313,4 @@ export {
 } from "./react/useUpdateProfile"
 export { useCommerceInbox } from "./react/useCommerceInbox"
 
-export * from "./protocol/public-feed-read-scope"
+export * from "./engine/shop/public-feed-read-scope"

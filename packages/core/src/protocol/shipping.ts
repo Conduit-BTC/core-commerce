@@ -34,7 +34,7 @@ import {
 } from "../platform-web/relay/relay-reader"
 import { filterEligibleAccountRelayTargets } from "./account-network-local-state"
 import type { RelayTarget } from "./relay-authority"
-import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"
+import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import { getRelayLists } from "./relay-list"
 import { planRelayReads } from "./relay-planner"
 import { normalizeOwnerSelectedRelayUrls } from "./relay-settings"

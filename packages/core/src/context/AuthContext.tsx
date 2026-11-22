@@ -23,7 +23,7 @@ import type {
   AccountSigner,
   AccountSignerCapabilities,
   NostrKeySigner,
-} from "../protocol/nostr-event-signer"
+} from "../engine/ports/nostr-event-signer"
 import {
   Nip07SessionSigner,
   type Nip07SessionSignerError,
@@ -31,7 +31,7 @@ import {
 import {
   SessionSigner,
   SessionSignerError,
-} from "../protocol/session-signer"
+} from "../engine/account/session-signer"
 import {
   abandonRemoteSignerConnection,
   commitRemoteSignerConnection,
@@ -70,11 +70,11 @@ import {
 } from "../protocol/auth-session"
 import {
   retireAuthSession,
-} from "../protocol/auth-session-lifecycle"
+} from "../engine/account/auth-session-lifecycle"
 import { withBrowserAuthOperationLock } from "../platform-web/signers/auth-operation-lock"
 import { isTransientNip07BridgeError } from "../platform-web/signers/signing-retry"
 import { AuthConnection } from "../platform-web/signers/auth-connection"
-import { createAccountIdentityScope } from "../protocol/session"
+import { createAccountIdentityScope } from "../engine/account/session"
 import { RemoteSignerResumeController } from "../platform-web/signers/remote-signer-resume"
 
 export type AuthStatus =
