@@ -6,19 +6,19 @@ import {
   readRetainedOwnerRelayList,
   reconcileOwnerRelayListEvidence,
   resolveOwnerRelayList,
-} from "../packages/core/src/protocol/owner-relay-list-evidence"
+} from "@conduit/core"
 import {
   __resetInboxDeclarationCache,
   primeInboxDeclarationEvidence,
   readRetainedInboxDeclarationEvidence,
   resolveInboxDeclaration,
-} from "../packages/core/src/protocol/private-message-routing"
+} from "@conduit/core"
 import {
   createInMemoryInboxDeclarationEvidenceRepository,
   mergeInboxDeclarationEvidence,
-} from "../packages/core/src/protocol/inbox-declaration-evidence"
-import { admitPublicEvent } from "../packages/core/src/protocol/verified-public-event"
-import { filterEligibleAccountRelayTargets } from "../packages/core/src/protocol/account-network-local-state"
+} from "@conduit/core"
+import { admitPublicEvent } from "@conduit/core"
+import { filterEligibleAccountRelayTargets } from "@conduit/core"
 import * as ownerStore from "../packages/core/src/protocol/owner-relay-list-evidence-store"
 import * as inboxStore from "../packages/core/src/protocol/private-message-retained-evidence"
 

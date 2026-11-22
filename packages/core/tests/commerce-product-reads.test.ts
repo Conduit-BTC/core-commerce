@@ -10,8 +10,9 @@ import {
 } from "bun:test"
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
-import { config } from "../src/config"
-import { ConduitDB, db } from "../src/db"
+import { config } from "../src"
+import { db } from "../src"
+import { ConduitDB } from "../src/db"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
@@ -19,7 +20,7 @@ import {
   cacheSignedProductListingEvent,
   getCachedMerchantStorefront,
   getMerchantStorefront,
-} from "../src/protocol/commerce"
+} from "../src"
 
 const testDb = new ConduitDB(`product-reads-${crypto.randomUUID()}`, {
   indexedDB,

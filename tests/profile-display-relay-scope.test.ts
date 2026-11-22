@@ -1,22 +1,22 @@
-import { getPublicFeedReadPlan } from "../packages/core/src/protocol/public-feed-read-scope"
-import { fetchSignedEventsFanoutDetailed } from "../packages/core/src/protocol/relay-reader"
-import { emptyAccountNetworkLocalState } from "../packages/core/src/protocol/account-network-local-state"
-import { searchNetworkProfiles } from "../packages/core/src/protocol/profile-search"
-import { readLatestFollowLists } from "../packages/core/src/protocol/follows"
+import { getPublicFeedReadPlan } from "@conduit/core"
+import { fetchSignedEventsFanoutDetailed } from "@conduit/core"
+import { emptyAccountNetworkLocalState } from "@conduit/core"
+import { searchNetworkProfiles } from "@conduit/core"
+import { readLatestFollowLists } from "@conduit/core"
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
-import { config } from "../packages/core/src/config"
-import type { CachedProfile, CachedProduct } from "../packages/core/src/db"
+import { config } from "@conduit/core"
+import type { CachedProfile, CachedProduct } from "@conduit/core"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
   getProfiles,
-} from "../packages/core/src/protocol/commerce"
-import { parseRelayListEvent } from "../packages/core/src/protocol/relay-list"
+} from "@conduit/core"
+import { parseRelayListEvent } from "@conduit/core"
 import {
   closePublicRelayConnections,
   type PublicRelayReadSocket,
-} from "../packages/core/src/protocol/relay-reader"
+} from "@conduit/core"
 import { admitFixture } from "./helpers/public-event"
 
 const fixtureKey = new Uint8Array(32).fill(7)

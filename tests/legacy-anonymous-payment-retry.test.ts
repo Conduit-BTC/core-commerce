@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { createSelectedProfileContext } from "@conduit/core"
-import { ConduitDB, db, type OrderLifecycle } from "@conduit/core/db"
+import { db, type OrderLifecycle } from "@conduit/core"
+import { ConduitDB } from "@conduit/core/db"
 import { requiresAcceptedOrderPaymentContinuation } from "../apps/market/src/lib/checkout-order-attempt"
 import { runOrderRetryPayment } from "../apps/market/src/lib/order-payment-retry"
 import {

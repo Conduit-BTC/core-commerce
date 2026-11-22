@@ -3,7 +3,7 @@ import { createRequire } from "node:module"
 const { QueryClient } = createRequire(
   new URL("../apps/market/package.json", import.meta.url)
 )("@tanstack/react-query")
-import { config } from "../packages/core/src/config"
+import { config } from "@conduit/core"
 import { getProductCatalogQueryKey } from "../apps/market/src/lib/productCatalogRead"
 import { getGlobalProductSearchQueryKey } from "../apps/market/src/lib/marketBrowseModel"
 

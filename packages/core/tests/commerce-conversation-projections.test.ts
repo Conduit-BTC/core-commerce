@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test"
 import * as inbox from "../src/protocol/commerce-inbox"
-import type { CommerceInboxSnapshot } from "../src/protocol/commerce-inbox"
+import type { CommerceInboxSnapshot } from "../src"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
   getDirectMessageThread,
   projectCommerceInbox,
-} from "../src/protocol/commerce"
-import type { ParsedDirectMessage } from "../src/protocol/messaging"
-import type { ParsedOrderMessage } from "../src/protocol/orders"
-import { extractOrderSummary } from "../src/protocol/order-summary"
-import { getEffectiveMerchantOrderStatus } from "../src/protocol/order-status"
+} from "../src"
+import type { ParsedDirectMessage } from "../src"
+import type { ParsedOrderMessage } from "../src"
+import { extractOrderSummary } from "../src"
+import { getEffectiveMerchantOrderStatus } from "../src"
 
 const buyer = "b".repeat(64)
 const merchant = "a".repeat(64)

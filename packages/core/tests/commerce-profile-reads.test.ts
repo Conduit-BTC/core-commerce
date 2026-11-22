@@ -10,15 +10,16 @@ import {
 } from "bun:test"
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
-import { config } from "../src/config"
-import { ConduitDB, db, type CachedProfile } from "../src/db"
+import { config } from "../src"
+import { db, type CachedProfile } from "../src"
+import { ConduitDB } from "../src/db"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
   getProfiles,
-} from "../src/protocol/commerce"
-import { parseRelayListEvent } from "../src/protocol/relay-list"
-import { admitPublicEvent } from "../src/protocol/verified-public-event"
+} from "../src"
+import { parseRelayListEvent } from "../src"
+import { admitPublicEvent } from "../src"
 
 const testDb = new ConduitDB(`profile-reads-${crypto.randomUUID()}`, {
   indexedDB,

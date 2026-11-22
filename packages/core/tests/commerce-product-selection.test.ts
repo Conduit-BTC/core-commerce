@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import { type CommerceProductRecord } from "../src"
 import {
   filterExactProductRecordsForRead,
   filterProductRecordsForRead,
@@ -9,9 +10,8 @@ import {
   mergeProductRecordSources,
   reconcileProductRecordsWithDeletions,
   reconcileProductRecordsWithRevisions,
-  type CommerceProductRecord,
 } from "../src/protocol/commerce-product-selection"
-import type { Product } from "../src/types"
+import type { Product } from "../src"
 
 const author = "a".repeat(64)
 const clock = () => 123_456

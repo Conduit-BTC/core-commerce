@@ -10,13 +10,9 @@ import {
 } from "bun:test"
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
-import { admitPublicEvent } from "../src/protocol/verified-public-event"
-import {
-  ConduitDB,
-  db,
-  type CachedProduct,
-  type CachedProductTombstone,
-} from "../src/db"
+import { admitPublicEvent } from "../src"
+import { db, type CachedProduct, type CachedProductTombstone } from "../src"
+import { ConduitDB } from "../src/db"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
@@ -24,7 +20,7 @@ import {
   cacheSignedProductDeletionEvent,
   getLocalProductDeletionSnapshot,
   subscribeLocalProductRevisionChanges,
-} from "../src/protocol/commerce"
+} from "../src"
 import {
   __setProductCacheTestOverrides,
   getCachedProductRecords,

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test"
 import { prepareGuestProjectTip } from "../apps/market/src/lib/project-tip"
-import { PROJECT_TIP_PAY_REQUEST_URL } from "@conduit/core/protocol/project-tip"
+import { PROJECT_TIP_PAY_REQUEST_URL } from "@conduit/core"
 import { makeSignedBolt11Fixture } from "./support/signed-bolt11-fixture"
 
 const originalFetch = globalThis.fetch

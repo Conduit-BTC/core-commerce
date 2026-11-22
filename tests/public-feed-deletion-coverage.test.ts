@@ -15,8 +15,9 @@ import {
   nip19,
   type Filter,
 } from "nostr-tools"
-import { config } from "../packages/core/src/config"
-import { ConduitDB, db } from "../packages/core/src/db"
+import { config } from "@conduit/core"
+import { db } from "@conduit/core"
+import { ConduitDB } from "../packages/core/src/db"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
@@ -29,12 +30,12 @@ import {
   getProductsByIds,
   isCommerceReadIncomplete,
   type CommerceQueryMeta,
-} from "../packages/core/src/protocol/commerce"
-import { __resetRelayHealth } from "../packages/core/src/protocol/relay-health"
+} from "@conduit/core"
+import { __resetRelayHealth } from "@conduit/core"
 import {
   closePublicRelayConnections,
   type PublicRelayReadSocket,
-} from "../packages/core/src/protocol/relay-reader"
+} from "@conduit/core"
 
 const testDb = new ConduitDB(`feed-deletion-coverage-${crypto.randomUUID()}`, {
   indexedDB,

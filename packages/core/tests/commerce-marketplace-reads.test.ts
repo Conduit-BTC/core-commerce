@@ -10,9 +10,10 @@ import {
 } from "bun:test"
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey, type Filter } from "nostr-tools"
-import { config } from "../src/config"
-import { ConduitDB, db } from "../src/db"
-import { NostrSignerError } from "../src/protocol/nostr-event-signer"
+import { config } from "../src"
+import { db } from "../src"
+import { ConduitDB } from "../src/db"
+import { NostrSignerError } from "../src"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
@@ -25,7 +26,7 @@ import {
   hasExactLiveProductAvailabilityEvidence,
   type CommerceProductRecord,
   type MarketplaceProductsQuery,
-} from "../src/protocol/commerce"
+} from "../src"
 
 type ListingEvent = ReturnType<typeof listing>
 type Snapshot = Awaited<ReturnType<typeof getMarketplaceProducts>>

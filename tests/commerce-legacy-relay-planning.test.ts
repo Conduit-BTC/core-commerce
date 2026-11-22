@@ -1,28 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
 import { IDBKeyRange, indexedDB } from "fake-indexeddb"
-import { config } from "../packages/core/src/config"
+import { config } from "@conduit/core"
 import { ConduitDB } from "../packages/core/src/db"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
   planLegacyDirectMessageRead,
-} from "../packages/core/src/protocol/commerce"
-import { CommerceInbox } from "../packages/core/src/protocol/commerce-inbox"
+} from "@conduit/core"
+import { CommerceInbox } from "@conduit/core"
 import { CommerceInboxStore } from "../packages/core/src/protocol/commerce-inbox-store"
 import {
   createInMemoryOwnerRelayListEvidenceRepository,
   __resetOwnerRelayListEvidenceForTests,
-} from "../packages/core/src/protocol/owner-relay-list-evidence"
+} from "@conduit/core"
+import { getProtectedReadAuthorization } from "@conduit/core"
 import {
-  getProtectedReadAuthorization,
   installProtectedReadSigner,
   __resetProtectedReadSigner,
 } from "../packages/core/src/protocol/protected-read-authorization"
-import type { NostrKeySigner } from "../packages/core/src/protocol/nostr-event-signer"
-import type { InboxDeclarationResolution } from "../packages/core/src/protocol/private-message-routing"
-import { admitPublicEvent } from "../packages/core/src/protocol/verified-public-event"
-import { parseRelayListEvent } from "../packages/core/src/protocol/relay-list"
+import type { NostrKeySigner } from "@conduit/core"
+import type { InboxDeclarationResolution } from "@conduit/core"
+import { admitPublicEvent } from "@conduit/core"
+import { parseRelayListEvent } from "@conduit/core"
 
 const secret = new Uint8Array(32).fill(25)
 const principal = getPublicKey(secret)

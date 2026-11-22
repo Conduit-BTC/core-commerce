@@ -6,7 +6,7 @@ import {
   getEventSourceRelayUrls,
   mergeEventSourceRelayUrls,
   verifySignedEvents,
-} from "../packages/core/src/protocol/relay-reader"
+} from "@conduit/core"
 import * as provenance from "../packages/core/src/protocol/relay-read-provenance"
 
 const firstRelay = "wss://first.provenance.test"

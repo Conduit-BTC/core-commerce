@@ -2,20 +2,22 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createElement } from "react"
 import { renderToString } from "react-dom/server"
-import { config } from "../src/config"
+import { config } from "../src"
 import {
-  BTC_USD_DISPLAY_RATE_QUERY_KEY,
   BTC_USD_RATE_QUERY_KEY,
   fetchBtcUsdRate,
-  fetchDisplayBtcUsdRate,
   getBtcUsdRateQueryKey,
   getConfiguredBtcUsdRate,
   getConfiguredPricingRateQuote,
   useBtcUsdRate,
   useDisplayBtcUsdRate,
+} from "../src"
+import {
+  BTC_USD_DISPLAY_RATE_QUERY_KEY,
+  fetchDisplayBtcUsdRate,
 } from "../src/pricing/rates"
 import { PRICING_PROVIDER_URLS } from "../src/pricing/common-rate-provider"
-import type { BtcUsdRateQuote } from "../src/pricing"
+import type { BtcUsdRateQuote } from "../src"
 
 const ECONOMIC_STORAGE = "conduit:btc-usd-rate"
 const DISPLAY_STORAGE = "conduit:btc-usd-display-rate"
