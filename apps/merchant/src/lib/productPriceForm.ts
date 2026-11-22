@@ -108,7 +108,7 @@ export function normalizePublishableProductPrice(
       return amount.amount
     }
     throw new Error(
-      "Zero-price pickup listings require a BTC-native SAT, SATS, MSATS, or BTC currency."
+      "Zero-price listings require a BTC-native SAT, SATS, MSATS, or BTC currency."
     )
   }
 

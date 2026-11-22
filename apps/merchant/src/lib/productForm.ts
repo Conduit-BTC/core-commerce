@@ -73,9 +73,6 @@ export interface MerchantProductFormValues extends ProductPublishFormValues {
   listingAreaDefault?: { location: string; geohash: string } | null
   variations: ProductVariationFormState
   fulfillment: ProductFulfillmentChoice
-  /** Current Event Market association, separate from ordinary shop fulfillment. */
-  futureEventMarketReference?: string
-  eventGuestContactOptional?: boolean
   publicZapEnabled: boolean
   zapMessagePolicy: ProductZapMessagePolicy
   supplierAllocationEnabled: boolean

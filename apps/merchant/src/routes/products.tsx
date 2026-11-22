@@ -10,7 +10,6 @@ import {
   SHIPPING_COUNTRIES,
   SUPPORTED_PRODUCT_PRICE_CURRENCIES,
   canonicalizeProductPrice,
-  decodeEventMarketReference,
   compileProductFulfillmentIntent,
   evaluateListingAvailability,
   getCachedMerchantStorefront,
@@ -24,7 +23,6 @@ import {
   type SignedPublicNostrEvent,
   isCommerceReadIncomplete,
   prepareProductCatalog,
-  readProductSupplierReadiness,
   type CommerceResult,
   type PreparedProductFamily,
   type ProductSchema,
@@ -177,7 +175,6 @@ import {
   type SignedProductWriteBundle,
   type ProductWriteDeliveryResult,
 } from "../lib/product-publishing"
-import { EventAssignmentPanel } from "../components/EventAssignmentPanel"
 import {
   getProductFamilyStockDisplay,
   getProductStockDisplay,
@@ -215,17 +212,8 @@ import {
 } from "../lib/productVariations"
 
 export const Route = createFileRoute("/products")({
-  validateSearch: (
-    search: Record<string, unknown>
-  ): { eventMarket?: string } => ({
-    eventMarket:
-      typeof search.eventMarket === "string" &&
-      decodeEventMarketReference(search.eventMarket, [30409])
-        ? search.eventMarket
-        : undefined,
-  }),
-  beforeLoad: ({ search }) => {
-    requireAuth({ event: search.eventMarket })
+  beforeLoad: () => {
+    requireAuth()
   },
   component: ProductsPage,
 })
@@ -243,7 +231,6 @@ type ProductFormState = MerchantProductFormValues
 type ProductPublishMutationPayload = {
   merchantPubkey: string
   form: ProductFormState
-  associationContext?: string
   presetShippingConfig: ShippingConfig
   dTag: string
   existing?: MerchantProductFamily
@@ -297,7 +284,6 @@ function createEmptyProductForm(
     currency: shippingPolicy?.currency ?? "USD",
     format: "physical",
     fulfillment: "ship",
-    futureEventMarketReference: "",
     shippingPricingMode: shippingPolicy ? "weight_table" : "fixed",
     shippingCost: "",
     shippingWeightGrams: "",
@@ -308,7 +294,6 @@ function createEmptyProductForm(
     shippingHeightCm: "",
     usePresetShippingZone,
     customShippingConfig: { countries: [] },
-    eventGuestContactOptional: false,
     publicZapEnabled: true,
     zapMessagePolicy: "generic_only",
     ...getMerchantProductSupplierAllocationFormState(undefined),
@@ -441,7 +426,6 @@ function productToForm(
       ? String(product.shippingDimensionsCm.height)
       : "",
     fulfillment: "preserve",
-    futureEventMarketReference: product.eventMarketRefs?.[0] ?? "",
     shippingCost:
       typeof sourceShippingCost?.amount === "number"
         ? formatProductAmountInput(sourceShippingCost.amount)
@@ -453,7 +437,6 @@ function productToForm(
       presetAvailable
     ),
     customShippingConfig: productShippingConfigFromProduct(product),
-    eventGuestContactOptional: product.eventGuestContactOptional === true,
     publicZapEnabled: product.publicZapPolicyKnown
       ? product.publicZapEnabled
       : false,
@@ -945,11 +928,9 @@ async function publishProduct(
     ...(preserveFulfillment && existing
       ? getProductPreservedFulfillmentFields(existing.product)
       : {}),
-    eventMarketRefs: existing?.product.eventMarketRefs,
     stock: parseProductStockInput(form.stock),
     images: prepareProductImages(form.images),
     tags,
-    eventGuestContactOptional: existing?.product.eventGuestContactOptional,
     publicZapEnabled: form.publicZapEnabled,
     zapMessagePolicy: form.zapMessagePolicy,
     publicZapPolicyKnown: true,
@@ -1144,10 +1125,6 @@ function ProductsPage() {
   const session = useConduitSession()
   const authenticatedPubkey = authStatus === "connected" ? pubkey : null
   const navigate = useNavigate()
-  const { eventMarket: eventContextReference } = Route.useSearch()
-  const eventContextCoordinate = eventContextReference
-    ? decodeEventMarketReference(eventContextReference, [30409])?.coordinate
-    : undefined
   const queryClient = useQueryClient()
   const btcUsdRateQuery = useBtcUsdRate()
   const productDialogReturnFocusRef = useRef<HTMLElement | null>(null)
@@ -1812,22 +1789,6 @@ function ProductsPage() {
           allocationCheck.error ?? "Review the revenue split before publishing."
         )
       }
-      if (allocationCheck.allocation?.state === "valid") {
-        const readiness = await readProductSupplierReadiness({
-          allocation: allocationCheck.allocation,
-          accountPubkey: currentPayload.merchantPubkey,
-          authenticatedPubkey: authStatus === "connected" ? pubkey : null,
-          shouldContinue: () =>
-            authGenerationRef.current === authGeneration &&
-            isCurrentProductOwner(currentPayload.merchantPubkey),
-        })
-        if (readiness.state !== "ready") {
-          throw new Error(
-            "A revenue recipient's payment or messaging setup could not be verified. Check the Revenue split section before publishing."
-          )
-        }
-      }
-
       const fallbackSourceScope = getProductImageUploadScopeId(
         getProductDraftTarget(currentPayload.merchantPubkey)
       )
@@ -2391,41 +2352,6 @@ function ProductsPage() {
     (editing.product.sourcePrice?.amount ?? editing.product.price) === 0
   const supplierAllocationValidation =
     validateMerchantProductSupplierAllocationForm(form, pubkey ?? "")
-  const supplierReadinessQuery = useQuery({
-    queryKey: [
-      "product-supplier-readiness",
-      pubkey,
-      authGeneration,
-      supplierAllocationValidation.allocation?.recipients.map(
-        ({ pubkey: recipient, relayHint }) => [recipient, relayHint]
-      ),
-    ],
-    enabled:
-      productDialogOpen &&
-      !!pubkey &&
-      supplierAllocationValidation.canPublish &&
-      supplierAllocationValidation.allocation?.state === "valid",
-    queryFn: ({ signal }) =>
-      readProductSupplierReadiness({
-        allocation: supplierAllocationValidation.allocation!,
-        accountPubkey: pubkey!,
-        authenticatedPubkey: authStatus === "connected" ? pubkey : null,
-        shouldContinue: () =>
-          authGenerationRef.current === authGeneration && !signal.aborted,
-        signal,
-      }),
-    staleTime: 60_000,
-    retry: false,
-    refetchOnWindowFocus: false,
-  })
-  const supplierReadinessError =
-    supplierAllocationValidation.allocation?.state !== "valid"
-      ? null
-      : supplierReadinessQuery.isPending || supplierReadinessQuery.isFetching
-        ? "Checking revenue recipients' payment and messaging setup…"
-        : supplierReadinessQuery.data?.state !== "ready"
-          ? "Check revenue recipients' payment and messaging setup before publishing."
-          : null
   const productFormValidation = useMemo(() => {
     const validation = validateProductPublishForm(
       preservingFulfillment
@@ -2439,9 +2365,7 @@ function ProductsPage() {
       }
     )
     const blockingError =
-      productTableError ??
-      supplierAllocationValidation.error ??
-      supplierReadinessError
+      productTableError ?? supplierAllocationValidation.error
     return blockingError
       ? {
           ...validation,
@@ -2456,7 +2380,6 @@ function ProductsPage() {
     zeroPriceFormAuthorized,
     preservingFulfillment,
     supplierAllocationValidation.error,
-    supplierReadinessError,
     productTableError,
   ])
   const productTagFieldError =
@@ -2624,17 +2547,11 @@ function ProductsPage() {
         inboxReadinessEnabled
       )
     ) {
-      startProductSave({
-        ...payload,
-        associationContext: eventContextCoordinate,
-      })
+      startProductSave(payload)
       return
     }
 
-    setPendingProductPublish({
-      ...payload,
-      associationContext: eventContextCoordinate,
-    })
+    setPendingProductPublish(payload)
   }
 
   function publishPendingProduct(): void {
@@ -2804,16 +2721,13 @@ function ProductsPage() {
       setProductDialogOpen(true)
       return
     }
-    const emptyForm = {
-      ...createEmptyProductForm(
-        hasPresetShippingZone,
-        effectiveShippingConfig.shipsFrom,
-        signedPolicyQuery.data?.state === "found"
-          ? signedPolicyQuery.data.policy
-          : null
-      ),
-      futureEventMarketReference: eventContextCoordinate ?? "",
-    }
+    const emptyForm = createEmptyProductForm(
+      hasPresetShippingZone,
+      effectiveShippingConfig.shipsFrom,
+      signedPolicyQuery.data?.state === "found"
+        ? signedPolicyQuery.data.policy
+        : null
+    )
     const draftTarget = accountPubkey
       ? getProductDraftTarget(accountPubkey)
       : null
@@ -2930,19 +2844,7 @@ function ProductsPage() {
       : null
     setEditing(editingItem)
     setActiveProductDraftTarget(draftTarget)
-    setForm({
-      ...(restoredForm ?? productToForm(editingItem, hasPresetShippingZone)),
-      ...(eventContextCoordinate
-        ? {
-            futureEventMarketReference:
-              editingItem.product.eventMarketRefs?.includes(
-                eventContextCoordinate
-              )
-                ? eventContextCoordinate
-                : "",
-          }
-        : {}),
-    })
+    setForm(restoredForm ?? productToForm(editingItem, hasPresetShippingZone))
     setDraftStorageAvailable(
       loaded.storageAvailable && authored.storageAvailable
     )
@@ -3026,21 +2928,6 @@ function ProductsPage() {
           </Button>
         </div>
       </div>
-
-      {eventContextReference && accountPubkey ? (
-        <EventAssignmentPanel
-          authGeneration={authGeneration}
-          marketReference={eventContextReference}
-          merchantPubkey={accountPubkey}
-          authenticatedPubkey={authenticatedPubkey}
-          shouldContinue={() => authGenerationRef.current === authGeneration}
-          products={merchantProducts.flatMap((item) =>
-            item.product.type === "variable"
-              ? item.variations.map((entry) => entry.product)
-              : [item.product]
-          )}
-        />
-      ) : null}
 
       {!accountPubkey && (
         <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--text-secondary)]">
@@ -3306,13 +3193,7 @@ function ProductsPage() {
             </div>
           )}
 
-        <div
-          className={
-            eventContextReference
-              ? "hidden"
-              : "grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3"
-          }
-        >
+        <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visibleProducts.map((item) => {
             const priceProduct =
               item.family?.priceSummary.minimum?.product ?? item.product
@@ -3666,8 +3547,7 @@ function ProductsPage() {
                     </p>
                     <p className="text-xs leading-5 text-[var(--text-muted)]">
                       You can edit this product without changing its shop
-                      shipping. Event pickup follows your approved merchant
-                      assignment.
+                      shipping.
                     </p>
                     <Button
                       type="button"
@@ -4204,15 +4084,6 @@ function ProductsPage() {
                   suppliers: form.supplierAllocations,
                 }}
                 validation={supplierAllocationValidation}
-                readiness={supplierReadinessQuery.data}
-                checking={supplierReadinessQuery.isFetching}
-                onRetryReadiness={
-                  supplierAllocationValidation.allocation?.state === "valid"
-                    ? () => {
-                        void supplierReadinessQuery.refetch()
-                      }
-                    : undefined
-                }
                 onChange={(allocation) =>
                   setForm((previous) =>
                     applyMerchantProductSupplierAllocationFormChange(

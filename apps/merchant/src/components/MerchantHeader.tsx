@@ -1,7 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router"
 import {
   Bug,
-  CalendarDays,
   ChevronDown,
   CreditCard,
   ExternalLink,
@@ -62,13 +61,7 @@ import { SignerSwitch } from "./SignerSwitch"
 import { MerchantProjectTip } from "./MerchantProjectTip"
 
 type CommerceNavRoute =
-  | "/"
-  | "/products"
-  | "/events"
-  | "/orders"
-  | "/wallet"
-  | "/shipping"
-  | "/messages"
+  "/" | "/products" | "/orders" | "/wallet" | "/shipping" | "/messages"
 
 type MerchantInternalNavRoute = CommerceNavRoute | "/about"
 
@@ -82,7 +75,6 @@ type CommerceNavItem = {
 const commerceNavItems: CommerceNavItem[] = [
   { to: "/", label: "Home", icon: Store },
   { to: "/products", label: "Products", icon: Package },
-  { to: "/events", label: "Events", icon: CalendarDays },
   { to: "/orders", label: "Orders", icon: ShoppingBag },
   { to: "/wallet", label: "Wallets", icon: CreditCard, hasReadiness: true },
   { to: "/shipping", label: "Shipping", icon: Truck, hasReadiness: true },

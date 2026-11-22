@@ -12,8 +12,6 @@ import { db } from "@conduit/core/db"
 import {
   getOrderConversationId,
   getProfilePaymentAddress,
-  classifyEventMarketOrderHandoff,
-  assertMerchantOrganizerStockOrderHandout,
   acceptMerchantOccurrenceOrder,
   getMerchantInventoryAcceptedOrder,
   readMerchantOccurrenceAcceptedOrder,
@@ -24,15 +22,11 @@ import {
   decodeLightningInvoiceAmount,
   deriveProtectedReadPresentationState,
   formatNpub,
-  formatEventMarketPickupDate,
-  getAccountSigner,
   getCachedMerchantStorefront,
-  getCommerceInbox,
   getLocalProductStockRecoveryForOrder,
   confirmLocalProductStockRecovery,
   settleLocalProductStockRecovery,
   getCurrencyAmountStep,
-  getEventMarketOrderCorrelationRef,
   getLightningNetworkMismatchMessage,
   getMerchantOrderActions,
   getMerchantOrderReopenTransition,
@@ -42,16 +36,12 @@ import {
   isInvoiceCompatibleWithCurrentNetwork,
   isValidLud16Address,
   isMerchantOrderPaid,
-  isQuantumRouterExecutionEnabled,
   normalizeCurrencyAmount,
   normalizeSafeHttpUrl,
   publishMerchantOrderMessage,
   pubkeyToNpub,
   prepareProtectedReadRefreshState,
-  projectCommerceInbox,
-  readRetainedCommerceInbox,
   type MerchantConversationSummary,
-  type CheckoutSparkMerchantSettlementProjection,
   type MerchantOrderDelivery,
   type MerchantOrderAction,
   type MerchantOrderReopenTransition,
@@ -81,12 +71,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  Checkbox,
   Input,
   Label,
   MessagingReadinessNotice,
   toMessagingReadinessNoticeState,
-  EventGuestReceiptVerifier,
   OrderMessagesWidget,
   ProtectedInboxNotice,
   RefreshChip,
@@ -109,7 +97,6 @@ import { resumeMerchantOccurrencePublication } from "../lib/merchant-occurrence-
 import { requireAuth } from "../lib/auth"
 import { OrderCardScroller } from "../components/OrderCardScroller"
 import { BuyerAvatar, OrderListItem } from "../components/OrderListItem"
-import { CheckoutSparkRecoveryPanel } from "../components/CheckoutSparkRecoveryPanel"
 import { OrderItemsCard } from "../components/OrderItemsCard"
 import { MerchantProjectTip } from "../components/MerchantProjectTip"
 import { ShopperTrustCard } from "../components/ShopperTrustCard"
@@ -120,7 +107,6 @@ import {
   getMerchantConversationState,
   getMerchantConversationStatusDisplay,
   canMerchantIssueOrderInvoice,
-  hasMerchantRoutedCheckoutOrder,
   getMerchantOrderFulfillment,
   getMerchantOrderSummary,
   getMerchantOrderSelection,
@@ -137,35 +123,11 @@ import {
   readMerchantOrderSort,
   saveMerchantOrderSort,
 } from "../lib/order-sort-preference"
-import {
-  parseMerchantOrderSearch,
-  shouldStartMerchantOrderRecoveryAutomatically,
-} from "../lib/order-search"
-import {
-  getMerchantPickupAuthorizationMessage,
-  verifyFutureEventMarketOrderAuthorization,
-  readVerifiedFutureEventMarketOrderEvidence,
-} from "../lib/order-pickup-authorization"
-import {
-  archiveFutureMarketPrivateDelivery,
-  canCompleteFutureMarketHandoff,
-  compactCompletedFutureMarketDelivery,
-  getFutureMarketClaimRef,
-  getFutureMarketTerminalHistory,
-  loadFutureMarketPrivateDeliveries,
-  publishFutureMarketReadyReceipt,
-  publishFutureMarketRevocation,
-  readFutureMarketHandoffAcks,
-  readFutureMarketMerchantClaim,
-  recoverFutureMarketReadyReceipt,
-  retryFutureMarketPrivateDelivery,
-  saveFutureMarketPrivateDelivery,
-} from "@conduit/core"
+import { parseMerchantOrderSearch } from "../lib/order-search"
 import {
   buildMerchantOrderActionView,
   captureMerchantPaymentConfirmationTarget,
   getMerchantOrderCancellationCopy,
-  isAuthorizedZeroCostPickup,
   isMerchantOrderActionSurfacePending,
   resolveMerchantPaymentConfirmationSelection,
   runExclusiveOrderAction,
@@ -173,7 +135,6 @@ import {
 } from "../lib/order-action-view"
 import { prepareShippingUpdate } from "../lib/shipping-update"
 import { formatMerchantOrderAmount } from "../lib/order-summary-display"
-import { useCheckoutSparkOrderSettlements } from "../hooks/useCheckoutSparkOrderSettlements"
 import {
   createDefaultMerchantInvoiceModule,
   type MerchantInvoiceActionSource,
@@ -217,14 +178,7 @@ import {
   type OrderStockAdjustment,
   type OrderStockTargetMode,
 } from "../lib/productStock"
-import {
-  Check,
-  ChevronRight,
-  Copy,
-  MessageCircle,
-  RotateCw,
-  Search,
-} from "lucide-react"
+import { Check, ChevronRight, Copy, MessageCircle, Search } from "lucide-react"
 import { useBtcUsdRate } from "../hooks/useBtcUsdRate"
 import { useMerchantPaymentAutomation } from "../hooks/useMerchantPaymentAutomation"
 import { OrderStockPanel } from "../components/OrderStockPanel"
@@ -567,15 +521,11 @@ function MobileOrdersScroller({
   conversations,
   selectedId,
   buyerProfiles,
-  getSettlement,
   onSelect,
 }: {
   conversations: MerchantConversationSummary[]
   selectedId: string | null
   buyerProfiles: Record<string, Profile | undefined>
-  getSettlement: (
-    conversation: MerchantConversationSummary
-  ) => CheckoutSparkMerchantSettlementProjection | null
   onSelect: (id: string) => void
 }) {
   return (
@@ -599,7 +549,6 @@ function MobileOrdersScroller({
               ? undefined
               : buyerProfiles[pubkey]?.picture
           }
-          getSettlement={getSettlement}
           onSelect={(conversation) => onSelect(conversation.id)}
         />
       )}
@@ -619,7 +568,6 @@ function OrdersWorkspace() {
     status,
     authGeneration,
     isAuthGenerationCurrent,
-    isExactDeliveryRetryCurrent,
     remoteSignerRecovery,
     signerReadiness,
     connect,
@@ -657,13 +605,6 @@ function OrdersWorkspace() {
       current.authGeneration === generation
     )
   }
-  const isCurrentOrderExactRetryOwner = (
-    ownerPubkey: string,
-    generation: number
-  ) =>
-    isCurrentOrderAccount(ownerPubkey) &&
-    orderAuthorityRef.current.authGeneration === generation &&
-    isExactDeliveryRetryCurrent(generation, ownerPubkey)
   const isCurrentOrderSigner = (ownerPubkey: string, generation: number) => {
     const current = orderAuthorityRef.current
     return (
@@ -701,7 +642,6 @@ function OrdersWorkspace() {
     order: selectedFromUrl,
     counterparty: counterpartyFromUrl,
     queue: queueFromUrl,
-    recovery: recoveryMode,
   } = Route.useSearch()
   const selectedQueueFromUrl = queueFromUrl ?? "all"
   const btcUsdRateQuery = useBtcUsdRate()
@@ -765,21 +705,13 @@ function OrdersWorkspace() {
   >(null)
   const [paymentConfirmationTarget, setPaymentConfirmationTarget] =
     useState<MerchantPaymentConfirmationTarget | null>(null)
-  const [confirmingOrganizerRelease, setConfirmingOrganizerRelease] =
-    useState(false)
-  const [organizerReleaseConfirmed, setOrganizerReleaseConfirmed] =
-    useState(false)
   const orderActionLockRef = useRef(false)
   const stockDecisionStoreRef = useRef(new ProductStockDecisionStore())
   const pendingStockDeliveryStoreRef = useRef(
     new PendingProductStockDeliveryStore()
   )
   const [weblnAvailable, setWeblnAvailable] = useState(false)
-  const [handoffDeliveryRevision, setHandoffDeliveryRevision] = useState(0)
-  const [handoffCompactionError, setHandoffCompactionError] = useState("")
   const selectedOrderResetRef = useRef<string | null>(null)
-  const [checkoutPaymentContainer, setCheckoutPaymentContainer] =
-    useState<HTMLDivElement | null>(null)
   const invoiceAmountNumber = useMemo(() => {
     const amount = Number(invoiceAmount)
     if (!Number.isFinite(amount) || amount < 0) return 0
@@ -809,8 +741,6 @@ function OrdersWorkspace() {
     setReopenConfirmation(null)
     setReopenConfirmationError(null)
     setPaymentConfirmationTarget(null)
-    setConfirmingOrganizerRelease(false)
-    setOrganizerReleaseConfirmed(false)
   }, [authGeneration, signerConnected])
 
   useEffect(() => {
@@ -870,20 +800,6 @@ function OrdersWorkspace() {
     () => ordersQuery.data?.data ?? [],
     [ordersQuery.data]
   )
-  const quantumRouterExecutionEnabled = isQuantumRouterExecutionEnabled()
-  const {
-    getOrderSettlement,
-    refresh: refreshCheckoutSparkProjection,
-    isRefreshing: checkoutSparkSettlementRefreshing,
-    unavailable: checkoutSparkSettlementUnavailable,
-  } = useCheckoutSparkOrderSettlements({
-    enabled: signerConnected,
-    pubkey,
-    authGeneration,
-    isAuthGenerationCurrent,
-    conversations,
-  })
-
   const ordersMeta = ordersQuery.data?.meta
   const protectedOrdersReadState = deriveProtectedReadPresentationState({
     visibleCount: conversations.length,
@@ -1008,10 +924,7 @@ function OrdersWorkspace() {
     const matchingConversations = conversations.filter((conversation) => {
       if (
         phaseTab !== "all" &&
-        getMerchantConversationQueue(
-          conversation,
-          getOrderSettlement(conversation)
-        ) !== phaseTab
+        getMerchantConversationQueue(conversation) !== phaseTab
       ) {
         return false
       }
@@ -1038,21 +951,14 @@ function OrdersWorkspace() {
         conversation.buyerPubkey,
         conversation.preview,
         conversation.totalSummary ?? "",
-        getMerchantConversationStatusDisplay(
-          conversation,
-          getOrderSettlement(conversation)
-        ).label,
+        getMerchantConversationStatusDisplay(conversation).label,
         itemText,
       ]
         .join(" ")
         .toLowerCase()
         .includes(query)
     })
-    return sortMerchantConversations(
-      matchingConversations,
-      orderSort,
-      getOrderSettlement
-    )
+    return sortMerchantConversations(matchingConversations, orderSort)
   }, [
     conversations,
     orderSearch,
@@ -1060,7 +966,6 @@ function OrdersWorkspace() {
     phaseTab,
     buyerProfiles,
     productSearchIndex,
-    getOrderSettlement,
   ])
 
   const selectConversation = useCallback(
@@ -1076,12 +981,11 @@ function OrdersWorkspace() {
           order: selectedConversation.orderId,
           counterparty: selectedConversation.buyerPubkey,
           queue: phaseTab,
-          recovery: recoveryMode,
         }),
         replace: true,
       })
     },
-    [conversations, navigate, phaseTab, recoveryMode]
+    [conversations, navigate, phaseTab]
   )
 
   const changePhaseTab = useCallback(
@@ -1091,12 +995,11 @@ function OrdersWorkspace() {
         to: "/orders",
         search: parseMerchantOrderSearch({
           queue: nextPhase,
-          recovery: recoveryMode,
         }),
         replace: true,
       })
     },
-    [navigate, recoveryMode]
+    [navigate]
   )
 
   useEffect(() => {
@@ -1219,135 +1122,6 @@ function OrdersWorkspace() {
   const inventoryAcceptanceReady =
     acceptedInventoryQuery.isSuccess && !inventoryAcceptanceConflict
   const [inventoryNotice, setInventoryNotice] = useState("")
-  const selectedFuturePickup = selectedOrder?.items.find(
-    (item) => item.fulfillment?.type === "event_market_pickup"
-  )?.fulfillment
-  const selectedOrganizerHandoffPolicy =
-    classifyEventMarketOrderHandoff(selectedOrder)
-  const selectedFutureOrganizerHandoff =
-    selectedOrganizerHandoffPolicy === "legacy_merchant_release"
-  const selectedFutureClaimRef =
-    selectedOrder &&
-    selectedFuturePickup?.type === "event_market_pickup" &&
-    selectedFuturePickup.mode === "organizer_handoff" &&
-    pubkey
-      ? getFutureMarketClaimRef({
-          orderId: selectedOrder.id,
-          merchantPubkey: pubkey,
-          organizerPubkey: selectedFuturePickup.organizerPubkey,
-          marketCoordinate: selectedFuturePickup.market.coordinate,
-        })
-      : null
-  const futureTerminalHistory =
-    pubkey && selectedFutureClaimRef
-      ? getFutureMarketTerminalHistory(pubkey, selectedFutureClaimRef)
-      : null
-  const selectedOrderCorrelationRef = selectedOrder
-    ? getEventMarketOrderCorrelationRef(selectedOrder.id)
-    : null
-  const futureDeliveries = useMemo(() => {
-    void handoffDeliveryRevision
-    return pubkey ? loadFutureMarketPrivateDeliveries(pubkey) : []
-  }, [handoffDeliveryRevision, pubkey])
-  const futureReadyRecord = futureDeliveries.find(
-    (record) =>
-      record.type === "future_market_ready" &&
-      record.orderCorrelationRef === selectedOrderCorrelationRef
-  )
-  const futureRecoveryQuery = useQuery({
-    queryKey: [
-      "future-market-merchant-release",
-      pubkey,
-      selectedOrder?.id,
-      authGeneration,
-    ],
-    enabled:
-      signerConnected &&
-      !!pubkey &&
-      !!selectedOrder &&
-      selectedFutureOrganizerHandoff,
-    queryFn: ({ signal }) =>
-      readFutureMarketMerchantClaim({
-        order: selectedOrder!,
-        merchantPubkey: pubkey!,
-        shouldContinue: () =>
-          !signal.aborted &&
-          !!pubkey &&
-          isCurrentOrderOwner(pubkey, authGeneration),
-      }),
-    retry: false,
-    staleTime: 0,
-    refetchInterval: 30_000,
-  })
-  const futureRecoveredClaim = futureRecoveryQuery.data?.claim
-  const futureHasRelease = Boolean(
-    futureReadyRecord || futureRecoveredClaim || futureTerminalHistory
-  )
-  const futureRevocationRecord = futureDeliveries.find(
-    (record) =>
-      record.type === "future_market_revoked" &&
-      record.readyReceiptId ===
-        (futureRecoveredClaim?.receipt.id ?? futureReadyRecord?.readyReceiptId)
-  )
-  const futureAckQuery = useQuery({
-    queryKey: [
-      "future-market-handoff-ack",
-      pubkey,
-      futureReadyRecord?.readyReceiptId,
-      futureRecoveredClaim?.receipt.id,
-      authGeneration,
-    ],
-    enabled:
-      signerConnected &&
-      !!pubkey &&
-      !!(futureReadyRecord || futureRecoveredClaim) &&
-      selectedFutureOrganizerHandoff,
-    queryFn: async ({ signal }) => {
-      const shouldContinue = () =>
-        !signal.aborted &&
-        !!pubkey &&
-        isCurrentOrderOwner(pubkey, authGeneration)
-      if (!shouldContinue())
-        throw new DOMException("Order account changed.", "AbortError")
-      const signer = getAccountSigner()
-      if (!signer || !pubkey || !futureHasRelease)
-        throw new Error("Merchant recovery signer is unavailable.")
-      const receipt =
-        futureRecoveredClaim?.receipt.payload ??
-        (await recoverFutureMarketReadyReceipt({
-          record: futureReadyRecord!,
-          signer,
-        }))
-      if (!shouldContinue())
-        throw new DOMException("Order account changed.", "AbortError")
-      return readFutureMarketHandoffAcks({
-        merchantPubkey: pubkey,
-        readyReceiptId:
-          futureRecoveredClaim?.receipt.id ?? futureReadyRecord!.readyReceiptId,
-        receipt,
-        shouldContinue,
-      })
-    },
-    retry: false,
-    staleTime: 0,
-    refetchInterval: 30_000,
-  })
-  const organizerCompletionBlocked =
-    selectedFutureOrganizerHandoff &&
-    !canCompleteFutureMarketHandoff({
-      read: futureAckQuery.data,
-      hasLocalRevocation:
-        !!futureRevocationRecord ||
-        futureRecoveredClaim?.state === "revoked" ||
-        futureRecoveredClaim?.state === "conflicting",
-    })
-  const selectedOrderIsZeroCost =
-    !!selectedOrder &&
-    selectedOrder.subtotal === 0 &&
-    (selectedOrder.shippingCostSats ?? 0) === 0 &&
-    selectedOrder.items.every(
-      (item) => item.priceAtPurchase === 0 && (item.shippingCostSats ?? 0) === 0
-    )
   const selectedOrderCurrency =
     selectedOrderMessage?.type === "order"
       ? selectedOrderMessage.payload.currency
@@ -1365,8 +1139,6 @@ function OrdersWorkspace() {
     setReopenConfirmation(null)
     setReopenConfirmationError(null)
     setPaymentConfirmationTarget(null)
-    setConfirmingOrganizerRelease(false)
-    setOrganizerReleaseConfirmed(false)
     const pendingStockDeliveries =
       pubkey && selected
         ? pendingStockDeliveryStoreRef.current
@@ -1462,13 +1234,8 @@ function OrdersWorkspace() {
   )
   const selectedStatusDisplay = useMemo(
     () =>
-      selected
-        ? getMerchantConversationStatusDisplay(
-            selected,
-            getOrderSettlement(selected)
-          )
-        : undefined,
-    [getOrderSettlement, selected]
+      selected ? getMerchantConversationStatusDisplay(selected) : undefined,
+    [selected]
   )
   const isGuestOrder = selected ? isMerchantGuestOrder(selected) : false
   const communicationState = selected
@@ -1486,61 +1253,12 @@ function OrdersWorkspace() {
     }
   }, [buyerInboxKnown])
 
-  // A buyer-authored pickup snapshot is only a claim until the current signed
-  // organizer graph and merchant listing authorize the same semantic terms.
-  const snapshottedOrderFulfillment = getMerchantOrderFulfillment(
+  const orderFulfillment = getMerchantOrderFulfillment(
     orderSummary?.items ?? []
   )
-  const pickupAuthorizationQuery = useQuery({
-    queryKey: [
-      "merchant-order-pickup-authorization",
-      selected?.id ?? "none",
-      snapshottedOrderFulfillment.futureMarket?.market.eventId ?? "none",
-      snapshottedOrderFulfillment.futureMarket?.grant.eventId ?? "none",
-      (orderSummary?.items ?? [])
-        .flatMap((item) =>
-          item.fulfillment?.type === "event_market_pickup"
-            ? [item.fulfillment.product.eventId]
-            : []
-        )
-        .join(","),
-    ],
-    enabled:
-      signerConnected &&
-      !!pubkey &&
-      !!orderSummary &&
-      snapshottedOrderFulfillment.hasPickupClaim,
-    queryFn: async ({ signal }) => {
-      const shouldContinue = () =>
-        !signal.aborted &&
-        !!pubkey &&
-        isCurrentOrderOwner(pubkey, authGeneration)
-      return snapshottedOrderFulfillment.futureMarket && selectedOrder
-        ? await verifyFutureEventMarketOrderAuthorization({
-            order: selectedOrder,
-            merchantPubkey: pubkey!,
-            authenticatedPubkey,
-            shouldContinue,
-          })
-        : ({ status: "invalid", reason: "order" } as const)
-    },
-    staleTime: 15_000,
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: true,
-    retry: false,
-  })
-  const pickupAuthorizationVerified =
-    pickupAuthorizationQuery.data?.status === "verified"
-  const pickupFulfillmentActionsAuthorized =
-    inventoryAcceptanceReady &&
-    (!snapshottedOrderFulfillment.hasPickupClaim || pickupAuthorizationVerified)
-  // Preserve the buyer's acknowledged pickup lane for presentation while
-  // treating its organizer/product authorization as a separate action gate.
-  // An unverifiable pickup must never silently become a shipment.
-  const orderFulfillment = snapshottedOrderFulfillment
   const merchantOrderState: MerchantOrderState = selected
     ? {
-        ...getMerchantConversationState(selected, getOrderSettlement(selected)),
+        ...getMerchantConversationState(selected),
         ...(acceptedInventory ? { accepted: true } : {}),
         ...(inventoryAcceptanceConflict ? { accepted: false } : {}),
         buyerReplyable:
@@ -1551,61 +1269,8 @@ function OrdersWorkspace() {
               : "unknown",
         fulfillmentMode: orderFulfillment.mode,
         requiresShipping: orderFulfillment.requiresShipping,
-        isZeroCostPickup: isAuthorizedZeroCostPickup({
-          order: selectedOrder,
-          fulfillmentMode: orderFulfillment.mode,
-          requiresShipping: orderFulfillment.requiresShipping,
-          pickupAuthorizationVerified,
-        }),
       }
     : { status: null }
-  useEffect(() => {
-    const terminalStatusAuthenticated = selected?.messages?.some(
-      (message) =>
-        message.type === "status_update" &&
-        message.senderPubkey === pubkey &&
-        message.recipientPubkey === selected.buyerPubkey &&
-        message.payload.status === merchantOrderState.status
-    )
-    if (
-      !terminalStatusAuthenticated ||
-      !pubkey ||
-      !selectedFutureClaimRef ||
-      (merchantOrderState.status !== "complete" &&
-        merchantOrderState.status !== "cancelled")
-    )
-      return
-    let current = true
-    const status = merchantOrderState.status
-    const compact = async () => {
-      try {
-        await compactCompletedFutureMarketDelivery(
-          pubkey,
-          selectedFutureClaimRef,
-          status
-        )
-        if (!current) return
-        setHandoffCompactionError("")
-        setHandoffDeliveryRevision((revision) => revision + 1)
-      } catch {
-        if (!current) return
-        setHandoffCompactionError(
-          "Saved handoff history could not be compacted. Retry after storage is available."
-        )
-      }
-    }
-    void compact()
-    return () => {
-      current = false
-    }
-  }, [
-    pubkey,
-    selected,
-    selectedFutureClaimRef,
-    merchantOrderState.status,
-    futureAckQuery.data?.exactAck?.id,
-    futureAckQuery.data?.revoked,
-  ])
   const stockAdjustments =
     !!acceptedInventory ||
     !inventoryAcceptanceReady ||
@@ -1702,90 +1367,24 @@ function OrdersWorkspace() {
       stockMutationDisabledKeys.add(adjustment.key)
     }
   }
-  const selectedRoutedSettlement = selected
-    ? getOrderSettlement(selected)
-    : null
-  const merchantPaid = merchantOrderState.checkoutSparkRouted
-    ? selectedRoutedSettlement?.commerceVerified === true
-    : isMerchantOrderPaid(merchantOrderState)
+  const merchantPaid = isMerchantOrderPaid(merchantOrderState)
   const safeTrackingUrl = normalizeSafeHttpUrl(orderSummary?.trackingUrl)
-  const assertPaidForFulfillment = useCallback(
-    async (allowZeroCostPickup = false) => {
-      if (!pubkey || !selected) throw new Error("No order selected.")
-      await readMerchantOccurrenceAcceptedOrder({
-        merchantPubkey: pubkey,
-        orderId: selected.orderId,
-        order: selectedOrder,
-      })
-      if (
-        !merchantPaid &&
-        !(
-          allowZeroCostPickup &&
-          !merchantOrderState.checkoutSparkRouted &&
-          merchantOrderState.isZeroCostPickup
-        )
-      ) {
-        throw new Error(
-          "Confirm payment before sending shipping updates or fulfilling a nonzero order."
-        )
-      }
-    },
-    [
-      merchantOrderState.checkoutSparkRouted,
-      merchantOrderState.isZeroCostPickup,
-      merchantPaid,
-      pubkey,
-      selected,
-      selectedOrder,
-    ]
-  )
-  async function assertCurrentPickupAuthorization(
-    authority: OrderActionAuthority
-  ) {
-    if (!snapshottedOrderFulfillment.hasPickupClaim) return null
-    if (
-      !pubkey ||
-      !orderSummary ||
-      authority.accountPubkey !== pubkey ||
-      !isCurrentOrderAction(authority)
-    ) {
-      throw new Error("Current signed pickup evidence is unavailable.")
+  const assertPaidForFulfillment = useCallback(async () => {
+    if (!pubkey || !selected) throw new Error("No order selected.")
+    await readMerchantOccurrenceAcceptedOrder({
+      merchantPubkey: pubkey,
+      orderId: selected.orderId,
+      order: selectedOrder,
+    })
+    if (!merchantPaid) {
+      throw new Error(
+        "Confirm payment before sending shipping updates or fulfilling a nonzero order."
+      )
     }
-    const result =
-      snapshottedOrderFulfillment.futureMarket && selectedOrder
-        ? await verifyFutureEventMarketOrderAuthorization({
-            order: selectedOrder,
-            merchantPubkey: pubkey,
-            authenticatedPubkey,
-            shouldContinue: () => isCurrentOrderAction(authority),
-          })
-        : ({ status: "invalid", reason: "order" } as const)
-    if (!isCurrentOrderAction(authority)) {
-      throw new Error("Merchant signer session changed")
-    }
-    queryClient.setQueriesData(
-      {
-        queryKey: [
-          "merchant-order-pickup-authorization",
-          selected?.id ?? "none",
-        ],
-      },
-      result
-    )
-    if (result.status !== "verified") {
-      throw new Error(getMerchantPickupAuthorizationMessage(result))
-    }
-    return result
-  }
+  }, [merchantPaid, pubkey, selected, selectedOrder])
   const orderActions =
     selected && inventoryAcceptanceReady
-      ? getMerchantOrderActions(merchantOrderState).filter(
-          ({ action }) =>
-            !merchantOrderState.checkoutSparkRouted ||
-            (action !== "confirm_payment" &&
-              (merchantPaid ||
-                (action !== "record_shipment" && action !== "complete")))
-        )
+      ? getMerchantOrderActions(merchantOrderState)
       : []
   const reopenTransition = getMerchantOrderReopenTransition(merchantOrderState)
   const currentReopenInput: ReopenOrderMutationInput | null =
@@ -1799,9 +1398,7 @@ function OrdersWorkspace() {
           transition: reopenTransition,
         }
       : null
-  const selectedQueue = selected
-    ? getMerchantConversationQueue(selected, getOrderSettlement(selected))
-    : null
+  const selectedQueue = selected ? getMerchantConversationQueue(selected) : null
   const canSendInvoice = canMerchantIssueOrderInvoice({
     buyerInboxKnown,
     queue: selectedQueue,
@@ -1827,7 +1424,7 @@ function OrdersWorkspace() {
     },
   })
   const canRecordShipping =
-    pickupFulfillmentActionsAuthorized &&
+    inventoryAcceptanceReady &&
     selectedQueue === "paid_fulfill" &&
     merchantPaid &&
     orderFulfillment.requiresShipping &&
@@ -1843,8 +1440,7 @@ function OrdersWorkspace() {
     canSendInvoice,
     canRecordShipping,
     canRequestPaymentOutOfBand,
-    fulfillmentActionsAuthorized:
-      pickupFulfillmentActionsAuthorized && !organizerCompletionBlocked,
+    fulfillmentActionsAuthorized: inventoryAcceptanceReady,
   })
   const { primaryButtonActions, destructiveActions, hasNextStep } = actionView
   const paymentConfirmationSelection =
@@ -1930,7 +1526,6 @@ function OrdersWorkspace() {
         }
         return (
           !summary.invoiceSent &&
-          !summary.checkoutSparkRouted &&
           !summary.paymentProofReceived &&
           !summary.externalPaymentReportReceived &&
           !summary.paymentConfirmed
@@ -1941,12 +1536,9 @@ function OrdersWorkspace() {
   const activeFulfillmentCount = useMemo(
     () =>
       conversations.filter((conversation) =>
-        isMerchantConversationActiveFulfillment(
-          conversation,
-          getOrderSettlement(conversation)
-        )
+        isMerchantConversationActiveFulfillment(conversation)
       ).length,
-    [conversations, getOrderSettlement]
+    [conversations]
   )
 
   const invalidateOrderQueries = useCallback(async () => {
@@ -2538,36 +2130,6 @@ function OrdersWorkspace() {
     }
   }
 
-  async function assertNoObservedRoutedCheckoutInvoice(
-    scope: { merchantPubkey: string; buyerPubkey: string; orderId: string },
-    authority: OrderActionAuthority
-  ): Promise<void> {
-    // The displayed row may predate a newly cached private order. Recheck
-    // positive routed evidence immediately before acquiring or resending an
-    // ordinary invoice; an empty cache does not replace the displayed row.
-    const cached = projectCommerceInbox(
-      await readRetainedCommerceInbox(scope.merchantPubkey, () =>
-        isCurrentOrderAction(authority)
-      ),
-      scope.merchantPubkey
-    ).merchant
-    if (!isCurrentOrderAction(authority)) {
-      throw new Error("Merchant signer session changed")
-    }
-    const live = projectCommerceInbox(
-      getCommerceInbox(scope.merchantPubkey).getSnapshot(),
-      scope.merchantPubkey
-    ).merchant
-    if (
-      hasMerchantRoutedCheckoutOrder(
-        [...conversations, ...cached.data, ...live.data],
-        scope
-      )
-    ) {
-      throw new Error("Routed checkout orders do not use merchant invoices.")
-    }
-  }
-
   const createInvoiceMutation = useMutation({
     mutationFn: (source: MerchantInvoiceActionSource) =>
       runExclusiveOrderAction(orderActionLockRef, async () => {
@@ -2580,10 +2142,6 @@ function OrdersWorkspace() {
           if (!canSendInvoice) {
             throw new Error("This order is not eligible for another invoice.")
           }
-          await assertNoObservedRoutedCheckoutInvoice(
-            selectedInvoiceScope,
-            authority
-          )
           const amountSats = invoiceAmountSats ?? 0
           if (amountSats <= 0) {
             throw new Error("Amount must be greater than 0")
@@ -2650,15 +2208,6 @@ function OrdersWorkspace() {
           if (!selectedInvoiceScope) {
             throw new Error("No conversation selected")
           }
-          if (merchantOrderState.checkoutSparkRouted) {
-            throw new Error(
-              "Routed checkout orders do not use merchant invoices."
-            )
-          }
-          await assertNoObservedRoutedCheckoutInvoice(
-            selectedInvoiceScope,
-            authority
-          )
           const invoiceScope = selectedInvoiceScope
           const delivery = await merchantInvoiceModule.retryDelivery({
             ...selectedInvoiceScope,
@@ -2706,176 +2255,6 @@ function OrdersWorkspace() {
     },
   })
 
-  const futureReadyMutation = useMutation({
-    mutationFn: () =>
-      runExclusiveOrderAction(orderActionLockRef, async () => {
-        const authority = captureFreshOrderAuthority()
-        if (
-          !pubkey ||
-          !selectedOrder ||
-          !selectedFutureOrganizerHandoff ||
-          futureHasRelease ||
-          authority.accountPubkey !== pubkey
-        )
-          throw new Error(
-            "A new organizer release is unavailable for this order."
-          )
-        await assertPaidForFulfillment(true)
-        const evidence = await readVerifiedFutureEventMarketOrderEvidence({
-          order: selectedOrder,
-          merchantPubkey: pubkey,
-          authenticatedPubkey,
-          shouldContinue: () => isCurrentOrderAction(authority),
-        })
-        if (
-          evidence.result.status !== "verified" ||
-          !isCurrentOrderAction(authority)
-        )
-          throw new Error("Exact signed order terms could not be verified.")
-        const signer = getAccountSigner()
-        if (!signer) throw new Error("Merchant signer is not connected.")
-        const delivery = await publishFutureMarketReadyReceipt({
-          order: selectedOrder,
-          signedOrderEvidence: evidence.events,
-          paymentAuthenticated: merchantPaid,
-          releaseConfirmed: organizerReleaseConfirmed,
-          signer,
-          authenticatedPubkey,
-          shouldContinue: () => isCurrentOrderAction(authority),
-          persistExactWraps: (record) =>
-            saveFutureMarketPrivateDelivery(pubkey, record),
-        })
-        if (
-          delivery.deliveryStatus === "full_success" &&
-          !delivery.selfCopyError
-        ) {
-          const record = loadFutureMarketPrivateDeliveries(pubkey).find(
-            (candidate) =>
-              candidate.signedRecipientWrap.id ===
-              delivery.wrappedToRecipient.id
-          )
-          if (record) archiveFutureMarketPrivateDelivery(pubkey, record.rumorId)
-        }
-        return { authority, delivery }
-      }),
-    onSuccess: ({ authority, delivery }) => {
-      if (!isCurrentOrderAction(authority)) return
-      setConfirmingOrganizerRelease(false)
-      setOrganizerReleaseConfirmed(false)
-      setHandoffDeliveryRevision((revision) => revision + 1)
-      flash(
-        delivery.deliveryStatus === "full_success" && !delivery.selfCopyError
-          ? "Exact organizer pickup receipt delivered"
-          : "Exact organizer pickup receipt saved; retry delivery below"
-      )
-    },
-    onError: () => setHandoffDeliveryRevision((revision) => revision + 1),
-  })
-
-  const futureRetryMutation = useMutation({
-    mutationFn: (record: NonNullable<typeof futureReadyRecord>) =>
-      runExclusiveOrderAction(orderActionLockRef, async () => {
-        const retryOwner = pubkey
-        const retryGeneration = orderAuthorityRef.current.authGeneration
-        if (
-          !retryOwner ||
-          record.senderPubkey !== retryOwner ||
-          !isCurrentOrderExactRetryOwner(retryOwner, retryGeneration)
-        )
-          throw new Error("Exact handoff delivery belongs to another account.")
-        // Journal loading verifies both signatures and exact recipient/self tags.
-        const savedRecord = loadFutureMarketPrivateDeliveries(retryOwner).find(
-          (candidate) => candidate.rumorId === record.rumorId
-        )
-        if (
-          !savedRecord ||
-          JSON.stringify(savedRecord) !== JSON.stringify(record)
-        )
-          throw new Error(
-            "Exact handoff delivery no longer matches saved bytes."
-          )
-        const delivery = await retryFutureMarketPrivateDelivery({
-          record: savedRecord,
-          authenticatedOwnerPubkey: retryOwner,
-          shouldContinue: () =>
-            isCurrentOrderExactRetryOwner(retryOwner, retryGeneration),
-        })
-        if (!isCurrentOrderExactRetryOwner(retryOwner, retryGeneration))
-          throw new Error(
-            "Exact handoff delivery belongs to a previous session."
-          )
-        if (delivery.recipientDelivered && delivery.selfCopyDelivered)
-          archiveFutureMarketPrivateDelivery(retryOwner, savedRecord.rumorId)
-        return { retryOwner, retryGeneration, delivery }
-      }),
-    onSuccess: ({ retryOwner, retryGeneration, delivery }) => {
-      if (isCurrentOrderExactRetryOwner(retryOwner, retryGeneration))
-        flash(
-          delivery.recipientDelivered && delivery.selfCopyDelivered
-            ? "Exact signed handoff wraps delivered"
-            : "Exact signed handoff wraps still need delivery attention"
-        )
-    },
-  })
-
-  const futureRevokeMutation = useMutation({
-    mutationFn: () =>
-      runExclusiveOrderAction(orderActionLockRef, async () => {
-        const authority = captureFreshOrderAuthority()
-        if (
-          !pubkey ||
-          !futureHasRelease ||
-          futureRevocationRecord ||
-          authority.accountPubkey !== pubkey
-        )
-          throw new Error("Exact organizer release cannot be revoked here.")
-        const current = await futureAckQuery.refetch()
-        if (
-          current.isError ||
-          !current.data ||
-          current.data.stale ||
-          current.data.conflicting ||
-          current.data.exactAck
-        )
-          throw new Error(
-            "Organizer handoff evidence is unavailable or already handed out."
-          )
-        const signer = getAccountSigner()
-        if (!signer) throw new Error("Merchant signer is not connected.")
-        const delivery = await publishFutureMarketRevocation({
-          readyRecord: futureReadyRecord,
-          recoveredClaim: futureRecoveredClaim ?? undefined,
-          signer,
-          authenticatedPubkey,
-          shouldContinue: () => isCurrentOrderAction(authority),
-          persistExactWraps: (record) =>
-            saveFutureMarketPrivateDelivery(pubkey, record),
-        })
-        if (
-          delivery.deliveryStatus === "full_success" &&
-          !delivery.selfCopyError
-        ) {
-          const record = loadFutureMarketPrivateDeliveries(pubkey).find(
-            (candidate) =>
-              candidate.signedRecipientWrap.id ===
-              delivery.wrappedToRecipient.id
-          )
-          if (record) archiveFutureMarketPrivateDelivery(pubkey, record.rumorId)
-        }
-        return { authority, delivery }
-      }),
-    onSuccess: ({ authority, delivery }) => {
-      if (!isCurrentOrderAction(authority)) return
-      setHandoffDeliveryRevision((revision) => revision + 1)
-      flash(
-        delivery.deliveryStatus === "full_success" && !delivery.selfCopyError
-          ? "Exact organizer release revocation delivered"
-          : "Exact organizer release revocation saved; retry delivery below"
-      )
-    },
-    onError: () => setHandoffDeliveryRevision((revision) => revision + 1),
-  })
-
   const confirmPaymentMutation = useMutation({
     mutationFn: (input: MerchantPaymentConfirmationInput) =>
       runExclusiveOrderAction(orderActionLockRef, async () => {
@@ -2884,21 +2263,11 @@ function OrdersWorkspace() {
           throw new Error("Payment confirmation belongs to another account")
         }
         if (
-          (selected?.orderId === input.orderId &&
-            merchantOrderState.checkoutSparkRouted) ||
-          hasMerchantRoutedCheckoutOrder(conversations, input)
-        ) {
-          throw new Error(
-            "Routed checkout requires verified provider settlement, not manual payment confirmation."
-          )
-        }
-        if (
           input.order &&
           selected &&
-          !getMerchantConversationState(selected, getOrderSettlement(selected))
-            .accepted
+          !getMerchantConversationState(selected).accepted
         ) {
-          await commitSelectedInventory(input.order, "payment-confirmation")
+          await commitSelectedInventory(input.order)
         }
         await readMerchantOccurrenceAcceptedOrder({
           merchantPubkey: input.merchantPubkey,
@@ -2938,10 +2307,7 @@ function OrdersWorkspace() {
     },
   })
 
-  async function commitSelectedInventory(
-    order = selectedOrder,
-    purpose?: "payment-confirmation"
-  ) {
+  async function commitSelectedInventory(order = selectedOrder) {
     if (!pubkey || !order) throw new Error("No order selected.")
     const authority = captureFreshOrderAuthority()
     const productIds = [...new Set(order.items.map((item) => item.productId))]
@@ -2979,7 +2345,6 @@ function OrdersWorkspace() {
         authenticatedPubkey,
         shouldContinue: () => isCurrentOrderAction(authority),
         order,
-        purpose,
         products: [
           ...(orderProductsQuery.data?.data ?? []),
           ...(resolved?.data ?? []),
@@ -3066,84 +2431,8 @@ function OrdersWorkspace() {
         ) {
           throw new Error("No conversation selected")
         }
-        const actionCorrelationRef = selectedOrderCorrelationRef
-        if (nextStatus === "cancelled") {
-          if (selectedFutureOrganizerHandoff && futureHasRelease) {
-            const current = await futureAckQuery.refetch()
-            if (
-              !futureRevocationRecord ||
-              current.isError ||
-              !current.data ||
-              current.data.stale ||
-              current.data.conflicting ||
-              current.data.exactAck ||
-              !current.data.revoked
-            )
-              throw new Error(
-                "Revoke the exact organizer release and verify its private receipt before cancelling."
-              )
-            const delivery = await retryFutureMarketPrivateDelivery({
-              record: futureRevocationRecord,
-              authenticatedOwnerPubkey: pubkey,
-              shouldContinue: () => isCurrentOrderAction(authority),
-            })
-            if (!delivery.recipientDelivered)
-              throw new Error(
-                "The exact revocation has no organizer inbox acknowledgement; cancellation remains blocked."
-              )
-          }
-          setHandoffDeliveryRevision((revision) => revision + 1)
-        }
         if (nextStatus === "shipped" || nextStatus === "complete") {
-          await assertPaidForFulfillment(nextStatus === "complete")
-        }
-        if (
-          nextStatus === "shipped" &&
-          snapshottedOrderFulfillment.hasPickupClaim
-        ) {
-          throw new Error(
-            "Pickup orders do not use carrier or tracking details."
-          )
-        }
-        if (
-          nextStatus === "complete" &&
-          snapshottedOrderFulfillment.hasPickupClaim
-        ) {
-          if (
-            selectedOrganizerHandoffPolicy === "stock_reconciliation_required"
-          )
-            throw new Error(
-              "The reserved organizer stock commitment needs reconciliation before completion."
-            )
-          if (selectedOrganizerHandoffPolicy === "reserved_organizer_stock") {
-            const signer = getAccountSigner()
-            if (!signer || !selectedOrder)
-              throw new Error("Reconnect the Merchant signer.")
-            await assertMerchantOrganizerStockOrderHandout({
-              db,
-              signer,
-              authenticatedPubkey: pubkey,
-              order: selectedOrder,
-              shouldContinue: () => isCurrentOrderAction(authority),
-            })
-          } else await assertCurrentPickupAuthorization(authority)
-          if (selectedFutureOrganizerHandoff) {
-            const current = await futureAckQuery.refetch()
-            if (
-              !futureHasRelease ||
-              !canCompleteFutureMarketHandoff({
-                read: current.data,
-                retained: futureAckQuery.data,
-                hasLocalRevocation:
-                  !!futureRevocationRecord ||
-                  futureRecoveredClaim?.state === "revoked" ||
-                  futureRecoveredClaim?.state === "conflicting",
-              })
-            )
-              throw new Error(
-                "A current exact organizer handed-out acknowledgement is required before completion."
-              )
-          }
+          await assertPaidForFulfillment()
         }
         let inventoryAcceptanceAt: number | undefined
         if (nextStatus === "accepted") {
@@ -3191,7 +2480,7 @@ function OrdersWorkspace() {
         if (!isCurrentOrderAction(authority)) {
           throw new Error("Merchant signer session changed")
         }
-        return { authority, actionConversation, delivery, actionCorrelationRef }
+        return { authority, actionConversation, delivery }
       }),
     onSuccess: ({ authority, actionConversation, delivery }) => {
       if (delivery)
@@ -3280,11 +2569,6 @@ function OrdersWorkspace() {
           authority.accountPubkey !== pubkey
         ) {
           throw new Error("No ready merchant signer for this order")
-        }
-        if (snapshottedOrderFulfillment.hasPickupClaim) {
-          throw new Error(
-            "Pickup orders do not use carrier or tracking details."
-          )
         }
         await assertPaidForFulfillment()
         const prepared = prepareShippingUpdate({
@@ -3430,9 +2714,6 @@ function OrdersWorkspace() {
     !hasAccount ||
     stockUpdateMutation.isPending ||
     confirmPaymentMutation.isPending ||
-    futureReadyMutation.isPending ||
-    futureRevokeMutation.isPending ||
-    futureRetryMutation.isPending ||
     reopenOrderMutation.isPending ||
     isMerchantOrderActionSurfacePending({
       generateInvoice: createInvoiceMutation.isPending,
@@ -3454,9 +2735,6 @@ function OrdersWorkspace() {
     }
     createInvoiceMutation.reset()
     retryInvoiceMutation.reset()
-    futureReadyMutation.reset()
-    futureRevokeMutation.reset()
-    futureRetryMutation.reset()
     confirmPaymentMutation.reset()
     advanceStatusMutation.reset()
     reopenOrderMutation.reset()
@@ -3468,9 +2746,6 @@ function OrdersWorkspace() {
     confirmPaymentMutation,
     createInvoiceMutation,
     noteMutation,
-    futureReadyMutation,
-    futureRevokeMutation,
-    futureRetryMutation,
     reopenOrderMutation,
     retryInvoiceMutation,
     shippingMutation,
@@ -3621,37 +2896,6 @@ function OrdersWorkspace() {
         />
       )}
 
-      {signerConnected && pubkey && (
-        <CheckoutSparkRecoveryPanel
-          key={`${pubkey}:${authGeneration}`}
-          principalPubkey={pubkey}
-          selectedOrderId={
-            merchantOrderState.checkoutSparkRouted
-              ? (selectedOrder?.id ?? null)
-              : null
-          }
-          selectedOrderSettlement={
-            selectedOrder && selectedRoutedSettlement
-              ? {
-                  orderId: selectedOrder.id,
-                  projection: selectedRoutedSettlement,
-                }
-              : null
-          }
-          container={checkoutPaymentContainer}
-          onSettlementChange={refreshCheckoutSparkProjection}
-          settlementRefreshing={checkoutSparkSettlementRefreshing}
-          settlementReadUnavailable={checkoutSparkSettlementUnavailable}
-          executionEnabled={quantumRouterExecutionEnabled}
-          allowAutomaticPayouts={quantumRouterExecutionEnabled}
-          startAutomatically={shouldStartMerchantOrderRecoveryAutomatically(
-            quantumRouterExecutionEnabled,
-            recoveryMode
-          )}
-          isSessionCurrent={() => isAuthGenerationCurrent(authGeneration)}
-        />
-      )}
-
       {hasAccount &&
         !ordersQuery.isLoading &&
         conversations.length === 0 &&
@@ -3688,7 +2932,6 @@ function OrdersWorkspace() {
                 <OrderListItem
                   key={conversation.id}
                   conversation={conversation}
-                  settlement={getOrderSettlement(conversation)}
                   buyerProfile={buyerProfiles?.[conversation.buyerPubkey]}
                   active={conversation.id === selectedConversationId}
                   onClick={() => selectConversation(conversation.id)}
@@ -3718,7 +2961,6 @@ function OrdersWorkspace() {
                 conversations={filteredConversations}
                 selectedId={selectedConversationId}
                 buyerProfiles={buyerProfiles}
-                getSettlement={getOrderSettlement}
                 onSelect={selectConversation}
               />
               <SheetContent
@@ -3746,7 +2988,6 @@ function OrdersWorkspace() {
                     <OrderListItem
                       key={conversation.id}
                       conversation={conversation}
-                      settlement={getOrderSettlement(conversation)}
                       buyerProfile={buyerProfiles?.[conversation.buyerPubkey]}
                       active={conversation.id === selectedConversationId}
                       onClick={() => {
@@ -3812,22 +3053,6 @@ function OrdersWorkspace() {
 
                 <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_320px]">
                   <div className="min-w-0 space-y-4">
-                    <div ref={setCheckoutPaymentContainer} />
-                    {selectedFuturePickup?.type === "event_market_pickup" ? (
-                      <section className={panelCard}>
-                        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                          Event pickup date
-                        </h2>
-                        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                          {formatEventMarketPickupDate(selectedFuturePickup)} ·{" "}
-                          {selectedFuturePickup.assignment}
-                        </p>
-                        <p className="mt-1 text-xs text-[var(--text-muted)]">
-                          This order keeps the signed date accepted by the
-                          buyer.
-                        </p>
-                      </section>
-                    ) : null}
                     <section className={panelCard}>
                       <h2 className="text-lg font-semibold text-[var(--text-primary)]">
                         Order progress
@@ -3913,9 +3138,7 @@ function OrdersWorkspace() {
                                 className="text-sm text-[var(--error-text)]"
                               >
                                 Payment confirmation could not be recorded.
-                                Review the order status before retrying. No new
-                                organizer release was authorized by this
-                                attempt.
+                                Review the order status before retrying.
                               </p>
                             )}
 
@@ -3932,15 +3155,6 @@ function OrdersWorkspace() {
                             </div>
                           )}
 
-                          {merchantOrderState.checkoutSparkRouted &&
-                            !merchantPaid && (
-                              <p className="rounded-md border border-info/30 bg-info/10 p-3 text-sm leading-6 text-[var(--info-text)]">
-                                This checkout is routed privately. Do not send
-                                another invoice; verify settlement before
-                                confirming payment or fulfilling the order.
-                              </p>
-                            )}
-
                           {primaryButtonActions.length > 0 && (
                             <div className="space-y-2">
                               <div className="flex flex-wrap gap-2">
@@ -3952,9 +3166,7 @@ function OrdersWorkspace() {
                                     disabled={
                                       orderActionPending ||
                                       (action.action === "reopen" &&
-                                        !currentReopenInput) ||
-                                      (action.status === "complete" &&
-                                        organizerCompletionBlocked)
+                                        !currentReopenInput)
                                     }
                                     onClick={() => {
                                       if (action.action === "confirm_payment") {
@@ -4591,212 +3803,6 @@ function OrdersWorkspace() {
                       />
                     )}
 
-                    {snapshottedOrderFulfillment.hasPickupClaim &&
-                      !pickupAuthorizationVerified && (
-                        <section
-                          className={panelCard}
-                          data-testid="merchant-order-pickup-unverified"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                                Verifying event pickup
-                              </h3>
-                              <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
-                                {getMerchantPickupAuthorizationMessage(
-                                  pickupAuthorizationQuery.data
-                                )}
-                              </p>
-                            </div>
-                            <StatusPill
-                              variant={
-                                pickupAuthorizationQuery.isFetching
-                                  ? "info"
-                                  : "warning"
-                              }
-                              className="shrink-0"
-                            >
-                              {pickupAuthorizationQuery.isFetching
-                                ? "Checking"
-                                : "Unverified"}
-                            </StatusPill>
-                          </div>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="mt-3"
-                            disabled={pickupAuthorizationQuery.isFetching}
-                            onClick={() => {
-                              void pickupAuthorizationQuery.refetch()
-                            }}
-                          >
-                            <RotateCw
-                              className={cn(
-                                "size-4",
-                                pickupAuthorizationQuery.isFetching &&
-                                  "animate-spin"
-                              )}
-                              aria-hidden="true"
-                            />
-                            Retry verification
-                          </Button>
-                        </section>
-                      )}
-
-                    {selectedFutureOrganizerHandoff && selectedOrder && (
-                      <section
-                        className={panelCard}
-                        data-testid="merchant-future-organizer-handoff"
-                      >
-                        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                          Organizer pickup release
-                        </h3>
-                        {handoffCompactionError && (
-                          <p
-                            role="alert"
-                            className="mt-2 text-xs text-[var(--warning-text)]"
-                          >
-                            {handoffCompactionError}
-                          </p>
-                        )}
-                        <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
-                          Share only this order’s signed product evidence and
-                          quantity. Payment and buyer details remain with you.
-                        </p>
-                        <p className="mt-3 text-sm" role="status">
-                          {futureAckQuery.data?.exactAck
-                            ? "Organizer handed out"
-                            : futureAckQuery.data?.conflicting
-                              ? "Conflicting handoff evidence"
-                              : futureRevocationRecord ||
-                                  futureTerminalHistory?.revoked
-                                ? "Release revoked"
-                                : futureTerminalHistory?.ack
-                                  ? "Handoff recorded"
-                                  : futureHasRelease
-                                    ? "Release authorized"
-                                    : "Not shared"}
-                        </p>
-                        {futureRecoveryQuery.isPending && !futureHasRelease && (
-                          <p
-                            className="mt-2 text-xs leading-5 text-[var(--text-secondary)]"
-                            role="status"
-                          >
-                            Recovering signed organizer release history…
-                          </p>
-                        )}
-                        {(futureAckQuery.data?.coverageDegraded ||
-                          futureRecoveryQuery.data?.coverageDegraded) && (
-                          <p className="mt-2 text-xs leading-5 text-[var(--text-secondary)]">
-                            Private inbox coverage is incomplete. Verified
-                            handoff evidence is retained; other updates may
-                            still arrive.
-                          </p>
-                        )}
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          {!futureReadyRecord &&
-                            futureRecoveredClaim?.state ===
-                              "ready_for_pickup" &&
-                            !futureRevocationRecord &&
-                            !futureAckQuery.data?.exactAck && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={orderActionPending}
-                                onClick={() => futureRevokeMutation.mutate()}
-                              >
-                                Revoke recovered release
-                              </Button>
-                            )}
-                          {!futureHasRelease &&
-                            (merchantPaid || selectedOrderIsZeroCost) && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                disabled={
-                                  orderActionPending ||
-                                  !pickupAuthorizationVerified ||
-                                  futureRecoveryQuery.isPending ||
-                                  futureRecoveryQuery.isError ||
-                                  futureRecoveryQuery.data?.stale ||
-                                  futureRecoveryQuery.data?.coverageDegraded
-                                }
-                                onClick={() => {
-                                  setOrganizerReleaseConfirmed(false)
-                                  setConfirmingOrganizerRelease(true)
-                                }}
-                              >
-                                Prepare organizer release
-                              </Button>
-                            )}
-                          {futureReadyRecord &&
-                            !futureRevocationRecord &&
-                            !futureAckQuery.data?.exactAck && (
-                              <>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={orderDeliveryPending}
-                                  onClick={() =>
-                                    futureRetryMutation.mutate(
-                                      futureReadyRecord
-                                    )
-                                  }
-                                >
-                                  Retry exact receipt
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={orderActionPending}
-                                  onClick={() => futureRevokeMutation.mutate()}
-                                >
-                                  Revoke release
-                                </Button>
-                              </>
-                            )}
-                          {futureRevocationRecord && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={orderDeliveryPending}
-                              onClick={() =>
-                                futureRetryMutation.mutate(
-                                  futureRevocationRecord
-                                )
-                              }
-                            >
-                              Retry exact revocation
-                            </Button>
-                          )}
-                        </div>
-                        {[
-                          futureReadyMutation.error,
-                          futureRevokeMutation.error,
-                          futureRetryMutation.error,
-                          futureAckQuery.error,
-                          futureRecoveryQuery.error,
-                        ]
-                          .filter(Boolean)
-                          .map((error, index) => (
-                            <p
-                              key={index}
-                              role="alert"
-                              className="mt-2 text-xs text-[var(--error-text)]"
-                            >
-                              {error instanceof Error
-                                ? error.message
-                                : "Private handoff needs attention."}
-                            </p>
-                          ))}
-                      </section>
-                    )}
-
                     {orderFulfillment.requiresShipping &&
                       orderSummary.shippingAddress && (
                         <section className={panelCard}>
@@ -4842,13 +3848,6 @@ function OrdersWorkspace() {
                         </section>
                       )}
 
-                    {selectedOrderMessage?.type === "order" && pubkey ? (
-                      <EventGuestReceiptVerifier
-                        key={selected.id}
-                        order={selectedOrderMessage.payload}
-                        merchantPubkey={pubkey}
-                      />
-                    ) : null}
                     {orderSummary.orderNote && (
                       <section className={panelCard}>
                         <h3 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -4990,65 +3989,6 @@ function OrdersWorkspace() {
                   readOnly={!buyerInboxKnown || !signerConnected}
                   resolveItem={(id) => productLookup.get(id)}
                 />
-
-                <AlertDialog
-                  open={confirmingOrganizerRelease}
-                  onOpenChange={(open) => {
-                    if (futureReadyMutation.isPending) return
-                    setConfirmingOrganizerRelease(open)
-                    if (!open) setOrganizerReleaseConfirmed(false)
-                  }}
-                >
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>
-                        Confirm organizer release
-                      </AlertDialogTitle>
-                      <AlertDialogDescription className="text-pretty">
-                        This creates a signed authorization for the organizer to
-                        release this product to the buyer. Confirm only after
-                        checking payment and preparing the order.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <div className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--border)] p-3">
-                      <Checkbox
-                        id="organizer-release-confirmation"
-                        checked={organizerReleaseConfirmed}
-                        onCheckedChange={(checked) =>
-                          setOrganizerReleaseConfirmed(checked === true)
-                        }
-                      />
-                      <Label
-                        htmlFor="organizer-release-confirmation"
-                        className="text-sm leading-6"
-                      >
-                        I confirm payment is settled or nothing is owed, the
-                        order is ready, and the organizer may release it.
-                      </Label>
-                    </div>
-                    <AlertDialogFooter>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={futureReadyMutation.isPending}
-                        onClick={() => setConfirmingOrganizerRelease(false)}
-                      >
-                        Go back
-                      </Button>
-                      <Button
-                        type="button"
-                        disabled={
-                          orderActionPending || !organizerReleaseConfirmed
-                        }
-                        onClick={() => futureReadyMutation.mutate()}
-                      >
-                        {futureReadyMutation.isPending
-                          ? "Sending authorization…"
-                          : "Authorize organizer release"}
-                      </Button>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
 
                 <AlertDialog
                   open={!!pendingDestructiveAction}

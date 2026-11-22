@@ -1,5 +1,4 @@
 import { useWallets } from "@conduit/core/hooks/useWallets"
-import { getSparkWalletManager } from "@conduit/core/wallets/spark-sdk"
 import { migrateAccountNwcConnection } from "@conduit/core/wallets/wallet-migration"
 import {
   getMarketWalletStore,
@@ -103,7 +102,7 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
   })
   const nwc = useNwcConnection()
   // Device wallets remain usable without account payment authority.
-  const wallets = useWallets({ appId: "merchant" })
+  const wallets = useWallets()
   const receivingWallet =
     wallets.wallets.find(
       (wallet) =>
@@ -112,9 +111,6 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
         wallet.capabilities.includes("receive") &&
         wallet.defaultIntents.includes("receive")
     ) ?? null
-  const availableSparkWallets = wallets.portableWallets.filter((wallet) =>
-    getSparkWalletManager()?.canVerifyReceiving(wallet.id)
-  )
 
   const confirmedEvidenceRef = useRef(new Set<string>())
   const runningRef = useRef(false)
@@ -201,7 +197,6 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
   const canVerifyPayments =
     signerConnected &&
     (canLookupInvoices ||
-      availableSparkWallets.length > 0 ||
       Object.values(wallets.nwcSnapshots).some((snapshot) =>
         snapshot.info?.methods.includes("lookup_invoice")
       ))

@@ -6,17 +6,14 @@ import {
   getOrderStatusDisplay,
   getProfileName,
   isExternalPaymentReportMessage,
-  isMerchantOrderAccepted,
   isMerchantOrderPaid,
   isPaymentProofEvidenceMessage,
-  type CheckoutSparkMerchantSettlementProjection,
   type MerchantConversationSummary,
   type MerchantOrderState,
   type OrderSummary,
   type OrderStatusDisplay,
   type Profile,
 } from "@conduit/core"
-import { hasExactZeroCostPickupTerms } from "./order-action-view"
 
 export type OrderPhaseTab = "all" | "pending" | "in_progress" | "completed"
 
@@ -88,7 +85,6 @@ export function getMerchantOrderSummary(
   return extractOrderSummary(conversation.messages ?? [], {
     buyerPubkey: conversation.buyerPubkey,
     merchantPubkey: conversation.merchantPubkey,
-    orderId: conversation.orderId,
   })
 }
 
@@ -154,26 +150,16 @@ export function getMerchantOrderRequiresShipping(
   return hasUnresolvedItem ? undefined : false
 }
 
-export type MerchantOrderFulfillmentMode =
-  "digital" | "shipping" | "pickup" | "unknown"
-
-type FuturePickupFulfillment = Extract<
-  NonNullable<OrderSummary["items"][number]["fulfillment"]>,
-  { type: "event_market_pickup" }
->
+export type MerchantOrderFulfillmentMode = "digital" | "shipping" | "unknown"
 
 export interface MerchantOrderFulfillment {
   mode: MerchantOrderFulfillmentMode
   requiresShipping: boolean
-  futureMarket?: FuturePickupFulfillment | null
-  /** Any buyer-authored pickup claim restricts shipping actions until verified. */
-  hasPickupClaim: boolean
 }
 
 function getOrderItemFulfillmentMode(
   item: OrderSummary["items"][number]
 ): MerchantOrderFulfillmentMode {
-  if (item.fulfillment?.type === "event_market_pickup") return "pickup"
   if (
     item.fulfillment?.type === "shipping" ||
     item.fulfillment?.type === "digital"
@@ -181,99 +167,44 @@ function getOrderItemFulfillmentMode(
     return item.fulfillment.type
   // The listing format is part of the signed order snapshot. Legacy digital
   // orders can therefore skip shipping; a legacy physical item cannot prove
-  // whether the buyer selected shipment or pickup.
+  // how the buyer expected to receive it.
   return item.format === "digital" ? "digital" : "unknown"
 }
 
 /**
- * Derive fulfillment only from the immutable order snapshot. Mixed,
- * unsupported, or conflicting pickup evidence stays action-restricted instead
- * of being reinterpreted as a shipment. Legacy physical evidence without a
- * pickup claim remains compatible with the shipping workflow.
+ * Derive fulfillment only from the immutable order snapshot. Legacy physical
+ * evidence without a fulfillment snapshot remains compatible with the
+ * shipping workflow.
  */
 export function getMerchantOrderFulfillment(
   items: OrderSummary["items"]
 ): MerchantOrderFulfillment {
-  const hasPickupClaim = items.some(
-    (item) => item.fulfillment?.type === "event_market_pickup"
-  )
   if (items.length === 0) {
     return {
       mode: "unknown",
       requiresShipping: true,
-      hasPickupClaim: false,
     }
   }
 
   const itemModes = items.map(getOrderItemFulfillmentMode)
-  const physicalModes = new Set(
-    itemModes.filter((mode) => mode !== "digital" && mode !== "unknown")
-  )
-  const invalidPickupFormat = items.some(
-    (item) =>
-      item.fulfillment?.type === "event_market_pickup" &&
-      item.format !== "physical"
-  )
-  if (
-    invalidPickupFormat ||
-    itemModes.includes("unknown") ||
-    physicalModes.size > 1
-  ) {
+  if (itemModes.includes("unknown")) {
     return {
       mode: "unknown",
-      requiresShipping: !hasPickupClaim,
-      hasPickupClaim,
+      requiresShipping: true,
     }
   }
 
   // Digital lines need no separate handoff. A cart may therefore contain
-  // downloads alongside one coherent physical lane without becoming mixed.
-  const mode = physicalModes.values().next().value ?? "digital"
-
-  if (mode !== "pickup") {
-    return {
-      mode,
-      requiresShipping: mode === "shipping",
-      hasPickupClaim,
-    }
+  // downloads alongside shipped items without becoming mixed.
+  const mode = itemModes.includes("shipping") ? "shipping" : "digital"
+  return {
+    mode,
+    requiresShipping: mode === "shipping",
   }
-
-  const futureFulfillments = items.flatMap((item) =>
-    item.fulfillment?.type === "event_market_pickup" ? [item.fulfillment] : []
-  )
-  if (futureFulfillments.length > 0) {
-    const firstFuture = futureFulfillments[0]!
-    const coherent = futureFulfillments.every(
-      (fulfillment) =>
-        fulfillment.market.coordinate === firstFuture.market.coordinate &&
-        fulfillment.market.eventId === firstFuture.market.eventId &&
-        fulfillment.grant.eventId === firstFuture.grant.eventId &&
-        fulfillment.calendar.eventId === firstFuture.calendar.eventId &&
-        fulfillment.mode === firstFuture.mode &&
-        fulfillment.assignment === firstFuture.assignment &&
-        fulfillment.merchantPubkey === firstFuture.merchantPubkey
-    )
-    return coherent
-      ? {
-          mode: "pickup",
-          requiresShipping: false,
-          futureMarket: firstFuture,
-          hasPickupClaim: true,
-        }
-      : {
-          mode: "unknown",
-          requiresShipping: false,
-          futureMarket: null,
-          hasPickupClaim: true,
-        }
-  }
-
-  return { mode: "unknown", requiresShipping: false, hasPickupClaim: true }
 }
 
 export function getMerchantConversationState(
-  conversation: MerchantConversationSummary,
-  settlement: CheckoutSparkMerchantSettlementProjection | null = null
+  conversation: MerchantConversationSummary
 ): MerchantOrderState {
   const summary = getMerchantOrderSummary(conversation)
   const effectiveStatus = getEffectiveMerchantOrderStatus(
@@ -284,26 +215,15 @@ export function getMerchantConversationState(
     },
     conversation.status
   )
-  const routedUnverified =
-    summary.checkoutSparkRouted && settlement?.commerceVerified !== true
   return {
-    // A manual "paid" status cannot authorize a fresh routed fulfillment.
-    // Keep older shipped/terminal history intact for display and closure.
-    status:
-      routedUnverified && effectiveStatus.status?.toLowerCase() === "paid"
-        ? "pending"
-        : effectiveStatus.status,
+    status: effectiveStatus.status,
     cancellation: effectiveStatus.cancellation,
-    // A buyer's routed-order marker or a merchant status is not provider proof.
-    paid: summary.checkoutSparkRouted
-      ? settlement?.commerceVerified === true
-      : summary.paymentConfirmed,
+    paid: summary.paymentConfirmed,
     paymentObserved:
       summary.paymentProofReceived || summary.paymentReportReceived,
     paymentReported: summary.externalPaymentReportReceived,
     accepted: summary.accepted,
     invoiceSent: summary.invoiceSent,
-    checkoutSparkRouted: summary.checkoutSparkRouted,
     shippingUpdated: summary.shippingUpdateReceived,
   }
 }
@@ -318,26 +238,7 @@ export function canMerchantIssueOrderInvoice(input: {
     input.queue === "unpaid_review" &&
     !isMerchantOrderPaid(input.state) &&
     !input.state.paymentObserved &&
-    !input.state.checkoutSparkRouted &&
     !!input.state.accepted
-  )
-}
-
-/** A previously observed exact routed order vetoes an ordinary invoice. */
-export function hasMerchantRoutedCheckoutOrder(
-  conversations: readonly MerchantConversationSummary[],
-  scope: {
-    merchantPubkey: string
-    buyerPubkey: string
-    orderId: string
-  }
-): boolean {
-  return conversations.some(
-    (conversation) =>
-      conversation.merchantPubkey === scope.merchantPubkey &&
-      conversation.buyerPubkey === scope.buyerPubkey &&
-      conversation.orderId === scope.orderId &&
-      getMerchantOrderSummary(conversation).checkoutSparkRouted
   )
 }
 
@@ -362,11 +263,9 @@ export function getMerchantConversationCommunication(
 }
 
 export function getMerchantConversationQueue(
-  conversation: MerchantConversationSummary,
-  settlement: CheckoutSparkMerchantSettlementProjection | null = null
+  conversation: MerchantConversationSummary
 ): MerchantOrderQueue {
-  const summary = getMerchantOrderSummary(conversation)
-  const state = getMerchantConversationState(conversation, settlement)
+  const state = getMerchantConversationState(conversation)
   const status = (state.status ?? "pending").toLowerCase()
   if (
     status === "cancelled" ||
@@ -377,28 +276,7 @@ export function getMerchantConversationQueue(
     return "closed"
   }
   if (state.shippingUpdated || status === "shipped") return "shipped"
-  if (state.checkoutSparkRouted) {
-    if (settlement?.commerceVerified) return "paid_fulfill"
-    return settlement?.creditVerified || settlement?.merchantVerified
-      ? "verify_payment"
-      : "unpaid_review"
-  }
-  const fulfillment = getMerchantOrderFulfillment(summary.items)
-  const acceptedZeroCostPickup =
-    isMerchantOrderAccepted(state) &&
-    hasExactZeroCostPickupTerms({
-      order: {
-        items: summary.items,
-        subtotal: summary.subtotal,
-        shippingCostSats: summary.shippingCostSats ?? undefined,
-      },
-      fulfillmentMode: fulfillment.mode,
-      requiresShipping: fulfillment.requiresShipping,
-    })
-  // This queue placement keeps a free pickup visible so selecting it can run
-  // the live public-authorization gate. It is workflow classification, not
-  // synthetic payment evidence; fulfillment stays blocked until verification.
-  if (state.paid || status === "paid" || acceptedZeroCostPickup) {
+  if (state.paid || status === "paid") {
     return "paid_fulfill"
   }
   if (state.paymentObserved) return "verify_payment"
@@ -430,12 +308,11 @@ function getEarliestMessageAt(
 }
 
 function getMerchantConversationPriority(
-  conversation: MerchantConversationSummary,
-  settlement: CheckoutSparkMerchantSettlementProjection | null = null
+  conversation: MerchantConversationSummary
 ): MerchantConversationPriority {
-  const state = getMerchantConversationState(conversation, settlement)
+  const state = getMerchantConversationState(conversation)
   const status = (state.status ?? "pending").toLowerCase()
-  const queue = getMerchantConversationQueue(conversation, settlement)
+  const queue = getMerchantConversationQueue(conversation)
   const observedAt = Number.isFinite(conversation.latestAt)
     ? conversation.latestAt
     : 0
@@ -544,10 +421,7 @@ export function getMerchantOrderSelection(
 
 export function sortMerchantConversations(
   conversations: MerchantConversationSummary[],
-  sort: MerchantOrderSort,
-  getSettlement: (
-    conversation: MerchantConversationSummary
-  ) => CheckoutSparkMerchantSettlementProjection | null = () => null
+  sort: MerchantOrderSort
 ): MerchantConversationSummary[] {
   if (sort === "newest") {
     return conversations
@@ -572,10 +446,7 @@ export function sortMerchantConversations(
   return conversations
     .map((conversation) => ({
       conversation,
-      priority: getMerchantConversationPriority(
-        conversation,
-        getSettlement(conversation)
-      ),
+      priority: getMerchantConversationPriority(conversation),
     }))
     .sort((left, right) => {
       const rankDelta = left.priority.rank - right.priority.rank
@@ -593,19 +464,15 @@ export function sortMerchantConversations(
 }
 
 export function getMerchantConversationPhase(
-  conversation: MerchantConversationSummary,
-  settlement: CheckoutSparkMerchantSettlementProjection | null = null
+  conversation: MerchantConversationSummary
 ): "pending" | "in_progress" | "completed" | "cancelled" {
-  return getMerchantOrderPhase(
-    getMerchantConversationState(conversation, settlement)
-  )
+  return getMerchantOrderPhase(getMerchantConversationState(conversation))
 }
 
 export function getMerchantConversationStatusDisplay(
-  conversation: MerchantConversationSummary,
-  settlement: CheckoutSparkMerchantSettlementProjection | null = null
+  conversation: MerchantConversationSummary
 ): OrderStatusDisplay {
-  const state = getMerchantConversationState(conversation, settlement)
+  const state = getMerchantConversationState(conversation)
   const status = (state.status ?? "pending").toLowerCase()
   if (
     status === "cancelled" ||
@@ -617,31 +484,6 @@ export function getMerchantConversationStatusDisplay(
   }
   if (state.shippingUpdated || status === "shipped") {
     return getOrderStatusDisplay("shipped")
-  }
-  if (state.checkoutSparkRouted) {
-    if (settlement?.commerceVerified) return getOrderStatusDisplay("paid")
-    if (settlement?.recipientUnverified) {
-      return {
-        tone: "warning",
-        label: "Payout observed — recipient unverified",
-      }
-    }
-    if (settlement?.merchantVerified && !settlement.creditVerified) {
-      return { tone: "warning", label: "Payout observed — funding unverified" }
-    }
-    if (settlement?.merchantVerified) {
-      return { tone: "info", label: "Other payouts pending" }
-    }
-    if (settlement?.receiverSettlementObserved) {
-      return {
-        tone: "info",
-        label: "Recipient receipt observed — verifying checkout",
-      }
-    }
-    if (settlement?.creditVerified) {
-      return { tone: "info", label: "Funding verified — routing pending" }
-    }
-    return { tone: "info", label: "Awaiting checkout verification" }
   }
   if (isMerchantOrderPaid(state)) return getOrderStatusDisplay("paid")
   if (state.paymentReported) {
@@ -657,13 +499,11 @@ export function getMerchantConversationStatusDisplay(
 }
 
 export function isMerchantConversationActiveFulfillment(
-  conversation: MerchantConversationSummary,
-  settlement: CheckoutSparkMerchantSettlementProjection | null = null
+  conversation: MerchantConversationSummary
 ): boolean {
-  const state = getMerchantConversationState(conversation, settlement)
+  const state = getMerchantConversationState(conversation)
   const phase = getMerchantOrderPhase(state)
   if (phase === "completed" || phase === "cancelled") return false
-  if (state.checkoutSparkRouted) return settlement?.commerceVerified === true
   const status = (state.status ?? "pending").toLowerCase()
   return (
     isMerchantOrderPaid(state) ||

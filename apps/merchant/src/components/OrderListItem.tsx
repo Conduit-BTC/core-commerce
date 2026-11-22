@@ -1,9 +1,5 @@
 import { UserRound } from "lucide-react"
-import {
-  type CheckoutSparkMerchantSettlementProjection,
-  type MerchantConversationSummary,
-  type Profile,
-} from "@conduit/core"
+import { type MerchantConversationSummary, type Profile } from "@conduit/core"
 import { Avatar, AvatarFallback, AvatarImage, StatusPill } from "@conduit/ui"
 import {
   getMerchantBuyerDisplayName,
@@ -53,21 +49,16 @@ export function merchantListCardClass(active: boolean): string {
 
 export function OrderListItem({
   conversation,
-  settlement,
   buyerProfile,
   active,
   onClick,
 }: {
   conversation: MerchantConversationSummary
-  settlement?: CheckoutSparkMerchantSettlementProjection | null
   buyerProfile?: Profile
   active: boolean
   onClick: () => void
 }) {
-  const statusDisplay = getMerchantConversationStatusDisplay(
-    conversation,
-    settlement
-  )
+  const statusDisplay = getMerchantConversationStatusDisplay(conversation)
   const visibleBuyerProfile = isMerchantGuestOrder(conversation)
     ? undefined
     : buyerProfile

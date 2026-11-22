@@ -1,4 +1,4 @@
-import type { MerchantOrderAction, OrderSchema } from "@conduit/core"
+import type { MerchantOrderAction } from "@conduit/core"
 
 export type MerchantOrderNextStep =
   "primary_action" | "invoice" | "shipping" | "out_of_band_payment" | null
@@ -69,39 +69,6 @@ export function resolveMerchantPaymentConfirmationSelection<
   )
     ? selected
     : null
-}
-
-export interface ZeroCostPickupTermsInput {
-  order: Pick<OrderSchema, "items" | "subtotal" | "shippingCostSats"> | null
-  fulfillmentMode: "shipping" | "pickup" | "digital" | "unknown"
-  requiresShipping: boolean
-}
-
-export function hasExactZeroCostPickupTerms(
-  input: ZeroCostPickupTermsInput
-): boolean {
-  return Boolean(
-    input.order &&
-    input.fulfillmentMode === "pickup" &&
-    !input.requiresShipping &&
-    input.order.items.length > 0 &&
-    input.order.subtotal === 0 &&
-    (input.order.shippingCostSats ?? 0) === 0 &&
-    input.order.items.every(
-      (item) =>
-        item.fulfillment?.type === "event_market_pickup" &&
-        item.priceAtPurchase === 0 &&
-        (item.shippingCostSats ?? 0) === 0
-    )
-  )
-}
-
-export function isAuthorizedZeroCostPickup(
-  input: ZeroCostPickupTermsInput & {
-    pickupAuthorizationVerified: boolean
-  }
-): boolean {
-  return input.pickupAuthorizationVerified && hasExactZeroCostPickupTerms(input)
 }
 
 export function buildMerchantOrderActionView({

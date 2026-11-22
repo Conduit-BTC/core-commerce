@@ -223,8 +223,6 @@ function parseStoredProductDraft(raw: string): StoredProductDraft | null {
     if (!images) return null
     if (
       (form.format !== "physical" && form.format !== "digital") ||
-      (form.eventGuestContactOptional !== undefined &&
-        typeof form.eventGuestContactOptional !== "boolean") ||
       typeof form.usePresetShippingZone !== "boolean" ||
       typeof form.publicZapEnabled !== "boolean" ||
       (form.zapMessagePolicy !== "generic_only" &&
@@ -247,15 +245,13 @@ function parseStoredProductDraft(raw: string): StoredProductDraft | null {
           : null
     if (!shippingPricingMode) return null
 
-    // Versions 4 and 5 existed independently on main (product variations and
-    // availability) and on the event-market branch. Distinguish the
-    // event-market shape by its explicit fulfillment field, but never trust
-    // those fields on older versions.
-    const hasEventMarketDraftFields =
+    // Versions 4 and 5 existed in two shapes. Distinguish the one carrying an
+    // explicit fulfillment field, but never trust that field on older versions.
+    const hasFulfillmentDraftFields =
       candidate.version >= 6 ||
       ((candidate.version === 4 || candidate.version === 5) &&
         typeof form.fulfillment === "string")
-    const fulfillment = hasEventMarketDraftFields
+    const fulfillment = hasFulfillmentDraftFields
       ? form.fulfillment === "digital" ||
         form.fulfillment === "ship" ||
         (form.fulfillment === "preserve" &&
@@ -290,7 +286,7 @@ function parseStoredProductDraft(raw: string): StoredProductDraft | null {
     if (!variations) return null
 
     // Supplier authoring used versions 8/9/11 on its own branch. Main used
-    // versions 8-12 for listing areas, shipping, and Event Markets, so recognize
+    // versions 8-12 for listing areas and shipping, so recognize
     // explicit supplier fields instead of reinterpreting old main drafts as
     // allocation drafts. Version 13 is the first combined format.
     const hasSupplierFields =
@@ -490,13 +486,6 @@ function parseStoredProductDraft(raw: string): StoredProductDraft | null {
         currency: form.currency as string,
         format: form.format,
         fulfillment,
-        futureEventMarketReference:
-          typeof form.futureEventMarketReference === "string"
-            ? form.futureEventMarketReference
-            : "",
-        ...(typeof form.eventGuestContactOptional === "boolean"
-          ? { eventGuestContactOptional: form.eventGuestContactOptional }
-          : {}),
         shippingPricingMode,
         shippingCost,
         ...(candidate.version >= 11
@@ -552,28 +541,6 @@ export function loadProductDraft(
       return { draft: null, storageAvailable: true }
     }
 
-    let candidate: unknown
-    try {
-      candidate = JSON.parse(raw)
-    } catch {
-      /* The draft parser below handles malformed JSON as an invalid draft. */
-    }
-    if (
-      candidate &&
-      typeof candidate === "object" &&
-      "form" in candidate &&
-      candidate.form &&
-      typeof candidate.form === "object" &&
-      "fulfillment" in candidate.form &&
-      candidate.form.fulfillment === "local_pickup"
-    ) {
-      return {
-        draft: null,
-        storageAvailable: true,
-        error:
-          "This saved event pickup draft uses the retired event model. Create an ordinary product and choose a current Event Market instead.",
-      }
-    }
     const stored = parseStoredProductDraft(raw)
     const expectedBaseEventId = target.productAddressId?.trim()
       ? (target.baseEventId?.trim() ?? null)

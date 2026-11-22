@@ -32,10 +32,6 @@ export function ProductFulfillmentEditor({
           <SelectItem value="ship">Physical product</SelectItem>
         </SelectContent>
       </Select>
-      <p className="text-xs text-[var(--text-muted)]">
-        Event pickup uses your approved event assignment. Your shop shipping
-        terms remain available.
-      </p>
     </div>
   )
 }

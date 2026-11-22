@@ -25,7 +25,6 @@ import {
 } from "lucide-react"
 import {
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -48,7 +47,6 @@ import {
 } from "../lib/dashboard-charts"
 import { parseMerchantAuthHandoffSearch } from "../lib/market-links"
 import { useDisplayBtcUsdRate } from "@conduit/core"
-import { useCheckoutSparkOrderSettlements } from "../hooks/useCheckoutSparkOrderSettlements"
 import { useMerchantReadinessState } from "../hooks/useMerchantReadinessContext"
 import {
   getMerchantConversationQueue,
@@ -305,13 +303,11 @@ function MerchantReadinessPanel({
 }
 
 function DashboardPage() {
-  const { pubkey, status, error, authGeneration, isAuthGenerationCurrent } =
-    useAuth()
+  const { pubkey, status, error, authGeneration } = useAuth()
   const authGenerationRef = useRef(authGeneration)
   useLayoutEffect(() => {
     authGenerationRef.current = authGeneration
   }, [authGeneration])
-  const { authRequired, event: pendingEvent } = Route.useSearch()
   const signerConnected = status === "connected" && !!pubkey
   const navigate = useNavigate()
   const readiness = useMerchantReadinessState()
@@ -322,15 +318,6 @@ function DashboardPage() {
     products: DEFAULT_DASHBOARD_RANGE,
   }))
 
-  useEffect(() => {
-    if (!signerConnected || !authRequired || !pendingEvent) return
-    void navigate({
-      to: "/events/$collectionRef",
-      params: { collectionRef: pendingEvent },
-      search: {},
-      replace: true,
-    })
-  }, [authRequired, navigate, pendingEvent, signerConnected])
   const statsQuery = useQuery({
     queryKey: ["merchant-dashboard-live", pubkey ?? "none"],
     enabled: signerConnected,
@@ -378,14 +365,6 @@ function DashboardPage() {
       cachedConversationsQuery.data?.data
     )
   }, [signerConnected, conversationsQuery.data, cachedConversationsQuery.data])
-  const { bindings: orderSettlementBindings, getOrderSettlement } =
-    useCheckoutSparkOrderSettlements({
-      enabled: signerConnected,
-      pubkey,
-      authGeneration,
-      isAuthGenerationCurrent,
-      conversations: allConversations,
-    })
   const conversationsMeta = conversationsQuery.data?.meta
   const protectedConversationsReadState = deriveProtectedReadPresentationState({
     visibleCount: allConversations.length,
@@ -405,15 +384,12 @@ function DashboardPage() {
     let verifyPayment = 0
     let paidFulfill = 0
     for (const conversation of allConversations) {
-      const queue = getMerchantConversationQueue(
-        conversation,
-        getOrderSettlement(conversation)
-      )
+      const queue = getMerchantConversationQueue(conversation)
       if (queue === "verify_payment") verifyPayment += 1
       if (queue === "paid_fulfill") paidFulfill += 1
     }
     return { verifyPayment, paidFulfill }
-  }, [allConversations, getOrderSettlement])
+  }, [allConversations])
   const chartData = useMemo<DashboardChartDataByCard>(() => {
     const now = Date.now()
     const cache = new Map<
@@ -426,8 +402,7 @@ function DashboardPage() {
       const data = buildDashboardChartData(
         allConversations,
         btcRateQuery.data ?? null,
-        resolveDashboardPresetRange(preset, now),
-        orderSettlementBindings
+        resolveDashboardPresetRange(preset, now)
       )
       cache.set(preset, data)
       return data
@@ -438,12 +413,7 @@ function DashboardPage() {
       revenue: build(chartRanges.revenue),
       products: build(chartRanges.products),
     }
-  }, [
-    allConversations,
-    btcRateQuery.data,
-    chartRanges,
-    orderSettlementBindings,
-  ])
+  }, [allConversations, btcRateQuery.data, chartRanges])
   const changeChartRange = useCallback(
     (chart: DashboardChartId, range: DashboardRangePreset) => {
       setChartRanges((current) => ({ ...current, [chart]: range }))
@@ -639,7 +609,6 @@ function DashboardPage() {
               <OrderListItem
                 key={conversation.id}
                 conversation={conversation}
-                settlement={getOrderSettlement(conversation)}
                 buyerProfile={buyerProfilesQuery.data[conversation.buyerPubkey]}
                 active={false}
                 onClick={() =>
