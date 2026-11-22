@@ -2,7 +2,6 @@ import type { SignedPublicNostrEvent } from "./signed-event"
 import type { Filter } from "nostr-tools"
 import { xchacha20poly1305 } from "@noble/ciphers/chacha.js"
 import { argon2idAsync } from "@noble/hashes/argon2.js"
-import NDK from "@nostr-dev-kit/ndk"
 import type { AccountSigner, UnsignedNostrEvent } from "./nostr-event-signer"
 import { getAccountSigner } from "./session-signer"
 import { z } from "zod"
@@ -18,7 +17,6 @@ import {
   type AccountNetworkLocalStateRepository,
 } from "./account-network-local-state"
 import { EVENT_KINDS } from "./kinds"
-import { getNdk } from "./ndk"
 import {
   fetchSignedEventsFanoutDetailed,
   getEventSourceRelayUrls,
@@ -209,7 +207,6 @@ export type ShopperPresetsWriteResult = {
 }
 
 export type ShopperPresetsProtocolDependencies = {
-  ndk?: NDK
   signer?: AccountSigner
   fetchEvents?: typeof fetchSignedEventsFanoutDetailed
   getRelayLists?: typeof getRelayLists
@@ -881,7 +878,6 @@ export async function publishShopperPresets({
   const authenticatedDependencies = {
     ...dependencies,
     authenticatedPubkey: owner,
-    ndk: dependencies.ndk ?? getNdk(),
   }
   const current = await fetchShopperPresets(owner, authenticatedDependencies)
   if (current.state === "unavailable") {

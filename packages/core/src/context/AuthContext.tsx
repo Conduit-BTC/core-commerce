@@ -1,3 +1,4 @@
+import "../types/nip07-window"
 import {
   createContext,
   useCallback,

@@ -1,4 +1,3 @@
-import { NDKEvent } from "@nostr-dev-kit/ndk"
 import {
   cacheSignedProductDeletionEvent,
   config,
@@ -63,12 +62,10 @@ async function publishProductDeletionRelay(
 async function restoreLocalDeletionEvidence(
   job: ProductDeletionDeliveryJob
 ): Promise<void> {
-  await cacheSignedProductDeletionEvent(
-    new NDKEvent(undefined, {
-      ...job.signedEvent,
-      tags: job.signedEvent.tags.map((tag) => [...tag]),
-    })
-  )
+  await cacheSignedProductDeletionEvent({
+    ...job.signedEvent,
+    tags: job.signedEvent.tags.map((tag) => [...tag]),
+  })
 }
 
 export async function planCurrentProductDeletionWriteRelays(

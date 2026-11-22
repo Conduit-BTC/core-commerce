@@ -1,4 +1,3 @@
-import { NDKEvent } from "@nostr-dev-kit/ndk"
 import {
   bindMerchantInvoiceForPayment,
   buildLightningPaymentProofMessage,
@@ -100,17 +99,17 @@ export async function signShopperCheckoutZapRequest(
     )
   }
 
-  const zapRequest = new NDKEvent()
-  zapRequest.kind = draft.kind
-  zapRequest.created_at = draft.createdAt
-  zapRequest.content = draft.content
-  zapRequest.tags = draft.tags
-  zapRequest.pubkey = expectedBuyerPubkey
-  Object.assign(
-    zapRequest,
-    await signer.signEvent(zapRequest.rawEvent() as UnsignedNostrEvent)
-  )
-  const rawEvent = zapRequest.rawEvent() as SignedPublicNostrEvent
+  const unsignedZapRequest: UnsignedNostrEvent = {
+    kind: draft.kind,
+    pubkey: expectedBuyerPubkey,
+    created_at: draft.createdAt,
+    tags: draft.tags,
+    content: draft.content,
+  }
+  const rawEvent: SignedPublicNostrEvent = {
+    ...unsignedZapRequest,
+    ...(await signer.signEvent(unsignedZapRequest)),
+  }
   if (
     rawEvent.pubkey !== expectedBuyerPubkey ||
     !isValidSignedPublicNostrEvent(rawEvent)
@@ -119,7 +118,7 @@ export async function signShopperCheckoutZapRequest(
       "The signer returned an invalid public zap request. No invoice was requested."
     )
   }
-  return { id: zapRequest.id, rawEvent }
+  return { id: rawEvent.id, rawEvent }
 }
 
 /**
@@ -1695,7 +1694,7 @@ async function runOrderPaymentInternal(
             zapContent: ctx.zapContent,
             zapTargetAddress,
             // Receipt relays are an explicit public payment policy. The shared
-            // NDK compatibility context intentionally has no ambient pool.
+            // There is intentionally no ambient relay pool.
             explicitRelayUrls: [],
             zapRelayUrls: config.zapRelayUrls,
           },

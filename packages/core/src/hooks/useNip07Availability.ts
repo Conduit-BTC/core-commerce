@@ -1,3 +1,4 @@
+import "../types/nip07-window"
 import { useEffect, useState } from "react"
 import { hasNip07 } from "../context/AuthContext"
 

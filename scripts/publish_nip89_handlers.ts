@@ -1,4 +1,5 @@
-import NDK, { NDKEvent, NDKPrivateKeySigner } from "@nostr-dev-kit/ndk"
+import { SimplePool, finalizeEvent, getPublicKey, nip19 } from "nostr-tools"
+import { hexToBytes } from "nostr-tools/utils"
 import {
   EVENT_KINDS,
   buildConduitHandlerEventContent,
@@ -127,10 +128,23 @@ function buildHandlerAddress(appId: ConduitAppId, pubkey: string): string {
   return `${EVENT_KINDS.APPLICATION_HANDLER}:${pubkey}:${app.dTag}`
 }
 
+function secretKeyFromInput(value: string): Uint8Array {
+  const trimmed = value.trim()
+  if (trimmed.startsWith("nsec1")) {
+    const decoded = nip19.decode(trimmed)
+    if (decoded.type !== "nsec") throw new Error("Expected an nsec secret key")
+    return decoded.data
+  }
+  if (!/^[0-9a-f]{64}$/i.test(trimmed)) {
+    throw new Error("Expected an nsec or 64-character hex secret key")
+  }
+  return hexToBytes(trimmed.toLowerCase())
+}
+
 async function getHandlerSigner(appId: ConduitAppId, nsec: string) {
   const app = getConduitNip89AppDefinition(appId)
-  const signer = new NDKPrivateKeySigner(nsec)
-  const signerUser = await signer.user()
+  const secretKey = secretKeyFromInput(nsec)
+  const signerUser = { pubkey: getPublicKey(secretKey) }
 
   if (app.pubkey && app.pubkey !== signerUser.pubkey) {
     throw new Error(
@@ -138,7 +152,7 @@ async function getHandlerSigner(appId: ConduitAppId, nsec: string) {
     )
   }
 
-  return { app, signer, signerUser }
+  return { app, secretKey, signerUser }
 }
 
 async function printDryRun(
@@ -167,34 +181,31 @@ async function publishHandler(
   nsec: string,
   relayUrls?: string[]
 ): Promise<{ eventId: string; address: string }> {
-  const { app, signer, signerUser } = await getHandlerSigner(appId, nsec)
-
-  const ndk = new NDK({
-    explicitRelayUrls:
-      relayUrls && relayUrls.length > 0 ? relayUrls : [app.relayHint],
-    signer,
-  })
-
-  await ndk.connect(5000)
+  const { app, secretKey, signerUser } = await getHandlerSigner(appId, nsec)
+  const targetRelayUrls =
+    relayUrls && relayUrls.length > 0 ? relayUrls : [app.relayHint]
+  const pool = new SimplePool()
 
   try {
-    const event = new NDKEvent(ndk)
-    event.kind = EVENT_KINDS.APPLICATION_HANDLER
-    event.created_at = Math.floor(Date.now() / 1000)
-    event.content = buildConduitHandlerEventContent(appId)
-    event.tags = buildConduitHandlerEventTags(appId)
+    const event = finalizeEvent(
+      {
+        kind: EVENT_KINDS.APPLICATION_HANDLER,
+        created_at: Math.floor(Date.now() / 1000),
+        content: buildConduitHandlerEventContent(appId),
+        tags: buildConduitHandlerEventTags(appId),
+      },
+      secretKey
+    )
 
-    await event.sign(signer)
-    await event.publish()
+    // Succeeds when at least one relay accepts the event.
+    await Promise.any(pool.publish(targetRelayUrls, event))
 
     return {
       eventId: event.id,
       address: buildHandlerAddress(appId, signerUser.pubkey),
     }
   } finally {
-    for (const [, relay] of ndk.pool?.relays?.entries() ?? []) {
-      relay.disconnect()
-    }
+    pool.close(targetRelayUrls)
   }
 }
 

@@ -1,4 +1,4 @@
-import { nip19 } from "@nostr-dev-kit/ndk"
+import { nip19 } from "nostr-tools"
 
 import { EVENT_KINDS } from "./kinds"
 import { normalizePublicOrIsolatedE2eRelayHints } from "./relay-settings"

@@ -1,4 +1,3 @@
-import { NDKEvent } from "@nostr-dev-kit/ndk"
 import {
   cacheSignedProductListingEvent,
   cacheSignedProductDeletionEvent,
@@ -187,10 +186,10 @@ async function cacheCurrentListingEvidence(
       return
     }
     await cacheSignedProductListingEvent(
-      new NDKEvent(undefined, {
+      {
         ...event,
         tags: event.tags.map((tag) => [...tag]),
-      }),
+      },
       {
         sourceRelayUrls,
         persistence,
@@ -573,12 +572,10 @@ export async function resumeStagedProductListingDeliveries(
     deletionDeliveryOptions,
     restoreLocalListingEvidence: customRestoreListing,
     restoreLocalDeletionEvidence: restoreDeletion = async (signedEvent) => {
-      await cacheSignedProductDeletionEvent(
-        new NDKEvent(undefined, {
-          ...signedEvent,
-          tags: signedEvent.tags.map((tag) => [...tag]),
-        })
-      )
+      await cacheSignedProductDeletionEvent({
+        ...signedEvent,
+        tags: signedEvent.tags.map((tag) => [...tag]),
+      })
     },
     ...listingOptions
   } = options

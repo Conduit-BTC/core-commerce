@@ -1,5 +1,5 @@
-import { refreshNdkRelaySettings } from "@conduit/core"
+import { refreshRelaySessionSettings } from "@conduit/core"
 
 export function resetSharedRelayClient(): void {
-  refreshNdkRelaySettings()
+  refreshRelaySessionSettings()
 }

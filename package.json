@@ -19,7 +19,7 @@
     "typescript": "6.0.3"
   },
   "scripts": {
-    "seed:nsec": "bun -e 'import { nip19 } from \"@nostr-dev-kit/ndk\"; import { randomBytes } from \"node:crypto\"; console.log(nip19.nsecEncode(randomBytes(32)));'",
+    "seed:nsec": "bun -e 'import { nip19 } from \"nostr-tools\"; import { randomBytes } from \"node:crypto\"; console.log(nip19.nsecEncode(randomBytes(32)));'",
     "nip89:publish-handler": "bun scripts/publish_nip89_handlers.ts",
     "seed:products": "bun scripts/dev/seed_products.ts",
     "check:products": "bun scripts/dev/check_products.ts",
@@ -75,7 +75,6 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@getalby/sdk": "^8.1.1",
-    "@nostr-dev-kit/ndk": "^3.0.3",
     "@playwright/test": "1.65.0",
     "@types/node": "26.6.6",
     "@typescript/native": "npm:typescript@^7.0.2",

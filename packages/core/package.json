@@ -35,7 +35,6 @@
     "@noble/ciphers": "^2.4.0",
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
-    "@nostr-dev-kit/ndk": "^3.0.3",
     "clsx": "^2.1.1",
     "country-list": "^2.4.1",
     "dexie": "^4.4.7",

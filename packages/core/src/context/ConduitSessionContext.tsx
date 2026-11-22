@@ -10,10 +10,10 @@ import {
 } from "react"
 import type { ConduitAppId } from "../protocol/nip89"
 import {
-  disconnectNdk,
-  refreshNdkRelaySettings,
-  refreshNdkRelaySettingsWhenIdle,
-} from "../protocol/ndk"
+  disconnectRelaySession,
+  refreshRelaySessionSettings,
+  refreshRelaySessionSettingsWhenIdle,
+} from "../protocol/relay-session"
 import {
   getActiveRelaySettingsScope,
   isAccountRelaySettingsScope,
@@ -161,7 +161,7 @@ export function ConduitSessionProvider({
       activeScopeRef.current = null
       setActivatedRelayScope(null)
       setActiveRelaySettingsScope(null)
-      disconnectNdk()
+      disconnectRelaySession()
       return
     }
 
@@ -174,7 +174,7 @@ export function ConduitSessionProvider({
       ) {
         setActiveRelaySettingsScope(null)
         closeAllProtectedRelayConnections()
-        disconnectNdk()
+        disconnectRelaySession()
       }
       activeScopeRef.current = null
       setActivatedRelayScope(null)
@@ -197,9 +197,9 @@ export function ConduitSessionProvider({
       // connection retirement so cold-start hydration cannot interrupt that
       // otherwise valid work. Real identity transitions were revoked above.
       if (activeScopeRef.current === null && runtimeScope === null) {
-        refreshNdkRelaySettingsWhenIdle(session.relayScope)
+        refreshRelaySessionSettingsWhenIdle(session.relayScope)
       } else {
-        refreshNdkRelaySettings(session.relayScope)
+        refreshRelaySessionSettings(session.relayScope)
       }
     }
 
@@ -235,7 +235,7 @@ export function ConduitSessionProvider({
     return subscribeRelaySettingsChanges((scope) => {
       if (!scope || scope !== activeScopeRef.current) return
       if (isAccountRelaySettingsScope(scope)) return
-      refreshNdkRelaySettings(scope)
+      refreshRelaySessionSettings(scope)
       if (profileRefreshReadyRef.current) void refetchProfile()
     })
   }, [refetchProfile])

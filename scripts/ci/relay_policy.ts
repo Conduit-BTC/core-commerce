@@ -26,10 +26,7 @@ const transports = new Map([
   ["packages/core/src/protocol/relay-reader.ts", "WebSocket"],
   ["packages/core/src/protocol/relay-writer.ts", "WebSocket"],
   ["packages/core/src/protocol/relay-executor.ts", "WebSocket"],
-  ["packages/core/src/protocol/ndk.ts", "NDK"],
   ["scripts/smoke/nip42_protected_read.ts", "WebSocket"],
-  ["scripts/dev/seed_products.ts", "NDK"],
-  ["scripts/publish_nip89_handlers.ts", "NDK"],
 ])
 
 export function inspectRelayPolicy(
@@ -155,10 +152,7 @@ export function inspectRelayPolicy(
       }
       if (ts.isNewExpression(node) && ts.isIdentifier(node.expression)) {
         const name = aliases.get(node.expression.text) ?? node.expression.text
-        if (
-          ["WebSocket", "NDK"].includes(name) &&
-          transports.get(path) !== name
-        )
+        if (["WebSocket"].includes(name) && transports.get(path) !== name)
           add(
             node,
             "transport-owner",

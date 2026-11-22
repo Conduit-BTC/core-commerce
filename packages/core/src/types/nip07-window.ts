@@ -1,3 +1,4 @@
+/** NIP-07 browser signer exposed by extensions as `window.nostr`. */
 interface Nip07Nostr {
   getPublicKey(): Promise<string>
   getRelays?(): Promise<Record<string, { read: boolean; write: boolean }>>
@@ -25,6 +26,10 @@ interface Nip07Nostr {
   }
 }
 
-interface Window {
-  nostr?: Nip07Nostr
+declare global {
+  interface Window {
+    nostr?: Nip07Nostr
+  }
 }
+
+export {}

@@ -198,11 +198,10 @@ export * from "./merchant-shipping-settings"
 export * from "./media-server-preferences"
 export * from "./product-image-upload"
 export {
-  getNdk,
-  disconnectNdk,
-  refreshNdkRelaySettings,
-  refreshNdkRelaySettingsWhenIdle,
-} from "./ndk"
+  disconnectRelaySession,
+  refreshRelaySessionSettings,
+  refreshRelaySessionSettingsWhenIdle,
+} from "./relay-session"
 export {
   fetchPublicEvents,
   fetchSignedEventsFanoutDetailed,

@@ -1,5 +1,5 @@
 import { type ClassValue, clsx } from "clsx"
-import { nip19 } from "@nostr-dev-kit/ndk"
+import { nip19 } from "nostr-tools"
 import { twMerge } from "tailwind-merge"
 import {
   formatFiatPrice,
