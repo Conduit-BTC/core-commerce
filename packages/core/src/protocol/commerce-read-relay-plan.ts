@@ -22,12 +22,7 @@ import {
   normalizePublicRelayHints,
   normalizeUntrustedRelayHintsForContext,
 } from "./relay-settings"
-import {
-  getRelayLists,
-  getRelayListsDetailed,
-  type RelayList,
-  type RelayListResolutionState,
-} from "./relay-list"
+import { getRelayLists, type RelayList } from "./relay-list"
 import {
   DEFAULT_READ_FANOUT,
   planRelayReads,
@@ -38,7 +33,6 @@ export const BROAD_AUTHOR_HINT_LIMIT = 16
 
 interface CommerceRelayPlanningTestOverrides {
   getRelayLists?: typeof getRelayLists
-  getRelayListsDetailed?: typeof getRelayListsDetailed
   ownerRelayListEvidenceRepository?: OwnerRelayListEvidenceRepository
   accountNetworkLocalStateRepository?: ReadProtectedInboxOptions["accountNetworkLocalStateRepository"]
   hasFetchOverride?: boolean
@@ -119,9 +113,6 @@ export type CommerceReadRelayPlan = {
   independentRelayUrls: string[]
   /** Resolved once so per-family plans do not repeat the NIP-65 lookup. */
   relayLists: ReadonlyMap<string, RelayList>
-  /** Payment reads must distinguish a missing list from failed discovery. */
-  relayListResolutionStates: ReadonlyMap<string, RelayListResolutionState>
-  relayListLookupIncomplete: boolean
 }
 
 /** Existing bounded legacy-DM policy, independent of kind-10050 inbox declarations. */
@@ -155,7 +146,6 @@ export async function planCommerceReadRelayPlan(input: {
   authenticatedAuthorRelayUrls?: readonly string[]
   /** Batched NIP-65 result reused by narrower author plans. */
   relayLists?: ReadonlyMap<string, RelayList>
-  paymentProfileEvidence?: boolean
   shouldContinue?: () => boolean
   signal?: AbortSignal
 }): Promise<CommerceReadRelayPlan> {
@@ -166,8 +156,6 @@ export async function planCommerceReadRelayPlan(input: {
     return {
       ...getPublicFeedReadPlan(input.maxRelays),
       relayLists: new Map(),
-      relayListResolutionStates: new Map(),
-      relayListLookupIncomplete: false,
     }
   }
   const accountPubkey = input.accountPubkey ?? input.authenticatedPubkey
@@ -246,12 +234,9 @@ export async function planCommerceReadRelayPlan(input: {
     relayListLookupPlan.independentRelayUrls ?? []
   ).filter((relayUrl) => relayListLookupRelayUrlSet.has(relayUrl))
   const relayListLookupOptions = {
-    ...(hasCommerceFetchTestOverride() && !input.paymentProfileEvidence
+    ...(hasCommerceFetchTestOverride()
       ? { cacheOnly: true }
       : { relayUrls: relayListLookupRelayUrls }),
-    ...(input.paymentProfileEvidence
-      ? { skipCache: true, requireAllRequestedRelays: true }
-      : {}),
     relayTargets: relayListLookupPlan.relayTargets,
     allowInsecureRelayUrlsForPubkey: input.authenticatedPubkey,
     accountPubkey,
@@ -266,32 +251,14 @@ export async function planCommerceReadRelayPlan(input: {
     shouldContinue: input.shouldContinue,
     signal: input.signal,
   }
-  const relayListResult = input.relayLists
-    ? {
-        relayLists: input.relayLists,
-        resolutionStates: new Map<string, RelayListResolutionState>(),
-      }
-    : shouldFetchRelayHints
-      ? input.paymentProfileEvidence
-        ? await (testOverrides.getRelayListsDetailed ?? getRelayListsDetailed)(
-            relayListLookupPubkeys,
-            relayListLookupOptions
-          )
-        : {
-            relayLists: await (testOverrides.getRelayLists ?? getRelayLists)(
-              relayListLookupPubkeys,
-              relayListLookupOptions
-            ),
-            resolutionStates: new Map<string, RelayListResolutionState>(),
-          }
-      : {
-          relayLists: new Map<string, RelayList>(),
-          resolutionStates: new Map<string, RelayListResolutionState>(),
-        }
-  const relayLists = relayListResult.relayLists
-  const relayListLookupIncomplete =
-    !!input.paymentProfileEvidence &&
-    relayListLookupPlan.parkedRelayUrls.length > 0
+  const relayLists: ReadonlyMap<string, RelayList> =
+    input.relayLists ??
+    (shouldFetchRelayHints
+      ? await (testOverrides.getRelayLists ?? getRelayLists)(
+          relayListLookupPubkeys,
+          relayListLookupOptions
+        )
+      : new Map<string, RelayList>())
 
   const plan = planRelayReads({
     intent: input.intent,
@@ -441,8 +408,6 @@ export async function planCommerceReadRelayPlan(input: {
         independentRelayUrlSet.has(relayUrl)
       ),
       relayLists,
-      relayListResolutionStates: relayListResult.resolutionStates,
-      relayListLookupIncomplete,
     }
   }
 
@@ -476,8 +441,6 @@ export async function planCommerceReadRelayPlan(input: {
         personalRelayUrls: [],
         independentRelayUrls: [],
         relayLists,
-        relayListResolutionStates: relayListResult.resolutionStates,
-        relayListLookupIncomplete,
       }
     }
     default: {
@@ -507,8 +470,6 @@ export async function planCommerceReadRelayPlan(input: {
         personalRelayUrls: [],
         independentRelayUrls: [],
         relayLists,
-        relayListResolutionStates: relayListResult.resolutionStates,
-        relayListLookupIncomplete,
       }
     }
   }

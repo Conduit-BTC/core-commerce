@@ -95,10 +95,6 @@ async function useSignedAuthorRelay() {
   const relayList = parseRelayListEvent(admitted.event)
   __setCommerceTestOverrides({
     getRelayLists: async () => new Map([[author, relayList]]),
-    getRelayListsDetailed: async () => ({
-      relayLists: new Map([[author, relayList]]),
-      resolutionStates: new Map([[author, "network" as const]]),
-    }),
   })
 }
 
@@ -139,10 +135,6 @@ beforeEach(async () => {
     now: () => clockMs,
     getCachedProducts: async () => [],
     getRelayLists: async () => new Map(),
-    getRelayListsDetailed: async () => ({
-      relayLists: new Map(),
-      resolutionStates: new Map(),
-    }),
     fetchPublicEvents: async () => {
       fetchCount++
       return liveEvents
@@ -347,49 +339,6 @@ describe("commerce profile reads", () => {
     expect((await db.profiles.get(author))?.eventId).toBe(observed.id)
   })
 
-  it.each(["author", "optional"] as const)(
-    "payment evidence distinguishes a failed %s relay from required author coverage",
-    async (failed) => {
-      await useSignedAuthorRelay()
-      const event = profile(10, { name: "Observed", lud16: "pay@fixture.test" })
-      __setCommerceTestOverrides({
-        fetchSignedEventsFanoutDetailed: async (_filter, options) => {
-          expect(options?.relayUrls).toContain(authorRelay)
-          expect(options?.relayUrls).toContain(relay)
-          return {
-            events: [event],
-            relays: [
-              {
-                relayUrl: authorRelay,
-                status: failed === "author" ? "failed" : "success",
-                eventCount: failed === "author" ? 0 : 1,
-              },
-              {
-                relayUrl: relay,
-                status: failed === "optional" ? "failed" : "success",
-                eventCount: failed === "optional" ? 0 : 1,
-              },
-            ],
-          }
-        },
-      })
-      const result = await getProfiles({
-        pubkeys: [author],
-        evidenceScope: "payment",
-        requireCompleteEvidence: true,
-        authorRelayPaymentPolicy: true,
-      })
-      expect(result.profileContexts[author]).toMatchObject({
-        frontier: { eventId: event.id },
-        freshness: "observed",
-        readComplete: failed === "optional",
-        signedEvent: { id: event.id },
-      })
-      expect(result.meta.degraded).toBe(failed === "author")
-      expect(result.meta.capped).toBe(false)
-    }
-  )
-
   it("does not attach older signed payment evidence to a stronger concurrent cache frontier", async () => {
     await useSignedAuthorRelay()
     await db.profiles.put(cached(profile(10, { name: "Initial" })))
@@ -422,7 +371,6 @@ describe("commerce profile reads", () => {
       skipCache: true,
       evidenceScope: "payment",
       requireCompleteEvidence: true,
-      authorRelayPaymentPolicy: true,
     })
     await entered.promise
     await db.profiles.put(cached(concurrent))

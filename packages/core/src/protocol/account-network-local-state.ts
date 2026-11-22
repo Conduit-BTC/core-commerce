@@ -1,6 +1,5 @@
 import { liveQuery } from "dexie"
 import { config } from "../config"
-import { getAccountStorageRelays } from "./account-storage-relay-policy"
 import {
   db,
   type AccountNetworkFrontierReference,
@@ -756,9 +755,6 @@ function configuredGrantRelayUrls(grant: RelayGrant): readonly string[] {
   }
   if (grant.kind === "app") {
     switch (grant.bucket) {
-      case "account_storage_read":
-      case "account_storage_write":
-        return getAccountStorageRelays().map((relay) => relay.url)
       case "general_read":
         return config.appReadRelayUrls
       case "commerce_read":
@@ -998,8 +994,7 @@ export async function filterEligibleAccountRelayTargets(input: {
                   grant.bucket === "recipient_delivery" ||
                   grant.bucket === "recipient_fallback" ||
                   grant.bucket === "core_public_write" ||
-                  grant.bucket === "commerce_discovery_write" ||
-                  grant.bucket === "account_storage_write"
+                  grant.bucket === "commerce_discovery_write"
                 ? "write"
                 : "read"
           if (

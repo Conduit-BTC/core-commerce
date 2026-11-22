@@ -6,7 +6,7 @@ import {
   isProductListingEventReplayEligible,
   prepareProductListingDeliveryJob,
   readCurrentProductWriteRevision,
-  resumeMerchantOccurrencePublication as resumeCoreOccurrencePublication,
+  resumeMerchantOrderAcceptancePublication as resumeCoreOrderAcceptancePublication,
   type SignedPublicNostrEvent,
 } from "@conduit/core"
 import { db } from "@conduit/core/db"
@@ -125,8 +125,8 @@ export async function publishMerchantInventoryProduct(
   return hasCommonAcknowledgedRelay(delivered)
 }
 
-export function resumeMerchantOccurrencePublication(input: Session) {
-  return resumeCoreOccurrencePublication({
+export function resumeMerchantOrderAcceptancePublication(input: Session) {
+  return resumeCoreOrderAcceptancePublication({
     ...input,
     publishProduct: (event) => publishMerchantInventoryProduct(input, event),
   })

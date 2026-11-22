@@ -150,10 +150,6 @@ beforeEach(async () => {
     },
     getCachedProducts: async () => cachedProducts,
     getRelayLists: async () => new Map([[merchant, relayList]]),
-    getRelayListsDetailed: async () => ({
-      relayLists: new Map([[merchant, relayList]]),
-      resolutionStates: new Map([[merchant, "network" as const]]),
-    }),
   })
 })
 
@@ -187,7 +183,6 @@ test.each(["full_profile", "profile_edit", "payment"] as const)(
       pubkeys: [merchant],
       evidenceScope,
       requireCompleteEvidence: true,
-      authorRelayPaymentPolicy: evidenceScope === "payment",
       relayHintsByPubkey: { [merchant]: [explicit, historical[0]!] },
     })
     expect(attempted).toEqual(
@@ -246,10 +241,6 @@ test("public feed profiles ignore advertised and cached relay destinations", asy
     getRelayLists: async () => {
       relayListLookups++
       return new Map()
-    },
-    getRelayListsDetailed: async () => {
-      relayListLookups++
-      return { relayLists: new Map(), resolutionStates: new Map() }
     },
   })
   await getProfiles({

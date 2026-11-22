@@ -30,8 +30,6 @@ export interface AppRelayDefinition {
   write: boolean
   commerce: boolean
   privateInbox: boolean
-  /** Configured NIP-78 candidate; durable delivery still requires exact readback. */
-  accountStorage?: boolean
   /** Curated operator identity, independent of advertised relay capabilities. */
   operator?: string
   /** A membership decision can precede qualification of an executable role. */
@@ -49,7 +47,6 @@ export const CANONICAL_APP_RELAY_DEFINITIONS: readonly AppRelayDefinition[] = [
     write: true,
     commerce: true,
     privateInbox: true,
-    accountStorage: true,
     operator: "conduit",
     nip65Preset: "read_write",
     nip17Preset: true,
@@ -62,7 +59,6 @@ export const CANONICAL_APP_RELAY_DEFINITIONS: readonly AppRelayDefinition[] = [
     write: false,
     commerce: false,
     privateInbox: false,
-    accountStorage: false,
     nip65Preset: null,
     nip17Preset: false,
     qualificationNote:
@@ -71,7 +67,6 @@ export const CANONICAL_APP_RELAY_DEFINITIONS: readonly AppRelayDefinition[] = [
   {
     url: "wss://relay.ditto.pub",
     fallbackName: "Ditto Relay",
-    accountStorage: true,
     operator: "ditto",
     read: true,
     write: true,
@@ -85,22 +80,6 @@ export const CANONICAL_APP_RELAY_DEFINITIONS: readonly AppRelayDefinition[] = [
 export const CANONICAL_APP_READ_RELAYS = CANONICAL_APP_RELAY_DEFINITIONS.filter(
   (relay) => relay.read
 ).map((relay) => relay.url)
-export const ACCOUNT_STORAGE_RELAY_POLICY_VERSION = 1
-export const ACCOUNT_STORAGE_RELAYS = CANONICAL_APP_RELAY_DEFINITIONS.filter(
-  (relay) => relay.accountStorage
-).map((relay) => ({ url: relay.url, operator: relay.operator ?? null }))
-/** Immutable version-1 migration destination history, independent of future defaults. */
-export const ACCOUNT_STORAGE_V1_RELAYS = Object.freeze([
-  { url: "wss://relay.conduit.market", operator: "conduit" },
-  { url: "wss://relay.ditto.pub", operator: "ditto" },
-])
-
-/** Historical evidence only: never selected for a new storage operation. */
-export const LEGACY_ACCOUNT_STORAGE_RELAYS = Object.freeze([
-  { url: "wss://relay.conduit.market", operator: "conduit" },
-  { url: "wss://relay.damus.io", operator: "damus" },
-  { url: "wss://nos.lol", operator: "nos.lol" },
-])
 export const CANONICAL_APP_BACKPLANE_RELAYS =
   CANONICAL_APP_RELAY_DEFINITIONS.filter(
     (relay) => relay.operator === "conduit"

@@ -139,12 +139,6 @@ function ProfileLightningAddressForm({
               <p className="break-all text-sm">
                 This wallet receives at {scopedSuggestion.address}.
               </p>
-              {scopedSuggestion.imported && (
-                <p className="text-pretty text-sm">
-                  Payments to its existing address continue reaching the
-                  recovered wallet. Changing your public address is optional.
-                </p>
-              )}
               <div className="flex flex-wrap gap-2">
                 <Button
                   disabled={!confirmed || pending || !signerReady}

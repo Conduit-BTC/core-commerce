@@ -5,7 +5,6 @@ export {
   summarizePrivateMessageSelfDelivery,
   PrivateMessageRelayReadinessError,
   type PublishPrivateMessageInput,
-  type PreparedPrivateMessageWraps,
   type PreparedPrivateMessageRecipientDelivery,
   type PublishPrivateMessageResult,
   type PrivateMessagePostAcceptanceResult,

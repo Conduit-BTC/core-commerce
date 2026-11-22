@@ -697,7 +697,7 @@ function OrderDetail({
     guestIdentity
       ? isGuestGenerationCurrent(authGeneration)
       : isAuthGenerationCurrent(authGeneration)
-  function getCurrentRouterGuestIdentity(): GuestOrderSigningIdentity | null {
+  function getCurrentGuestOrderIdentity(): GuestOrderSigningIdentity | null {
     const currentIdentity = guestIdentity
       ? getSessionGuestOrderSigningIdentity(vm.orderId)
       : null
@@ -719,7 +719,7 @@ function OrderDetail({
     return currentIdentity
   }
   const actionsReady = guestIdentity
-    ? getCurrentRouterGuestIdentity() !== null
+    ? getCurrentGuestOrderIdentity() !== null
     : signerReady
   const shouldContinueAccountRead = () =>
     authGenerationRef.current === authGeneration

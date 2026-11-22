@@ -115,10 +115,6 @@ beforeEach(async () => {
   __setCommerceTestOverrides({
     now: clock,
     getRelayLists: async () => new Map(),
-    getRelayListsDetailed: async () => ({
-      relayLists: new Map(),
-      resolutionStates: new Map(),
-    }),
     fetchPublicEvents: async () => [],
   })
 })

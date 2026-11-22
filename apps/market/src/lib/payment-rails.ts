@@ -5,7 +5,6 @@ import {
   type ConduitAppId,
   type OrderPaymentTarget,
   type WalletPaymentDiagnostic,
-  type WalletPaymentFeeApproval,
 } from "@conduit/core"
 import {
   marketWalletPaymentCoordinator,
@@ -76,7 +75,6 @@ export async function payCheckoutInvoice(
     /** Opaque local provider token. Never use a commerce order identifier. */
     walletPaymentAttemptId?: string
     paymentTarget: CheckoutPaymentTarget
-    approveFee?: WalletPaymentFeeApproval
     beforeSend?: () => Promise<void>
     timeoutMs: number
     appId: ConduitAppId
@@ -106,7 +104,6 @@ export async function payCheckoutInvoice(
         timeoutMs: input.timeoutMs,
         appId: input.appId,
         metadata: input.metadata,
-        approveFee: input.approveFee,
         beforeSend: input.beforeSend,
       }
     )
@@ -120,8 +117,7 @@ export async function payCheckoutInvoice(
       }
     }
 
-    const diagnostic =
-      result.status === "declined" ? undefined : result.diagnostics?.[0]
+    const diagnostic = result.diagnostics?.[0]
 
     if (result.status === "ambiguous") {
       throw new Error(`${result.reason} ${AMBIGUOUS_PAYMENT_WARNING}`)
@@ -131,10 +127,9 @@ export async function payCheckoutInvoice(
       : result.reason
     return {
       status: "retryable_failure",
-      phase: result.status === "failed" ? result.phase : "before_publish",
+      phase: result.phase,
       reason,
-      diagnostics:
-        result.status === "declined" ? undefined : result.diagnostics,
+      diagnostics: result.diagnostics,
     }
   }
 

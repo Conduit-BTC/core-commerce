@@ -480,7 +480,6 @@ async function run(action: Action): Promise<Record<string, unknown>> {
     skipCache: true,
     requireCompleteEvidence: true,
     evidenceScope: "payment",
-    authorRelayPaymentPolicy: true,
     readPolicy: policy,
   })
   return {

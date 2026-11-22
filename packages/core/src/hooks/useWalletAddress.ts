@@ -9,8 +9,6 @@ export interface WalletAddressSuggestion {
   address: string
   ownerPubkey: string
   authGeneration: number
-  firstWallet: boolean
-  imported: boolean
 }
 
 /** Wallet address ownership and the account's public address are independent. */
@@ -54,7 +52,6 @@ export function useWalletAddress({
   const [draft, setDraft] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
-  const autoAttempt = useRef<string | null>(null)
   const scopedSuggestion =
     suggestion?.ownerPubkey === owner &&
     suggestion.authGeneration === generation
@@ -109,41 +106,6 @@ export function useWalletAddress({
       return false
     }
   }
-  // Only the first newly created wallet may supply the disclosed empty-profile
-  // default. Imports/additional wallets always leave the public address alone.
-  useEffect(() => {
-    if (
-      !scopedSuggestion ||
-      !scopedSuggestion.firstWallet ||
-      scopedSuggestion.imported ||
-      existing ||
-      !confirmed ||
-      auth.signerReadiness !== "ready"
-    )
-      return
-    const address = scopedSuggestion.address.trim().toLowerCase()
-    const key = `${scope}:${address}`
-    if (autoAttempt.current === key) return
-    autoAttempt.current = key
-    setSaved(false)
-    if (!isValidLud16Address(address)) {
-      setError("Enter a Lightning address, such as name@conduit.cash.")
-      return
-    }
-    publisher.mutate(
-      { lud16: address },
-      {
-        onSuccess() {
-          if (current()) onDismiss()
-        },
-        onError(caught) {
-          if (!current()) return
-          setError(caught.message)
-          void profile.refetch()
-        },
-      }
-    )
-  })
   return {
     owner,
     existing,

@@ -141,11 +141,7 @@ import {
   normalizePublicRelayHints,
   normalizeUntrustedRelayHintsForContext,
 } from "./relay-settings"
-import {
-  getRelayLists,
-  getRelayListsDetailed,
-  type RelayList,
-} from "./relay-list"
+import { getRelayLists, type RelayList } from "./relay-list"
 import { DEFAULT_READ_FANOUT } from "./relay-planner"
 import {
   readProtectedInbox,
@@ -389,8 +385,6 @@ export interface ProfileBatchQuery {
   requireCompleteEvidence?: boolean
   /** Field-comparison scope; full_profile alone does not require complete reads. */
   evidenceScope?: "full_profile" | "payment" | "profile_edit"
-  /** Opt into author-relay coverage for a payment preflight. */
-  authorRelayPaymentPolicy?: boolean
   priority?: "visible" | "background"
   readPolicy?: CommerceReadPolicy
   relayHintsByPubkey?: Record<string, string[] | undefined>
@@ -508,7 +502,6 @@ type RawTestProgress = Omit<
 type CommerceTestOverrides = ProductCacheTestOverrides & {
   getCommerceInbox?: (principalPubkey: string) => CommerceInbox
   getRelayLists?: typeof getRelayLists
-  getRelayListsDetailed?: typeof getRelayListsDetailed
   fetchPublicEvents?: (
     ...args: Parameters<typeof fetchPublicEvents>
   ) => Promise<SignedPublicNostrEvent[]>
@@ -874,7 +867,6 @@ export function __setCommerceTestOverrides(
   testOverrides = { ...testOverrides, ...overrides }
   __setCommerceRelayPlanningTestOverrides({
     getRelayLists: testOverrides.getRelayLists,
-    getRelayListsDetailed: testOverrides.getRelayListsDetailed,
     ownerRelayListEvidenceRepository:
       testOverrides.ownerRelayListEvidenceRepository,
     accountNetworkLocalStateRepository:

@@ -590,10 +590,6 @@ export interface PublishPrivateMessageInput {
   shouldContinue?: PublicRelayReadOptions["shouldContinue"]
   signer: NostrKeySigner
   rumorKind: 14 | 15 | 16 | 17
-  /** Domain recovery evidence required by the caller before publication.
-   * Ordinary delivery never requires a self-wrap. This does not require its relay ACK.
-   */
-  requireSelfWrap?: boolean
   /** Store adapter for the account-owned outbox. */
   deliveryStore?: CommerceInboxStore
   /** Wrap a sender self-copy for local recovery. Default true. */
@@ -606,11 +602,6 @@ export interface PublishPrivateMessageInput {
   /** Controlled visibility seam for interactive external signer workflows. */
   waitForSignerVisibility?: (signal?: AbortSignal) => Promise<void>
   giftWrapFn?: typeof wrapPrivateMessage
-  /**
-   * Durable exact-retry seam. Runs after wrapping and before the first relay
-   * write; callers may persist the signed ciphertext wraps, never plaintext.
-   */
-  onWrapped?: (prepared: PreparedPrivateMessageWraps) => void | Promise<void>
   /** Persist the exact merchant wrap and signed route before relay I/O. */
   onRecipientPrepared?: (
     prepared: PreparedPrivateMessageRecipientDelivery
@@ -769,65 +760,6 @@ function createInteractionGatedSigner(
       return typeof value === "function" ? value.bind(target) : value
     },
   })
-}
-
-export interface PreparedPrivateMessageWraps {
-  rumorId: string
-  wrappedToRecipient: SignedPublicNostrEvent
-  wrappedToSelf: SignedPublicNostrEvent | null
-}
-
-/** Prepare ciphertext without relay I/O for an atomic multi-recipient domain save. */
-export async function preparePrivateMessageRecipientWrap(input: {
-  rumor: PrivateMessageEvent
-  senderPubkey: string
-  recipientPubkey: string
-  signer: NostrKeySigner
-  shouldContinue: () => boolean
-  giftWrapFn?: typeof wrapPrivateMessage
-}): Promise<PreparedPrivateMessageWraps> {
-  assertPrivateMessageSignerSessionCurrent(input.shouldContinue)
-  const rumor = createPrivateMessageRumor(
-    completePrivateMessageEvent(input.rumor)
-  )
-  const recipients = rumor.tags.filter((tag) => tag[0] === "p")
-  if (
-    rumor.id !== input.rumor.id ||
-    rumor.pubkey !== input.senderPubkey ||
-    recipients.length !== 1 ||
-    recipients[0]?.length !== 2 ||
-    recipients[0]?.[1] !== input.recipientPubkey
-  ) {
-    throw new Error(
-      "Private preparation requires one exact recipient and rumor."
-    )
-  }
-  const signer = createInteractionGatedSigner(
-    input.signer,
-    undefined,
-    input.shouldContinue
-  )
-  const wrappedToRecipient = await (input.giftWrapFn ?? wrapPrivateMessage)(
-    rumor,
-    { pubkey: input.recipientPubkey },
-    signer,
-    { rumorKind: rumor.kind }
-  )
-  assertPrivateMessageSignerSessionCurrent(input.shouldContinue)
-  if (
-    !isValidSignedPublicNostrEvent(wrappedToRecipient) ||
-    wrappedToRecipient.kind !== 1059 ||
-    wrappedToRecipient.tags.filter((tag) => tag[0] === "p").length !== 1 ||
-    !wrappedToRecipient.tags.some(
-      (tag) =>
-        tag.length === 2 && tag[0] === "p" && tag[1] === input.recipientPubkey
-    )
-  ) {
-    throw new Error(
-      "Private preparation returned invalid recipient ciphertext."
-    )
-  }
-  return { rumorId: rumor.id, wrappedToRecipient, wrappedToSelf: null }
 }
 
 export interface PreparedPrivateMessageRecipientDelivery {
@@ -1371,17 +1303,6 @@ export async function publishPrivateMessage(
       wrapParams
     )
     assertCurrent()
-    // Only callers whose authenticated recovery evidence requires this ciphertext
-    // may make a self-wrap part of their durable pre-publish transaction.
-    const requiredSelfWrap = input.requireSelfWrap
-      ? await giftWrapFn(
-          input.rumor,
-          { pubkey: senderPubkey },
-          giftWrapSigner,
-          wrapParams
-        )
-      : null
-    assertCurrent()
     const preparedRecipientDelivery: PreparedPrivateMessageRecipientDelivery | null =
       recoverableRoutingAuthority || recoverableCompatibilityPlan
         ? {
@@ -1403,12 +1324,6 @@ export async function publishPrivateMessage(
     if (preparedRecipientDelivery) {
       await input.onRecipientPrepared?.(preparedRecipientDelivery)
     }
-
-    await input.onWrapped?.({
-      rumorId: input.rumor.id,
-      wrappedToRecipient,
-      wrappedToSelf: requiredSelfWrap,
-    })
     assertCurrent()
     if (preparedRecipientDelivery)
       await input.onRecipientPublishStarting?.(preparedRecipientDelivery)
@@ -1489,7 +1404,7 @@ export async function publishPrivateMessage(
       null
     const startPostAcceptanceWork = () =>
       (postAcceptanceWork ??= (async () => {
-        let wrappedToSelf = requiredSelfWrap
+        let wrappedToSelf: SignedPublicNostrEvent | null = null
         let selfDelivery: PublishWithPlannerResult | null = null
         let selfDeliveryStatus: PrivateMessageSelfDeliveryStatus | null = null
         let selfCopyError: string | null = null

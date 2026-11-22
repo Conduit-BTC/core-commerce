@@ -1053,7 +1053,6 @@ export function getProductVariationFormError(
   currency: string,
   options: {
     preserveExistingFulfillment?: boolean
-    allowZeroPrice?: boolean
     shippingPricingMode?: string
     baseFormat?: string
   } = {}
@@ -1158,8 +1157,7 @@ export function getProductVariationFormError(
             row.price,
             `${getCombinationLabel(row.specifications)} price`
           ),
-          currency,
-          { allowZero: options.allowZeroPrice }
+          currency
         )
       } catch (error) {
         return error instanceof Error
@@ -1814,13 +1812,7 @@ function buildVariationProduct(
   } else {
     const overrideAmount = normalizePublishableProductPrice(
       parsePlainDecimalAmount(row.price, `${row.label} price`),
-      currency,
-      {
-        allowZero:
-          preserveExistingFulfillment &&
-          (existing?.product.sourcePrice?.amount ?? existing?.product.price) ===
-            0,
-      }
+      currency
     )
     product = canonicalizeProductPrice({
       ...product,

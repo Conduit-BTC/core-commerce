@@ -43,7 +43,6 @@ import {
   type OrderPaymentClaimResult,
   type OrderPaymentWalletSuccessRecoveryInput,
   type SignedPublicNostrEvent,
-  type WalletPaymentFeeApproval,
 } from "@conduit/core"
 
 import {
@@ -290,7 +289,6 @@ export interface OrderPaymentContext {
   /** Legacy caller data is ignored; anonymous retries only request private invoices. */
   preparedAnonZap?: SignedCheckoutZapRequest
   paymentTarget: CheckoutPaymentTarget
-  approveFee?: WalletPaymentFeeApproval
   formatSatsAmount?: (sats: number) => string
   /** Caller-owned signer work that detached receipt proof delivery must follow. */
   beforeBackgroundProofDelivery?: () => Promise<unknown>
@@ -1835,14 +1833,6 @@ async function runOrderPaymentInternal(
             : lifecycle.walletPaymentAttemptId,
         paymentTarget: ctx.paymentTarget,
         beforeSend: assertPaymentAuthority,
-        approveFee: ctx.approveFee
-          ? async (quote) => {
-              await assertPaymentAuthority()
-              const approved = await ctx.approveFee!(quote)
-              await assertPaymentAuthority()
-              return approved
-            }
-          : ctx.approveFee,
         timeoutMs: 60_000,
         appId: "market",
         metadata: {

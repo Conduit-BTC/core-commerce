@@ -194,10 +194,6 @@ beforeEach(async () => {
   __setCommerceTestOverrides({
     now: clock,
     getRelayLists: async () => new Map(),
-    getRelayListsDetailed: async () => ({
-      relayLists: new Map(),
-      resolutionStates: new Map(),
-    }),
     fetchPublicEvents: async () => [],
   })
 })
@@ -230,7 +226,6 @@ describe("marketplace empty author scope", () => {
     }
     __setCommerceTestOverrides({
       getRelayLists: count as never,
-      getRelayListsDetailed: count as never,
       fetchPublicEvents: count,
       fetchPublicEventsWithDiagnostics: count as never,
       fetchSignedEventsFanoutDetailed: count as never,

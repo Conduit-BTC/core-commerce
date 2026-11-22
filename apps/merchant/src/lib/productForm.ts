@@ -482,7 +482,6 @@ export function validateProductPublishForm(
   options: {
     hasPresetShippingZone: boolean
     presetShippingConfig?: ShippingConfig
-    allowZeroPrice?: boolean
     preserveExistingFulfillment?: boolean
     skipShippingMeasurements?: boolean
   }
@@ -505,8 +504,7 @@ export function validateProductPublishForm(
   try {
     normalizePublishableProductPrice(
       parsePlainDecimalAmount(form.price, "Price"),
-      currency,
-      { allowZero: options.allowZeroPrice }
+      currency
     )
   } catch (error) {
     addError(
@@ -556,10 +554,6 @@ export function validateProductPublishForm(
           ? undefined
           : form.shippingPricingMode,
         baseFormat: form.format,
-        // Each preserved child's baseline is checked at publication. A paid
-        // parent does not imply that every existing child has a positive price.
-        allowZeroPrice:
-          options.allowZeroPrice || options.preserveExistingFulfillment,
       }
     )
     if (variationError) addError(errors, "variations", variationError)

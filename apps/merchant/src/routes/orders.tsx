@@ -12,10 +12,10 @@ import { db } from "@conduit/core/db"
 import {
   getOrderConversationId,
   getProfilePaymentAddress,
-  acceptMerchantOccurrenceOrder,
+  acceptMerchantOrder,
   getMerchantInventoryAcceptedOrder,
-  readMerchantOccurrenceAcceptedOrder,
-  matchesMerchantOccurrenceAcceptance,
+  readMerchantAcceptedOrder,
+  matchesMerchantOrderAcceptance,
   buildOrderStatusTimeline,
   clearProtectedReadAuthenticationSuppression,
   convertCommerceAmountToSats,
@@ -93,7 +93,7 @@ import {
   StatusStepper,
   cn,
 } from "@conduit/ui"
-import { resumeMerchantOccurrencePublication } from "../lib/merchant-occurrence-publication"
+import { resumeMerchantOrderAcceptancePublication } from "../lib/merchant-order-acceptance-publication"
 import { requireAuth } from "../lib/auth"
 import { OrderCardScroller } from "../components/OrderCardScroller"
 import { BuyerAvatar, OrderListItem } from "../components/OrderListItem"
@@ -1096,7 +1096,7 @@ function OrdersWorkspace() {
       selectedOrderMessage?.id,
     ],
     queryFn: async () =>
-      (await readMerchantOccurrenceAcceptedOrder({
+      (await readMerchantAcceptedOrder({
         merchantPubkey: pubkey!,
         orderId: selected!.orderId,
         order: selectedOrder,
@@ -1108,10 +1108,7 @@ function OrdersWorkspace() {
     () =>
       acceptedInventoryQuery.data &&
       selectedOrder &&
-      matchesMerchantOccurrenceAcceptance(
-        acceptedInventoryQuery.data,
-        selectedOrder
-      )
+      matchesMerchantOrderAcceptance(acceptedInventoryQuery.data, selectedOrder)
         ? acceptedInventoryQuery.data
         : undefined,
     [acceptedInventoryQuery.data, selectedOrder]
@@ -1371,7 +1368,7 @@ function OrdersWorkspace() {
   const safeTrackingUrl = normalizeSafeHttpUrl(orderSummary?.trackingUrl)
   const assertPaidForFulfillment = useCallback(async () => {
     if (!pubkey || !selected) throw new Error("No order selected.")
-    await readMerchantOccurrenceAcceptedOrder({
+    await readMerchantAcceptedOrder({
       merchantPubkey: pubkey,
       orderId: selected.orderId,
       order: selectedOrder,
@@ -2269,7 +2266,7 @@ function OrdersWorkspace() {
         ) {
           await commitSelectedInventory(input.order)
         }
-        await readMerchantOccurrenceAcceptedOrder({
+        await readMerchantAcceptedOrder({
           merchantPubkey: input.merchantPubkey,
           orderId: input.orderId,
           order: input.order,
@@ -2340,7 +2337,7 @@ function OrdersWorkspace() {
           },
         ]
       })
-      return acceptMerchantOccurrenceOrder({
+      return acceptMerchantOrder({
         merchantPubkey: pubkey,
         authenticatedPubkey,
         shouldContinue: () => isCurrentOrderAction(authority),
@@ -2372,14 +2369,14 @@ function OrdersWorkspace() {
       if (!acceptance) throw new Error("The saved acceptance is unavailable.")
       // The existing-order fast path verifies the original buyer and terms;
       // retry must not retarget a saved decision to a conflicting order ID.
-      await acceptMerchantOccurrenceOrder({
+      await acceptMerchantOrder({
         merchantPubkey: pubkey,
         authenticatedPubkey,
         shouldContinue: () => isCurrentOrderAction(authority),
         order: selectedOrder,
         products: [],
       })
-      const result = await resumeMerchantOccurrencePublication({
+      const result = await resumeMerchantOrderAcceptancePublication({
         merchantPubkey: pubkey,
         authenticatedPubkey,
         shouldContinue: () => isCurrentOrderAction(authority),
@@ -2444,7 +2441,7 @@ function OrdersWorkspace() {
           const acceptance = await commitSelectedInventory(orderMessage.payload)
           inventoryAcceptanceAt = acceptance.order.acceptedAt
           try {
-            await resumeMerchantOccurrencePublication({
+            await resumeMerchantOrderAcceptancePublication({
               merchantPubkey: pubkey,
               authenticatedPubkey,
               shouldContinue: () => isCurrentOrderAction(authority),

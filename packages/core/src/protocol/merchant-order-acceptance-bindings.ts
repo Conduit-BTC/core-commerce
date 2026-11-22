@@ -5,7 +5,7 @@ type OrderIdentity = Pick<OrderSchema, "id" | "buyerPubkey" | "merchantPubkey">
 const identityBinding = (order: OrderIdentity) =>
   JSON.stringify([order.id, order.buyerPubkey, order.merchantPubkey])
 
-export function merchantOccurrenceAcceptanceBindings(order: OrderSchema) {
+export function merchantOrderAcceptanceBindings(order: OrderSchema) {
   return {
     identityBinding: merchantAcceptanceBinding(
       "identity",

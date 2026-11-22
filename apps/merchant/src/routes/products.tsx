@@ -795,10 +795,6 @@ async function publishProduct(
       hasPresetShippingZone: isShippingComplete(presetShippingConfig),
       presetShippingConfig,
       preserveExistingFulfillment: preserveFulfillment,
-      allowZeroPrice:
-        preserveFulfillment &&
-        !!existing &&
-        (existing.product.sourcePrice?.amount ?? existing.product.price) === 0,
     }
   )
   if (!formValidation.canPublish) {
@@ -882,12 +878,7 @@ async function publishProduct(
               presetShippingConfig
             )
   const shippingMetadata = publicationFulfillment.metadata
-  const normalizedPrice = normalizePublishableProductPrice(price, currency, {
-    allowZero:
-      preserveFulfillment &&
-      !!existing &&
-      (existing.product.sourcePrice?.amount ?? existing.product.price) === 0,
-  })
+  const normalizedPrice = normalizePublishableProductPrice(price, currency)
   const hasShippingZone =
     (shippingMetadata.shippingCountries?.length ?? 0) > 0 ||
     (shippingMetadata.shippingCountryRules?.length ?? 0) > 0
@@ -2347,9 +2338,6 @@ function ProductsPage() {
       ? `Shipping uses ${signedPolicyQuery.data.policy.currency}; this product uses ${form.currency}.`
       : null
   const preservingFulfillment = !!editing && form.fulfillment === "preserve"
-  const zeroPriceFormAuthorized =
-    preservingFulfillment &&
-    (editing.product.sourcePrice?.amount ?? editing.product.price) === 0
   const supplierAllocationValidation =
     validateMerchantProductSupplierAllocationForm(form, pubkey ?? "")
   const productFormValidation = useMemo(() => {
@@ -2360,7 +2348,6 @@ function ProductsPage() {
       {
         hasPresetShippingZone,
         presetShippingConfig: effectiveShippingConfig,
-        allowZeroPrice: zeroPriceFormAuthorized,
         preserveExistingFulfillment: preservingFulfillment,
       }
     )
@@ -2377,7 +2364,6 @@ function ProductsPage() {
     form,
     hasPresetShippingZone,
     effectiveShippingConfig,
-    zeroPriceFormAuthorized,
     preservingFulfillment,
     supplierAllocationValidation.error,
     productTableError,

@@ -107,7 +107,7 @@ import {
 } from "../hooks/useCartReadiness"
 import { useMerchantTrustContext } from "../hooks/useMerchantTrustContext"
 import { useShopperPricing } from "../hooks/useShopperPricing"
-import { useWallets, type WalletRuntimeState } from "../hooks/useWallets"
+import { useWallets } from "../hooks/useWallets"
 import { useShopperPresets } from "../hooks/useShopperPresets"
 import {
   type NwcSessionBalanceState,
@@ -323,11 +323,15 @@ interface CheckoutWalletState {
 
 function getCheckoutWalletState(input: {
   wallet: WalletDescriptor | null
-  runtime: WalletRuntimeState | null | undefined
   nwcSnapshot: NwcSessionSnapshot | null | undefined
   configuredNetwork: WalletNetwork
 }): CheckoutWalletState {
-  if (!input.wallet) {
+  // Every connected wallet is NWC and gets its snapshot with its descriptor.
+  if (
+    !input.wallet ||
+    input.wallet.providerId !== "nwc" ||
+    !input.nwcSnapshot
+  ) {
     return {
       status: "disconnected",
       connection: null,
@@ -336,62 +340,16 @@ function getCheckoutWalletState(input: {
       budget: emptyCheckoutWalletBudget("unavailable"),
     }
   }
-  if (input.wallet.providerId === "nwc" && input.nwcSnapshot) {
-    return {
-      status: getCheckoutNwcStatus(
-        input.nwcSnapshot,
-        input.wallet.network,
-        input.configuredNetwork
-      ),
-      connection: input.nwcSnapshot.connection,
-      info: input.nwcSnapshot.info,
-      balance: input.nwcSnapshot.balance,
-      budget: input.nwcSnapshot.budget,
-    }
-  }
-
-  const runtime = input.runtime
-  const balance: WalletBalanceState =
-    runtime?.status === "ready" && runtime.balanceMsats !== null
-      ? {
-          status: "available",
-          balanceMsats: runtime.balanceMsats,
-          fetchedAt: null,
-          error: null,
-        }
-      : runtime?.status === "connecting"
-        ? emptyCheckoutWalletBalance("checking")
-        : runtime?.status === "error"
-          ? {
-              status: "error",
-              balanceMsats: runtime.balanceMsats,
-              fetchedAt: null,
-              error: runtime.error,
-            }
-          : emptyCheckoutWalletBalance("unavailable")
-
   return {
-    status:
-      runtime?.status === "ready"
-        ? "pay-capable"
-        : runtime?.status === "connecting"
-          ? "connecting"
-          : runtime?.status === "error"
-            ? "error"
-            : "disconnected",
-    connection: null,
-    info: {
-      methods: input.wallet.capabilities.map((capability) => {
-        if (capability === "receive") return "make_invoice"
-        if (capability === "history") return "list_transactions"
-        if (capability === "balance") return "get_balance"
-        return capability
-      }),
-      network: input.wallet.network,
-      alias: input.wallet.label,
-    },
-    balance,
-    budget: emptyCheckoutWalletBudget("unavailable"),
+    status: getCheckoutNwcStatus(
+      input.nwcSnapshot,
+      input.wallet.network,
+      input.configuredNetwork
+    ),
+    connection: input.nwcSnapshot.connection,
+    info: input.nwcSnapshot.info,
+    balance: input.nwcSnapshot.balance,
+    budget: input.nwcSnapshot.budget,
   }
 }
 
@@ -1011,7 +969,6 @@ function CheckoutPage() {
         (wallet) =>
           getCheckoutWalletState({
             wallet,
-            runtime: wallets.runtime[wallet.id],
             nwcSnapshot: wallets.nwcSnapshots[wallet.id],
             configuredNetwork: checkoutWalletNetwork,
           }).status === "pay-capable"
@@ -1043,16 +1000,12 @@ function CheckoutPage() {
   })
   const selectedPaymentTargetIsStale =
     selectedWalletTarget !== null && selectedWallet === null
-  const selectedWalletRuntime = selectedWallet
-    ? wallets.runtime[selectedWallet.id]
-    : null
   const selectedNwcSnapshot =
     selectedWallet?.providerId === "nwc"
       ? wallets.nwcSnapshots[selectedWallet.id]
       : null
   const wallet = getCheckoutWalletState({
     wallet: selectedWallet,
-    runtime: selectedWalletRuntime,
     nwcSnapshot: selectedNwcSnapshot,
     configuredNetwork: checkoutWalletNetwork,
   })
@@ -2265,11 +2218,9 @@ function CheckoutPage() {
       )
       return
     }
-    const signedBuyerIdentity = signedBuyerPubkey
-      ? getCheckoutBuyerIdentity()
-      : null
-    if (signedBuyerPubkey && !signedBuyerIdentity) return
-    if (!signedBuyerIdentity) return
+    if (!signedBuyerPubkey) return
+    const buyerIdentity = getCheckoutBuyerIdentity()
+    if (!buyerIdentity) return
     if (checkoutEvidenceIsChecking) {
       setError(
         "Wait while Conduit checks current product and fulfillment evidence."
@@ -2281,13 +2232,12 @@ function CheckoutPage() {
 
     let publishedOrderId: string | null = null
     let orderDelivered = false
-    let guestOrderIdToClear: string | null = null
     let startOrderPostAcceptanceWork: (() => Promise<unknown>) | null = null
 
     let purchaseClaim: CartPurchaseClaim | null = null
 
     setError(null)
-    setStep(isGuestCheckout ? "sending" : "signing")
+    setStep("signing")
 
     try {
       const freshPricingRate = await getFreshPricingRateInput(checkoutItems)
@@ -2303,11 +2253,6 @@ function CheckoutPage() {
       if (checkoutPricing.status !== "ok") {
         throw new Error(checkoutPricing.reason)
       }
-      if (!signedBuyerPubkey) {
-        throw new Error(
-          "Connect a signer or use Lightning for an order that requires payment."
-        )
-      }
       purchaseClaim = await cart.capturePurchase(
         selectedPurchase.id,
         rawCheckoutItems
@@ -2316,22 +2261,9 @@ function CheckoutPage() {
 
       const orderId = crypto.randomUUID()
       publishedOrderId = orderId
-      const guestIdentity = signedBuyerPubkey
-        ? null
-        : createSessionGuestOrderSigningIdentity(orderId, selectedMerchant)
-      guestOrderIdToClear = guestIdentity ? orderId : null
-      const buyerIdentity = guestIdentity ?? signedBuyerIdentity
-      if (!buyerIdentity)
-        throw new Error("Buyer order identity is unavailable.")
       const buyerPubkey = buyerIdentity.pubkey
-      const buyerIdentityKind = guestIdentity
-        ? ("guest_ephemeral" as const)
-        : ("signed_in" as const)
-      const guestContact = buildGuestContact()
-      if (guestIdentity && !guestContact) {
-        throw new Error("Phone and email are required for guest checkout.")
-      }
-      const orderCreatedAt = guestIdentity?.createdAt ?? Date.now()
+      const buyerIdentityKind = "signed_in" as const
+      const orderCreatedAt = Date.now()
       const currency = "SATS"
       const items = checkoutPricing.items
 
@@ -2349,8 +2281,7 @@ function CheckoutPage() {
             : checkoutPricing.shippingCost.totalSats,
         shippingCostStatus: checkoutPricing.shippingCost.status,
         shippingAddress: buildShippingAddress(),
-        guestContact,
-        note: guestIdentity ? buildBuyerNote() : buildContactNote(),
+        note: buildContactNote(),
         createdAt: orderCreatedAt,
       }
       const validatedPayload = orderSchema.parse(payload)
@@ -2407,10 +2338,8 @@ function CheckoutPage() {
         totalSats: orderTotalSats,
         totalMsats: orderTotalSats * 1000,
         currency: "SATS",
-        shippingAddress: guestIdentity
-          ? undefined
-          : (shippingAddress ?? undefined),
-        contactNote: guestIdentity ? undefined : buildContactNote(),
+        shippingAddress: shippingAddress ?? undefined,
+        contactNote: buildContactNote(),
         guestContact: undefined,
         addressValidity: addressValidity.status as OrderAddressValidity,
         shippingZoneEligibility: getShippingZoneEligibilityForItems(
@@ -2514,14 +2443,6 @@ function CheckoutPage() {
       }
       if (!stagedOrder && !preserveExactOrderAttempt && publishedOrderId) {
         forgetCheckoutOrderAttempt(publishedOrderId)
-      }
-      if (
-        !stagedOrder &&
-        !preserveExactOrderAttempt &&
-        !orderDelivered &&
-        guestOrderIdToClear
-      ) {
-        clearSessionGuestOrderSigningIdentity(guestOrderIdToClear)
       }
       setStep("payment")
       paymentInFlightRef.current = false

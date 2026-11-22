@@ -4,7 +4,7 @@ import {
   sealMerchantAcceptanceEvidence,
 } from "./merchant-acceptance-privacy"
 import { verifySignedEventBatches } from "./relay-reader"
-import { merchantOccurrenceAcceptanceBindings } from "./merchant-order-acceptance-bindings"
+import { merchantOrderAcceptanceBindings } from "./merchant-order-acceptance-bindings"
 import { db, type MerchantInventoryAcceptedOrder } from "../db"
 import { normalizeCurrencyIdentity } from "../pricing"
 import { recoverMerchantInventoryProduct } from "./merchant-inventory-recovery"
@@ -25,12 +25,12 @@ import {
   type MerchantInventoryPriorStockAdjustment,
 } from "./merchant-inventory"
 
-interface MerchantOccurrenceSession {
+interface MerchantOrderAcceptanceSession {
   merchantPubkey: string
   authenticatedPubkey: string | null
   shouldContinue: () => boolean
 }
-function assertSession(input: MerchantOccurrenceSession) {
+function assertSession(input: MerchantOrderAcceptanceSession) {
   if (
     input.authenticatedPubkey !== input.merchantPubkey ||
     !input.shouldContinue()
@@ -73,8 +73,8 @@ function isProductRevisionDeleted(
 }
 
 /** Resume immutable public projections. Delivery never decides whether the sale happened. */
-export async function resumeMerchantOccurrencePublication(
-  input: MerchantOccurrenceSession & {
+export async function resumeMerchantOrderAcceptancePublication(
+  input: MerchantOrderAcceptanceSession & {
     publishProduct: (
       event: SignedPublicNostrEvent
     ) => Promise<boolean | "superseded">
@@ -101,13 +101,13 @@ export async function resumeMerchantOccurrencePublication(
 }
 
 /** A saved stock decision authorizes only its original order, not an ID alias. */
-export function matchesMerchantOccurrenceAcceptance(
+export function matchesMerchantOrderAcceptance(
   accepted: MerchantInventoryAcceptedOrder,
   candidate: OrderSchema
 ): boolean {
   const parsed = orderSchema.safeParse(candidate)
   if (!parsed.success) return false
-  const binding = merchantOccurrenceAcceptanceBindings(parsed.data)
+  const binding = merchantOrderAcceptanceBindings(parsed.data)
   return (
     accepted.orderId === parsed.data.id &&
     accepted.merchantPubkey === parsed.data.merchantPubkey &&
@@ -116,7 +116,7 @@ export function matchesMerchantOccurrenceAcceptance(
   )
 }
 
-export async function readMerchantOccurrenceAcceptedOrder(input: {
+export async function readMerchantAcceptedOrder(input: {
   merchantPubkey: string
   orderId: string
   order: OrderSchema | null
@@ -130,7 +130,7 @@ export async function readMerchantOccurrenceAcceptedOrder(input: {
     !input.order ||
     input.order.merchantPubkey !== input.merchantPubkey ||
     input.order.id !== input.orderId ||
-    !matchesMerchantOccurrenceAcceptance(saved, input.order)
+    !matchesMerchantOrderAcceptance(saved, input.order)
   )
     throw new Error("Order ID has conflicting accepted terms.")
   return saved
@@ -165,8 +165,8 @@ function strongestObservedProduct(
 }
 
 /** Local acceptance uses committed inventory and known evidence, without a mandatory relay read. */
-export async function acceptMerchantOccurrenceOrder(
-  input: MerchantOccurrenceSession & {
+export async function acceptMerchantOrder(
+  input: MerchantOrderAcceptanceSession & {
     order: OrderSchema
     products: readonly ProductSchema[]
     priorStockAdjustments?: readonly MerchantInventoryPriorStockAdjustment[]
@@ -180,12 +180,12 @@ export async function acceptMerchantOccurrenceOrder(
   await protectMerchantAcceptanceHistory(store)
   assertSession(input)
   const { identityBinding, termsBinding } =
-    merchantOccurrenceAcceptanceBindings(order)
+    merchantOrderAcceptanceBindings(order)
   const previous = await db.merchantInventoryAcceptedOrders.get(order.id)
   if (previous) {
     assertSession(input)
     store.assertCurrent()
-    if (!matchesMerchantOccurrenceAcceptance(previous, order))
+    if (!matchesMerchantOrderAcceptance(previous, order))
       throw new Error("Order ID has conflicting accepted terms.")
     return { replayed: true, order: previous }
   }

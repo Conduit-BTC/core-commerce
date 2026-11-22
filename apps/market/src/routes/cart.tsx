@@ -963,13 +963,11 @@ function CartPage() {
     () => new Set(cart.items.map((item) => item.merchantPubkey)).size,
     [cart.items]
   )
-  const matchingMerchantGroups = search.merchant
-    ? purchaseGroups.filter((group) => group.merchantPubkey === search.merchant)
-    : []
+  // Purchases group one per merchant, so a merchant matches at most one.
   const expandedGroup =
     purchaseGroups.find((group) => group.id === search.purchase) ??
-    (matchingMerchantGroups.length === 1
-      ? matchingMerchantGroups[0]
+    (search.merchant
+      ? purchaseGroups.find((group) => group.merchantPubkey === search.merchant)
       : undefined)
   const expandedMerchant = expandedGroup?.merchantPubkey
   const relatedSourceItems = expandedGroup?.items ?? cart.items
@@ -1028,14 +1026,11 @@ function CartPage() {
     if (!search.merchant) return
     if (purchaseGroups.length === 0) return
     if (expandedGroup) return
-    if (!search.purchase && matchingMerchantGroups.length > 1) return
     setExpandedPurchase(undefined)
   }, [
     expandedGroup,
-    matchingMerchantGroups.length,
     purchaseGroups.length,
     search.merchant,
-    search.purchase,
     setExpandedPurchase,
   ])
 
@@ -1296,18 +1291,6 @@ function CartPage() {
               )}
             </section>
           )}
-          {merchantCount < purchaseGroups.length ? (
-            <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm text-[var(--text-secondary)]">
-              <AlertTriangle
-                className="h-4 w-4 shrink-0 text-[var(--warning-text)]"
-                aria-hidden="true"
-              />
-              <span className="font-medium text-[var(--text-primary)]">
-                Conflicting fulfillment was separated
-              </span>
-            </div>
-          ) : null}
-
           {cart.persistenceMode === "memory" ? (
             <div
               role="status"
@@ -1384,9 +1367,7 @@ function CartPage() {
 
           {(search.purchase || search.merchant) && !expandedGroup && (
             <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] p-4 text-sm text-[var(--text-secondary)]">
-              {matchingMerchantGroups.length > 1 && !search.purchase
-                ? "This merchant has multiple compatible purchases. Choose the purchase you want to review."
-                : "That purchase is not in your cart anymore."}
+              That purchase is not in your cart anymore.
             </div>
           )}
 

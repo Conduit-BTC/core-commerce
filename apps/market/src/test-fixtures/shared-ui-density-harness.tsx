@@ -173,7 +173,6 @@ function PriceExample({
       onIncrement={() => setQuantity((q) => q + 1)}
       onDecrement={() => setQuantity((q) => Math.max(0, q - 1))}
       onProductActivate={() => undefined}
-      onMerchantActivate={() => undefined}
     />
   )
 }

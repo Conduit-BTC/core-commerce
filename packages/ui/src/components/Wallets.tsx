@@ -223,8 +223,6 @@ export function Wallets({
                             address,
                             ownerPubkey: auth.accountPubkey!,
                             authGeneration: auth.authGeneration,
-                            firstWallet: false,
-                            imported: false,
                           })
                         }
                       : undefined

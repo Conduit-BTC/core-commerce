@@ -1,16 +1,6 @@
 import type { ConduitAppId } from "../protocol/nip89"
 import type { WalletProviderId } from "./index"
 
-export interface WalletPaymentFeeQuote {
-  amountSats: number
-  feeSats: number
-  totalSats: number
-}
-
-export type WalletPaymentFeeApproval = (
-  quote: WalletPaymentFeeQuote
-) => Promise<boolean>
-
 export interface WalletPaymentDiagnostic {
   title: string
   detail: string
@@ -28,7 +18,6 @@ export interface WalletPayInvoiceInput {
   timeoutMs: number
   appId: ConduitAppId
   metadata?: Record<string, unknown>
-  approveFee?: WalletPaymentFeeApproval
   /** Recheck authority immediately before dispatch, after provider preparation. */
   beforeSend?: () => Promise<void>
 }
@@ -39,10 +28,6 @@ export type WalletPayInvoiceResult =
       preimage: string
       paymentHash?: string
       feeMsats?: number
-    }
-  | {
-      status: "declined"
-      reason: string
     }
   | {
       /**

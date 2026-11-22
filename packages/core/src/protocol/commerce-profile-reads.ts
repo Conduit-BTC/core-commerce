@@ -27,7 +27,6 @@ import {
   type SelectedProfileContext,
 } from "./profile-cache"
 import type { RelayTarget } from "./relay-authority"
-import type { RelayListResolutionState } from "./relay-list"
 import {
   fetchPublicEventsProgressive,
   getEventSourceRelayUrls,
@@ -51,7 +50,6 @@ export interface ProfileReadDependencies {
     readScope?: PublicReadScope
     intent: "profiles"
     authors: readonly string[]
-    paymentProfileEvidence: boolean
     authenticatedPubkey?: string | null
     accountPubkey?: string | null
     shouldContinue?: () => boolean
@@ -63,9 +61,6 @@ export interface ProfileReadDependencies {
     candidateRelayUrls: string[]
     relayTargets: RelayTarget[]
     maxRelayAttempts?: number
-    hintRelayUrls: string[]
-    relayListResolutionStates: ReadonlyMap<string, RelayListResolutionState>
-    relayListLookupIncomplete: boolean
     parkedRelayUrls: string[]
   }>
   readonly fetchEvents: (
@@ -359,8 +354,7 @@ export async function getProfiles(
   if (
     query.readScope === "public_feed" &&
     (query.evidenceScope === "payment" ||
-      query.evidenceScope === "profile_edit" ||
-      query.authorRelayPaymentPolicy)
+      query.evidenceScope === "profile_edit")
   ) {
     throw new TypeError(
       "Public feed profiles cannot supply payment or profile-edit authority."
@@ -510,17 +504,10 @@ export async function getProfiles(
               query.authenticatedPubkey
             )
           )
-    const authorCriticalPaymentRead =
-      query.readScope !== "public_feed" &&
-      query.authorRelayPaymentPolicy === true &&
-      query.requireCompleteEvidence === true &&
-      query.evidenceScope === "payment" &&
-      missing.length === 1
     const relayPlan = await planCommerceReadRelayPlan({
       readScope: query.readScope,
       intent: "profiles",
       authors: missing,
-      paymentProfileEvidence: authorCriticalPaymentRead,
       authenticatedPubkey: query.authenticatedPubkey,
       accountPubkey: query.accountPubkey,
       shouldContinue: query.shouldContinue,
@@ -535,36 +522,12 @@ export async function getProfiles(
       authors: missing,
       limit: Math.max(10, missing.length * 3),
     }
-    const knownAuthorRelayUrls = authorCriticalPaymentRead
-      ? relayPlan.hintRelayUrls
-      : []
-    const authorRelayListState = authorCriticalPaymentRead
-      ? relayPlan.relayListResolutionStates.get(missing[0]!)
-      : undefined
-    const authorRelayListReady = authorRelayListState === "network"
     const candidateRelayUrlSet = new Set(relayPlan.candidateRelayUrls)
-    // A single merchant's signed payment profile is read from all known
-    // NIP-65 author write relays first. Additive routes may discover a
-    // newer signed frontier on viewer/app relays, but those opportunistic
-    // relays do not define payment-read completion. No author write hints
-    // means no payment authority in this branch-only rehearsal.
-    const admittedAuthorRelayUrls = knownAuthorRelayUrls.filter((relayUrl) =>
-      candidateRelayUrlSet.has(relayUrl)
-    )
-    const authorRelayUrlSet = new Set(knownAuthorRelayUrls)
-    const optionalPaymentRelayUrls = relayPlan.candidateRelayUrls.filter(
-      (relayUrl) => !authorRelayUrlSet.has(relayUrl)
-    )
-    const paymentReadRelayUrls =
-      authorCriticalPaymentRead && knownAuthorRelayUrls.length > 0
-        ? [...admittedAuthorRelayUrls, ...optionalPaymentRelayUrls]
-        : relayPlan.candidateRelayUrls
-    const paymentReadRelayUrlSet = new Set(paymentReadRelayUrls)
     const fanoutOptions = {
       requireAllRequestedRelays: query.readScope === "public_feed",
-      relayUrls: paymentReadRelayUrls,
+      relayUrls: relayPlan.candidateRelayUrls,
       relayTargets: relayPlan.relayTargets.filter((target) =>
-        paymentReadRelayUrlSet.has(target.url)
+        candidateRelayUrlSet.has(target.url)
       ),
       maxRelayAttempts: relayPlan.maxRelayAttempts,
       accountPubkey: query.accountPubkey ?? query.authenticatedPubkey,
@@ -624,15 +587,7 @@ export async function getProfiles(
       })
     }
     let evidenceDegraded =
-      query.requireCompleteEvidence &&
-      (authorCriticalPaymentRead
-        ? !authorRelayListReady ||
-          relayPlan.relayListLookupIncomplete ||
-          knownAuthorRelayUrls.length === 0 ||
-          knownAuthorRelayUrls.some(
-            (relayUrl) => !candidateRelayUrlSet.has(relayUrl)
-          )
-        : relayPlan.parkedRelayUrls.length > 0)
+      query.requireCompleteEvidence && relayPlan.parkedRelayUrls.length > 0
     // Concurrency does not truncate sources. Actual event saturation and
     // missing required completion below still prevent complete evidence.
     let evidenceCapped = false
@@ -650,13 +605,7 @@ export async function getProfiles(
           : {}),
       })
       events = evidence.events
-      evidenceDegraded =
-        evidenceDegraded ||
-        (authorCriticalPaymentRead && knownAuthorRelayUrls.length > 0
-          ? knownAuthorRelayUrls.some(
-              (relayUrl) => !evidence.completedRelayUrls.includes(relayUrl)
-            )
-          : evidence.degraded)
+      evidenceDegraded = evidenceDegraded || evidence.degraded
       evidenceCapped = evidenceCapped || evidence.capped
       emitProgress(events)
     } else {

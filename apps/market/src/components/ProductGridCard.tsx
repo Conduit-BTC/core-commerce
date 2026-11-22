@@ -79,8 +79,6 @@ export type ProductGridCardProps = {
   cartActionDisabledLabel?: string
   /** `null` keeps the card on the current workflow surface. */
   onProductActivate?: (() => void) | null
-  /** Override storefront navigation. */
-  onMerchantActivate?: () => void
 }
 
 export function ProductGridCard({
@@ -105,7 +103,6 @@ export function ProductGridCard({
   cartActionDisabled = false,
   cartActionDisabledLabel,
   onProductActivate,
-  onMerchantActivate,
 }: ProductGridCardProps) {
   const navigate = useNavigate()
   const defaultSelection = useMemo(
@@ -265,13 +262,11 @@ export function ProductGridCard({
                 params: { productId: selectedProduct.id },
               })))
       }
-      onMerchantActivate={
-        onMerchantActivate ??
-        (() =>
-          navigate({
-            to: "/$identityRef",
-            params: { identityRef: pubkeyToNpub(product.pubkey) },
-          }))
+      onMerchantActivate={() =>
+        navigate({
+          to: "/$identityRef",
+          params: { identityRef: pubkeyToNpub(product.pubkey) },
+        })
       }
       onInvalidImage={() => onInvalidImage?.(product.id)}
       action={
