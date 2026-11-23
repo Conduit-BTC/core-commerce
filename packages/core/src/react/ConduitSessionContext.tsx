@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import type { ConduitAppId } from "../legacy/nip89"
+import type { ConduitAppId } from "../protocol/kernel"
 import {
   disconnectRelaySession,
   refreshRelaySessionSettings,

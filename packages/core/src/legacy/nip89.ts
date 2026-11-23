@@ -1,65 +1,51 @@
-import { config } from "../config"
-import { EVENT_KINDS } from "../protocol/kernel"
+import { config, type ConduitConfig } from "../config"
+import {
+  appendNip89ClientTag,
+  buildNip89ClientTagForApp,
+  buildNip89HandlerEventContent,
+  buildNip89HandlerEventTags,
+  EVENT_KINDS,
+  getNip89HandlerAddress,
+  type ConduitAppId,
+  type ConduitNip89AppDefinition,
+} from "../protocol/kernel"
 
-export type ConduitAppId = "market" | "merchant"
+// The NIP-89 identity of the two first-party apps, and the old entry points
+// that look it up by app id. The rules themselves are in
+// protocol/kernel/nip89.ts and take the identity as an argument; what is left
+// here is the part that reads the configuration.
 
-export interface ConduitNip89AppDefinition {
-  id: ConduitAppId
-  name: string
-  about: string
-  dTag: string
-  pubkey: string | null
-  relayHint: string
-  supportedKinds: number[]
-  web: Array<{ url: string; entity?: string }>
-}
-
-export interface NIP89ClientTagParts {
-  name: string
-  address: string
-  relayHint: string
-}
+export {
+  buildNip89ClientTag,
+  type ConduitAppId,
+  type ConduitNip89AppDefinition,
+  type NIP89ClientTagParts,
+} from "../protocol/kernel/nip89"
 
 type NostrTag = string[]
+type Nip89Config = Pick<
+  ConduitConfig,
+  | "nip89MarketDTag"
+  | "nip89MarketPubkey"
+  | "nip89MerchantDTag"
+  | "nip89MerchantPubkey"
+  | "nip89RelayHint"
+>
 
-function makeWebTag(url: string, entity?: string): string[] {
-  return entity ? ["web", url, entity] : ["web", url]
-}
-
-function createAppDefinition(params: {
-  id: ConduitAppId
-  name: string
-  about: string
-  dTag: string
-  pubkey: string | null
-  relayHint: string
-  supportedKinds: number[]
-  web: Array<{ url: string; entity?: string }>
-}): ConduitNip89AppDefinition {
-  return {
-    id: params.id,
-    name: params.name,
-    about: params.about,
-    dTag: params.dTag,
-    pubkey: params.pubkey,
-    relayHint: params.relayHint,
-    supportedKinds: params.supportedKinds,
-    web: params.web,
-  }
-}
-
-// Built on each call: `config` may only be read once the app has called
-// configure(), which is after this module is imported.
-const appDefinitions: Record<ConduitAppId, () => ConduitNip89AppDefinition> = {
-  market: () =>
-    createAppDefinition({
+/** The NIP-89 identity of a first-party app under the given configuration. */
+function conduitNip89AppDefinition(
+  appId: ConduitAppId,
+  cfg: Nip89Config
+): ConduitNip89AppDefinition {
+  if (appId === "market") {
+    return {
       id: "market",
       name: "Conduit Market",
       about:
         "Buyer marketplace app for discovering products and sending orders over Nostr.",
-      dTag: config.nip89MarketDTag,
-      pubkey: config.nip89MarketPubkey,
-      relayHint: config.nip89RelayHint,
+      dTag: cfg.nip89MarketDTag,
+      pubkey: cfg.nip89MarketPubkey,
+      relayHint: cfg.nip89RelayHint,
       supportedKinds: [
         EVENT_KINDS.PROFILE,
         EVENT_KINDS.CONTACT_LIST,
@@ -73,89 +59,54 @@ const appDefinitions: Record<ConduitAppId, () => ConduitNip89AppDefinition> = {
           entity: "naddr",
         },
       ],
-    }),
-  merchant: () =>
-    createAppDefinition({
-      id: "merchant",
-      name: "Conduit Merchant Portal",
-      about:
-        "Seller app for listings, invoices, fulfillment, and buyer conversations.",
-      dTag: config.nip89MerchantDTag,
-      pubkey: config.nip89MerchantPubkey,
-      relayHint: config.nip89RelayHint,
-      supportedKinds: [
-        EVENT_KINDS.PROFILE,
-        EVENT_KINDS.DELETION,
-        EVENT_KINDS.ORDER,
-        EVENT_KINDS.PRODUCT,
-        23194,
-      ],
-      web: [],
-    }),
+    }
+  }
+  return {
+    id: "merchant",
+    name: "Conduit Merchant Portal",
+    about:
+      "Seller app for listings, invoices, fulfillment, and buyer conversations.",
+    dTag: cfg.nip89MerchantDTag,
+    pubkey: cfg.nip89MerchantPubkey,
+    relayHint: cfg.nip89RelayHint,
+    supportedKinds: [
+      EVENT_KINDS.PROFILE,
+      EVENT_KINDS.DELETION,
+      EVENT_KINDS.ORDER,
+      EVENT_KINDS.PRODUCT,
+      23194,
+    ],
+    web: [],
+  }
 }
 
 export function getConduitNip89AppDefinition(
   appId: ConduitAppId
 ): ConduitNip89AppDefinition {
-  return appDefinitions[appId]()
+  return conduitNip89AppDefinition(appId, config)
 }
 
 export function getConduitNip89HandlerAddress(
   appId: ConduitAppId
 ): string | null {
-  const app = getConduitNip89AppDefinition(appId)
-  if (!app.pubkey) return null
-  return `${EVENT_KINDS.APPLICATION_HANDLER}:${app.pubkey}:${app.dTag}`
-}
-
-export function buildNip89ClientTag(parts: NIP89ClientTagParts): string[] {
-  return ["client", parts.name, parts.address, parts.relayHint]
+  return getNip89HandlerAddress(getConduitNip89AppDefinition(appId))
 }
 
 export function buildConduitClientTag(appId: ConduitAppId): string[] | null {
-  const app = getConduitNip89AppDefinition(appId)
-  const address = getConduitNip89HandlerAddress(appId)
-  if (!address) return null
-  return buildNip89ClientTag({
-    name: app.name,
-    address,
-    relayHint: app.relayHint,
-  })
-}
-
-function isConduitClientTagForApp(tag: NostrTag, appId: ConduitAppId): boolean {
-  if (tag[0] !== "client") return false
-  const app = getConduitNip89AppDefinition(appId)
-  return tag[1] === app.name || tag[2]?.endsWith(`:${app.dTag}`) === true
+  return buildNip89ClientTagForApp(getConduitNip89AppDefinition(appId))
 }
 
 export function appendConduitClientTag(
   tags: NostrTag[] | undefined,
   appId: ConduitAppId
 ): NostrTag[] {
-  const nextTags = Array.from(tags ?? []).filter(
-    (tag) => !isConduitClientTagForApp(tag, appId)
-  )
-  const clientTag = buildConduitClientTag(appId)
-  if (!clientTag) return nextTags
-  nextTags.push(clientTag)
-  return nextTags
+  return appendNip89ClientTag(tags, getConduitNip89AppDefinition(appId))
 }
 
 export function buildConduitHandlerEventContent(appId: ConduitAppId): string {
-  const app = getConduitNip89AppDefinition(appId)
-  return JSON.stringify({
-    name: app.name,
-    about: app.about,
-  })
+  return buildNip89HandlerEventContent(getConduitNip89AppDefinition(appId))
 }
 
 export function buildConduitHandlerEventTags(appId: ConduitAppId): string[][] {
-  const app = getConduitNip89AppDefinition(appId)
-  const tags: string[][] = [
-    ["d", app.dTag],
-    ...app.supportedKinds.map((kind) => ["k", String(kind)]),
-    ...app.web.map((entry) => makeWebTag(entry.url, entry.entity)),
-  ]
-  return tags
+  return buildNip89HandlerEventTags(getConduitNip89AppDefinition(appId))
 }

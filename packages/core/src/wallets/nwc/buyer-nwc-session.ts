@@ -16,7 +16,7 @@ import type {
   Nip47PayResponse,
 } from "@getalby/sdk/nwc"
 import { decodeLightningInvoiceAmount } from "../../legacy/lightning"
-import { type ConduitAppId } from "../../legacy/nip89"
+import type { ConduitAppId } from "../../protocol/kernel"
 import { type NwcConnection, type NwcGetInfoResult } from "./nwc"
 
 export type NwcSessionStatus =

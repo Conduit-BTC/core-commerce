@@ -32,7 +32,7 @@ import { bytesToHex } from "@noble/hashes/utils.js"
 import { normalizeURL } from "nostr-tools/utils"
 
 import { decodeLightningInvoiceAmount } from "../../legacy/lightning"
-import type { ConduitAppId } from "../../legacy/nip89"
+import type { ConduitAppId } from "../../protocol/kernel"
 
 export interface NwcConnection {
   walletPubkey: string

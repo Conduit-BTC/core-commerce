@@ -1,4 +1,4 @@
-import type { ConduitAppId } from "../../legacy/nip89"
+import type { ConduitAppId } from "../../protocol/kernel"
 import type { WalletProviderId } from "../wallet/index"
 
 export interface WalletPaymentDiagnostic {

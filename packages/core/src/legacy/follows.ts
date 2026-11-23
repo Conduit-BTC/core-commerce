@@ -14,7 +14,8 @@ import { db, type CachedOwnContactListSnapshot } from "../db"
 import { normalizePublicWebSocketUrl } from "../protocol/network"
 import type { AccountNetworkLocalStateRepository } from "./account-network-local-state"
 import { EVENT_KINDS } from "../protocol/kernel"
-import { appendConduitClientTag, type ConduitAppId } from "./nip89"
+import { appendConduitClientTag } from "./nip89"
+import type { ConduitAppId } from "../protocol/kernel"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import {
   NostrSignerError,

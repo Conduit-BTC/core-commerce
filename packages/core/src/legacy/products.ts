@@ -20,7 +20,8 @@ import {
 import { normalizePublicMediaUrl } from "../protocol/network"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { parseLegacyConduitInlineShippingTags } from "../protocol/shipping"
-import { appendConduitClientTag, type ConduitAppId } from "./nip89"
+import { appendConduitClientTag } from "./nip89"
+import type { ConduitAppId } from "../protocol/kernel"
 import {
   parseSignedProductPriceTag as parsePriceTag,
   parseSignedProductShippingOptionTags as parseShippingOptionTags,

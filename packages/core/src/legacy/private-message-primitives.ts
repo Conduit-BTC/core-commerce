@@ -11,7 +11,8 @@ import {
 } from "./commerce-message-codec"
 import type { InboxDeclarationEvidenceRepository } from "./inbox-declaration-evidence"
 import { EVENT_KINDS } from "../protocol/kernel"
-import { appendConduitClientTag, type ConduitAppId } from "./nip89"
+import { appendConduitClientTag } from "./nip89"
+import type { ConduitAppId } from "../protocol/kernel"
 import {
   NostrSignerError,
   type NostrKeySigner,

@@ -38,7 +38,7 @@ import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/accou
 import { getRelayLists } from "./relay-list"
 import { planRelayReads } from "./relay-planner"
 import { normalizeOwnerSelectedRelayUrls } from "./relay-settings"
-import type { ConduitAppId } from "./nip89"
+import type { ConduitAppId } from "../protocol/kernel"
 import { appendConduitClientTag } from "./nip89"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {

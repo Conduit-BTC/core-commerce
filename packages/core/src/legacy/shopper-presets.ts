@@ -24,7 +24,8 @@ import {
   fetchSignedEventsFanoutDetailed,
   getEventSourceRelayUrls,
 } from "../platform-web/relay/relay-reader"
-import { appendConduitClientTag, type ConduitAppId } from "./nip89"
+import { appendConduitClientTag } from "./nip89"
+import type { ConduitAppId } from "../protocol/kernel"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import { NostrSignerError } from "../engine/ports/nostr-event-signer"
 import { getRelayLists } from "./relay-list"

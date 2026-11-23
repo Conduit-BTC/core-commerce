@@ -20,7 +20,7 @@ import type {
   AccountSigner,
   UnsignedNostrEvent,
 } from "../engine/ports/nostr-event-signer"
-import type { ConduitAppId } from "./nip89"
+import type { ConduitAppId } from "../protocol/kernel"
 import { publishWithPlanner } from "./relay-publish"
 import {
   buildShippingOptionDeletionEventDraft,

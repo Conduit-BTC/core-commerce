@@ -7,7 +7,8 @@ import {
 } from "../protocol/pricing"
 import { normalizeAddressRegion } from "../protocol/shipping"
 import { EVENT_KINDS } from "../protocol/kernel"
-import { appendConduitClientTag, type ConduitAppId } from "./nip89"
+import { appendConduitClientTag } from "./nip89"
+import type { ConduitAppId } from "../protocol/kernel"
 import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
