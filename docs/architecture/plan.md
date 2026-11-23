@@ -710,6 +710,67 @@ The relay ended with the same event counts as the first run. No page errors.
 Nothing new looked wrong; the mock-mode oddities already listed in
 `known-issues.md` are unchanged.
 
+#### Checkout and orders screens (map steps 13 and 14) — not done; the database reads are
+
+The four big screens keep their logic inside the screen components, so
+nothing there can move as a whole declaration:
+
+| Screen               | Lines | Largest component              | Hook calls in it |
+| -------------------- | ----- | ------------------------------ | ---------------- |
+| Buyer `checkout.tsx` | 4,240 | `CheckoutPage`, 3,335 lines    | 73               |
+| Buyer `orders.tsx`   | 3,090 | `OrderDetail`, 1,653 lines     | 27               |
+| Seller `orders.tsx`  | 4,180 | `OrdersWorkspace`, 3,629 lines | 97               |
+
+Outside those components the three files hold about 300 lines of plain
+functions. Turning the component bodies into workflows in `engine/` is a
+rewrite of the money path. This plan already says it needs the owner's
+review, a scenario test per workflow and a real-payment run; none of that
+exists yet, so it was not attempted. The question is with the owner (see
+the handoff).
+
+What was done (`31a9cfd8`): the twelve places where a screen or an app file
+still read the database directly now call named read functions in
+`platform-web/storage-dexie`. No app file imports the database handle.
+
+#### Settings, curated exports, built core (map step 15, trimmed) — done
+
+Done on `restructure` on 2026-11-23.
+
+**Settings** (`8e44ab75`). An app passes a settings object beside its
+environment; every key defaults to what the code did before.
+
+| Setting                          | Default                              | Effect when changed                                                                                                                                                                                                                                       |
+| -------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app.name`                       | "Conduit"                            | The product name in interface text of both apps and the component kit. Legal pages, the About page and the tip recipient keep the Conduit name; so do about 40 messages inside core.                                                                      |
+| `catalog.defaultSource`          | "combined"                           | Which products a shopper sees first.                                                                                                                                                                                                                      |
+| `catalog.curatedMerchantPubkeys` | none (the buyer app passes its list) | The sellers of the curated source.                                                                                                                                                                                                                        |
+| `checkout.flows`                 | pay now and order first              | A flow left out is not offered and cannot be chosen. With only pay now, an order that cannot be paid at checkout is blocked with the reason. With only order first, a guest cannot check out (a guest may only pay now) and is asked to connect a signer. |
+| `checkout.guest.enabled`         | on                                   | When off, a signed-out visitor at checkout is asked to sign in; no guest identity is created.                                                                                                                                                             |
+| `checkout.guest.requirePhone`    | off                                  | When on, the guest validators require a phone and the field is marked. The order schema never requires one.                                                                                                                                               |
+| `tips.enabled`                   | on                                   | When off, no tip entry is rendered and preparing a tip is refused.                                                                                                                                                                                        |
+
+The default paths were checked by the full order run. The non-default
+checkout paths were checked by reading and by unit tests of the pure rules,
+not in a browser.
+
+**Curated exports** (`7b441719`). The package root exported 2,448 names; the
+apps and the component kit use 763. The root now lists exactly those, each
+from the file that declares it. `src/internal.ts` keeps the full list for
+tests and is not a package entry. `package.json` maps the nine subpaths that
+something imports; the folder patterns are gone, so an unlisted file cannot
+be imported from outside the package. The API snapshot records the 763 names
+and fails on any change.
+
+**Built core** (`fc79b0d6`). Each entry in core's exports map has a built
+variant (`dist`) under the condition `conduit-built`; both apps add that
+condition for a build, so every built app consumes core as a built package.
+The dev server, tests and CI scripts read source. The order run passes
+against both apps built this way. If `dist` is missing the bundler falls
+back to source without an error; the root build script builds core first.
+
+Not done from the original phase 9: `createConduitClient`, removing
+module-level singletons, the `testing/` fakes, and publishing.
+
 ### 5. Empty the logic out of `ui`
 
 - Business logic in `ui` components (the wallet screen, relay settings, media

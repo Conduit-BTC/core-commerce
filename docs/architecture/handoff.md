@@ -1,6 +1,7 @@
 # Handoff
 
-Written 2026-11-22 for a new session picking this work up on another machine.
+Written 2026-11-22 and last updated 2026-11-23, for a new session picking
+this work up on another machine.
 Read this first, then `plan.md`, `blueprint.md` and section 7 of
 `restructure-map.md`.
 
@@ -110,10 +111,21 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
    optional.
 7. **Checkpoint: full order run on a local relay** — passed 2026-11-23,
    after step 6, with the same result as the first run.
-8. **Checkout and orders screens** (map steps 13 and 14), checkout last.
-9. **Settings, curated exports, built core** (map step 15, trimmed).
+8. **Checkout and orders screens** (map steps 13 and 14) — not done. Their
+   logic sits inside the screen components and cannot move unchanged; the
+   rewrite waits for the owner (see the open questions). The screens'
+   direct database reads were moved into repositories.
+9. **Settings, curated exports, built core** (map step 15, trimmed) — done
+   2026-11-23. See "Settings, curated exports, built core" in `plan.md`.
 10. **Shop template and `AGENTS.md`**, then a final order run and a pass over
-    `known-issues.md`.
+    `known-issues.md` — not started. The design is decided: the template is
+    generated from the buyer app (`apps/market`) by a script, with the
+    component kit copied in and core as a built package only, so that the
+    repo does not carry a second copy of the app. The repo keeps only the
+    template's own files (`templates/shop/AGENTS.md`, `README.md`,
+    `.env.example`, standalone build files), a settings file
+    `apps/market/shop.config.ts`, and a `template:check` script. The full
+    brief is `template-brief.md` in the working tools (see below).
 
 ## Checks
 
@@ -125,18 +137,21 @@ From the root: `bun run lint`, `bun test`, `bun run cycles:check`,
 `bun run boundaries:check`, `bun run build`, `bun run build:production`,
 `bun run build:preview`, `bun run test:browser`.
 
-State on 2026-11-23 after the app logic move: all green; 537 unit tests, 9
-browser tests, 0 import cycles, 261 layering violations outside `protocol/`
-(the to-do list; it rises whenever workflows enter a checked folder),
-`protocol/` has no runtime violation and one type-only import left. Core is
-about 133,000 lines and exports 2,436 root names.
+State on 2026-11-23 after the settings and export steps: all green; 546
+unit tests, 9 browser tests, 0 import cycles, 263 layering violations
+outside `protocol/` (the to-do list), `protocol/` has no runtime violation
+and one type-only import left. Core is about 133,000 lines; its package root
+exports 763 names.
 
 Working tools (checks runner, transaction and declaration fingerprints, the
-purity analysis, the route loader and the briefs given to sub-tasks) are
-outside the repo in `~/core-commerce-tools/` on the VM; see its README.
-`app-recipe.md` there is the brief the app-logic sub-tasks were given, and
-`step6-notes.md` the raw notes behind the lists in `plan.md` and
-`known-issues.md`.
+purity analysis, the route loader, the move checks, the order-run scripts
+and the briefs given to sub-tasks) are on the branch `restructure-tools` of
+this repository, which holds nothing else. Check it out beside the code
+(`git worktree add ~/core-commerce-tools restructure-tools`) and read its
+README. Its `memory/` folder holds the session notes to file into the
+assistant's memory on a new machine. The tools expect `decls-current.json`
+and `tx-current.json` dumped at the last commit; dump them first
+(`tools/decls.ts dump`, `tools/tx.ts dump`).
 
 ## Running an order by hand
 
@@ -150,14 +165,18 @@ Use throwaway keys. Mock mode has no buyer payment path yet, so a mock order
 moves forward by the merchant confirming payment by hand. For real Lightning
 add `VITE_LIGHTNING_NETWORK=mainnet`; that needs wallet connections from the
 owner. The earlier Playwright scripts were in a temporary folder and are gone;
-they were rewritten on 2026-11-23 as step scripts kept outside the repo
-(`~/core-commerce-tools/order-run/` on the VM).
+they were rewritten on 2026-11-23 as step scripts in the working tools
+(`order-run/`; `order-run-all.sh <label>` runs the whole order on a fresh
+local relay, and `BUILT=1` runs it against built apps).
 
 ## Open questions for the owner
 
 - The old `conduit` browser database is left behind by the schema restart,
   with whatever wallet credentials, orders and messages it held. Delete it on
   first load of the new build, or leave it?
+- Checkout and orders screens: rewrite them into workflows in core now, or
+  ship the template with those screens as they are (recommended) and do the
+  rewrite afterwards with scenario tests and a real-payment run?
 - Sign-in: there is one stored session today. Options: (a) add only a thin
   facade with mkstack's hook names over that single session when the
   template is written (recommended for this week); (b) build a real list of

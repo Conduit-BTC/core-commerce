@@ -147,6 +147,32 @@ Small:
 - A comment in `runOrderPaymentInternal` is cut off mid-sentence.
 - `packages/ui/src/components/Skeleton.tsx` is not formatted.
 
+## From the settings and export steps (2026-11-23)
+
+- The seller dashboard's "Open orders" card is computed from `orderMessages`,
+  a table nothing writes any more; on current data the count is 0.
+- `fetchDashboardStatsFromCacheOnly` throws if a cached row's content is the
+  JSON text `null`.
+- `getOrderLifecycle` and `getOrderLifecycleRow` do the same thing; the buyer
+  orders screen imports both.
+- With `checkout.flows` set to pay now only, some text still mentions zap out
+  where it no longer applies, and the sentences pointing to "send the order
+  first" are removed by matching their exact wording, so a reworded message
+  would keep its pointer.
+- `app.name` does not reach the static `index.html` titles, the logo image,
+  the legal and About pages, or about 40 user-facing messages inside core.
+- `checkout.guest.enabled` does not affect tips from signed-out visitors.
+- A pure rule in `protocol/catalog` still defaults the catalog source to
+  "following" when none is passed; every caller passes one.
+- `payNow` creates a guest identity whenever there is no ready signer and
+  relies on the screen to keep other signed-out-like states away from it.
+- When `packages/core/dist` is missing, an app build falls back to core's
+  source without saying so.
+- The component kit's workbench is neither typechecked nor built by the
+  checks, so a later cut of the export list could break it unnoticed.
+- `db` is still exported by `src/internal.ts` and `src/db/index.ts` for the
+  ten test files that use it.
+
 ## From the automatic inbox work
 
 - Two tabs checking out at once can each sign an inbox list.
