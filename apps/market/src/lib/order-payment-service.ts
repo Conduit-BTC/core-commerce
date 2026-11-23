@@ -43,6 +43,7 @@ import {
   type OrderPaymentClaimResult,
   type OrderPaymentWalletSuccessRecoveryInput,
   type SignedPublicNostrEvent,
+  isLightningPaymentPreimageForInvoice,
 } from "@conduit/core"
 
 import {
@@ -172,6 +173,18 @@ function buildProofContentJson(input: {
   verificationState?:
     "buyer_evidence_received" | "needs_merchant_verification" | "verified"
 }): string {
+  // A wallet can report success with a value that is not the invoice's
+  // preimage. Only a value that hashes to the invoice's payment hash is sent
+  // as proof; anything else is left out and the merchant is told to verify.
+  const preimage =
+    input.preimage &&
+    isLightningPaymentPreimageForInvoice(input.invoice, input.preimage)
+      ? input.preimage
+      : undefined
+  const verificationState =
+    input.preimage && !preimage && input.verificationState !== "verified"
+      ? "needs_merchant_verification"
+      : (input.verificationState ?? "buyer_evidence_received")
   return JSON.stringify({
     version: 1,
     orderId: input.orderId,
@@ -181,7 +194,7 @@ function buildProofContentJson(input: {
     amountMsats: input.amountMsats,
     currency: "SATS",
     invoice: input.invoice,
-    ...(input.preimage ? { preimage: input.preimage } : {}),
+    ...(preimage ? { preimage } : {}),
     ...(input.paymentHash ? { paymentHash: input.paymentHash } : {}),
     ...(typeof input.feeMsats === "number" ? { feeMsats: input.feeMsats } : {}),
     ...(input.zapRequestId ? { zapRequestId: input.zapRequestId } : {}),
@@ -189,7 +202,7 @@ function buildProofContentJson(input: {
     source: input.source,
     proofDeliveryStatus: "pending",
     verification: {
-      state: input.verificationState ?? "buyer_evidence_received",
+      state: verificationState,
       checks: [],
     },
     note: input.note,
@@ -1955,27 +1968,48 @@ async function runOrderPaymentInternal(
         paymentClaimId
       )
 
-      const proofPayload = buildLightningPaymentProofMessage({
-        orderId,
-        action: isPublicZap ? "zap" : "private_checkout",
-        amount: ctx.totalSats,
-        amountMsats: ctx.totalMsats,
-        currency,
+      const proofContent = isLightningPaymentPreimageForInvoice(
         invoice,
-        preimage: payResult.preimage,
-        paymentHash: payResult.paymentHash,
-        feeMsats: payResult.feeMsats,
-        ...(zapRequestId ? { zapRequestId } : {}),
-        source: payResult.rail,
-        proofDeliveryStatus: "pending",
-        note: `Payment for order ${orderId}`,
-      })
+        payResult.preimage
+      )
+        ? JSON.stringify(
+            buildLightningPaymentProofMessage({
+              orderId,
+              action: isPublicZap ? "zap" : "private_checkout",
+              amount: ctx.totalSats,
+              amountMsats: ctx.totalMsats,
+              currency,
+              invoice,
+              preimage: payResult.preimage,
+              paymentHash: payResult.paymentHash,
+              feeMsats: payResult.feeMsats,
+              ...(zapRequestId ? { zapRequestId } : {}),
+              source: payResult.rail,
+              proofDeliveryStatus: "pending",
+              note: `Payment for order ${orderId}`,
+            })
+          )
+        : // The wallet reported success without a usable preimage. The order
+          // is paid, but the receipt carries no proof the merchant can check.
+          buildProofContentJson({
+            orderId,
+            action: isPublicZap ? "zap" : "private_checkout",
+            amountSats: ctx.totalSats,
+            amountMsats: ctx.totalMsats,
+            invoice,
+            paymentHash: payResult.paymentHash,
+            feeMsats: payResult.feeMsats,
+            zapRequestId,
+            source: payResult.rail,
+            verificationState: "needs_merchant_verification",
+            note: `Payment for order ${orderId}`,
+          })
       const proofRumor = buildPaymentProofRumor({
         merchantPubkey: ctx.merchantPubkey,
         orderId,
         amountSats: ctx.totalSats,
         currency,
-        content: JSON.stringify(proofPayload),
+        content: proofContent,
       })
 
       let deliveryNotice: string | null = null

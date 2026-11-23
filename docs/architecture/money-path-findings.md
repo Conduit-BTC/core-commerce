@@ -133,6 +133,9 @@ observed, and the run does not prove settlement between two parties.
   ~286-290 accepts any non-empty string, so it was stored and sent as proof
   with no check against the invoice's payment hash. Whether a UUID is specific
   to same-account transfers at this provider is not confirmed.
+  Fixed the same day: a value that does not hash to the invoice's payment hash
+  is no longer sent as proof. The order is still paid, the wallet's value stays
+  in the local record, and the receipt tells the merchant to verify.
 - **The merchant app never reads the preimage.** Its only verification is
   `lookup_invoice` through the merchant's own NWC wallet
   (`apps/merchant/src/lib/merchant-payment-verification.ts` 45-102, 257-276).
@@ -142,6 +145,8 @@ observed, and the run does not prove settlement between two parties.
   `apps/merchant/src/components/OrderStockPanel.tsx` ~190 says quantities do
   not change public listings "until you approve and sign each update", but
   "Confirm payment" published the reduced stock on its own.
+  Fixed the same day by correcting the wording; the behaviour is unchanged
+  and belongs to the order-of-steps setting.
 - Copy: "Retry acceptance publication" is always shown
   (`apps/merchant/src/routes/orders.tsx` ~3014-3026); the buyer's header reads
   "Waiting for merchant" after the merchant confirmed

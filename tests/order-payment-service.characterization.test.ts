@@ -12,6 +12,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
+import { createHash } from "node:crypto"
 import {
   createSelectedProfileContext,
   db,
@@ -70,18 +71,27 @@ afterAll(async () => {
   await testDb.delete()
 })
 
+/** A well-formed value that is not the preimage of any fixture invoice. */
 const PREIMAGE = "c".repeat(64)
 
+/** The real preimage of each fixture invoice, by invoice string. */
+const realPreimages = new Map<string, string>()
+
 function invoiceFixture(fill: number) {
-  return makeSignedBolt11Fixture({
+  const preimage = new Uint8Array(32).fill(fill)
+  const invoice = makeSignedBolt11Fixture({
     hrp: "lnbc1000n",
     createdAt: Math.floor(Date.now() / 1000),
     fields: [
-      bolt11PaymentHashField(new Uint8Array(32).fill(fill)),
+      bolt11PaymentHashField(
+        new Uint8Array(createHash("sha256").update(preimage).digest())
+      ),
       bolt11PaymentSecretField(),
       bolt11PlainDescriptionField(),
     ],
   })
+  realPreimages.set(invoice, Buffer.from(preimage).toString("hex"))
+  return invoice
 }
 
 type PayResult = Awaited<
@@ -174,7 +184,11 @@ async function fixture(
       calls.idempotencyKeys.push(params.walletPaymentAttemptId)
       return options.pay
         ? options.pay(params.invoice)
-        : { status: "paid", rail: "wallet", preimage: PREIMAGE }
+        : {
+            status: "paid",
+            rail: "wallet",
+            preimage: realPreimages.get(params.invoice)!,
+          }
     },
     publishBuyerOrderMessage: (async (rumor: PrivateMessageEvent) => {
       calls.proofs.push(rumor)
@@ -205,7 +219,8 @@ describe("runOrderPayment with a saved wallet", () => {
     expect(saved?.paymentStatus).toBe("paid")
     expect(saved?.invoiceStatus).toBe("received")
     expect(saved?.invoice).toBe(f.calls.invoicesRequested[0])
-    expect(saved?.preimage).toBe(PREIMAGE)
+    const preimage = realPreimages.get(f.calls.invoicesRequested[0]!)!
+    expect(saved?.preimage).toBe(preimage)
     expect(saved?.proofDeliveryStatus).toBe("sent")
     expect(saved?.paymentClaimId).toBeUndefined()
     expect(saved?.proofDeliveryClaimId).toBeUndefined()
@@ -220,7 +235,7 @@ describe("runOrderPayment with a saved wallet", () => {
       amountMsats: 100_000,
       currency: "SATS",
       invoice: f.calls.invoicesRequested[0],
-      preimage: PREIMAGE,
+      preimage,
       proofDeliveryStatus: "sent",
     })
 
@@ -246,12 +261,39 @@ describe("runOrderPayment with a saved wallet", () => {
       amountMsats: 100_000,
       currency: "SATS",
       invoice: f.calls.invoicesRequested[0],
-      preimage: PREIMAGE,
+      preimage,
       source: "wallet",
       proofDeliveryStatus: "pending",
       note: `Payment for order ${f.context.orderId}`,
       verification: { state: "buyer_evidence_received", checks: [] },
     })
+  })
+
+  it("a wallet success whose preimage does not match the invoice still marks the order paid, but the receipt carries no preimage and asks the merchant to verify", async () => {
+    for (const bogus of [PREIMAGE, "88e037df-c985-4870-8c06-218bd785de42"]) {
+      const f = await fixture({
+        pay: async () => ({ status: "paid", rail: "wallet", preimage: bogus }),
+      })
+      const result = await runOrderPayment(f.context, f.dependencies)
+      expect(result.error).toBeNull()
+
+      const saved = await f.saved()
+      expect(saved?.paymentStatus).toBe("paid")
+      expect(saved?.proofDeliveryStatus).toBe("sent")
+      // The wallet's value is kept locally; it is what marks the order paid.
+      expect(saved?.preimage).toBe(bogus)
+
+      expect(f.calls.proofs).toHaveLength(1)
+      const body = JSON.parse(f.calls.proofs[0]!.content)
+      expect(body.preimage).toBeUndefined()
+      expect(body.invoice).toBe(f.calls.invoicesRequested[0])
+      expect(body.source).toBe("wallet")
+      expect(body.verification.state).toBe("needs_merchant_verification")
+
+      // A second run does not pay again.
+      await runOrderPayment(f.context, f.dependencies)
+      expect(f.calls.invoicesPaid).toHaveLength(1)
+    }
   })
 
   it("a second run for a paid order does not request an invoice or call the wallet again", async () => {
