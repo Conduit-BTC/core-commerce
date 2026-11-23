@@ -33,7 +33,7 @@ import {
   type UseAccountNetworkPreferencesResult,
 } from "./useAccountNetworkPreferences"
 import { useProfile } from "./useProfile"
-import { useAuth } from "../context/AuthContext"
+import { useAuth } from "./AuthContext"
 
 export interface ConduitSessionContextValue extends ConduitSession {
   identityReady: boolean

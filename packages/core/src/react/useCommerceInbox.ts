@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { liveQuery } from "dexie"
-import { useAuth } from "../context/AuthContext"
+import { useAuth } from "./AuthContext"
 import {
   getCommerceInbox,
   readRetainedCommerceInbox,

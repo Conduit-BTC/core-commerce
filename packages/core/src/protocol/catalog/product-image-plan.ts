@@ -391,3 +391,28 @@ export function inspectProductImageBytes(
   if (normalizedType === "image/webp") return inspectWebp(bytes)
   invalidSourceImage()
 }
+
+export interface ProductImageUploadRequest {
+  scopeId: string
+  itemId: string
+  file: File
+  target: Extract<ProductImageUploadTarget, { kind: "configured" | "fallback" }>
+  signal?: AbortSignal
+  onPhase?: (phase: ProductImageUploadPhase) => void
+  onPrepared?: (prepared: PreparedProductImage) => void
+}
+
+export interface ProductImageUploadController {
+  target: ProductImageUploadTarget
+  isBusy: boolean
+  getFallbackClaimState: (scopeId: string) => ProductImageFallbackClaimState
+  releaseFallbackClaim: (scopeId: string, itemId: string) => boolean
+  clearFallbackClaim: (scopeId: string) => void
+  prepareFallbackClaimMove: (fromScopeId: string, toScopeId: string) => boolean
+  commitFallbackClaimMove: (fromScopeId: string, toScopeId: string) => void
+  cancelFallbackClaimMove: (fromScopeId: string, toScopeId: string) => void
+  uploadFile: (request: ProductImageUploadRequest) => Promise<string>
+}
+
+export type ProductImageFallbackClaimState =
+  "available" | "retry_same_hash" | "consumed"

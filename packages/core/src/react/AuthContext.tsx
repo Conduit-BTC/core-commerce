@@ -1,4 +1,3 @@
-import "../platform-web/signers/nip07-window"
 import {
   createContext,
   useCallback,
@@ -8,7 +7,6 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import type { ClientMetadata } from "nostr-tools/nip46"
 import { CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS, CLAVE_PUSH_RELAY } from "../config"
 import {
   prepareLocalKeyImport,
@@ -21,19 +19,26 @@ import {
 } from "../platform-web/signers/local-key"
 import type {
   AccountSigner,
-  AccountSignerCapabilities,
   NostrKeySigner,
 } from "../engine/ports/nostr-event-signer"
+import type { Nip07SessionSignerError } from "../platform-web/signers/nip07-signer"
 import {
-  Nip07SessionSigner,
-  type Nip07SessionSignerError,
-} from "../platform-web/signers/nip07-signer"
+  type AuthSignerCapabilities,
+  SIGNER_AUTHORITY_RETRY_MESSAGE,
+  REMOTE_SIGNER_CLEANUP_MESSAGE,
+  hasNip07,
+  getNip07Capabilities,
+  sleep,
+  getMissingSignerMessage,
+  normalizeSignerConnectError,
+  connectNip07SignerForAuth,
+  resolveFailedAuthAttempt,
+} from "../platform-web/signers/auth-connect"
 import {
   SessionSigner,
   SessionSignerError,
 } from "../engine/account/session-signer"
 import {
-  abandonRemoteSignerConnection,
   commitRemoteSignerConnection,
   logoutRemoteSigner,
   pairRemoteSigner,
@@ -41,7 +46,6 @@ import {
   persistRemoteSignerSession,
   requiresRemoteSignerSessionCleanup,
   restoreRemoteSigner,
-  rollbackAndAbandonRemoteSignerConnection,
   verifyRemoteSignerConnection,
   type RemoteSignerAdapterInvalidation,
   type RemoteSignerConnection,
@@ -55,6 +59,20 @@ import {
   type AuthSession,
   type AuthMethod,
 } from "../protocol/identity/auth-session"
+import {
+  type AuthStatus,
+  type RemoteSignerRecoveryState,
+  type AuthSignerReadiness,
+  shouldReuseConnectedAuthSession,
+  type AuthRestorePendingState,
+  beginAuthRestorePending,
+  isAuthRestoreAttemptCurrent,
+  settleAuthRestorePending,
+  type AuthConnectOptions,
+  getRetainedAuthAccountPubkey,
+  isExactDeliveryRetryScopeCurrent,
+  resolveSignerClientMetadata,
+} from "../protocol/identity/auth-connection"
 import {
   hasAuthSessionAuthority,
   forgetAuthSession,
@@ -74,17 +92,9 @@ import {
   retireAuthSession,
 } from "../engine/account/auth-session-lifecycle"
 import { withBrowserAuthOperationLock } from "../platform-web/signers/auth-operation-lock"
-import { isTransientNip07BridgeError } from "../platform-web/signers/signing-retry"
 import { AuthConnection } from "../platform-web/signers/auth-connection"
 import { createAccountIdentityScope } from "../engine/account/session"
 import { RemoteSignerResumeController } from "../platform-web/signers/remote-signer-resume"
-
-export type AuthStatus =
-  | "disconnected"
-  | "restoring"
-  | "connecting"
-  | "connected"
-  | "error"
 
 export interface AuthContextValue {
   /** Established account scope, retained while a NIP-46 route is recoverable. */
@@ -119,10 +129,6 @@ export interface AuthContextValue {
   disconnect: () => Promise<void>
 }
 
-export interface RemoteSignerRecoveryState {
-  restoreError: string | null
-}
-
 type RemoteSignerState =
   | "none"
   | "verifying"
@@ -130,14 +136,6 @@ type RemoteSignerState =
   | "recoverable"
 
 export type { AuthMethod } from "../protocol/identity/auth-session"
-export type AuthSignerCapabilities = AccountSignerCapabilities
-
-export type AuthSignerReadiness =
-  | "disconnected"
-  | "pending"
-  | "ready"
-  | "unavailable"
-  | "incompatible"
 
 export function getAuthSignerReadiness(input: {
   status: AuthStatus
@@ -161,66 +159,6 @@ export function getAuthSignerReadiness(input: {
   return "ready"
 }
 
-export type AuthConnectMode = "interactive" | "restore"
-
-export function shouldReuseConnectedAuthSession(
-  mode: AuthConnectMode,
-  connected: boolean
-): boolean {
-  return mode === "restore" && connected
-}
-
-export interface AuthRestorePendingState {
-  attempt: number
-  active: boolean
-  owner: string | null
-}
-
-export function beginAuthRestorePending(
-  state: AuthRestorePendingState,
-  owner: string
-): AuthRestorePendingState {
-  return {
-    attempt: state.attempt + 1,
-    active: true,
-    owner,
-  }
-}
-
-export function isAuthRestoreAttemptCurrent(
-  state: AuthRestorePendingState,
-  attempt: number
-): boolean {
-  return state.active && state.attempt === attempt
-}
-
-export function settleAuthRestorePending(
-  state: AuthRestorePendingState,
-  attempt?: number
-): { state: AuthRestorePendingState; settled: boolean } {
-  if (attempt !== undefined && attempt !== state.attempt) {
-    return { state, settled: false }
-  }
-
-  return {
-    state: {
-      attempt: state.attempt + 1,
-      active: false,
-      owner: null,
-    },
-    settled: true,
-  }
-}
-
-export interface AuthConnectOptions {
-  /** Input is consumed/cleared only inside the security-critical local module. */
-  localKeyInput?: HTMLInputElement
-  mode?: AuthConnectMode
-  method?: AuthMethod
-  nip46Flow?: "bunker" | "nostrconnect"
-  bunkerUri?: string
-}
-
 type AuthConnectAttemptOptions = AuthConnectOptions & {
   pairingSignal?: AbortSignal
   localKeyImport?: LocalKeyImport
@@ -229,10 +167,6 @@ type AuthConnectAttemptOptions = AuthConnectOptions & {
 
 const INTERACTIVE_INJECTION_WAIT_MS = 2_000
 const RESTORE_INJECTION_WAIT_MS = 1_000
-const INTERACTIVE_SIGNER_APPROVAL_TIMEOUT_MS = 30_000
-const RESTORE_SIGNER_APPROVAL_TIMEOUT_MS = 4_000
-const INTERACTIVE_TRANSIENT_CONNECT_RETRY_DELAYS_MS = [250, 750] as const
-const RESTORE_TRANSIENT_CONNECT_RETRY_DELAYS_MS = [250] as const
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 /**
@@ -249,66 +183,12 @@ const NO_SIGNER_CAPABILITIES: AuthSignerCapabilities = {
   nip44: false,
   nip04Decrypt: false,
 }
-const SIGNER_AUTHORITY_RETRY_MESSAGE =
-  "This browser lost signer authority or could not read site storage. Check site storage permissions and reconnect."
-const REMOTE_SIGNER_CLEANUP_MESSAGE =
-  "This browser could not erase a stale remote signer connection. Clear this site's storage before reconnecting."
 const REMOTE_SIGNER_REVOCATION_MESSAGE =
   "This browser could not verify that the old signer authority was revoked. Stop that connection in your signer app and clear this site's storage before reconnecting."
 const REMOTE_SIGNER_RECOVERY_REQUIRED_MESSAGE =
   "Reconnect or safely forget the saved signer connection before choosing another signer."
 const REMOTE_SIGNER_RECOVERY_REPLACED_MESSAGE =
   "The saved signer connection changed in another tab. Safely forget this recovery session before reconnecting."
-
-export function getRetainedAuthAccountPubkey(
-  session: AuthSession | null,
-  preserveSessionIdentity: boolean
-): string | null {
-  return preserveSessionIdentity && session?.type === "nip46"
-    ? session.userPubkey
-    : null
-}
-
-export function isExactDeliveryRetryScopeCurrent(input: {
-  owner: string
-  generation: number
-  currentGeneration: number
-  connected: boolean
-  connecting: boolean
-  activeSession: AuthSession | null
-  recoverySession: AuthSession | null
-  recoveryAvailable: boolean
-  retirementBlocked: boolean
-  retainedRevision: string | null
-  currentRevision: string
-  storedSession: AuthSession | null
-}): boolean {
-  if (
-    input.generation !== input.currentGeneration ||
-    input.connecting ||
-    input.retirementBlocked
-  )
-    return false
-  if (input.connected) {
-    const active = input.activeSession
-    return Boolean(
-      active &&
-        active.userPubkey === input.owner &&
-        active.authClaim === input.currentRevision &&
-        (active.type !== "nip46" ||
-          authSessionsEqual(active, input.storedSession))
-    )
-  }
-  const recovery = input.recoverySession
-  return Boolean(
-    input.recoveryAvailable &&
-      recovery?.type === "nip46" &&
-      recovery.userPubkey === input.owner &&
-      input.retainedRevision &&
-      input.retainedRevision === input.currentRevision &&
-      authSessionsEqual(recovery, input.storedSession)
-  )
-}
 
 function isSameRemoteSignerCredential(
   left: AuthSession | null,
@@ -332,20 +212,6 @@ export interface AuthProviderProps {
   signerClientIcon?: string
 }
 
-export function resolveSignerClientMetadata(
-  origin: string | undefined,
-  signerClientIcon?: string
-): ClientMetadata {
-  const metadata: ClientMetadata = { name: "Conduit", url: origin }
-  if (!signerClientIcon) return metadata
-  try {
-    metadata.image = new URL(signerClientIcon, origin).href
-  } catch {
-    // An icon that cannot resolve to an absolute URL is left out.
-  }
-  return metadata
-}
-
 class AuthConnectionInvariantError extends Error {
   constructor(
     readonly code: "authority" | "storage",
@@ -356,31 +222,6 @@ class AuthConnectionInvariantError extends Error {
   }
 }
 
-export function hasNip07(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.nostr?.getPublicKey === "function" &&
-    typeof window.nostr?.signEvent === "function"
-  )
-}
-
-export function getNip07Capabilities(): AuthSignerCapabilities {
-  return {
-    signEvent: hasNip07(),
-    nip44:
-      typeof window !== "undefined" &&
-      typeof window.nostr?.nip44?.encrypt === "function" &&
-      typeof window.nostr?.nip44?.decrypt === "function",
-    nip04Decrypt:
-      typeof window !== "undefined" &&
-      typeof window.nostr?.nip04?.decrypt === "function",
-  }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
 async function waitForNip07(timeoutMs: number): Promise<boolean> {
   const deadline = Date.now() + timeoutMs
   while (!hasNip07() && Date.now() < deadline) {
@@ -388,201 +229,6 @@ async function waitForNip07(timeoutMs: number): Promise<boolean> {
   }
 
   return hasNip07()
-}
-
-function getMissingSignerMessage(mode: AuthConnectMode): string {
-  if (mode === "restore") {
-    return "Reconnect your signer to continue. Conduit could not find a complete NIP-07 signer in this browser."
-  }
-
-  return "No complete NIP-07 signer found. Install or unlock a Nostr signer, then try again."
-}
-
-function getSignerTimeoutMessage(mode: AuthConnectMode): string {
-  if (mode === "restore") {
-    return "Reconnect your signer to continue. Your browser signer may require a fresh button click before it shows an approval prompt."
-  }
-
-  return "Signer approval timed out. Unlock your signer, check for an extension approval prompt, then try again."
-}
-
-function getSignerBridgeReadyMessage(mode: AuthConnectMode): string {
-  if (mode === "restore") {
-    return "Reconnect your signer to continue. Your browser signer extension was not ready yet."
-  }
-
-  return "Your signer extension was not ready yet. Unlock or reopen your signer, then try again."
-}
-
-export function isTransientNip07ConnectError(error: unknown): boolean {
-  return isTransientNip07BridgeError(error)
-}
-
-function normalizeSignerConnectError(
-  error: unknown,
-  mode: AuthConnectMode
-): Error {
-  if (!(error instanceof Error)) {
-    return new Error("Failed to connect signer")
-  }
-
-  if (/timed out/i.test(error.message)) {
-    return new Error(getSignerTimeoutMessage(mode))
-  }
-
-  if (isTransientNip07ConnectError(error)) {
-    return new Error(getSignerBridgeReadyMessage(mode))
-  }
-
-  if (/not available|not found/i.test(error.message)) {
-    return new Error(getMissingSignerMessage(mode))
-  }
-
-  return error
-}
-
-async function withTimeout<T>(
-  promise: Promise<T>,
-  timeoutMs: number,
-  message: string
-): Promise<T> {
-  let timeoutId: ReturnType<typeof setTimeout> | undefined
-  const timeout = new Promise<never>((_, reject) => {
-    timeoutId = setTimeout(() => reject(new Error(message)), timeoutMs)
-  })
-
-  try {
-    return await Promise.race([promise, timeout])
-  } finally {
-    if (timeoutId) clearTimeout(timeoutId)
-  }
-}
-
-export async function connectNip07SignerForAuth(
-  mode: AuthConnectMode,
-  options: {
-    approvalTimeoutMs?: number
-    retryDelaysMs?: readonly number[]
-    onSessionInvalidated?: (error: Nip07SessionSignerError) => void
-  } = {}
-): Promise<{
-  signer: Nip07SessionSigner
-  pubkey: string
-}> {
-  const retryDelays =
-    options.retryDelaysMs ??
-    (mode === "restore"
-      ? RESTORE_TRANSIENT_CONNECT_RETRY_DELAYS_MS
-      : INTERACTIVE_TRANSIENT_CONNECT_RETRY_DELAYS_MS)
-  const approvalTimeoutMs =
-    options.approvalTimeoutMs ??
-    (mode === "restore"
-      ? RESTORE_SIGNER_APPROVAL_TIMEOUT_MS
-      : INTERACTIVE_SIGNER_APPROVAL_TIMEOUT_MS)
-  let lastError: unknown
-
-  for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
-    const signer = new Nip07SessionSigner({
-      onInvalidated: options.onSessionInvalidated,
-    })
-
-    try {
-      const pubkey = await withTimeout(
-        signer.getPublicKey(),
-        approvalTimeoutMs,
-        getSignerTimeoutMessage(mode)
-      )
-      return { signer, pubkey }
-    } catch (error) {
-      lastError = error
-
-      const retryDelay = retryDelays[attempt]
-      if (!isTransientNip07ConnectError(error) || retryDelay === undefined) {
-        break
-      }
-
-      await sleep(retryDelay)
-    }
-  }
-
-  throw normalizeSignerConnectError(lastError, mode)
-}
-
-export type FailedAuthAttemptResolution =
-  | { kind: "continue"; failure: unknown }
-  | { kind: "ignore" }
-  | {
-      kind: "authority-retry"
-      message: string
-      reject: boolean
-    }
-  | {
-      kind: "cleanup-error"
-      message: string
-      reject: boolean
-    }
-
-export async function resolveFailedAuthAttempt(options: {
-  failure: unknown
-  uncommittedRemote: RemoteSignerConnection | null
-  remotePersistenceStarted: boolean
-  getAttemptState: () => {
-    attemptIsCurrent: boolean
-    attemptOwnsEpoch: boolean
-    replacementActive: boolean
-  }
-  rollbackAndAbandon?: (
-    connection: RemoteSignerConnection
-  ) => Promise<void>
-  abandon?: (connection: RemoteSignerConnection) => void
-}): Promise<FailedAuthAttemptResolution> {
-  let failure = options.failure
-  let cleanupFailed = false
-
-  if (options.uncommittedRemote) {
-    if (options.remotePersistenceStarted) {
-      try {
-        await (
-          options.rollbackAndAbandon ??
-          rollbackAndAbandonRemoteSignerConnection
-        )(options.uncommittedRemote)
-      } catch (cleanupError) {
-        failure = cleanupError
-        cleanupFailed = true
-      }
-    } else {
-      const abandon = options.abandon ?? abandonRemoteSignerConnection
-      abandon(options.uncommittedRemote)
-    }
-  }
-
-  const attemptState = options.getAttemptState()
-  if (cleanupFailed) {
-    if (
-      attemptState.attemptOwnsEpoch ||
-      !attemptState.replacementActive
-    ) {
-      return {
-        kind: "cleanup-error",
-        message: REMOTE_SIGNER_CLEANUP_MESSAGE,
-        reject: attemptState.attemptOwnsEpoch,
-      }
-    }
-    return { kind: "ignore" }
-  }
-
-  if (!attemptState.attemptIsCurrent) {
-    if (attemptState.attemptOwnsEpoch) {
-      return {
-        kind: "authority-retry",
-        message: SIGNER_AUTHORITY_RETRY_MESSAGE,
-        reject: true,
-      }
-    }
-    return { kind: "ignore" }
-  }
-
-  return { kind: "continue", failure }
 }
 
 export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) {

@@ -4,7 +4,7 @@ import { useAuth } from "@conduit/core"
 import {
   useWallets,
   useWalletBalanceUpdates,
-} from "@conduit/core/hooks/useWallets"
+} from "@conduit/core/react/useWallets"
 import {
   useWalletAddress,
   type WalletAddressSuggestion,

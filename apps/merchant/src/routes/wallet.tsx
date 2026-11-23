@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { useWalletBalanceUpdates } from "@conduit/core/hooks/useWallets"
+import { useWalletBalanceUpdates } from "@conduit/core/react/useWallets"
 import { useAuth } from "@conduit/core"
 import {
   useWalletAddress,

@@ -245,14 +245,18 @@ export {
 export {
   AuthProvider,
   useAuth,
-  hasNip07,
   getAuthSignerReadiness,
-  isTransientNip07ConnectError,
-  type AuthStatus,
-  type AuthSignerReadiness,
   type AuthContextValue,
-  type RemoteSignerRecoveryState,
-} from "./context/AuthContext"
+} from "./react/AuthContext"
+export {
+  hasNip07,
+  isTransientNip07ConnectError,
+} from "./platform-web/signers/auth-connect"
+export type {
+  AuthStatus,
+  AuthSignerReadiness,
+  RemoteSignerRecoveryState,
+} from "./protocol/identity/auth-connection"
 export {
   ConduitSessionProvider,
   useConduitSession,
@@ -306,14 +310,16 @@ export {
 export {
   useAccountNetworkSettings,
   type AccountNetworkMediaServerController,
-  type AccountNetworkReviewChangedObject,
   type AccountNetworkSettingsController,
-  type AccountNetworkSettingsOperationKind,
-  type AccountNetworkSettingsOperationPhase,
-  type AccountNetworkSettingsOperationView,
-  type PreparedAccountNetworkSettingsChange,
   type PrepareAccountNetworkSettingsChangeInput,
-} from "./hooks/useAccountNetworkSettings"
+} from "./react/useAccountNetworkSettings"
+export type {
+  AccountNetworkReviewChangedObject,
+  AccountNetworkSettingsOperationKind,
+  AccountNetworkSettingsOperationPhase,
+  AccountNetworkSettingsOperationView,
+  PreparedAccountNetworkSettingsChange,
+} from "./protocol/network/account-network-settings-view"
 export {
   defaultPrivateInboxRelayUrls,
   ensurePrivateInbox,
@@ -335,18 +341,20 @@ export {
 } from "./react/useInboxDeclaration"
 export {
   useMediaServerPreferences,
-  type MediaServerDraftActionResult,
-  type MediaServerPreferenceViewStatus,
-  type MediaServerPreferencesView,
-  type MediaServerPublishPhase,
   type UseMediaServerPreferencesOptions,
-  type UseMediaServerPreferencesResult,
-} from "./hooks/useMediaServerPreferences"
-export {
-  useProductImageUpload,
-  type ProductImageUploadController,
-  type ProductImageUploadRequest,
-} from "./hooks/useProductImageUpload"
+} from "./react/useMediaServerPreferences"
+export type {
+  MediaServerDraftActionResult,
+  MediaServerPreferenceViewStatus,
+  MediaServerPreferencesView,
+  MediaServerPublishPhase,
+  UseMediaServerPreferencesResult,
+} from "./protocol/identity/media-server-list"
+export { useProductImageUpload } from "./react/useProductImageUpload"
+export type {
+  ProductImageUploadController,
+  ProductImageUploadRequest,
+} from "./protocol/catalog/product-image-plan"
 export {
   useUpdateProfile,
   type UseUpdateProfileOptions,

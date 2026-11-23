@@ -10,12 +10,9 @@ import {
 import { useQueryClient } from "@tanstack/react-query"
 import type { AccountSigner } from "../engine/ports/nostr-event-signer"
 import { config } from "../config"
-import {
-  useAuth,
-  type AuthMethod,
-  type AuthStatus,
-} from "../context/AuthContext"
-import { useConduitSession } from "../react/ConduitSessionContext"
+import { useAuth, type AuthMethod } from "./AuthContext"
+import type { AuthStatus } from "../protocol/identity/auth-connection"
+import { useConduitSession } from "./ConduitSessionContext"
 import {
   configuredRelayTargets,
   dexieAccountNetworkLocalStateRepository,
@@ -74,28 +71,16 @@ import {
   deriveRelayScanResult,
   scanRelaySettingsEntry,
 } from "../engine/runtime/relay-settings"
-import type { AccountNetworkPreferencesStatus } from "../react/useAccountNetworkPreferences"
-import { INBOX_DECLARATION_QUERY_KEY } from "../react/useInboxDeclaration"
+import type { AccountNetworkPreferencesStatus } from "./useAccountNetworkPreferences"
+import { INBOX_DECLARATION_QUERY_KEY } from "./useInboxDeclaration"
 import { useMediaServerPreferences } from "./useMediaServerPreferences"
-
-export type AccountNetworkSettingsOperationPhase =
-  | "idle"
-  | "checking"
-  | "awaiting_signatures"
-  | "staging"
-  | "publishing"
-  | "confirming"
-  | "complete"
-  | "error"
-
-export type AccountNetworkSettingsOperationKind =
-  "save" | "remove" | "retry" | "redistribute" | "reorder" | "refresh" | null
-
-export interface AccountNetworkSettingsOperationView {
-  kind: AccountNetworkSettingsOperationKind
-  phase: AccountNetworkSettingsOperationPhase
-  message: string | null
-}
+import type {
+  AccountNetworkSettingsOperationPhase,
+  AccountNetworkSettingsOperationKind,
+  AccountNetworkSettingsOperationView,
+  AccountNetworkReviewChangedObject,
+  PreparedAccountNetworkSettingsChange,
+} from "../protocol/network/account-network-settings-view"
 
 export interface AccountNetworkMediaServerController {
   view: ReturnType<typeof useMediaServerPreferences>["view"]
@@ -105,21 +90,6 @@ export interface AccountNetworkMediaServerController {
   onPublish: ReturnType<typeof useMediaServerPreferences>["publish"]
   onRetryPublish: ReturnType<typeof useMediaServerPreferences>["retryPublish"]
   onRetryLookup: ReturnType<typeof useMediaServerPreferences>["refetch"]
-}
-
-export type AccountNetworkReviewChangedObject =
-  | "Read and Publish relay preferences"
-  | "Private inbox relay preferences"
-  | "Local whole-relay removal policy"
-
-export interface PreparedAccountNetworkSettingsChange {
-  summary: {
-    signerRequestCount: 0 | 1 | 2
-    changedObjects: readonly AccountNetworkReviewChangedObject[]
-    warnings: readonly string[]
-  }
-  /** Execute this exact frozen review at most once. */
-  execute: () => Promise<void>
 }
 
 export type PrepareAccountNetworkSettingsChangeInput =

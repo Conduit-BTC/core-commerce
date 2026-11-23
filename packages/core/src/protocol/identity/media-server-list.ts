@@ -515,3 +515,61 @@ export function selectMediaServerPreferenceCreatedAt(input: {
   }
   return createdAt
 }
+
+export type MediaServerPreferenceViewStatus =
+  "loading" | MediaServerPreferenceStatus
+
+export type MediaServerPublishPhase =
+  | "idle"
+  | "checking"
+  | "awaiting_signature"
+  | "publishing"
+  | "confirming"
+  | "confirmed"
+  | "partial"
+  | "confirmation_pending"
+  | "cancelled"
+  | "error"
+
+export interface MediaServerPreferencesView {
+  status: MediaServerPreferenceViewStatus
+  coverage: MediaServerLookupCoverage
+  localServerUrls: string[]
+  publishedServerUrls: string[]
+  dirty: boolean
+  stale: boolean
+  retained: boolean
+  sourceRelayCount: number
+  publishedCreatedAt: number | null
+  observedAt: number | null
+  completeObservedAt: number | null
+  lookupError: string | null
+  isLoading: boolean
+  isRefetching: boolean
+  canPublish: boolean
+  publishDisabledReason: string | null
+  publishPhase: MediaServerPublishPhase
+  publishMessage: string | null
+  publishOutcome: MediaServerPublishOutcome | null
+  acceptedRelayCount: number
+  rejectedRelayCount: number
+  timedOutRelayCount: number
+  targetRelayCount: number
+  retryAvailable: boolean
+  pendingSignedListDiffers: boolean
+}
+
+export interface MediaServerDraftActionResult {
+  ok: boolean
+  error?: string
+}
+
+export interface UseMediaServerPreferencesResult {
+  view: MediaServerPreferencesView
+  addServer: (url: string) => MediaServerDraftActionResult
+  removeServer: (url: string) => void
+  moveServer: (fromIndex: number, toIndex: number) => void
+  publish: () => Promise<void>
+  retryPublish: () => Promise<void>
+  refetch: () => void
+}

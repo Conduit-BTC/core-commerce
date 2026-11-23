@@ -8,7 +8,7 @@ import {
 } from "react"
 import { useQuery } from "@tanstack/react-query"
 import type { AccountSigner } from "../engine/ports/nostr-event-signer"
-import { useAuth, type AuthMethod } from "../context/AuthContext"
+import { useAuth, type AuthMethod } from "./AuthContext"
 import { readMediaServerPreferences } from "../engine/account/media-server-preferences"
 import {
   toReviewedMediaServerEvidence,
@@ -18,9 +18,10 @@ import {
   getProductImageUploadErrorMessage,
   resolveProductImageUploadTarget,
   ProductImageUploadError,
-  type PreparedProductImage,
-  type ProductImageUploadPhase,
   type ProductImageUploadTarget,
+  type ProductImageUploadRequest,
+  type ProductImageUploadController,
+  type ProductImageFallbackClaimState,
 } from "../protocol/catalog/product-image-plan"
 import {
   prepareProductImageFile,
@@ -28,31 +29,6 @@ import {
   uploadPreparedProductImage,
 } from "../platform-web/media/product-image-upload"
 import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-settings-store"
-
-export interface ProductImageUploadRequest {
-  scopeId: string
-  itemId: string
-  file: File
-  target: Extract<ProductImageUploadTarget, { kind: "configured" | "fallback" }>
-  signal?: AbortSignal
-  onPhase?: (phase: ProductImageUploadPhase) => void
-  onPrepared?: (prepared: PreparedProductImage) => void
-}
-
-export interface ProductImageUploadController {
-  target: ProductImageUploadTarget
-  isBusy: boolean
-  getFallbackClaimState: (scopeId: string) => ProductImageFallbackClaimState
-  releaseFallbackClaim: (scopeId: string, itemId: string) => boolean
-  clearFallbackClaim: (scopeId: string) => void
-  prepareFallbackClaimMove: (fromScopeId: string, toScopeId: string) => boolean
-  commitFallbackClaimMove: (fromScopeId: string, toScopeId: string) => void
-  cancelFallbackClaimMove: (fromScopeId: string, toScopeId: string) => void
-  uploadFile: (request: ProductImageUploadRequest) => Promise<string>
-}
-
-export type ProductImageFallbackClaimState =
-  "available" | "retry_same_hash" | "consumed"
 
 const PRODUCT_IMAGE_UPLOAD_AUTHORITY_QUERY_KEY =
   "product-image-upload-authority"

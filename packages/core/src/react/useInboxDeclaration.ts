@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useAuth } from "../context/AuthContext"
+import { useAuth } from "./AuthContext"
 import { useConduitSession } from "./ConduitSessionContext"
 import { inspectOwnPrivateMessageRelayReadiness } from "../engine/messaging/private-message-primitives"
 import { type OwnPrivateMessageRelayReadiness } from "../protocol/messaging/private-message"

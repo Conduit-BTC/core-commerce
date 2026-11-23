@@ -17,9 +17,12 @@ import {
   toReviewedMediaServerEvidence,
   type MediaServerLookupCoverage,
   type MediaServerPreferenceResolution,
-  type MediaServerPreferenceStatus,
-  type MediaServerPublishOutcome,
   type MediaServerPublishResult,
+  type MediaServerPreferenceViewStatus,
+  type MediaServerPublishPhase,
+  type MediaServerPreferencesView,
+  type MediaServerDraftActionResult,
+  type UseMediaServerPreferencesResult,
 } from "../protocol/identity/media-server-list"
 import {
   loadMediaServerDraft,
@@ -34,49 +37,6 @@ import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-set
 
 const MEDIA_SERVER_PREFERENCES_QUERY_KEY = "media-server-preferences"
 
-export type MediaServerPreferenceViewStatus =
-  "loading" | MediaServerPreferenceStatus
-
-export type MediaServerPublishPhase =
-  | "idle"
-  | "checking"
-  | "awaiting_signature"
-  | "publishing"
-  | "confirming"
-  | "confirmed"
-  | "partial"
-  | "confirmation_pending"
-  | "cancelled"
-  | "error"
-
-export interface MediaServerPreferencesView {
-  status: MediaServerPreferenceViewStatus
-  coverage: MediaServerLookupCoverage
-  localServerUrls: string[]
-  publishedServerUrls: string[]
-  dirty: boolean
-  stale: boolean
-  retained: boolean
-  sourceRelayCount: number
-  publishedCreatedAt: number | null
-  observedAt: number | null
-  completeObservedAt: number | null
-  lookupError: string | null
-  isLoading: boolean
-  isRefetching: boolean
-  canPublish: boolean
-  publishDisabledReason: string | null
-  publishPhase: MediaServerPublishPhase
-  publishMessage: string | null
-  publishOutcome: MediaServerPublishOutcome | null
-  acceptedRelayCount: number
-  rejectedRelayCount: number
-  timedOutRelayCount: number
-  targetRelayCount: number
-  retryAvailable: boolean
-  pendingSignedListDiffers: boolean
-}
-
 export interface UseMediaServerPreferencesOptions {
   enabled?: boolean
   /** Explicit signed-in account; the requested preference owner is not proof. */
@@ -85,21 +45,6 @@ export interface UseMediaServerPreferencesOptions {
   authMethod?: "nip07" | "nip46" | "local" | null
   authGeneration?: number
   relayScope?: string | null
-}
-
-export interface MediaServerDraftActionResult {
-  ok: boolean
-  error?: string
-}
-
-export interface UseMediaServerPreferencesResult {
-  view: MediaServerPreferencesView
-  addServer: (url: string) => MediaServerDraftActionResult
-  removeServer: (url: string) => void
-  moveServer: (fromIndex: number, toIndex: number) => void
-  publish: () => Promise<void>
-  retryPublish: () => Promise<void>
-  refetch: () => void
 }
 
 interface DraftState {

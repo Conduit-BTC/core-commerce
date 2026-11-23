@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { useAuth } from "../context/AuthContext"
+import { useAuth } from "./AuthContext"
 import { useProfile } from "./useProfile"
 import { useUpdateProfile } from "./useUpdateProfile"
 import { isValidLud16Address } from "../protocol/checkout"

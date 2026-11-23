@@ -11,7 +11,7 @@ import {
   useState,
 } from "react"
 import { config } from "../config"
-import { useAuth } from "../context/AuthContext"
+import { useAuth } from "./AuthContext"
 import { getAccountSigner } from "../engine/account/session-signer"
 import {
   getWalletDefaultReplacement,

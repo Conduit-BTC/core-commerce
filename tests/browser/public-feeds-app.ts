@@ -11,7 +11,7 @@ import { useProfileSearch } from "../../packages/core/src/react/useProfileSearch
 import {
   AuthProvider,
   useAuth,
-} from "../../packages/core/src/context/AuthContext"
+} from "../../packages/core/src/react/AuthContext"
 import {
   ConduitSessionProvider,
   useConduitSession,

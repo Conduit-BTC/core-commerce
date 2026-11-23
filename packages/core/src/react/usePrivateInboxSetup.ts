@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { useAuth } from "../context/AuthContext"
+import { useAuth } from "./AuthContext"
 import { useConduitSession } from "./ConduitSessionContext"
 import {
   ensurePrivateInbox,

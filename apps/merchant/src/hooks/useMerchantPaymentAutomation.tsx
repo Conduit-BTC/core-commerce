@@ -1,4 +1,4 @@
-import { useWallets } from "@conduit/core/hooks/useWallets"
+import { useWallets } from "@conduit/core/react/useWallets"
 import { migrateAccountNwcConnection } from "@conduit/core/engine/wallet/wallet-migration"
 import {
   getMarketWalletStore,

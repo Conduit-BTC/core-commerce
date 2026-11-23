@@ -51,7 +51,7 @@ import { ProfileLightningAddressEditor } from "./ProfileLightningAddressEditor"
 import {
   type UseWalletsReturn,
   type WalletRuntimeState,
-} from "@conduit/core/hooks/useWallets"
+} from "@conduit/core/react/useWallets"
 import type { NwcSessionSnapshot } from "@conduit/core/wallets/nwc/buyer-nwc-session"
 import { getWalletProviderDescription } from "@conduit/core/wallets/wallet-provider-label"
 import { PageLayout } from "./Layout"

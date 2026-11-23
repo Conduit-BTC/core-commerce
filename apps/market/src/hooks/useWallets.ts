@@ -1,1 +1,1 @@
-export * from "@conduit/core/hooks/useWallets"
+export * from "@conduit/core/react/useWallets"

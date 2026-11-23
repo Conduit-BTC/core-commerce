@@ -1,6 +1,6 @@
 import "../platform-web/signers/nip07-window"
 import { useEffect, useState } from "react"
-import { hasNip07 } from "../context/AuthContext"
+import { hasNip07 } from "../platform-web/signers/auth-connect"
 
 /**
  * Some browsers/extensions inject `window.nostr` after initial render.
