@@ -770,6 +770,32 @@ back to source without an error; the root build script builds core first.
 Not done from the original phase 9: `createConduitClient`, removing
 module-level singletons, the `testing/` fakes, and publishing.
 
+#### Merging the duplicated logic — done 2026-11-23
+
+The owner ruled that logic both apps brought into core is merged now. A
+script listed every top-level name declared more than once across core, `ui`
+and the apps, and split the groups into identical text and differing text.
+
+- **Identical copies** (`f485041c`): 34 copies of 22 helpers deleted; the
+  copy kept is in the lowest layer its users may import.
+- **Copies an owner ruling settles** (`189ffe0b`, `9825d471`): fallback
+  currency USD, product titles up to 200 characters, profile field lengths
+  from core, one `ShippingConfig` with an optional ships-from location,
+  invoiced and refund-requested orders "in progress" for the buyer, the
+  checkout's profile rule for the seller's payment setup notice, a validated
+  Lightning address in the wallet check, strict zap relay URLs, and
+  normalised relay lists for listing and deletion publishes. Each change has
+  a test that names what the losing copy did
+  (`packages/core/tests/owner-policy-rulings.test.ts` and
+  `tests/order-paid-derivation.characterization.test.ts`).
+- **Copies that differ only in detail** (`20501883`): wording, spelling or a
+  guard; 169 lines removed.
+
+Most of the 143 differing groups were not duplicates at all: route and page
+components, module-private constants, and engine functions that wrap a pure
+one to bind config. Copies whose difference reaches payment, publishing or
+storage were left apart and are listed in `known-issues.md`.
+
 ### 5. Empty the logic out of `ui`
 
 - Business logic in `ui` components (the wallet screen, relay settings, media
