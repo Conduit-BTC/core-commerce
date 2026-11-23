@@ -1,0 +1,272 @@
+import { config } from "../../config"
+import { EVENT_KINDS } from "../../protocol/kernel"
+import {
+  AccountNetworkMutationError,
+  publishAccountNetworkMutation,
+  type AccountNetworkMutationDependencies,
+  type ReviewedAccountNetworkMutation,
+} from "../../legacy/account-network-mutation"
+import {
+  invalidateInboxDeclaration,
+  resolveInboxDeclaration,
+  type InboxDeclarationResolution,
+  type ResolveInboxDeclarationOptions,
+} from "../../legacy/private-message-routing"
+import { normalizeOwnerSelectedRelayUrls } from "../../legacy/relay-settings"
+import {
+  NostrSignerError,
+  type NostrEventSigner,
+} from "../ports/nostr-event-signer"
+import {
+  reconcileAccountNetworkPreferences,
+  type AccountNetworkPreferencesReconciliation,
+  type ReconcileAccountNetworkPreferencesOptions,
+} from "./network-preferences"
+
+/** NIP-17 recommends a small inbox set; Network settings enforces the same cap. */
+const MAX_DEFAULT_PRIVATE_INBOX_RELAYS = 3
+
+export type EnsurePrivateInboxOutcome =
+  | { status: "already_ready"; relayUrls: string[] }
+  | {
+      status: "created"
+      relayUrls: string[]
+      eventId: string
+      /** False while no relay has accepted the staged declaration yet. */
+      delivered: boolean
+    }
+  | {
+      status: "could_not_check"
+      reason: "lookup_partial" | "lookup_unavailable"
+    }
+  | {
+      status: "needs_user_action"
+      reason: "signed_empty" | "malformed" | "no_default_relay"
+    }
+  | { status: "signer_declined" }
+  | { status: "failed"; message: string }
+
+export type EnsurePrivateInboxStatus = EnsurePrivateInboxOutcome["status"]
+
+export interface EnsurePrivateInboxDependencies {
+  /** Defaults to the configured app relays flagged for the NIP-17 preset. */
+  inboxRelayUrls?: readonly string[]
+  resolveInbox?: typeof resolveInboxDeclaration
+  resolveOptions?: ResolveInboxDeclarationOptions
+  reconcile?: typeof reconcileAccountNetworkPreferences
+  reconcileOptions?: ReconcileAccountNetworkPreferencesOptions
+  publish?: typeof publishAccountNetworkMutation
+  mutation?: AccountNetworkMutationDependencies
+}
+
+export interface EnsurePrivateInboxInput {
+  /** The signed-in account; the signer must hold this key. */
+  pubkey: string
+  signer: NostrEventSigner
+  /** Live session fence; a changed account or signer stops the workflow. */
+  shouldContinue?: () => boolean
+  /** Called once, immediately before the single signer request. */
+  onSignatureRequest?: () => void
+  dependencies?: EnsurePrivateInboxDependencies
+}
+
+/** App relays the Network screen offers as the default private inbox. */
+export function defaultPrivateInboxRelayUrls(): string[] {
+  return normalizeOwnerSelectedRelayUrls(
+    config.appRelayDefinitions.flatMap((definition) =>
+      definition.privateInbox && definition.nip17Preset ? [definition.url] : []
+    )
+  ).slice(0, MAX_DEFAULT_PRIVATE_INBOX_RELAYS)
+}
+
+/** Outcome for every declaration state that must not be published over. */
+function outcomeWithoutPublishing(
+  declaration: InboxDeclarationResolution
+): EnsurePrivateInboxOutcome | null {
+  switch (declaration.state) {
+    case "declared":
+      return { status: "already_ready", relayUrls: [...declaration.relayUrls] }
+    case "lookup_partial":
+    case "lookup_unavailable":
+      return { status: "could_not_check", reason: declaration.state }
+    case "signed_empty":
+    case "malformed":
+      return { status: "needs_user_action", reason: declaration.state }
+    case "not_observed":
+      return null
+  }
+}
+
+/**
+ * Freeze a review that adds only kind 10050. The signed relay list is carried
+ * unchanged so its Publish relays still receive the declaration, and so an
+ * account without a relay list is never asked to sign one here.
+ */
+function reviewPrivateInboxSetup(
+  reconciliation: AccountNetworkPreferencesReconciliation,
+  inboxRelayUrls: readonly string[]
+): ReviewedAccountNetworkMutation {
+  const inbox = new Set(inboxRelayUrls)
+  const preferences = reconciliation.ownerRelayList.preferences
+  const relays = [
+    ...preferences.map((preference) => ({
+      url: preference.url,
+      read: preference.readEnabled,
+      publish: preference.writeEnabled,
+      privateInbox: inbox.has(preference.url),
+    })),
+    ...inboxRelayUrls
+      .filter(
+        (url) => !preferences.some((preference) => preference.url === url)
+      )
+      .map((url) => ({ url, read: false, publish: false, privateInbox: true })),
+  ].sort((left, right) => left.url.localeCompare(right.url))
+  return {
+    pubkey: reconciliation.projection.pubkey,
+    action: { type: "set_roles", relays, removedRelayUrls: [] },
+    relayList: {
+      eventId: reconciliation.ownerRelayList.current?.signedEvent.id ?? null,
+      createdAt:
+        reconciliation.ownerRelayList.current?.signedEvent.created_at ?? null,
+      state: reconciliation.ownerRelayList.state,
+    },
+    inboxDeclaration: {
+      eventId: null,
+      createdAt: null,
+      state: reconciliation.inboxDeclaration.state,
+    },
+    localExcludedRelayUrls: [...reconciliation.localExcludedRelayUrls].sort(),
+    previousInboxRelayUrls: [],
+    changedKinds: [EVENT_KINDS.PRIVATE_MESSAGE_RELAYS],
+    signerRequestCount: 1,
+    warnings: [],
+  }
+}
+
+async function runEnsurePrivateInbox(
+  pubkey: string,
+  input: EnsurePrivateInboxInput
+): Promise<EnsurePrivateInboxOutcome> {
+  const dependencies = input.dependencies ?? {}
+  try {
+    // Step 1: the ordinary cached lookup answers the common ready case.
+    const observed = await (
+      dependencies.resolveInbox ?? resolveInboxDeclaration
+    )(pubkey, {
+      requestingAccountPubkey: pubkey,
+      authenticatedPubkey: pubkey,
+      allowLocalRelayUrlsForPubkey: pubkey,
+      shouldContinue: input.shouldContinue,
+      ...dependencies.resolveOptions,
+    })
+    const observedOutcome = outcomeWithoutPublishing(observed)
+    if (observedOutcome) return observedOutcome
+
+    // Step 2: kind 10050 is replaceable, so absence must be confirmed by the
+    // same fresh reconciliation Network settings reviews before publishing.
+    const reconciliation = await (
+      dependencies.reconcile ?? reconcileAccountNetworkPreferences
+    )(pubkey, {
+      requestingAccountPubkey: pubkey,
+      authenticatedPubkey: pubkey,
+      shouldContinue: input.shouldContinue,
+      ...dependencies.reconcileOptions,
+    })
+    const confirmedOutcome = outcomeWithoutPublishing(
+      reconciliation.inboxDeclaration
+    )
+    if (confirmedOutcome) return confirmedOutcome
+
+    const excluded = new Set(reconciliation.localExcludedRelayUrls)
+    const inboxRelayUrls = normalizeOwnerSelectedRelayUrls(
+      dependencies.inboxRelayUrls ?? defaultPrivateInboxRelayUrls()
+    )
+      .filter((url) => !excluded.has(url))
+      .slice(0, MAX_DEFAULT_PRIVATE_INBOX_RELAYS)
+    if (inboxRelayUrls.length === 0) {
+      return { status: "needs_user_action", reason: "no_default_relay" }
+    }
+
+    // Step 3: the existing Network publish path signs, stages and delivers.
+    const result = await (
+      dependencies.publish ?? publishAccountNetworkMutation
+    )({
+      reviewed: reviewPrivateInboxSetup(reconciliation, inboxRelayUrls),
+      authenticatedPubkey: pubkey,
+      signer: input.signer,
+      dependencies: {
+        shouldContinue: input.shouldContinue,
+        ...dependencies.mutation,
+        onPhase: (phase) => {
+          if (phase === "awaiting_signatures") input.onSignatureRequest?.()
+          dependencies.mutation?.onPhase?.(phase)
+        },
+      },
+    })
+    invalidateInboxDeclaration(pubkey)
+    const checkpoint = result.checkpoints.find(
+      (candidate) => candidate.kind === EVENT_KINDS.PRIVATE_MESSAGE_RELAYS
+    )
+    if (!checkpoint) {
+      return {
+        status: "failed",
+        message: "The private inbox declaration was not staged.",
+      }
+    }
+    return {
+      status: "created",
+      relayUrls: inboxRelayUrls,
+      eventId: checkpoint.signedEvent.id,
+      delivered:
+        !checkpoint.pending ||
+        checkpoint.relayOutcomes.some(
+          (outcome) => outcome.publishStatus === "acked"
+        ),
+    }
+  } catch (error) {
+    if (
+      error instanceof NostrSignerError &&
+      error.code === "authorization_denied"
+    ) {
+      return { status: "signer_declined" }
+    }
+    return {
+      status: "failed",
+      message:
+        error instanceof AccountNetworkMutationError ||
+        error instanceof NostrSignerError
+          ? error.message
+          : "The private inbox could not be set up.",
+    }
+  }
+}
+
+const inFlight = new Map<string, Promise<EnsurePrivateInboxOutcome>>()
+
+/**
+ * Ensure the signed-in account can receive NIP-17 private messages.
+ *
+ * A kind-10050 declaration is published only when a complete lookup proves the
+ * account has none ("not_observed"), and then only through the Account Network
+ * mutation path, listing the app's default private inbox relays. Incomplete
+ * lookups, signed-empty and malformed declarations are never published over.
+ * Concurrent calls for one account share a single run and one signer request.
+ */
+export function ensurePrivateInbox(
+  input: EnsurePrivateInboxInput
+): Promise<EnsurePrivateInboxOutcome> {
+  const pubkey = input.pubkey.trim().toLowerCase()
+  if (!/^[0-9a-f]{64}$/.test(pubkey)) {
+    return Promise.resolve({
+      status: "failed",
+      message: "A valid account public key is required.",
+    })
+  }
+  const running = inFlight.get(pubkey)
+  if (running) return running
+  const run = runEnsurePrivateInbox(pubkey, input).finally(() => {
+    if (inFlight.get(pubkey) === run) inFlight.delete(pubkey)
+  })
+  inFlight.set(pubkey, run)
+  return run
+}

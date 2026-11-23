@@ -287,6 +287,18 @@ export {
   type PrepareAccountNetworkSettingsChangeInput,
 } from "./hooks/useAccountNetworkSettings"
 export {
+  defaultPrivateInboxRelayUrls,
+  ensurePrivateInbox,
+  type EnsurePrivateInboxDependencies,
+  type EnsurePrivateInboxInput,
+  type EnsurePrivateInboxOutcome,
+  type EnsurePrivateInboxStatus,
+} from "./engine/account/private-inbox-setup"
+export {
+  usePrivateInboxSetup,
+  type UsePrivateInboxSetupResult,
+} from "./react/usePrivateInboxSetup"
+export {
   INBOX_DECLARATION_QUERY_KEY,
   useInboxDeclaration,
   type InboxDeclarationStatus,

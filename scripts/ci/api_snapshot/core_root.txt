@@ -1,5 +1,5 @@
 # @conduit/core
-# 1919 names: 1092 value, 798 type, 29 value+type
+# 1927 names: 1095 value, 803 type, 29 value+type
 value      ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE
 value      ACCOUNT_NETWORK_LOCAL_STATE_VERSION
 value      ACCOUNT_NETWORK_ROUTING_POLICY_VERSION
@@ -223,6 +223,10 @@ type       DirectMessageThreadQuery
 type       DirectMessageTransport
 value      EVENT_KINDS
 type       EffectiveMerchantOrderStatus
+type       EnsurePrivateInboxDependencies
+type       EnsurePrivateInboxInput
+type       EnsurePrivateInboxOutcome
+type       EnsurePrivateInboxStatus
 type       EventId
 type       EventKind
 type       ExactRelayPublishInput
@@ -928,6 +932,7 @@ type       UseInboxDeclarationResult
 type       UseMediaServerPreferencesOptions
 type       UseMediaServerPreferencesResult
 type       UseNip05VerificationResult
+type       UsePrivateInboxSetupResult
 type       UseProfileOptions
 type       UseProfileResult
 type       UseProfileSearchOptions
@@ -1174,6 +1179,7 @@ value      decodeProductReference
 value      decryptLegacyDirectMessage
 value      decryptPrivateFileBytes
 value      decryptShopperPresetsDocument
+value      defaultPrivateInboxRelayUrls
 value      deliverLocalProductShippingJob
 value      deliverPendingProductDeletions
 value      deliverPendingProductShippingJobs
@@ -1197,6 +1203,7 @@ value      encodeLnurl
 value      encodeProductNaddr
 value      encryptPrivateFileBytes
 value      encryptShopperPresetsDocument
+value      ensurePrivateInbox
 value      evaluateListingAvailability
 value      evaluateSocialVisibility
 value      exportCommerceInboxDiagnostics
@@ -1885,6 +1892,7 @@ value      useInboxDeclaration
 value      useMediaServerPreferences
 value      useNip05Verification
 value      useNip07Availability
+value      usePrivateInboxSetup
 value      useProductImageUpload
 value      useProfile
 value      useProfileSearch
