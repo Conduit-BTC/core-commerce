@@ -1,5 +1,5 @@
 import { useWallets } from "@conduit/core/hooks/useWallets"
-import { migrateAccountNwcConnection } from "@conduit/core/wallets/wallet-migration"
+import { migrateAccountNwcConnection } from "@conduit/core/engine/wallet/wallet-migration"
 import {
   getMarketWalletStore,
   getMarketWalletRegistry,

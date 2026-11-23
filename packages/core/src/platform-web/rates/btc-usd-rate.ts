@@ -1,17 +1,17 @@
-import { useQuery } from "@tanstack/react-query"
 import {
   DEFAULT_PRICING_RATE_MAX_AGE_MS,
   isPricingRateQuoteFresh,
   normalizeFiatRates,
   type BtcUsdRateQuote,
-} from "../protocol/pricing/index"
-import { fetchTrustedPricingRateQuote } from "../platform-web/rates/trusted-rate-provider"
-import { fetchCommonPricingRateQuote } from "../platform-web/rates/common-rate-provider"
-import { config } from "../config"
+} from "../../protocol/pricing/index"
+import { fetchTrustedPricingRateQuote } from "./trusted-rate-provider"
+import { fetchCommonPricingRateQuote } from "./common-rate-provider"
+import { config } from "../../config"
 
-const STORAGE_KEY = "conduit:btc-usd-rate"
-const DISPLAY_STORAGE_KEY = "conduit:btc-usd-display-rate"
-const HISTORICAL_STORAGE_KEY = "conduit:btc-usd-rate:invoice-historical-1pct-v1"
+export const STORAGE_KEY = "conduit:btc-usd-rate"
+export const DISPLAY_STORAGE_KEY = "conduit:btc-usd-display-rate"
+export const HISTORICAL_STORAGE_KEY =
+  "conduit:btc-usd-rate:invoice-historical-1pct-v1"
 export const BTC_USD_RATE_QUERY_KEY = ["btc-usd-rate"] as const
 const HISTORICAL_RATE_QUERY_KEY = [
   ...BTC_USD_RATE_QUERY_KEY,
@@ -44,7 +44,7 @@ function parseEnvFiatUsdRates(): FiatUsdRates | undefined {
   }
 }
 
-function parseEnvRate(): BtcUsdRateQuote | null {
+export function parseEnvRate(): BtcUsdRateQuote | null {
   const raw = import.meta.env.VITE_BTC_USD_RATE
   if (typeof raw !== "string") return null
 
@@ -84,7 +84,10 @@ export async function fetchDisplayBtcUsdRate(): Promise<BtcUsdRateQuote> {
   return parseEnvRate() ?? fetchCurrentPublicRate()
 }
 
-function writeStoredRate(next: BtcUsdRateQuote, storageKey: string): void {
+export function writeStoredRate(
+  next: BtcUsdRateQuote,
+  storageKey: string
+): void {
   if (typeof window === "undefined") return
 
   try {
@@ -94,7 +97,7 @@ function writeStoredRate(next: BtcUsdRateQuote, storageKey: string): void {
   }
 }
 
-function readStoredRate(
+export function readStoredRate(
   storageKey: string,
   allowEnv = true
 ): BtcUsdRateQuote | null {
@@ -157,54 +160,4 @@ export function isBtcUsdRateQuoteFresh(
   maxAgeMs = BTC_USD_RATE_STALE_MS
 ): boolean {
   return isPricingRateQuoteFresh(quote, nowMs, maxAgeMs)
-}
-
-function useRateQuery(displayOnly: boolean) {
-  const historical =
-    !displayOnly &&
-    config.checkoutPricingPolicy === "invoice-historical-1pct-v1"
-  const env = historical ? null : parseEnvRate()
-  const storageKey = displayOnly
-    ? DISPLAY_STORAGE_KEY
-    : historical
-      ? HISTORICAL_STORAGE_KEY
-      : STORAGE_KEY
-  // Historical observations never borrow environment or legacy display storage.
-  const stored = env ?? readStoredRate(storageKey, !historical)
-
-  return useQuery({
-    queryKey: displayOnly
-      ? BTC_USD_DISPLAY_RATE_QUERY_KEY
-      : getBtcUsdRateQueryKey(),
-    queryFn: async () => {
-      try {
-        const next = await (displayOnly
-          ? fetchDisplayBtcUsdRate()
-          : fetchBtcUsdRate())
-        writeStoredRate(next, storageKey)
-        return next
-      } catch (error) {
-        if (stored) return stored
-        throw error
-      }
-    },
-    initialData: stored ?? undefined,
-    initialDataUpdatedAt: stored?.fetchedAt,
-    staleTime: env ? Number.POSITIVE_INFINITY : BTC_USD_RATE_STALE_MS,
-    gcTime: 30 * 60_000,
-    refetchOnMount: true,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-    refetchInterval: env ? false : BTC_USD_RATE_REFRESH_INTERVAL_MS,
-  })
-}
-
-/** Current observations; new fiat preparation independently enforces its policy. */
-export function useBtcUsdRate() {
-  return useRateQuery(false)
-}
-
-/** Approximate wallet/dashboard values, isolated from the economic query cache. */
-export function useDisplayBtcUsdRate() {
-  return useRateQuery(true)
 }

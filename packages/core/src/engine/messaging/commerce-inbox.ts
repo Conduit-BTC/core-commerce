@@ -14,10 +14,10 @@ import {
 } from "../../protocol/messaging/commerce-message-codec"
 import {
   CommerceInboxStore,
-  projectDirectOrFileRumor,
   readRetainedInboxProjections,
 } from "../../platform-web/storage-dexie/commerce-inbox-store"
 import {
+  projectDirectOrFileRumor,
   isInboxTransportDeliveryRow,
   INBOX_DECODE_RULES_VERSION,
   type InboxProjectionRow,

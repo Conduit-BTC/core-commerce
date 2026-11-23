@@ -1,31 +1,17 @@
-import { normalizeCheckoutSourceDomain } from "./protocol/checkout"
-import { encodeProductNaddr } from "./engine/catalog/product-reference"
+import { normalizeCheckoutSourceDomain } from "../../protocol/checkout"
+import { encodeProductNaddr } from "./product-reference"
+import { isCheckoutPartnerCode } from "../../protocol/checkout/checkout-intent"
+import { parseCheckoutIntentFragment } from "../shop/checkout-intent"
 import {
-  isCheckoutPartnerCode,
-  parseCheckoutIntentFragment,
-} from "./checkout-intent"
-
-export type ConduitBrowserLocation = Pick<
-  Location,
-  "hostname" | "protocol" | "port"
->
-
-export type ConduitAppTarget = "market" | "merchant"
-
-const PRODUCTION_ORIGINS: Record<ConduitAppTarget, string> = {
-  market: "https://shop.conduit.market",
-  merchant: "https://sell.conduit.market",
-}
-
-const APP_HOST_PAIRS = [
-  ["conduit-market-coo.pages.dev", "conduit-merchant-33n.pages.dev"],
-] as const
-
-const LOCAL_PORT_PAIRS = [
-  ["7000", "7001"],
-  ["5173", "5174"],
-  ["3000", "3001"],
-] as const
+  type ConduitBrowserLocation,
+  type ConduitAppTarget,
+  PRODUCTION_ORIGINS,
+  APP_HOST_PAIRS,
+  LOCAL_PORT_PAIRS,
+  isConduitAppOrigin,
+  isConduitMarketOrigin,
+  type MarketCheckoutLinkItem,
+} from "../../protocol/kernel/app-links"
 
 const CLOUDFLARE_PAGES_BRANCH_ALIAS_MAX_LENGTH = 28
 
@@ -42,50 +28,6 @@ function cloudflarePagesBranchAlias(
     .replace(/^-+|-+$/g, "")
 
   return alias || null
-}
-
-function isConduitAppOrigin(
-  origin: string | URL,
-  target: ConduitAppTarget
-): boolean {
-  let url: URL
-  try {
-    url = typeof origin === "string" ? new URL(origin) : origin
-  } catch {
-    return false
-  }
-  if (
-    url.username ||
-    url.password ||
-    (url.pathname !== "/" && url.pathname !== "") ||
-    url.search ||
-    url.hash
-  ) {
-    return false
-  }
-  if (url.origin === PRODUCTION_ORIGINS[target]) return true
-  const targetIndex = target === "market" ? 0 : 1
-  if (
-    APP_HOST_PAIRS.some(
-      (pair) =>
-        url.hostname === pair[targetIndex] ||
-        url.hostname.endsWith(`.${pair[targetIndex]}`)
-    )
-  ) {
-    return url.protocol === "https:"
-  }
-  return (
-    (url.protocol === "http:" || url.protocol === "https:") &&
-    LOCAL_PORT_PAIRS.some((pair) => url.port === pair[targetIndex])
-  )
-}
-
-export function isConduitMarketOrigin(origin: string | URL): boolean {
-  return isConduitAppOrigin(origin, "market")
-}
-
-export function isConduitMerchantOrigin(origin: string | URL): boolean {
-  return isConduitAppOrigin(origin, "merchant")
 }
 
 function replaceHostSuffix(
@@ -137,29 +79,6 @@ export function inferConduitAppOrigin(
   return PRODUCTION_ORIGINS[target]
 }
 
-/** Build a safe Merchant order-detail URL from a deployment origin. */
-export function buildMerchantOrderReviewUrl(
-  merchantOrigin: string,
-  orderId: string
-): string {
-  const trimmedOrderId = orderId.trim()
-  if (!trimmedOrderId) throw new Error("Order review URL requires an order id.")
-
-  let url: URL
-  try {
-    url = new URL(merchantOrigin)
-  } catch {
-    throw new Error("Order review URL requires an absolute merchant origin.")
-  }
-  if (!isConduitMerchantOrigin(url)) {
-    throw new Error("Order review URL requires a safe merchant origin.")
-  }
-
-  url.pathname = "/orders"
-  url.searchParams.set("order", trimmedOrderId)
-  return url.toString()
-}
-
 /** Build a stable Market product URL from a kind-30402 address coordinate. */
 export function buildMarketProductShareUrl(
   marketOrigin: string,
@@ -180,8 +99,6 @@ export function buildMarketProductShareUrl(
   url.pathname = `/products/${naddr}`
   return url.toString()
 }
-
-export type MarketCheckoutLinkItem = { product: string; quantity: number }
 
 function checkoutLinkBase(marketOrigin: string, partner?: string): URL {
   let url: URL

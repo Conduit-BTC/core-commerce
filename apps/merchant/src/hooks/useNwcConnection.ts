@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import { useAuth } from "@conduit/core"
-import type { LegacyNwcRetirement } from "@conduit/core/wallets/wallet-migration"
+import type { LegacyNwcRetirement } from "@conduit/core/engine/wallet/wallet-migration"
 import {
   NWC_URI_STORAGE_KEY,
   MERCHANT_READINESS_STORAGE_EVENT,

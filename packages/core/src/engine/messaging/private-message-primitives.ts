@@ -3,7 +3,7 @@ import { inboxDeclarationEvidenceFacts } from "../../protocol/network/account-ne
 import { getEventHash } from "nostr-tools"
 import { v2 as nip44 } from "nostr-tools/nip44"
 import { createWrap } from "nostr-tools/nip59"
-import { buildMerchantOrderReviewUrl } from "../../app-links"
+import { buildMerchantOrderReviewUrl } from "../../protocol/kernel/app-links"
 import { type AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import { decodeCommerceMessageRumor } from "../../protocol/messaging/commerce-message-codec"
 import type { InboxDeclarationEvidenceRepository } from "../ports/inbox-declaration-evidence-repository"
@@ -39,10 +39,7 @@ import {
   type ValidatedOrderRouteScope,
   type ValidatedGuestOrderCompanionScope,
   ORDER_COMPANION_NOTIFICATION_SUBJECT,
-  ORDER_COMPANION_NOTIFICATION_MARKER,
-  ORDER_COMPANION_NOTIFICATION_VERSION,
   buildOrderCompanionNotificationMarkerTag,
-  type OrderCompanionNotificationIdentity,
   type DecryptFailureReason,
   type UnwrapOutcome,
   acceptsAuthenticatedSealMetadata,
@@ -54,6 +51,9 @@ import {
   type Nip44Capabilities,
   NIP44_V3_SEND_ENABLED,
   type OwnPrivateMessageRelayReadiness,
+  GUEST_ORDER_COMPANION_COPY,
+  SIGNED_IN_ORDER_COMPANION_COPY,
+  isConduitMarketClientTag,
 } from "../../protocol/messaging/private-message"
 
 /**
@@ -91,98 +91,6 @@ const validatedOrderRouteScopes = new WeakSet<ValidatedOrderRouteScope>()
 
 const validatedGuestOrderCompanionScopes =
   new WeakSet<ValidatedGuestOrderCompanionScope>()
-
-const GUEST_ORDER_COMPANION_COPY =
-  "A new guest order was sent to you through Conduit Market.\n" +
-  "This buyer does not receive Nostr replies. Review the order and follow up using the email or phone provided there."
-const SIGNED_IN_ORDER_COMPANION_COPY =
-  "A new order was sent to you through Conduit Market."
-
-export function getOrderCompanionNotificationContentOrderId(
-  content: string
-): string | null {
-  for (const copy of [
-    GUEST_ORDER_COMPANION_COPY,
-    SIGNED_IN_ORDER_COMPANION_COPY,
-  ]) {
-    const prefix = `${copy}\nReview it at: `
-    if (!content.startsWith(prefix)) continue
-    const reviewUrl = content.slice(prefix.length)
-    if (!reviewUrl || reviewUrl.includes("\n")) return null
-    try {
-      const parsed = new URL(reviewUrl)
-      const orderIds = parsed.searchParams.getAll("order")
-      const orderId = orderIds.length === 1 ? orderIds[0]?.trim() : null
-      if (!orderId) return null
-      return buildMerchantOrderReviewUrl(parsed.origin, orderId) === reviewUrl
-        ? orderId
-        : null
-    } catch {
-      return null
-    }
-  }
-  return null
-}
-
-/**
- * Identify the exact app-level marker used for advisory order notifications.
- * Transport remains generic: callers can still unwrap the rumor, while
- * Conduit's inbox projection can keep this machine notification out of human
- * conversation threads.
- */
-export function getOrderCompanionNotificationIdentity(
-  rumor: PrivateMessageEvent
-): OrderCompanionNotificationIdentity | null {
-  if (rumor.kind !== EVENT_KINDS.DIRECT_MESSAGE) return null
-  const subjects = rumor.tags.filter((tag) => tag[0] === "subject")
-  const orders = rumor.tags.filter((tag) => tag[0] === "order")
-  const recipients = rumor.tags.filter((tag) => tag[0] === "p")
-  const clients = rumor.tags.filter(isConduitMarketClientTag)
-  const markers = rumor.tags.filter(
-    (tag) =>
-      tag[0] === "conduit" && tag[1] === ORDER_COMPANION_NOTIFICATION_MARKER
-  )
-  const isCanonical =
-    rumor.tags.length === 5 &&
-    subjects.length === 1 &&
-    subjects[0]?.length === 2 &&
-    subjects[0]?.[1] === ORDER_COMPANION_NOTIFICATION_SUBJECT &&
-    orders.length === 1 &&
-    orders[0]?.length === 2 &&
-    Boolean(orders[0]?.[1]?.trim()) &&
-    recipients.length === 1 &&
-    recipients[0]?.length === 2 &&
-    Boolean(recipients[0]?.[1]?.trim()) &&
-    markers.length === 1 &&
-    markers[0]?.length === 4 &&
-    markers[0]?.[2] === ORDER_COMPANION_NOTIFICATION_VERSION &&
-    Boolean(markers[0]?.[3]?.trim()) &&
-    clients.length === 1 &&
-    getOrderCompanionNotificationContentOrderId(rumor.content) ===
-      orders[0]?.[1]?.trim()
-  if (!isCanonical) return null
-
-  return {
-    orderId: orders[0]![1]!.trim(),
-    orderRumorId: markers[0]![3]!.trim(),
-    senderPubkey: rumor.pubkey.trim().toLowerCase(),
-    recipientPubkey: recipients[0]![1]!.trim().toLowerCase(),
-  }
-}
-
-export function isOrderCompanionNotificationRumor(
-  rumor: PrivateMessageEvent
-): boolean {
-  return getOrderCompanionNotificationIdentity(rumor) !== null
-}
-
-function isConduitMarketClientTag(tag: string[]): boolean {
-  return (
-    tag[0] === "client" &&
-    (tag[1] === "Conduit Market" ||
-      tag[2]?.endsWith(":conduit-market") === true)
-  )
-}
 
 export function createOrderCompanionNotificationRumor(input: {
   authoritativeOrder: PrivateMessageEvent

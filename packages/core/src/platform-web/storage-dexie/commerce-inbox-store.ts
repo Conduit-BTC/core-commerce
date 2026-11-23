@@ -5,13 +5,6 @@ import {
 import type { CachedOrderMessage } from "../../protocol/orders"
 import { db, type ConduitDB } from "./database"
 import {
-  decodeCommerceMessageRumor,
-  type DecodedCommerceMessage,
-} from "../../protocol/messaging/commerce-message-codec"
-import { getOrderCompanionNotificationIdentity } from "../../engine/messaging/private-message-primitives"
-import { type ParsedDirectMessage } from "../../protocol/messaging/private-message"
-import { type PrivateMessageEvent } from "../../protocol/messaging/model"
-import {
   INBOX_DECODE_RULES_VERSION,
   type InboxDecodeState,
   type InboxCipher,
@@ -45,38 +38,6 @@ export interface InboxWrapperRow {
   clientSealMetadata?: true
   claim?: { owner: string; expiresAt: number }
   expiresAt?: number
-}
-
-/** The same direct/file projection is used for opened wraps and accepted sends. */
-export function projectDirectOrFileRumor(
-  rumor: PrivateMessageEvent,
-  principal: string,
-  decoded: DecodedCommerceMessage = decodeCommerceMessageRumor(rumor)
-): { kind: "direct"; message: ParsedDirectMessage } {
-  if (decoded.category !== "direct" && decoded.category !== "file")
-    throw new Error("Only direct and file rumors enter a conversation")
-  const participants = decoded.participants
-  const counterparties = participants.filter((pubkey) => pubkey !== principal)
-  const companion = getOrderCompanionNotificationIdentity(rumor)
-  return {
-    kind: "direct",
-    message: {
-      id: rumor.id,
-      senderPubkey: rumor.pubkey,
-      recipientPubkey:
-        rumor.pubkey === principal
-          ? (counterparties[0] ?? principal)
-          : principal,
-      createdAt: (rumor.created_at ?? 0) * 1000,
-      content: decoded.category === "direct" ? decoded.text : "Encrypted file",
-      transport: "nip17",
-      participants,
-      conversationId: `nip17:${participants.join(":")}`,
-      replyTo: decoded.replyTo,
-      file: decoded.category === "file" ? decoded : undefined,
-      ...(companion ? { orderCompanionIdentity: companion } : {}),
-    },
-  }
 }
 
 function projectionIdentity(projection: InboxProjection) {

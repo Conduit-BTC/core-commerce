@@ -2,10 +2,8 @@ import { createPrivateMessageRumor } from "./private-message-primitives"
 import { type PrivateMessageEvent } from "../../protocol/messaging/model"
 import { publishPrivateMessage } from "./private-message-delivery"
 import { privateMessageCounterparty } from "../../protocol/messaging/private-message-delivery"
-import {
-  CommerceInboxStore,
-  projectDirectOrFileRumor,
-} from "../../platform-web/storage-dexie/commerce-inbox-store"
+import { CommerceInboxStore } from "../../platform-web/storage-dexie/commerce-inbox-store"
+import { projectDirectOrFileRumor } from "../../protocol/messaging/inbox-store-model"
 import {
   getProtectedReadAuthorization,
   assertProtectedReadAuthorization,

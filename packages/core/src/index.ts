@@ -11,8 +11,32 @@ export * from "./schemas"
 // Utils
 export * from "./utils"
 export * from "./protocol/network/network-target-safety"
-export * from "./app-links"
-export * from "./checkout-intent"
+export {
+  type ConduitBrowserLocation,
+  type ConduitAppTarget,
+  isConduitMarketOrigin,
+  isConduitMerchantOrigin,
+  buildMerchantOrderReviewUrl,
+  type MarketCheckoutLinkItem,
+} from "./protocol/kernel/app-links"
+export {
+  inferConduitAppOrigin,
+  buildMarketProductShareUrl,
+  buildMarketCheckoutBuyUrl,
+  buildMarketCheckoutCartUrl,
+} from "./engine/catalog/app-links"
+export {
+  CHECKOUT_INTENT_MAX_FRAGMENT_BYTES,
+  CHECKOUT_INTENT_MAX_JSON_BYTES,
+  CHECKOUT_INTENT_MAX_ITEMS,
+  CHECKOUT_INTENT_MAX_UNITS,
+  type CheckoutIntentItem,
+  type CheckoutIntent,
+  type CheckoutIntentError,
+  type CheckoutIntentParseResult,
+  isCheckoutPartnerCode,
+} from "./protocol/checkout/checkout-intent"
+export { parseCheckoutIntentFragment } from "./engine/shop/checkout-intent"
 export * from "./protocol/checkout/checkout-partner-registry"
 export * from "./protocol/checkout/checkout-source-domain"
 export * from "./protocol/checkout/checkout-attribution"
@@ -91,9 +115,8 @@ export {
   getConfiguredBtcUsdRate,
   getConfiguredPricingRateQuote,
   isBtcUsdRateQuoteFresh,
-  useBtcUsdRate,
-  useDisplayBtcUsdRate,
-} from "./pricing/rates"
+} from "./platform-web/rates/btc-usd-rate"
+export { useBtcUsdRate, useDisplayBtcUsdRate } from "./react/useBtcUsdRate"
 export { fetchTrustedPricingRateQuote } from "./platform-web/rates/trusted-rate-provider"
 export type { TrustedPricingRateOptions } from "./platform-web/rates/trusted-rate-provider"
 export type {

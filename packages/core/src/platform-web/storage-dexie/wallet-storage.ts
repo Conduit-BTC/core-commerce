@@ -11,7 +11,7 @@ import {
 } from "../../engine/wallet/index"
 import { readAuthSession } from "../storage/auth-session-store"
 
-import type { NwcCredentialStore } from "../../wallets/wallet-migration"
+import type { NwcCredentialStore } from "../../engine/wallet/wallet-migration"
 
 export function findMatchingNwcCredentialWalletIds(
   credentials: readonly {

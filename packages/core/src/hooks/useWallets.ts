@@ -32,7 +32,7 @@ import {
   type NwcWalletRegistration,
   migrateLegacyNwcWallet,
   reconcileNwcWalletRegistration,
-} from "../wallets/wallet-migration"
+} from "../engine/wallet/wallet-migration"
 import {
   getMarketWalletRegistry,
   getMarketWalletStore,

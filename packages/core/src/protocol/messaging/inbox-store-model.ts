@@ -1,8 +1,14 @@
 // Private-message inbox store model: the decode states, the device-encrypted row shapes of the inbox tables, the projection union, the transport-delivery row tests and the decode rules version.
 
-import type { DecodedCommerceMessage } from "./commerce-message-codec"
-import type { StoredMessage } from "./model"
-import type { ParsedDirectMessage } from "./private-message"
+import {
+  decodeCommerceMessageRumor,
+  type DecodedCommerceMessage,
+} from "./commerce-message-codec"
+import type { PrivateMessageEvent, StoredMessage } from "./model"
+import {
+  getOrderCompanionNotificationIdentity,
+  type ParsedDirectMessage,
+} from "./private-message"
 import type { CachedOrderMessage } from "../orders/model"
 import type { ParsedOrderMessage } from "../orders/order-message"
 
@@ -118,3 +124,35 @@ export function assertInboxTransportDeliveryRow(
 }
 
 export const INBOX_DECODE_RULES_VERSION = 5
+
+/** The same direct/file projection is used for opened wraps and accepted sends. */
+export function projectDirectOrFileRumor(
+  rumor: PrivateMessageEvent,
+  principal: string,
+  decoded: DecodedCommerceMessage = decodeCommerceMessageRumor(rumor)
+): { kind: "direct"; message: ParsedDirectMessage } {
+  if (decoded.category !== "direct" && decoded.category !== "file")
+    throw new Error("Only direct and file rumors enter a conversation")
+  const participants = decoded.participants
+  const counterparties = participants.filter((pubkey) => pubkey !== principal)
+  const companion = getOrderCompanionNotificationIdentity(rumor)
+  return {
+    kind: "direct",
+    message: {
+      id: rumor.id,
+      senderPubkey: rumor.pubkey,
+      recipientPubkey:
+        rumor.pubkey === principal
+          ? (counterparties[0] ?? principal)
+          : principal,
+      createdAt: (rumor.created_at ?? 0) * 1000,
+      content: decoded.category === "direct" ? decoded.text : "Encrypted file",
+      transport: "nip17",
+      participants,
+      conversationId: `nip17:${participants.join(":")}`,
+      replyTo: decoded.replyTo,
+      file: decoded.category === "file" ? decoded : undefined,
+      ...(companion ? { orderCompanionIdentity: companion } : {}),
+    },
+  }
+}

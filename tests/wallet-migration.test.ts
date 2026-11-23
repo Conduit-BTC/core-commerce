@@ -11,7 +11,7 @@ import {
 import {
   migrateLegacyNwcWallet,
   type NwcCredentialStore,
-} from "@conduit/core/wallets/wallet-migration"
+} from "@conduit/core/engine/wallet/wallet-migration"
 
 const VALID_NWC_URI =
   "nostr+walletconnect://" +

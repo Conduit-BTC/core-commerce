@@ -2,7 +2,7 @@ import {
   getNwcUriFingerprint,
   parseNwcUri,
   type NwcGetInfoResult,
-} from "./nwc/nwc"
+} from "../../wallets/nwc/nwc"
 import {
   getWalletDefaultReplacement,
   isWalletNetwork,
@@ -11,10 +11,10 @@ import {
   type WalletNetwork,
   type WalletRegistry,
   type WalletRegistryStore,
-} from "../engine/wallet/index"
-import { registerNwcWalletAtomically } from "../platform-web/storage-dexie/wallet-storage"
-import { closeBuyerNwcSession } from "./nwc/buyer-nwc-session"
-import { notifyWalletChangeFallback } from "../platform-web/storage/wallet-change-fallback"
+} from "./index"
+import { registerNwcWalletAtomically } from "../../platform-web/storage-dexie/wallet-storage"
+import { closeBuyerNwcSession } from "../../wallets/nwc/buyer-nwc-session"
+import { notifyWalletChangeFallback } from "../../platform-web/storage/wallet-change-fallback"
 
 const LEGACY_NWC_STORAGE_KEY = "conduit:buyer-wallet-nwc"
 const LEGACY_NWC_CAPABILITY_STORAGE_KEY = "conduit:buyer-wallet-nwc-capability"

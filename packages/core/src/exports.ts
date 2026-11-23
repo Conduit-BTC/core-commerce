@@ -309,9 +309,6 @@ export {
   type PrivateMessageRumor,
   createPrivateMessageRumor,
   completePrivateMessageEvent,
-  getOrderCompanionNotificationContentOrderId,
-  getOrderCompanionNotificationIdentity,
-  isOrderCompanionNotificationRumor,
   createOrderCompanionNotificationRumor,
   createValidatedOrderRouteScope,
   createValidatedGuestOrderCompanion,
@@ -362,6 +359,9 @@ export {
   type Nip44Capabilities,
   NIP44_V3_SEND_ENABLED,
   type OwnPrivateMessageRelayReadiness,
+  getOrderCompanionNotificationContentOrderId,
+  getOrderCompanionNotificationIdentity,
+  isOrderCompanionNotificationRumor,
 } from "./protocol/messaging/private-message"
 export { normalizeSecureRelayUrls as secureRelayUrls } from "./protocol/network/relay-url"
 export {
