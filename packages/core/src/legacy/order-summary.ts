@@ -106,10 +106,14 @@ function isExternalPaymentReport(
     return false
   }
 
+  // A wallet can report success without returning a usable preimage. The
+  // buyer app then sends the invoice with no preimage and asks the merchant
+  // to verify, which is the same kind of claim as an external-wallet report.
   return (
     Boolean(message.payload.invoice) &&
     (message.payload.action === "external_invoice" ||
-      message.payload.source === "external")
+      message.payload.source === "external" ||
+      verificationState === "needs_merchant_verification")
   )
 }
 

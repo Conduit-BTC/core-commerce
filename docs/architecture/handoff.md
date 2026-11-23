@@ -1,0 +1,123 @@
+# Handoff
+
+Written 2026-11-22 for a new session picking this work up on another machine.
+Read this first, then `plan.md`, `blueprint.md` and section 7 of
+`restructure-map.md`.
+
+## Where things stand
+
+- Repository: `bitkarrot/core-commerce` (private). Work happens on the branch
+  `restructure`. `delete-forward` is the stable copy from before the
+  restructure and receives only source-level backports of fixes. `main` is the
+  untouched conduit-mono baseline. `rollback-aug21` is reference only.
+- Removed for good: Spark wallet, event markets, Quantum Router, Cloudflare
+  Workers, live presence, supplier revenue splits, NDK (replaced by
+  `nostr-tools`).
+- Done on `restructure`: map steps 0 to 5 (whole-file moves, pure files into
+  `protocol/`, engine files, the five root splits, record types out of the
+  database file). Core now takes its configuration from the app through
+  `configure(defineConduitConfig(...))`; each app's `src/env.ts` is the first
+  import of its `main.tsx`. A default relay is required.
+- `packages/core/src/legacy/` still holds about 60 files and 58,500 lines that
+  mix rules with I/O. Core is about 101,000 lines in total.
+- Also built: automatic NIP-17 inbox setup (`engine/account/private-inbox-setup.ts`),
+  four money-path fixes (see `money-path-findings.md`).
+
+## The goal and the deadline
+
+The owner wants the refactor finished within one week of 2026-11-22, by the
+shortest path, with the codebase getting smaller. Trimmed scope for the week:
+
+| In                                                                                                   | Deferred until after                                                                           |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Core fully split into the blueprint folders                                                          |                                                                                                |
+| Logic out of `packages/ui` and both apps' `lib` folders                                              |                                                                                                |
+| Checkout and orders screens reduced to display code                                                  | Smaller screens (profile, preferences, messages)                                               |
+| Database schema reset to version 1, minimal                                                          | Tidying of old readers                                                                         |
+| The settings a template needs: branding, relays, catalog source, checkout flows, guest contact, tips | Stock modes, order-of-steps workflows, tuning values                                           |
+| Curated exports and a built core consumed inside the repo                                            | Publishing to a registry                                                                       |
+| The shop template with `AGENTS.md`                                                                   | The sell template                                                                              |
+|                                                                                                      | Tightening "paid", merchant wallet lookup for pay-now invoices, a mock-mode buyer payment path |
+
+## Working rules the owner set
+
+- One track at a time. Do not run agents in parallel.
+- Moves and splits only; no rewrites. Do not write new tests before each
+  step and do not import tests or code from the other refactor
+  (`conduit-refactor`). Each step is gated by the existing checks.
+- Make reversible calls without asking and record them in
+  `decisions-log.md`.
+- Log bugs in `known-issues.md`; do not fix them, unless the restructure
+  caused them or a checkpoint run cannot pass without the fix.
+- Stop the owner only for critical checks: a change to how money or stock
+  behaves, anything irreversible, or a failed checkpoint that cannot be
+  resolved.
+- Never publish test data to a public relay. Payment and order tests run on a
+  local relay only. A deletion event does not erase an event from relays.
+- Wallet connection strings are secrets: never in the repo, logs or notes.
+- Commit after each verified step and push `restructure`. Never bypass the
+  pre-commit hook. End commit messages with the co-author trailer the session
+  is told to use.
+
+## Next steps, in order
+
+1. **Storage** (map step 6): put database access behind repositories in
+   `platform-web/storage-dexie` with ports in `engine/ports`; non-money files
+   first; then collapse the schema to version 1. Dexie transactions must keep
+   their scope when code moves.
+2. **Split the rest of core** (map step 7): the remaining `legacy/` files,
+   one file per commit, `commerce.ts` last.
+3. **Checkpoint: full order run on a local relay.**
+4. **Sign-in and large hooks** (map step 8). The owner asked to borrow
+   mkstack's login design. Default if no answer: keep the existing signers and
+   `nostr-tools`, and reshape the API like mkstack's (a list of logins, one
+   hook with a method per sign-in type, an account switcher). Keep Clave
+   wake-up, remote-signer resume and signing retry.
+5. **Logic out of `ui`** (map step 9).
+6. **App `lib` into core** (map steps 10 and 11), merging logic that exists in
+   both apps. Guest contact: email required, phone optional.
+7. **Checkpoint: full order run on a local relay.**
+8. **Checkout and orders screens** (map steps 13 and 14), checkout last.
+9. **Settings, curated exports, built core** (map step 15, trimmed).
+10. **Shop template and `AGENTS.md`**, then a final order run and a pass over
+    `known-issues.md`.
+
+## Checks
+
+From each of `packages/core`, `packages/ui`, `apps/market`, `apps/merchant`:
+`bun ../../node_modules/@typescript/native/bin/tsc --noEmit -p . --pretty false`.
+
+From the root: `bun run lint`, `bun test`, `bun run cycles:check`,
+`bun run relay:check`, `bun run telemetry:check`, `bun run api:check`,
+`bun run boundaries:check`, `bun run build`, `bun run build:production`,
+`bun run build:preview`, `bun run test:browser`.
+
+State at handoff: all green; 537 unit tests, 9 browser tests, 0 import
+cycles, 123 layering violations outside `protocol/` (the to-do list),
+`protocol/` has no runtime violation.
+
+## Running an order by hand
+
+```
+RELAY_DATA_DIR=/tmp/relay-data bun scripts/dev/relay_bun.ts        # port 7777
+cd apps/merchant && VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 bunx vite --mode mock --port 5301 --host 127.0.0.1
+cd apps/market   && VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 bunx vite --mode mock --port 5302 --host 127.0.0.1
+```
+
+Use throwaway keys. Mock mode has no buyer payment path yet, so a mock order
+moves forward by the merchant confirming payment by hand. For real Lightning
+add `VITE_LIGHTNING_NETWORK=mainnet`; that needs wallet connections from the
+owner. The earlier Playwright scripts were in a temporary folder and are gone;
+they will need rewriting for the checkpoints.
+
+## Open questions for the owner
+
+- Sign-in: reshape on the existing signers (default), or adopt
+  `@nostrify/react` for login as mkstack does?
+- Inbox setup lists both app relays; the owner said "the default relay". One
+  relay or two?
+- A third way for an order to count as paid: the merchant's own wallet
+  confirms it received the invoice. Proposed, not confirmed.
+- Whether to stop the other refactor (`conduit-refactor`). Assessment: do not
+  adopt its code.
+- npm scope ownership and licence, needed only at publishing time.
