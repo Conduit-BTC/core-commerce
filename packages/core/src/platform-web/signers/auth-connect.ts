@@ -181,9 +181,7 @@ export async function resolveFailedAuthAttempt(options: {
     attemptOwnsEpoch: boolean
     replacementActive: boolean
   }
-  rollbackAndAbandon?: (
-    connection: RemoteSignerConnection
-  ) => Promise<void>
+  rollbackAndAbandon?: (connection: RemoteSignerConnection) => Promise<void>
   abandon?: (connection: RemoteSignerConnection) => void
 }): Promise<FailedAuthAttemptResolution> {
   let failure = options.failure
@@ -193,8 +191,7 @@ export async function resolveFailedAuthAttempt(options: {
     if (options.remotePersistenceStarted) {
       try {
         await (
-          options.rollbackAndAbandon ??
-          rollbackAndAbandonRemoteSignerConnection
+          options.rollbackAndAbandon ?? rollbackAndAbandonRemoteSignerConnection
         )(options.uncommittedRemote)
       } catch (cleanupError) {
         failure = cleanupError
@@ -208,10 +205,7 @@ export async function resolveFailedAuthAttempt(options: {
 
   const attemptState = options.getAttemptState()
   if (cleanupFailed) {
-    if (
-      attemptState.attemptOwnsEpoch ||
-      !attemptState.replacementActive
-    ) {
+    if (attemptState.attemptOwnsEpoch || !attemptState.replacementActive) {
       return {
         kind: "cleanup-error",
         message: REMOTE_SIGNER_CLEANUP_MESSAGE,

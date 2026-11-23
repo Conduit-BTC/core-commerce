@@ -8,22 +8,14 @@ import {
 } from "./auth-session"
 
 export type AuthStatus =
-  | "disconnected"
-  | "restoring"
-  | "connecting"
-  | "connected"
-  | "error"
+  "disconnected" | "restoring" | "connecting" | "connected" | "error"
 
 export interface RemoteSignerRecoveryState {
   restoreError: string | null
 }
 
 export type AuthSignerReadiness =
-  | "disconnected"
-  | "pending"
-  | "ready"
-  | "unavailable"
-  | "incompatible"
+  "disconnected" | "pending" | "ready" | "unavailable" | "incompatible"
 
 export type AuthConnectMode = "interactive" | "restore"
 
@@ -118,20 +110,20 @@ export function isExactDeliveryRetryScopeCurrent(input: {
     const active = input.activeSession
     return Boolean(
       active &&
-        active.userPubkey === input.owner &&
-        active.authClaim === input.currentRevision &&
-        (active.type !== "nip46" ||
-          authSessionsEqual(active, input.storedSession))
+      active.userPubkey === input.owner &&
+      active.authClaim === input.currentRevision &&
+      (active.type !== "nip46" ||
+        authSessionsEqual(active, input.storedSession))
     )
   }
   const recovery = input.recoverySession
   return Boolean(
     input.recoveryAvailable &&
-      recovery?.type === "nip46" &&
-      recovery.userPubkey === input.owner &&
-      input.retainedRevision &&
-      input.retainedRevision === input.currentRevision &&
-      authSessionsEqual(recovery, input.storedSession)
+    recovery?.type === "nip46" &&
+    recovery.userPubkey === input.owner &&
+    input.retainedRevision &&
+    input.retainedRevision === input.currentRevision &&
+    authSessionsEqual(recovery, input.storedSession)
   )
 }
 

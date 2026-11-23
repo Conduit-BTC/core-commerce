@@ -4,10 +4,6 @@ dist
 build
 coverage
 context
-# Not yet formatted: moved byte for byte from the old, ignored context folder.
-packages/core/src/react/AuthContext.tsx
-packages/core/src/platform-web/signers/auth-connect.ts
-packages/core/src/protocol/identity/auth-connection.ts
 bun.lock
 **/pnpm-lock.yaml
 **/*.gen.ts

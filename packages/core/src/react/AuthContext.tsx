@@ -7,7 +7,10 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import { CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS, CLAVE_PUSH_RELAY } from "../config"
+import {
+  CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS,
+  CLAVE_PUSH_RELAY,
+} from "../config"
 import {
   prepareLocalKeyImport,
   pasteLocalKeyFromClipboard,
@@ -88,9 +91,7 @@ import {
   AUTH_REVISION_STORAGE_KEY,
   AUTH_STORAGE_KEY,
 } from "../platform-web/storage/auth-session-store"
-import {
-  retireAuthSession,
-} from "../engine/account/auth-session-lifecycle"
+import { retireAuthSession } from "../engine/account/auth-session-lifecycle"
 import { withBrowserAuthOperationLock } from "../platform-web/signers/auth-operation-lock"
 import { AuthConnection } from "../platform-web/signers/auth-connection"
 import { createAccountIdentityScope } from "../engine/account/session"
@@ -108,7 +109,10 @@ export interface AuthContextValue {
   /** Check provider-owned authority even after the calling route unmounts. */
   isAuthGenerationCurrent: (generation: number) => boolean
   /** Account-scoped authority for replaying already signed private wraps only. */
-  isExactDeliveryRetryCurrent: (generation: number, ownerPubkey: string) => boolean
+  isExactDeliveryRetryCurrent: (
+    generation: number,
+    ownerPubkey: string
+  ) => boolean
   /** Check that an anonymous checkout has not acquired or switched accounts. */
   isGuestGenerationCurrent: (generation: number) => boolean
   method: AuthMethod | null
@@ -124,16 +128,15 @@ export interface AuthContextValue {
   cancelConnect: () => void
   capabilities: AuthSignerCapabilities
   localKeyEnabled: boolean
-  pasteLocalKey: (input: HTMLInputElement, signal: AbortSignal) => Promise<boolean>
+  pasteLocalKey: (
+    input: HTMLInputElement,
+    signal: AbortSignal
+  ) => Promise<boolean>
   connect: (options?: AuthConnectOptions) => Promise<void>
   disconnect: () => Promise<void>
 }
 
-type RemoteSignerState =
-  | "none"
-  | "verifying"
-  | "active"
-  | "recoverable"
+type RemoteSignerState = "none" | "verifying" | "active" | "recoverable"
 
 export type { AuthMethod } from "../protocol/identity/auth-session"
 
@@ -231,8 +234,12 @@ async function waitForNip07(timeoutMs: number): Promise<boolean> {
   return hasNip07()
 }
 
-export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) {
-  const localKeyEnabled = import.meta.env?.VITE_ENABLE_LOCAL_KEY_SIGNER !== "false"
+export function AuthProvider({
+  children,
+  signerClientIcon,
+}: AuthProviderProps) {
+  const localKeyEnabled =
+    import.meta.env?.VITE_ENABLE_LOCAL_KEY_SIGNER !== "false"
   const initialSessionRef = useRef<AuthSession | null>(readAuthSession())
   const [initialRemoval] = useState(readPendingLocalKeyRemoval)
   const [accountPubkey, setAccountPubkeyState] = useState<string | null>(() =>
@@ -260,20 +267,25 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
     () => initialSessionRef.current?.type ?? null
   )
   const [rememberedMethod, setRememberedMethod] = useState<AuthMethod | null>(
-    () => initialRemoval ? "local" : initialSessionRef.current?.type ?? null
+    () => (initialRemoval ? "local" : (initialSessionRef.current?.type ?? null))
   )
   const [status, setStatus] = useState<AuthStatus>(() =>
-    initialRemoval ? "error" : initialSessionRef.current ? "restoring" : "disconnected"
+    initialRemoval
+      ? "error"
+      : initialSessionRef.current
+        ? "restoring"
+        : "disconnected"
   )
-  const [error, setError] = useState<string | null>(() => initialRemoval
-    ? "Local signer removal is incomplete. Retry removal when site storage is available."
-    : null)
+  const [error, setError] = useState<string | null>(() =>
+    initialRemoval
+      ? "Local signer removal is incomplete. Retry removal when site storage is available."
+      : null
+  )
   const [remoteSignerRecovery, setRemoteSignerRecovery] =
     useState<RemoteSignerRecoveryState | null>(null)
-  const [remoteSignerState, setRemoteSignerState] =
-    useState<RemoteSignerState>(() =>
-      initialSessionRef.current?.type === "nip46" ? "verifying" : "none"
-    )
+  const [remoteSignerState, setRemoteSignerState] = useState<RemoteSignerState>(
+    () => (initialSessionRef.current?.type === "nip46" ? "verifying" : "none")
+  )
   const [authUrl, setAuthUrl] = useState<string | null>(null)
   const [nostrConnectUri, setNostrConnectUri] = useState<string | null>(null)
   const [capabilities, setCapabilities] = useState<AuthSignerCapabilities>(
@@ -308,9 +320,7 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
       }),
     []
   )
-  const remoteSignerRecoveryRef = useRef<RemoteSignerRecoveryState | null>(
-    null
-  )
+  const remoteSignerRecoveryRef = useRef<RemoteSignerRecoveryState | null>(null)
   const recoverySession = useRef<AuthSession | null>(null)
   const exactDeliveryRetryRevision = useRef<string | null>(null)
   const authorityDisplacedSession = useRef<AuthSession | null>(null)
@@ -343,7 +353,9 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
       update:
         | RemoteSignerRecoveryState
         | null
-        | ((current: RemoteSignerRecoveryState | null) => RemoteSignerRecoveryState | null)
+        | ((
+            current: RemoteSignerRecoveryState | null
+          ) => RemoteSignerRecoveryState | null)
     ) => {
       const next =
         typeof update === "function"
@@ -397,71 +409,85 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
     return true
   }, [setAccountPubkey, settleRestorePending, updateRemoteSignerRecovery])
 
-  const deactivateLocalSigner = useCallback((options: {
-    preserveSessionIdentity?: boolean
-    signerFailure?: unknown
-    preservedSession?: AuthSession | null
-    status?: AuthStatus
-    error?: string | null
-    remoteSignerRecovery?: RemoteSignerRecoveryState | null
-  } = {}) => {
-    activePairing.current?.abort()
-    activePairing.current = null
-    authEpoch.current += 1
-    setAuthGeneration(authEpoch.current)
-    connecting.current = false
-    connected.current = false
-    pendingConnection.current?.retire(options.signerFailure)
-    const connection = installedConnection.current?.remote ?? null
-    const session = options.preservedSession ?? installedConnection.current?.session ?? null
-    installedConnection.current?.retire(options.signerFailure)
-    installedConnection.current = null
-    resumeController.reset()
-    resumeVerification.current = null
-    setAuthSigner(null)
-    const preservedRemotePubkey = getRetainedAuthAccountPubkey(
-      session,
-      options.preserveSessionIdentity === true
-    )
-    setAccountPubkey(preservedRemotePubkey)
-    setPubkey(preservedRemotePubkey)
-    setMethod(null)
-    setRememberedMethod(
-      options.preserveSessionIdentity ? (session?.type ?? null) : null
-    )
-    setStatus(options.status ?? "disconnected")
-    setError(options.error ?? null)
-    const nextRecovery = options.remoteSignerRecovery ?? null
-    recoverySession.current =
-      nextRecovery && session?.type === "nip46" ? session : null
-    exactDeliveryRetryRevision.current = recoverySession.current
-      ? readAuthRevision()
-      : null
-    updateRemoteSignerRecovery(nextRecovery)
-    const preservesRemoteAccount =
-      options.preserveSessionIdentity && session?.type === "nip46"
-    setRemoteSignerState(
-      nextRecovery || preservesRemoteAccount ? "recoverable" : "none"
-    )
-    setAuthUrl(null)
-    setNostrConnectUri(null)
-    setCapabilities(NO_SIGNER_CAPABILITIES)
-    return connection
-  }, [resumeController, setAccountPubkey, updateRemoteSignerRecovery])
+  const deactivateLocalSigner = useCallback(
+    (
+      options: {
+        preserveSessionIdentity?: boolean
+        signerFailure?: unknown
+        preservedSession?: AuthSession | null
+        status?: AuthStatus
+        error?: string | null
+        remoteSignerRecovery?: RemoteSignerRecoveryState | null
+      } = {}
+    ) => {
+      activePairing.current?.abort()
+      activePairing.current = null
+      authEpoch.current += 1
+      setAuthGeneration(authEpoch.current)
+      connecting.current = false
+      connected.current = false
+      pendingConnection.current?.retire(options.signerFailure)
+      const connection = installedConnection.current?.remote ?? null
+      const session =
+        options.preservedSession ?? installedConnection.current?.session ?? null
+      installedConnection.current?.retire(options.signerFailure)
+      installedConnection.current = null
+      resumeController.reset()
+      resumeVerification.current = null
+      setAuthSigner(null)
+      const preservedRemotePubkey = getRetainedAuthAccountPubkey(
+        session,
+        options.preserveSessionIdentity === true
+      )
+      setAccountPubkey(preservedRemotePubkey)
+      setPubkey(preservedRemotePubkey)
+      setMethod(null)
+      setRememberedMethod(
+        options.preserveSessionIdentity ? (session?.type ?? null) : null
+      )
+      setStatus(options.status ?? "disconnected")
+      setError(options.error ?? null)
+      const nextRecovery = options.remoteSignerRecovery ?? null
+      recoverySession.current =
+        nextRecovery && session?.type === "nip46" ? session : null
+      exactDeliveryRetryRevision.current = recoverySession.current
+        ? readAuthRevision()
+        : null
+      updateRemoteSignerRecovery(nextRecovery)
+      const preservesRemoteAccount =
+        options.preserveSessionIdentity && session?.type === "nip46"
+      setRemoteSignerState(
+        nextRecovery || preservesRemoteAccount ? "recoverable" : "none"
+      )
+      setAuthUrl(null)
+      setNostrConnectUri(null)
+      setCapabilities(NO_SIGNER_CAPABILITIES)
+      return connection
+    },
+    [resumeController, setAccountPubkey, updateRemoteSignerRecovery]
+  )
 
-  const handleLocalKeyInvalidated = useCallback((reference: LocalKeyReference) => {
-    const session = installedConnection.current?.session ?? null
-    if (session?.type !== "local" || session.userPubkey !== reference.userPubkey ||
-        session.localKeyRevision !== reference.localKeyRevision) return
-    // A read failure is not durable removal. Preserve public reconnect metadata;
-    // signing and all pending session work stop immediately.
-    deactivateLocalSigner({
-      preserveSessionIdentity: true,
-      preservedSession: session,
-      status: "error",
-      error: "The saved local signer is unavailable. Check site storage or remove it and reimport your backed-up account.",
-    })
-  }, [deactivateLocalSigner])
+  const handleLocalKeyInvalidated = useCallback(
+    (reference: LocalKeyReference) => {
+      const session = installedConnection.current?.session ?? null
+      if (
+        session?.type !== "local" ||
+        session.userPubkey !== reference.userPubkey ||
+        session.localKeyRevision !== reference.localKeyRevision
+      )
+        return
+      // A read failure is not durable removal. Preserve public reconnect metadata;
+      // signing and all pending session work stop immediately.
+      deactivateLocalSigner({
+        preserveSessionIdentity: true,
+        preservedSession: session,
+        status: "error",
+        error:
+          "The saved local signer is unavailable. Check site storage or remove it and reimport your backed-up account.",
+      })
+    },
+    [deactivateLocalSigner]
+  )
 
   const retireInvalidatedSession = useCallback(
     async (options: {
@@ -474,9 +500,7 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
       retirementBlockedSession.current = options.session
       try {
         await retireAuthSession(options.session, {
-          ...(options.lockHeld
-            ? { withLock: async (task) => task() }
-            : {}),
+          ...(options.lockHeld ? { withLock: async (task) => task() } : {}),
         })
         if (
           !options.authorityWasRevoked &&
@@ -490,10 +514,7 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
           retirementBlockedSession.current = null
         }
         if (
-          authSessionsEqual(
-            authorityDisplacedSession.current,
-            options.session
-          )
+          authSessionsEqual(authorityDisplacedSession.current, options.session)
         ) {
           authorityDisplacedSession.current = null
         }
@@ -561,7 +582,8 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
 
   const handleRemoteSignerAdapterInvalidated = useCallback(
     (transition: RemoteSignerAdapterInvalidation) => {
-      if (installedConnection.current?.remote?.signer !== transition.source) return
+      if (installedConnection.current?.remote?.signer !== transition.source)
+        return
 
       const invalidatedSession = installedConnection.current?.session ?? null
       const revocation = invalidatedSession
@@ -604,482 +626,533 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
     [deactivateLocalSigner, retireInvalidatedSession]
   )
 
-  const connectWithoutLock = useCallback(async (options: AuthConnectAttemptOptions = {}) => {
-    const mode = options.mode ?? "interactive"
-    if (
-      !canStartAuthConnection(
-        mode,
-        remoteSignerRecoveryRef.current !== null,
-        retirementBlockedSession.current !== null
-      )
-    ) {
-      throw new Error(REMOTE_SIGNER_RECOVERY_REQUIRED_MESSAGE)
-    }
-    if (mode === "interactive" && authorityDisplacedSession.current) {
-      const displacedSession = authorityDisplacedSession.current
-      const retired = await retireInvalidatedSession({
-        session: displacedSession,
-        epoch: authEpoch.current,
-        causalMessage:
-          "This signer session changed in another tab. Reconnect the intended account to continue.",
-        authorityWasRevoked: true,
-        lockHeld: true,
-      })
-      if (!retired) throw new Error(REMOTE_SIGNER_CLEANUP_MESSAGE)
-    }
-    const storedSession = readAuthSession()
-    const exactRestoreSession =
-      recoverySession.current ?? authorityDisplacedSession.current
-    if (
-      mode === "restore" &&
-      exactRestoreSession &&
-      !authSessionsEqual(storedSession, exactRestoreSession)
-    ) {
-      throw new Error(REMOTE_SIGNER_RECOVERY_REPLACED_MESSAGE)
-    }
-    if (
-      mode === "restore" &&
-      options.restorePendingAttempt !== undefined &&
-      !isAuthRestoreAttemptCurrent(
-        restorePending.current,
-        options.restorePendingAttempt
-      )
-    ) {
-      return
-    }
-    if (connecting.current) return
-    // StrictMode and overlapping restore callers can queue behind the browser
-    // lock. If another restore connected first, this request is satisfied.
-    if (shouldReuseConnectedAuthSession(mode, connected.current)) {
-      if (mode === "restore") {
-        settleRestorePending(options.restorePendingAttempt)
-      }
-      return
-    }
-    if (connected.current) {
-      if (mode === "restore") return
-      throw new Error("Disconnect the current signer before connecting another.")
-    }
-    let requestedMethod: AuthMethod | undefined
-    let methodError: Error | null = null
-    try {
-      requestedMethod = resolveAuthConnectionMethod(mode, storedSession, options.method)
-    } catch (cause) {
-      methodError = cause instanceof Error ? cause : new Error("The saved signer method is unavailable.")
-    }
-    if (!requestedMethod) {
-      if (mode === "restore") {
-        settleRestorePending(options.restorePendingAttempt)
-      }
-      const missingSessionError = methodError ?? new Error(
-        mode === "restore"
-          ? "The saved signer session is no longer available. Connect again."
-          : "Choose a signer connection method and try again."
-      )
-      setMethod(null)
-      setStatus("error")
-      setError(missingSessionError.message)
-      setAuthUrl(null)
-      throw missingSessionError
-    }
-    connecting.current = true
-    const epoch = authEpoch.current + 1
-    authEpoch.current = epoch
-    setAuthGeneration(epoch)
-    const restoreAttempt =
-      mode === "restore" && storedSession
-        ? (options.restorePendingAttempt ??
-          beginRestorePending(storedSession.userPubkey))
-        : undefined
-    let authRevision = readAuthRevision()
-    const attemptOwnsEpoch = () => epoch === authEpoch.current
-    const restoreAttemptIsCurrent = () =>
-      mode !== "restore" ||
-      (restoreAttempt !== undefined &&
-        isAuthRestoreAttemptCurrent(restorePending.current, restoreAttempt))
-    const attemptIsCurrent = () =>
-      attemptOwnsEpoch() &&
-      !options.pairingSignal?.aborted &&
-      authRevision === readAuthRevision() &&
-      restoreAttemptIsCurrent()
-    let localCandidateSession: AuthSession | null = null
-    const attempt = new AuthConnection(attemptIsCurrent, options.pairingSignal, () => {
-      if (mode !== "restore" && localCandidateSession?.type === "local") {
-        // Record rollback/removal now, even if storage promotion is still
-        // awaiting completion. A reload must not restore a cancelled import.
-        rollbackAuthSession(localCandidateSession, storedSession)
-        writePendingLocalKeyRemoval(localCandidateSession)
-      }
-    })
-    pendingConnection.current = attempt
-    let remotePersistenceStarted = false
-    let sessionPersisted = false
-
-    setStatus(mode === "restore" ? "restoring" : "connecting")
-    setMethod(requestedMethod)
-    setRemoteSignerState(
-      requestedMethod === "nip46" ? "verifying" : "none"
-    )
-    setError(null)
-    setAuthUrl(null)
-    setNostrConnectUri(null)
-
-    try {
-      let session: AuthSession
-      let signer: NostrKeySigner
-      let connectedRemote: RemoteSignerConnection | null = null
-
-      if (requestedMethod === "nip07") {
-        const hasSigner = await waitForNip07(
-          mode === "restore"
-            ? RESTORE_INJECTION_WAIT_MS
-            : INTERACTIVE_INJECTION_WAIT_MS
+  const connectWithoutLock = useCallback(
+    async (options: AuthConnectAttemptOptions = {}) => {
+      const mode = options.mode ?? "interactive"
+      if (
+        !canStartAuthConnection(
+          mode,
+          remoteSignerRecoveryRef.current !== null,
+          retirementBlockedSession.current !== null
         )
-        if (!hasSigner) throw new Error(getMissingSignerMessage(mode))
-
-        const result = await connectNip07SignerForAuth(mode, {
-          onSessionInvalidated: handleSignerSessionInvalidated,
+      ) {
+        throw new Error(REMOTE_SIGNER_RECOVERY_REQUIRED_MESSAGE)
+      }
+      if (mode === "interactive" && authorityDisplacedSession.current) {
+        const displacedSession = authorityDisplacedSession.current
+        const retired = await retireInvalidatedSession({
+          session: displacedSession,
+          epoch: authEpoch.current,
+          causalMessage:
+            "This signer session changed in another tab. Reconnect the intended account to continue.",
+          authorityWasRevoked: true,
+          lockHeld: true,
         })
-        signer = result.signer
-        session = {
-          version: 1,
-          type: "nip07",
-          userPubkey: result.pubkey,
-        }
-      } else if (requestedMethod === "local") {
-        if (!localKeyEnabled) throw new Error("Local key sign-in is not enabled in this build.")
-        const snapshot = inspectAuthSessionStorage()
-        const selected = snapshot.status === "session" ? snapshot.session : null
-        if (!authSessionsEqual(selected, storedSession))
-          throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
-        await reconcileLocalKeyRecord(storedSession?.type === "local" ? storedSession : null)
-        if (!attemptIsCurrent()) throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
-        if (mode !== "restore" && options.localKeyImport)
-          localCandidateSession = { version: 1, type: "local", ...options.localKeyImport.reference }
-        const local = mode === "restore" && storedSession?.type === "local"
-          ? await restoreLocalKeySigner(storedSession, { onInvalidated: handleLocalKeyInvalidated })
-          : options.localKeyImport
-            ? await options.localKeyImport.persist(attemptIsCurrent, options.pairingSignal)
-            : null
-        if (!local) throw new Error("Reimport your backed-up Nostr key to connect.")
-        attempt.ownLocal(local)
-        signer = local
-        session = { version: 1, type: "local", ...local.reference }
-        localCandidateSession = session
-      } else {
-        const onAuthUrl = (url: string) => {
-          if (!attemptIsCurrent()) return
-          try {
-            const parsed = new URL(url)
-            if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-              setAuthUrl(parsed.toString())
-            }
-          } catch {
-            // Invalid remote URLs are not exposed to the browser UI.
-          }
-        }
-        const nip46Flow = options.nip46Flow ?? "bunker"
-        const signerClientMetadata = resolveSignerClientMetadata(
-          typeof window === "undefined" ? undefined : window.location.origin,
-          signerClientIcon
-        )
-        const connection =
-          mode === "restore"
-            ? storedSession?.type === "nip46"
-              ? await restoreRemoteSigner(storedSession, {
-                  onAuthUrl,
-                  onAdapterInvalidated: handleRemoteSignerAdapterInvalidated,
-                })
-              : null
-            : nip46Flow === "nostrconnect"
-              ? await pairRemoteSignerFromNostrConnect(NOSTR_CONNECT_RELAYS, {
-                  signal: options.pairingSignal,
-                  onNostrConnectUri: (uri) => {
-                    if (attemptIsCurrent()) setNostrConnectUri(uri)
-                  },
-                  onAuthUrl,
-                  onAdapterInvalidated:
-                    handleRemoteSignerAdapterInvalidated,
-                  clientMetadata: signerClientMetadata,
-                })
-              : options.bunkerUri
-                ? await pairRemoteSigner(options.bunkerUri, {
-                    signal: options.pairingSignal,
-                    onAuthUrl,
-                    onAdapterInvalidated:
-                      handleRemoteSignerAdapterInvalidated,
-                    clientMetadata: signerClientMetadata,
-                  })
-                : null
-        if (!connection) {
-          throw new Error(
-            mode === "restore"
-              ? "The saved remote signer session is unavailable. Connect it again."
-              : nip46Flow === "nostrconnect"
-                ? "Start a new Nostr Connect pairing attempt."
-                : "Paste a bunker:// connection URI from your remote signer."
-          )
-        }
-        connectedRemote = connection
-        attempt.ownRemote(connection)
-        signer = connection.signer
-        session = connection.session
+        if (!retired) throw new Error(REMOTE_SIGNER_CLEANUP_MESSAGE)
       }
-
-      const pk = session.userPubkey
-      if (!attemptIsCurrent()) {
-        throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
-      }
-
+      const storedSession = readAuthSession()
+      const exactRestoreSession =
+        recoverySession.current ?? authorityDisplacedSession.current
       if (
         mode === "restore" &&
-        JSON.stringify(readAuthSession()) !== JSON.stringify(storedSession)
+        exactRestoreSession &&
+        !authSessionsEqual(storedSession, exactRestoreSession)
       ) {
-        throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
+        throw new Error(REMOTE_SIGNER_RECOVERY_REPLACED_MESSAGE)
       }
-
-      const authClaim = claimAuthRevision()
-      if (!authClaim.persisted) {
-        throw new AuthConnectionInvariantError(
-          "authority",
-          "This browser could not establish exclusive signer authority. Check site storage permissions, clear the saved session if needed, and reconnect."
-        )
-      }
-      authRevision = authClaim.revision
-      if (!attemptIsCurrent()) {
-        throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
-      }
-      session = { ...session, authClaim: authRevision }
-      if (session.type === "local") localCandidateSession = session
-      if (connectedRemote && session.type === "nip46") {
-        connectedRemote.session = session
-      }
-
-      if (session.type === "nip46") {
-        remotePersistenceStarted = true
-        const persisted = connectedRemote
-          ? await persistRemoteSignerSession(
-              connectedRemote,
-              undefined,
-              undefined,
-              attemptIsCurrent
-            )
-          : false
-        if (!attemptIsCurrent()) {
-          throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
-        }
-        if (!persisted || !connectedRemote) {
-          throw new AuthConnectionInvariantError(
-            "storage",
-            "This browser could not save the remote signer session. Check site storage permissions and try again."
-          )
-        }
-        sessionPersisted = true
-      } else {
-        sessionPersisted = writeAuthSession(session)
-        if (session.type === "local" && !sessionPersisted)
-          throw new Error("This browser could not save the local signer session. Check site storage permissions and reimport.")
-        // The persisted revision remains the authority fence even when saving
-        // optional NIP-07 reconnect metadata is blocked.
-      }
-
-      if (!attemptIsCurrent()) {
-        throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
-      }
-      connectedRemote?.signer.assertUsable()
-
-      const boundSession = session
-      const hasSessionAuthority = () =>
-        hasAuthSessionAuthority(boundSession, sessionPersisted)
-      attempt.install(signer, session, {
-        getCapabilities: session.type === "nip46"
-          ? () => connectedRemote?.signer.capabilities ?? NO_SIGNER_CAPABILITIES
-          : session.type === "local" ? () => LOCAL_KEY_CAPABILITIES : getNip07Capabilities,
-        hasAuthority: hasSessionAuthority,
-        onInvalidated: handleSignerSessionInvalidated,
-      })
-      if (session.type === "local") {
-        await attempt.local!.commit(attemptIsCurrent, options.pairingSignal)
-      }
-      const sessionSigner = attempt.complete()
-      installedConnection.current = attempt
-      pendingConnection.current = null
-      if (connectedRemote) void commitRemoteSignerConnection(connectedRemote)
-      setAuthSigner(sessionSigner)
-      setAccountPubkey(pk)
-      setPubkey(pk)
-      setMethod(session.type)
-      setRememberedMethod(session.type)
-      recoverySession.current = null
-      exactDeliveryRetryRevision.current = null
-      authorityDisplacedSession.current = null
-      updateRemoteSignerRecovery(null)
-      setStatus("connected")
-      connected.current = true
-      resumeController.reset()
-      resumeVerification.current = null
-      setRemoteSignerState(session.type === "nip46" ? "active" : "none")
-      setCapabilities(
-        session.type === "nip46"
-          ? connectedRemote?.signer.capabilities ?? NO_SIGNER_CAPABILITIES
-          : session.type === "local" ? LOCAL_KEY_CAPABILITIES : getNip07Capabilities()
-      )
-      setAuthUrl(null)
-      setNostrConnectUri(null)
-      if (mode === "restore" && attemptIsCurrent()) {
-        settleRestorePending(restoreAttempt)
-      }
-    } catch (err) {
-      attempt.retire()
-      if (mode !== "restore" && localCandidateSession) {
-        // Live retirement already attempted metadata rollback and journaled
-        // removal. Always finish exact-candidate cleanup, even if those failed.
-        try {
-          await retireAuthSession(localCandidateSession, {
-            withLock: async task => task(),
-            retireExpectedCredentialsOnMetadataFailure: true,
-          })
-        } catch (cause) {
-          retirementBlockedSession.current = localCandidateSession
-          const message = cause instanceof AuthSessionError ? cause.message : "The imported local signer could not be removed after connection failed. Retry removal when site storage is available."
-          // Cancellation relinquishes connection authority, not cleanup
-          // recovery. Preserve a newer connection's UI when one owns it.
-          if (attemptOwnsEpoch() ||
-            (!connecting.current && !connected.current && activePairing.current === null)) {
-            setRememberedMethod("local")
-            setStatus("error")
-            setError(message)
-          }
-          throw new Error(message, { cause })
-        }
-      }
-      const resolution = await resolveFailedAuthAttempt({
-        failure: err,
-        uncommittedRemote: attempt.remote,
-        remotePersistenceStarted,
-        getAttemptState: () => {
-          const ownsEpoch = attemptOwnsEpoch()
-          return {
-            attemptIsCurrent:
-              ownsEpoch && authRevision === readAuthRevision(),
-            attemptOwnsEpoch: ownsEpoch,
-            replacementActive:
-              !ownsEpoch &&
-              (connecting.current ||
-                connected.current ||
-                activePairing.current !== null),
-          }
-        },
-      })
-      if (resolution.kind === "ignore") return
       if (
-        resolution.kind === "authority-retry" ||
-        resolution.kind === "cleanup-error"
+        mode === "restore" &&
+        options.restorePendingAttempt !== undefined &&
+        !isAuthRestoreAttemptCurrent(
+          restorePending.current,
+          options.restorePendingAttempt
+        )
       ) {
-        if (mode === "restore" && attemptIsCurrent()) {
-          settleRestorePending(restoreAttempt)
-        }
-        if (mode === "restore" && storedSession?.type === "nip46") {
-          deactivateLocalSigner({
-            status: "error",
-            error: resolution.message,
-          })
-        } else {
-          setStatus("error")
-          setError(resolution.message)
-        }
-        setNostrConnectUri(null)
-        if (resolution.reject) {
-          throw new Error(resolution.message, { cause: err })
+        return
+      }
+      if (connecting.current) return
+      // StrictMode and overlapping restore callers can queue behind the browser
+      // lock. If another restore connected first, this request is satisfied.
+      if (shouldReuseConnectedAuthSession(mode, connected.current)) {
+        if (mode === "restore") {
+          settleRestorePending(options.restorePendingAttempt)
         }
         return
       }
-      const failure = resolution.failure
-      if (mode === "restore" && attemptIsCurrent()) {
-        settleRestorePending(restoreAttempt)
+      if (connected.current) {
+        if (mode === "restore") return
+        throw new Error(
+          "Disconnect the current signer before connecting another."
+        )
       }
-      const normalizedError =
-        requestedMethod === "nip07"
-          ? normalizeSignerConnectError(failure, mode)
-          : failure instanceof Error
-            ? failure
-            : new Error("Failed to connect remote signer")
-      const msg = normalizedError.message
-      const strictRemoteRestoreFailure =
-        mode === "restore" &&
-        storedSession?.type === "nip46" &&
-        (normalizedError instanceof AuthConnectionInvariantError ||
-          requiresRemoteSignerSessionCleanup(normalizedError))
-      if (strictRemoteRestoreFailure) {
-        const revocation = revokeAuthSessionAuthority(storedSession, undefined, {
-          sessionDisposition: "discard",
-        })
-        deactivateLocalSigner({
-          status: "error",
-          error: revocation.authorityRevoked
-            ? msg
-            : `${msg} ${REMOTE_SIGNER_REVOCATION_MESSAGE}`,
-        })
-        await retireInvalidatedSession({
-          session: storedSession,
-          epoch: authEpoch.current,
-          causalMessage: msg,
-          authorityWasRevoked: revocation.authorityRevoked,
-          lockHeld: true,
-        })
-      } else if (mode === "restore" && storedSession?.type === "nip46") {
-        const currentSession = readAuthSession()
-        const preservedSession = isSameRemoteSignerCredential(
+      let requestedMethod: AuthMethod | undefined
+      let methodError: Error | null = null
+      try {
+        requestedMethod = resolveAuthConnectionMethod(
+          mode,
           storedSession,
-          currentSession
+          options.method
         )
-          ? currentSession
-          : storedSession
-        deactivateLocalSigner({
-          preserveSessionIdentity: true,
-          preservedSession,
-          status: "error",
-          error: msg,
-          remoteSignerRecovery: { restoreError: msg },
-        })
-      } else {
+      } catch (cause) {
+        methodError =
+          cause instanceof Error
+            ? cause
+            : new Error("The saved signer method is unavailable.")
+      }
+      if (!requestedMethod) {
+        if (mode === "restore") {
+          settleRestorePending(options.restorePendingAttempt)
+        }
+        const missingSessionError =
+          methodError ??
+          new Error(
+            mode === "restore"
+              ? "The saved signer session is no longer available. Connect again."
+              : "Choose a signer connection method and try again."
+          )
+        setMethod(null)
         setStatus("error")
-        setError(msg)
-        setRemoteSignerState("none")
+        setError(missingSessionError.message)
+        setAuthUrl(null)
+        throw missingSessionError
       }
-      if (
-        mode === "restore" &&
-        !strictRemoteRestoreFailure &&
-        storedSession?.type !== "nip46"
-      ) {
-        updateRemoteSignerRecovery((current) =>
-          current ? { ...current, restoreError: msg } : null
-        )
-      }
+      connecting.current = true
+      const epoch = authEpoch.current + 1
+      authEpoch.current = epoch
+      setAuthGeneration(epoch)
+      const restoreAttempt =
+        mode === "restore" && storedSession
+          ? (options.restorePendingAttempt ??
+            beginRestorePending(storedSession.userPubkey))
+          : undefined
+      let authRevision = readAuthRevision()
+      const attemptOwnsEpoch = () => epoch === authEpoch.current
+      const restoreAttemptIsCurrent = () =>
+        mode !== "restore" ||
+        (restoreAttempt !== undefined &&
+          isAuthRestoreAttemptCurrent(restorePending.current, restoreAttempt))
+      const attemptIsCurrent = () =>
+        attemptOwnsEpoch() &&
+        !options.pairingSignal?.aborted &&
+        authRevision === readAuthRevision() &&
+        restoreAttemptIsCurrent()
+      let localCandidateSession: AuthSession | null = null
+      const attempt = new AuthConnection(
+        attemptIsCurrent,
+        options.pairingSignal,
+        () => {
+          if (mode !== "restore" && localCandidateSession?.type === "local") {
+            // Record rollback/removal now, even if storage promotion is still
+            // awaiting completion. A reload must not restore a cancelled import.
+            rollbackAuthSession(localCandidateSession, storedSession)
+            writePendingLocalKeyRemoval(localCandidateSession)
+          }
+        }
+      )
+      pendingConnection.current = attempt
+      let remotePersistenceStarted = false
+      let sessionPersisted = false
+
+      setStatus(mode === "restore" ? "restoring" : "connecting")
+      setMethod(requestedMethod)
+      setRemoteSignerState(requestedMethod === "nip46" ? "verifying" : "none")
+      setError(null)
+      setAuthUrl(null)
       setNostrConnectUri(null)
-      throw normalizedError
-    } finally {
-      if (pendingConnection.current === attempt) pendingConnection.current = null
-      if (attemptOwnsEpoch()) {
-        activePairing.current = null
+
+      try {
+        let session: AuthSession
+        let signer: NostrKeySigner
+        let connectedRemote: RemoteSignerConnection | null = null
+
+        if (requestedMethod === "nip07") {
+          const hasSigner = await waitForNip07(
+            mode === "restore"
+              ? RESTORE_INJECTION_WAIT_MS
+              : INTERACTIVE_INJECTION_WAIT_MS
+          )
+          if (!hasSigner) throw new Error(getMissingSignerMessage(mode))
+
+          const result = await connectNip07SignerForAuth(mode, {
+            onSessionInvalidated: handleSignerSessionInvalidated,
+          })
+          signer = result.signer
+          session = {
+            version: 1,
+            type: "nip07",
+            userPubkey: result.pubkey,
+          }
+        } else if (requestedMethod === "local") {
+          if (!localKeyEnabled)
+            throw new Error("Local key sign-in is not enabled in this build.")
+          const snapshot = inspectAuthSessionStorage()
+          const selected =
+            snapshot.status === "session" ? snapshot.session : null
+          if (!authSessionsEqual(selected, storedSession))
+            throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
+          await reconcileLocalKeyRecord(
+            storedSession?.type === "local" ? storedSession : null
+          )
+          if (!attemptIsCurrent())
+            throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
+          if (mode !== "restore" && options.localKeyImport)
+            localCandidateSession = {
+              version: 1,
+              type: "local",
+              ...options.localKeyImport.reference,
+            }
+          const local =
+            mode === "restore" && storedSession?.type === "local"
+              ? await restoreLocalKeySigner(storedSession, {
+                  onInvalidated: handleLocalKeyInvalidated,
+                })
+              : options.localKeyImport
+                ? await options.localKeyImport.persist(
+                    attemptIsCurrent,
+                    options.pairingSignal
+                  )
+                : null
+          if (!local)
+            throw new Error("Reimport your backed-up Nostr key to connect.")
+          attempt.ownLocal(local)
+          signer = local
+          session = { version: 1, type: "local", ...local.reference }
+          localCandidateSession = session
+        } else {
+          const onAuthUrl = (url: string) => {
+            if (!attemptIsCurrent()) return
+            try {
+              const parsed = new URL(url)
+              if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+                setAuthUrl(parsed.toString())
+              }
+            } catch {
+              // Invalid remote URLs are not exposed to the browser UI.
+            }
+          }
+          const nip46Flow = options.nip46Flow ?? "bunker"
+          const signerClientMetadata = resolveSignerClientMetadata(
+            typeof window === "undefined" ? undefined : window.location.origin,
+            signerClientIcon
+          )
+          const connection =
+            mode === "restore"
+              ? storedSession?.type === "nip46"
+                ? await restoreRemoteSigner(storedSession, {
+                    onAuthUrl,
+                    onAdapterInvalidated: handleRemoteSignerAdapterInvalidated,
+                  })
+                : null
+              : nip46Flow === "nostrconnect"
+                ? await pairRemoteSignerFromNostrConnect(NOSTR_CONNECT_RELAYS, {
+                    signal: options.pairingSignal,
+                    onNostrConnectUri: (uri) => {
+                      if (attemptIsCurrent()) setNostrConnectUri(uri)
+                    },
+                    onAuthUrl,
+                    onAdapterInvalidated: handleRemoteSignerAdapterInvalidated,
+                    clientMetadata: signerClientMetadata,
+                  })
+                : options.bunkerUri
+                  ? await pairRemoteSigner(options.bunkerUri, {
+                      signal: options.pairingSignal,
+                      onAuthUrl,
+                      onAdapterInvalidated:
+                        handleRemoteSignerAdapterInvalidated,
+                      clientMetadata: signerClientMetadata,
+                    })
+                  : null
+          if (!connection) {
+            throw new Error(
+              mode === "restore"
+                ? "The saved remote signer session is unavailable. Connect it again."
+                : nip46Flow === "nostrconnect"
+                  ? "Start a new Nostr Connect pairing attempt."
+                  : "Paste a bunker:// connection URI from your remote signer."
+            )
+          }
+          connectedRemote = connection
+          attempt.ownRemote(connection)
+          signer = connection.signer
+          session = connection.session
+        }
+
+        const pk = session.userPubkey
+        if (!attemptIsCurrent()) {
+          throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
+        }
+
+        if (
+          mode === "restore" &&
+          JSON.stringify(readAuthSession()) !== JSON.stringify(storedSession)
+        ) {
+          throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
+        }
+
+        const authClaim = claimAuthRevision()
+        if (!authClaim.persisted) {
+          throw new AuthConnectionInvariantError(
+            "authority",
+            "This browser could not establish exclusive signer authority. Check site storage permissions, clear the saved session if needed, and reconnect."
+          )
+        }
+        authRevision = authClaim.revision
+        if (!attemptIsCurrent()) {
+          throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
+        }
+        session = { ...session, authClaim: authRevision }
+        if (session.type === "local") localCandidateSession = session
+        if (connectedRemote && session.type === "nip46") {
+          connectedRemote.session = session
+        }
+
+        if (session.type === "nip46") {
+          remotePersistenceStarted = true
+          const persisted = connectedRemote
+            ? await persistRemoteSignerSession(
+                connectedRemote,
+                undefined,
+                undefined,
+                attemptIsCurrent
+              )
+            : false
+          if (!attemptIsCurrent()) {
+            throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
+          }
+          if (!persisted || !connectedRemote) {
+            throw new AuthConnectionInvariantError(
+              "storage",
+              "This browser could not save the remote signer session. Check site storage permissions and try again."
+            )
+          }
+          sessionPersisted = true
+        } else {
+          sessionPersisted = writeAuthSession(session)
+          if (session.type === "local" && !sessionPersisted)
+            throw new Error(
+              "This browser could not save the local signer session. Check site storage permissions and reimport."
+            )
+          // The persisted revision remains the authority fence even when saving
+          // optional NIP-07 reconnect metadata is blocked.
+        }
+
+        if (!attemptIsCurrent()) {
+          throw new Error(SIGNER_AUTHORITY_RETRY_MESSAGE)
+        }
+        connectedRemote?.signer.assertUsable()
+
+        const boundSession = session
+        const hasSessionAuthority = () =>
+          hasAuthSessionAuthority(boundSession, sessionPersisted)
+        attempt.install(signer, session, {
+          getCapabilities:
+            session.type === "nip46"
+              ? () =>
+                  connectedRemote?.signer.capabilities ?? NO_SIGNER_CAPABILITIES
+              : session.type === "local"
+                ? () => LOCAL_KEY_CAPABILITIES
+                : getNip07Capabilities,
+          hasAuthority: hasSessionAuthority,
+          onInvalidated: handleSignerSessionInvalidated,
+        })
+        if (session.type === "local") {
+          await attempt.local!.commit(attemptIsCurrent, options.pairingSignal)
+        }
+        const sessionSigner = attempt.complete()
+        installedConnection.current = attempt
+        pendingConnection.current = null
+        if (connectedRemote) void commitRemoteSignerConnection(connectedRemote)
+        setAuthSigner(sessionSigner)
+        setAccountPubkey(pk)
+        setPubkey(pk)
+        setMethod(session.type)
+        setRememberedMethod(session.type)
+        recoverySession.current = null
+        exactDeliveryRetryRevision.current = null
+        authorityDisplacedSession.current = null
+        updateRemoteSignerRecovery(null)
+        setStatus("connected")
+        connected.current = true
+        resumeController.reset()
+        resumeVerification.current = null
+        setRemoteSignerState(session.type === "nip46" ? "active" : "none")
+        setCapabilities(
+          session.type === "nip46"
+            ? (connectedRemote?.signer.capabilities ?? NO_SIGNER_CAPABILITIES)
+            : session.type === "local"
+              ? LOCAL_KEY_CAPABILITIES
+              : getNip07Capabilities()
+        )
+        setAuthUrl(null)
         setNostrConnectUri(null)
-        connecting.current = false
+        if (mode === "restore" && attemptIsCurrent()) {
+          settleRestorePending(restoreAttempt)
+        }
+      } catch (err) {
+        attempt.retire()
+        if (mode !== "restore" && localCandidateSession) {
+          // Live retirement already attempted metadata rollback and journaled
+          // removal. Always finish exact-candidate cleanup, even if those failed.
+          try {
+            await retireAuthSession(localCandidateSession, {
+              withLock: async (task) => task(),
+              retireExpectedCredentialsOnMetadataFailure: true,
+            })
+          } catch (cause) {
+            retirementBlockedSession.current = localCandidateSession
+            const message =
+              cause instanceof AuthSessionError
+                ? cause.message
+                : "The imported local signer could not be removed after connection failed. Retry removal when site storage is available."
+            // Cancellation relinquishes connection authority, not cleanup
+            // recovery. Preserve a newer connection's UI when one owns it.
+            if (
+              attemptOwnsEpoch() ||
+              (!connecting.current &&
+                !connected.current &&
+                activePairing.current === null)
+            ) {
+              setRememberedMethod("local")
+              setStatus("error")
+              setError(message)
+            }
+            throw new Error(message, { cause })
+          }
+        }
+        const resolution = await resolveFailedAuthAttempt({
+          failure: err,
+          uncommittedRemote: attempt.remote,
+          remotePersistenceStarted,
+          getAttemptState: () => {
+            const ownsEpoch = attemptOwnsEpoch()
+            return {
+              attemptIsCurrent:
+                ownsEpoch && authRevision === readAuthRevision(),
+              attemptOwnsEpoch: ownsEpoch,
+              replacementActive:
+                !ownsEpoch &&
+                (connecting.current ||
+                  connected.current ||
+                  activePairing.current !== null),
+            }
+          },
+        })
+        if (resolution.kind === "ignore") return
+        if (
+          resolution.kind === "authority-retry" ||
+          resolution.kind === "cleanup-error"
+        ) {
+          if (mode === "restore" && attemptIsCurrent()) {
+            settleRestorePending(restoreAttempt)
+          }
+          if (mode === "restore" && storedSession?.type === "nip46") {
+            deactivateLocalSigner({
+              status: "error",
+              error: resolution.message,
+            })
+          } else {
+            setStatus("error")
+            setError(resolution.message)
+          }
+          setNostrConnectUri(null)
+          if (resolution.reject) {
+            throw new Error(resolution.message, { cause: err })
+          }
+          return
+        }
+        const failure = resolution.failure
+        if (mode === "restore" && attemptIsCurrent()) {
+          settleRestorePending(restoreAttempt)
+        }
+        const normalizedError =
+          requestedMethod === "nip07"
+            ? normalizeSignerConnectError(failure, mode)
+            : failure instanceof Error
+              ? failure
+              : new Error("Failed to connect remote signer")
+        const msg = normalizedError.message
+        const strictRemoteRestoreFailure =
+          mode === "restore" &&
+          storedSession?.type === "nip46" &&
+          (normalizedError instanceof AuthConnectionInvariantError ||
+            requiresRemoteSignerSessionCleanup(normalizedError))
+        if (strictRemoteRestoreFailure) {
+          const revocation = revokeAuthSessionAuthority(
+            storedSession,
+            undefined,
+            {
+              sessionDisposition: "discard",
+            }
+          )
+          deactivateLocalSigner({
+            status: "error",
+            error: revocation.authorityRevoked
+              ? msg
+              : `${msg} ${REMOTE_SIGNER_REVOCATION_MESSAGE}`,
+          })
+          await retireInvalidatedSession({
+            session: storedSession,
+            epoch: authEpoch.current,
+            causalMessage: msg,
+            authorityWasRevoked: revocation.authorityRevoked,
+            lockHeld: true,
+          })
+        } else if (mode === "restore" && storedSession?.type === "nip46") {
+          const currentSession = readAuthSession()
+          const preservedSession = isSameRemoteSignerCredential(
+            storedSession,
+            currentSession
+          )
+            ? currentSession
+            : storedSession
+          deactivateLocalSigner({
+            preserveSessionIdentity: true,
+            preservedSession,
+            status: "error",
+            error: msg,
+            remoteSignerRecovery: { restoreError: msg },
+          })
+        } else {
+          setStatus("error")
+          setError(msg)
+          setRemoteSignerState("none")
+        }
+        if (
+          mode === "restore" &&
+          !strictRemoteRestoreFailure &&
+          storedSession?.type !== "nip46"
+        ) {
+          updateRemoteSignerRecovery((current) =>
+            current ? { ...current, restoreError: msg } : null
+          )
+        }
+        setNostrConnectUri(null)
+        throw normalizedError
+      } finally {
+        if (pendingConnection.current === attempt)
+          pendingConnection.current = null
+        if (attemptOwnsEpoch()) {
+          activePairing.current = null
+          setNostrConnectUri(null)
+          connecting.current = false
+        }
       }
-    }
-  }, [
-    beginRestorePending,
-    deactivateLocalSigner,
-    handleRemoteSignerAdapterInvalidated,
-    handleSignerSessionInvalidated,
-    handleLocalKeyInvalidated,
-    resumeController,
-    retireInvalidatedSession,
-    setAccountPubkey,
-    settleRestorePending,
-    signerClientIcon,
-    localKeyEnabled,
-    updateRemoteSignerRecovery,
-  ])
+    },
+    [
+      beginRestorePending,
+      deactivateLocalSigner,
+      handleRemoteSignerAdapterInvalidated,
+      handleSignerSessionInvalidated,
+      handleLocalKeyInvalidated,
+      resumeController,
+      retireInvalidatedSession,
+      setAccountPubkey,
+      settleRestorePending,
+      signerClientIcon,
+      localKeyEnabled,
+      updateRemoteSignerRecovery,
+    ]
+  )
 
   const connect = useCallback(
     async (options: AuthConnectOptions = {}) => {
@@ -1091,9 +1164,7 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
           retirementBlockedSession.current !== null
         )
       ) {
-        const recoveryError = new Error(
-          REMOTE_SIGNER_RECOVERY_REQUIRED_MESSAGE
-        )
+        const recoveryError = new Error(REMOTE_SIGNER_RECOVERY_REQUIRED_MESSAGE)
         setError(recoveryError.message)
         throw recoveryError
       }
@@ -1103,7 +1174,9 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
       activePairing.current = null
       setNostrConnectUri(null)
       if (connected.current) {
-        throw new Error("Disconnect the current signer before connecting another.")
+        throw new Error(
+          "Disconnect the current signer before connecting another."
+        )
       }
       const storedSession = mode === "restore" ? readAuthSession() : null
       const exactRestoreSession =
@@ -1113,9 +1186,7 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
         exactRestoreSession &&
         !authSessionsEqual(storedSession, exactRestoreSession)
       ) {
-        const replacedError = new Error(
-          REMOTE_SIGNER_RECOVERY_REPLACED_MESSAGE
-        )
+        const replacedError = new Error(REMOTE_SIGNER_RECOVERY_REPLACED_MESSAGE)
         setError(replacedError.message)
         updateRemoteSignerRecovery((current) =>
           current ? { ...current, restoreError: replacedError.message } : null
@@ -1125,9 +1196,16 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
       let requestedMethod: AuthMethod | undefined
       let methodError: Error | null = null
       try {
-        requestedMethod = resolveAuthConnectionMethod(mode, storedSession, options.method)
+        requestedMethod = resolveAuthConnectionMethod(
+          mode,
+          storedSession,
+          options.method
+        )
       } catch (cause) {
-        methodError = cause instanceof Error ? cause : new Error("The saved signer method is unavailable.")
+        methodError =
+          cause instanceof Error
+            ? cause
+            : new Error("The saved signer method is unavailable.")
       }
       const pendingRestoreAttempt =
         mode === "restore" && storedSession
@@ -1135,9 +1213,11 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
           : restorePending.current.attempt
       if (!requestedMethod) {
         if (mode === "restore") settleRestorePending(pendingRestoreAttempt)
-        const missingSessionError = methodError ?? new Error(
-          "The saved signer session is no longer available. Connect again."
-        )
+        const missingSessionError =
+          methodError ??
+          new Error(
+            "The saved signer session is no longer available. Connect again."
+          )
         if (mode === "restore") {
           deactivateLocalSigner({
             status: "error",
@@ -1165,10 +1245,18 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
 
       let preparedLocal: LocalKeyImport | undefined
       try {
-        if (requestedMethod === "local" && mode === "interactive" && options.localKeyInput)
-          preparedLocal = prepareLocalKeyImport(options.localKeyInput, { onInvalidated: handleLocalKeyInvalidated })
+        if (
+          requestedMethod === "local" &&
+          mode === "interactive" &&
+          options.localKeyInput
+        )
+          preparedLocal = prepareLocalKeyImport(options.localKeyInput, {
+            onInvalidated: handleLocalKeyInvalidated,
+          })
       } catch {
-        const importError = new Error("Import failed. Check your existing key and try again.")
+        const importError = new Error(
+          "Import failed. Check your existing key and try again."
+        )
         setStatus("error")
         setError(importError.message)
         throw importError
@@ -1186,21 +1274,18 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
 
       let operationStarted = false
       try {
-        await withBrowserAuthOperationLock(
-          () => {
-            operationStarted = true
-            return connectWithoutLock(attemptOptions)
-          },
-          pairingController?.signal
-        )
+        await withBrowserAuthOperationLock(() => {
+          operationStarted = true
+          return connectWithoutLock(attemptOptions)
+        }, pairingController?.signal)
       } catch (cause) {
         if (pairingController?.signal.aborted) return
         if (operationStarted) throw cause
 
         const lockError = new Error(
           cause instanceof Error &&
-          cause.message ===
-            "Another signer operation is still active in this browser. Try again shortly."
+            cause.message ===
+              "Another signer operation is still active in this browser. Try again shortly."
             ? cause.message
             : "This browser could not start the signer connection. Check site storage permissions, then try again."
         )
@@ -1281,70 +1366,70 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
     [deactivateLocalSigner, settleRestorePending]
   )
 
-  const disconnect = useCallback(
-    async () => {
-      // Cancel background payment work before asynchronous credential cleanup.
-      // Keep the invalidated epoch private so a render during queued cleanup
-      // cannot capture it as a fresh, current continuation generation.
-      // Revoke saved signed retries before asynchronous credential cleanup.
-      accountIdentity.setPubkey(null)
-      connected.current = false
-      authEpoch.current += 1
-      const expectedSession =
-        recoverySession.current ??
-        authorityDisplacedSession.current ??
-        retirementBlockedSession.current ??
-        installedConnection.current?.session ??
-        readAuthSession()
-      const recoveryRequired = remoteSignerRecoveryRef.current !== null
-      if (expectedSession) retirementBlockedSession.current = expectedSession
-      const revocation = expectedSession
-        ? revokeAuthSessionAuthority(expectedSession, undefined, {
-            sessionDisposition: "discard",
-          })
-        : null
-      pendingConnection.current?.retire()
-      installedConnection.current?.retire()
-      invalidatePendingRestoreForDisconnect()
-      activePairing.current?.abort()
-      activePairing.current = null
-      setNostrConnectUri(null)
-      try {
-        await withBrowserAuthOperationLock(() =>
-          disconnectWithoutLock(expectedSession)
-        )
-      } catch (cause) {
-        const message = expectedSession?.type === "local"
-          ? cause instanceof AuthSessionError ? cause.message : "The stored local signer could not be removed. Signing is disconnected. Retry removal when site storage is available."
+  const disconnect = useCallback(async () => {
+    // Cancel background payment work before asynchronous credential cleanup.
+    // Keep the invalidated epoch private so a render during queued cleanup
+    // cannot capture it as a fresh, current continuation generation.
+    // Revoke saved signed retries before asynchronous credential cleanup.
+    accountIdentity.setPubkey(null)
+    connected.current = false
+    authEpoch.current += 1
+    const expectedSession =
+      recoverySession.current ??
+      authorityDisplacedSession.current ??
+      retirementBlockedSession.current ??
+      installedConnection.current?.session ??
+      readAuthSession()
+    const recoveryRequired = remoteSignerRecoveryRef.current !== null
+    if (expectedSession) retirementBlockedSession.current = expectedSession
+    const revocation = expectedSession
+      ? revokeAuthSessionAuthority(expectedSession, undefined, {
+          sessionDisposition: "discard",
+        })
+      : null
+    pendingConnection.current?.retire()
+    installedConnection.current?.retire()
+    invalidatePendingRestoreForDisconnect()
+    activePairing.current?.abort()
+    activePairing.current = null
+    setNostrConnectUri(null)
+    try {
+      await withBrowserAuthOperationLock(() =>
+        disconnectWithoutLock(expectedSession)
+      )
+    } catch (cause) {
+      const message =
+        expectedSession?.type === "local"
+          ? cause instanceof AuthSessionError
+            ? cause.message
+            : "The stored local signer could not be removed. Signing is disconnected. Retry removal when site storage is available."
           : revocation?.authorityRevoked
-          ? REMOTE_SIGNER_CLEANUP_MESSAGE
-          : REMOTE_SIGNER_REVOCATION_MESSAGE
-        if (recoveryRequired && remoteSignerRecoveryRef.current) {
-          setStatus("error")
-          setError(message)
-          updateRemoteSignerRecovery((current) =>
-            current ? { ...current, restoreError: message } : null
-          )
-        } else {
-          const connection = deactivateLocalSigner({
-            preserveSessionIdentity: expectedSession?.type === "local",
-            preservedSession: expectedSession,
-            status: "error",
-            error: message,
-          })
-          if (connection) void connection.bunkerSigner.close()
-        }
-        throw new Error(message, { cause })
+            ? REMOTE_SIGNER_CLEANUP_MESSAGE
+            : REMOTE_SIGNER_REVOCATION_MESSAGE
+      if (recoveryRequired && remoteSignerRecoveryRef.current) {
+        setStatus("error")
+        setError(message)
+        updateRemoteSignerRecovery((current) =>
+          current ? { ...current, restoreError: message } : null
+        )
+      } else {
+        const connection = deactivateLocalSigner({
+          preserveSessionIdentity: expectedSession?.type === "local",
+          preservedSession: expectedSession,
+          status: "error",
+          error: message,
+        })
+        if (connection) void connection.bunkerSigner.close()
       }
-    },
-    [
-      accountIdentity,
-      disconnectWithoutLock,
-      deactivateLocalSigner,
-      invalidatePendingRestoreForDisconnect,
-      updateRemoteSignerRecovery,
-    ]
-  )
+      throw new Error(message, { cause })
+    }
+  }, [
+    accountIdentity,
+    disconnectWithoutLock,
+    deactivateLocalSigner,
+    invalidatePendingRestoreForDisconnect,
+    updateRemoteSignerRecovery,
+  ])
 
   const verifyRemoteSignerAfterResume = useCallback((): Promise<void> => {
     const connection = installedConnection.current?.remote ?? null
@@ -1472,7 +1557,9 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
       retirementBlockedSession.current = pendingRemoval
       setRememberedMethod("local")
       setStatus("error")
-      setError("Local signer removal is incomplete. Retry removal when site storage is available.")
+      setError(
+        "Local signer removal is incomplete. Retry removal when site storage is available."
+      )
       return
     }
     const stored = initialSessionRef.current
@@ -1494,8 +1581,10 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
 
   useEffect(() => {
     const markResumeVerificationRequired = (
-      state: Extract<RemoteSignerState, "verifying" | "recoverable"> =
-        "verifying"
+      state: Extract<
+        RemoteSignerState,
+        "verifying" | "recoverable"
+      > = "verifying"
     ) => {
       const connection = installedConnection.current?.remote ?? null
       if (
@@ -1553,10 +1642,7 @@ export function AuthProvider({ children, signerClientIcon }: AuthProviderProps) 
 
   useEffect(() => {
     function handleStorage(event: StorageEvent): void {
-      if (
-        event.key === AUTH_REVISION_STORAGE_KEY ||
-        event.key === null
-      ) {
+      if (event.key === AUTH_REVISION_STORAGE_KEY || event.key === null) {
         if (
           !connected.current &&
           !connecting.current &&
