@@ -4,13 +4,11 @@ import {
   reconcileInterruptedOrderProofDelivery,
   reconcileLegacyInterruptedOrderPayment,
   type OrderLifecycle,
+  clearOrderPaymentClaim,
+  readOrderPaymentClaim,
 } from "@conduit/core"
 
 import { isOrderPaymentRunning } from "./order-payment-service"
-import {
-  clearOrderPaymentClaim,
-  readOrderPaymentClaim,
-} from "./order-payment-session"
 
 export interface OrderPaymentRecoveryDependencies {
   readOrderPaymentClaim: typeof readOrderPaymentClaim

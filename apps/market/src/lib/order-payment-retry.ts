@@ -1,5 +1,8 @@
-import { getOrderLifecycle, hasCheckoutPaymentProgress } from "@conduit/core"
-import type { OrderPaymentAddressUpdate } from "./order-payment-address"
+import {
+  getOrderLifecycle,
+  hasCheckoutPaymentProgress,
+  type OrderPaymentAddressUpdate,
+} from "@conduit/core"
 import {
   runOrderPayment,
   runOrderPaymentWithUpdatedAddress,

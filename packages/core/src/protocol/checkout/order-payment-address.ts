@@ -1,0 +1,38 @@
+import {
+  getProfilePaymentAddress,
+  type SelectedProfileContext,
+} from "../identity/profile-frontier"
+
+export type OrderPaymentAddressUpdate = {
+  orderId: string
+  merchantPubkey: string
+  previousAddress: string
+  newAddress: string
+  expectedUpdatedAt: number
+}
+
+/** Assess the selected signed authority independently of lifecycle admission. */
+export function assessOrderPaymentAddress(
+  context: SelectedProfileContext | undefined,
+  merchantPubkey: string,
+  savedAddress: string
+):
+  | "unchanged"
+  | "unavailable"
+  | "current_address_unusable"
+  | "current_address_changed" {
+  if (context?.persistence === "unavailable") {
+    throw new Error(
+      "Saved profile authority is unavailable. Restore local storage and check the payment address again."
+    )
+  }
+  if (context?.profile.pubkey !== merchantPubkey || !context.frontier) {
+    return "unavailable"
+  }
+  const address = getProfilePaymentAddress(context)
+  if (!address) return "current_address_unusable"
+  if (address.toLowerCase() !== savedAddress.trim().toLowerCase()) {
+    return "current_address_changed"
+  }
+  return "unchanged"
+}

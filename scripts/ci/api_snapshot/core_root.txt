@@ -1,5 +1,5 @@
 # @conduit/core
-# 2139 names: 1266 value, 844 type, 29 value+type
+# 2180 names: 1299 value, 852 type, 29 value+type
 value      ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE
 value      ACCOUNT_NETWORK_LOCAL_STATE_VERSION
 value      ACCOUNT_NETWORK_ROUTING_POLICY_VERSION
@@ -7,6 +7,7 @@ value      ACCOUNT_NETWORK_SINGLE_PUBLISH_WARNING
 value      ACCOUNT_SUGGESTION_LIMIT
 value      ADDRESS_VALIDATION_V1_COUNTRIES
 value      AMBER_INSTALL_URL
+value      AMBIGUOUS_PAYMENT_WARNING
 value      ANON_ZAP_ALLOWED_TAGS
 value      ANON_ZAP_PROVIDER_ATTESTATION_TAG
 value      APP_RELAY_REGISTRY_VERSION
@@ -170,7 +171,12 @@ type       CheckoutIntentError
 type       CheckoutIntentItem
 type       CheckoutIntentParseResult
 type       CheckoutPartnerRegistration
+type       CheckoutPaymentStage
+type       CheckoutPaymentTarget
+type       CheckoutPaymentTargetOption
 type       CheckoutSource
+type       CheckoutZapMode
+type       CheckoutZapRequestDraft
 type       ClaimedOrderLifecyclePatchResult
 type       ClaimedOrderLifecyclePaymentAuthorityFenceResult
 type       CommerceCapabilities
@@ -509,6 +515,7 @@ type       OrderLifecycle
 type       OrderLifecycleItem
 type       OrderLifecyclePhase
 type       OrderMessageTypeSchema
+type       OrderPaymentAddressUpdate
 type       OrderPaymentClaimInput
 type       OrderPaymentClaimResult
 type       OrderPaymentPreparationFailureResult
@@ -941,6 +948,7 @@ type       ShopperTrustSignalSource
 type       ShopperTrustSignalState
 type       Signature
 type       SignedAnonZapRequest
+type       SignedCheckoutZapRequest
 type       SignedEmptyInboxDeclarationEventEvidence
 type       SignedEventRelayReadResult
 type       SignedNostrEvent
@@ -1016,6 +1024,7 @@ type       WalletNetwork
 type       WalletPayInvoiceCapability
 type       WalletPayInvoiceInput
 type       WalletPayInvoiceResult
+type       WalletPaymentConstraint
 type       WalletPaymentDiagnostic
 type       WalletPaymentTarget
 type       WalletProviderId
@@ -1094,6 +1103,7 @@ value      assertProjectTipSignature
 value      assertSafeNip65RelayList
 value      assertSafeNip65RelayTags
 value      assertSafeReplaceablePublish
+value      assessOrderPaymentAddress
 value      attachEventSourceRelayUrl
 value      authSessionsEqual
 value      authorizeAnonZapCheckout
@@ -1106,10 +1116,12 @@ value      bindProtectedInboxHistoryCursor
 value      buildAccountNetworkSettingsView
 value      buildAnonZapCheckoutContent
 value      buildBugReportUrl
+value      buildCheckoutPricingIntent
 value      buildConduitClientTag
 value      buildConduitHandlerEventContent
 value      buildConduitHandlerEventTags
 value      buildContactListUpdateTags
+value      buildDefaultZapContent
 value      buildDirectMessageRumor
 value      buildFixedShippingOptionEventDraft
 value      buildLightningPaymentProofMessage
@@ -1136,6 +1148,7 @@ value      buildShippingOptionDeletionEventDraft
 value      buildShippingOptionReadBatches
 value      buildShippingPolicyEventDraft
 value      buildShopperPresetsDocument
+value      buildZapRequestContent
 value      bumpAuthRevision
 value      cacheOrderMessageRumor
 value      cacheParsedDirectMessage
@@ -1153,6 +1166,8 @@ value      captureCartPurchase
 value      captureCheckoutIntentFragment
 value      cartItemInputFromProductSelection
 value      cartItemsMatchCurrentProducts
+value      checkOrderPaymentAddressForRenewal
+value      checkOrderPaymentAddressUpdate
 value      checkoutPartnerRegistry
 value      checkoutReferralSessionFence
 value      checkoutSourceFromReferrer
@@ -1174,6 +1189,7 @@ value      clearCartRepositoryPurchase
 value      clearCheckoutReferral
 value      clearCheckoutShippingSession
 value      clearLocalKeyClipboard
+value      clearOrderPaymentClaim
 value      clearPendingLocalKeyRemoval
 value      clearProtectedReadAuthenticationSuppression
 value      clearSessionGuestOrderSigningIdentity
@@ -1383,7 +1399,14 @@ value      getCatalogAuthorKey
 value      getCatalogAuthorPubkeys
 value      getCategoryFacetOptions
 value      getCategorySuggestionOptions
+value      getCheckoutOrderPaymentTarget
+value      getCheckoutPaymentTargetOptions
+value      getCheckoutPaymentTargetValue
+value      getCheckoutPublicZapSigner
 value      getCheckoutReferralClaim
+value      getCheckoutShippingCost
+value      getCheckoutZapTargetAddress
+value      getCheckoutZapVisibility
 value      getClientErrorMessage
 value      getCommerceInbox
 value      getCommerceReadRelayUrls
@@ -1422,9 +1445,11 @@ value      getInboxDeclarationEvidence
 value      getInboxRelayCandidates
 value      getInvalidNwcUriDiagnostic
 value      getInvoiceCheckoutUnavailableReasons
+value      getKnownWalletPaymentConstraint
 value      getLightningInvoiceNetwork
 value      getLightningNetworkMismatchMessage
 value      getListingAvailabilityDisplay
+value      getLnurlReadyForCheckoutPayment
 value      getLocalProductDeletionSnapshot
 value      getLocalProductStockRecoveryForOrder
 value      getMarketplaceProducts
@@ -1441,6 +1466,7 @@ value      getMerchantOrderReopenTransition
 value      getMerchantPaymentLud16
 value      getMerchantPaymentProfileState
 value      getMerchantPaymentReadiness
+value      getMerchantProfileAuthenticatedPubkey
 value      getMerchantShippingPolicyCoordinate
 value      getMerchantStorefront
 value      getNextProfileEventCreatedAt
@@ -1449,6 +1475,7 @@ value      getNip05VerificationCacheId
 value      getNip46CredentialIdentity
 value      getNwcConnectionDiagnostics
 value      getNwcErrorCode
+value      getNwcPaymentReadiness
 value      getNwcRelayDiagnostics
 value      getNwcUriFingerprint
 value      getOrderCompanionNotificationContentOrderId
@@ -1577,6 +1604,7 @@ value      inboxDiscoveryRelayUrls
 value      includeDefaultRelaySettingsEntries
 value      incrementCartRepositoryItem
 value      inferConduitAppOrigin
+value      inferMerchantOrigin
 value      ingestRelayListEvent
 value      initializeCheckoutShippingSession
 value      initializeMerchantInventoryProduct
@@ -1595,6 +1623,7 @@ value      isAccountRelaySettingsScope
 value      isAddressDirectPaymentBlocking
 value      isAddressRegionRequired
 value      isAddressValidityBlocking
+value      isAmbiguousCheckoutPaymentError
 value      isAmountlessLightningInvoice
 value      isApprovedCompatibilityOrderRelayPlan
 value      isAuthSessionRevoked
@@ -1606,6 +1635,7 @@ value      isCartAvailabilityReadComplete
 value      isCartHudPreparationEnabled
 value      isCartProductAvailabilityBlocking
 value      isCheckoutPartnerCode
+value      isCheckoutPublicZapMode
 value      isCommerceReadIncomplete
 value      isCompleteProtectedInboxRead
 value      isConduitConfigured
@@ -1647,6 +1677,7 @@ value      isProductDeletedByNip09
 value      isProductDiscoveryReadIncomplete
 value      isProductListingEventReplayEligible
 value      isPublicNetworkHostname
+value      isPublicZapContentEditable
 value      isRelayInCooldown
 value      isRelayRateLimited
 value      isRelaySetupIncomplete
@@ -1690,6 +1721,7 @@ value      markAccountNetworkSetupPrompt
 value      markAuthSessionRevoked
 value      markDirectMessageConversationRead
 value      markProductListingDeliveryReady
+value      marketWalletPaymentCoordinator
 value      matchesConversationSearch
 value      matchesMerchantOrderAcceptance
 value      mediaServerPreferenceEvidenceFacts
@@ -1805,6 +1837,7 @@ value      partitionByHealth
 value      partitionByHealthSnapshot
 value      patchClaimedOrderLifecyclePayment
 value      patchOrderLifecycle
+value      payCheckoutInvoice
 value      paymentProofActionSchema
 value      paymentProofDeliveryStatusSchema
 value      paymentProofMessageSchema
@@ -1831,6 +1864,7 @@ value      planRelaysWithSnapshot
 value      prepareAccountNetworkPreferencesPresentation
 value      prepareCartFulfillment
 value      prepareCheckoutIntent
+value      prepareGuestProjectTip
 value      prepareProductCatalog
 value      prepareProductDeletionDeliveryJob
 value      prepareProductDeletionResolver
@@ -1897,6 +1931,7 @@ value      readMediaServerPreferences
 value      readMerchantAcceptedOrder
 value      readMerchantInventoryAvailability
 value      readNip07RelayPreferences
+value      readOrderPaymentClaim
 value      readPendingLocalKeyRemoval
 value      readProductDeletionAcknowledgedSourceRelayUrls
 value      readProtectedInbox
@@ -1930,6 +1965,7 @@ value      recordPrivateDelivery
 value      recordRelayFailure
 value      recordRelayRateLimit
 value      recordRelaySuccess
+value      recoverCheckoutZapTargetAddress
 value      recoverMerchantInventoryProduct
 value      redistributeAccountNetworkInboxDeclaration
 value      reduceCachedProfileRows
@@ -1941,6 +1977,7 @@ value      refreshRelaySessionSettings
 value      refreshRelaySessionSettingsWhenIdle
 value      relayTargetsFromUrls
 value      rememberCheckoutOrderAttempt
+value      rememberOrderPaymentClaim
 value      rememberPublishedShippingEvidence
 value      removeCartRepositoryItem
 value      removeMediaServerPreference
@@ -1953,6 +1990,7 @@ value      replaceAccountNetworkPreferredRelayOrder
 value      replaceAccountNetworkRelayScans
 value      replaceAccountNetworkRoutingPolicy
 value      replaceOrderPaymentTarget
+value      requestCheckoutLnurlInvoice
 value      requirePublishableContactListSnapshot
 value      requiredProductListingRecoveryRelayUrls
 value      requiresAcceptedOrderPaymentContinuation
@@ -1963,6 +2001,7 @@ value      resolveCartShippingCost
 value      resolveCheckoutAttribution
 value      resolveCheckoutPartnerCode
 value      resolveCheckoutPartnerDomain
+value      resolveCheckoutPaymentTarget
 value      resolveConduitSession
 value      resolveDmCompatibilityOrderRoutingEnabled
 value      resolveE2eRelayIsolation
@@ -2010,6 +2049,7 @@ value      sanitizePhoneInput
 value      sanitizeProfileMedia
 value      sanitizeShippingPhoneInput
 value      saveMediaServerDraft
+value      savePaymentAttempt
 value      saveRelaySettings
 value      scanRelaySettingsEntry
 value      scoreProfileSearchMatch
@@ -2083,6 +2123,7 @@ value      toReviewedMediaServerEvidence
 value      tryNormalizeRelayUrl
 value      unwrapGiftWrap
 value      unwrapPrivateMessageEnvelope
+value      updatePaymentAttempt
 value      updateRelaySettingsEntry
 value      uploadPreparedProductImage
 value      upsertRelaySettingsEntry

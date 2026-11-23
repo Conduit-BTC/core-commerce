@@ -30,9 +30,8 @@ import {
   type SignedPublicNostrEvent,
   type StagedOrderLifecycleInput,
   rememberCheckoutOrderAttempt,
+  inferMerchantOrigin,
 } from "@conduit/core"
-
-import { inferMerchantOrigin } from "./merchant-links"
 
 /**
  * Shared buyer order-message publishing (extracted from `checkout.tsx` so the

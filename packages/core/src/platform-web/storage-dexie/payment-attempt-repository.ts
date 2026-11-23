@@ -1,4 +1,5 @@
-import { db, type StoredPaymentAttempt } from "@conduit/core"
+import { db } from "./database"
+import type { StoredPaymentAttempt } from "../../protocol/checkout/model"
 
 export async function savePaymentAttempt(
   attempt: StoredPaymentAttempt

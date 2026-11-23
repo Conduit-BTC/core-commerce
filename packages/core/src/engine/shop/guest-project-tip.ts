@@ -1,12 +1,14 @@
 import {
   fetchLnurlInvoice,
   fetchLnurlPayMetadata,
+} from "../../wallets/lightning-address/lnurl"
+import {
   PROJECT_TIP_LIGHTNING_ADDRESS,
-  isValidLightningInvoice,
-  validateLightningInvoiceForPayment,
   validateProjectTipAmount,
-  type PreparedProjectTip,
-} from "@conduit/core"
+} from "../../protocol/checkout/project-tip-authorization"
+import { isValidLightningInvoice } from "../../protocol/checkout/lightning-invoice"
+import { validateLightningInvoiceForPayment } from "../wallet/lightning-network"
+import type { PreparedProjectTip } from "./project-tip"
 
 /** Guest tips are ordinary Lightning payments, without a public zap message. */
 export async function prepareGuestProjectTip(

@@ -18,6 +18,7 @@ import {
   db,
   type OrderLifecycle,
   type PrivateMessageEvent,
+  AMBIGUOUS_PAYMENT_WARNING,
 } from "@conduit/core"
 import { ConduitDB } from "@conduit/core/db"
 import {
@@ -28,7 +29,6 @@ import {
   type OrderPaymentContext,
   type OrderPaymentDependencies,
 } from "../apps/market/src/lib/order-payment-service"
-import { AMBIGUOUS_PAYMENT_WARNING } from "../apps/market/src/lib/payment-rails"
 import {
   bolt11PaymentHashField,
   bolt11PlainDescriptionField,

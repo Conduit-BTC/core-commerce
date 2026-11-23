@@ -1,22 +1,19 @@
 import {
   getOrderPaymentAddressReplacementAdmission,
   getOrderPaymentTargetReplacementAdmission,
-  getProfiles,
+} from "../../protocol/checkout/order-lifecycle-rules"
+import { getProfiles } from "../catalog/commerce"
+import {
   getProfilePaymentAddress,
   hasFreshProfilePaymentAddress,
-  normalizePubkey,
-  type OrderLifecycle,
-  type SelectedProfileContext,
-} from "@conduit/core"
-import { getMerchantProfileAuthenticatedPubkey } from "../hooks/useMerchantTrustContext"
-
-export type OrderPaymentAddressUpdate = {
-  orderId: string
-  merchantPubkey: string
-  previousAddress: string
-  newAddress: string
-  expectedUpdatedAt: number
-}
+} from "../../protocol/identity/profile-frontier"
+import { normalizePubkey } from "../../protocol/kernel/pubkey"
+import type { OrderLifecycle } from "../../protocol/checkout/model"
+import { getMerchantProfileAuthenticatedPubkey } from "../../protocol/identity/merchant-trust-context"
+import {
+  assessOrderPaymentAddress,
+  type OrderPaymentAddressUpdate,
+} from "../../protocol/checkout/order-payment-address"
 
 type OrderPaymentAddressAuthority = {
   accountPubkey?: string | null
@@ -38,32 +35,6 @@ type OrderPaymentAddressCheck =
         | "current_address_changed"
     }
   | { status: "updated"; update: OrderPaymentAddressUpdate }
-
-/** Assess the selected signed authority independently of lifecycle admission. */
-export function assessOrderPaymentAddress(
-  context: SelectedProfileContext | undefined,
-  merchantPubkey: string,
-  savedAddress: string
-):
-  | "unchanged"
-  | "unavailable"
-  | "current_address_unusable"
-  | "current_address_changed" {
-  if (context?.persistence === "unavailable") {
-    throw new Error(
-      "Saved profile authority is unavailable. Restore local storage and check the payment address again."
-    )
-  }
-  if (context?.profile.pubkey !== merchantPubkey || !context.frontier) {
-    return "unavailable"
-  }
-  const address = getProfilePaymentAddress(context)
-  if (!address) return "current_address_unusable"
-  if (address.toLowerCase() !== savedAddress.trim().toLowerCase()) {
-    return "current_address_changed"
-  }
-  return "unchanged"
-}
 
 /** Check current signed payment evidence without changing the saved order. */
 export async function checkOrderPaymentAddressUpdate(

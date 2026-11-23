@@ -57,6 +57,7 @@ import {
   readCheckoutShippingCapabilityInitialization,
   initializeCheckoutShippingSession,
   writeCheckoutShippingSession,
+  buildCheckoutPricingIntent,
 } from "@conduit/core"
 import {
   Avatar,
@@ -105,7 +106,6 @@ import {
   type UseWalletsReturn,
 } from "@conduit/core/react/useWallets"
 import { useShopperPresets } from "../hooks/useShopperPresets"
-import { buildCheckoutPricingIntent } from "../lib/checkout-payment"
 
 type PriceFormatter = (
   price: CommercePriceLike,

@@ -7,7 +7,7 @@
  * paths are covered here; fiat conversion and shipping-policy quotes are not.
  */
 import { describe, expect, it } from "bun:test"
-import { buildCheckoutPricingIntent } from "../apps/market/src/lib/checkout-payment"
+import { buildCheckoutPricingIntent } from "@conduit/core"
 import type { CartItem } from "@conduit/core"
 
 const merchant = "a".repeat(64)

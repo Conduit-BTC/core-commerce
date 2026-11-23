@@ -121,6 +121,25 @@ import {
   createSessionGuestOrderSigningIdentity,
   getSessionGuestOrderSigningIdentity,
   listSessionGuestOrderIds,
+  getNwcPaymentReadiness,
+  getKnownWalletPaymentConstraint,
+  type WalletPaymentConstraint,
+  buildCheckoutPricingIntent,
+  buildDefaultZapContent,
+  buildZapRequestContent,
+  getCheckoutPublicZapSigner,
+  getCheckoutZapTargetAddress,
+  getLnurlReadyForCheckoutPayment,
+  getCheckoutShippingCost,
+  getCheckoutZapVisibility,
+  isCheckoutPublicZapMode,
+  isPublicZapContentEditable,
+  type CheckoutZapMode,
+  getCheckoutOrderPaymentTarget,
+  getCheckoutPaymentTargetOptions,
+  getCheckoutPaymentTargetValue,
+  resolveCheckoutPaymentTarget,
+  type CheckoutPaymentTarget,
 } from "@conduit/core"
 import {
   Avatar,
@@ -182,19 +201,6 @@ import {
   shippingFieldLabel,
 } from "../lib/checkout-validation"
 import {
-  buildCheckoutPricingIntent,
-  buildDefaultZapContent,
-  buildZapRequestContent,
-  getCheckoutPublicZapSigner,
-  getCheckoutZapTargetAddress,
-  getLnurlReadyForCheckoutPayment,
-  getCheckoutShippingCost,
-  getCheckoutZapVisibility,
-  isCheckoutPublicZapMode,
-  isPublicZapContentEditable,
-  type CheckoutZapMode,
-} from "../lib/checkout-payment"
-import {
   publishBuyerOrderMessage,
   shouldPreserveCheckoutOrderAttempt,
   type BuyerOrderSigningIdentity,
@@ -203,21 +209,9 @@ import {
   runOrderPayment,
   type OrderPaymentContext,
 } from "../lib/order-payment-service"
-import {
-  getCheckoutOrderPaymentTarget,
-  getCheckoutPaymentTargetOptions,
-  getCheckoutPaymentTargetValue,
-  resolveCheckoutPaymentTarget,
-} from "../lib/checkout-payment-target"
-import type { CheckoutPaymentTarget } from "../lib/payment-rails"
-import { getNwcPaymentReadiness } from "../lib/wallet-payment-coordinator"
 import { useCheckoutIntentImport } from "../hooks/useCheckoutIntentImport"
 
-import {
-  formatBalanceFreshness,
-  getKnownWalletPaymentConstraint,
-  type WalletPaymentConstraint,
-} from "../lib/wallet-readiness"
+import { formatBalanceFreshness } from "../lib/wallet-readiness"
 
 type PriceFormatter = (
   price: CommercePriceLike,

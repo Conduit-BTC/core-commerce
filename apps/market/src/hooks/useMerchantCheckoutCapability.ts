@@ -19,6 +19,9 @@ import {
   DEFAULT_CHECKOUT_SHIPPING,
   getIdentityBoundShippingPreset,
   readCheckoutShippingCapabilityInitialization,
+  getNwcPaymentReadiness,
+  buildCheckoutPricingIntent,
+  resolveCheckoutPaymentTarget,
 } from "@conduit/core"
 import {
   useMerchantLnurlPreflight,
@@ -31,9 +34,6 @@ import {
   type UseWalletsReturn,
 } from "@conduit/core/react/useWallets"
 import { getMerchantCapabilityFallbackMessage } from "../lib/cart-readiness"
-import { buildCheckoutPricingIntent } from "../lib/checkout-payment"
-import { resolveCheckoutPaymentTarget } from "../lib/checkout-payment-target"
-import { getNwcPaymentReadiness } from "../lib/wallet-payment-coordinator"
 
 export type MerchantCheckoutCapabilityView = {
   capability: MerchantCheckoutCapability

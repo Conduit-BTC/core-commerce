@@ -649,3 +649,64 @@ export {
   installCheckoutIntentPurchase,
   subscribeToCartRepository,
 } from "./platform-web/storage-dexie/shopping-cart-repository"
+export { inferMerchantOrigin } from "./engine/catalog/merchant-links"
+export {
+  clearOrderPaymentClaim,
+  readOrderPaymentClaim,
+  rememberOrderPaymentClaim,
+} from "./platform-web/storage/order-payment-session-store"
+export {
+  savePaymentAttempt,
+  updatePaymentAttempt,
+} from "./platform-web/storage-dexie/payment-attempt-repository"
+export {
+  getNwcPaymentReadiness,
+  marketWalletPaymentCoordinator,
+} from "./engine/wallet/wallet-payment-coordinator"
+export type { WalletPaymentConstraint } from "./protocol/checkout/wallet-readiness"
+export { getKnownWalletPaymentConstraint } from "./engine/wallet/wallet-readiness"
+export { prepareGuestProjectTip } from "./engine/shop/guest-project-tip"
+export {
+  AMBIGUOUS_PAYMENT_WARNING,
+  isAmbiguousCheckoutPaymentError,
+  type CheckoutPaymentTarget,
+} from "./protocol/checkout/payment-rails"
+export { payCheckoutInvoice } from "./engine/wallet/payment-rails"
+export {
+  getCheckoutOrderPaymentTarget,
+  getCheckoutPaymentTargetValue,
+  type CheckoutPaymentTargetOption,
+} from "./protocol/checkout/checkout-payment-target"
+export {
+  getCheckoutPaymentTargetOptions,
+  resolveCheckoutPaymentTarget,
+} from "./engine/shop/checkout-payment-target"
+export {
+  buildCheckoutPricingIntent,
+  buildDefaultZapContent,
+  getCheckoutPublicZapSigner,
+  getCheckoutShippingCost,
+  getCheckoutZapVisibility,
+  getLnurlReadyForCheckoutPayment,
+  isCheckoutPublicZapMode,
+  isPublicZapContentEditable,
+  type CheckoutPaymentStage,
+  type CheckoutZapMode,
+  type CheckoutZapRequestDraft,
+  type SignedCheckoutZapRequest,
+} from "./protocol/checkout/checkout-payment"
+export {
+  buildZapRequestContent,
+  getCheckoutZapTargetAddress,
+  recoverCheckoutZapTargetAddress,
+  requestCheckoutLnurlInvoice,
+} from "./engine/shop/checkout-payment"
+export { getMerchantProfileAuthenticatedPubkey } from "./protocol/identity/merchant-trust-context"
+export {
+  assessOrderPaymentAddress,
+  type OrderPaymentAddressUpdate,
+} from "./protocol/checkout/order-payment-address"
+export {
+  checkOrderPaymentAddressForRenewal,
+  checkOrderPaymentAddressUpdate,
+} from "./engine/shop/order-payment-address"

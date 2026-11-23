@@ -56,6 +56,12 @@ import {
   forgetCheckoutOrderAttempt,
   hasCheckoutPaymentProgress,
   requiresAcceptedOrderPaymentContinuation,
+  getNwcPaymentReadiness,
+  type CheckoutZapMode,
+  getCheckoutPaymentTargetOptions,
+  getCheckoutPaymentTargetValue,
+  checkOrderPaymentAddressUpdate,
+  type OrderPaymentAddressUpdate,
 } from "@conduit/core"
 
 import {
@@ -127,7 +133,6 @@ import {
   type OrderHeaderStatus,
   type OrderViewModel,
 } from "../lib/order-view"
-import { getNwcPaymentReadiness } from "../lib/wallet-payment-coordinator"
 import {
   canObserveOrderPublicZapReceipt,
   getOrderPaymentState,
@@ -144,10 +149,6 @@ import {
   type OrderPaymentContext,
 } from "../lib/order-payment-service"
 import {
-  checkOrderPaymentAddressUpdate,
-  type OrderPaymentAddressUpdate,
-} from "../lib/order-payment-address"
-import {
   getNextOrderPaymentLeaseExpiry,
   reconcileOrderPaymentForDisplay,
 } from "../lib/order-payment-recovery"
@@ -156,15 +157,10 @@ type PriceFormatter = (
   price: CommercePriceLike,
   options?: ShopperPriceDisplayOptions
 ) => ShopperPriceDisplay
-import { type CheckoutZapMode } from "../lib/checkout-payment"
 import {
   getDeliveryNotice,
   publishBuyerOrderMessage,
 } from "../lib/order-publish"
-import {
-  getCheckoutPaymentTargetOptions,
-  getCheckoutPaymentTargetValue,
-} from "../lib/checkout-payment-target"
 import { runOrderRetryPayment } from "../lib/order-payment-retry"
 
 type OrdersSearch = {

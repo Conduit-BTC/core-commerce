@@ -44,9 +44,10 @@ import {
   type OrderPaymentWalletSuccessRecoveryInput,
   type SignedPublicNostrEvent,
   isLightningPaymentPreimageForInvoice,
-} from "@conduit/core"
-
-import {
+  savePaymentAttempt,
+  updatePaymentAttempt,
+  clearOrderPaymentClaim,
+  rememberOrderPaymentClaim,
   getCheckoutZapVisibility,
   recoverCheckoutZapTargetAddress,
   requestCheckoutLnurlInvoice,
@@ -54,30 +55,22 @@ import {
   type CheckoutZapMode,
   type CheckoutZapRequestDraft,
   type SignedCheckoutZapRequest,
-} from "./checkout-payment"
+  AMBIGUOUS_PAYMENT_WARNING,
+  isAmbiguousCheckoutPaymentError,
+  payCheckoutInvoice,
+  type CheckoutPaymentTarget,
+  assessOrderPaymentAddress,
+  checkOrderPaymentAddressForRenewal,
+  checkOrderPaymentAddressUpdate,
+  type OrderPaymentAddressUpdate,
+} from "@conduit/core"
+
 import {
   buildPaymentProofRumor,
   getDeliveryNotice,
   publishBuyerOrderMessage,
   type BuyerOrderSigningIdentity,
 } from "./order-publish"
-import {
-  AMBIGUOUS_PAYMENT_WARNING,
-  isAmbiguousCheckoutPaymentError,
-  payCheckoutInvoice,
-  type CheckoutPaymentTarget,
-} from "./payment-rails"
-import { savePaymentAttempt, updatePaymentAttempt } from "./payment-attempts"
-import {
-  clearOrderPaymentClaim,
-  rememberOrderPaymentClaim,
-} from "./order-payment-session"
-import {
-  assessOrderPaymentAddress,
-  checkOrderPaymentAddressForRenewal,
-  checkOrderPaymentAddressUpdate,
-  type OrderPaymentAddressUpdate,
-} from "./order-payment-address"
 
 export function getLifecyclePaymentProofAction(
   lifecycle: Pick<OrderLifecycle, "checkoutMode" | "publicZapSigner">

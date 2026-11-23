@@ -10,14 +10,12 @@ import {
   useProjectTipReceipt,
   validateLightningInvoiceForPayment,
   type PreparedProjectTip,
+  prepareGuestProjectTip,
+  getNwcPaymentReadiness,
+  marketWalletPaymentCoordinator,
 } from "@conduit/core"
 import { ProjectTip, type ProjectTipPayResult } from "@conduit/ui"
 import { useWallets } from "@conduit/core/react/useWallets"
-import { prepareGuestProjectTip } from "../lib/project-tip"
-import {
-  getNwcPaymentReadiness,
-  marketWalletPaymentCoordinator,
-} from "../lib/wallet-payment-coordinator"
 
 export function MarketProjectTip({ className }: { className?: string }) {
   const auth = useAuth()

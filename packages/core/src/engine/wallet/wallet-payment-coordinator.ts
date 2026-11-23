@@ -1,26 +1,31 @@
+import { config } from "../../config"
 import {
   classifyNwcPaymentError,
-  config,
   getNwcErrorCode,
-  getWalletNetworkFromLightningConfig,
   isNwcPrePublishDiagnosticCode,
   isNwcWalletRefusalErrorCode,
+} from "../../wallets/nwc/nwc-diagnostics"
+import type { NwcConnection } from "../../wallets/nwc/nwc"
+import {
+  getWalletNetworkFromLightningConfig,
   isWalletNetwork,
   resolveWalletPaymentInstance,
-  type NwcConnection,
-  type RegisteredWalletProvider,
   type WalletNetwork,
-  type WalletPayInvoiceInput,
-  type WalletPayInvoiceResult,
-  type WalletPaymentTarget,
-  type WalletProviderId,
-} from "@conduit/core"
+} from "./index"
+import type {
+  RegisteredWalletProvider,
+  WalletPayInvoiceInput,
+  WalletPayInvoiceResult,
+  WalletPaymentTarget,
+} from "../ports/provider"
+import type { WalletProviderId } from "../../protocol/checkout/wallet-model"
+import type { NwcPaymentReadiness } from "../../protocol/checkout/wallet-readiness"
 import {
   getBuyerNwcSession,
   type NwcSessionPaymentResult,
   type NwcSessionSnapshot,
-} from "@conduit/core/wallets/nwc/buyer-nwc-session"
-import { getMarketWalletRegistry } from "@conduit/core/platform-web/storage-dexie/wallet-storage"
+} from "../../wallets/nwc/buyer-nwc-session"
+import { getMarketWalletRegistry } from "../../platform-web/storage-dexie/wallet-storage"
 
 export class WalletProviderRegistry {
   readonly #providers = new Map<WalletProviderId, RegisteredWalletProvider>()
@@ -103,9 +108,6 @@ export class WalletPaymentCoordinator {
     return provider.payInvoice(target.walletId, input)
   }
 }
-
-export type NwcPaymentReadiness =
-  { ready: true } | { ready: false; reason: string }
 
 export function getNwcPaymentReadiness(input: {
   snapshot: NwcSessionSnapshot

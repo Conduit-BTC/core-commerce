@@ -1,7 +1,5 @@
-import {
-  inferConduitAppOrigin,
-  type ConduitBrowserLocation,
-} from "@conduit/core"
+import { inferConduitAppOrigin } from "./app-links"
+import type { ConduitBrowserLocation } from "../../protocol/kernel/app-links"
 
 /**
  * Map the current Market host to its paired Merchant origin so order
