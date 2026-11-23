@@ -1,0 +1,8 @@
+- [Spark and event markets removal](spark-and-event-markets-removal.md) — both are being removed outright from conduit-mono, not deferred
+- [core-commerce repo goal](core-commerce-repo-goal.md) — new repo, blueprint layout, mkstack-style template; code belongs in app or core, not split
+- [Replace NDK with nostr-tools](replace-ndk-with-nostr-tools.md) — NDK must go; main is mostly migrated already, the Aug 21 cut is not
+- [Churn analysis method](conduit-mono-churn-analysis-method.md) — git command that matches the Devin summary, plus comparison pitfalls
+- [No test data on public relays](no-test-data-on-public-relays.md) — payment tests on a controlled relay only; deletion is not erasure
+- [Shortest path, refactor first](shortest-path-refactor-first.md) — no extra test-writing or borrowing; shrink the code; test after; one-week scope; model and effort rules for sub-tasks
+- [VM workspace](vm-workspace.md) — work runs on throwaway VMs; code on `restructure`, tools and notes on `restructure-tools`; setup steps for a new machine
+- [Restructure working tools](restructure-working-tools.md) — scratch tools in ~/core-commerce-tools (checks, transaction fingerprint, Dexie audit, browser loader) and how sub-tasks were briefed and reviewed

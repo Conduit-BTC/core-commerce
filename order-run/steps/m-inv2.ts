@@ -1,0 +1,15 @@
+export default async (page: any, h: any) => {
+  await h.goto("/orders", 10000)
+  await page.getByRole("combobox").filter({ hasText: /Lightning address|wallet|BOLT11/i }).first().click(); await h.wait(1000)
+  await page.getByRole("option", { name: /Paste BOLT11/i }).first().click(); await h.wait(1500)
+  const fields = await page.locator("textarea, input").evaluateAll((els: any[]) => els.filter((e) => e.getBoundingClientRect().width > 0).map((e) => `${e.tagName}|${e.type}|${e.id}|${e.placeholder}|${document.querySelector(`label[for="${e.id}"]`)?.textContent ?? ""}`))
+  h.log("fields:", fields.join(" ;; ").slice(0, 700))
+  let box = page.getByLabel(/BOLT11/i).first()
+  if (!(await box.count())) box = page.getByPlaceholder(/lnbc|bolt11|invoice/i).first()
+  h.log("box:", await box.count())
+  await box.fill("lnbcrt43u1pmockcheckpoint"); await h.wait(500)
+  const send = page.getByRole("button", { name: /Validate & send invoice/ }).first()
+  h.log("send disabled:", await send.isDisabled())
+  await send.click(); await h.wait(15000)
+  const t = await h.text(); const i = t.indexOf("Order progress"); h.log("after:", t.slice(i, i + 1100).replace(/\n/g, " | "))
+}

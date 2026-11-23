@@ -1,0 +1,49 @@
+#!/bin/bash
+# Usage: order-run-all.sh <label>   Runs the whole checkpoint order on a fresh local relay. From the repo root.
+# The step scripts live beside this file; each run gets its own folder under RUN_DIR (default /tmp).
+SRC=$(cd "$(dirname "$0")" && pwd); R=${RUN_DIR:-/tmp}/order-run-$1
+rm -rf $R; mkdir -p $R; cp -r $SRC/step.ts $SRC/steps $SRC/naddr.ts $R/
+if ss -ltn | grep -qE ':7777|:5301|:5302'; then echo "ports busy"; exit 1; fi
+stop(){ for p in 7777 5301 5302; do pid=$(ss -ltnp 2>/dev/null | grep ":$p " | sed -E 's/.*pid=([0-9]+).*/\1/' | head -1); [ -n "$pid" ] && kill $pid; done; }
+trap stop EXIT
+RELAY_DATA_DIR=$R/relay-data bun scripts/dev/relay_bun.ts > $R/relay.log 2>&1 & P1=$!
+if [ "$BUILT" = "1" ]; then
+  # Built apps: core is built first, each app is built in mock mode against core's dist, then served by vite preview.
+  (cd packages/core && bun run build > $R/core-build.log 2>&1) || { echo "core build failed"; exit 1; }
+  for a in merchant market; do (cd apps/$a && VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 bunx vite build --mode mock > $R/$a-build.log 2>&1) || { echo "$a build failed"; tail -5 $R/$a-build.log; exit 1; }; done
+  (cd apps/merchant && exec bunx vite preview --port 5301 --host 127.0.0.1 --strictPort > $R/merchant-vite.log 2>&1) & P2=$!
+  (cd apps/market && exec bunx vite preview --port 5302 --host 127.0.0.1 --strictPort > $R/market-vite.log 2>&1) & P3=$!
+else
+(cd apps/merchant && VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 exec bunx vite --mode mock --port 5301 --host 127.0.0.1 --strictPort > $R/merchant-vite.log 2>&1) & P2=$!
+(cd apps/market && VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 exec bunx vite --mode mock --port 5302 --host 127.0.0.1 --strictPort > $R/market-vite.log 2>&1) & P3=$!
+fi
+for i in $(seq 1 40); do curl -s -o /dev/null http://127.0.0.1:5301/ && curl -s -o /dev/null http://127.0.0.1:5302/ && ss -ltn | grep -q ':7777' && break; read -t 1 < /dev/null; done
+run(){ app=$1; step=$2; label=$3; echo "### $label"; bun $R/step.ts $app $R/steps/$step.ts $label 2>&1 | grep -vE '^inputs:|^buttons:|^  (input|button|select|textarea):|^headings:|^blocked' | cut -c1-${4:-600} | head -8; }
+run merchant signin m1
+PUBLISH=1 run merchant m-shipping m2
+run merchant m-product-fill m3
+PUBLISH=1 run merchant m-product-publish m4 200
+NADDR=$(bun $R/naddr.ts $R/relay-data/events.jsonl)
+sed -i -E "s#/products/naddr1[a-z0-9]+#/products/$NADDR#" $R/steps/b-add2.ts
+run market signin b1
+run market b-add2 b2
+SEND=1 run market b-send-order b3
+CLICK='^Accept order$' WAIT=15000 run merchant m-click m6
+run merchant m-inv2 m7 900
+LOAD=10000 CLICK='^Confirm payment received$' WAIT=4000 CLICK2='^(Confirm payment|Confirm|Yes, confirm|Mark as paid|Confirm payment received)$' WAIT2=14000 run merchant m-click m8
+run merchant m-ship m9 500
+LOAD=10000 CLICK='^Mark delivered$' WAIT=14000 run merchant m-click m10
+run market b-message b4
+run merchant m-message m11
+LEN=700 run market m-look b5 900
+LEN=420 run merchant m-look m12 600
+python3 - "$R/relay-data/events.jsonl" <<'PY'
+import sys,json,collections
+c=collections.Counter()
+for line in open(sys.argv[1]):
+    if line.strip():
+        e=json.loads(line); e=e.get('event',e); c[e['kind']]+=1
+        if e['kind']==30402: print('listing stock', {t[0]:t[1] for t in e['tags'] if len(t)>1}.get('stock'))
+print('relay kinds', dict(sorted(c.items())))
+PY
+grep -l -i "pageerror\|page errors: [1-9]" $R/out/*.txt 2>/dev/null | head -3
