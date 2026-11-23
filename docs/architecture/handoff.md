@@ -90,11 +90,12 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
    first time that feature ran in a browser. No page errors. What looked
    wrong is in `known-issues.md`. The step scripts are in
    `~/core-commerce-tools/order-run/` on the VM.
-4. **Sign-in and large hooks** (map step 8). The owner asked to borrow
-   mkstack's login design. Default if no answer: keep the existing signers and
-   `nostr-tools`, and reshape the API like mkstack's (a list of logins, one
-   hook with a method per sign-in type, an account switcher). Keep Clave
-   wake-up, remote-signer resume and signing retry.
+4. **Sign-in and large hooks** (map step 8) — moved 2026-11-23, not
+   restructured. The provider and the four hooks are in `react/`, their
+   rules in `protocol/` and `platform-web/signers/`, all byte-identical.
+   Still open: breaking the provider into a workflow (needs sign-in tests
+   first) and the mkstack-style API with an account list and switcher (an
+   owner decision; see "Sign-in and the large hooks" in `plan.md`).
 5. **Logic out of `ui`** (map step 9).
 6. **App `lib` into core** (map steps 10 and 11), merging logic that exists in
    both apps. Guest contact: email required, phone optional.
@@ -143,8 +144,12 @@ they were rewritten on 2026-11-23 as step scripts kept outside the repo
 - The old `conduit` browser database is left behind by the schema restart,
   with whatever wallet credentials, orders and messages it held. Delete it on
   first load of the new build, or leave it?
-- Sign-in: reshape on the existing signers (default), or adopt
-  `@nostrify/react` for login as mkstack does?
+- Sign-in: there is one stored session today. Options: (a) add only a thin
+  facade with mkstack's hook names over that single session when the
+  template is written (recommended for this week); (b) build a real list of
+  logins and an account switcher on the existing signers, which changes
+  what is stored for sign-in and needs sign-in tests first; (c) adopt
+  `@nostrify/react` for login as mkstack does.
 - Inbox setup lists both app relays; the owner said "the default relay". One
   relay or two?
 - A third way for an order to count as paid: the merchant's own wallet

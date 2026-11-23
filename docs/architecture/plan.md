@@ -566,6 +566,55 @@ type-only import left to remove (a relay-reader type named by the
 account-network evidence model), after which `--enforce-types` can be turned
 on for it.
 
+#### Sign-in and the large hooks (map step 8) — moved, not restructured
+
+Done on `restructure` on 2026-11-23 (`e34bf4bc`, `4bf005ba`). The sign-in
+provider and the four large hooks are in `react/`; their exported rules and
+plain types are in `protocol/identity/auth-connection.ts` and beside the
+subjects they describe; the browser-extension connect and failed-attempt
+resolution are in `platform-web/signers/auth-connect.ts`. `AuthProvider` and
+every hook body are byte-identical, and both apps sign in and load every
+route in a browser afterwards. The `context/` and `hooks/` folders are gone.
+
+Not done, and why:
+
+- **The provider was not broken into a sign-in workflow and a thin React
+  wrapper.** It is one 1,476-line component. Its restore, multi-tab and
+  remote-signer recovery behaviour depends on the order of five effects and
+  on four separate "is this attempt still current" fences (the in-memory
+  epoch, the stored revision, the restore-attempt counter and the pairing
+  abort signal). Nothing tests that order; only one browser test mounts the
+  provider at all. Splitting it is a rewrite, and it needs sign-in tests
+  first.
+- **The mkstack-style API was not built** (a list of logins, one hook with a
+  method per sign-in type, an account switcher). Today there is exactly one
+  stored session, guarded by revision and revocation records; a real list
+  of logins changes what is stored for sign-in. That is a design decision
+  for the owner, with the open question of whether to keep the existing
+  signers or adopt `@nostrify/react`. A thin facade with mkstack's hook
+  names over the single session is cheap and can be added when the template
+  is written.
+
+What someone splitting the provider later needs to know:
+
+- It holds 14 reactive values, 3 created-once holders and 15 refs. Four
+  ref and state pairs must move together (epoch and generation, recovery
+  state, restore-pending, account identity); `disconnect` breaks the first
+  pair on purpose so that a render during clean-up cannot capture a fresh
+  generation.
+- Restore starts, in the second effect, before the visibility, focus,
+  online and storage listeners attach in the fourth and fifth. Under React
+  strict mode the third effect's clean-up is what invalidates the first
+  restore attempt.
+- The restore effect is keyed on the identity of `connect`, which depends
+  on the `signerClientIcon` prop; a changing prop would re-run restore.
+- `connect` checks and writes state outside the cross-tab lock, and
+  `connectWithoutLock` repeats the checks inside it, deliberately.
+- It reads the environment on every render (`VITE_ENABLE_LOCAL_KEY_SIGNER`),
+  re-reads the stored session on every render (the argument of a `useRef`),
+  and reads `document.visibilityState` and `navigator.onLine` in four
+  places with the same expression.
+
 #### Checkpoint: order run on a local relay — passed
 
 Run on 2026-11-23 after the core split, in mock mode with throwaway keys
