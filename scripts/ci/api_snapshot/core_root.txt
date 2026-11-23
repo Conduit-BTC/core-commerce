@@ -1,5 +1,5 @@
 # @conduit/core
-# 790 names: 606 value, 178 type, 6 value+type
+# 798 names: 613 value, 179 type, 6 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AccountInboxSendResult
@@ -14,6 +14,7 @@ type       AuthContextValue
 value      AuthProvider
 type       BtcUsdRateQuote
 type       BuyerConversation
+type       BuyerOrderRow
 type       BuyerOrderSigningIdentity
 value      CANONICAL_APP_RELAY_DEFINITIONS
 value      CART_READINESS_LEASE_MS
@@ -241,6 +242,7 @@ value      baselineRolesFromRows
 value      bindCheckoutReferral
 value      buildBugReportUrl
 value      buildBuyerOrderPaymentContext
+value      buildBuyerOrderRows
 value      buildCheckoutPricingIntent
 value      buildDefaultZapContent
 value      buildMarketProductShareUrl
@@ -331,6 +333,7 @@ value      downloadAndDecryptPrivateFile
 value      ensureSignedProductListingsQueued
 value      evaluateListingAvailability
 value      excludeDiscoveredSellers
+value      expireGuestOrderSession
 value      extractFollowPubkeys
 value      fetchLnurlPayMetadata
 value      fetchLnurlPayMetadataFromUrl
@@ -343,6 +346,7 @@ value      filterProductsByFacets
 value      filterSellersByName
 value      findCheckoutOrderRecovery
 value      findOrderConversation
+value      findRequestedBuyerOrder
 value      finishAcceptedOrderRecovery
 value      forgetCheckoutOrderAttempt
 value      formatApproxUsdFromSats
@@ -591,6 +595,8 @@ value      limitAccountMatches
 value      listCheckoutOrderAttemptIds
 value      listOrderLifecycles
 value      listSessionGuestOrderIds
+value      loadBuyerOrderLifecycles
+value      loadBuyerPaymentAttempt
 value      loadListingPlaces
 value      loadMerchantProductListingOutboxRows
 value      loadProductDraft
@@ -696,6 +702,7 @@ value      resolveMerchantPaymentConfirmationSelection
 value      resolvePerspectiveAuthorPubkeys
 value      resolveProfileReference
 value      resolveWalletPaymentInstance
+value      resumeBuyerReceiptObservers
 value      resumeMerchantOrderAcceptancePublication
 value      resumePendingOrderRelayDeliveries
 value      retainedFollowSnapshotSupersedesLive
@@ -787,6 +794,7 @@ value      validateMerchantInvoicePaymentAction
 value      validateProductPublishForm
 value      validateProjectTipAmount
 value      validateShippingFields
+value      withBuyerPaymentAttempt
 value      withMerchantStockLock
 value      withdrawMerchantShippingPolicy
 value      writeCheckoutShippingSession

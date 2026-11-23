@@ -11,19 +11,13 @@ import {
 import {
   clearProtectedReadAuthenticationSuppression,
   config,
-  getOrderLifecycleRow,
-  getPaymentAttemptRow,
   deriveProtectedReadPresentationState,
   formatNpub,
   formatPubkey,
-  getOrderConversationId,
-  findOrderConversation,
   getProductImageCandidates,
   getWalletDisplayLabels,
   getWalletNetworkFromLightningConfig,
   hasWebLN,
-  listOrderLifecycles,
-  pruneExpiredGuestOrderData,
   prepareProtectedReadRefreshState,
   pubkeyToNpub,
   resolveWalletPaymentInstance,
@@ -34,11 +28,9 @@ import {
   useProfile,
   useProfiles,
   type CommercePriceLike,
-  type OrderLifecycle,
   type OrderPaymentTarget,
   type ShopperPriceDisplay,
   type ShopperPriceDisplayOptions,
-  clearSessionGuestOrderSigningIdentity,
   getSessionGuestOrderSigningIdentity,
   isCurrentGuestOrderSigningIdentity,
   type GuestOrderSigningIdentity,
@@ -46,18 +38,11 @@ import {
   getCheckoutPaymentTargetOptions,
   getCheckoutPaymentTargetValue,
   type OrderPaymentAddressUpdate,
-  mergeBuyerOrderConversations,
-  type BuyerConversation,
   getDeliveryNotice,
-  canObserveOrderPublicZapReceipt,
   getOrderPaymentState,
-  isOrderPaymentRunning,
   isMerchantInvoicePaymentActionBound,
-  observeOrderPublicZapReceipt,
   subscribeOrderPayment,
   getNextOrderPaymentLeaseExpiry,
-  reconcileOrderPaymentForDisplay,
-  buildOrderViewModel,
   deriveBuyerOrderActions,
   getPersistedRetryTarget,
   buildBuyerOrderPaymentContext,
@@ -74,7 +59,14 @@ import {
   retryBuyerOrderPayment,
   retryStagedOrderDelivery,
   sendBuyerOrderReply,
-  deriveOrderHeaderStatus,
+  buildBuyerOrderRows,
+  expireGuestOrderSession,
+  findRequestedBuyerOrder,
+  loadBuyerOrderLifecycles,
+  loadBuyerPaymentAttempt,
+  resumeBuyerReceiptObservers,
+  withBuyerPaymentAttempt,
+  type BuyerOrderRow,
   getOrderFilterPhase,
   getPaymentEvidenceLabel,
   isBuyerOrderPaid,
@@ -182,18 +174,6 @@ const TONE_VARIANT: Record<
   neutral: "neutral",
 }
 
-/** A merged order: durable local lifecycle and/or relay conversation. */
-interface OrderRow {
-  id: string
-  orderId: string
-  merchantPubkey: string
-  lifecycle?: OrderLifecycle
-  conversation?: BuyerConversation
-  vm: OrderViewModel
-  headerStatus: OrderHeaderStatus
-  updatedAt: number
-}
-
 function formatOrderTotal(
   vm: OrderViewModel,
   formatSats: (sats: number) => string
@@ -278,7 +258,7 @@ function OrderListCard({
   formatSats,
   onClick,
 }: {
-  row: OrderRow
+  row: BuyerOrderRow
   merchantName: string
   merchantPicture?: string
   active: boolean
@@ -401,7 +381,7 @@ function MobileOrdersScroller({
   formatSats,
   onSelect,
 }: {
-  rows: OrderRow[]
+  rows: BuyerOrderRow[]
   selectedOrderId: string | null
   merchantName: (pk: string) => string
   formatSats: (sats: number) => string
@@ -631,7 +611,7 @@ function OrderDetail({
   signerReady,
   historyIncomplete,
 }: {
-  row: OrderRow
+  row: BuyerOrderRow
   buyerPubkey: string
   guestIdentity?: GuestOrderSigningIdentity | null
   accountPubkey?: string | null
@@ -1821,10 +1801,9 @@ function OrdersPage() {
     if (!guestIdentity) return
     const delayMs = Math.max(0, guestIdentity.expiresAt - Date.now())
     const timer = window.setTimeout(() => {
-      clearSessionGuestOrderSigningIdentity(guestIdentity.orderId)
+      expireGuestOrderSession(guestIdentity.orderId)
       // Hide cached guest payment projections immediately, not after DB pruning.
       setGuestSessionEpoch((epoch) => epoch + 1)
-      void pruneExpiredGuestOrderData().catch(() => {})
     }, delayMs)
     return () => window.clearTimeout(timer)
   }, [guestIdentity])
@@ -1835,19 +1814,13 @@ function OrdersPage() {
       selectedFromUrl ?? "all",
     ],
     enabled: !!activeBuyerPubkey,
-    queryFn: async () => {
-      if (hasAccount) {
-        const rows = await listOrderLifecycles(activeBuyerPubkey!)
-        return Promise.all(
-          rows.map((lifecycle) => reconcileOrderPaymentForDisplay(lifecycle))
-        )
-      }
-      if (!selectedFromUrl || !guestIdentity) return []
-      const lifecycle = await getOrderLifecycleRow(selectedFromUrl)
-      if (!lifecycle || lifecycle.buyerPubkey !== guestIdentity.pubkey)
-        return []
-      return [await reconcileOrderPaymentForDisplay(lifecycle)]
-    },
+    queryFn: () =>
+      loadBuyerOrderLifecycles({
+        buyerPubkey: activeBuyerPubkey,
+        hasAccount,
+        orderId: selectedFromUrl,
+        guestIdentity,
+      }),
     refetchInterval: 30_000,
   })
   const inbox = useCommerceInbox(activeBuyerPubkey, signerConnected)
@@ -1951,32 +1924,13 @@ function OrdersPage() {
   useEffect(() => {
     const resumeReceiptObservers = () => {
       if (document.visibilityState === "hidden") return
-      for (const lifecycle of lifecycles) {
-        if (isOrderPaymentRunning(lifecycle.orderId)) continue
-        if (!canObserveOrderPublicZapReceipt(lifecycle)) continue
-        const identity =
-          guestIdentity?.orderId === lifecycle.orderId &&
-          guestIdentity.pubkey === lifecycle.buyerPubkey &&
-          guestIdentity.merchantPubkey === lifecycle.merchantPubkey
-            ? guestIdentity
-            : undefined
-        void observeOrderPublicZapReceipt(
-          lifecycle.orderId,
-          identity,
-          {},
-          signerConnected ? activeBuyerPubkey : null,
-          signerConnected ? activeBuyerPubkey : null,
-          identity
-            ? undefined
-            : () => authGenerationRef.current === authGeneration,
-          {
-            mode:
-              identity || signerConnected
-                ? "observe_and_deliver"
-                : "observe_only",
-          }
-        )
-      }
+      resumeBuyerReceiptObservers({
+        lifecycles,
+        guestIdentity,
+        signerConnected,
+        buyerPubkey: activeBuyerPubkey,
+        shouldContinue: () => authGenerationRef.current === authGeneration,
+      })
     }
 
     resumeReceiptObservers()
@@ -1994,36 +1948,10 @@ function OrdersPage() {
     signerConnected,
   ])
 
-  // Join local recovery and inbox evidence only for the same participants.
-  const orders = useMemo<OrderRow[]>(() => {
-    const rows: OrderRow[] = []
-    const entries = mergeBuyerOrderConversations(
-      activeBuyerPubkey ?? "",
-      lifecycles,
-      conversations
-    )
-    for (const entry of entries) {
-      const { id, orderId, merchantPubkey } = entry
-      const vm = buildOrderViewModel({
-        orderId,
-        merchantPubkey,
-        lifecycle: entry.lifecycle,
-        conversation: entry.conversation,
-        messages: entry.conversation?.messages,
-      })
-      rows.push({
-        id,
-        orderId,
-        merchantPubkey,
-        lifecycle: entry.lifecycle,
-        conversation: entry.conversation,
-        vm,
-        headerStatus: deriveOrderHeaderStatus(vm),
-        updatedAt: vm.updatedAt,
-      })
-    }
-    return rows.sort((a, b) => b.updatedAt - a.updatedAt)
-  }, [activeBuyerPubkey, conversations, lifecycles])
+  const orders = useMemo(
+    () => buildBuyerOrderRows(activeBuyerPubkey, lifecycles, conversations),
+    [activeBuyerPubkey, conversations, lifecycles]
+  )
 
   const merchantPubkeys = useMemo(
     () =>
@@ -2064,19 +1992,11 @@ function OrdersPage() {
 
   const selectedOrderId = useMemo(() => {
     if (selectedFromUrl) {
-      const requestedId =
-        counterpartyFromUrl && activeBuyerPubkey
-          ? getOrderConversationId({
-              orderId: selectedFromUrl,
-              buyerPubkey: activeBuyerPubkey,
-              merchantPubkey: counterpartyFromUrl,
-            })
-          : undefined
-      const requested = findOrderConversation(
-        orders,
-        selectedFromUrl,
-        requestedId
-      )
+      const requested = findRequestedBuyerOrder(orders, {
+        orderId: selectedFromUrl,
+        counterparty: counterpartyFromUrl,
+        buyerPubkey: activeBuyerPubkey,
+      })
       if (!requested) return null
       if (
         paymentFocused ||
@@ -2125,13 +2045,12 @@ function OrdersPage() {
     enabled:
       !!selected?.orderId &&
       (!paymentFocused || selected.orderId === selectedFromUrl),
-    queryFn: async () => {
-      const attempt = await getPaymentAttemptRow(selected!.orderId)
-      return attempt?.buyerPubkey === activeBuyerPubkey &&
-        attempt?.merchantPubkey === selected!.merchantPubkey
-        ? attempt
-        : null
-    },
+    queryFn: () =>
+      loadBuyerPaymentAttempt({
+        orderId: selected!.orderId,
+        buyerPubkey: activeBuyerPubkey,
+        merchantPubkey: selected!.merchantPubkey,
+      }),
   })
   useEffect(() => {
     if (!selected?.orderId) return
@@ -2146,22 +2065,9 @@ function OrdersPage() {
     return unsub
   }, [queryClient, refetchLifecycles, selected?.orderId])
 
-  const selectedRow = useMemo<OrderRow | null>(() => {
+  const selectedRow = useMemo<BuyerOrderRow | null>(() => {
     if (!selected) return null
-    if (!paymentAttemptQuery.data) return selected
-    const vm = buildOrderViewModel({
-      orderId: selected.orderId,
-      merchantPubkey: selected.merchantPubkey,
-      lifecycle: selected.lifecycle,
-      conversation: selected.conversation,
-      messages: selected.conversation?.messages,
-      paymentAttempt: paymentAttemptQuery.data,
-    })
-    return {
-      ...selected,
-      vm,
-      headerStatus: deriveOrderHeaderStatus(vm),
-    }
+    return withBuyerPaymentAttempt(selected, paymentAttemptQuery.data)
   }, [paymentAttemptQuery.data, selected])
 
   useEffect(() => {
@@ -2485,7 +2391,7 @@ function OrderList({
   formatSats,
   onSelect,
 }: {
-  rows: OrderRow[]
+  rows: BuyerOrderRow[]
   selectedOrderId: string | null
   merchantName: (pk: string) => string
   merchantPicture: (pk: string) => string | undefined
