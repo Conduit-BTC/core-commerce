@@ -2,11 +2,11 @@ import { assertPrivateMessageSignerSessionCurrent } from "../../protocol/messagi
 import {
   assertInboxTransportDeliveryRow,
   isInboxTransportDeliveryRow,
-  type CommerceInboxStore,
   type InboxCipher,
   type InboxDeliveryRow,
   type InboxTransportDeliveryRow,
-} from "./commerce-inbox-store"
+} from "../../protocol/messaging/inbox-store-model"
+import type { CommerceInboxStore } from "./commerce-inbox-store"
 
 export function getCommerceInboxDeliveryRow(
   store: CommerceInboxStore,

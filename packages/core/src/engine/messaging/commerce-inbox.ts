@@ -14,15 +14,17 @@ import {
 } from "../../protocol/messaging/commerce-message-codec"
 import {
   CommerceInboxStore,
-  isInboxTransportDeliveryRow,
-  INBOX_DECODE_RULES_VERSION,
   projectDirectOrFileRumor,
   readRetainedInboxProjections,
+} from "../../platform-web/storage-dexie/commerce-inbox-store"
+import {
+  isInboxTransportDeliveryRow,
+  INBOX_DECODE_RULES_VERSION,
   type InboxProjectionRow,
   type InboxDecodeState,
   type InboxProjection,
   type InboxRangeRow,
-} from "../../platform-web/storage-dexie/commerce-inbox-store"
+} from "../../protocol/messaging/inbox-store-model"
 import {
   getCommerceInboxRangeRow,
   loadCommerceInboxDeliveryRows,

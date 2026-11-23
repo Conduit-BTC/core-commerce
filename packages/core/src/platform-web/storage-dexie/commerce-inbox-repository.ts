@@ -1,5 +1,6 @@
 import { liveQuery } from "dexie"
-import type { CommerceInboxStore, InboxRangeRow } from "./commerce-inbox-store"
+import type { CommerceInboxStore } from "./commerce-inbox-store"
+import type { InboxRangeRow } from "../../protocol/messaging/inbox-store-model"
 
 export function observeCommerceInboxTables(store: CommerceInboxStore) {
   return liveQuery(() =>

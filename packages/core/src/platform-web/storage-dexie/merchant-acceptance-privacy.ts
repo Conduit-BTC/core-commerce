@@ -1,8 +1,9 @@
-import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js"
 import { db, type ConduitDB } from "./database"
 import type { MerchantInventoryAcceptedOrder } from "../../protocol/orders"
-import { CommerceInboxStore, type InboxCipher } from "./commerce-inbox-store"
+import { merchantAcceptanceBinding } from "../../protocol/orders/merchant-order-acceptance-binding"
+import { CommerceInboxStore } from "./commerce-inbox-store"
+import type { InboxCipher } from "../../protocol/messaging/inbox-store-model"
 import { getProtectedReadAuthorization } from "../../engine/account/protected-read-authorization"
 
 const FORMAT = "device-encrypted-v1" as const
@@ -18,20 +19,6 @@ const decodeMerchantPrivateCipher = (cipher: {
   nonce: hexToBytes(cipher.nonce),
   bytes: Uint8Array.from(hexToBytes(cipher.bytes)).buffer,
 })
-
-/** Domain-separated exact-byte bindings; private terms never become DB indexes. */
-export function merchantAcceptanceBinding(
-  domain: string,
-  value: string
-): string {
-  return `sha256:${bytesToHex(
-    sha256(
-      new TextEncoder().encode(
-        JSON.stringify(["merchant-inventory-acceptance-v1", domain, value])
-      )
-    )
-  )}`
-}
 
 export function merchantAcceptanceStore(
   merchantPubkey: string,

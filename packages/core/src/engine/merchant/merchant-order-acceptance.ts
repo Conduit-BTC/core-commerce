@@ -4,7 +4,8 @@ import {
   sealMerchantAcceptanceEvidence,
 } from "../../platform-web/storage-dexie/merchant-acceptance-privacy"
 import { verifySignedEventBatches } from "../../platform-web/relay/relay-reader"
-import { merchantOrderAcceptanceBindings } from "./merchant-order-acceptance-bindings"
+import { merchantOrderAcceptanceBindings } from "../../protocol/orders/merchant-order-acceptance-bindings"
+import { matchesMerchantOrderAcceptance } from "../../protocol/orders/merchant-order-acceptance"
 import type { MerchantInventoryAcceptedOrder } from "../../db"
 import { normalizeCurrencyIdentity } from "../../protocol/pricing"
 import { recoverMerchantInventoryProduct } from "./merchant-inventory-recovery"
@@ -109,22 +110,6 @@ export async function resumeMerchantOrderAcceptancePublication(
       return input.publishProduct(event)
     },
   })
-}
-
-/** A saved stock decision authorizes only its original order, not an ID alias. */
-export function matchesMerchantOrderAcceptance(
-  accepted: MerchantInventoryAcceptedOrder,
-  candidate: OrderSchema
-): boolean {
-  const parsed = orderSchema.safeParse(candidate)
-  if (!parsed.success) return false
-  const binding = merchantOrderAcceptanceBindings(parsed.data)
-  return (
-    accepted.orderId === parsed.data.id &&
-    accepted.merchantPubkey === parsed.data.merchantPubkey &&
-    accepted.identityBinding === binding.identityBinding &&
-    accepted.termsBinding === binding.termsBinding
-  )
 }
 
 export async function readMerchantAcceptedOrder(input: {

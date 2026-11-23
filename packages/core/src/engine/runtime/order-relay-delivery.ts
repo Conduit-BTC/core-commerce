@@ -12,7 +12,7 @@ import {
   deriveOrderLifecyclePhase,
   isGuestOrderDataExpired,
   GUEST_ORDER_LOCAL_RETENTION_MS,
-} from "../../platform-web/storage-dexie/order-lifecycle"
+} from "../../protocol/checkout/order-lifecycle-rules"
 import {
   retryPrivateDeliveryTargets,
   type PrivateDeliveryTargetPublisher,

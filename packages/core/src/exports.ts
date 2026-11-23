@@ -239,7 +239,71 @@ export {
   getMerchantOrderPublishTarget,
   publishMerchantOrderMessage,
 } from "./engine/merchant/merchant-order-publish"
-export * from "./platform-web/storage-dexie/order-lifecycle"
+export {
+  GUEST_ORDER_LOCAL_RETENTION_MS,
+  MAX_PRIOR_EXPIRED_MANUAL_INVOICES,
+  isGuestOrderDataExpired,
+  getOrderPublicZapSigner,
+  isOrderPublicZapMode,
+  deriveOrderLifecyclePhase,
+  type OrderPaymentClaimInput,
+  type OrderPaymentClaimResult,
+  type OrderPaymentPreparationFailureResult,
+  type ClaimedOrderLifecyclePatchResult,
+  type ObservedOrderPaymentReceiptResult,
+  type OrderPaymentReceiptTimeoutResult,
+  type OrderPaymentProofDeliveryResult,
+  type OrderPaymentProofDeliveryClaimResult,
+  type OrderPaymentWalletSuccessRecoveryInput,
+  type ExternalOrderPaymentProofClaimResult,
+  type MerchantInvoicePaymentBindingResult,
+  type MerchantInvoiceReopenEvidence,
+  type ProjectedMerchantInvoiceClaim,
+  type ExternalOrderPaymentProofClaimOptions,
+  hasEffectiveMerchantInvoiceReopenEvidence,
+  type InterruptedOrderPaymentReconciliation,
+  type LegacyInterruptedOrderPaymentReconciliation,
+  type InterruptedOrderProofDeliveryReconciliation,
+  ORDER_PAYMENT_CLAIM_LEASE_MS,
+  ORDER_PROOF_DELIVERY_CLAIM_LEASE_MS,
+  LEGACY_ORDER_PAYMENT_RECOVERY_GRACE_MS,
+  ORDER_PAYMENT_INTERRUPTED_BEFORE_WALLET_ERROR,
+  ORDER_PAYMENT_INTERRUPTED_AFTER_WALLET_ERROR,
+  getOrderLifecyclePaymentAdmission,
+  getOrderPaymentAddressReplacementAdmission,
+  type OrderPaymentTargetReplacementAdmission,
+  getOrderPaymentTargetReplacementAdmission,
+  type ReplaceOrderPaymentTargetResult,
+  type ClaimedOrderLifecyclePaymentAuthorityFenceResult,
+  isLegacyInterruptedOrderPayment,
+} from "./protocol/checkout/order-lifecycle-rules"
+export {
+  createOrderLifecycle,
+  getOrderLifecycle,
+  claimOrderLifecyclePayment,
+  claimExpiredOrderInvoiceForRetry,
+  claimOrderLifecycleUpdatedAddressPayment,
+  replaceOrderPaymentTarget,
+  claimOrderLifecyclePrivateFallbackPayment,
+  recordOrderPaymentPreparationFailure,
+  patchClaimedOrderLifecyclePayment,
+  fenceClaimedOrderLifecyclePaymentAuthority,
+  renewOrderLifecyclePaymentClaim,
+  recordObservedOrderPaymentReceipt,
+  recordOrderPaymentReceiptTimeout,
+  recordOrderPaymentProofDelivery,
+  claimOrderPaymentProofDelivery,
+  renewOrderPaymentProofDeliveryClaim,
+  bindMerchantInvoiceForPayment,
+  claimExternalOrderPaymentProof,
+  recordOrderPaymentWalletSuccessRecovery,
+  reconcileInterruptedOrderPayment,
+  reconcileInterruptedOrderProofDelivery,
+  reconcileLegacyInterruptedOrderPayment,
+  patchOrderLifecycle,
+  listOrderLifecycles,
+  pruneExpiredGuestOrderData,
+} from "./platform-web/storage-dexie/order-lifecycle"
 export * from "./engine/runtime/order-relay-delivery"
 export {
   type PrivateMessageRumor,
@@ -830,7 +894,26 @@ export {
   getPendingProductListingDeliveries,
   getStagedProductListingDeliveries,
 } from "./engine/merchant/product-listing-delivery"
-export * from "./platform-web/storage-dexie/local-product-write"
+export {
+  type LocalProductWriteExpectedRevision,
+  type LocalProductWriteStockInput,
+  type LocalProductWriteCommitInput,
+  type LocalLegacyProductWriteRecovery,
+  type LocalLegacyProductWriteStageInput,
+  requiredProductListingRecoveryRelayUrls,
+} from "./protocol/catalog/local-product-write-rules"
+export {
+  getRequiredProductListingRecoveryRelayUrls,
+  armRecoveredProductListingDelivery,
+  retireSupersededStagedProductWrite,
+  retireSupersededStagedProductWriteFromLocalEvidence,
+  withLocalLegacyProductWriteStage,
+  commitLocalProductWrite,
+} from "./platform-web/storage-dexie/local-product-write"
+export {
+  readCurrentProductWriteRevision,
+  withLocalProductCoordinateLocks,
+} from "./platform-web/storage-dexie/local-product-coordinate-lock"
 export * from "./platform-web/storage-dexie/local-product-stock"
 export type {
   CommittedProductShippingDelivery,
@@ -1203,11 +1286,11 @@ export type {
   VerifySignedPublicNostrEventsResult,
 } from "./platform-web/relay/relay-reader"
 
-export * from "./engine/merchant/merchant-order-acceptance-bindings"
+export * from "./protocol/orders/merchant-order-acceptance-bindings"
 export * from "./platform-web/storage-dexie/merchant-inventory"
+export { matchesMerchantOrderAcceptance } from "./protocol/orders/merchant-order-acceptance"
 export {
   resumeMerchantOrderAcceptancePublication,
-  matchesMerchantOrderAcceptance,
   readMerchantAcceptedOrder,
   acceptMerchantOrder,
 } from "./engine/merchant/merchant-order-acceptance"

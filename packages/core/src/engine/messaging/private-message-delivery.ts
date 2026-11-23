@@ -16,10 +16,8 @@ import {
 } from "../account/account-network-local-state"
 import { normalizeAccountNetworkPubkey } from "../../protocol/network/account-network-local-state"
 import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
-import {
-  CommerceInboxStore,
-  assertInboxTransportDeliveryRow,
-} from "../../platform-web/storage-dexie/commerce-inbox-store"
+import { CommerceInboxStore } from "../../platform-web/storage-dexie/commerce-inbox-store"
+import { assertInboxTransportDeliveryRow } from "../../protocol/messaging/inbox-store-model"
 import {
   getCommerceInboxDeliveryRow,
   getCommerceInboxDeliveryRowByRowId,

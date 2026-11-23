@@ -12,6 +12,13 @@ import { getOrderCompanionNotificationIdentity } from "../../engine/messaging/pr
 import { type ParsedDirectMessage } from "../../protocol/messaging/private-message"
 import { type PrivateMessageEvent } from "../../protocol/messaging/model"
 import {
+  INBOX_DECODE_RULES_VERSION,
+  type InboxDecodeState,
+  type InboxCipher,
+  type InboxProjection,
+  type InboxProjectionRow,
+} from "../../protocol/messaging/inbox-store-model"
+import {
   parseOrderMessageRumorEvent,
   type ParsedOrderMessage,
 } from "../../protocol/orders/order-message"
@@ -26,35 +33,6 @@ import {
 import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"
 import { MAX_RELAY_MESSAGE_CHARS } from "../../protocol/kernel"
 
-export type InboxDecodeState =
-  | "queued"
-  | "waiting_for_signer"
-  | "opening"
-  | "permission_declined"
-  | "opened"
-  | "unsupported"
-  | "malformed"
-  | "invalid_envelope"
-  | "retryable_failure"
-  | "provider_unavailable"
-  | "unrelated"
-  | "deleted"
-  | "expired"
-export interface InboxCipher {
-  nonce: Uint8Array
-  bytes: ArrayBuffer
-}
-export interface InboxDeletionRow {
-  id: string
-  accountPubkey: string
-  logicalId: string
-  author: string
-  observedAt: number
-}
-export interface InboxDeviceKey {
-  id: string
-  key: CryptoKey
-}
 export interface InboxWrapperRow {
   id: string
   accountPubkey: string
@@ -68,17 +46,6 @@ export interface InboxWrapperRow {
   claim?: { owner: string; expiresAt: number }
   expiresAt?: number
 }
-export type InboxProjection =
-  | {
-      kind: "quarantine"
-      legacy: StoredMessage | CachedOrderMessage
-      id: string
-      senderPubkey: string
-      createdAt: number
-    }
-  | { kind: "direct"; message: ParsedDirectMessage }
-  | { kind: "order"; message: ParsedOrderMessage }
-  | { kind: "record"; record: DecodedCommerceMessage }
 
 /** The same direct/file projection is used for opened wraps and accepted sends. */
 export function projectDirectOrFileRumor(
@@ -111,74 +78,6 @@ export function projectDirectOrFileRumor(
     },
   }
 }
-export interface InboxProjectionRow {
-  id: string
-  accountPubkey: string
-  logicalId: string
-  wrapId?: string
-  createdAt: number
-  kind: InboxProjection["kind"]
-  read: 0 | 1
-  value: InboxCipher
-  expiresAt?: number
-  deleted?: true
-}
-export interface InboxRangeRow {
-  id: string
-  accountPubkey: string
-  relayUrl: string
-  until?: number
-  /** A valid historical wrapper failed local admission on a completed page. */
-  admissionRejected?: true
-  /** Distinguishes an attempted older read from a recent-window cursor seed. */
-  historyAttempted?: boolean
-  /** Content-free fingerprint of the last recent window for this source/transport. */
-  recentReadKey?: string
-  /** Fences history commits against concurrent page progress or recent-window resets. */
-  revision?: number
-  status: "advanced" | "source_eose" | "partial" | "unavailable" | "capped"
-  observedAt: number
-  observedCount: number
-  pageCount?: number
-}
-export interface InboxTransportDeliveryRow {
-  id: string
-  accountPubkey: string
-  value: InboxCipher
-  /** Older transport rows predate the explicit checkpoint discriminator. */
-  kind?: "transport"
-  state: "queued" | "partial" | "accepted" | "failed"
-  updatedAt: number
-  claim?: { owner: string; expiresAt: number }
-}
-
-/** Encrypted domain replay metadata, never a relay job or payment observation. */
-export interface InboxDeliveryCheckpointRow {
-  id: string
-  accountPubkey: string
-  value: InboxCipher
-  kind: "merchant_paid_confirmation" | "merchant_stock_recovery"
-  updatedAt: number
-  /** Absent on checkpoints; keeps Dexie's non-distributive write type explicit. */
-  state?: never
-  claim?: never
-}
-
-export type InboxDeliveryRow =
-  InboxTransportDeliveryRow | InboxDeliveryCheckpointRow
-
-export function isInboxTransportDeliveryRow(
-  row: InboxDeliveryRow
-): row is InboxTransportDeliveryRow {
-  return row.kind === undefined || row.kind === "transport"
-}
-
-export function assertInboxTransportDeliveryRow(
-  row: InboxDeliveryRow | undefined
-): asserts row is InboxTransportDeliveryRow | undefined {
-  if (row && !isInboxTransportDeliveryRow(row))
-    throw new Error("Saved private delivery is not a transport job")
-}
 
 function projectionIdentity(projection: InboxProjection) {
   return projection.kind === "quarantine"
@@ -208,7 +107,6 @@ function freezeProjection<T>(value: T): T {
 }
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
-export const INBOX_DECODE_RULES_VERSION = 5
 const LEASE_MS = 60_000
 const KEY_ID = "commerce-inbox-aes-gcm-v1"
 

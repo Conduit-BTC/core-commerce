@@ -50,9 +50,9 @@ import {
   __resetProtectedReadSigner,
   installProtectedReadSigner,
 } from "../src/engine/account/protected-read-authorization"
-import { merchantOrderAcceptanceBindings } from "../src/engine/merchant/merchant-order-acceptance-bindings"
+import { merchantOrderAcceptanceBindings } from "../src/protocol/orders/merchant-order-acceptance-bindings"
+import { merchantAcceptanceBinding } from "../src/protocol/orders/merchant-order-acceptance-binding"
 import {
-  merchantAcceptanceBinding,
   merchantAcceptanceStore,
   openMerchantAcceptanceEvidence,
 } from "../src/platform-web/storage-dexie/merchant-acceptance-privacy"

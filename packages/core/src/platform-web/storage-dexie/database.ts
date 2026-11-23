@@ -3,11 +3,11 @@ import type { WalletDescriptor } from "../../engine/wallet"
 import type {
   InboxDeletionRow,
   InboxDeviceKey,
-  InboxWrapperRow,
   InboxProjectionRow,
   InboxRangeRow,
   InboxDeliveryRow,
-} from "./commerce-inbox-store"
+} from "../../protocol/messaging/inbox-store-model"
+import type { InboxWrapperRow } from "./commerce-inbox-store"
 import type {
   CachedProduct,
   CachedProductTombstone,
