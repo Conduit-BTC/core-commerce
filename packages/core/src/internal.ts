@@ -725,6 +725,16 @@ export {
   type BuyerConversation,
 } from "./protocol/orders/buyer-order-conversations"
 export {
+  canClaimPriorExpiredInvoiceReport,
+  deriveBuyerOrderActions,
+  getPersistedRetryTarget,
+  getRetryZapMode,
+  isGeneralPaymentRetryEligible,
+  isPriorExpiredInvoiceReportable,
+  isRenewableInvoiceUnchanged,
+  type BuyerOrderActionFlags,
+} from "./protocol/orders/buyer-order-actions"
+export {
   canObserveOrderPublicZapReceipt,
   canSubmitExternalPaymentReport,
 } from "./protocol/checkout/order-payment-rules"
@@ -757,7 +767,36 @@ export {
   type OrderHeaderStatus,
   type OrderViewModel,
 } from "./protocol/orders/order-view"
-export { buildOrderViewModel } from "./engine/shop/order-tracking"
+export {
+  buildBuyerOrderPaymentContext,
+  buildBuyerOrderRows,
+  buildOrderViewModel,
+  checkMerchantInvoiceUse,
+  confirmBuyerPaymentAddressUpdate,
+  continueAcceptedBuyerCheckout,
+  continueBuyerPrivateFallback,
+  expireGuestOrderSession,
+  findRequestedBuyerOrder,
+  finishAcceptedOrderRecovery,
+  loadBuyerOrderLifecycles,
+  loadBuyerPaymentAttempt,
+  prepareBuyerMerchantInvoice,
+  renewExpiredBuyerInvoice,
+  reportBuyerExternalPayment,
+  reportPriorExpiredBuyerInvoice,
+  resendBuyerOrderProof,
+  resumeBuyerReceiptObservers,
+  retryBuyerOrderPayment,
+  retryStagedOrderDelivery,
+  sendBuyerOrderReply,
+  withBuyerPaymentAttempt,
+  type BuyerOrderActionDependencies,
+  type BuyerOrderCart,
+  type BuyerOrderRow,
+  type BuyerOrderScope,
+  type BuyerPaymentChoice,
+  type MerchantInvoiceUseCheck,
+} from "./engine/shop/order-tracking/index"
 export { getShopperPreferencesSaveBlockers } from "./protocol/identity/shopper-preferences-validation"
 export {
   createStorefrontFollowState,

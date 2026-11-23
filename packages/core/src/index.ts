@@ -865,7 +865,7 @@ export {
   type BuyerOrderSigningIdentity,
   publishBuyerOrderMessage,
 } from "./engine/shop/order-publish"
-export { buildOrderViewModel } from "./engine/shop/order-tracking"
+export { buildOrderViewModel } from "./engine/shop/order-tracking/index"
 export {
   type ProductCatalogReadInput,
   getDefaultCatalogSource,

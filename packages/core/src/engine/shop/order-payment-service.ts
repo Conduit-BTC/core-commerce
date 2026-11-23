@@ -2112,7 +2112,10 @@ export async function resendOrderProof(
   buyerIdentity?: BuyerOrderSigningIdentity,
   accountPubkey?: string | null,
   authenticatedPubkey?: string | null,
-  shouldContinue?: () => boolean
+  shouldContinue?: () => boolean,
+  dependencyOverrides: Partial<
+    Pick<OrderPaymentDependencies, "publishBuyerOrderMessage">
+  > = {}
 ): Promise<OrderPaymentRuntimeState | undefined> {
   const lifecycle = await getOrderLifecycle(orderId)
   if (
@@ -2152,7 +2155,9 @@ export async function resendOrderProof(
     let proofPublished = false
     let deliveryNotice: string | null = null
     try {
-      const proofDelivery = await publishBuyerOrderMessage(
+      const proofDelivery = await (
+        dependencyOverrides.publishBuyerOrderMessage ?? publishBuyerOrderMessage
+      )(
         proofRumor,
         locked.merchantPubkey,
         buyerIdentity ?? locked.buyerPubkey,

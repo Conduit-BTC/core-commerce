@@ -1,7 +1,7 @@
 import {
   decodeLightningInvoicePaymentHash,
   normalizeLightningInvoice,
-} from "../../protocol/checkout/lightning-invoice"
+} from "../../../protocol/checkout/lightning-invoice"
 import {
   deriveOrderFlow,
   getEffectiveMerchantOrderStatus,
@@ -9,14 +9,14 @@ import {
   isMerchantOrderPaid,
   orderFlowFromCheckoutMode,
   type OrderFlow,
-} from "../../protocol/orders/order-status"
+} from "../../../protocol/orders/order-status"
 import {
   extractOrderSummary,
   type OrderSummary,
-} from "../../protocol/orders/order-summary"
-import { isKnownOrderStatus } from "../../protocol/orders/order-schema"
-import { validateLightningInvoiceForPayment } from "../wallet/lightning-network"
-import type { OrderDeliveryStatus } from "../../protocol/orders/model"
+} from "../../../protocol/orders/order-summary"
+import { isKnownOrderStatus } from "../../../protocol/orders/order-schema"
+import { validateLightningInvoiceForPayment } from "../../wallet/lightning-network"
+import type { OrderDeliveryStatus } from "../../../protocol/orders/model"
 import type {
   OrderInvoiceStatus,
   OrderLifecycle,
@@ -24,9 +24,9 @@ import type {
   OrderPaymentStatus,
   OrderProofDeliveryStatus,
   OrderZapReceiptStatus,
-} from "../../protocol/checkout/model"
-import type { ParsedOrderMessage } from "../../protocol/orders/order-message"
-import type { CartItemFulfillment } from "../../protocol/cart/cart-model"
+} from "../../../protocol/checkout/model"
+import type { ParsedOrderMessage } from "../../../protocol/orders/order-message"
+import type { CartItemFulfillment } from "../../../protocol/cart/cart-model"
 import {
   type OrderViewItem,
   type MerchantInvoiceAction,
@@ -35,7 +35,7 @@ import {
   isCompletedMerchantStatus,
   isBuyerOrderPaid,
   deriveItemDisplayTitle,
-} from "../../protocol/orders/order-view"
+} from "../../../protocol/orders/order-view"
 
 type MerchantStatusProjection = {
   status: OrderViewModel["merchantStatus"]
