@@ -25,7 +25,7 @@ import {
   type ShippingPolicy,
 } from "../../protocol/shipping/shipping-policy-model"
 
-import { buildShippingPolicyEventDraft } from "../../legacy/shipping-policy-model"
+import { buildShippingPolicyEventDraft } from "./shipping-policy-event-draft"
 
 export interface ShippingPolicyRevision {
   eventId: string

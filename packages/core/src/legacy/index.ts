@@ -24,7 +24,12 @@ export {
   buildProductDeletionEventDraft,
   buildProductListingEventDraft,
 } from "../engine/merchant/product-event-drafts"
-export * from "./product-reference"
+export {
+  MAX_PRODUCT_RELAY_HINTS,
+  type ProductAddressReference,
+  decodeProductReference,
+  encodeProductNaddr,
+} from "../engine/catalog/product-reference"
 export * from "../protocol/catalog/catalog-perspective-authors"
 export { allocateShippingPolicySats } from "../protocol/shipping/shipping-policy-allocation"
 export {
@@ -87,7 +92,7 @@ export {
 export * from "../protocol/orders/order-conversation"
 export * from "../wallets/nwc/nwc"
 export * from "../wallets/webln/webln"
-export * from "./mock-invoice"
+export { canMockInvoice, mockMakeInvoice } from "../engine/wallet/mock-invoice"
 export * from "./nip05"
 export {
   type OrderSummary,
@@ -98,7 +103,7 @@ export {
 export * from "./merchant-order-publish"
 export * from "../platform-web/storage-dexie/order-lifecycle"
 export * from "../engine/runtime/order-relay-delivery"
-export * from "./messaging"
+export * from "./private-message-primitives"
 export * from "./private-message-routing"
 export * from "../protocol/shipping/address-validation"
 export * from "../protocol/checkout/anon-zap"
@@ -115,7 +120,20 @@ export * from "./account-network-local-state"
 export * from "./account-network-mutation"
 export * from "../engine/account/network-settings-view"
 export * from "../platform-web/signers/interactive-signer"
-export * from "./nip89"
+export {
+  buildNip89ClientTag,
+  type ConduitAppId,
+  type ConduitNip89AppDefinition,
+  type NIP89ClientTagParts,
+} from "../protocol/kernel/nip89"
+export {
+  getConduitNip89AppDefinition,
+  getConduitNip89HandlerAddress,
+  buildConduitClientTag,
+  appendConduitClientTag,
+  buildConduitHandlerEventContent,
+  buildConduitHandlerEventTags,
+} from "../engine/runtime/nip89-app-identity"
 export * from "../platform-web/signers/nip07-signer"
 export * from "../wallets/nwc/nwc-diagnostics"
 export * from "./relay-settings"
@@ -229,7 +247,7 @@ export {
   getMerchantShippingPolicyCoordinate,
   parseShippingPolicyEventTags,
 } from "../protocol/shipping/shipping-policy-model"
-export { buildShippingPolicyEventDraft } from "./shipping-policy-model"
+export { buildShippingPolicyEventDraft } from "../engine/merchant/shipping-policy-event-draft"
 export {
   type ShippingPolicyRevision,
   type MerchantShippingPolicyReadResult,

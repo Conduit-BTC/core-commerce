@@ -6,7 +6,7 @@
  * so the full order flow can be tested without a real wallet.
  */
 
-import { isMockPayments } from "../config"
+import { isMockPayments } from "../../config"
 
 let mockCounter = 0
 

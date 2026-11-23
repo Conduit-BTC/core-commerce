@@ -6,7 +6,7 @@ import type { CheckoutSource } from "./protocol/checkout"
 import {
   decodeProductReference,
   encodeProductNaddr,
-} from "./legacy/product-reference"
+} from "./engine/catalog/product-reference"
 
 export const CHECKOUT_INTENT_MAX_FRAGMENT_BYTES = 8 * 1024
 export const CHECKOUT_INTENT_MAX_JSON_BYTES = 6 * 1024

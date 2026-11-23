@@ -1599,23 +1599,6 @@ value      prepareProjectTip
 value      validateProjectTipAmount
 value      validateProjectTipMetadata
 
-# @conduit/core/protocol/verified-public-event
-# 14 names: 9 value, 4 type, 1 value+type
-type       PublicEventAdmission
-value+type PublicEventVerificationUnavailableError
-type       VerifiedNostrEvent
-type       VerifySignedPublicNostrEventsOptions
-type       VerifySignedPublicNostrEventsResult
-value      __resetPublicEventVerificationForTests
-value      __setPublicEventVerifyTimeoutMsForTests
-value      admitPublicEvent
-value      isVerifiedNostrEvent
-value      sameSignedPublicEvent
-value      signedPublicEventChars
-value      signedPublicEventProofKey
-value      snapshotSignedPublicEvent
-value      verifySignedEvents
-
 # @conduit/core/pricing
 # 60 names: 42 value, 18 type, 0 value+type
 type       BitcoinDisplayUnit

@@ -5,7 +5,7 @@ import { useConduitSession } from "./ConduitSessionContext"
 import {
   inspectOwnPrivateMessageRelayReadiness,
   type OwnPrivateMessageRelayReadiness,
-} from "../legacy/messaging"
+} from "../legacy/private-message-primitives"
 import { invalidateInboxDeclaration } from "../legacy/private-message-routing"
 import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-settings-store"
 

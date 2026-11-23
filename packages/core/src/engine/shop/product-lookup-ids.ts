@@ -1,5 +1,5 @@
 // Product lookup ids: decodes a product reference (with relay hints) into its address.
-import { decodeProductReference } from "../../legacy/product-reference"
+import { decodeProductReference } from "../catalog/product-reference"
 
 export function parseAddress(
   productId: string

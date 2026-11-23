@@ -39,7 +39,7 @@ import {
   type PrivateMessageRumor,
   createLegacyDmDecrypt,
   decryptLegacyDirectMessage,
-} from "./messaging"
+} from "./private-message-primitives"
 import {
   NostrSignerError,
   classifyNostrSignerError,

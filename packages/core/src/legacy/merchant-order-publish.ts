@@ -1,7 +1,7 @@
 import { getEventHash } from "nostr-tools"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
-import { type PrivateMessageEvent } from "./messaging"
+import { type PrivateMessageEvent } from "../protocol/messaging/model"
 import type { CommerceInboxStore } from "../platform-web/storage-dexie/commerce-inbox-store"
 import {
   getCommerceInboxDeliveryRow,
@@ -15,15 +15,13 @@ import {
   type AccountInboxSendResult,
 } from "../engine/messaging/inbox-send"
 import { getAccountSigner } from "../engine/account/session-signer"
-import { appendConduitClientTag } from "./nip89"
+import { appendConduitClientTag } from "../engine/runtime/nip89-app-identity"
 import {
   parseOrderMessageRumorEvent,
   type ParsedOrderMessage,
 } from "../protocol/orders/order-message"
-import {
-  createValidatedOrderRouteScope,
-  publishPrivateMessage,
-} from "./messaging"
+import { createValidatedOrderRouteScope } from "./private-message-primitives"
+import { publishPrivateMessage } from "./private-message-delivery"
 import type { PrivateMessageDeliveryRoute } from "./private-message-routing"
 
 export type MerchantOrderDelivery = "buyer_and_self" | "self_only"

@@ -122,14 +122,14 @@ import {
   parseOrderMessageRumorEvent,
   type ParsedOrderMessage,
 } from "../protocol/orders/order-message"
+import type { PrivateMessageEvent } from "../protocol/messaging/model"
 import {
   __resetInboxRelayCache,
-  type PrivateMessageEvent,
   type DecryptFailure,
   type LegacyDmDecryptFailure,
   type ParsedDirectMessage,
-} from "./messaging"
-import { MAX_PRODUCT_RELAY_HINTS } from "./product-reference"
+} from "./private-message-primitives"
+import { MAX_PRODUCT_RELAY_HINTS } from "../engine/catalog/product-reference"
 import {
   parseProfileEvent,
   __setProfileCacheTestOverrides,

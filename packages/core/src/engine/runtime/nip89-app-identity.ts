@@ -1,4 +1,4 @@
-import { config, type ConduitConfig } from "../config"
+import { config, type ConduitConfig } from "../../config"
 import {
   appendNip89ClientTag,
   buildNip89ClientTagForApp,
@@ -8,19 +8,12 @@ import {
   getNip89HandlerAddress,
   type ConduitAppId,
   type ConduitNip89AppDefinition,
-} from "../protocol/kernel"
+} from "../../protocol/kernel"
 
 // The NIP-89 identity of the two first-party apps, and the old entry points
 // that look it up by app id. The rules themselves are in
 // protocol/kernel/nip89.ts and take the identity as an argument; what is left
 // here is the part that reads the configuration.
-
-export {
-  buildNip89ClientTag,
-  type ConduitAppId,
-  type ConduitNip89AppDefinition,
-  type NIP89ClientTagParts,
-} from "../protocol/kernel/nip89"
 
 type NostrTag = string[]
 type Nip89Config = Pick<

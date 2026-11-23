@@ -8,7 +8,7 @@ import {
   productShippingAdjustmentsSchema,
   type ProductZapMessagePolicy,
 } from "../../protocol/catalog/product-schema"
-import { appendConduitClientTag } from "../../legacy/nip89"
+import { appendConduitClientTag } from "../runtime/nip89-app-identity"
 import {
   PRODUCT_SHIPPING_ADJUSTMENTS_TAG,
   PRODUCT_PUBLIC_ZAPS_TAG,

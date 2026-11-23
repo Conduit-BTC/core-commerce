@@ -40,7 +40,7 @@ import { getRelayLists } from "../../legacy/relay-list"
 import { planRelayReads } from "../../legacy/relay-planner"
 import { normalizeOwnerSelectedRelayUrls } from "../../legacy/relay-settings"
 import type { ConduitAppId } from "../../protocol/kernel"
-import { appendConduitClientTag } from "../../legacy/nip89"
+import { appendConduitClientTag } from "../runtime/nip89-app-identity"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
 import {
