@@ -10,7 +10,7 @@ import {
   type OrderLifecycle,
   type OrderPaymentTarget,
 } from "../../protocol/checkout"
-import { validateLightningInvoiceForPayment } from "../../legacy/lightning"
+import { validateLightningInvoiceForPayment } from "../../engine/wallet/lightning-network"
 import { getEffectiveMerchantOrderStatus } from "../../protocol/orders/order-status"
 import { extractOrderSummary } from "../../protocol/orders/order-summary"
 import type { ParsedOrderMessage } from "../../protocol/orders/order-message"

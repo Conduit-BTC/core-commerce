@@ -6,7 +6,7 @@ import {
   fetchLnurlPayMetadata,
   fetchZapInvoice,
 } from "../../wallets/lightning-address/lnurl"
-import { validateLightningInvoiceForPayment } from "../../legacy/lightning"
+import { validateLightningInvoiceForPayment } from "../wallet/lightning-network"
 import type { LnurlPayMetadata } from "../../protocol/checkout"
 import type {
   NostrEventSigner,

@@ -1,4 +1,4 @@
-import { config } from "../config"
+import { config } from "../../config"
 import {
   getCashAppLightningUrl as getCashAppLightningUrlOn,
   getExpectedLightningNetworks as getExpectedLightningNetworksOn,
@@ -15,74 +15,21 @@ import {
   type OmfZapoutReceiptAuthorityVerificationResult,
   type OmfZapoutReceiptEvent,
   type ParseVerifiedOmfZapoutReceiptOptions,
-} from "../protocol/checkout"
-import { EVENT_KINDS, type SignedPublicNostrEvent } from "../protocol/kernel"
+} from "../../protocol/checkout"
+import { EVENT_KINDS, type SignedPublicNostrEvent } from "../../protocol/kernel"
 import {
   fetchPublicEvents,
   type PublicRelayReadOptions,
-} from "../platform-web/relay/relay-reader"
-import { relayTargetsFromUrls } from "../protocol/network/relay-authority"
-import { normalizeSecureOrIsolatedE2eRelayUrls } from "./relay-settings"
+} from "../../platform-web/relay/relay-reader"
+import { relayTargetsFromUrls } from "../../protocol/network/relay-authority"
+import { normalizeSecureOrIsolatedE2eRelayUrls } from "../../legacy/relay-settings"
 
-// What is left of the old lightning module. Invoice decoding and validation
-// are in protocol/checkout/lightning-invoice.ts and the LNURL HTTP calls in
-// wallets/lightning-address/lnurl.ts; both are re-exported here so existing
-// importers keep working. This file keeps:
+// Invoice decoding and validation are in protocol/checkout/lightning-invoice.ts
+// and the LNURL HTTP calls in wallets/lightning-address/lnurl.ts. This file
+// holds:
 //   - the entry points that use the configured Lightning network, as thin
 //     wrappers over the pure versions, which take the network as an argument;
 //   - waitForZapReceipt, which reads relays.
-
-export {
-  OMF_ZAPOUT_MARKER_TAG,
-  OMF_ZAPOUT_PROVIDER_TAG,
-  normalizeSafeLnurlPayRequestUrl,
-  isValidLud16Address,
-  hasOmfZapoutMarker,
-  appendOmfZapoutMarker,
-  isSatsCurrency,
-  isUsdCurrency,
-  convertCommerceAmountToSats,
-  normalizeLightningInvoice,
-  isAmountlessLightningInvoice,
-  isValidLightningInvoice,
-  encodeLnurl,
-  decodeLnurl,
-  getLightningInvoiceNetwork,
-  decodeLightningInvoiceAmount,
-  decodeLightningInvoicePaymentHash,
-  isLightningPaymentPreimageForInvoice,
-  ZapInvoiceBindingError,
-  validateZapInvoiceDescriptionBinding,
-  decodeLightningInvoiceMetadata,
-  parseZapReceiptDescription,
-  validateZapReceiptEvent,
-  type LnurlPayMetadata,
-  type ZapRequestParams,
-  type OmfZapoutReceipt,
-  type OmfZapoutReceiptEvent,
-  type LnurlNostrPubkeyResolution,
-  type ResolveLnurlNostrPubkeyResult,
-  type ResolveLnurlNostrPubkey,
-  type VerifyProviderAttestation,
-  type ParseVerifiedOmfZapoutReceiptOptions,
-  type OmfZapoutReceiptAuthorityVerificationResult,
-  type LightningInvoiceNetwork,
-  type DecodedLightningInvoiceAmount,
-  type LightningInvoiceMetadata,
-  type ZapInvoiceBindingErrorCode,
-  type ZapInvoiceBindingValidation,
-  type LightningInvoiceValidation,
-} from "../protocol/checkout/lightning-invoice"
-export {
-  LnurlMetadataTransportUnavailableError,
-  fetchLnurlPayMetadataFromUrl,
-  fetchLnurlPayMetadata,
-  fetchLnurlInvoice,
-  fetchZapInvoice,
-  type FetchLnurlPayMetadataOptions,
-  type FetchZapInvoiceResult,
-  type FetchLnurlInvoiceOptions,
-} from "../wallets/lightning-address/lnurl"
 
 /** Cash App consumes an already validated mainnet invoice. */
 export function getCashAppLightningUrl(

@@ -2,35 +2,38 @@ import {
   merchantAcceptanceStore,
   protectMerchantAcceptanceHistory,
   sealMerchantAcceptanceEvidence,
-} from "../platform-web/storage-dexie/merchant-acceptance-privacy"
-import { verifySignedEventBatches } from "../platform-web/relay/relay-reader"
-import { merchantOrderAcceptanceBindings } from "../engine/merchant/merchant-order-acceptance-bindings"
-import type { MerchantInventoryAcceptedOrder } from "../db"
-import { normalizeCurrencyIdentity } from "../protocol/pricing"
-import { recoverMerchantInventoryProduct } from "../engine/merchant/merchant-inventory-recovery"
-import { orderSchema, type OrderSchema } from "../protocol/orders/order-schema"
-import type { ProductSchema } from "../protocol/catalog/product-schema"
-import { parseProductEvent } from "../protocol/catalog/product-event"
-import { getAccountSigner } from "../engine/account/session-signer"
-import { waitForVisibleDocument } from "../platform-web/signers/interactive-signer"
+} from "../../platform-web/storage-dexie/merchant-acceptance-privacy"
+import { verifySignedEventBatches } from "../../platform-web/relay/relay-reader"
+import { merchantOrderAcceptanceBindings } from "./merchant-order-acceptance-bindings"
+import type { MerchantInventoryAcceptedOrder } from "../../db"
+import { normalizeCurrencyIdentity } from "../../protocol/pricing"
+import { recoverMerchantInventoryProduct } from "./merchant-inventory-recovery"
+import {
+  orderSchema,
+  type OrderSchema,
+} from "../../protocol/orders/order-schema"
+import type { ProductSchema } from "../../protocol/catalog/product-schema"
+import { parseProductEvent } from "../../protocol/catalog/product-event"
+import { getAccountSigner } from "../account/session-signer"
+import { waitForVisibleDocument } from "../../platform-web/signers/interactive-signer"
 import {
   compareReplaceableEventFrontiers,
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel"
+} from "../../protocol/kernel"
 import {
   acceptMerchantInventoryOrder,
   resumeMerchantInventoryPublication,
   type MerchantInventoryOrderItem,
   type MerchantInventoryPriorStockAdjustment,
-} from "../platform-web/storage-dexie/merchant-inventory"
+} from "../../platform-web/storage-dexie/merchant-inventory"
 import {
   getMerchantInventoryAcceptedOrderRowByOrderId,
   getMerchantInventoryAcceptedOrderRowForOrder,
   getMerchantInventoryProductRowForOrderItem,
   withDefaultDatabase,
-} from "../platform-web/storage-dexie/merchant-inventory-default-database"
-import { loadCachedProductTombstoneRowsByMerchantPubkey } from "../platform-web/storage-dexie/product-tombstone-repository"
+} from "../../platform-web/storage-dexie/merchant-inventory-default-database"
+import { loadCachedProductTombstoneRowsByMerchantPubkey } from "../../platform-web/storage-dexie/product-tombstone-repository"
 
 interface MerchantOrderAcceptanceSession {
   merchantPubkey: string

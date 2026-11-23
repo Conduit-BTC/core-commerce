@@ -100,15 +100,98 @@ export {
   isExternalPaymentReportMessage,
   extractOrderSummary,
 } from "../protocol/orders/order-summary"
-export * from "./merchant-order-publish"
+export {
+  type MerchantOrderDelivery,
+  type PublishMerchantOrderMessageInput,
+  getMerchantOrderDeliveryRecipients,
+} from "../protocol/orders/merchant-order-delivery"
+export {
+  buildMerchantOrderRumorTags,
+  cachePublishedMerchantOrderMessage,
+  type PublishMerchantOrderMessageResult,
+  getMerchantOrderPublishTarget,
+  publishMerchantOrderMessage,
+} from "../engine/merchant/merchant-order-publish"
 export * from "../platform-web/storage-dexie/order-lifecycle"
 export * from "../engine/runtime/order-relay-delivery"
 export * from "./private-message-primitives"
 export * from "./private-message-routing"
 export * from "../protocol/shipping/address-validation"
 export * from "../protocol/checkout/anon-zap"
-export * from "./anon-zap-checkout"
-export * from "./lightning"
+export {
+  type AnonZapCheckoutItem,
+  type AnonZapCheckoutIntent,
+  type AuthorizedAnonZapPricingLine,
+  type AuthorizedAnonZapPricing,
+  type AnonZapSigningAuthorization,
+  type AuthorizedAnonZapCheckout,
+  buildAnonZapCheckoutContent,
+  parseAnonZapCheckoutIntent,
+  resolveAnonZapMerchantLud16,
+  authorizeAnonZapCheckout,
+} from "../protocol/checkout/anon-zap-checkout"
+export {
+  OMF_ZAPOUT_MARKER_TAG,
+  OMF_ZAPOUT_PROVIDER_TAG,
+  normalizeSafeLnurlPayRequestUrl,
+  isValidLud16Address,
+  hasOmfZapoutMarker,
+  appendOmfZapoutMarker,
+  isSatsCurrency,
+  isUsdCurrency,
+  convertCommerceAmountToSats,
+  normalizeLightningInvoice,
+  isAmountlessLightningInvoice,
+  isValidLightningInvoice,
+  encodeLnurl,
+  decodeLnurl,
+  getLightningInvoiceNetwork,
+  decodeLightningInvoiceAmount,
+  decodeLightningInvoicePaymentHash,
+  isLightningPaymentPreimageForInvoice,
+  ZapInvoiceBindingError,
+  validateZapInvoiceDescriptionBinding,
+  decodeLightningInvoiceMetadata,
+  parseZapReceiptDescription,
+  validateZapReceiptEvent,
+  type LnurlPayMetadata,
+  type ZapRequestParams,
+  type OmfZapoutReceipt,
+  type OmfZapoutReceiptEvent,
+  type LnurlNostrPubkeyResolution,
+  type ResolveLnurlNostrPubkeyResult,
+  type ResolveLnurlNostrPubkey,
+  type VerifyProviderAttestation,
+  type ParseVerifiedOmfZapoutReceiptOptions,
+  type OmfZapoutReceiptAuthorityVerificationResult,
+  type LightningInvoiceNetwork,
+  type DecodedLightningInvoiceAmount,
+  type LightningInvoiceMetadata,
+  type ZapInvoiceBindingErrorCode,
+  type ZapInvoiceBindingValidation,
+  type LightningInvoiceValidation,
+} from "../protocol/checkout/lightning-invoice"
+export {
+  LnurlMetadataTransportUnavailableError,
+  fetchLnurlPayMetadataFromUrl,
+  fetchLnurlPayMetadata,
+  fetchLnurlInvoice,
+  fetchZapInvoice,
+  type FetchLnurlPayMetadataOptions,
+  type FetchZapInvoiceResult,
+  type FetchLnurlInvoiceOptions,
+} from "../wallets/lightning-address/lnurl"
+export {
+  getCashAppLightningUrl,
+  getExpectedLightningNetworks,
+  isInvoiceCompatibleWithCurrentNetwork,
+  getLightningNetworkMismatchMessage,
+  validateLightningInvoiceForPayment,
+  parseOmfZapoutReceipt,
+  verifyOmfZapoutReceiptAuthority,
+  parseVerifiedOmfZapoutReceipt,
+  waitForZapReceipt,
+} from "../engine/wallet/lightning-network"
 export * from "../engine/shop/project-tip"
 export * from "./commerce"
 export * from "./follows"
@@ -300,7 +383,12 @@ export type {
 
 export * from "../engine/merchant/merchant-order-acceptance-bindings"
 export * from "../platform-web/storage-dexie/merchant-inventory"
-export * from "./merchant-order-acceptance"
+export {
+  resumeMerchantOrderAcceptancePublication,
+  matchesMerchantOrderAcceptance,
+  readMerchantAcceptedOrder,
+  acceptMerchantOrder,
+} from "../engine/merchant/merchant-order-acceptance"
 
 export * from "../engine/merchant/merchant-inventory-recovery"
 export {

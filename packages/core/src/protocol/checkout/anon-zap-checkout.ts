@@ -1,29 +1,21 @@
-import {
-  isVerifiedNostrEvent,
-  type VerifiedNostrEvent,
-} from "../protocol/kernel"
+import { isVerifiedNostrEvent, type VerifiedNostrEvent } from "../kernel"
 import {
   getShippingCostSats,
   isFiatCurrencyCode,
   normalizeCommercePrice,
   type BtcUsdRateQuote,
-} from "../protocol/pricing"
-import { EVENT_KINDS } from "../protocol/kernel"
-import { encodeLnurl, isValidLud16Address } from "../protocol/checkout"
-import { evaluateListingAvailability } from "../protocol/catalog"
-import { parseProductEvent } from "../protocol/catalog/product-event"
+} from "../pricing"
+import { EVENT_KINDS } from "../kernel"
+import { encodeLnurl, isValidLud16Address } from "./lightning-invoice"
+import { evaluateListingAvailability } from "../catalog"
+import { parseProductEvent } from "../catalog/product-event"
 import {
   applyPreparedProductFulfillment,
   resolveProductFulfillment,
   selectLatestShippingOptions,
-} from "../protocol/shipping/shipping-option"
-import type { AnonZapRequestDraft } from "../protocol/checkout"
-import { type SignedPublicNostrEvent } from "../protocol/kernel"
-
-export {
-  isValidSignedPublicNostrEvent,
-  type SignedPublicNostrEvent,
-} from "../protocol/kernel"
+} from "../shipping/shipping-option"
+import type { AnonZapRequestDraft } from "./anon-zap"
+import { type SignedPublicNostrEvent } from "../kernel"
 
 export type AnonZapCheckoutItem = {
   productAddress: string
