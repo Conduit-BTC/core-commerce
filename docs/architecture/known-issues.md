@@ -15,6 +15,10 @@ here.
 - At least one wallet provider (coinos, over NWC) returns an internal ID in
   place of the payment secret, so a buyer's proof can never be verified with
   it.
+- Verification of a buyer's payment proof is untested with a real wallet. The
+  two-account payment run proved that money moved, but not that a proof can
+  be verified, because coinos returned an internal ID instead of a payment
+  secret. It still needs a run with a wallet that returns one.
 - The buyer is not told when their receipt carried no verifiable proof.
 - "Retry acceptance publication" is always shown on an accepted order.
 - The buyer's order header says "Waiting for merchant" after the merchant has

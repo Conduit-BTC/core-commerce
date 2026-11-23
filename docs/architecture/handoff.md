@@ -64,7 +64,9 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
 1. **Storage** (map step 6): put database access behind repositories in
    `platform-web/storage-dexie` with ports in `engine/ports`; non-money files
    first; then collapse the schema to version 1. Dexie transactions must keep
-   their scope when code moves.
+   their scope when code moves. Before moving on from this step (owner,
+   2026-11-23): report plainly to the owner whether every database
+   transaction kept its scope, and load both apps in a browser.
 2. **Split the rest of core** (map step 7): the remaining `legacy/` files,
    one file per commit, `commerce.ts` last.
 3. **Checkpoint: full order run on a local relay.**
