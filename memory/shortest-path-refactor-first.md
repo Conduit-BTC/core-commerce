@@ -1,8 +1,11 @@
 ---
 name: shortest-path-refactor-first
-description: core-commerce restructure — finish the refactor by the shortest path, no extra test-writing, shrink the code
+description: "core-commerce restructure — finish the refactor by the shortest path, no extra test-writing, shrink the code"
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: f00d5dc8-5d9e-4143-84c8-93a84df6262a
+  modified: 2026-11-23T22:00:32.044Z
 ---
 
 For the core-commerce restructure, move and split the code first and test afterwards. Do not write new characterisation tests before each step, do not import test suites or fixtures from elsewhere, and do not add anything that grows the codebase.
@@ -16,3 +19,5 @@ Follow-up the same day. The user wants it done in one week ("the 2 weeks is too 
 Models and effort (discussed 2026-11-22; the user asked "what level of fable should we use? medium/high/xhigh and what level of opus?" and kept the session on Fable 5.2). My recommendation, which the user did not object to but has not explicitly ordered: main session and review on Fable at high; Fable at xhigh for storage, order/payment/stock code, `commerce.ts`, checkout and orders screens, and the sign-in reshape; Opus 5.5 at high for mechanical moves and clean splits as sub-tasks, medium for docs and import-path updates, always reviewed by the main session. Effort levels for sub-tasks need the user's explicit instruction in the session before being set.
 
 Explicit instruction, 2026-11-23 (first message of the VM session, main session on Fable 5.2 at high), verbatim: "Use Opus 5.5 at high for mechanical steps as sub-tasks and review them yourself. Switch to xhigh for the storage, payment, checkout and sign-in steps." This settles the sub-task question above: mechanical moves and splits go to Opus 5.5 sub-agents at high effort, one at a time, and the main session reviews each before committing. My interpretation of "switch to xhigh": the main session cannot change its own effort level, so storage, payment, checkout and sign-in work is run as Fable sub-tasks at xhigh (or by the main session after the user raises its effort), still reviewed by the main session. See [[vm-workspace]].
+
+Superseded later on 2026-11-23: Fable credits ran low, so the user moved the main session to Opus 5.5 at high and said to continue "and use opus or other models but not fable". The user then said Fable has 1% usage left until Thursday 2026-11-26 at 10pm. So, until at least then: never use Fable for anything (main session or sub-tasks); pass `model: "opus"` explicitly on every Agent call; sub-tasks run on Opus, at high for mechanical work and xhigh for money, payment, order and inbox paths.

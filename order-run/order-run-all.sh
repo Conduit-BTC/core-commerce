@@ -1,5 +1,6 @@
 #!/bin/bash
 # Usage: order-run-all.sh <label>   Runs the whole checkpoint order on a fresh local relay. From the repo root.
+# BUILT=1 runs built apps; TEMPLATE=1 runs a generated shop template as the buyer app.
 # The step scripts live beside this file; each run gets its own folder under RUN_DIR (default /tmp).
 SRC=$(cd "$(dirname "$0")" && pwd); R=${RUN_DIR:-/tmp}/order-run-$1
 rm -rf $R; mkdir -p $R; cp -r $SRC/step.ts $SRC/steps $SRC/naddr.ts $R/
@@ -7,7 +8,18 @@ if ss -ltn | grep -qE ':7777|:5301|:5302'; then echo "ports busy"; exit 1; fi
 stop(){ for p in 7777 5301 5302; do pid=$(ss -ltnp 2>/dev/null | grep ":$p " | sed -E 's/.*pid=([0-9]+).*/\1/' | head -1); [ -n "$pid" ] && kill $pid; done; }
 trap stop EXIT
 RELAY_DATA_DIR=$R/relay-data bun scripts/dev/relay_bun.ts > $R/relay.log 2>&1 & P1=$!
-if [ "$BUILT" = "1" ]; then
+if [ "$TEMPLATE" = "1" ]; then
+  # Shop template: core is built, a standalone shop is generated from the buyer app into $R/shop, installed,
+  # built in mock mode against the local relay and served on 5302. The merchant app is built from the repo.
+  # The default relay is an unresolvable .invalid host, so a leak past the local relay cannot reach anyone.
+  (cd packages/core && bun run build > $R/core-build.log 2>&1) || { echo "core build failed"; exit 1; }
+  bun scripts/templates/create_shop.ts $R/shop > $R/shop-generate.log 2>&1 || { echo "generate failed"; tail -5 $R/shop-generate.log; exit 1; }
+  printf 'VITE_DEFAULT_RELAY_URL=wss://relay.invalid\n' > $R/shop/.env
+  (cd $R/shop && bun install --prefer-offline > $R/shop-install.log 2>&1 && bun scripts/generate-routes.ts > /dev/null && VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 bunx vite build --mode mock > $R/shop-build.log 2>&1) || { echo "shop build failed"; tail -5 $R/shop-build.log $R/shop-install.log; exit 1; }
+  (cd apps/merchant && VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 bunx vite build --mode mock > $R/merchant-build.log 2>&1) || { echo "merchant build failed"; exit 1; }
+  (cd apps/merchant && exec bunx vite preview --port 5301 --host 127.0.0.1 --strictPort > $R/merchant-vite.log 2>&1) & P2=$!
+  (cd $R/shop && exec bunx vite preview --port 5302 --host 127.0.0.1 --strictPort > $R/market-vite.log 2>&1) & P3=$!
+elif [ "$BUILT" = "1" ]; then
   # Built apps: core is built first, each app is built in mock mode against core's dist, then served by vite preview.
   (cd packages/core && bun run build > $R/core-build.log 2>&1) || { echo "core build failed"; exit 1; }
   for a in merchant market; do (cd apps/$a && VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 bunx vite build --mode mock > $R/$a-build.log 2>&1) || { echo "$a build failed"; tail -5 $R/$a-build.log; exit 1; }; done
