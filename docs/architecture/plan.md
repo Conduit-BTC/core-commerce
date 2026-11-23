@@ -340,6 +340,28 @@ waits on phase 1 passing and on the owner's review of the map. Phase 8 can
 start once the config-related files have moved in phase 4. Phases 9 and 10
 depend on 7 and 8.
 
+## Policy decisions from the owner (2026-11-22)
+
+- Every headline item in section 5.1 of the map becomes a setting, with
+  today's value as the default.
+- Guest contact: email is always required. Phone is an optional extra that an
+  app may turn on. (Today core accepts either and the buyer app demands both.)
+- Other values that disagree between layers: whose products show first is
+  "combined"; fallback currency is USD; an invoiced order counts as "in
+  progress" in both apps; title length is 200; profile field lengths come from
+  core.
+- Section 5.2: the suggested positions stand, with these rulings:
+  - Manual "confirm payment" stays.
+  - The order of steps (accept, invoice, confirm payment, stock) is a merchant
+    setting, offered as named workflow variants, not as separate switches.
+  - A merchant with no private inbox gets a warning, not a block. The owner
+    also wants email delivery of orders to be mandatory for such a merchant.
+    No email delivery exists in the code and the app has no server, so this
+    is a new feature that needs a design before it can be promised.
+  - The removed-countries list is locked: an app may add to it, not remove.
+  - Tips to the Conduit project are off by default in templates.
+- Overselling is the merchant's choice (see open items).
+
 ## Open items
 
 - Decided 2026-11-22: what happens when an order exceeds stock is the
