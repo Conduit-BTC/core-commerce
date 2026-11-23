@@ -426,7 +426,96 @@ export {
   waitForZapReceipt,
 } from "../engine/wallet/lightning-network"
 export * from "../engine/shop/project-tip"
-export * from "./commerce"
+export { planLegacyDirectMessageRead } from "../engine/runtime/commerce-read-relay-plan"
+export {
+  hasMarketProductImage,
+  type CommerceProductRecord,
+} from "../protocol/catalog/product-selection"
+export {
+  cacheSignedProductListingEvent,
+  cacheSignedProductDeletionEvent,
+  projectSignedProductListingForLocalCommit,
+  projectSignedProductDeletionForLocalCommit,
+  subscribeLocalProductRevisionChanges,
+  subscribeLocalProductDeletionChanges,
+  getLocalProductDeletionSnapshot,
+} from "../engine/catalog/product-cache"
+export type {
+  CachedProductReadOptions,
+  LocalProductRevisionSnapshot,
+  LocalProductDeletionSnapshot,
+} from "../protocol/catalog/product-cache-rules"
+export {
+  type CommerceReadSource,
+  type CommerceSortMode,
+  type CommerceReadPlanName,
+  type CommerceCapabilities,
+  type CommerceReadPolicy,
+  type CommerceReadPlan,
+  resolveReadPlan,
+  type ProductAvailabilityIssue,
+  type ProductAvailabilityDiagnostic,
+  type ProductAvailabilityCoverage,
+  hasExactLiveProductAvailabilityEvidence,
+} from "../protocol/catalog/commerce-read-model"
+export type {
+  ConversationListQuery,
+  ConversationDetailQuery,
+  BuyerConversationSummary,
+  MerchantConversationSummary,
+  ConversationSummary,
+  ConversationDetail,
+} from "../protocol/orders/order-conversation-summary"
+export type {
+  DirectConversationSummary,
+  DirectMessageThreadQuery,
+  DirectMessageThread,
+} from "../protocol/messaging/direct-conversation"
+export {
+  type PrivateInboxReadStatus,
+  type CommerceQueryMeta,
+  type ProfileBatchResult,
+  type CommerceFreshnessMeta,
+  isCommerceReadIncomplete,
+  type CommerceResult,
+  type FollowListQueryMeta,
+  type FollowListResult,
+  type MarketplaceProductsQuery,
+  type MerchantStorefrontQuery,
+  type ProductDetailQuery,
+  type ProductsByIdsOptions,
+  type ProfileBatchQuery,
+  type FollowListQuery,
+  __setCommerceTestOverrides,
+  __resetCommerceTestOverrides,
+  reconcileProductRecordsWithRevisions,
+  reconcileProductRecordsWithDeletions,
+  cacheParsedOrderMessage,
+  cacheOrderMessageRumor,
+  getFollowPubkeys,
+  getMarketplaceProducts,
+  getMarketplaceProductsProgressive,
+  getCachedMarketplaceProducts,
+  getMerchantStorefront,
+  getCachedMerchantStorefront,
+  getProductDetail,
+  type ProductsByIdsResult,
+  getProductsByIds,
+  getCachedProductDetail,
+  getCachedProductsByIds,
+  getProfiles,
+  getBuyerConversationList,
+  getCachedBuyerConversationList,
+  getMerchantConversationList,
+  getCachedMerchantConversationList,
+  getConversationDetail,
+  getDirectMessageConversationList,
+  getCachedDirectMessageConversationList,
+  getDirectMessageThread,
+  cacheParsedDirectMessage,
+  markDirectMessageConversationRead,
+  projectCommerceInbox,
+} from "../engine/catalog/commerce"
 export {
   cloneInboxDeclarationEvidenceRecord,
   applyInboxDeclarationEvidenceMerge,

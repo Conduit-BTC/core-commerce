@@ -7,7 +7,7 @@ import {
   getCommerceInboxDeliveryRow,
   getPaidInvoiceConfirmationRumorTransaction,
 } from "../../platform-web/storage-dexie/commerce-inbox-delivery-repository"
-import { cacheParsedOrderMessage } from "../../legacy/commerce"
+import { cacheParsedOrderMessage } from "../catalog/commerce"
 import {
   getCommerceInbox,
   type CommerceInbox,

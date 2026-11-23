@@ -21,6 +21,8 @@ import { useSellerDirectory } from "../../apps/market/src/hooks/useSellerDirecto
 import {
   cacheSignedProductDeletionEvent,
   cacheSignedProductListingEvent,
+} from "../../packages/core/src/engine/catalog/product-cache"
+import {
   getFollowPubkeys,
   getMarketplaceProducts,
   getMarketplaceProductsProgressive,
@@ -28,10 +30,10 @@ import {
   getProductDetail,
   getProductsByIds,
   getProfiles,
-  hasExactLiveProductAvailabilityEvidence,
-  type CommerceProductRecord,
   type CommerceQueryMeta,
-} from "../../packages/core/src/legacy/commerce"
+} from "../../packages/core/src/engine/catalog/commerce"
+import { hasExactLiveProductAvailabilityEvidence } from "../../packages/core/src/protocol/catalog/commerce-read-model"
+import type { CommerceProductRecord } from "../../packages/core/src/protocol/catalog/product-selection"
 import {
   getProfilePaymentAddress,
   parseProfileEvent,

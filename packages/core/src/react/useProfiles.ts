@@ -11,9 +11,9 @@ import {
 import {
   getProfiles,
   type CommerceQueryMeta,
-  type CommerceReadPolicy,
   type ProfileBatchResult,
-} from "../legacy/commerce"
+} from "../engine/catalog/commerce"
+import type { CommerceReadPolicy } from "../protocol/catalog/commerce-read-model"
 import {
   hasProfileContent,
   mergeRicherProfile,

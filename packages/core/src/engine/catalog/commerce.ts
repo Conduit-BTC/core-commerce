@@ -1,24 +1,46 @@
 import {
   getPublicFeedReadPlan,
   type PublicReadScope,
-} from "../engine/shop/public-feed-read-scope"
+} from "../shop/public-feed-read-scope"
 import {
   planCommerceReadRelayPlan,
   __setCommerceRelayPlanningTestOverrides,
   __resetCommerceRelayPlanningTestOverrides,
-} from "../engine/runtime/commerce-read-relay-plan"
+} from "../runtime/commerce-read-relay-plan"
 import {
   BROAD_AUTHOR_HINT_LIMIT,
   type CommerceReadRelayPlan,
-} from "../protocol/network/commerce-read-relay-plan"
-export { planLegacyDirectMessageRead } from "../engine/runtime/commerce-read-relay-plan"
+} from "../../protocol/network/commerce-read-relay-plan"
 import {
   buildBuyerConversationSummaries,
   buildMerchantConversationSummaries,
   buildDirectConversationSummaries,
   counterpartyOf,
-} from "./commerce-conversation-projections"
-import { getProfiles as readProfiles } from "../engine/account/profile-reads"
+} from "../../protocol/orders/order-conversation-projections"
+import {
+  resolveReadPlan,
+  type CommerceCapabilities,
+  type CommerceReadPlanName,
+  type CommerceReadPolicy,
+  type CommerceReadSource,
+  type CommerceSortMode,
+  type ProductAvailabilityCoverage,
+  type ProductAvailabilityDiagnostic,
+  type ProductAvailabilityIssue,
+} from "../../protocol/catalog/commerce-read-model"
+import type {
+  BuyerConversationSummary,
+  ConversationDetail,
+  ConversationDetailQuery,
+  ConversationListQuery,
+  MerchantConversationSummary,
+} from "../../protocol/orders/order-conversation-summary"
+import type {
+  DirectConversationSummary,
+  DirectMessageThread,
+  DirectMessageThreadQuery,
+} from "../../protocol/messaging/direct-conversation"
+import { getProfiles as readProfiles } from "../account/profile-reads"
 import {
   getMerchantStorefront as readMerchantStorefront,
   getProductDetail as readProductDetail,
@@ -31,28 +53,28 @@ import {
   getMarketplaceProductsProgressive as readMarketplaceProductsProgressive,
   getCachedMarketplaceProducts as readCachedMarketplaceProducts,
   type MarketplaceReadDependencies,
-} from "../engine/catalog/product-reads"
-import { groupOrderConversationMessages } from "../protocol/orders"
+} from "./product-reads"
+import { groupOrderConversationMessages } from "../../protocol/orders"
 import {
   cachedDirectMessageRow,
   parseCachedDirectMessage,
-} from "../protocol/messaging"
+} from "../../protocol/messaging"
 import type { Filter } from "nostr-tools"
 import {
   getCommerceInbox as getDefaultCommerceInbox,
   type CommerceInbox,
   type CommerceInboxSnapshot,
-} from "../engine/messaging/commerce-inbox"
-import { getAccountSigner } from "../engine/account/session-signer"
-import type { CachedOrderMessage, CachedProfile, StoredMessage } from "../db"
-import { config } from "../config"
-import { configuredRelayTargets } from "../engine/account/account-network-local-state"
+} from "../messaging/commerce-inbox"
+import { getAccountSigner } from "../account/session-signer"
+import type { CachedOrderMessage, CachedProfile, StoredMessage } from "../../db"
+import { config } from "../../config"
+import { configuredRelayTargets } from "../account/account-network-local-state"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
-} from "../protocol/network/relay-authority"
-import type { Profile } from "../types"
+} from "../../protocol/network/relay-authority"
+import type { Profile } from "../../types"
 import {
   filterExactProductRecordsForRead as selectExactProductRecordsForRead,
   reconcileProductRecordsWithRevisions as reconcileSelectedProductRevisions,
@@ -63,12 +85,8 @@ import {
   selectLatestProductRecordsByAddress,
   hasCompleteLiveVariationGroupCoverage,
   type CommerceProductRecord,
-} from "../protocol/catalog/product-selection"
-import {
-  parseAddress,
-  getProductLookupIds,
-} from "../engine/shop/product-lookup-ids"
-export { hasMarketProductImage } from "../protocol/catalog/product-selection"
+} from "../../protocol/catalog/product-selection"
+import { parseAddress, getProductLookupIds } from "../shop/product-lookup-ids"
 import {
   __setProductCacheTestOverrides,
   __resetProductCacheTestOverrides,
@@ -79,34 +97,25 @@ import {
   dedupeProductEvents,
   retainObservedProductDeletions,
   type ProductCacheTestOverrides,
-} from "../engine/catalog/product-cache"
+} from "./product-cache"
 import {
   filterDeletedProductRecords,
   isRecordDeletedByNip09,
   mergeDeletionTimestamps,
   type CachedProductReadOptions,
   type DeletionTimestamps,
-} from "../protocol/catalog/product-cache-rules"
-export {
-  cacheSignedProductListingEvent,
-  cacheSignedProductDeletionEvent,
-  projectSignedProductListingForLocalCommit,
-  projectSignedProductDeletionForLocalCommit,
-  subscribeLocalProductRevisionChanges,
-  subscribeLocalProductDeletionChanges,
-  getLocalProductDeletionSnapshot,
-} from "../engine/catalog/product-cache"
-import { EVENT_KINDS } from "../protocol/kernel"
-import { NostrSignerError } from "../engine/ports/nostr-event-signer"
+} from "../../protocol/catalog/product-cache-rules"
+import { EVENT_KINDS } from "../../protocol/kernel"
+import { NostrSignerError } from "../ports/nostr-event-signer"
 import {
   extractFollowPubkeys,
   isPlausibleFollowListEventTimestamp,
   type FollowListCoverageState,
-} from "../protocol/identity/follow-list"
+} from "../../protocol/identity/follow-list"
 import {
   readLatestFollowLists,
   type FollowListAuthorRead,
-} from "../engine/account/follows"
+} from "../account/follows"
 import {
   verifySignedEventBatches,
   fetchPublicEvents,
@@ -115,58 +124,58 @@ import {
   fetchPublicEventsWithDiagnostics,
   getEventSourceRelayUrls,
   mergeEventSourceRelayUrls,
-} from "../platform-web/relay/relay-reader"
-import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
-import { resolveInboxDeclaration } from "../engine/messaging/private-message-routing"
+} from "../../platform-web/relay/relay-reader"
+import type { OwnerRelayListEvidenceRepository } from "../runtime/owner-relay-list-evidence"
+import { resolveInboxDeclaration } from "../messaging/private-message-routing"
 import {
   type InboxDeclarationResolution,
   type InboxDeclarationState,
   type InboxReadCoverage,
   type InboxReadSource,
-} from "../protocol/messaging/inbox-declaration-resolution"
+} from "../../protocol/messaging/inbox-declaration-resolution"
 import {
   parseOrderMessageRumorEvent,
   type ParsedOrderMessage,
-} from "../protocol/orders/order-message"
-import type { PrivateMessageEvent } from "../protocol/messaging/model"
-import { __resetInboxRelayCache } from "../engine/messaging/private-message-primitives"
+} from "../../protocol/orders/order-message"
+import type { PrivateMessageEvent } from "../../protocol/messaging/model"
+import { __resetInboxRelayCache } from "../messaging/private-message-primitives"
 import {
   type DecryptFailure,
   type LegacyDmDecryptFailure,
   type ParsedDirectMessage,
-} from "../protocol/messaging/private-message"
-import { MAX_PRODUCT_RELAY_HINTS } from "../engine/catalog/product-reference"
+} from "../../protocol/messaging/private-message"
+import { MAX_PRODUCT_RELAY_HINTS } from "./product-reference"
 import {
   parseProfileEvent,
   type ProfileFrontierState,
   type SelectedProfileContext,
-} from "../protocol/identity/profile-frontier"
+} from "../../protocol/identity/profile-frontier"
 import {
   __setProfileCacheTestOverrides,
   __resetProfileCacheTestOverrides,
-} from "../engine/account/profile-cache"
-import type { SignedPublicNostrEvent } from "../protocol/kernel"
-import type { VerifiedNostrEvent } from "../protocol/kernel"
-import type { ProductDeletionEvidence } from "../protocol/catalog/product-deletion"
+} from "../account/profile-cache"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel"
+import type { VerifiedNostrEvent } from "../../protocol/kernel"
+import type { ProductDeletionEvidence } from "../../protocol/catalog/product-deletion"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,
-} from "../engine/runtime/relay-settings"
+} from "../runtime/relay-settings"
 import {
   normalizePublicRelayHints,
   normalizeUntrustedRelayHintsForContext,
-} from "../protocol/network"
-import { getRelayLists, type RelayList } from "../engine/runtime/relay-list"
-import { DEFAULT_READ_FANOUT } from "../protocol/network/relay-plan"
+} from "../../protocol/network"
+import { getRelayLists, type RelayList } from "../runtime/relay-list"
+import { DEFAULT_READ_FANOUT } from "../../protocol/network/relay-plan"
 import {
   readProtectedInbox,
   type ProtectedInboxAuthSummary,
   type ReadProtectedInboxOptions,
-} from "../engine/runtime/protected-inbox-read"
+} from "../runtime/protected-inbox-read"
 import {
   hasProtectedReadAuthority,
   type ProtectedReadAuthorization,
-} from "../engine/account/protected-read-authorization"
+} from "../account/protected-read-authorization"
 
 // Keep author-scoped product filters small enough for public relays that
 // reject or truncate very large authors arrays. This is a transport batch
@@ -178,24 +187,6 @@ const PRODUCT_AUTHOR_CHUNK_SIZE = 64
 const PRODUCT_AUTHOR_CHUNK_CONCURRENCY = 2
 
 const PRODUCT_VARIATION_EVENT_LIMIT = 200
-export type CommerceReadSource = "commerce" | "public" | "local_cache"
-export type CommerceSortMode =
-  "newest" | "price_asc" | "price_desc" | "updated_at_desc"
-export type CommerceReadPlanName =
-  | "marketplace_products"
-  | "merchant_storefront"
-  | "product_detail"
-  | "profile_batch"
-  | "protected_conversation_list"
-  | "conversation_detail"
-
-export interface CommerceCapabilities {
-  sortModes: CommerceSortMode[]
-  textSearch: boolean
-  protectedSummaries: boolean
-  canonicalFreshness: boolean
-  cursorPagination: boolean
-}
 
 /**
  * Content-free status of the principal's NIP-17 inbox for one read (CND-208).
@@ -246,8 +237,6 @@ export interface CommerceQueryMeta {
   profileFrontierStates?: Record<string, ProfileFrontierState>
 }
 
-export type { ProfileFrontierState } from "../protocol/identity/profile-frontier"
-
 export interface ProfileBatchResult extends CommerceResult<
   Record<string, Profile>
 > {
@@ -289,8 +278,6 @@ export interface FollowListResult extends CommerceResult<string[]> {
   /** The verified signed kind-3 selected for this result, when observed. */
   event?: SignedPublicNostrEvent
 }
-
-export type { CommerceProductRecord } from "../protocol/catalog/product-selection"
 
 export interface MarketplaceProductsQuery {
   readScope?: PublicReadScope
@@ -414,68 +401,6 @@ export interface FollowListQuery {
   shouldContinue?: () => boolean
 }
 
-export interface ConversationListQuery {
-  principalPubkey: string
-  limit?: number
-  textQuery?: string
-  counterpartyPubkey?: string
-}
-
-export interface ConversationDetailQuery {
-  principalPubkey: string
-  counterpartyPubkey?: string
-  orderId: string
-  role: "buyer" | "merchant"
-}
-
-interface ConversationSummaryBase {
-  /** Opaque local participant-bound identity; never use as the wire order ID. */
-  id: string
-  orderId: string
-  latestAt: number
-  latestType: ParsedOrderMessage["type"]
-  status: string | null
-  totalSummary: string | null
-  preview: string
-  messageCount: number
-  messages?: ParsedOrderMessage[]
-  context: "complete" | "missing_order"
-}
-
-export type {
-  CachedProductReadOptions,
-  LocalProductRevisionSnapshot,
-  LocalProductDeletionSnapshot,
-} from "../protocol/catalog/product-cache-rules"
-
-export interface CommerceReadPolicy {
-  maxRelays?: number
-  connectTimeoutMs?: number
-  fetchTimeoutMs?: number
-}
-
-export interface BuyerConversationSummary extends ConversationSummaryBase {
-  merchantPubkey: string
-}
-
-export interface MerchantConversationSummary extends ConversationSummaryBase {
-  buyerPubkey: string
-  merchantPubkey: string
-}
-
-export type ConversationSummary =
-  BuyerConversationSummary | MerchantConversationSummary
-
-export interface ConversationDetail {
-  orderId: string
-  messages: ParsedOrderMessage[]
-}
-
-export interface CommerceReadPlan {
-  name: CommerceReadPlanName
-  sources: CommerceReadSource[]
-}
-
 type RawMessageFetchResult = {
   messages: ParsedOrderMessage[]
   source: CommerceReadSource
@@ -597,15 +522,6 @@ const PROFILE_CAPABILITIES: CommerceCapabilities = {
   protectedSummaries: false,
   canonicalFreshness: false,
   cursorPagination: false,
-}
-
-const READ_PLANS: Record<CommerceReadPlanName, CommerceReadSource[]> = {
-  marketplace_products: ["public", "local_cache"],
-  merchant_storefront: ["commerce", "public", "local_cache"],
-  product_detail: ["commerce", "public", "local_cache"],
-  profile_batch: ["public", "local_cache"],
-  protected_conversation_list: ["commerce", "public", "local_cache"],
-  conversation_detail: ["commerce", "public", "local_cache"],
 }
 
 let testOverrides: CommerceTestOverrides = {}
@@ -866,13 +782,6 @@ function unavailableInboxStatus(
       failedCount: 0,
       failure,
     },
-  }
-}
-
-export function resolveReadPlan(name: CommerceReadPlanName): CommerceReadPlan {
-  return {
-    name,
-    sources: [...READ_PLANS[name]],
   }
 }
 
@@ -2655,52 +2564,10 @@ export async function getProductDetail(
   return readProductDetail(query, productDetailReadDependencies())
 }
 
-/** Typed reason a requested product coordinate is not authoritatively live. */
-export type ProductAvailabilityIssue =
-  | "invalid_product_reference"
-  | "lookup_unavailable"
-  | "lookup_partial"
-  | "product_missing"
-  | "listing_filtered"
-  | "cached_only"
-  | "pending"
-
-export interface ProductAvailabilityDiagnostic {
-  /** The productId exactly as requested by the caller. */
-  productId: string
-  addressId: string | null
-  /** Null only when a selected version has adequate positive live evidence. */
-  issue: ProductAvailabilityIssue | null
-  /** Relay coverage is evidence, not a claim of global Nostr completeness. */
-  coverage?: {
-    listing: ProductAvailabilityCoverage
-    deletion: ProductAvailabilityCoverage
-  }
-}
-
 export interface ProductsByIdsResult extends CommerceResult<
   CommerceProductRecord[]
 > {
   diagnostics: ProductAvailabilityDiagnostic[]
-}
-
-export type ProductAvailabilityCoverage = "complete" | "partial" | "unavailable"
-
-/**
- * Positive live evidence for one exact listing coordinate. This does not claim
- * complete relay coverage, global freshness, or an inventory reservation.
- */
-export function hasExactLiveProductAvailabilityEvidence(
-  diagnostic: ProductAvailabilityDiagnostic | undefined,
-  expectedAddressId: string
-): boolean {
-  return (
-    expectedAddressId.length > 0 &&
-    diagnostic?.addressId === expectedAddressId &&
-    diagnostic.issue === null &&
-    diagnostic.coverage !== undefined &&
-    diagnostic.coverage.listing !== "unavailable"
-  )
 }
 
 function productAvailabilityCoverageFromFanout(
@@ -4159,32 +4026,6 @@ export async function getConversationDetail(
 }
 
 // --- General direct messages (kind 14), threaded by counterparty pubkey ---
-
-export interface DirectConversationSummary {
-  /** Transport-qualified thread id. */
-  id: string
-  transport: ParsedDirectMessage["transport"]
-  counterpartyPubkey: string
-  participants?: string[]
-  latestAt: number
-  preview: string
-  messageCount: number
-  unreadFromCounterparty: number
-  messages?: ParsedDirectMessage[]
-}
-
-export interface DirectMessageThreadQuery {
-  principalPubkey: string
-  counterpartyPubkey: string
-  transport: ParsedDirectMessage["transport"]
-  limit?: number
-}
-
-export interface DirectMessageThread {
-  counterpartyPubkey: string
-  transport: ParsedDirectMessage["transport"]
-  messages: ParsedDirectMessage[]
-}
 
 export async function getDirectMessageConversationList(
   query: ConversationListQuery

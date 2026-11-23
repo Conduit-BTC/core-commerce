@@ -1,13 +1,13 @@
 import type {
   BuyerConversationSummary,
   MerchantConversationSummary,
-  DirectConversationSummary,
-} from "./commerce"
-import type { ParsedOrderMessage } from "../protocol/orders/order-message"
-import type { ParsedDirectMessage } from "../protocol/messaging/private-message"
-import { groupOrderConversationMessages } from "../protocol/orders"
-import { extractOrderSummary } from "../protocol/orders/order-summary"
-import { getEffectiveMerchantOrderStatus } from "../protocol/orders/order-status"
+} from "./order-conversation-summary"
+import type { DirectConversationSummary } from "../messaging/direct-conversation"
+import type { ParsedOrderMessage } from "./order-message"
+import type { ParsedDirectMessage } from "../messaging/private-message"
+import { groupOrderConversationMessages } from "./order-conversation"
+import { extractOrderSummary } from "./order-summary"
+import { getEffectiveMerchantOrderStatus } from "./order-status"
 
 function getConversationPreview(message: ParsedOrderMessage): string {
   switch (message.type) {

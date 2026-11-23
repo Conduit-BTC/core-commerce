@@ -1,5 +1,3 @@
-import { compareCommercePrices } from "../../protocol/pricing"
-import type { Product } from "../../types"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import { NostrSignerError } from "../ports/nostr-event-signer"
 import { canonicalizeProductTags } from "../../protocol/catalog/product-event"
@@ -28,21 +26,24 @@ import {
   type DeletionTimestamps,
 } from "../../protocol/catalog/product-cache-rules"
 import type {
-  CommerceFreshnessMeta,
-  CommerceQueryMeta,
   CommerceReadPolicy,
   CommerceReadSource,
-  CommerceResult,
   CommerceSortMode,
+} from "../../protocol/catalog/commerce-read-model"
+import type {
+  CommerceFreshnessMeta,
+  CommerceQueryMeta,
+  CommerceResult,
   MarketplaceProductsQuery,
   MerchantStorefrontQuery,
   ProductDetailQuery,
   ProductsByIdsOptions,
   ProductsByIdsResult,
-} from "../../legacy/commerce"
+} from "./commerce"
 import {
   applyProductLimit,
   getProductRawEventLimit,
+  sortProducts,
 } from "../../protocol/catalog/product-query"
 
 /** Existing transport and facade metadata remain composed by commerce.ts. */
@@ -156,50 +157,6 @@ export function createProductQueryMatcher(
     )
       return false
     return true
-  }
-}
-
-export function sortProducts(
-  records: CommerceProductRecord[],
-  sort: CommerceSortMode | undefined
-): CommerceProductRecord[] {
-  const items = [...records]
-  const familySummaryPrice = (record: CommerceProductRecord): Product =>
-    record.family?.priceSummary.minimum?.product ?? record.product
-  switch (sort) {
-    case "price_asc":
-      return items.sort(
-        (a, b) =>
-          compareCommercePrices(
-            familySummaryPrice(a),
-            familySummaryPrice(b),
-            null,
-            "asc"
-          ) || b.product.updatedAt - a.product.updatedAt
-      )
-    case "price_desc":
-      return items.sort(
-        (a, b) =>
-          compareCommercePrices(
-            familySummaryPrice(a),
-            familySummaryPrice(b),
-            null,
-            "desc"
-          ) || b.product.updatedAt - a.product.updatedAt
-      )
-    case "updated_at_desc":
-      return items.sort(
-        (a, b) =>
-          b.product.updatedAt - a.product.updatedAt ||
-          b.eventCreatedAt - a.eventCreatedAt
-      )
-    case "newest":
-    default:
-      return items.sort(
-        (a, b) =>
-          b.eventCreatedAt - a.eventCreatedAt ||
-          b.product.updatedAt - a.product.updatedAt
-      )
   }
 }
 

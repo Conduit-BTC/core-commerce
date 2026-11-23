@@ -1,5 +1,8 @@
 // Product query limits: the display limit cut and the raw relay event limit derived from a display limit.
 
+import { compareCommercePrices } from "../pricing"
+import type { CommerceSortMode } from "./commerce-read-model"
+import type { Product } from "./model"
 import { type CommerceProductRecord } from "./product-selection"
 
 const PRODUCT_RAW_EVENT_LIMIT_DEFAULT = 600
@@ -32,4 +35,48 @@ export function getProductRawEventLimit(
       Math.ceil(displayLimit) * PRODUCT_RAW_EVENT_OVERFETCH_FACTOR
     )
   )
+}
+
+export function sortProducts(
+  records: CommerceProductRecord[],
+  sort: CommerceSortMode | undefined
+): CommerceProductRecord[] {
+  const items = [...records]
+  const familySummaryPrice = (record: CommerceProductRecord): Product =>
+    record.family?.priceSummary.minimum?.product ?? record.product
+  switch (sort) {
+    case "price_asc":
+      return items.sort(
+        (a, b) =>
+          compareCommercePrices(
+            familySummaryPrice(a),
+            familySummaryPrice(b),
+            null,
+            "asc"
+          ) || b.product.updatedAt - a.product.updatedAt
+      )
+    case "price_desc":
+      return items.sort(
+        (a, b) =>
+          compareCommercePrices(
+            familySummaryPrice(a),
+            familySummaryPrice(b),
+            null,
+            "desc"
+          ) || b.product.updatedAt - a.product.updatedAt
+      )
+    case "updated_at_desc":
+      return items.sort(
+        (a, b) =>
+          b.product.updatedAt - a.product.updatedAt ||
+          b.eventCreatedAt - a.eventCreatedAt
+      )
+    case "newest":
+    default:
+      return items.sort(
+        (a, b) =>
+          b.eventCreatedAt - a.eventCreatedAt ||
+          b.product.updatedAt - a.product.updatedAt
+      )
+  }
 }

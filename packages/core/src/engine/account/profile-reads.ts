@@ -6,7 +6,7 @@ import type {
   CommerceQueryMeta,
   ProfileBatchQuery,
   ProfileBatchResult,
-} from "../../legacy/commerce"
+} from "../catalog/commerce"
 import { loadCachedProducts } from "../catalog/product-cache"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import {

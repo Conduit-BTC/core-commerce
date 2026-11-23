@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useLayoutEffect, useRef } from "react"
 import type { ConduitAppId } from "../protocol/kernel"
-import type { ProfileBatchResult } from "../legacy/commerce"
+import type { ProfileBatchResult } from "../engine/catalog/commerce"
 import {
   compareSelectedProfileContexts,
   type SelectedProfileContext,

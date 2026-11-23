@@ -1,6 +1,6 @@
 import type { Profile } from "../../protocol/identity/model"
 import { EVENT_KINDS } from "../../protocol/kernel"
-import { getProfiles, type ProfileBatchQuery } from "../../legacy/commerce"
+import { getProfiles, type ProfileBatchQuery } from "../catalog/commerce"
 import { appendConduitClientTag } from "../runtime/nip89-app-identity"
 import type { ConduitAppId } from "../../protocol/kernel"
 import { getAccountSigner } from "./session-signer"

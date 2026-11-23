@@ -7,7 +7,7 @@ import {
   type CommerceInboxSnapshot,
   type CommerceInbox,
 } from "../engine/messaging/commerce-inbox"
-import { projectCommerceInbox } from "../legacy/commerce"
+import { projectCommerceInbox } from "../engine/catalog/commerce"
 
 /** Own browser wakeups and subscription cleanup independently of React renders. */
 export function observeInbox(
