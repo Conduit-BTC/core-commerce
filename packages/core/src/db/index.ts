@@ -5,8 +5,6 @@ import type {
   ProductShippingOptionReference,
   ProductZapMessagePolicy,
 } from "../schemas"
-import type { AccountNetworkRoutingPolicy } from "../protocol/network/account-network-routing-policy"
-import type { RelayScanResult } from "../protocol/network"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { WalletProviderId } from "../engine/wallet"
 import type {
@@ -71,6 +69,7 @@ import type {
   InboxDeclarationEvidenceRecord,
   AccountNetworkFrontierReference,
   AccountNetworkRelayExclusion,
+  AccountNetworkLocalState,
 } from "../protocol/network"
 import type {
   CachedOrderMessage,
@@ -164,6 +163,7 @@ export type {
   InboxDeclarationEvidenceRecord,
   AccountNetworkFrontierReference,
   AccountNetworkRelayExclusion,
+  AccountNetworkLocalState,
 }
 export type {
   CachedOrderMessage,
@@ -306,21 +306,6 @@ export interface CachedProduct {
   updatedAt?: number
   sourceRelayUrls?: string[]
   cachedAt: number
-}
-
-/**
- * Compact local policy shared by every Conduit surface using this database.
- * It is not signed authority and contains no desired role representation.
- */
-export interface AccountNetworkLocalState {
-  pubkey: string
-  version: number
-  routingPolicy: AccountNetworkRoutingPolicy
-  exclusions: AccountNetworkRelayExclusion[]
-  preferredRelayOrder: string[]
-  /** Existing capability vocabulary; observations are never signed authority. */
-  relayScans: RelayScanResult[]
-  updatedAt: number
 }
 
 /**

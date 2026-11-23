@@ -4,19 +4,17 @@ import {
   mergeAccountNetworkLookup,
   interpretAccountNetworkInboxRecovery,
 } from "../protocol/network/account-network-evidence"
-import {
-  db,
-  type DeclaredInboxDeclarationEventEvidence,
-  type InboxDeclarationEventEvidence,
-  type InboxDeclarationEvidenceRecord,
-  type InboxDeclarationEvidenceState,
-  type InboxDeclarationCutoverConfirmationAttempt,
-  type InboxDeclarationCutoverRecovery,
-  type InboxDeclarationLookupCoverage,
-  type InboxDeclarationLookupEvidence,
-  type NetworkPreferenceRelayOutcome,
-  type NormalizedInboxDeclarationPubkey,
-  type PendingInboxDeclarationDistribution,
+import type {
+  DeclaredInboxDeclarationEventEvidence,
+  InboxDeclarationEventEvidence,
+  InboxDeclarationEvidenceRecord,
+  InboxDeclarationEvidenceState,
+  InboxDeclarationCutoverConfirmationAttempt,
+  InboxDeclarationCutoverRecovery,
+  InboxDeclarationLookupEvidence,
+  NetworkPreferenceRelayOutcome,
+  NormalizedInboxDeclarationPubkey,
+  PendingInboxDeclarationDistribution,
 } from "../db"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
@@ -33,6 +31,18 @@ import {
   normalizeSecureOrIsolatedE2eRelayUrls,
 } from "./relay-settings"
 import { tryNormalizeRelayUrl } from "../protocol/network"
+import {
+  InboxDeclarationEvidenceUnavailableError,
+  normalizeInboxDeclarationEvidencePubkey,
+  type InboxDeclarationEvidenceCandidate,
+  type RestageInboxDeclarationDistributionInput,
+} from "../protocol/network/inbox-declaration-evidence-record"
+import type {
+  InboxDeclarationEvidenceRepository,
+  MergeInboxDeclarationEvidenceInput,
+  RecordInboxDeclarationCutoverRecoveryReadbackInput,
+} from "../engine/ports/inbox-declaration-evidence-repository"
+import { createDexieInboxDeclarationEvidenceRepository } from "../platform-web/storage-dexie/inbox-declaration-evidence-repository"
 
 export type {
   DeclaredInboxDeclarationEventEvidence,
@@ -48,36 +58,19 @@ export type {
   PendingInboxDeclarationDistribution,
 } from "../db"
 
-const HEX_PUBKEY = /^[0-9a-f]{64}$/
+export {
+  InboxDeclarationEvidenceUnavailableError,
+  normalizeInboxDeclarationEvidencePubkey,
+  type RestageInboxDeclarationDistributionInput,
+} from "../protocol/network/inbox-declaration-evidence-record"
+export type {
+  InboxDeclarationEvidenceRepository,
+  MergeInboxDeclarationEvidenceInput,
+  RecordInboxDeclarationCutoverRecoveryReadbackInput,
+} from "../engine/ports/inbox-declaration-evidence-repository"
+
 export const INBOX_DECLARATION_CUTOVER_POLICY_VERSION = 1
 export const INBOX_DECLARATION_CUTOVER_GRACE_MS = 7 * 24 * 60 * 60 * 1_000
-
-export interface MergeInboxDeclarationEvidenceInput {
-  pubkey: string
-  signedEvent: SignedPublicNostrEvent
-  sourceRelayUrls?: readonly string[]
-  /** Shared discovery sources that returned this exact signed event. */
-  sharedSourceRelayUrls?: readonly string[]
-  /** Existing exact pending work carried across process/durable reconciliation. */
-  pendingDistribution?: PendingInboxDeclarationDistribution
-  /** Local wall-clock observation time in milliseconds. */
-  observedAt?: number
-  /**
-   * Local wall-clock time when the bounded discovery plan completed while
-   * this exact event was the winning observed frontier.
-   */
-  completeObservedAt?: number
-  /** Local persistence time in milliseconds. */
-  cachedAt?: number
-  /** Latest bounded network observation associated with this merge. */
-  lookup?: {
-    observedAt: number
-    coverage: InboxDeclarationLookupCoverage
-    hadEvent: boolean
-    eventId?: string
-    sources?: import("../protocol/network/account-network-evidence").AccountNetworkReadEvidence["sources"]
-  }
-}
 
 export interface StageInboxDeclarationDistributionInput {
   pubkey: string
@@ -100,26 +93,6 @@ export interface StageInboxDeclarationDistributionInput {
   cachedAt?: number
 }
 
-export interface RestageInboxDeclarationDistributionInput {
-  pubkey: string
-  signedEvent: SignedPublicNostrEvent
-  expectedPublishRelayUrls: readonly string[]
-  publishRelayUrls: readonly string[]
-  relayOutcomes?: readonly NetworkPreferenceRelayOutcome[]
-  /** Local wall-clock time when the replacement plan became restart-durable. */
-  stagedAt?: number
-  /** Local persistence time in milliseconds. */
-  cachedAt?: number
-}
-
-export interface RecordInboxDeclarationCutoverRecoveryReadbackInput {
-  pubkey: string
-  replacementEventId: string
-  replacementEventSig: string
-  readback: readonly NetworkPreferenceReadbackObservation[]
-  observedAt: number
-}
-
 export class InboxDeclarationDistributionConflictError extends Error {
   readonly code = "staged_event_lost_frontier" as const
 
@@ -129,38 +102,6 @@ export class InboxDeclarationDistributionConflictError extends Error {
     )
     this.name = "InboxDeclarationDistributionConflictError"
   }
-}
-
-/**
- * The atomic persistence seam used by declaration discovery.
- *
- * Implementations must apply the NIP-01 replaceable frontier inside `merge`,
- * not as a separate read followed by a write.
- */
-export interface InboxDeclarationEvidenceRepository {
-  get(
-    pubkey: NormalizedInboxDeclarationPubkey
-  ): Promise<InboxDeclarationEvidenceRecord | undefined>
-  merge(
-    input: MergeInboxDeclarationEvidenceInput
-  ): Promise<InboxDeclarationEvidenceRecord>
-  /** Atomically merge a non-empty set of observations for one account. */
-  mergeBatch(
-    inputs: readonly MergeInboxDeclarationEvidenceInput[]
-  ): Promise<InboxDeclarationEvidenceRecord>
-  /** Atomically update readback on an existing locally planned recovery batch. */
-  recordCutoverRecoveryReadback(
-    input: RecordInboxDeclarationCutoverRecoveryReadbackInput
-  ): Promise<InboxDeclarationEvidenceRecord>
-}
-
-export function normalizeInboxDeclarationEvidencePubkey(
-  pubkey: string
-): NormalizedInboxDeclarationPubkey | null {
-  const normalized = pubkey.trim().toLowerCase()
-  return HEX_PUBKEY.test(normalized)
-    ? (normalized as NormalizedInboxDeclarationPubkey)
-    : null
 }
 
 function cloneSignedEvent<T extends SignedPublicNostrEvent>(event: T): T {
@@ -387,15 +328,6 @@ function assertValidDeclarationEvent(
       "Inbox declaration evidence author does not match the account"
     )
   }
-}
-
-interface InboxDeclarationEvidenceCandidate {
-  pubkey: NormalizedInboxDeclarationPubkey
-  current: InboxDeclarationEventEvidence
-  pendingDistribution?: PendingInboxDeclarationDistribution
-  cutoverRecoveries?: InboxDeclarationCutoverRecovery[]
-  latestLookup?: InboxDeclarationLookupEvidence
-  cachedAt: number
 }
 
 function createEventEvidence(
@@ -1846,15 +1778,6 @@ function sameOrderedStrings(
   )
 }
 
-export class InboxDeclarationEvidenceUnavailableError extends Error {
-  readonly code = "evidence_unavailable" as const
-
-  constructor() {
-    super("Retained inbox declaration verification is unavailable")
-    this.name = "InboxDeclarationEvidenceUnavailableError"
-  }
-}
-
 async function admitInboxRecord(
   record: InboxDeclarationEvidenceRecord | undefined
 ): Promise<InboxDeclarationEvidenceRecord | undefined> {
@@ -1884,116 +1807,16 @@ async function admitInboxRecord(
   return admitted
 }
 
-function createDexieRepository(
-  now: () => number = Date.now
-): InboxDeclarationEvidenceRepository {
-  const recordCutoverRecoveryReadback = async (
-    input: RecordInboxDeclarationCutoverRecoveryReadbackInput
-  ): Promise<InboxDeclarationEvidenceRecord> => {
-    const pubkey = normalizeInboxDeclarationEvidencePubkey(input.pubkey)
-    if (!pubkey) {
-      throw new Error("Inbox declaration evidence requires a valid hex pubkey")
-    }
-    const before = await db.inboxDeclarationEvidence.get(pubkey)
-    const admittedBefore = await admitInboxRecord(before)
-    return db.transaction("rw", db.inboxDeclarationEvidence, async () => {
-      const existing = await db.inboxDeclarationEvidence.get(pubkey)
-      if (!existing || !admittedBefore) {
-        throw new Error(
-          "Inbox cutover readback requires an existing locally planned batch"
-        )
-      }
-      if (JSON.stringify(existing) !== JSON.stringify(before)) {
-        throw new Error("Inbox declaration changed during verification")
-      }
-      let finalRecord = applyInboxDeclarationCutoverRecoveryReadback(
-        admittedBefore,
-        input
-      )
-      const pending = finalRecord.pendingDistribution
-      if (
-        pending?.signedEvent.id === input.replacementEventId &&
-        pending.signedEvent.sig === input.replacementEventSig
-      ) {
-        const publishRelayUrls = new Set(pending.publishRelayUrls)
-        const readback = input.readback.filter((observation) =>
-          publishRelayUrls.has(observation.relayUrl)
-        )
-        if (readback.length > 0) {
-          finalRecord = applyInboxDeclarationDistributionOutcomes(finalRecord, {
-            readback,
-            observedAt: input.observedAt,
-          })
-        }
-      }
-      if (JSON.stringify(existing) !== JSON.stringify(finalRecord)) {
-        await db.inboxDeclarationEvidence.put(
-          cloneInboxDeclarationEvidenceRecord(finalRecord)
-        )
-      }
-      return cloneInboxDeclarationEvidenceRecord(finalRecord)
-    })
-  }
-
-  const mergeBatch = async (
-    inputs: readonly MergeInboxDeclarationEvidenceInput[]
-  ): Promise<InboxDeclarationEvidenceRecord> => {
-    const candidates = createMergeCandidates(inputs, now)
-    const before = await db.inboxDeclarationEvidence.get(candidates[0]!.pubkey)
-    let admittedBefore: InboxDeclarationEvidenceRecord | undefined
-    try {
-      admittedBefore = await admitInboxRecord(before)
-    } catch (error) {
-      if (error instanceof InboxDeclarationEvidenceUnavailableError) throw error
-      admittedBefore = undefined
-    }
-    return db.transaction("rw", db.inboxDeclarationEvidence, async () => {
-      const existing = await db.inboxDeclarationEvidence.get(
-        candidates[0]!.pubkey
-      )
-      if (JSON.stringify(existing) !== JSON.stringify(before)) {
-        throw new Error("Inbox declaration changed during verification")
-      }
-      let finalRecord = admittedBefore
-      for (const candidate of candidates) {
-        finalRecord = applyEvidenceMerge(finalRecord, candidate)
-      }
-      if (
-        !existing ||
-        JSON.stringify(existing) !== JSON.stringify(finalRecord!)
-      ) {
-        await db.inboxDeclarationEvidence.put(
-          cloneInboxDeclarationEvidenceRecord(finalRecord!)
-        )
-      }
-      return cloneInboxDeclarationEvidenceRecord(finalRecord!)
-    })
-  }
-
-  return {
-    async get(pubkey) {
-      const stored = await db.inboxDeclarationEvidence.get(pubkey)
-      if (!stored) return undefined
-      try {
-        const admitted = await admitInboxRecord(stored)
-        return admitted
-          ? cloneInboxDeclarationEvidenceRecord(admitted)
-          : undefined
-      } catch (error) {
-        if (error instanceof InboxDeclarationEvidenceUnavailableError)
-          throw error
-        return undefined
-      }
-    },
-
-    merge: (input) => mergeBatch([input]),
-    mergeBatch,
-    recordCutoverRecoveryReadback,
-  }
-}
-
 /** Production repository backed by the account-scoped Dexie v11 table. */
-export const dexieInboxDeclarationEvidenceRepository = createDexieRepository()
+export const dexieInboxDeclarationEvidenceRepository =
+  createDexieInboxDeclarationEvidenceRepository({
+    admitInboxRecord,
+    applyEvidenceMerge,
+    applyInboxDeclarationCutoverRecoveryReadback,
+    applyInboxDeclarationDistributionOutcomes,
+    cloneInboxDeclarationEvidenceRecord,
+    createMergeCandidates,
+  })
 
 /**
  * Deterministic repository for tests and non-browser adapters.

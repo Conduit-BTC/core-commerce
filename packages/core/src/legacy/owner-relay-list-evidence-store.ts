@@ -9,15 +9,14 @@ import {
   interpretAccountNetworkPreference,
 } from "../protocol/network/account-network-evidence"
 import { config } from "../config"
-import {
-  db,
-  type NormalizedOwnerRelayListPubkey,
-  type NetworkPreferenceRelayOutcome,
-  type OwnerRelayListEvidenceRecord,
-  type OwnerRelayListEventEvidence,
-  type OwnerRelayListLookupCoverage,
-  type OwnerRelayListLookupEvidence,
-  type PendingOwnerRelayListDistribution,
+import type {
+  NormalizedOwnerRelayListPubkey,
+  NetworkPreferenceRelayOutcome,
+  OwnerRelayListEvidenceRecord,
+  OwnerRelayListEventEvidence,
+  OwnerRelayListLookupCoverage,
+  OwnerRelayListLookupEvidence,
+  PendingOwnerRelayListDistribution,
 } from "../db"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
@@ -40,6 +39,17 @@ import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
 } from "../protocol/kernel"
+import {
+  OwnerRelayListEvidenceUnavailableError,
+  cloneRecord,
+  normalizeOwnerRelayListPubkey,
+} from "../protocol/network/owner-relay-list-evidence-record"
+import type {
+  OwnerRelayListEventObservation,
+  OwnerRelayListEvidenceRepository,
+  ReconcileOwnerRelayListEvidenceInput,
+} from "../engine/ports/owner-relay-list-evidence-repository"
+import { createDexieOwnerRelayListEvidenceRepository } from "../platform-web/storage-dexie/owner-relay-list-evidence-repository"
 
 export type {
   NormalizedOwnerRelayListPubkey,
@@ -52,29 +62,18 @@ export type {
   PendingOwnerRelayListDistribution,
 } from "../db"
 
-const HEX_PUBKEY = /^[0-9a-f]{64}$/
+export {
+  OwnerRelayListEvidenceUnavailableError,
+  normalizeOwnerRelayListPubkey,
+} from "../protocol/network/owner-relay-list-evidence-record"
+export type {
+  OwnerRelayListEventObservation,
+  OwnerRelayListEvidenceRepository,
+  ReconcileOwnerRelayListEvidenceInput,
+} from "../engine/ports/owner-relay-list-evidence-repository"
+
 const MAX_OWNER_NETWORK_DISCOVERY_RELAYS = 8
 export const OWNER_RELAY_LIST_FETCH_LIMIT = 10
-
-export interface OwnerRelayListEventObservation {
-  signedEvent: SignedPublicNostrEvent
-  sourceRelayUrls?: readonly string[]
-  observedAt?: number
-  completeObservedAt?: number
-}
-
-export interface ReconcileOwnerRelayListEvidenceInput {
-  pubkey: string
-  observations?: readonly OwnerRelayListEventObservation[]
-  lookup: {
-    observedAt: number
-    coverage: OwnerRelayListLookupCoverage
-    hadEvent: boolean
-    eventId?: string
-    sources?: import("../protocol/network/account-network-evidence").AccountNetworkReadEvidence["sources"]
-  }
-  cachedAt?: number
-}
 
 export interface StageOwnerRelayListDistributionInput {
   pubkey: string
@@ -95,15 +94,6 @@ export class OwnerRelayListDistributionConflictError extends Error {
     )
     this.name = "OwnerRelayListDistributionConflictError"
   }
-}
-
-export interface OwnerRelayListEvidenceRepository {
-  get(
-    pubkey: NormalizedOwnerRelayListPubkey
-  ): Promise<OwnerRelayListEvidenceRecord | undefined>
-  reconcile(
-    input: ReconcileOwnerRelayListEvidenceInput
-  ): Promise<OwnerRelayListEvidenceRecord>
 }
 
 export type OwnerRelayListResolutionState =
@@ -177,32 +167,6 @@ export const processEvidence = new Map<
   OwnerRelayListEvidenceRecord
 >()
 const reconciliationTails = new Map<string, Promise<void>>()
-
-export function normalizeOwnerRelayListPubkey(
-  pubkey: string
-): NormalizedOwnerRelayListPubkey | null {
-  const normalized = pubkey.trim().toLowerCase()
-  return HEX_PUBKEY.test(normalized)
-    ? (normalized as NormalizedOwnerRelayListPubkey)
-    : null
-}
-
-function cloneRecord(
-  record: OwnerRelayListEvidenceRecord
-): OwnerRelayListEvidenceRecord {
-  const cloned = structuredClone(record)
-  if (record.current && cloned.current) {
-    cloned.current.signedEvent = record.current.signedEvent
-  }
-  if (record.lastUsable && cloned.lastUsable) {
-    cloned.lastUsable.signedEvent = record.lastUsable.signedEvent
-  }
-  if (record.pendingDistribution && cloned.pendingDistribution) {
-    cloned.pendingDistribution.signedEvent =
-      record.pendingDistribution.signedEvent
-  }
-  return cloned
-}
 
 function cloneOwnerEventEvidence(
   evidence: OwnerRelayListEventEvidence
@@ -803,13 +767,6 @@ function applyRepositoryReconciliation(
   }
 }
 
-export class OwnerRelayListEvidenceUnavailableError extends Error {
-  constructor() {
-    super("Retained owner relay-list verification is unavailable")
-    this.name = "OwnerRelayListEvidenceUnavailableError"
-  }
-}
-
 async function admitOwnerRecord(
   record: OwnerRelayListEvidenceRecord | undefined
 ): Promise<OwnerRelayListEvidenceRecord | undefined> {
@@ -841,48 +798,11 @@ async function admitOwnerRecord(
   return admitted
 }
 
-function createDexieRepository(): OwnerRelayListEvidenceRepository {
-  return {
-    async get(pubkey) {
-      const record = await db.ownerRelayListEvidence.get(pubkey)
-      try {
-        return await admitOwnerRecord(record)
-      } catch (error) {
-        if (error instanceof OwnerRelayListEvidenceUnavailableError) throw error
-        return undefined
-      }
-    },
-    async reconcile(input) {
-      const pubkey = normalizeOwnerRelayListPubkey(input.pubkey)
-      if (!pubkey) {
-        throw new Error("Owner relay-list evidence requires a valid hex pubkey")
-      }
-      const before = await db.ownerRelayListEvidence.get(pubkey)
-      let admittedBefore: OwnerRelayListEvidenceRecord | undefined
-      try {
-        admittedBefore = await admitOwnerRecord(before)
-      } catch (error) {
-        if (error instanceof OwnerRelayListEvidenceUnavailableError) throw error
-        admittedBefore = undefined
-      }
-      return await db.transaction("rw", db.ownerRelayListEvidence, async () => {
-        const existing = await db.ownerRelayListEvidence.get(pubkey)
-        if (JSON.stringify(existing) !== JSON.stringify(before)) {
-          throw new Error(
-            "Owner relay-list evidence changed during verification"
-          )
-        }
-        const record = applyRepositoryReconciliation(admittedBefore, input)
-        if (!existing || JSON.stringify(existing) !== JSON.stringify(record)) {
-          await db.ownerRelayListEvidence.put(cloneRecord(record))
-        }
-        return cloneRecord(record)
-      })
-    },
-  }
-}
-
-export const dexieOwnerRelayListEvidenceRepository = createDexieRepository()
+export const dexieOwnerRelayListEvidenceRepository =
+  createDexieOwnerRelayListEvidenceRepository({
+    admitOwnerRecord,
+    applyRepositoryReconciliation,
+  })
 
 export function createInMemoryOwnerRelayListEvidenceRepository(
   initial: readonly OwnerRelayListEvidenceRecord[] = []

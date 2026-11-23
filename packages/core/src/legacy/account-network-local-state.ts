@@ -1,10 +1,8 @@
-import { liveQuery } from "dexie"
 import { config } from "../config"
-import {
-  db,
-  type AccountNetworkFrontierReference,
-  type AccountNetworkLocalState,
-  type AccountNetworkRelayExclusion,
+import type {
+  AccountNetworkFrontierReference,
+  AccountNetworkLocalState,
+  AccountNetworkRelayExclusion,
 } from "../db"
 import {
   createDefaultAccountNetworkRoutingPolicy,
@@ -33,6 +31,20 @@ import {
   type RelayOperation,
   type RelayTarget,
 } from "../protocol/network/relay-authority"
+import {
+  ACCOUNT_NETWORK_LOCAL_STATE_VERSION,
+  HEX_64,
+  assertTimestamp,
+  cloneState,
+  emptyAccountNetworkLocalState,
+  normalizeAccountNetworkPubkey,
+  requireAccountPubkey,
+} from "../protocol/network/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
+import {
+  createDexieAccountNetworkLocalStateRepository,
+  observeAccountNetworkLocalStateRow,
+} from "../platform-web/storage-dexie/account-network-local-state-repository"
 
 export type {
   AccountNetworkFrontierReference,
@@ -40,39 +52,16 @@ export type {
   AccountNetworkRelayExclusion,
 } from "../db"
 
-export const ACCOUNT_NETWORK_LOCAL_STATE_VERSION = 2
+export {
+  ACCOUNT_NETWORK_LOCAL_STATE_VERSION,
+  emptyAccountNetworkLocalState,
+  normalizeAccountNetworkPubkey,
+  type NormalizedAccountNetworkPubkey,
+} from "../protocol/network/account-network-local-state"
+
 const LEGACY_ACCOUNT_NETWORK_LOCAL_STATE_VERSION = 1
 
-const HEX_64 = /^[0-9a-f]{64}$/
-
-declare const normalizedAccountNetworkPubkeyBrand: unique symbol
-export type NormalizedAccountNetworkPubkey = string & {
-  readonly [normalizedAccountNetworkPubkeyBrand]: true
-}
-
-export interface AccountNetworkLocalStateRepository {
-  get(pubkey: string): Promise<AccountNetworkLocalState | undefined>
-  replace(
-    pubkey: string,
-    state: AccountNetworkLocalState
-  ): Promise<AccountNetworkLocalState>
-  update(
-    pubkey: string,
-    updater: (current: AccountNetworkLocalState) => AccountNetworkLocalState
-  ): Promise<AccountNetworkLocalState>
-  replaceRoutingPolicy(
-    pubkey: string,
-    routingPolicy: AccountNetworkRoutingPolicy,
-    updatedAt?: number
-  ): Promise<AccountNetworkLocalState>
-  updateRoutingPolicy(
-    pubkey: string,
-    updater: (
-      current: AccountNetworkRoutingPolicy
-    ) => AccountNetworkRoutingPolicy,
-    updatedAt?: number
-  ): Promise<AccountNetworkLocalState>
-}
+export type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
 
 export interface AccountNetworkAuthoritativeReadds {
   relayList?: SignedPublicNostrEvent
@@ -90,42 +79,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-function cloneState(state: AccountNetworkLocalState): AccountNetworkLocalState {
-  return structuredClone(state)
-}
-
-function assertTimestamp(value: unknown, label: string): number {
-  if (!Number.isSafeInteger(value) || (value as number) < 0) {
-    throw new Error(`${label} must be a non-negative integer timestamp`)
-  }
-  return value as number
-}
-
 function assertVersion(value: unknown, label: string): number {
   if (!Number.isSafeInteger(value) || (value as number) < 0) {
     throw new Error(`${label} must be a non-negative integer`)
   }
   return value as number
-}
-
-export function normalizeAccountNetworkPubkey(
-  pubkey: string
-): NormalizedAccountNetworkPubkey | null {
-  const normalized = pubkey.trim().toLowerCase()
-  return HEX_64.test(normalized)
-    ? (normalized as NormalizedAccountNetworkPubkey)
-    : null
-}
-
-function requireAccountPubkey(
-  pubkey: string,
-  label = "Account network local state"
-): NormalizedAccountNetworkPubkey {
-  const normalized = normalizeAccountNetworkPubkey(pubkey)
-  if (!normalized) {
-    throw new Error(`${label} requires a valid hex pubkey`)
-  }
-  return normalized
 }
 
 function normalizeAccountRelayUrl(value: unknown, label: string): string {
@@ -350,92 +308,11 @@ export function normalizeAccountNetworkLocalState(
   }
 }
 
-export function emptyAccountNetworkLocalState(
-  pubkey: string,
-  now: () => number = Date.now
-): AccountNetworkLocalState {
-  return {
-    pubkey: requireAccountPubkey(pubkey),
-    version: ACCOUNT_NETWORK_LOCAL_STATE_VERSION,
-    routingPolicy: createDefaultAccountNetworkRoutingPolicy(),
-    exclusions: [],
-    preferredRelayOrder: [],
-    relayScans: [],
-    updatedAt: assertTimestamp(now(), "Account network local state updatedAt"),
-  }
-}
-
-function createDexieRepository(
-  now: () => number = Date.now
-): AccountNetworkLocalStateRepository {
-  const repository: AccountNetworkLocalStateRepository = {
-    async get(pubkey) {
-      const normalizedPubkey = requireAccountPubkey(pubkey)
-      const record = await db.accountNetworkLocalState.get(normalizedPubkey)
-      return record
-        ? cloneState(
-            normalizeAccountNetworkLocalState(record, normalizedPubkey)
-          )
-        : undefined
-    },
-
-    async replace(pubkey, state) {
-      const normalizedPubkey = requireAccountPubkey(pubkey)
-      const normalized = normalizeAccountNetworkLocalState(
-        state,
-        normalizedPubkey
-      )
-      await db.transaction("rw", db.accountNetworkLocalState, async () => {
-        await db.accountNetworkLocalState.put(cloneState(normalized))
-      })
-      return cloneState(normalized)
-    },
-
-    async update(pubkey, updater) {
-      const normalizedPubkey = requireAccountPubkey(pubkey)
-      return await db.transaction(
-        "rw",
-        db.accountNetworkLocalState,
-        async () => {
-          const stored = await db.accountNetworkLocalState.get(normalizedPubkey)
-          const current = stored
-            ? normalizeAccountNetworkLocalState(stored, normalizedPubkey)
-            : emptyAccountNetworkLocalState(normalizedPubkey, now)
-          const next = normalizeAccountNetworkLocalState(
-            updater(cloneState(current)),
-            normalizedPubkey
-          )
-          if (next.updatedAt < current.updatedAt) {
-            throw new Error("Account network updatedAt cannot move backwards")
-          }
-          if (!stored || JSON.stringify(stored) !== JSON.stringify(next)) {
-            await db.accountNetworkLocalState.put(cloneState(next))
-          }
-          return cloneState(next)
-        }
-      )
-    },
-
-    async replaceRoutingPolicy(pubkey, routingPolicy, updatedAt = now()) {
-      return await repository.update(pubkey, (current) =>
-        replaceAccountNetworkRoutingPolicy(current, routingPolicy, updatedAt)
-      )
-    },
-
-    async updateRoutingPolicy(pubkey, updater, updatedAt = now()) {
-      return await repository.update(pubkey, (current) =>
-        replaceAccountNetworkRoutingPolicy(
-          current,
-          updater(structuredClone(current.routingPolicy)),
-          updatedAt
-        )
-      )
-    },
-  }
-  return repository
-}
-
-export const dexieAccountNetworkLocalStateRepository = createDexieRepository()
+export const dexieAccountNetworkLocalStateRepository =
+  createDexieAccountNetworkLocalStateRepository({
+    normalizeAccountNetworkLocalState,
+    replaceAccountNetworkRoutingPolicy,
+  })
 
 /** Observe committed local policy changes in this and other browser contexts. */
 export function subscribeAccountNetworkLocalState(
@@ -446,8 +323,8 @@ export function subscribeAccountNetworkLocalState(
   }
 ): () => void {
   const normalizedPubkey = requireAccountPubkey(pubkey)
-  const subscription = liveQuery(() =>
-    db.accountNetworkLocalState.get(normalizedPubkey)
+  const subscription = observeAccountNetworkLocalStateRow(
+    normalizedPubkey
   ).subscribe({
     next: (record) =>
       observer.onChange(

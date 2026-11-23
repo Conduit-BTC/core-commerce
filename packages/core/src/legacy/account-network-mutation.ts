@@ -11,13 +11,10 @@ import {
   inboxDeclarationEvidenceFacts,
 } from "../protocol/network/account-network-evidence"
 import type { NetworkPreferenceReadbackObservation } from "../protocol/network/network-preference-delivery"
-import {
-  db,
-  type AccountNetworkFrontierReference,
-  type AccountNetworkLocalState,
-  type InboxDeclarationEvidenceRecord,
-  type NetworkPreferenceRelayOutcome,
-  type OwnerRelayListEvidenceRecord,
+import type {
+  AccountNetworkFrontierReference,
+  AccountNetworkLocalState,
+  NetworkPreferenceRelayOutcome,
 } from "../db"
 import {
   applyAccountNetworkRelayExclusion,
@@ -37,13 +34,11 @@ import {
   applyInboxDeclarationDistributionStage,
   INBOX_DECLARATION_CUTOVER_GRACE_MS,
   INBOX_DECLARATION_CUTOVER_POLICY_VERSION,
-  normalizeInboxDeclarationEvidencePubkey,
 } from "./inbox-declaration-evidence"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
   unresolvedNetworkPreferencePublishRelayUrls,
   unresolvedNetworkPreferenceReadbackRelayUrls,
-  type NetworkPreferenceDistributionOutcomeUpdate,
 } from "../protocol/network/network-preference-delivery"
 import {
   reconcileAccountNetworkPreferences,
@@ -88,12 +83,33 @@ import {
 } from "../protocol/kernel"
 import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
 import { sameSignedPublicEvent } from "../protocol/kernel"
+import {
+  AccountNetworkMutationError,
+  initialRelayOutcomes,
+} from "../protocol/network/account-network-mutation"
+import type {
+  AccountNetworkMutationRepository,
+  AccountNetworkMutationSnapshot,
+  AccountNetworkSignedKind,
+  AccountNetworkStagedCheckpoint,
+  StageAccountNetworkMutationInput,
+} from "../engine/ports/account-network-mutation-repository"
+import { createDexieAccountNetworkMutationRepository } from "../platform-web/storage-dexie/account-network-mutation-repository"
 
 const MAX_NETWORK_PREFERENCE_FUTURE_SKEW_SECONDS = 5 * 60
 export const MAX_ACCOUNT_NETWORK_DISTRIBUTION_RELAYS = 8
 
-export type AccountNetworkSignedKind =
-  typeof EVENT_KINDS.RELAY_LIST | typeof EVENT_KINDS.PRIVATE_MESSAGE_RELAYS
+export {
+  AccountNetworkMutationError,
+  type AccountNetworkMutationErrorCode,
+} from "../protocol/network/account-network-mutation"
+export type {
+  AccountNetworkMutationRepository,
+  AccountNetworkMutationSnapshot,
+  AccountNetworkSignedKind,
+  AccountNetworkStagedCheckpoint,
+  StageAccountNetworkMutationInput,
+} from "../engine/ports/account-network-mutation-repository"
 
 export interface AccountNetworkRelayRoles {
   url: string
@@ -139,73 +155,6 @@ export interface ReviewedAccountNetworkMutation {
   changedKinds: AccountNetworkSignedKind[]
   signerRequestCount: number
   warnings: AccountNetworkReviewWarning[]
-}
-
-export type AccountNetworkMutationErrorCode =
-  | "invalid_account"
-  | "invalid_preferences"
-  | "evidence_unavailable"
-  | "evidence_changed"
-  | "signer_mismatch"
-  | "invalid_signature"
-  | "no_publish_targets"
-  | "missing_pending_distribution"
-
-export class AccountNetworkMutationError extends Error {
-  constructor(
-    readonly code: AccountNetworkMutationErrorCode,
-    message: string
-  ) {
-    super(message)
-    this.name = "AccountNetworkMutationError"
-  }
-}
-
-export interface AccountNetworkMutationSnapshot {
-  ownerRelayList?: OwnerRelayListEvidenceRecord
-  inboxDeclaration?: InboxDeclarationEvidenceRecord
-  localState: AccountNetworkLocalState
-}
-
-export interface AccountNetworkStagedCheckpoint {
-  kind: AccountNetworkSignedKind
-  signedEvent: SignedPublicNostrEvent
-  publishRelayUrls: string[]
-  /** Kind-10050 only: canonical shared subset that owns cutover confirmation. */
-  confirmationRelayUrls?: string[]
-}
-
-export interface StageAccountNetworkMutationInput {
-  pubkey: string
-  expectedRelayListEventId: string | null
-  expectedInboxDeclarationEventId: string | null
-  /** Compare-and-swap guard for signer-free whole-relay cutoffs. */
-  expectedExcludedRelayUrls: readonly string[]
-  checkpoints: readonly AccountNetworkStagedCheckpoint[]
-  previousInboxRelayUrls: readonly string[]
-  removedRelayUrls: readonly string[]
-  stagedAt: number
-}
-
-export interface AccountNetworkMutationRepository {
-  get(pubkey: string): Promise<AccountNetworkMutationSnapshot>
-  stage(
-    input: StageAccountNetworkMutationInput
-  ): Promise<AccountNetworkMutationSnapshot>
-  /** Atomically replace only the exact retained kind-10050 delivery plan. */
-  restageInboxDistribution(input: {
-    pubkey: string
-    signedEvent: SignedPublicNostrEvent
-    expectedPublishRelayUrls: readonly string[]
-    publishRelayUrls: readonly string[]
-    stagedAt: number
-  }): Promise<AccountNetworkMutationSnapshot>
-  recordOutcomes(input: {
-    pubkey: string
-    kind: AccountNetworkSignedKind
-    signedEventId: string
-    update: NetworkPreferenceDistributionOutcomeUpdate
-  }): Promise<AccountNetworkMutationSnapshot>
 }
 
 export interface AccountNetworkCheckpointResult {
@@ -793,18 +742,6 @@ function assertValidSignedDraft(input: {
   }
 }
 
-function initialRelayOutcomes(
-  publishRelayUrls: readonly string[]
-): NetworkPreferenceRelayOutcome[] {
-  return publishRelayUrls.map((relayUrl) => ({
-    relayUrl,
-    publishStatus: "pending",
-    publishAttemptCount: 0,
-    readbackStatus: "pending",
-    readbackAttemptCount: 0,
-  }))
-}
-
 function inboxRestageRelayUrls(
   localState: AccountNetworkLocalState,
   publishRelayUrls: readonly string[]
@@ -963,186 +900,20 @@ function applyStageToSnapshot(
   }
 }
 
-function createDexieAccountNetworkMutationRepository(): AccountNetworkMutationRepository {
-  return {
-    async get(pubkey) {
-      const normalized = normalizePubkey(pubkey)
-      const ownerPubkey = normalizeOwnerRelayListPubkey(normalized)!
-      const inboxPubkey = normalizeInboxDeclarationEvidencePubkey(normalized)!
-      const [ownerRelayList, inboxDeclaration, local] = await Promise.all([
-        db.ownerRelayListEvidence.get(ownerPubkey),
-        db.inboxDeclarationEvidence.get(inboxPubkey),
-        db.accountNetworkLocalState.get(normalized),
-      ])
-      return await admitMutationSnapshot({
-        ownerRelayList,
-        inboxDeclaration,
-        localState: normalizeAccountNetworkLocalState(
-          local ?? emptyAccountNetworkLocalState(normalized)
-        ),
-      })
-    },
-    async stage(input) {
-      const normalized = normalizePubkey(input.pubkey)
-      const checkpoints = await admitStagedCheckpoints(input.checkpoints)
-      const admittedBeforeTransaction = await this.get(normalized)
-      return await db.transaction(
-        "rw",
-        db.ownerRelayListEvidence,
-        db.inboxDeclarationEvidence,
-        db.accountNetworkLocalState,
-        async () => {
-          const [ownerRelayList, inboxDeclaration, local] = await Promise.all([
-            db.ownerRelayListEvidence.get(
-              normalizeOwnerRelayListPubkey(normalized)!
-            ),
-            db.inboxDeclarationEvidence.get(
-              normalizeInboxDeclarationEvidencePubkey(normalized)!
-            ),
-            db.accountNetworkLocalState.get(normalized),
-          ])
-          const rawCurrent: AccountNetworkMutationSnapshot = {
-            ownerRelayList,
-            inboxDeclaration,
-            localState: normalizeAccountNetworkLocalState(
-              local ?? emptyAccountNetworkLocalState(normalized)
-            ),
-          }
-          const current = admitCurrentMutationSnapshot(
-            rawCurrent,
-            admittedBeforeTransaction
-          )
-          const next = applyStageToSnapshot(current, {
-            ...input,
-            checkpoints,
-            pubkey: normalized,
-          })
-          if (next.ownerRelayList) {
-            await db.ownerRelayListEvidence.put(
-              structuredClone(next.ownerRelayList)
-            )
-          }
-          if (next.inboxDeclaration) {
-            await db.inboxDeclarationEvidence.put(
-              structuredClone(next.inboxDeclaration)
-            )
-          }
-          await db.accountNetworkLocalState.put(
-            structuredClone(next.localState)
-          )
-          return cloneSnapshot(next)
-        }
-      )
-    },
-    async restageInboxDistribution(input) {
-      const normalized = normalizePubkey(input.pubkey)
-      const admittedBeforeTransaction = await this.get(normalized)
-      await db.transaction(
-        "rw",
-        db.inboxDeclarationEvidence,
-        db.accountNetworkLocalState,
-        async () => {
-          const inboxPubkey =
-            normalizeInboxDeclarationEvidencePubkey(normalized)!
-          const [existing, storedLocalState] = await Promise.all([
-            db.inboxDeclarationEvidence.get(inboxPubkey),
-            db.accountNetworkLocalState.get(normalized),
-          ])
-          if (!existing) {
-            throw new AccountNetworkMutationError(
-              "evidence_changed",
-              "The retained inbox declaration changed before redistribution."
-            )
-          }
-          const current = admitCurrentMutationSnapshot(
-            {
-              inboxDeclaration: existing,
-              localState: normalizeAccountNetworkLocalState(
-                storedLocalState ?? emptyAccountNetworkLocalState(normalized)
-              ),
-            },
-            {
-              inboxDeclaration: admittedBeforeTransaction.inboxDeclaration,
-              localState: admittedBeforeTransaction.localState,
-            }
-          )
-          const publishRelayUrls = inboxRestageRelayUrls(
-            storedLocalState ?? emptyAccountNetworkLocalState(normalized),
-            input.publishRelayUrls
-          )
-          const next = applyInboxDeclarationDistributionRestage(
-            current.inboxDeclaration!,
-            {
-              ...input,
-              pubkey: normalized,
-              publishRelayUrls,
-              relayOutcomes: initialRelayOutcomes(publishRelayUrls),
-              cachedAt: input.stagedAt,
-            }
-          )
-          await db.inboxDeclarationEvidence.put(next)
-        }
-      )
-      return await this.get(normalized)
-    },
-    async recordOutcomes(input) {
-      const normalized = normalizePubkey(input.pubkey)
-      const admittedBeforeTransaction = await this.get(normalized)
-      return await db.transaction(
-        "rw",
-        db.ownerRelayListEvidence,
-        db.inboxDeclarationEvidence,
-        db.accountNetworkLocalState,
-        async () => {
-          const [ownerRelayList, inboxDeclaration, local] = await Promise.all([
-            db.ownerRelayListEvidence.get(
-              normalizeOwnerRelayListPubkey(normalized)!
-            ),
-            db.inboxDeclarationEvidence.get(
-              normalizeInboxDeclarationEvidencePubkey(normalized)!
-            ),
-            db.accountNetworkLocalState.get(normalized),
-          ])
-          const rawCurrent: AccountNetworkMutationSnapshot = {
-            ownerRelayList,
-            inboxDeclaration,
-            localState: normalizeAccountNetworkLocalState(
-              local ?? emptyAccountNetworkLocalState(normalized)
-            ),
-          }
-          const current = admitCurrentMutationSnapshot(
-            rawCurrent,
-            admittedBeforeTransaction
-          )
-          if (input.kind === EVENT_KINDS.RELAY_LIST) {
-            const pending = current.ownerRelayList?.pendingDistribution
-            if (pending?.signedEvent.id === input.signedEventId) {
-              current.ownerRelayList = applyOwnerRelayListDistributionOutcomes(
-                current.ownerRelayList!,
-                input.update
-              )
-              await db.ownerRelayListEvidence.put(current.ownerRelayList)
-            }
-          } else {
-            const pending = current.inboxDeclaration?.pendingDistribution
-            if (pending?.signedEvent.id === input.signedEventId) {
-              current.inboxDeclaration =
-                applyInboxDeclarationDistributionOutcomes(
-                  current.inboxDeclaration!,
-                  input.update
-                )
-              await db.inboxDeclarationEvidence.put(current.inboxDeclaration)
-            }
-          }
-          return cloneSnapshot(current)
-        }
-      )
-    },
-  }
-}
-
 export const dexieAccountNetworkMutationRepository =
-  createDexieAccountNetworkMutationRepository()
+  createDexieAccountNetworkMutationRepository({
+    admitCurrentMutationSnapshot,
+    admitMutationSnapshot,
+    admitStagedCheckpoints,
+    applyInboxDeclarationDistributionOutcomes,
+    applyInboxDeclarationDistributionRestage,
+    applyOwnerRelayListDistributionOutcomes,
+    applyStageToSnapshot,
+    cloneSnapshot,
+    inboxRestageRelayUrls,
+    normalizeAccountNetworkLocalState,
+    normalizePubkey,
+  })
 
 export function createInMemoryAccountNetworkMutationRepository(
   initial: readonly {

@@ -3,6 +3,8 @@
 // db/ stores the record shapes declared here.
 
 import type { SignedPublicNostrEvent } from "../kernel"
+import type { AccountNetworkRoutingPolicy } from "./account-network-routing-policy"
+import type { RelayScanResult } from "./relay-settings-model"
 
 /** Account Network meaning, independent of transport, persistence and UI. */
 export type AccountNetworkCoverage = "complete" | "partial" | "unavailable"
@@ -297,6 +299,21 @@ export interface AccountNetworkRelayExclusion {
   committedAt: number
   relayListFrontier: AccountNetworkFrontierReference
   inboxDeclarationFrontier: AccountNetworkFrontierReference
+}
+
+/**
+ * Compact local policy shared by every Conduit surface using this database.
+ * It is not signed authority and contains no desired role representation.
+ */
+export interface AccountNetworkLocalState {
+  pubkey: string
+  version: number
+  routingPolicy: AccountNetworkRoutingPolicy
+  exclusions: AccountNetworkRelayExclusion[]
+  preferredRelayOrder: string[]
+  /** Existing capability vocabulary; observations are never signed authority. */
+  relayScans: RelayScanResult[]
+  updatedAt: number
 }
 
 export interface RelayConfig {
