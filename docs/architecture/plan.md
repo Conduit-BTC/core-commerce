@@ -532,11 +532,16 @@ Left for later:
   account-network and relay-planning reducers, which are pure by body but
   call the relay URL normalisers that read the E2E isolation setting. They
   become `protocol/` code once that setting is passed as an argument.
-- **`engine/catalog/commerce.ts` is still one 4,200-line file.** It holds the
-  product fetch pipeline, product detail and by-id reads, the order-message
-  cache, the inbox refresh and the conversation and thread lists, sharing
-  one test-override object. An outline by topic is in the hand-over notes of
-  this step.
+- **`engine/catalog/commerce.ts` is still one 4,200-line file.** By topic,
+  roughly: the shared product fetch pipeline (900 lines), product detail and
+  by-id reads (1,550), relay fan-out wrappers (200), buyer and merchant
+  conversations (200), the inbox refresh (180), direct-message threads
+  (165), profile and follow-list reads (90), marketplace and storefront
+  wrappers (75), the order-message cache (70) and test hooks (115). Its only
+  mutable module state is the test-override object, which seven of those
+  topics read; `createMeta`, `now` and the fan-out wrappers are shared by
+  all the reads, and the inbox refresh by the order cache and both
+  conversation kinds.
 - **Private pure helpers stayed with their workflow** when only that
   workflow uses them (about 600 lines in `shopper-trust`, smaller clusters
   elsewhere).
