@@ -38,7 +38,7 @@ import {
   serializeOrderRumorContent,
   type OrderSchema,
   type ParsedOrderMessage,
-} from "../src"
+} from "../src/internal"
 
 const buyer = "b".repeat(64)
 const merchant = "a".repeat(64)

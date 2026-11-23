@@ -11,9 +11,9 @@ import {
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey, type Filter } from "nostr-tools"
 import { config } from "../src"
-import { db } from "../src"
+import { db } from "../src/internal"
 import { ConduitDB } from "../src/db"
-import { NostrSignerError } from "../src"
+import { NostrSignerError } from "../src/internal"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
@@ -26,7 +26,7 @@ import {
   hasExactLiveProductAvailabilityEvidence,
   type CommerceProductRecord,
   type MarketplaceProductsQuery,
-} from "../src"
+} from "../src/internal"
 
 type ListingEvent = ReturnType<typeof listing>
 type Snapshot = Awaited<ReturnType<typeof getMarketplaceProducts>>

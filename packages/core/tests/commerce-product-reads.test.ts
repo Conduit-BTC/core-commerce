@@ -11,7 +11,7 @@ import {
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
 import { config } from "../src"
-import { db } from "../src"
+import { db } from "../src/internal"
 import { ConduitDB } from "../src/db"
 import {
   __resetCommerceTestOverrides,
@@ -20,7 +20,7 @@ import {
   cacheSignedProductListingEvent,
   getCachedMerchantStorefront,
   getMerchantStorefront,
-} from "../src"
+} from "../src/internal"
 
 const testDb = new ConduitDB(`product-reads-${crypto.randomUUID()}`, {
   indexedDB,

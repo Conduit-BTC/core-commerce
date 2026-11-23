@@ -7,9 +7,9 @@ import {
   runOrderPrivateFallback,
   type OrderPaymentContext,
   type OrderPaymentDependencies,
-} from "@conduit/core"
-import { db, type OrderLifecycle } from "@conduit/core"
-import { ConduitDB } from "@conduit/core/db"
+} from "../packages/core/src/internal"
+import { db, type OrderLifecycle } from "../packages/core/src/internal"
+import { ConduitDB } from "../packages/core/src/db"
 import { makeSignedBolt11Fixture } from "./support/signed-bolt11-fixture"
 
 const testDb = new ConduitDB(`anonymous-retry-${crypto.randomUUID()}`, {

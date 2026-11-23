@@ -44,7 +44,7 @@ import {
   type OrderSchema,
   type ProductSchema,
   type SignedPublicNostrEvent,
-} from "../src"
+} from "../src/internal"
 import { ConduitDB } from "../src/db"
 import {
   __resetProtectedReadSigner,

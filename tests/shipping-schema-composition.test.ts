@@ -4,17 +4,20 @@ import {
   productSchema,
   productShippingAdjustmentsSchema,
   shippingPolicyQuoteSchema as publicShippingQuoteSchema,
-} from "@conduit/core"
-import { buildProductListingEventDraft, parseProductEvent } from "@conduit/core"
+} from "../packages/core/src/internal"
+import {
+  buildProductListingEventDraft,
+  parseProductEvent,
+} from "../packages/core/src/internal"
 import {
   buildShippingPolicyEventDraft,
   getMerchantShippingPolicyCoordinate,
   parseShippingPolicy,
   quoteShippingPolicy,
   shippingPolicyQuoteSchema,
-} from "@conduit/core"
+} from "../packages/core/src/internal"
 import { parsePrivateOrderShippingPolicyTags } from "../packages/core/src/protocol/shipping/shipping-policy-model"
-import { admitPublicEvent } from "@conduit/core"
+import { admitPublicEvent } from "../packages/core/src/internal"
 
 // Disposable deterministic identity for signed offline fixtures only.
 const secret = new Uint8Array(32).fill(17)

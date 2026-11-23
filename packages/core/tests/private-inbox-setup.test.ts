@@ -24,7 +24,7 @@ import {
   type NostrEventSigner,
   type SignedPublicNostrEvent,
   type VerifiedNostrEvent,
-} from "../src"
+} from "../src/internal"
 
 const secretKey = new Uint8Array(32).fill(57)
 const pubkey = getPublicKey(secretKey)

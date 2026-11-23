@@ -1,22 +1,25 @@
-import { getPublicFeedReadPlan } from "@conduit/core"
+import { getPublicFeedReadPlan } from "../packages/core/src/internal"
 import { fetchSignedEventsFanoutDetailed } from "@conduit/core"
-import { emptyAccountNetworkLocalState } from "@conduit/core"
-import { searchNetworkProfiles } from "@conduit/core"
-import { readLatestFollowLists } from "@conduit/core"
+import { emptyAccountNetworkLocalState } from "../packages/core/src/internal"
+import { searchNetworkProfiles } from "../packages/core/src/internal"
+import { readLatestFollowLists } from "../packages/core/src/internal"
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
 import { config } from "@conduit/core"
-import type { CachedProfile, CachedProduct } from "@conduit/core"
+import type {
+  CachedProfile,
+  CachedProduct,
+} from "../packages/core/src/internal"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
   getProfiles,
-} from "@conduit/core"
-import { parseRelayListEvent } from "@conduit/core"
+} from "../packages/core/src/internal"
+import { parseRelayListEvent } from "../packages/core/src/internal"
 import {
   closePublicRelayConnections,
   type PublicRelayReadSocket,
-} from "@conduit/core"
+} from "../packages/core/src/internal"
 import { admitFixture } from "./helpers/public-event"
 
 const fixtureKey = new Uint8Array(32).fill(7)

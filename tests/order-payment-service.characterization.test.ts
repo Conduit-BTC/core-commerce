@@ -25,8 +25,8 @@ import {
   submitExternalPaymentProof,
   type OrderPaymentContext,
   type OrderPaymentDependencies,
-} from "@conduit/core"
-import { ConduitDB } from "@conduit/core/db"
+} from "../packages/core/src/internal"
+import { ConduitDB } from "../packages/core/src/db"
 import {
   bolt11PaymentHashField,
   bolt11PlainDescriptionField,

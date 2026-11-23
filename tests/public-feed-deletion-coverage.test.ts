@@ -16,7 +16,7 @@ import {
   type Filter,
 } from "nostr-tools"
 import { config } from "@conduit/core"
-import { db } from "@conduit/core"
+import { db } from "../packages/core/src/internal"
 import { ConduitDB } from "../packages/core/src/db"
 import {
   __resetCommerceTestOverrides,
@@ -30,12 +30,12 @@ import {
   getProductsByIds,
   isCommerceReadIncomplete,
   type CommerceQueryMeta,
-} from "@conduit/core"
-import { __resetRelayHealth } from "@conduit/core"
+} from "../packages/core/src/internal"
+import { __resetRelayHealth } from "../packages/core/src/internal"
 import {
   closePublicRelayConnections,
   type PublicRelayReadSocket,
-} from "@conduit/core"
+} from "../packages/core/src/internal"
 
 const testDb = new ConduitDB(`feed-deletion-coverage-${crypto.randomUUID()}`, {
   indexedDB,

@@ -50,7 +50,7 @@ import {
   type OrderLifecycle,
   type OrderPaymentClaimInput,
   type StoredPaymentAttempt,
-} from "../src"
+} from "../src/internal"
 import { ConduitDB } from "../src/db"
 import {
   bolt11PaymentHashField,

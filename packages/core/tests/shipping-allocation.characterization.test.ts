@@ -8,7 +8,10 @@
  * keep producing the same numbers.
  */
 import { describe, expect, it } from "bun:test"
-import { allocateShippingPolicySats, type ShippingPolicyQuote } from "../src"
+import {
+  allocateShippingPolicySats,
+  type ShippingPolicyQuote,
+} from "../src/internal"
 
 /** Only the fields the allocation reads. */
 function quote(

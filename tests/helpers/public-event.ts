@@ -1,4 +1,7 @@
-import { admitPublicEvent, type VerifiedNostrEvent } from "@conduit/core"
+import {
+  admitPublicEvent,
+  type VerifiedNostrEvent,
+} from "../../packages/core/src/internal"
 
 /** Admission for an existing fixture. Never repairs or re-signs invalid bytes. */
 export async function admitFixture(raw: unknown): Promise<VerifiedNostrEvent> {

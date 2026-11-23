@@ -4,7 +4,7 @@ import {
   hasPaymentProofEvidence,
   isPaymentProofEvidenceMessage,
   parseOrderMessageRumorEvent,
-} from "@conduit/core"
+} from "../packages/core/src/internal"
 import { describe, expect, it } from "bun:test"
 
 const buyerPubkey = "b".repeat(64)

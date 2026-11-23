@@ -3,7 +3,7 @@ import {
   extractOrderSummary,
   isExternalPaymentReportMessage,
   parseOrderMessageRumorEvent,
-} from "@conduit/core"
+} from "../packages/core/src/internal"
 
 /**
  * A wallet can report success without returning a usable preimage. The buyer

@@ -7,11 +7,11 @@ import {
   type SetWalletDefaultInput,
   type WalletDescriptor,
   type WalletRegistryStore,
-} from "@conduit/core"
+} from "../packages/core/src/internal"
 import {
   migrateLegacyNwcWallet,
   type NwcCredentialStore,
-} from "@conduit/core/engine/wallet/wallet-migration"
+} from "../packages/core/src/engine/wallet/wallet-migration"
 
 const VALID_NWC_URI =
   "nostr+walletconnect://" +

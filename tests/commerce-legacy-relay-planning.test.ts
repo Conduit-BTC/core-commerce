@@ -7,22 +7,22 @@ import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
   planLegacyDirectMessageRead,
-} from "@conduit/core"
-import { CommerceInbox } from "@conduit/core"
+} from "../packages/core/src/internal"
+import { CommerceInbox } from "../packages/core/src/internal"
 import { CommerceInboxStore } from "../packages/core/src/platform-web/storage-dexie/commerce-inbox-store"
 import {
   createInMemoryOwnerRelayListEvidenceRepository,
   __resetOwnerRelayListEvidenceForTests,
-} from "@conduit/core"
-import { getProtectedReadAuthorization } from "@conduit/core"
+} from "../packages/core/src/internal"
+import { getProtectedReadAuthorization } from "../packages/core/src/internal"
 import {
   installProtectedReadSigner,
   __resetProtectedReadSigner,
 } from "../packages/core/src/engine/account/protected-read-authorization"
-import type { NostrKeySigner } from "@conduit/core"
-import type { InboxDeclarationResolution } from "@conduit/core"
-import { admitPublicEvent } from "@conduit/core"
-import { parseRelayListEvent } from "@conduit/core"
+import type { NostrKeySigner } from "../packages/core/src/internal"
+import type { InboxDeclarationResolution } from "../packages/core/src/internal"
+import { admitPublicEvent } from "../packages/core/src/internal"
+import { parseRelayListEvent } from "../packages/core/src/internal"
 
 const secret = new Uint8Array(32).fill(25)
 const principal = getPublicKey(secret)

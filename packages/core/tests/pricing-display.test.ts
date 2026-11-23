@@ -11,7 +11,7 @@ import {
   getConfiguredPricingRateQuote,
   useBtcUsdRate,
   useDisplayBtcUsdRate,
-} from "../src"
+} from "../src/internal"
 import {
   BTC_USD_DISPLAY_RATE_QUERY_KEY,
   fetchDisplayBtcUsdRate,

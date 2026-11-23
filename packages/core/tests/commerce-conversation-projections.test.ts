@@ -6,11 +6,11 @@ import {
   __setCommerceTestOverrides,
   getDirectMessageThread,
   projectCommerceInbox,
-} from "../src"
+} from "../src/internal"
 import type { ParsedDirectMessage } from "../src"
 import type { ParsedOrderMessage } from "../src"
-import { extractOrderSummary } from "../src"
-import { getEffectiveMerchantOrderStatus } from "../src"
+import { extractOrderSummary } from "../src/internal"
+import { getEffectiveMerchantOrderStatus } from "../src/internal"
 
 const buyer = "b".repeat(64)
 const merchant = "a".repeat(64)

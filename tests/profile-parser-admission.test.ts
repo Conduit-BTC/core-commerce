@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
-import { parseProfileEvent } from "@conduit/core"
-import type { VerifiedNostrEvent } from "@conduit/core"
+import { parseProfileEvent } from "../packages/core/src/internal"
+import type { VerifiedNostrEvent } from "../packages/core/src/internal"
 import { admitFixture } from "./helpers/public-event"
 
 const key = new Uint8Array(32).fill(31)

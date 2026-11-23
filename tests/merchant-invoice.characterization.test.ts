@@ -21,7 +21,7 @@ import {
   type MerchantInvoiceDependencies,
   type MerchantPendingInvoice,
   type MerchantPendingInvoiceStore,
-} from "@conduit/core"
+} from "../packages/core/src/internal"
 import {
   bolt11PaymentHashField,
   bolt11PlainDescriptionField,

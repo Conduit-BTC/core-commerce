@@ -23,7 +23,7 @@ import {
   getMerchantConversationQueue,
   getMerchantConversationState,
   getMerchantOrderPhase,
-} from "@conduit/core"
+} from "../packages/core/src/internal"
 
 const buyer = "b".repeat(64)
 const merchant = "a".repeat(64)

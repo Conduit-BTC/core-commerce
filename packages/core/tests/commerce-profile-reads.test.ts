@@ -11,15 +11,15 @@ import {
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
 import { config } from "../src"
-import { db, type CachedProfile } from "../src"
+import { db, type CachedProfile } from "../src/internal"
 import { ConduitDB } from "../src/db"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
   getProfiles,
-} from "../src"
-import { parseRelayListEvent } from "../src"
-import { admitPublicEvent } from "../src"
+} from "../src/internal"
+import { parseRelayListEvent } from "../src/internal"
+import { admitPublicEvent } from "../src/internal"
 
 const testDb = new ConduitDB(`profile-reads-${crypto.randomUUID()}`, {
   indexedDB,

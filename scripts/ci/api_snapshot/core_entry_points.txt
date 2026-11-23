@@ -1,234 +1,9 @@
 # @conduit/core: entry points other than the root
 
 # Subpath patterns (any matching source file is importable)
-pattern    ./engine/*
-pattern    ./platform-web/*
-pattern    ./protocol/*
-pattern    ./react/*
-pattern    ./wallets/*
 
 # Blocked subpaths
-blocked    ./platform-web/signers/local-key
-blocked    ./platform-web/signers/local-key/*
-blocked    ./platform-web/storage/guest-order-identity-store
 blocked    ./protocol/kernel/verified-event-table
-
-# @conduit/core/types
-# 13 names: 0 value, 13 type, 0 value+type
-type       EventId
-type       Order
-type       OrderItem
-type       OrderStatus
-type       Product
-type       ProductImage
-type       ProductSpecification
-type       Profile
-type       Pubkey
-type       RelayConfig
-type       ShippingAddress
-type       ShippingOption
-type       Signature
-
-# @conduit/core/protocol/project-tip
-# 15 names: 13 value, 2 type, 0 value+type
-value      PROJECT_TIP_AMOUNTS_SATS
-value      PROJECT_TIP_LIGHTNING_ADDRESS
-value      PROJECT_TIP_LNURL
-value      PROJECT_TIP_MESSAGE
-value      PROJECT_TIP_MIN_SATS
-value      PROJECT_TIP_PAY_REQUEST_URL
-value      PROJECT_TIP_RECIPIENT_PUBKEY
-type       PreparedProjectTip
-type       ProjectTipSigningAuthorization
-value      assertProjectTipSignature
-value      buildProjectTipRequest
-value      isAuthorizedProjectTipDraft
-value      prepareProjectTip
-value      validateProjectTipAmount
-value      validateProjectTipMetadata
-
-# @conduit/core/pricing
-# 60 names: 42 value, 18 type, 0 value+type
-type       BitcoinDisplayUnit
-type       BtcUsdRateQuote
-type       CardPriceLabel
-type       CommercePriceLike
-type       CommercePriceNormalization
-type       CommercePriceNormalizationOptions
-type       CommercePriceSortDirection
-type       CommerceShippingCostLike
-type       CurrencyAmountNormalization
-value      DEFAULT_PRICING_RATE_MAX_AGE_MS
-value      DEFAULT_SHOPPER_PRICE_PREFERENCE
-value      MSATS_PER_SAT
-value      PRICING_BTC_SOURCES
-value      PRICING_FIAT_SOURCES
-type       PricingFiatSource
-type       PricingRateInput
-value      SATS_PER_BTC
-value      SUPPORTED_PRODUCT_PRICE_CURRENCIES
-value      SUPPORTED_SHOPPER_DISPLAY_CURRENCIES
-type       ShopperDisplayCurrency
-type       ShopperPriceDisplay
-type       ShopperPriceDisplayOptions
-type       ShopperPriceDisplayState
-type       ShopperPricePreference
-type       SourcePriceQuote
-type       SupportedProductPriceCurrency
-value      TRUSTED_PRICING_BTC_SOURCES
-value      TRUSTED_PRICING_FIAT_SOURCES
-value      canonicalizeProductPrice
-value      canonicalizeShippingCost
-value      compareCommercePrices
-value      formatApproxUsdFromSats
-value      formatBitcoinBaseUnits
-value      formatFiatPrice
-value      formatSats
-value      formatSourcePrice
-value      getComparablePriceValue
-value      getCurrencyAmountStep
-value      getCurrencyFractionDigits
-value      getPriceSats
-value      getProductCardPriceDisplay
-value      getProductPriceDisplay
-value      getShippingCostSats
-value      getShopperCardPriceDisplay
-value      getShopperPriceDisplay
-value      getShopperSatsDisplay
-value      isBtcLikeCurrency
-value      isFiatCurrencyCode
-value      isMsatsLikeCurrency
-value      isPricingRateQuoteFresh
-value      isSatsLikeCurrency
-value      isSupportedCommercePriceCurrency
-value      isSupportedShopperDisplayCurrency
-value      isUsdCurrencyCode
-value      normalizeCommercePrice
-value      normalizeCurrencyAmount
-value      normalizeCurrencyCode
-value      normalizeCurrencyIdentity
-value      normalizeFiatRates
-value      normalizeShopperPricePreference
-
-# @conduit/core/pricing/trusted-rate-provider
-# 2 names: 1 value, 1 type, 0 value+type
-type       TrustedPricingRateOptions
-value      fetchTrustedPricingRateQuote
-
-# @conduit/core/pricing/common-rate-provider
-# 5 names: 2 value, 3 type, 0 value+type
-type       CommonPricingRateOptions
-value      PRICING_PROVIDER_URLS
-type       PricingProvider
-type       PricingProviderAttempt
-value      fetchCommonPricingRateQuote
-
-# @conduit/core/wallets
-# 28 names: 8 value, 19 type, 1 value+type
-type       AddWalletInput
-type       GetWalletDefaultReplacementInput
-type       ListEligibleWalletsInput
-type       RegisteredWalletProvider
-type       SetWalletDefaultInput
-type       WalletCapability
-type       WalletDefaultIntent
-type       WalletDescriptor
-type       WalletKind
-type       WalletLifecycleStatus
-type       WalletNetwork
-type       WalletPayInvoiceCapability
-type       WalletPayInvoiceInput
-type       WalletPayInvoiceResult
-type       WalletPaymentDiagnostic
-type       WalletPaymentTarget
-type       WalletProviderId
-value+type WalletRegistry
-type       WalletRegistryOptions
-type       WalletRegistryStore
-value      getAvailableWalletLabel
-value      getWalletDefaultReplacement
-value      getWalletDefaultUpdates
-value      getWalletDisplayLabels
-value      getWalletNetworkFromLightningConfig
-value      isWalletNetwork
-value      normalizeWalletLabel
-value      resolveWalletPaymentInstance
-
-# @conduit/core/schemas
-# 55 names: 30 value, 25 type, 0 value+type
-type       ConversationMessageSchema
-value      KNOWN_ORDER_STATUSES
-type       KnownOrderStatus
-type       OrderBuyerIdentityKindSchema
-type       OrderGuestContactSchema
-type       OrderItemFulfillmentSchema
-type       OrderItemSchema
-type       OrderMessageTypeSchema
-type       OrderSchema
-type       OrderStatusSchema
-type       PaymentProofActionSchema
-type       PaymentProofDeliveryStatusSchema
-type       PaymentProofMessageSchema
-type       PaymentProofSourceSchema
-type       PaymentProofVerificationStateSchema
-type       PaymentRequestMessageSchema
-type       ProductSchema
-type       ProductShippingOptionReference
-type       ProductSpecificationSchema
-type       ProductZapMessagePolicy
-type       ProfileFormValues
-type       ProfileSchema
-type       ReceiptMessageSchema
-type       ShippingAddressSchema
-type       ShippingUpdateMessageSchema
-type       StatusUpdateMessageSchema
-value      conversationMessageSchema
-value      isKnownOrderStatus
-value      orderBuyerIdentityKindSchema
-value      orderGuestContactSchema
-value      orderItemFulfillmentSchema
-value      orderItemSchema
-value      orderMessageTypeSchema
-value      orderSchema
-value      orderStatusEnum
-value      orderStatusSchema
-value      paymentProofActionSchema
-value      paymentProofDeliveryStatusSchema
-value      paymentProofMessageSchema
-value      paymentProofSourceSchema
-value      paymentProofVerificationSchema
-value      paymentProofVerificationStateSchema
-value      paymentRequestMessageSchema
-value      productSchema
-value      productShippingAdjustmentsSchema
-value      productShippingOptionReferenceSchema
-value      productSpecificationSchema
-value      productZapMessagePolicySchema
-value      profileFormSchema
-value      profileSchema
-value      receiptMessageSchema
-value      shippingAddressSchema
-value      shippingPolicyQuoteSchema
-value      shippingUpdateMessageSchema
-value      statusUpdateMessageSchema
-
-# @conduit/core/utils
-# 15 names: 15 value, 0 type, 0 value+type
-value      cn
-value      debounce
-value      formatNpub
-value      formatPrice
-value      formatPubkey
-value      formatRelativeTime
-value      formatSats
-value      generateId
-value      getComparablePriceValue
-value      getProductPriceDisplay
-value      getProfileDisplayLabel
-value      getProfileName
-value      normalizePubkey
-value      normalizeSafeHttpUrl
-value      pubkeyToNpub
 
 # @conduit/core/config
 # 43 names: 33 value, 10 type, 0 value+type
@@ -276,157 +51,52 @@ value      resolveDmCompatibilityOrderRoutingEnabled
 value      resolveE2ePublicZapReceiptHints
 value      resolveE2eRelayIsolation
 
-# @conduit/core/db
-# 95 names: 10 value, 84 type, 1 value+type
-type       AccountNetworkFrontierReference
-type       AccountNetworkLocalState
-type       AccountNetworkRelayExclusion
-type       CachedNip05Verification
-type       CachedOrderMessage
-type       CachedOwnContactListSnapshot
-type       CachedProduct
-type       CachedProductSocialSummary
-type       CachedProductTombstone
-type       CachedProfile
-type       CachedRelayList
-type       CachedShippingOptionFrontier
-type       CachedShopperTrustCoverage
-type       CachedShopperTrustSignal
-type       CachedShopperTrustSignalState
-type       CachedShopperTrustSnapshot
-value+type ConduitDB
-type       DeclaredInboxDeclarationEventEvidence
-type       InboxDeclarationCutoverConfirmationAttempt
-type       InboxDeclarationCutoverRecovery
-type       InboxDeclarationEventEvidence
-type       InboxDeclarationEvidenceRecord
-type       InboxDeclarationEvidenceState
-type       InboxDeclarationLookupCoverage
-type       InboxDeclarationLookupEvidence
-type       LocalProductShippingJob
-type       LocalProductStockCheckpoint
-type       LocalProductWriteFrontier
-type       LocalProductWriteIntent
-type       MalformedInboxDeclarationEventEvidence
-type       MerchantInventoryAcceptedOrder
-type       MerchantInventoryProduct
-type       MerchantInventoryPublicationJob
-type       NetworkPreferencePublishStatus
-type       NetworkPreferenceReadbackStatus
-type       NetworkPreferenceRelayOutcome
-type       NormalizedInboxDeclarationPubkey
-type       NormalizedOwnerRelayListPubkey
-type       OrderAddressValidity
-type       OrderBuyerIdentityKind
-type       OrderCheckoutMode
-type       OrderDeliveryRoute
-type       OrderDeliveryStatus
-type       OrderGuestContact
-type       OrderInvoiceStatus
-type       OrderLifecycle
-type       OrderLifecycleItem
-type       OrderLifecyclePhase
-type       OrderPaymentStatus
-type       OrderPaymentTarget
-type       OrderProofDeliveryStatus
-type       OrderPublicZapSigner
-type       OrderRelayCompatibilityPlan
-type       OrderRelayDelivery
-type       OrderRelayDeliveryRecord
-type       OrderRelayDeliveryStatus
-type       OrderRelayRoutingAuthority
-type       OrderShippingZoneEligibility
-type       OrderZapReceiptStatus
-type       OwnerRelayListEventEvidence
-type       OwnerRelayListEvidenceRecord
-type       OwnerRelayListEvidenceState
-type       OwnerRelayListLookupCoverage
-type       OwnerRelayListLookupEvidence
-type       PendingInboxDeclarationDistribution
-type       PendingOwnerRelayListDistribution
-type       ProductDeletionDeliveryJob
-type       ProductDeletionDeliveryState
-type       ProductDeletionRelayDelivery
-type       ProductDeletionRelayDeliveryStatus
-type       ProductDeletionRelayRole
-type       ProductDeletionRelayTarget
-type       ProductListingDeliveryJob
-type       ProductListingDeliveryState
-type       ProductListingRelayDelivery
-type       ProductListingRelayDeliveryStatus
-type       ProductListingRelayTarget
-value      SHOPPER_TRUST_SNAPSHOT_MAX_ROWS
-value      SHOPPER_TRUST_SNAPSHOT_RETENTION_MS
-type       SignedEmptyInboxDeclarationEventEvidence
-type       StoredMerchantPendingInvoice
-type       StoredMerchantShippingSettingsEvidence
-type       StoredMessage
-type       StoredOrder
-type       StoredPaymentAttempt
-type       StoredShoppingCart
-type       StoredWalletCredential
-value      db
-value      ensureCommerceCacheScope
-value      pruneCommerceCaches
-value      pruneShopperTrustSnapshots
-value      shopperTrustSnapshotIsExpired
-value      subscribeToProductCacheChanges
-value      subscribeToShoppingCartChanges
-value      subscribeToWalletDescriptorChanges
+# @conduit/core/engine/messaging/commerce-inbox
+# 7 names: 3 value, 3 type, 1 value+type
+value+type CommerceInbox
+type       CommerceInboxDiagnostic
+type       CommerceInboxReadEvidence
+type       CommerceInboxSnapshot
+value      exportCommerceInboxDiagnostics
+value      getCommerceInbox
+value      readRetainedCommerceInbox
 
-# @conduit/core/react/ConduitSessionContext
+# @conduit/core/protocol/kernel/verified-event
+# 6 names: 5 value, 1 type, 0 value+type
+type       VerifiedNostrEvent
+value      isVerifiedNostrEvent
+value      sameSignedPublicEvent
+value      signedPublicEventChars
+value      signedPublicEventProofKey
+value      snapshotSignedPublicEvent
+
+# @conduit/core/protocol/orders/order-conversation-display
+# 5 names: 3 value, 2 type, 0 value+type
+type       OrderAmountDisplay
+type       OrderAmountFormatter
+value      defaultOrderAmountDisplay
+value      formatProductReference
+value      getConversationPreview
+
+# @conduit/core/protocol/shipping/merchant-shipping-config
+# 2 names: 0 value, 2 type, 0 value+type
+type       ShippingConfig
+type       ShippingCountryConfig
+
+# @conduit/core/react/useWalletAddress
+# 3 names: 1 value, 2 type, 0 value+type
+type       WalletAddressController
+type       WalletAddressSuggestion
+value      useWalletAddress
+
+# @conduit/core/react/useWallets
 # 4 names: 2 value, 2 type, 0 value+type
-type       ConduitSessionContextValue
-value      ConduitSessionProvider
-type       ConduitSessionProviderProps
-value      useConduitSession
-
-# @conduit/core/react/AuthContext
-# 7 names: 4 value, 3 type, 0 value+type
-type       AuthContextValue
-type       AuthMethod
-value      AuthProvider
-type       AuthProviderProps
-value      NOSTR_CONNECT_RELAYS
-value      getAuthSignerReadiness
-value      useAuth
-
-# @conduit/core/wallets/provider
-# 6 names: 0 value, 6 type, 0 value+type
-type       RegisteredWalletProvider
-type       WalletPayInvoiceCapability
-type       WalletPayInvoiceInput
-type       WalletPayInvoiceResult
-type       WalletPaymentDiagnostic
-type       WalletPaymentTarget
-
-# @conduit/core/wallets/receiving
-# 2 names: 1 value, 1 type, 0 value+type
-type       ReceivingWalletBinding
-value      receivingWalletBindingSchema
-
-# @conduit/core/wallets/wallet-initialization
-# 7 names: 4 value, 0 type, 3 value+type
-value+type LatestWalletReloadCoordinator
-value      WALLET_STORAGE_INITIALIZATION_ERROR
-value      WALLET_STORAGE_SYNCHRONIZATION_ERROR
-value+type WalletDescriptorSubscriptionCoordinator
-value+type WalletInitializationCoordinator
-value      getRemovedWalletIdsForProvider
-value      reconcileWalletSynchronizationError
-
-# @conduit/core/wallets/wallet-receiving
-# 3 names: 3 value, 0 type, 0 value+type
-value      createWalletReceivingInvoice
-value      lookupAccountReceivingInvoice
-value      lookupWalletReceivingInvoice
-
-# @conduit/core/wallets/wallet-runtime
-# 2 names: 1 value, 1 type, 0 value+type
+type       UseWalletsReturn
 type       WalletRuntimeState
-value      lockedWalletRuntime
+value      useWalletBalanceUpdates
+value      useWallets
 
-# @conduit/core/wallets/buyer-nwc-session
+# @conduit/core/wallets/nwc/buyer-nwc-session
 # 14 names: 4 value, 9 type, 1 value+type
 value+type BuyerNwcSession
 type       NwcSessionBalanceState
@@ -443,16 +113,8 @@ value      closeBuyerNwcSession
 value      getBuyerNwcSession
 value      getBuyerNwcSessionSnapshots
 
-# @conduit/core/wallets/wallet-storage
-# 5 names: 4 value, 0 type, 1 value+type
-value+type MarketWalletStore
-value      findMatchingNwcCredentialWalletIds
-value      getMarketWalletRegistry
-value      getMarketWalletStore
-value      registerNwcWalletAtomically
-
-# @conduit/core/wallets/wallet-change-fallback
-# 3 names: 2 value, 1 type, 0 value+type
-type       WalletChangeFallbackRuntime
-value      notifyWalletChangeFallback
-value      subscribeToWalletChangeFallback
+# @conduit/core/wallets/wallet-provider-label
+# 3 names: 3 value, 0 type, 0 value+type
+value      getWalletNetworkLabel
+value      getWalletProviderDescription
+value      getWalletProviderName

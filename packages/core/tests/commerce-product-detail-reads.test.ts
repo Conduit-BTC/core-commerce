@@ -11,10 +11,10 @@ import {
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey, nip19, type Filter } from "nostr-tools"
 import { config } from "../src"
-import { db } from "../src"
+import { db } from "../src/internal"
 import { ConduitDB } from "../src/db"
-import { NostrSignerError } from "../src"
-import { attachEventSourceRelayUrl } from "../src"
+import { NostrSignerError } from "../src/internal"
+import { attachEventSourceRelayUrl } from "../src/internal"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
@@ -25,7 +25,7 @@ import {
   getMerchantStorefront,
   getProductDetail,
   getProductsByIds,
-} from "../src"
+} from "../src/internal"
 
 const testDb = new ConduitDB(`product-detail-reads-${crypto.randomUUID()}`, {
   indexedDB,

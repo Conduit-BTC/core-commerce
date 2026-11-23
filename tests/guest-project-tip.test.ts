@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test"
 import {
   PROJECT_TIP_PAY_REQUEST_URL,
   prepareGuestProjectTip,
-} from "@conduit/core"
+} from "../packages/core/src/internal"
 import { makeSignedBolt11Fixture } from "./support/signed-bolt11-fixture"
 
 const originalFetch = globalThis.fetch

@@ -6,7 +6,7 @@ import { describe, expect, it } from "bun:test"
 import type {
   EnsurePrivateInboxOutcome,
   InboxDeclarationStatus,
-} from "@conduit/core"
+} from "../packages/core/src/internal"
 import { getOrderReplyInboxNotice } from "../apps/market/src/lib/order-reply-inbox-notice"
 
 const statuses: InboxDeclarationStatus[] = [
