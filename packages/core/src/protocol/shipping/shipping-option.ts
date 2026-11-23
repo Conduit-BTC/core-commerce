@@ -188,6 +188,7 @@ export interface ShippingCountryConfig {
 
 export interface ShippingConfig {
   countries: ShippingCountryConfig[]
+  shipsFrom?: { location: string; geohash: string } | null
 }
 
 /** Parsed representation of a kind-30406 event */

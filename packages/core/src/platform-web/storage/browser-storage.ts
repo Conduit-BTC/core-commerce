@@ -14,6 +14,15 @@ export function getSessionStorage(): SessionStorageLike | null {
   }
 }
 
+export function getLocalStorage(): Storage | null {
+  if (typeof window === "undefined") return null
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
+
 export function getBrowserStorage(): Storage | null {
   try {
     return typeof localStorage === "undefined" ? null : localStorage

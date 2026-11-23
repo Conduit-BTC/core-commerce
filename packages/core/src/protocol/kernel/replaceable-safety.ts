@@ -33,7 +33,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-function hasText(value: unknown): boolean {
+export function hasText(value: unknown): boolean {
   return typeof value === "string" && value.trim().length > 0
 }
 

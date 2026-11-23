@@ -27,6 +27,7 @@ import {
   verifySignedEvents,
 } from "../../platform-web/relay/relay-reader"
 import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
+import { getLocalStorage } from "../../platform-web/storage/browser-storage"
 import { isVerifiedNostrEvent } from "../../protocol/kernel"
 import { planRelayReads } from "../runtime/relay-planner"
 import {
@@ -187,15 +188,6 @@ function normalizeRetainedRelayUrls(relayUrls: readonly string[]): string[] {
     normalizedUrls.push(normalized.url)
   }
   return normalizedUrls
-}
-
-function getDefaultStorage(): MediaServerPreferencesStorage | null {
-  if (typeof window === "undefined") return null
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
 }
 
 function normalizeAuthenticatedMediaServerPreferenceOwner(
@@ -549,7 +541,7 @@ async function loadAdmittedMediaServerPreferenceRecord(
 
 export function loadMediaServerPreferenceRecord(
   owner: string,
-  storage: MediaServerPreferencesStorage | null = getDefaultStorage()
+  storage: MediaServerPreferencesStorage | null = getLocalStorage()
 ): MediaServerPreferenceEvidenceRecord {
   const normalizedOwner = normalizeMediaServerPreferenceOwner(owner)
   const key = getMediaServerPreferencesStorageKey(normalizedOwner)
@@ -587,7 +579,7 @@ export function loadMediaServerPreferenceRecord(
 
 function saveMediaServerPreferenceRecord(
   record: MediaServerPreferenceEvidenceRecord,
-  storage: MediaServerPreferencesStorage | null = getDefaultStorage()
+  storage: MediaServerPreferencesStorage | null = getLocalStorage()
 ): MediaServerPreferenceEvidenceRecord {
   const safe = sanitizeStoredRecord(record, record.owner)
   if (!safe) throw new Error("Refusing to store invalid media server evidence")
@@ -617,7 +609,7 @@ export function saveMediaServerDraft(
 ): MediaServerDraftRecord {
   const normalizedOwner = normalizeMediaServerPreferenceOwner(owner)
   const key = getMediaServerPreferencesStorageKey(normalizedOwner)
-  const targetStorage = storage === undefined ? getDefaultStorage() : storage
+  const targetStorage = storage === undefined ? getLocalStorage() : storage
   const normalizedDraft: MediaServerDraftRecord = {
     serverUrls: normalizeMediaServerPreferenceList(draft.serverUrls, {
       allowEmpty: true,
@@ -983,7 +975,7 @@ export async function readMediaServerPreferences(
   const observedAt = (dependencies.now ?? Date.now)()
   const storage =
     dependencies.storage === undefined
-      ? getDefaultStorage()
+      ? getLocalStorage()
       : dependencies.storage
   let retainedRecord: Awaited<
     ReturnType<typeof loadAdmittedMediaServerPreferenceRecord>
@@ -1652,7 +1644,7 @@ export async function publishMediaServerPreferences(
   const dependencies = input.dependencies ?? {}
   const storage =
     dependencies.storage === undefined
-      ? getDefaultStorage()
+      ? getLocalStorage()
       : dependencies.storage
   const serverUrls = normalizeMediaServerPreferenceList(input.serverUrls)
   dependencies.onPhase?.("checking")
@@ -1775,7 +1767,7 @@ export async function retryMediaServerPreferencesPublish(
   const dependencies = input.dependencies ?? {}
   const storage =
     dependencies.storage === undefined
-      ? getDefaultStorage()
+      ? getLocalStorage()
       : dependencies.storage
   const retainedRecord = await loadAdmittedMediaServerPreferenceRecord(
     owner,

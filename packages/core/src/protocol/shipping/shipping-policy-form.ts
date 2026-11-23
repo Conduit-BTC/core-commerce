@@ -7,6 +7,7 @@ import {
   type ShippingPolicyTable,
 } from "./shipping-policy-model"
 import {
+  DEFAULT_PRODUCT_PRICE_CURRENCY,
   normalizeCurrencyIdentity,
   type SourcePriceQuote,
   getCurrencyFractionDigits,
@@ -56,7 +57,7 @@ export function createShippingPolicyDraft(): ShippingPolicyDraft {
   return {
     title: "Standard shipping",
     originCountry: "",
-    currency: "USD",
+    currency: DEFAULT_PRODUCT_PRICE_CURRENCY,
     domestic: {
       enabled: true,
       freeShippingThreshold: "",
@@ -250,7 +251,7 @@ export function getProductShippingMeasurements(form: {
     )
   }
   if (form.shippingHandling?.trim()) {
-    const currency = form.currency ?? "SATS"
+    const currency = form.currency ?? DEFAULT_PRODUCT_PRICE_CURRENCY
     const minor = shippingMoneyToMinorUnits(form.shippingHandling, currency)
     const amount = shippingMinorUnitsToAmount(minor, currency)
     if (shippingMoneyToMinorUnits(amount, currency) !== minor) {

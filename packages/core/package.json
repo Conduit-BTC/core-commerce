@@ -42,13 +42,6 @@
       },
       "default": "./src/protocol/orders/order-conversation-display.ts"
     },
-    "./protocol/shipping/merchant-shipping-config": {
-      "conduit-built": {
-        "types": "./dist/protocol/shipping/merchant-shipping-config.d.ts",
-        "default": "./dist/protocol/shipping/merchant-shipping-config.js"
-      },
-      "default": "./src/protocol/shipping/merchant-shipping-config.ts"
-    },
     "./react/useWalletAddress": {
       "conduit-built": {
         "types": "./dist/react/useWalletAddress.d.ts",

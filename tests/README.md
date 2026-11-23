@@ -107,6 +107,11 @@ Cache admission controls reject forged signatures/identity and rebuild projected
 terms from admitted signed bytes. These cases preserve display-read behavior; they do
 not establish exact checkout action authority, live relay delivery or settlement.
 
+`packages/core/tests/owner-policy-rulings.test.ts` pins three values the owner
+ruled on 2026-11-22 that the two apps had decided differently: the product and
+shipping editors fall back to USD, the main product form refuses a title over
+200 characters, and the profile form schema enforces core's field lengths.
+
 ## Isolated browser checks
 
 `tests/browser/README.md` documents the shared headless/headed Playwright suite.
@@ -149,7 +154,7 @@ behaviour.
 | `packages/core/tests/shipping-allocation.characterization.test.ts`       |     7 | Whole-sat shipping allocation, remainder order, error cases                                                              |
 | `tests/order-payment-service.characterization.test.ts`                   |    11 | Buyer payment service entry points against a simulated wallet and LNURL provider                                         |
 | `tests/merchant-invoice.characterization.test.ts`                        |    21 | Merchant invoice creation, delivery fence, retry and invoice sources                                                     |
-| `tests/order-paid-derivation.characterization.test.ts`                   |    16 | What counts as "paid" on the buyer's Orders page and in the merchant's queues                                            |
+| `tests/order-paid-derivation.characterization.test.ts`                   |    20 | What counts as "paid" on the buyer's Orders page and in the merchant's queues, and that an invoiced order is in progress |
 | `tests/checkout-pricing.characterization.test.ts`                        |     4 | Checkout totals for sats-priced items                                                                                    |
 
 They use the real Dexie schema over in-memory IndexedDB, real signatures and

@@ -13,7 +13,7 @@ import {
   parseShippingConfig,
   isShippingComplete,
 } from "../../protocol/checkout/merchant-readiness"
-import type { ShippingConfig } from "../../protocol/shipping/merchant-shipping-config"
+import type { ShippingConfig } from "../../protocol/shipping/shipping-option"
 import { getStoredShippingConfigRaw } from "../../platform-web/storage/merchant-readiness-store"
 
 export type StoredNwcConnection = NwcConnection & {

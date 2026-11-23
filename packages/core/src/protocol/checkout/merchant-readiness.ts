@@ -14,7 +14,7 @@ import type { Profile } from "../identity/model"
 import type {
   ShippingCountryConfig,
   ShippingConfig,
-} from "../shipping/merchant-shipping-config"
+} from "../shipping/shipping-option"
 
 // ---------------------------------------------------------------------------
 // Profile

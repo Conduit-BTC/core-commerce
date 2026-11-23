@@ -293,3 +293,72 @@ describe("merchant side: when the dashboard treats an order as paid", () => {
     expect(queue([orderMessage(), status("refund_requested")])).toBe("closed")
   })
 })
+
+describe("an invoiced order is in progress in both apps (owner ruling of 2026-11-22)", () => {
+  const buyerPhase = (
+    row: OrderLifecycle | null,
+    messages: ParsedOrderMessage[]
+  ) =>
+    getOrderFilterPhase(
+      buildOrderViewModel({
+        orderId: "order-1",
+        merchantPubkey: merchant,
+        lifecycle: row,
+        messages,
+        nowSeconds: 1_700_000_500,
+      })
+    )
+  const merchantPhase = (messages: ParsedOrderMessage[]) =>
+    getMerchantOrderPhase(
+      getMerchantConversationState({
+        orderId: "order-1",
+        buyerPubkey: buyer,
+        merchantPubkey: merchant,
+        messages,
+        status: null,
+      } as unknown as MerchantConversationSummary)
+    )
+
+  it("before any invoice, payment or acceptance both apps say pending", () => {
+    const messages = [orderMessage()]
+    expect(buyerPhase(lifecycle({ checkoutMode: "pay_later" }), messages)).toBe(
+      "pending"
+    )
+    expect(merchantPhase(messages)).toBe("pending")
+  })
+
+  it("an 'invoiced' status is in progress for the buyer too (the buyer said pending)", () => {
+    const messages = [orderMessage(), status("invoiced")]
+    expect(buyerPhase(lifecycle(), messages)).toBe("in_progress")
+    expect(merchantPhase(messages)).toBe("in_progress")
+  })
+
+  it("a merchant invoice with no acceptance is in progress for the buyer too, with or without a local record (the buyer said pending)", () => {
+    const messages = [orderMessage(), invoice()]
+    expect(buyerPhase(lifecycle({ checkoutMode: "pay_later" }), messages)).toBe(
+      "in_progress"
+    )
+    expect(
+      buyerPhase(
+        lifecycle({
+          checkoutMode: "pay_later",
+          invoiceStatus: "manual_required",
+          paymentStatus: "failed",
+          invoice: "lnbc1invoice",
+        }),
+        messages
+      )
+    ).toBe("in_progress")
+    expect(buyerPhase(null, messages)).toBe("in_progress")
+    expect(merchantPhase(messages)).toBe("in_progress")
+  })
+
+  it("an invoice the buyer fetched itself in a pay-now checkout is not a merchant invoice: still pending", () => {
+    expect(
+      buyerPhase(
+        lifecycle({ invoiceStatus: "received", invoice: "lnbc1invoice" }),
+        [orderMessage()]
+      )
+    ).toBe("pending")
+  })
+})

@@ -22,7 +22,6 @@ import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import {
   cloneJob,
   cloneRelayTargets,
-  cloneSignedEvent,
   isProductListingEventReplayEligible,
   isRetryableStatus,
   relayTargetsMatch,
@@ -30,6 +29,7 @@ import {
   signedEventsMatch,
   startedDeliveryAttempt,
 } from "../../protocol/catalog/product-listing-delivery-job"
+import { cloneSignedEvent } from "../../protocol/catalog/product-deletion-delivery-job"
 import {
   assertSignedProductFamily,
   getProductListingDeliveryJobId,
@@ -279,19 +279,22 @@ function getRepository(
   return options?.repository ?? dexieProductListingOutboxRepository
 }
 
-function getNow(options?: ProductListingDeliveryOptions): number {
+export function getNow(options?: { now?: () => number }): number {
   return options?.now?.() ?? Date.now()
 }
 
-function getRetryDelayMs(options?: ProductListingDeliveryOptions): number {
+export function getRetryDelayMs(options?: { retryDelayMs?: number }): number {
   const configured = options?.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS
   return Number.isFinite(configured) && configured >= 0
     ? Math.floor(configured)
     : DEFAULT_RETRY_DELAY_MS
 }
 
-function getCurrentAuthenticatedPubkey(
-  options: ProductListingDeliveryOptions
+export function getCurrentAuthenticatedPubkey(
+  options: Pick<
+    ProductListingDeliveryOptions,
+    "authenticatedPubkey" | "isAuthenticatedPubkeyCurrent"
+  >
 ): string | null {
   const authenticatedPubkey = options.authenticatedPubkey ?? null
   if (!authenticatedPubkey) return null

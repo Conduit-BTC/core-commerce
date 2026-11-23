@@ -1,4 +1,5 @@
 import { GUEST_ORDER_LOCAL_RETENTION_MS } from "../../protocol/checkout/order-lifecycle-rules"
+import { getLocalStorage } from "./browser-storage"
 
 const CHECKOUT_ORDER_ATTEMPTS_STORAGE_KEY = "conduit:checkout-order-attempts:v1"
 
@@ -11,15 +12,6 @@ type CheckoutOrderAttemptRegistry = Record<string, CheckoutOrderAttempt>
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">
 
 let inMemoryCheckoutOrderAttempts: CheckoutOrderAttemptRegistry = {}
-
-function getLocalStorage(): StorageLike | null {
-  if (typeof window === "undefined") return null
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
-}
 
 function isCheckoutOrderAttempt(value: unknown): value is CheckoutOrderAttempt {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false

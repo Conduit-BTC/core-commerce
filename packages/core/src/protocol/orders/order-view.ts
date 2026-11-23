@@ -272,12 +272,27 @@ export function deriveItemDisplayTitle(productId: string): string {
     .join(" ")
 }
 
+/**
+ * The merchant has invoiced the order: it says "invoiced", or a merchant
+ * invoice is known. An order-first (`pay_later`) checkout only ever holds the
+ * merchant's invoice; without a local record, `invoiceStatus` "received" means
+ * a merchant payment request is in the conversation.
+ */
+function isMerchantInvoicedOrder(vm: OrderViewModel): boolean {
+  return (
+    vm.merchantStatus === "invoiced" ||
+    vm.merchantInvoiceAction !== null ||
+    (vm.checkoutMode === "pay_later" && !!vm.invoice) ||
+    (!vm.hasLifecycle && vm.invoiceStatus === "received")
+  )
+}
+
 /** Build the seven `StatusStepperRow`s for the order detail timeline. */
 /**
  * Coarse bucket for the orders-list phase filter, from the buyer's view: an
- * order awaiting invoice/payment is "pending"; once paid (or the merchant is
- * fulfilling) it is "in_progress". Distinct from `vm.phase`, which treats any
- * sent order as in progress.
+ * order is "pending" until the merchant invoices or accepts it or it is paid,
+ * then "in_progress" (an invoiced order counts as in progress in both apps).
+ * Distinct from `vm.phase`, which treats any sent order as in progress.
  */
 export function getOrderFilterPhase(
   vm: OrderViewModel
@@ -293,6 +308,7 @@ export function getOrderFilterPhase(
   }
   if (
     isBuyerOrderPaid(vm) ||
+    isMerchantInvoicedOrder(vm) ||
     vm.merchantStatus === "accepted" ||
     vm.merchantStatus === "processing" ||
     vm.merchantStatus === "shipped"

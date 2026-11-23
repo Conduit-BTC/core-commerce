@@ -2,7 +2,7 @@ import { getMerchantShippingPolicyCoordinate } from "../shipping/shipping-policy
 import { MAX_PRODUCT_IMAGE_CANDIDATES } from "./product-event"
 import { normalizePublicMediaUrl } from "../network/network-target-safety"
 import type { ProductImage } from "./model"
-import type { ProductSchema } from "./product-schema"
+import { MAX_PRODUCT_TITLE_LENGTH, type ProductSchema } from "./product-schema"
 import { getProductStockInputError } from "./product-stock"
 import {
   resolvePublishedProductFulfillmentIntentForTarget,
@@ -977,8 +977,8 @@ export function getProductVariationFormError(
       return `${getCombinationLabel(row.specifications)} duplicates another variation row.`
     }
     seenIdentities.add(identity)
-    if (row.title.trim().length > 200) {
-      return `${getCombinationLabel(row.specifications)} title must be 200 characters or fewer.`
+    if (row.title.trim().length > MAX_PRODUCT_TITLE_LENGTH) {
+      return `${getCombinationLabel(row.specifications)} title must be ${MAX_PRODUCT_TITLE_LENGTH} characters or fewer.`
     }
     if (row.price.trim()) {
       try {
@@ -1113,10 +1113,13 @@ export function buildProductVariationTitle(
   combinationLabel: string
 ): string {
   const suffix = ` - ${combinationLabel}`
-  const availableParentLength = Math.max(1, 200 - suffix.length)
+  const availableParentLength = Math.max(
+    1,
+    MAX_PRODUCT_TITLE_LENGTH - suffix.length
+  )
   return `${parentTitle.slice(0, availableParentLength).trim()}${suffix}`.slice(
     0,
-    200
+    MAX_PRODUCT_TITLE_LENGTH
   )
 }
 

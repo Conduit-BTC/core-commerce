@@ -378,7 +378,10 @@ export {
   reconcileProfileFormDraft,
 } from "./protocol/identity/profile-payload"
 export { resolveProfileReference } from "./protocol/identity/profile-refs"
-export { type ProfileFormValues } from "./protocol/identity/profile-schema"
+export {
+  PROFILE_FIELD_MAX_LENGTHS,
+  type ProfileFormValues,
+} from "./protocol/identity/profile-schema"
 export {
   PROFILE_SEARCH_MIN_QUERY_LENGTH,
   type ProfileSearchMatch,
@@ -536,6 +539,7 @@ export {
   type CommercePriceLike,
   type CommercePriceSortDirection,
   DEFAULT_PRICING_RATE_MAX_AGE_MS,
+  DEFAULT_PRODUCT_PRICE_CURRENCY,
   type PricingRateInput,
   SUPPORTED_PRODUCT_PRICE_CURRENCIES,
   SUPPORTED_SHOPPER_DISPLAY_CURRENCIES,
@@ -593,6 +597,8 @@ export {
 export {
   compileProductFulfillmentIntent,
   getShippingOptionAddress,
+  type ShippingConfig,
+  type ShippingCountryConfig,
 } from "./protocol/shipping/shipping-option"
 export {
   type ShippingPolicyDraft,

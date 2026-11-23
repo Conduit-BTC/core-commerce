@@ -1,5 +1,9 @@
 // Profile frontier rules: kind-0 ordering, cached row merge, projection and payment address selection.
-import { isVerifiedNostrEvent, type VerifiedNostrEvent } from "../kernel"
+import {
+  hasText,
+  isVerifiedNostrEvent,
+  type VerifiedNostrEvent,
+} from "../kernel"
 import type {
   CachedProfile,
   CachedProfileRetentionResult,
@@ -289,10 +293,6 @@ export function getProfileRichness(profile: Profile | undefined): number {
   ].filter((value) => typeof value === "string" && value.trim().length > 0)
 
   return (getProfileName(sanitized) ? 100 : 0) + fields.length
-}
-
-function hasText(value: string | undefined): boolean {
-  return typeof value === "string" && value.trim().length > 0
 }
 
 function mergeTextField(

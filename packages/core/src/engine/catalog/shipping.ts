@@ -43,7 +43,7 @@ import type { ConduitAppId } from "../../protocol/kernel"
 import { appendConduitClientTag } from "../runtime/nip89-app-identity"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
-import { cloneSignedEvent } from "../../protocol/catalog/product-listing-delivery-job"
+import { cloneSignedEvent } from "../../protocol/catalog/product-deletion-delivery-job"
 import {
   isVerifiedNostrEvent,
   sameSignedPublicEvent,

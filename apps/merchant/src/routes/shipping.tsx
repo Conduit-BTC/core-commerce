@@ -1,7 +1,3 @@
-import type {
-  ShippingConfig,
-  ShippingCountryConfig,
-} from "@conduit/core/protocol/shipping/merchant-shipping-config"
 import {
   useCallback,
   useEffect,
@@ -22,6 +18,8 @@ import {
   type MerchantShippingReadResult,
   type MerchantShippingRevision,
   type MerchantShippingSettings,
+  type ShippingConfig,
+  type ShippingCountryConfig,
   resolveListingArea,
   getStoredShippingConfigRaw,
   loadShippingConfig,

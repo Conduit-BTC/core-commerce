@@ -1,5 +1,6 @@
 import { decodeConduitCommerceExtension } from "./commerce-wire"
 import type { PrivateMessageEvent } from "../messaging/model"
+import { hasText } from "../kernel/replaceable-safety"
 import { z } from "zod"
 import {
   hasSameShippingPolicyQuote,
@@ -246,10 +247,6 @@ function parseJsonObject(content: string): Record<string, unknown> | null {
 
 function getString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined
-}
-
-function hasText(value: string | undefined): value is string {
-  return typeof value === "string" && value.trim().length > 0
 }
 
 function getNumber(value: unknown): number | undefined {

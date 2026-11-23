@@ -10,10 +10,15 @@ import {
 } from "../shipping/shipping-option"
 import { normalizePublicMediaUrl } from "../network/network-target-safety"
 import type { ProductImage } from "./model"
-import type { ProductSchema, ProductZapMessagePolicy } from "./product-schema"
+import {
+  MAX_PRODUCT_TITLE_LENGTH,
+  type ProductSchema,
+  type ProductZapMessagePolicy,
+} from "./product-schema"
 import { getProductStockInputError } from "./product-stock"
-import type { ShippingConfig } from "../shipping/merchant-shipping-config"
+import type { ShippingConfig } from "../shipping/shipping-option"
 import { isShippingComplete } from "../checkout/merchant-readiness"
+import { DEFAULT_PRODUCT_PRICE_CURRENCY } from "../pricing"
 import {
   normalizePublishableProductPrice,
   normalizePublishableProductShippingCost,
@@ -310,7 +315,8 @@ export function validateProductPublishForm(
 ): ProductPublishFormValidation {
   const errors: Partial<Record<ProductPublishFormField, string>> = {}
   const title = form.title.trim()
-  const currency = form.currency.trim().toUpperCase() || "USD"
+  const currency =
+    form.currency.trim().toUpperCase() || DEFAULT_PRODUCT_PRICE_CURRENCY
   const tags = parseProductTags(form.tags)
   const isDigital = form.format === "digital"
   const hasFixedShipping =
@@ -321,6 +327,12 @@ export function validateProductPublishForm(
 
   if (!title) {
     addError(errors, "title", "Add a product title.")
+  } else if (title.length > MAX_PRODUCT_TITLE_LENGTH) {
+    addError(
+      errors,
+      "title",
+      `Keep the title to ${MAX_PRODUCT_TITLE_LENGTH} characters or fewer.`
+    )
   }
 
   try {

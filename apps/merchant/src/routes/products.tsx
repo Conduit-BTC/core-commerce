@@ -1,10 +1,10 @@
-import type { ShippingConfig } from "@conduit/core/protocol/shipping/merchant-shipping-config"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Plus, Search } from "lucide-react"
 import {
   config,
+  DEFAULT_PRODUCT_PRICE_CURRENCY,
   EVENT_KINDS,
   fetchMerchantShippingSettings,
   fetchMerchantShippingPolicy,
@@ -121,6 +121,7 @@ import {
   updateProductVariationMeasurements,
   updateProductVariationOverride,
   type ProductVariationFormResult,
+  type ShippingConfig,
   useBtcUsdRate,
 } from "@conduit/core"
 import {
@@ -259,7 +260,7 @@ function createEmptyProductForm(
     price: "0",
     stock: "",
     variations: createEmptyProductVariationForm(),
-    currency: shippingPolicy?.currency ?? "USD",
+    currency: shippingPolicy?.currency ?? DEFAULT_PRODUCT_PRICE_CURRENCY,
     format: "physical",
     fulfillment: "ship",
     shippingPricingMode: shippingPolicy ? "weight_table" : "fixed",
@@ -791,7 +792,8 @@ async function publishProduct(
       ? parsePlainDecimalAmount(shippingCostInput, "Shipping")
       : undefined
 
-  const currency = form.currency.trim().toUpperCase() || "USD"
+  const currency =
+    form.currency.trim().toUpperCase() || DEFAULT_PRODUCT_PRICE_CURRENCY
   const shippingCost = canonicalizeProductShippingCost(
     shippingCostAmount,
     currency

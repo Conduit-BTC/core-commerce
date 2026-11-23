@@ -15,10 +15,13 @@ import type {
   Nip47PayInvoiceRequest,
   Nip47PayResponse,
 } from "@getalby/sdk/nwc"
-import { decodeLightningInvoiceAmount } from "../../protocol/checkout"
 import type { ConduitAppId } from "../../protocol/kernel"
 import { getErrorMessage } from "../../protocol/kernel/client-error"
-import { type NwcConnection, type NwcGetInfoResult } from "./nwc"
+import {
+  getNwcPayInvoiceAmount,
+  type NwcConnection,
+  type NwcGetInfoResult,
+} from "./nwc"
 
 export type NwcSessionStatus =
   | "disconnected"
@@ -805,21 +808,6 @@ function readString(
 ): string | null {
   const candidate = value[key]
   return typeof candidate === "string" ? candidate : null
-}
-
-function getNwcPayInvoiceAmount(
-  input: NwcSessionPayInvoiceInput
-): number | undefined {
-  if (input.amountMsats === undefined) return undefined
-
-  const decodedAmount = decodeLightningInvoiceAmount(input.invoice)
-  if (decodedAmount.msats === null) return input.amountMsats
-
-  if (decodedAmount.msats !== input.amountMsats) {
-    throw new Error("Amount in invoice does not match amount in request")
-  }
-
-  return undefined
 }
 
 async function withTimeout<T>(

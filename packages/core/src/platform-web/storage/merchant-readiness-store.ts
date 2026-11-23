@@ -3,7 +3,7 @@ import {
   getShippingStorageKey,
   serializeShippingConfig,
 } from "../../protocol/checkout/merchant-readiness"
-import type { ShippingConfig } from "../../protocol/shipping/merchant-shipping-config"
+import type { ShippingConfig } from "../../protocol/shipping/shipping-option"
 
 export function notifyMerchantReadinessStorageChange(): void {
   if (typeof window === "undefined") return

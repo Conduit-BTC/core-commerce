@@ -8,6 +8,7 @@ import {
   type CommercePriceLike,
 } from "../pricing"
 import {
+  MAX_PRODUCT_TITLE_LENGTH,
   productSchema,
   productShippingAdjustmentsSchema,
   type ProductSchema,
@@ -27,7 +28,6 @@ import {
 export const PRODUCT_SHIPPING_ADJUSTMENTS_TAG = "conduit_shipping_adjustments"
 export const MAX_PRODUCT_IMAGE_CANDIDATES = 12
 const PRODUCT_JSON_DISPLAY_PROJECTION_MAX_DEPTH = 3
-const PRODUCT_TITLE_MAX_LENGTH = 200
 const PRODUCT_SUMMARY_MAX_LENGTH = 5000
 const PRODUCT_ADDRESS_PATTERN = /^30402:([0-9a-f]{64}):(.+)$/i
 export const PRODUCT_PUBLIC_ZAPS_TAG = "checkout_public_zaps"
@@ -679,7 +679,7 @@ export function projectProductJsonDisplayFields(
   const record = parsed as Record<string, unknown>
   return {
     isJson: true,
-    title: getStringField(record, ["title", "name"], PRODUCT_TITLE_MAX_LENGTH),
+    title: getStringField(record, ["title", "name"], MAX_PRODUCT_TITLE_LENGTH),
     summary: getStringField(
       record,
       ["summary", "description"],
@@ -1005,7 +1005,7 @@ function parseProductFields(
   const markdownTitle = markdownContent
     .split("\n")[0]
     ?.trim()
-    .slice(0, PRODUCT_TITLE_MAX_LENGTH)
+    .slice(0, MAX_PRODUCT_TITLE_LENGTH)
   const title =
     getTagValue(event.tags, "title") ??
     jsonContentProjection?.title ??

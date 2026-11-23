@@ -269,8 +269,8 @@ export async function nwcPayInvoice(
   }
 }
 
-function getNwcPayInvoiceAmount(
-  params: NwcPayInvoiceParams
+export function getNwcPayInvoiceAmount(
+  params: Pick<NwcPayInvoiceParams, "invoice" | "amountMsats">
 ): number | undefined {
   if (params.amountMsats === undefined) return undefined
 

@@ -3,36 +3,19 @@
 import type { SignedPublicNostrEvent } from "../kernel"
 import type {
   ProductListingDeliveryJob,
-  ProductListingRelayDelivery,
   ProductListingRelayDeliveryStatus,
   ProductListingRelayTarget,
 } from "./model"
-import { signedEventMatches } from "./product-deletion-delivery-job"
-
-export function cloneSignedEvent(
-  event: SignedPublicNostrEvent
-): SignedPublicNostrEvent {
-  return {
-    id: event.id,
-    pubkey: event.pubkey,
-    created_at: event.created_at,
-    kind: event.kind,
-    tags: event.tags.map((tag) => [...tag]),
-    content: event.content,
-    sig: event.sig,
-  }
-}
+import {
+  cloneRelayDelivery,
+  cloneSignedEvent,
+  signedEventMatches,
+} from "./product-deletion-delivery-job"
 
 export function cloneRelayTargets(
   targets: readonly ProductListingRelayTarget[]
 ): ProductListingRelayTarget[] {
   return targets.map((target) => ({ ...target }))
-}
-
-function cloneRelayDelivery(
-  deliveries: readonly ProductListingRelayDelivery[]
-): ProductListingRelayDelivery[] {
-  return deliveries.map((delivery) => ({ ...delivery }))
 }
 
 export function cloneJob(

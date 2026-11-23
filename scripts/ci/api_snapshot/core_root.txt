@@ -1,5 +1,5 @@
 # @conduit/core
-# 765 names: 583 value, 176 type, 6 value+type
+# 769 names: 585 value, 178 type, 6 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AccountInboxSendResult
@@ -44,6 +44,7 @@ value      ConduitSessionProvider
 type       CountryOption
 value      DEFAULT_CHECKOUT_SHIPPING
 value      DEFAULT_PRICING_RATE_MAX_AGE_MS
+value      DEFAULT_PRODUCT_PRICE_CURRENCY
 value      DEFAULT_SHOPPER_PRESETS
 type       DecodedCommerceMessage
 type       DirectConversationSummary
@@ -122,6 +123,7 @@ type       OrderStockAdjustment
 type       OrderStockTargetMode
 type       OrderSummary
 type       OrderViewModel
+value      PROFILE_FIELD_MAX_LENGTHS
 value      PROFILE_SEARCH_MIN_QUERY_LENGTH
 value      PROJECT_TIP_AMOUNTS_SATS
 value      PROJECT_TIP_MESSAGE
@@ -190,6 +192,8 @@ value      SUPPORTED_SHOPPER_DISPLAY_CURRENCIES
 type       SellerEligibilityState
 type       ShippingAddressSchema
 type       ShippingCheckoutState
+type       ShippingConfig
+type       ShippingCountryConfig
 type       ShippingFieldKey
 type       ShippingFormState
 type       ShippingPolicy

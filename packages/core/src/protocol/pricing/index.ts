@@ -137,6 +137,10 @@ export const SUPPORTED_PRODUCT_PRICE_CURRENCIES = [
 export type SupportedProductPriceCurrency =
   (typeof SUPPORTED_PRODUCT_PRICE_CURRENCIES)[number]
 
+/** The currency the product and shipping editors use when none is chosen. */
+export const DEFAULT_PRODUCT_PRICE_CURRENCY: SupportedProductPriceCurrency =
+  "USD"
+
 export const SUPPORTED_SHOPPER_DISPLAY_CURRENCIES = [
   "BITCOIN",
   ...SUPPORTED_PRODUCT_PRICE_CURRENCIES.filter(

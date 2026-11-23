@@ -3,7 +3,6 @@
 import type { SignedPublicNostrEvent, VerifiedNostrEvent } from "../kernel"
 import type {
   ProductDeletionDeliveryJob,
-  ProductDeletionRelayDelivery,
   ProductDeletionRelayTarget,
 } from "./model"
 
@@ -35,9 +34,9 @@ export function cloneRelayPlan(
   }))
 }
 
-function cloneRelayDelivery(
-  deliveries: readonly ProductDeletionRelayDelivery[]
-): ProductDeletionRelayDelivery[] {
+export function cloneRelayDelivery<T extends object>(
+  deliveries: readonly T[]
+): T[] {
   return deliveries.map((delivery) => ({ ...delivery }))
 }
 

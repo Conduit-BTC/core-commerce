@@ -45,6 +45,11 @@ import {
 import type { ProductDeletionOutboxRepository } from "../ports/product-deletion-outbox-repository"
 import { dexieProductDeletionOutboxRepository } from "../../platform-web/storage-dexie/product-deletion-outbox-repository"
 import {
+  getCurrentAuthenticatedPubkey,
+  getNow,
+  getRetryDelayMs,
+} from "./product-listing-delivery"
+import {
   getCompanionProductListingOutboxRow,
   loadProductListingOutboxRowsByDeletionAuthor,
 } from "../../platform-web/storage-dexie/product-listing-outbox-repository"
@@ -54,7 +59,6 @@ import type {
   ProductDeletionRelayPlanInput,
 } from "../../protocol/catalog/product-deletion-delivery-plan"
 
-const DEFAULT_RETRY_DELAY_MS = 30_000
 const MAX_REJECTED_RETRY_DELAY_MS = 30 * 60_000
 const DEFAULT_DELIVERY_LEASE_MS = 30_000
 const ROLE_ORDER: readonly ProductDeletionRelayRole[] = [
@@ -466,31 +470,6 @@ function getRepository(
   options?: ProductDeletionDeliveryOptions
 ): ProductDeletionOutboxRepository {
   return options?.repository ?? dexieProductDeletionOutboxRepository
-}
-
-function getNow(options?: ProductDeletionDeliveryOptions): number {
-  return options?.now?.() ?? Date.now()
-}
-
-function getRetryDelayMs(options?: ProductDeletionDeliveryOptions): number {
-  const configured = options?.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS
-  return Number.isFinite(configured) && configured >= 0
-    ? Math.floor(configured)
-    : DEFAULT_RETRY_DELAY_MS
-}
-
-function getCurrentAuthenticatedPubkey(
-  options: ProductDeletionDeliveryOptions
-): string | null {
-  const authenticatedPubkey = options.authenticatedPubkey ?? null
-  if (!authenticatedPubkey) return null
-  try {
-    return options.isAuthenticatedPubkeyCurrent?.(authenticatedPubkey) === false
-      ? null
-      : authenticatedPubkey
-  } catch {
-    return null
-  }
 }
 
 const defaultDeliveryLeaseOwner =

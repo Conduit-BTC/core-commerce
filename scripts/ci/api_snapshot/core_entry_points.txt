@@ -77,11 +77,6 @@ value      defaultOrderAmountDisplay
 value      formatProductReference
 value      getConversationPreview
 
-# @conduit/core/protocol/shipping/merchant-shipping-config
-# 2 names: 0 value, 2 type, 0 value+type
-type       ShippingConfig
-type       ShippingCountryConfig
-
 # @conduit/core/react/useWalletAddress
 # 3 names: 1 value, 2 type, 0 value+type
 type       WalletAddressController

@@ -3,6 +3,9 @@ import { normalizeCurrencyIdentity } from "../pricing"
 import { isVerifiedNostrEvent, type VerifiedNostrEvent } from "../kernel"
 import { shippingMoneyToMinorUnits } from "../shipping/shipping-policy-model"
 
+/** Longest product title, in UTF-16 code units, for listings and variations. */
+export const MAX_PRODUCT_TITLE_LENGTH = 200
+
 /** Conduit product extension; not an Open Markets physical-property tag. */
 export const productShippingAdjustmentsSchema = z
   .object({
@@ -96,7 +99,7 @@ export const productSchema = z.object({
     .custom<VerifiedNostrEvent>(isVerifiedNostrEvent)
     .optional(),
   pubkey: z.string(),
-  title: z.string().min(1).max(200),
+  title: z.string().min(1).max(MAX_PRODUCT_TITLE_LENGTH),
   summary: z.string().max(5000).optional(),
   price: z.number().min(0),
   currency: z.string().default("USD"),
