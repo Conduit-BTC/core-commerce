@@ -9,7 +9,7 @@ import {
   type WalletNetwork,
   type WalletRegistryStore,
 } from "../../engine/wallet/index"
-import { readAuthSession } from "../../legacy/auth-session"
+import { readAuthSession } from "../storage/auth-session-store"
 
 import type { NwcCredentialStore } from "../../wallets/wallet-migration"
 

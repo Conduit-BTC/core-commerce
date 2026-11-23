@@ -1,4 +1,4 @@
-import { isAccountAuthMethod } from "../../legacy/auth-session"
+import { isAccountAuthMethod } from "../../protocol/identity/auth-session"
 import { config } from "../../config"
 import { getConfiguredIsolatedE2eRelayUrl } from "../../engine/runtime/relay-settings"
 import type { NostrEventSigner } from "../../engine/ports/nostr-event-signer"

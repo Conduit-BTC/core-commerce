@@ -1,14 +1,16 @@
+import { AUTH_SESSION_VERSION } from "../../protocol/identity/auth-session-model"
 import {
-  AUTH_SESSION_VERSION,
   AUTH_STORAGE_KEY,
   forgetAuthSession,
   getDefaultAuthStorage,
   isAuthSessionRevoked,
-  parseAuthSession,
   writeAuthSession,
+} from "../storage/auth-session-store"
+import {
+  parseAuthSession,
   type AuthSession,
   type AuthStorage,
-} from "../../legacy/auth-session"
+} from "../../protocol/identity/auth-session"
 import type { Nip46AuthSession } from "../../protocol/identity"
 import { isInvalidNip44CiphertextError } from "../../engine/ports/nostr-event-signer"
 import type {

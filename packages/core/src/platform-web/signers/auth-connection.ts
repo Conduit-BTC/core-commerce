@@ -1,4 +1,4 @@
-import type { AuthSession } from "../../legacy/auth-session"
+import type { AuthSession } from "../../protocol/identity/auth-session"
 import type { LocalKeySigner } from "./local-key"
 import type { NostrKeySigner } from "../../engine/ports/nostr-event-signer"
 import type { RemoteSignerConnection } from "./remote-signer"

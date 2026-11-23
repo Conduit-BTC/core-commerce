@@ -4,11 +4,13 @@ import {
   cleanupInvalidatedAuthSession,
   writePendingLocalKeyRemoval,
   clearPendingLocalKeyRemoval,
-  AuthSessionError,
   readPendingLocalKeyRemoval,
+} from "../../platform-web/storage/auth-session-store"
+import {
+  AuthSessionError,
   type AuthSession,
   type InvalidatedAuthSessionCleanupOptions,
-} from "../../legacy/auth-session"
+} from "../../protocol/identity/auth-session"
 import { retireRemoteSignerCredentials } from "../../platform-web/signers/remote-signer"
 import type { RemoteSignerKeyVault } from "../../platform-web/signers/remote-signer-vault"
 

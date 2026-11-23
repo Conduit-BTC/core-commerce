@@ -1,4 +1,4 @@
-import type { AuthMethod } from "../../legacy/auth-session"
+import type { AuthMethod } from "../../protocol/identity/auth-session"
 import { isTransientNip07BridgeError } from "../../platform-web/signers/signing-retry"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 

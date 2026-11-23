@@ -846,7 +846,51 @@ export {
   deliverPendingProductShippingJobs,
 } from "../engine/merchant/local-product-shipping-delivery"
 export * from "../protocol/kernel/replaceable-safety"
-export * from "./auth-session"
+export {
+  AUTH_SESSION_VERSION,
+  type AuthSessionMetadata,
+} from "../protocol/identity/auth-session-model"
+export {
+  type AuthMethod,
+  type AuthSessionDisposition,
+  AuthSessionError,
+  type Nip07AuthSession,
+  type LocalKeyAuthSession,
+  type AuthSession,
+  type AuthStorage,
+  parseAuthSession,
+  authSessionsEqual,
+  shouldRetireAuthSessionAfterAuthorityChange,
+  canStartAuthConnection,
+  type InvalidatedAuthSessionCleanupStatus,
+  type InvalidatedAuthSessionCleanupOptions,
+  type AuthRevisionClaim,
+  type AuthSessionAuthorityRevocation,
+  type AuthSessionAuthorityRevocationOptions,
+  resolveAuthConnectionMethod,
+  isAccountAuthMethod,
+} from "../protocol/identity/auth-session"
+export {
+  AUTH_STORAGE_KEY,
+  AUTH_REVISION_STORAGE_KEY,
+  getDefaultAuthStorage,
+  isAuthSessionRevoked,
+  markAuthSessionRevoked,
+  readAuthSession,
+  readPendingLocalKeyRemoval,
+  writePendingLocalKeyRemoval,
+  clearPendingLocalKeyRemoval,
+  inspectAuthSessionStorage,
+  writeAuthSession,
+  rollbackAuthSession,
+  cleanupInvalidatedAuthSession,
+  forgetAuthSession,
+  readAuthRevision,
+  claimAuthRevision,
+  revokeAuthSessionAuthority,
+  bumpAuthRevision,
+  hasAuthSessionAuthority,
+} from "../platform-web/storage/auth-session-store"
 export * from "../engine/account/auth-session-lifecycle"
 export * from "../protocol/identity/nip46-auth-session"
 export * from "../platform-web/signers/remote-signer"

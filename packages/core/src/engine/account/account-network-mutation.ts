@@ -1,4 +1,4 @@
-import { isAccountAuthMethod } from "../../legacy/auth-session"
+import { isAccountAuthMethod } from "../../protocol/identity/auth-session"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,

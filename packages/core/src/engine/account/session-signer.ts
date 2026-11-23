@@ -1,5 +1,5 @@
 import type { ProtectedReadSessionLifecycle } from "./protected-read-session-lifecycle"
-import type { AuthMethod } from "../../legacy/auth-session"
+import type { AuthMethod } from "../../protocol/identity/auth-session"
 import {
   classifyNostrSignerError,
   isInvalidNip44CiphertextError,

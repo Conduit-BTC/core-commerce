@@ -1,4 +1,4 @@
-import { isAccountAuthMethod } from "../../legacy/auth-session"
+import { isAccountAuthMethod } from "../../protocol/identity/auth-session"
 /** Plain signed-event publication with explicit relay policy and exact wire writes. */
 import { getRelayLists } from "./relay-list"
 import {

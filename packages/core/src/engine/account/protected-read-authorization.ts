@@ -1,5 +1,5 @@
 import type { NostrEventSigner } from "../ports/nostr-event-signer"
-import { isAccountAuthMethod } from "../../legacy/auth-session"
+import { isAccountAuthMethod } from "../../protocol/identity/auth-session"
 
 export type ProtectedReadOperation = "private_inbox_read"
 export type ProtectedReadAuthPolicy = "required" | "when_challenged"

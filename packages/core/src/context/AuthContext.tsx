@@ -48,9 +48,15 @@ import {
 } from "../platform-web/signers/remote-signer"
 import {
   authSessionsEqual,
-  hasAuthSessionAuthority,
   resolveAuthConnectionMethod,
   canStartAuthConnection,
+  shouldRetireAuthSessionAfterAuthorityChange,
+  AuthSessionError,
+  type AuthSession,
+  type AuthMethod,
+} from "../protocol/identity/auth-session"
+import {
+  hasAuthSessionAuthority,
   forgetAuthSession,
   claimAuthRevision,
   readAuthSession,
@@ -58,16 +64,12 @@ import {
   readPendingLocalKeyRemoval,
   readAuthRevision,
   revokeAuthSessionAuthority,
-  shouldRetireAuthSessionAfterAuthorityChange,
   writeAuthSession,
   writePendingLocalKeyRemoval,
   rollbackAuthSession,
-  AuthSessionError,
-  type AuthSession,
-  type AuthMethod,
   AUTH_REVISION_STORAGE_KEY,
   AUTH_STORAGE_KEY,
-} from "../legacy/auth-session"
+} from "../platform-web/storage/auth-session-store"
 import {
   retireAuthSession,
 } from "../engine/account/auth-session-lifecycle"
@@ -127,7 +129,7 @@ type RemoteSignerState =
   | "active"
   | "recoverable"
 
-export type { AuthMethod } from "../legacy/auth-session"
+export type { AuthMethod } from "../protocol/identity/auth-session"
 export type AuthSignerCapabilities = AccountSignerCapabilities
 
 export type AuthSignerReadiness =
