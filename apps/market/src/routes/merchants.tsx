@@ -3,6 +3,7 @@ import { Search } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
   PROFILE_SEARCH_MIN_QUERY_LENGTH,
+  getDefaultCatalogSource,
   type ProductCatalogSourceMode,
   MERCHANT_PAGE_SIZE,
 } from "@conduit/core"
@@ -58,7 +59,7 @@ function MerchantsPage() {
   const [visibleSellerCount, setVisibleSellerCount] =
     useState(MERCHANT_PAGE_SIZE)
   const directory = useSellerDirectory({
-    catalogSource: search.source ?? "combined",
+    catalogSource: search.source ?? getDefaultCatalogSource(),
     query: search.q ?? "",
     accountSearchSettleMs: 0,
     visibleSellerCount,
@@ -121,7 +122,9 @@ function MerchantsPage() {
         source={directory.effectiveSource}
         connected={directory.connected}
         onSelectSource={(source) =>
-          updateSearch({ source: source === "combined" ? undefined : source })
+          updateSearch({
+            source: source === getDefaultCatalogSource() ? undefined : source,
+          })
         }
       />
 

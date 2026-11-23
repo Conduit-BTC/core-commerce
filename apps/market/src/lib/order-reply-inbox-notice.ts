@@ -1,4 +1,4 @@
-import type { InboxDeclarationStatus } from "@conduit/core"
+import { config, type InboxDeclarationStatus } from "@conduit/core"
 
 /**
  * Merchant replies (accepted, invoice, shipped) are private messages sent to
@@ -18,6 +18,6 @@ export function getOrderReplyInboxNotice(
       return "Private messaging is not set up for this account. Merchant replies to your orders may not reach you until it is."
     case "lookup_partial":
     case "lookup_unavailable":
-      return "Conduit could not confirm that private messaging is set up for this account. Merchant replies to your orders may not reach you until it is."
+      return `${config.app.name} could not confirm that private messaging is set up for this account. Merchant replies to your orders may not reach you until it is.`
   }
 }

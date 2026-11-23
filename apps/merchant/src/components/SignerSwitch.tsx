@@ -1,4 +1,9 @@
-import { formatNpub, useAuth, useNip07Availability } from "@conduit/core"
+import {
+  config,
+  formatNpub,
+  useAuth,
+  useNip07Availability,
+} from "@conduit/core"
 import { SignerSwitch as SharedSignerSwitch } from "@conduit/ui"
 
 type SignerSwitchProps = {
@@ -48,7 +53,7 @@ export function SignerSwitch(props: SignerSwitchProps = {}) {
       unlockItems={[
         "Create your store and start publishing products.",
         "Handle orders, customer messages, and product comments in one place.",
-        "Sell through Conduit, your own storefront, and beyond.",
+        `Sell through ${config.app.name}, your own storefront, and beyond.`,
       ]}
       onConnectExtension={() => connect({ method: "nip07" })}
       onConnectNostrConnect={() =>

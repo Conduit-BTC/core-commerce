@@ -18,6 +18,12 @@ import {
 import { ProjectTip, type ProjectTipPayResult } from "@conduit/ui"
 
 export function MerchantProjectTip({ className }: { className?: string }) {
+  // The app's `tips.enabled` setting: off, the tip entry is not rendered.
+  if (!config.tips.enabled) return null
+  return <MerchantProjectTipEntry className={className} />
+}
+
+function MerchantProjectTipEntry({ className }: { className?: string }) {
   const auth = useAuth()
   const rateQuery = useBtcUsdRate()
   const nwc = useNwcConnection()

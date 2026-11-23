@@ -7,7 +7,7 @@ import {
   normalizeFacetValues,
   type MarketBrowseSearch,
   type MarketBrowseSortOption,
-  DEFAULT_MARKET_CATALOG_SOURCE,
+  getDefaultCatalogSource,
   type ProductCatalogSourceMode,
   MERCHANT_PAGE_SIZE,
   useShopperPricing,
@@ -151,7 +151,7 @@ function ProductsPage() {
 
   const browseModel = useMarketBrowseModel({
     btcUsdRate,
-    catalogSource: search.source ?? DEFAULT_MARKET_CATALOG_SOURCE,
+    catalogSource: search.source ?? getDefaultCatalogSource(),
     search,
     storeMenuOpen: merchantMenuOpen,
     visibleMerchantCount,
@@ -357,8 +357,7 @@ function ProductsPage() {
         connected={connected}
         onSelectSource={(source) =>
           updateSearch({
-            source:
-              source === DEFAULT_MARKET_CATALOG_SOURCE ? undefined : source,
+            source: source === getDefaultCatalogSource() ? undefined : source,
           })
         }
       />

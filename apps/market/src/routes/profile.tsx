@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import {
+  config,
   buildProfileDetailsUpdatePayload,
   formatNpub,
   isCommerceReadIncomplete,
@@ -293,8 +294,8 @@ function ProfilePage() {
           Profile
         </h1>
         <p className="mt-2 max-w-3xl text-sm leading-7 text-[var(--text-secondary)]">
-          Manage the Nostr identity buyers and merchants will see across
-          Conduit.
+          Manage the Nostr identity buyers and merchants will see across{" "}
+          {config.app.name}.
         </p>
       </div>
 

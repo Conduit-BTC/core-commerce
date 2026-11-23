@@ -4,6 +4,7 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Plus, Search } from "lucide-react"
 import {
+  config,
   EVENT_KINDS,
   fetchMerchantShippingSettings,
   fetchMerchantShippingPolicy,
@@ -3158,7 +3159,7 @@ function ProductsPage() {
                         <ShareLinkButton
                           url={productUrl}
                           shareTitle={item.product.title}
-                          shareText={`View ${item.product.title} on Conduit Market.`}
+                          shareText={`View ${item.product.title} on ${config.app.name} Market.`}
                           className="h-7 px-2 text-xs"
                           onShareClick={(event) => event.stopPropagation()}
                         />

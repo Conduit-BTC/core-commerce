@@ -1,5 +1,5 @@
 # @conduit/core
-# 2446 names: 1510 value, 903 type, 33 value+type
+# 2448 names: 1510 value, 905 type, 33 value+type
 value      ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE
 value      ACCOUNT_NETWORK_LOCAL_STATE_VERSION
 value      ACCOUNT_NETWORK_ROUTING_POLICY_VERSION
@@ -211,6 +211,7 @@ type       ConduitAppId
 type       ConduitAppTarget
 type       ConduitBrowserLocation
 type       ConduitBuildInfo
+type       ConduitCheckoutFlow
 type       ConduitConfig
 type       ConduitConfigInput
 type       ConduitDB
@@ -222,6 +223,7 @@ type       ConduitSessionContextValue
 type       ConduitSessionMode
 value      ConduitSessionProvider
 type       ConduitSessionProviderProps
+type       ConduitSettingsInput
 value+type ContactListWriteUnavailableError
 type       ConversationDetail
 type       ConversationDetailQuery
@@ -233,7 +235,6 @@ type       CreateMerchantInvoiceInput
 type       CurrencyAmountNormalization
 value      DEFAULT_BROADCAST_FANOUT
 value      DEFAULT_CHECKOUT_SHIPPING
-value      DEFAULT_MARKET_CATALOG_SOURCE
 value      DEFAULT_PRICING_RATE_MAX_AGE_MS
 value      DEFAULT_PRIMARY_FANOUT
 value      DEFAULT_READ_FANOUT
@@ -1541,6 +1542,7 @@ value      getConversationPreview
 value      getCurrencyAmountStep
 value      getCurrencyFractionDigits
 value      getDefaultAuthStorage
+value      getDefaultCatalogSource
 value      getDefaultProductSelection
 value      getDeliveryNotice
 value      getDirectMessageConversationList

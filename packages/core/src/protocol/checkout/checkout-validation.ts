@@ -194,11 +194,27 @@ function validateContactFields(
   return errors
 }
 
+/**
+ * A guest must always give an email. With `requirePhone` (default false) a
+ * phone number is required too; the app passes its
+ * `checkout.guest.requirePhone` setting.
+ */
 function appendRequiredGuestContactErrors(
   errors: ShippingValidationError[],
-  shipping: ShippingFormState
+  shipping: ShippingFormState,
+  options: { requirePhone?: boolean } = {}
 ): ShippingValidationError[] {
   const next = [...errors]
+  if (
+    options.requirePhone === true &&
+    shipping.phone.trim().length === 0 &&
+    !next.some((error) => error.field === "phone")
+  ) {
+    next.push({
+      field: "phone",
+      message: "Phone is required for guest checkout",
+    })
+  }
   if (
     shipping.email.trim().length === 0 &&
     !next.some((error) => error.field === "email")
@@ -212,20 +228,24 @@ function appendRequiredGuestContactErrors(
 }
 
 export function validateGuestContactFields(
-  shipping: ShippingFormState
+  shipping: ShippingFormState,
+  options?: { requirePhone?: boolean }
 ): ShippingValidationError[] {
   return appendRequiredGuestContactErrors(
     validateContactFields(shipping),
-    shipping
+    shipping,
+    options
   )
 }
 
 export function validateGuestShippingFields(
-  shipping: ShippingFormState
+  shipping: ShippingFormState,
+  options?: { requirePhone?: boolean }
 ): ShippingValidationError[] {
   return appendRequiredGuestContactErrors(
     validateShippingFields(shipping),
-    shipping
+    shipping,
+    options
   )
 }
 

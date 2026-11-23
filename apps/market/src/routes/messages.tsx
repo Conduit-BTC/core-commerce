@@ -24,6 +24,7 @@ import {
 } from "@conduit/ui"
 import { MessageCircleMore, Search, Store } from "lucide-react"
 import {
+  config,
   EVENT_KINDS,
   appendConduitClientTag,
   createParticipantMessageRumor,
@@ -962,7 +963,7 @@ function MessagesWorkspace() {
           description="Your message drafts and failed-send review items are still here. Reconnect the same signer, review the conversation, then choose Send or Retry again."
           reconnecting={status === "restoring"}
           restoreFailed={!!remoteSignerRecovery.restoreError}
-          restoreFailureDescription="That saved signer connection could not be restored. Conduit has not re-encrypted or resent any message."
+          restoreFailureDescription={`That saved signer connection could not be restored. ${config.app.name} has not re-encrypted or resent any message.`}
           onReconnect={() => connect({ mode: "restore" })}
         />
       ) : null}

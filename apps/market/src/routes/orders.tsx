@@ -1583,7 +1583,7 @@ function OrderDetail({
         </div>
       )}
 
-      {isBuyerOrderPaid(vm) && (
+      {config.tips.enabled && isBuyerOrderPaid(vm) && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
           <p className="text-sm text-[var(--text-secondary)]">
             Had a good experience?
@@ -1661,7 +1661,7 @@ function OrderDetail({
         >
           <p className="text-pretty text-sm text-[var(--text-secondary)]">
             {manualInvoiceAccess === "receipt_only"
-              ? "Do not pay this invoice. If your wallet already confirms payment, report it for merchant verification while Conduit continues checking for a public receipt."
+              ? `Do not pay this invoice. If your wallet already confirms payment, report it for merchant verification while ${config.app.name} continues checking for a public receipt.`
               : "Do not pay this invoice. If your wallet already confirms a payment, report it so the merchant can verify what happened."}
           </p>
           {(manualInvoiceAccess === "report_only" ||
@@ -1925,11 +1925,11 @@ function OrderDetail({
             )}
             <span className="text-xs text-[var(--text-secondary)]">
               {wallets.loading
-                ? "Wait while Conduit checks the Connected Wallets saved on this device."
+                ? `Wait while ${config.app.name} checks the Connected Wallets saved on this device.`
                 : publicReceiptNotObserved
-                  ? "Conduit did not observe the matching public receipt. If your wallet shows payment, do not pay again. The receipt can still reconcile if it reaches the configured relays while this order remains available on this device."
+                  ? `${config.app.name} did not observe the matching public receipt. If your wallet shows payment, do not pay again. The receipt can still reconcile if it reaches the configured relays while this order remains available on this device.`
                   : showAmbiguousPayment
-                    ? "Your wallet may have received the payment request, but Conduit couldn't confirm whether funds moved. Check your wallet and merchant messages before trying again."
+                    ? `Your wallet may have received the payment request, but ${config.app.name} couldn't confirm whether funds moved. Check your wallet and merchant messages before trying again.`
                     : showPaymentRecoveryAction && retryWalletTargetIsStale
                       ? "The previously selected saved wallet is unavailable. Explicitly choose another wallet, browser wallet, or manual payment."
                       : showPaymentRecoveryAction &&
@@ -1941,7 +1941,7 @@ function OrderDetail({
                             ? "Continue payment for the accepted order. This does not resend the order."
                             : showRetryPayment
                               ? recoveredBeforeWallet
-                                ? "Conduit closed before the invoice reached a wallet. Continuing reuses this order; no funds moved."
+                                ? `${config.app.name} closed before the invoice reached a wallet. Continuing reuses this order; no funds moved.`
                                 : showAnonPaymentRecovery
                                   ? "This older anonymous zap attempt failed before automatic fallback was available. No funds moved; retry it or continue with a private invoice."
                                   : "No funds moved. You can retry payment for this order."

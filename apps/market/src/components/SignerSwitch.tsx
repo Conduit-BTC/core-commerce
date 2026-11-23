@@ -1,4 +1,9 @@
-import { formatNpub, useAuth, useNip07Availability } from "@conduit/core"
+import {
+  config,
+  formatNpub,
+  useAuth,
+  useNip07Availability,
+} from "@conduit/core"
 import { SignerSwitch as SharedSignerSwitch } from "@conduit/ui"
 
 type SignerSwitchProps = {
@@ -43,7 +48,7 @@ export function SignerSwitch(props: SignerSwitchProps = {}) {
       extensionAvailable={extensionAvailable}
       connectedDescription="Orders, zap out, and follow-up are ready."
       connectDescription="Shop and stay in touch."
-      connectedUseDescription="This signer will be used for buyer actions in Conduit."
+      connectedUseDescription={`This signer will be used for buyer actions in ${config.app.name}.`}
       unlockItems={[
         "Place orders with your account.",
         "Message merchants about your orders.",

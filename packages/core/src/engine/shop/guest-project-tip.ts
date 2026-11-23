@@ -1,3 +1,4 @@
+import { config } from "../../config"
 import {
   fetchLnurlInvoice,
   fetchLnurlPayMetadata,
@@ -14,6 +15,8 @@ import type { PreparedProjectTip } from "./project-tip"
 export async function prepareGuestProjectTip(
   amountSats: number
 ): Promise<PreparedProjectTip> {
+  // The app's `tips.enabled` setting: off, no tip is prepared.
+  if (!config.tips.enabled) throw new Error("Tips are turned off.")
   const amountMsats = validateProjectTipAmount(amountSats)
   const metadata = await fetchLnurlPayMetadata(PROJECT_TIP_LIGHTNING_ADDRESS)
   if (

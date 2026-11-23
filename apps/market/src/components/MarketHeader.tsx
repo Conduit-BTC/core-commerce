@@ -27,7 +27,7 @@ import {
   useAuth,
   useProfile,
   useUnreadDirectMessageCount,
-  DEFAULT_MARKET_CATALOG_SOURCE,
+  getDefaultCatalogSource,
   MARKET_SEARCH_SETTLE_MS,
   useCart,
 } from "@conduit/core"
@@ -79,7 +79,7 @@ function Logo() {
   return (
     <Link
       to="/"
-      aria-label="Conduit Market home"
+      aria-label={`${config.app.name} Market home`}
       className="flex shrink-0 select-none items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
     >
       <span className="h-8 w-6 shrink-0 overflow-hidden sm:w-[6.75rem]">
@@ -413,7 +413,7 @@ export function MarketHeader({
     search.source === "conduit" ||
     search.source === "combined"
       ? search.source
-      : DEFAULT_MARKET_CATALOG_SOURCE
+      : getDefaultCatalogSource()
   const handleSuggestionSelected = useCallback(() => {
     setSuggestionsDismissed(true)
     setSearchDirty(false)

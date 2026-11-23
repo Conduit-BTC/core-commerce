@@ -9,6 +9,7 @@
 // Vite only replaces direct property access (import.meta.env.VITE_FOO), so
 // each variable is named in full.
 import { configureConduitApp } from "../../packages/core/src/config"
+import { MARKET_MERCHANT_PUBKEYS } from "../../apps/market/src/lib/marketMerchants"
 
 export const conduitConfig = configureConduitApp({
   mode: import.meta.env.MODE ?? "",
@@ -34,4 +35,9 @@ export const conduitConfig = configureConduitApp({
   checkoutPricingPolicy: import.meta.env.VITE_CHECKOUT_PRICING_POLICY ?? "",
   runtimeHostname:
     typeof window === "undefined" ? null : window.location.hostname,
+  // The buyer app's curated seller list, passed the way apps/market/src/env.ts
+  // passes it: this harness mounts the buyer hooks that read it from config.
+  settings: {
+    catalog: { curatedMerchantPubkeys: MARKET_MERCHANT_PUBKEYS },
+  },
 })

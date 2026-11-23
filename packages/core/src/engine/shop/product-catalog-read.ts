@@ -1,3 +1,4 @@
+import { config } from "../../config"
 import type { ProductCatalogSourceMode } from "../../protocol/catalog/catalog-perspective-authors"
 import type { ProductCatalogScope } from "../../protocol/catalog/product-catalog-read"
 import {
@@ -9,8 +10,14 @@ import {
   type PublicReadScope,
 } from "./public-feed-read-scope"
 
-export const DEFAULT_MARKET_CATALOG_SOURCE: ProductCatalogSourceMode =
-  "combined"
+/**
+ * The catalog source a shopper starts on (the app's `catalog.defaultSource`
+ * setting). Read when called: configuration is not available while modules
+ * are being imported.
+ */
+export function getDefaultCatalogSource(): ProductCatalogSourceMode {
+  return config.catalog.defaultSource
+}
 
 export interface ProductCatalogReadInput {
   readScope?: PublicReadScope
@@ -102,7 +109,7 @@ export function getProductCatalogQueryKey(
   source: "cache" | "network"
 ) {
   const perspectiveMarketplace = isPerspectiveMarketplaceRead(input)
-  const catalogSource = input.catalogSource ?? DEFAULT_MARKET_CATALOG_SOURCE
+  const catalogSource = input.catalogSource ?? getDefaultCatalogSource()
 
   return [
     "progressive-products",

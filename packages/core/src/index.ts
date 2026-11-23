@@ -162,9 +162,11 @@ export {
   isMainnet,
   type AppRelayDefinition,
   type AppRelayNip65Mode,
+  type ConduitCheckoutFlow,
   type ConduitConfig,
   type ConduitConfigInput,
   type ConduitNetworkConfigInput,
+  type ConduitSettingsInput,
   type RelayBucketConfig,
   type RelayBucketId,
 } from "./config"
@@ -464,7 +466,7 @@ export {
   retainedFollowSnapshotSupersedesLive,
 } from "./protocol/catalog/product-catalog-read"
 export {
-  DEFAULT_MARKET_CATALOG_SOURCE,
+  getDefaultCatalogSource,
   getProductCatalogQueryKey,
   getProductCatalogReadScope,
   isPerspectiveMarketplaceRead,

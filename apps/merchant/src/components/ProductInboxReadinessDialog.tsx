@@ -11,7 +11,7 @@ import {
 } from "@conduit/ui"
 import {
   getProductInboxPublishGuidance,
-  PRODUCT_INBOX_SETUP_PROGRESS,
+  getProductInboxSetupProgress,
 } from "../lib/productInboxReadiness"
 
 export interface ProductInboxReadinessDialogProps {
@@ -39,7 +39,7 @@ export function ProductInboxReadinessDialog({
   status,
 }: ProductInboxReadinessDialogProps) {
   const guidance = settingUp
-    ? PRODUCT_INBOX_SETUP_PROGRESS
+    ? getProductInboxSetupProgress()
     : getProductInboxPublishGuidance(status)
   const actionDisabled =
     guidance.action === "wait" || (guidance.action === "retry" && checking)

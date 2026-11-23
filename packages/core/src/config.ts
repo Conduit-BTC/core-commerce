@@ -1,8 +1,10 @@
+import type { ProductCatalogSourceMode } from "./protocol/catalog/catalog-perspective-authors"
 import {
   APP_RELAY_REGISTRY_VERSION,
   uniqueConfiguredRelayUrls as uniqueRelayUrlsExcluding,
   normalizeConfiguredRelayUrl,
   type AppRelayDefinition,
+  type ConduitCheckoutFlow,
   type ConduitConfig,
   type RelayBucketConfig,
 } from "./protocol/network/app-relay-registry"
@@ -17,11 +19,16 @@ import {
 // policy check enforces that), so it carries the relay set of the first-party
 // Conduit apps as a preset: the CANONICAL_* constants and
 // `conduitAppConfigInput`. A template app passes its own relays instead.
+//
+// The store settings (`ConduitSettingsInput`: product name, catalog, checkout,
+// tips) are plain values an app writes in code, not environment variables.
+// Each has a default, so an app passes only the ones it changes.
 
 export {
   APP_RELAY_REGISTRY_VERSION,
   type AppRelayDefinition,
   type AppRelayNip65Mode,
+  type ConduitCheckoutFlow,
   type ConduitConfig,
   type RelayBucketConfig,
   type RelayBucketId,
@@ -437,8 +444,61 @@ export interface ConduitNetworkConfigInput {
   nip89RelayHint?: string
 }
 
+/**
+ * Store settings an app passes to `defineConduitConfig`. Every key is
+ * optional; left out, it keeps the default named in its comment.
+ */
+export interface ConduitSettingsInput {
+  app?: {
+    /** The product name used in interface text. Default "Conduit". */
+    name?: string
+  }
+  catalog?: {
+    /**
+     * The catalog source a shopper starts on: sellers they follow
+     * ("following"), the curated list ("conduit"), or both ("combined").
+     * Default "combined".
+     */
+    defaultSource?: ProductCatalogSourceMode
+    /**
+     * The app's curated seller list, as 64-character lowercase hex public
+     * keys. Default: empty.
+     */
+    curatedMerchantPubkeys?: readonly string[]
+  }
+  checkout?: {
+    /**
+     * The checkout flows the buyer app offers: "pay_now" (pay at checkout)
+     * and "order_first" (send the order, then pay the merchant's invoice).
+     * A flow left out is not offered and can not be chosen. At least one;
+     * the order of the list has no effect. A guest can only pay now, so
+     * without "pay_now" a visitor has to sign in to order. Default: both.
+     */
+    flows?: readonly ConduitCheckoutFlow[]
+    guest?: {
+      /**
+       * Whether a visitor who is not signed in may check out. When false
+       * they are asked to sign in first. Default true.
+       */
+      enabled?: boolean
+      /**
+       * Whether a guest must give a phone number as well as an email.
+       * Default false.
+       */
+      requirePhone?: boolean
+    }
+  }
+  tips?: {
+    /**
+     * Whether the apps show the "Leave a Tip" entry (tips go to the Conduit
+     * project). When false no tip can be prepared. Default true.
+     */
+    enabled?: boolean
+  }
+}
+
 /** What an app passes to `defineConduitConfig`. */
-export interface ConduitConfigInput {
+export interface ConduitConfigInput extends ConduitSettingsInput {
   network: ConduitNetworkConfigInput
   /** Default "mainnet". */
   lightningNetwork?: ConduitConfig["lightningNetwork"]
@@ -473,6 +533,115 @@ const DEFAULT_RELAY_REQUIRED_MESSAGE =
   "Conduit config: network.defaultRelay is required and must be one relay URL (wss://...). " +
   "An app reads it from its environment (VITE_DEFAULT_RELAY_URL) and passes it to defineConduitConfig; " +
   "core has no built-in fallback relay."
+
+// The values each store setting accepts. The `satisfies` makes a missing or
+// extra value a compile error.
+const CATALOG_SOURCE_MODES = Object.keys({
+  following: true,
+  conduit: true,
+  combined: true,
+} satisfies Record<
+  ProductCatalogSourceMode,
+  true
+>) as ProductCatalogSourceMode[]
+const CHECKOUT_FLOWS = Object.keys({
+  pay_now: true,
+  order_first: true,
+} satisfies Record<ConduitCheckoutFlow, true>) as ConduitCheckoutFlow[]
+const HEX_PUBKEY_PATTERN = /^[0-9a-f]{64}$/
+
+function quotedList(values: readonly string[]): string {
+  return values.map((value) => JSON.stringify(value)).join(", ")
+}
+
+function resolveBooleanSetting(
+  value: unknown,
+  key: string,
+  fallback: boolean
+): boolean {
+  if (value === undefined || value === null) return fallback
+  if (typeof value !== "boolean") {
+    throw new Error(
+      `Conduit config: ${key} must be true or false, not ${JSON.stringify(value)}.`
+    )
+  }
+  return value
+}
+
+function resolveConduitSettings(
+  input: ConduitSettingsInput
+): Pick<ConduitConfig, "app" | "catalog" | "checkout" | "tips"> {
+  const name: unknown = input.app?.name ?? "Conduit"
+  if (typeof name !== "string" || !name.trim()) {
+    throw new Error(
+      `Conduit config: app.name must be a non-empty string, not ${JSON.stringify(name)}.`
+    )
+  }
+
+  const defaultSource: unknown = input.catalog?.defaultSource ?? "combined"
+  if (
+    !CATALOG_SOURCE_MODES.includes(defaultSource as ProductCatalogSourceMode)
+  ) {
+    throw new Error(
+      `Conduit config: catalog.defaultSource must be one of ${quotedList(CATALOG_SOURCE_MODES)}, not ${JSON.stringify(defaultSource)}.`
+    )
+  }
+
+  const curatedMerchantPubkeys: unknown =
+    input.catalog?.curatedMerchantPubkeys ?? []
+  if (!Array.isArray(curatedMerchantPubkeys)) {
+    throw new Error(
+      "Conduit config: catalog.curatedMerchantPubkeys must be a list of hex public keys."
+    )
+  }
+  curatedMerchantPubkeys.forEach((pubkey: unknown, index) => {
+    if (typeof pubkey !== "string" || !HEX_PUBKEY_PATTERN.test(pubkey)) {
+      throw new Error(
+        `Conduit config: catalog.curatedMerchantPubkeys[${index}] must be a 64-character lowercase hex public key, not ${JSON.stringify(pubkey)}.`
+      )
+    }
+  })
+
+  const flows: unknown = input.checkout?.flows ?? CHECKOUT_FLOWS
+  if (!Array.isArray(flows) || flows.length === 0) {
+    throw new Error(
+      `Conduit config: checkout.flows must list at least one of ${quotedList(CHECKOUT_FLOWS)}.`
+    )
+  }
+  for (const flow of flows as unknown[]) {
+    if (!CHECKOUT_FLOWS.includes(flow as ConduitCheckoutFlow)) {
+      throw new Error(
+        `Conduit config: checkout.flows may only contain ${quotedList(CHECKOUT_FLOWS)}, not ${JSON.stringify(flow)}.`
+      )
+    }
+  }
+
+  return {
+    app: { name: name.trim() },
+    catalog: {
+      defaultSource: defaultSource as ProductCatalogSourceMode,
+      curatedMerchantPubkeys: [...(curatedMerchantPubkeys as string[])],
+    },
+    checkout: {
+      flows: [...new Set(flows as ConduitCheckoutFlow[])],
+      guest: {
+        enabled: resolveBooleanSetting(
+          input.checkout?.guest?.enabled,
+          "checkout.guest.enabled",
+          true
+        ),
+        requirePhone: resolveBooleanSetting(
+          input.checkout?.guest?.requirePhone,
+          "checkout.guest.requirePhone",
+          false
+        ),
+      },
+    },
+    tips: {
+      enabled: resolveBooleanSetting(input.tips?.enabled, "tips.enabled", true),
+    },
+  }
+}
 
 /**
  * Turn an app's settings into the resolved configuration core reads. Pure:
@@ -626,6 +795,7 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
       input.checkoutPricingPolicy === "invoice-historical-1pct-v1"
         ? "invoice-historical-1pct-v1"
         : "signed-v1",
+    ...resolveConduitSettings(input),
   }
 
   return applyE2eRelayIsolation(
@@ -666,6 +836,10 @@ const CONDUIT_CONFIG_KEYS = Object.keys({
   nip89MarketDTag: true,
   nip89MerchantDTag: true,
   checkoutPricingPolicy: true,
+  app: true,
+  catalog: true,
+  checkout: true,
+  tips: true,
 } satisfies Record<keyof ConduitConfig, true>) as (keyof ConduitConfig)[]
 
 function notConfiguredError(key: string): Error {
@@ -735,8 +909,8 @@ export function isConduitConfigured(): boolean {
 
 /**
  * The raw environment of a first-party Conduit app, one string per variable
- * ("" when unset). The app's env.ts fills it from `import.meta.env`; scripts
- * and tests fill it from `process.env`.
+ * ("" when unset), and the app's store settings. The app's env.ts fills it
+ * from `import.meta.env`; scripts and tests fill it from `process.env`.
  */
 export interface ConduitAppEnv {
   /** Vite mode (MODE). */
@@ -779,6 +953,11 @@ export interface ConduitAppEnv {
   checkoutPricingPolicy: string
   /** `window.location.hostname` in a browser, null elsewhere. */
   runtimeHostname: string | null
+  /**
+   * Store settings, written in the app's code and passed through as they
+   * are. Not read from the environment. Default: every setting's default.
+   */
+  settings?: ConduitSettingsInput
 }
 
 /**
@@ -828,6 +1007,10 @@ export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
       relayUrl: env.e2eRelayUrl,
       publicZapReceiptHints: env.e2ePublicZapReceiptHints,
     },
+    app: env.settings?.app,
+    catalog: env.settings?.catalog,
+    checkout: env.settings?.checkout,
+    tips: env.settings?.tips,
   }
 }
 

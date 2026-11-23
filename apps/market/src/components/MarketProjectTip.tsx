@@ -18,6 +18,12 @@ import { ProjectTip, type ProjectTipPayResult } from "@conduit/ui"
 import { useWallets } from "@conduit/core/react/useWallets"
 
 export function MarketProjectTip({ className }: { className?: string }) {
+  // The app's `tips.enabled` setting: off, the tip entry is not rendered.
+  if (!config.tips.enabled) return null
+  return <MarketProjectTipEntry className={className} />
+}
+
+function MarketProjectTipEntry({ className }: { className?: string }) {
   const auth = useAuth()
   const rateQuery = useBtcUsdRate()
   const [open, setOpen] = useState(false)

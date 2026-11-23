@@ -125,6 +125,8 @@ export async function prepareProjectTip(input: {
   amountSats: number
   signer: NostrEventSigner
 }): Promise<PreparedProjectTip> {
+  // The app's `tips.enabled` setting: off, no tip is prepared.
+  if (!config.tips.enabled) throw new Error("Tips are turned off.")
   const amountMsats = validateProjectTipAmount(input.amountSats)
   const metadata = await fetchLnurlPayMetadata(PROJECT_TIP_LIGHTNING_ADDRESS)
   validateProjectTipMetadata(metadata, amountMsats)

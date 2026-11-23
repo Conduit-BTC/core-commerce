@@ -28,7 +28,8 @@ import {
   type Product,
   useAuth,
   useConduitSession,
-  DEFAULT_MARKET_CATALOG_SOURCE,
+  config,
+  getDefaultCatalogSource,
   getCatalogAuthorKey,
   getCatalogAuthorPubkeys,
   getProductCatalogQueryKey,
@@ -45,7 +46,6 @@ import {
   selectProgressiveProductFrontier,
   getProductSourceRelayHintsByPubkey,
 } from "@conduit/core"
-import { MARKET_MERCHANT_PUBKEYS } from "../lib/marketMerchants"
 
 // One bounded progressive pass paints from cumulative callbacks while retaining
 // the wider catalog coverage previously reserved for a second full scan.
@@ -237,7 +237,7 @@ export function useProgressiveProducts(
   const perspectiveMarketplaceRead = isPerspectiveMarketplaceRead(input)
   const catalogSource: ProductCatalogSourceMode =
     input.scope === "marketplace"
-      ? (input.catalogSource ?? DEFAULT_MARKET_CATALOG_SOURCE)
+      ? (input.catalogSource ?? getDefaultCatalogSource())
       : "following"
   const perspectivePubkey =
     input.scope === "marketplace" && !input.merchantPubkey
@@ -258,7 +258,9 @@ export function useProgressiveProducts(
   const rawSeedAuthorPubkeys =
     input.scope === "marketplace"
       ? (input.seedAuthorPubkeys ??
-        (catalogSource === "conduit" ? MARKET_MERCHANT_PUBKEYS : undefined))
+        (catalogSource === "conduit"
+          ? config.catalog.curatedMerchantPubkeys
+          : undefined))
       : undefined
   const seededAuthors = useMemo(
     () =>
@@ -334,7 +336,7 @@ export function useProgressiveProducts(
   const fallbackPerspectiveAuthors = useMemo(
     () =>
       usesPerspectiveGraph && !seededAuthors
-        ? MARKET_MERCHANT_PUBKEYS
+        ? config.catalog.curatedMerchantPubkeys
         : undefined,
     [seededAuthors, usesPerspectiveGraph]
   )

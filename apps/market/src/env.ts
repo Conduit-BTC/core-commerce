@@ -9,6 +9,7 @@
 // Vite only replaces direct property access (import.meta.env.VITE_FOO), so
 // each variable is named in full.
 import { configureConduitApp } from "@conduit/core/config"
+import { MARKET_MERCHANT_PUBKEYS } from "./lib/marketMerchants"
 
 export const conduitConfig = configureConduitApp({
   mode: import.meta.env.MODE ?? "",
@@ -34,4 +35,9 @@ export const conduitConfig = configureConduitApp({
   checkoutPricingPolicy: import.meta.env.VITE_CHECKOUT_PRICING_POLICY ?? "",
   runtimeHostname:
     typeof window === "undefined" ? null : window.location.hostname,
+  // Store settings. Each one left out keeps its default (see
+  // ConduitSettingsInput in @conduit/core/config).
+  settings: {
+    catalog: { curatedMerchantPubkeys: MARKET_MERCHANT_PUBKEYS },
+  },
 })

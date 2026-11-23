@@ -16,6 +16,7 @@ import {
   matchesMerchantOrderAcceptance,
   buildOrderStatusTimeline,
   clearProtectedReadAuthenticationSuppression,
+  config,
   convertCommerceAmountToSats,
   decodeLightningInvoiceAmount,
   deriveProtectedReadPresentationState,
@@ -2841,7 +2842,7 @@ function OrdersWorkspace() {
 
       {remoteSignerRecovery ? (
         <SignerRecoveryNotice
-          description="Your order drafts and saved exact-delivery retries are still here. Reconnect the same signer, review the order, then choose the action again. Conduit will not sign or send it automatically."
+          description={`Your order drafts and saved exact-delivery retries are still here. Reconnect the same signer, review the order, then choose the action again. ${config.app.name} will not sign or send it automatically.`}
           reconnecting={status === "restoring"}
           restoreFailed={!!remoteSignerRecovery.restoreError}
           restoreFailureDescription="That saved signer connection could not be restored. Your drafts remain for this account, and no order action was replayed."
@@ -3056,16 +3057,18 @@ function OrdersWorkspace() {
                       </div>
                     </section>
 
-                    {merchantOrderState.status === "complete" && (
-                      <section className={panelCard}>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-sm text-[var(--text-secondary)]">
-                            Glad you fulfilled this order? Support the project.
-                          </p>
-                          <MerchantProjectTip className="min-h-11 text-[var(--link-text)]" />
-                        </div>
-                      </section>
-                    )}
+                    {config.tips.enabled &&
+                      merchantOrderState.status === "complete" && (
+                        <section className={panelCard}>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm text-[var(--text-secondary)]">
+                              Glad you fulfilled this order? Support the
+                              project.
+                            </p>
+                            <MerchantProjectTip className="min-h-11 text-[var(--link-text)]" />
+                          </div>
+                        </section>
+                      )}
 
                     <section className={panelCard}>
                       <h3 className="text-sm font-semibold text-[var(--text-primary)]">

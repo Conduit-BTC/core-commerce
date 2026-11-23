@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
+  config,
   decodeLightningInvoiceMetadata,
   getOrderPublicZapSigner,
   type BtcUsdRateQuote,
@@ -228,7 +229,7 @@ export function ExternalWalletPanel({
         </h2>
         <p className="mt-1 text-pretty text-sm text-[var(--text-secondary)]">
           {publicReceiptInvoice
-            ? "Use one payment option below. Conduit will keep checking for the matching receipt."
+            ? `Use one payment option below. ${config.app.name} will keep checking for the matching receipt.`
             : "Choose one option below, then return here after your wallet confirms payment."}
         </p>
         {guestSession && (

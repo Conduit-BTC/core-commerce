@@ -2,7 +2,7 @@ import { Check, Copy, Radio, ChevronDown } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 import { Button } from "./Button"
 import { SignerAppChoices, type SignerApp } from "./SignerAppChoices"
-import type { SignerPlatform } from "@conduit/core"
+import { config, type SignerPlatform } from "@conduit/core"
 import { ManualSignerConnection } from "./ManualSignerConnection"
 
 const primaryClassName =
@@ -161,7 +161,7 @@ export function RemoteSignerConnect({
           className="rounded-[var(--radius-md)] border border-primary-500/25 bg-primary-500/10 p-3 text-sm leading-6 text-[var(--text-secondary)]"
         >
           {selectedApp
-            ? `Approve in ${appNames[selectedApp]}, then return to Conduit.`
+            ? `Approve in ${appNames[selectedApp]}, then return to ${config.app.name}.`
             : nostrConnectUri
               ? "Scan or copy the connection link, then approve in your app."
               : activeTab === "bunker"

@@ -27,6 +27,7 @@ import {
   isCartHudPreparationEnabled,
   reconcileCartHudMerchant,
   armHudZapIntent,
+  config,
   useCart,
   useShopperPricing,
 } from "@conduit/core"
@@ -498,8 +499,12 @@ export function MarketCartHud({ pathname }: MarketCartHudProps) {
   const merchantName =
     getProfileName(activeProfile) ??
     `Merchant ${formatNpub(selectedMerchant, 6)}`
+  // Zap out is the pay-now flow; an app that does not offer it
+  // (config.checkout.flows) only shows the plain Checkout link.
   const zapReady =
-    preparationEnabled && checkoutCapability.outcome === "zap_candidate"
+    config.checkout.flows.includes("pay_now") &&
+    preparationEnabled &&
+    checkoutCapability.outcome === "zap_candidate"
   const startZapOut = () => {
     if (
       !zapReady ||

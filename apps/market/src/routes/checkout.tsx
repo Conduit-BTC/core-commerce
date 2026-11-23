@@ -238,8 +238,8 @@ function getCheckoutPaymentTargetDescription(input: {
 }): string {
   const invoiceDescription =
     input.zapMode === "public_zap_as_shopper"
-      ? "Conduit will deliver the order and request a shopper-signed public zap invoice."
-      : "Conduit will deliver the order and request a private LNURL invoice."
+      ? `${config.app.name} will deliver the order and request a shopper-signed public zap invoice.`
+      : `${config.app.name} will deliver the order and request a private LNURL invoice.`
 
   if (input.target.type === "manual") {
     return `${invoiceDescription} The invoice will be shown for manual payment.`
@@ -256,6 +256,22 @@ function getCheckoutPaymentTargetDescription(input: {
     return `${invoiceDescription} Only the selected saved wallet will be used, and it cannot pay this total until the issue below is resolved.`
   }
   return `${invoiceDescription} Only the selected saved wallet will be used for this payment attempt.`
+}
+
+// Sentences on this screen that point the buyer to the order-first flow.
+// `withoutOrderFirstHint` drops them from a message for an app that does not
+// offer that flow (config.checkout.flows).
+const ORDER_FIRST_HINTS = [
+  " You can still send the order first.",
+  " You can send the order first.",
+  " Send the order first.",
+]
+
+function withoutOrderFirstHint(message: string): string {
+  return ORDER_FIRST_HINTS.reduce(
+    (text, hint) => text.replace(hint, ""),
+    message
+  )
 }
 
 const SHIPPING_VALIDATION_FIELDS: ShippingFieldKey[] = [
@@ -1036,8 +1052,22 @@ function CheckoutPage() {
   const draftOwnerIdentity = accountPubkey
   const authPending =
     authSignerReadiness === "pending" || restorePendingPubkey !== null
-  const isGuestCheckout =
+  // The app's checkout settings (config.checkout). With the defaults both
+  // flows are offered and a visitor who is not signed in checks out as a
+  // guest, so every value below is what it was before the settings existed.
+  const payNowOffered = config.checkout.flows.includes("pay_now")
+  const orderFirstOffered = config.checkout.flows.includes("order_first")
+  const guestContactRequirements = {
+    requirePhone: config.checkout.guest.requirePhone,
+  }
+  const signedOutVisitor =
     !authPending && !accountPubkey && authSignerReadiness === "disconnected"
+  const isGuestCheckout = config.checkout.guest.enabled && signedOutVisitor
+  // Guest checkout is off: the visitor must sign in before anything is sent.
+  const signInRequiredForCheckout =
+    !config.checkout.guest.enabled && signedOutVisitor
+  const flowCopy = (message: string): string =>
+    orderFirstOffered ? message : withoutOrderFirstHint(message)
   const shouldContinueBuyerSession = () =>
     signedBuyerPubkey
       ? isAuthGenerationCurrent(authGeneration)
@@ -1478,12 +1508,16 @@ function CheckoutPage() {
         : null
   const requiresCheckoutDetailsStep = isShippingCheckout || isGuestCheckout
   const requiresGuestEmail = isGuestCheckout
+  const requiresGuestPhone =
+    isGuestCheckout && guestContactRequirements.requirePhone
   const liveShippingErrors = (() => {
     if (isAllDigital) {
-      return isGuestCheckout ? validateGuestContactFields(shipping) : []
+      return isGuestCheckout
+        ? validateGuestContactFields(shipping, guestContactRequirements)
+        : []
     }
     return isGuestCheckout
-      ? validateGuestShippingFields(shipping)
+      ? validateGuestShippingFields(shipping, guestContactRequirements)
       : validateShippingFields(shipping)
   })()
 
@@ -1766,8 +1800,13 @@ function CheckoutPage() {
     shippingPriced: checkoutShippingCost.status !== "manual",
     addressValidForDirectPayment: currentAddressValidity.canDirectPay,
   }
+  // Paying at checkout is one of the two flows. When the app does not offer
+  // it (`payNowOffered` false) none of the eligibility values below is ever
+  // true, so no pay-now control is rendered and an armed zap out is declined.
   const fastEligible =
-    paymentPathEnabled && isFastCheckoutEligible(fastEligibilityInput)
+    payNowOffered &&
+    paymentPathEnabled &&
+    isFastCheckoutEligible(fastEligibilityInput)
   const usesManualInvoice =
     isGuestCheckout || selectedPaymentTarget.type === "manual"
   const getSelectedPaymentUnavailableReasons = usesManualInvoice
@@ -1777,6 +1816,7 @@ function CheckoutPage() {
     getSelectedPaymentUnavailableReasons(fastEligibilityInput)
   const firstFastUnavailableReason = fastUnavailableReasons[0]
   const manualInvoiceEligible =
+    payNowOffered &&
     paymentPathEnabled &&
     !wallets.loading &&
     usesManualInvoice &&
@@ -1788,7 +1828,9 @@ function CheckoutPage() {
       pricingReady: true,
     })
   const pricingOnlyFastCheckoutBlocker =
-    pricingPreviewIsStale && fastUnavailableReasonsWithoutPricing.length === 0
+    payNowOffered &&
+    pricingPreviewIsStale &&
+    fastUnavailableReasonsWithoutPricing.length === 0
   const showFastCheckoutSurface =
     directCheckoutEligible || pricingOnlyFastCheckoutBlocker
   const addressStatusMessage = (() => {
@@ -1845,10 +1887,12 @@ function CheckoutPage() {
     nextShipping: ShippingFormState
   ): ShippingValidationError[] {
     if (isAllDigital) {
-      return isGuestCheckout ? validateGuestContactFields(nextShipping) : []
+      return isGuestCheckout
+        ? validateGuestContactFields(nextShipping, guestContactRequirements)
+        : []
     }
     return isGuestCheckout
-      ? validateGuestShippingFields(nextShipping)
+      ? validateGuestShippingFields(nextShipping, guestContactRequirements)
       : validateShippingFields(nextShipping)
   }
 
@@ -1958,7 +2002,7 @@ function CheckoutPage() {
     if (!requiresCheckoutDetailsStep) return true
     if (checkoutEvidenceIsChecking) {
       setError(
-        "Wait while Conduit checks current product and fulfillment evidence."
+        `Wait while ${config.app.name} checks current product and fulfillment evidence.`
       )
       return false
     }
@@ -2200,6 +2244,8 @@ function CheckoutPage() {
   }
 
   async function placeOrder(): Promise<void> {
+    // The app does not offer the order-first flow (config.checkout.flows).
+    if (!orderFirstOffered) return
     if (!selectedMerchant || !selectedPurchase || checkoutItems.length === 0) {
       return
     }
@@ -2207,7 +2253,7 @@ function CheckoutPage() {
     if (checkoutRecoveryIsChecking || checkoutRecoveryBlockingMessage) {
       setError(
         checkoutRecoveryBlockingMessage ??
-          "Wait while Conduit checks saved order recovery."
+          `Wait while ${config.app.name} checks saved order recovery.`
       )
       return
     }
@@ -2216,7 +2262,7 @@ function CheckoutPage() {
     if (!buyerIdentity) return
     if (checkoutEvidenceIsChecking) {
       setError(
-        "Wait while Conduit checks current product and fulfillment evidence."
+        `Wait while ${config.app.name} checks current product and fulfillment evidence.`
       )
       return
     }
@@ -2526,6 +2572,10 @@ function CheckoutPage() {
   async function payNow(
     zapAuthorization: HudZapAuthorization | null = null
   ): Promise<void> {
+    // The app does not offer the pay-now flow (config.checkout.flows), or
+    // guest checkout is off and nobody is signed in: nothing is sent and no
+    // guest identity is created.
+    if (!payNowOffered || signInRequiredForCheckout) return
     if (!selectedMerchant || !selectedPurchase || checkoutItems.length === 0) {
       return
     }
@@ -2533,7 +2583,7 @@ function CheckoutPage() {
     if (checkoutRecoveryIsChecking || checkoutRecoveryBlockingMessage) {
       setError(
         checkoutRecoveryBlockingMessage ??
-          "Wait while Conduit checks saved order recovery."
+          `Wait while ${config.app.name} checks saved order recovery.`
       )
       return
     }
@@ -2543,7 +2593,7 @@ function CheckoutPage() {
     if (signedBuyerPubkey && !connectedBuyerIdentity) return
     if (checkoutEvidenceIsChecking) {
       setError(
-        "Wait while Conduit checks current product and fulfillment evidence."
+        `Wait while ${config.app.name} checks current product and fulfillment evidence.`
       )
       return
     }
@@ -2568,7 +2618,7 @@ function CheckoutPage() {
     if (merchantTrust.profileEvidenceState !== "available") {
       setError(
         merchantTrust.profileEvidenceState === "loading"
-          ? "Wait while Conduit checks the merchant payment profile. You can still send the order first."
+          ? `Wait while ${config.app.name} checks the merchant payment profile. You can still send the order first.`
           : "The merchant payment profile could not be confirmed from relays. You can still send the order first."
       )
       return
@@ -3083,6 +3133,17 @@ function CheckoutPage() {
     availabilityChecking: checkoutAvailability.isChecking,
     pricingRefreshing: pricingRefreshState === "refreshing",
   })
+  // Today a buyer who cannot pay at checkout sends the order first. An app
+  // that does not offer that flow has nothing to fall back to, so checkout is
+  // blocked with the reason payment is unavailable. Never set while both
+  // flows are offered.
+  const checkoutFlowBlockingMessage =
+    !orderFirstOffered &&
+    !directCheckoutEligible &&
+    !pricingOnlyFastCheckoutBlocker &&
+    !autoZapInputsResolving
+      ? `This order cannot be completed right now: payment at checkout is unavailable. ${firstFastUnavailableReason ?? ""}`.trim()
+      : null
 
   useEffect(() => {
     if (
@@ -3278,6 +3339,43 @@ function CheckoutPage() {
             </Button>
           </div>
         </section>
+      </div>
+    )
+  }
+
+  // Guest checkout is off (config.checkout.guest.enabled) and nobody is signed
+  // in: ask the visitor to sign in with the same signer dialog the guest
+  // "Connect signer to send order" button opens.
+  if (signInRequiredForCheckout) {
+    return (
+      <div className="space-y-6">
+        <CheckoutBreadcrumb current="order" />
+        <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-8 sm:p-10">
+          <h1 className="text-4xl font-semibold tracking-tight text-[var(--text-primary)]">
+            Sign in to check out
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--text-secondary)]">
+            Orders here are sent from a signed-in account. Connect your signer
+            to continue. Your cart stays as it is.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Button
+              className="h-11 px-4 text-sm"
+              onClick={() => setConnectOpen(true)}
+            >
+              <KeyRound className="h-4 w-4" />
+              Connect signer
+            </Button>
+            <Button asChild variant="outline" className="h-11 px-4 text-sm">
+              <Link to="/cart">Back to cart</Link>
+            </Button>
+          </div>
+        </section>
+        <SignerSwitch
+          open={connectOpen}
+          onOpenChange={setConnectOpen}
+          hideTrigger
+        />
       </div>
     )
   }
@@ -3648,7 +3746,17 @@ function CheckoutPage() {
                             />
                           </>
                         ) : null}
-                        <Label htmlFor="ship-phone">Phone</Label>
+                        <Label htmlFor="ship-phone">
+                          Phone
+                          {requiresGuestPhone && (
+                            <>
+                              {" "}
+                              <span className="text-[var(--error-text)]">
+                                *
+                              </span>
+                            </>
+                          )}
+                        </Label>
                         <Input
                           id="ship-phone"
                           type="tel"
@@ -3670,6 +3778,8 @@ function CheckoutPage() {
                           autoComplete="tel"
                           placeholder="Local or + country code number"
                           aria-invalid={fieldInvalid("phone")}
+                          aria-required={requiresGuestPhone || undefined}
+                          required={requiresGuestPhone || undefined}
                           aria-describedby={
                             fieldInvalid("phone")
                               ? SHIPPING_PHONE_ERROR_ID
@@ -3780,7 +3890,7 @@ function CheckoutPage() {
                             <div className="font-medium text-[var(--text-primary)]">
                               Shipping
                             </div>
-                            <div>{shippingStatusMessage}</div>
+                            <div>{flowCopy(shippingStatusMessage)}</div>
                           </div>
                         </div>
                       </div>
@@ -3794,7 +3904,7 @@ function CheckoutPage() {
           {/* ── Order action ──────────────────────────────────────────────── */}
           {
             <>
-              {!isGuestCheckout && (
+              {payNowOffered && !isGuestCheckout && (
                 <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                     <div className="min-w-0 flex-1">
@@ -3847,11 +3957,11 @@ function CheckoutPage() {
                       </Select>
                       <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
                         {wallets.loading
-                          ? "Wait while Conduit checks the Connected Wallets saved on this device."
+                          ? `Wait while ${config.app.name} checks the Connected Wallets saved on this device.`
                           : selectedPaymentTargetIsStale
                             ? "The previously selected saved wallet is no longer available."
                             : selectedPaymentTarget.type === "manual"
-                              ? "Conduit will show the invoice without opening a wallet."
+                              ? `${config.app.name} will show the invoice without opening a wallet.`
                               : selectedPaymentTarget.type === "webln"
                                 ? weblnAvailable
                                   ? "Your browser wallet will ask you to approve this payment."
@@ -3908,8 +4018,9 @@ function CheckoutPage() {
                             className="mt-1 h-4 w-4 shrink-0 text-[var(--text-secondary)]"
                           />
                           <span>
-                            Choose another payment target before zap out. You
-                            can still send the order first.
+                            {flowCopy(
+                              "Choose another payment target before zap out. You can still send the order first."
+                            )}
                           </span>
                         </div>
                       )}
@@ -3928,6 +4039,7 @@ function CheckoutPage() {
                 <CheckoutMerchantPaymentNotice
                   state={merchantPaymentReadiness}
                   isGuestCheckout={isGuestCheckout}
+                  orderFirstOffered={orderFirstOffered}
                 />
 
                 {!isGuestCheckout &&
@@ -3948,8 +4060,8 @@ function CheckoutPage() {
                       </div>
                       <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
                         {pricingOnlyFastCheckoutBlocker
-                          ? "The cart total is visible, but direct payment needs a fresh conversion before funds can move. Conduit is refreshing it now."
-                          : selectedPaymentTargetDescription}
+                          ? `The cart total is visible, but direct payment needs a fresh conversion before funds can move. ${config.app.name} is refreshing it now.`
+                          : flowCopy(selectedPaymentTargetDescription)}
                       </p>
                       {!isGuestCheckout &&
                         selectedWallet &&
@@ -4079,12 +4191,19 @@ function CheckoutPage() {
                   />
                 </div>
 
-                {(error || checkoutRecoveryBlockingMessage) && (
+                {(error ||
+                  checkoutRecoveryBlockingMessage ||
+                  checkoutFlowBlockingMessage) && (
                   <div
                     role="alert"
                     className="mt-5 rounded-[var(--radius-md)] border border-error/30 bg-error/10 p-3 text-sm text-[var(--text-primary)]"
                   >
-                    {error || checkoutRecoveryBlockingMessage}
+                    {flowCopy(
+                      error ||
+                        checkoutRecoveryBlockingMessage ||
+                        checkoutFlowBlockingMessage ||
+                        ""
+                    )}
                   </div>
                 )}
                 {!error && signerBlockedMessage && (
@@ -4177,7 +4296,8 @@ function CheckoutPage() {
                       </Button>
                     )}
 
-                  {isGuestCheckout &&
+                  {orderFirstOffered &&
+                    isGuestCheckout &&
                     !fastEligible &&
                     !manualInvoiceEligible && (
                       <Button
@@ -4195,7 +4315,7 @@ function CheckoutPage() {
                       </Button>
                     )}
 
-                  {!isGuestCheckout && (
+                  {orderFirstOffered && !isGuestCheckout && (
                     <Button
                       variant={
                         directCheckoutEligible || pricingOnlyFastCheckoutBlocker

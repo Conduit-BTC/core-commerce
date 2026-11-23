@@ -1,5 +1,6 @@
 import {
-  DEFAULT_MARKET_CATALOG_SOURCE,
+  config,
+  getDefaultCatalogSource,
   type ProductCatalogSourceMode,
 } from "@conduit/core"
 import { Link } from "@tanstack/react-router"
@@ -12,10 +13,15 @@ export const MARKET_SOURCE_OPTIONS: ProductCatalogSourceMode[] = [
   "conduit",
 ]
 
-const MARKET_SOURCE_LABELS: Record<ProductCatalogSourceMode, string> = {
-  combined: "Following + Conduit",
-  following: "Following",
-  conduit: "Conduit",
+// A function: the product name comes from configuration, which is not
+// available while modules are imported.
+function getMarketSourceLabel(option: ProductCatalogSourceMode): string {
+  const labels: Record<ProductCatalogSourceMode, string> = {
+    combined: `Following + ${config.app.name}`,
+    following: "Following",
+    conduit: config.app.name,
+  }
+  return labels[option]
 }
 
 type MarketBrowseSection = "products" | "merchants"
@@ -41,8 +47,7 @@ export function MarketBrowseNavigation({
   connected: boolean
   onSelectSource: (source: ProductCatalogSourceMode) => void
 }) {
-  const sectionSearch =
-    source === DEFAULT_MARKET_CATALOG_SOURCE ? {} : { source }
+  const sectionSearch = source === getDefaultCatalogSource() ? {} : { source }
 
   return (
     <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -78,7 +83,7 @@ export function MarketBrowseNavigation({
                   aria-pressed={selected}
                   onClick={() => onSelectSource(option)}
                 >
-                  {MARKET_SOURCE_LABELS[option]}
+                  {getMarketSourceLabel(option)}
                 </SegmentedControlItem>
               )
             })}

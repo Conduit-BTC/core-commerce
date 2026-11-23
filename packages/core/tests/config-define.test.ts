@@ -115,6 +115,162 @@ describe("defineConduitConfig", () => {
   })
 })
 
+describe("store settings", () => {
+  const network = { defaultRelay: "wss://relay.shop.example" }
+  const merchantA = "a".repeat(64)
+  const merchantB = "0123456789abcdef".repeat(4)
+
+  test("every setting has today's value as its default", () => {
+    const expected = {
+      app: { name: "Conduit" },
+      catalog: { defaultSource: "combined", curatedMerchantPubkeys: [] },
+      checkout: {
+        flows: ["pay_now", "order_first"],
+        guest: { enabled: true, requirePhone: false },
+      },
+      tips: { enabled: true },
+    }
+    for (const resolved of [
+      defineConduitConfig({ network }),
+      defineConduitConfig({
+        network,
+        app: {},
+        catalog: {},
+        checkout: { guest: {} },
+        tips: {},
+      }),
+      firstParty(),
+      firstParty({ settings: {} }),
+    ]) {
+      expect({
+        app: resolved.app,
+        catalog: resolved.catalog,
+        checkout: resolved.checkout,
+        tips: resolved.tips,
+      }).toEqual(expected)
+    }
+  })
+
+  test("passes an app's settings through", () => {
+    const settings = {
+      app: { name: "  Corner Shop " },
+      catalog: {
+        defaultSource: "following",
+        curatedMerchantPubkeys: [merchantA, merchantB, merchantA],
+      },
+      checkout: {
+        flows: ["order_first", "order_first"],
+        guest: { enabled: false, requirePhone: true },
+      },
+      tips: { enabled: false },
+    } as const
+    const expected = {
+      app: { name: "Corner Shop" },
+      catalog: {
+        defaultSource: "following",
+        // Kept as given: order and repeats are the app's business.
+        curatedMerchantPubkeys: [merchantA, merchantB, merchantA],
+      },
+      checkout: {
+        flows: ["order_first"],
+        guest: { enabled: false, requirePhone: true },
+      },
+      tips: { enabled: false },
+    }
+    const pick = (resolved: ReturnType<typeof defineConduitConfig>) => ({
+      app: resolved.app,
+      catalog: resolved.catalog,
+      checkout: resolved.checkout,
+      tips: resolved.tips,
+    })
+    expect(pick(defineConduitConfig({ network, ...settings }))).toEqual(
+      expected
+    )
+    // The first-party apps hand theirs over beside the environment.
+    expect(pick(firstParty({ settings }))).toEqual(expected)
+    // Relay isolation for end-to-end tests leaves them alone.
+    expect(
+      pick(
+        firstParty({
+          mode: "mock",
+          e2eRelayUrl: "ws://127.0.0.1:7791",
+          settings,
+        })
+      )
+    ).toEqual(expected)
+    expect(
+      defineConduitConfig({ network, checkout: { flows: ["pay_now"] } })
+        .checkout.flows
+    ).toEqual(["pay_now"])
+  })
+
+  test("copies the curated list instead of keeping the app's array", () => {
+    const list = [merchantA]
+    const resolved = defineConduitConfig({
+      network,
+      catalog: { curatedMerchantPubkeys: list },
+    })
+    list.push(merchantB)
+    expect(resolved.catalog.curatedMerchantPubkeys).toEqual([merchantA])
+  })
+
+  test("rejects bad values with a message that names the setting", () => {
+    const define = (settings: unknown) =>
+      defineConduitConfig({
+        network,
+        ...(settings as Partial<Parameters<typeof defineConduitConfig>[0]>),
+      })
+    expect(() => define({ app: { name: "   " } })).toThrow(
+      'Conduit config: app.name must be a non-empty string, not "   ".'
+    )
+    expect(() => define({ app: { name: 7 } })).toThrow(/app\.name must be/)
+    expect(() => define({ catalog: { defaultSource: "everyone" } })).toThrow(
+      'Conduit config: catalog.defaultSource must be one of "following", "conduit", "combined", not "everyone".'
+    )
+    expect(() =>
+      define({ catalog: { curatedMerchantPubkeys: merchantA } })
+    ).toThrow(/catalog\.curatedMerchantPubkeys must be a list/)
+    for (const malformed of [
+      "npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqwa4xzr",
+      "A".repeat(64),
+      "a".repeat(63),
+      ` ${merchantA}`,
+      42,
+    ]) {
+      expect(() =>
+        define({
+          catalog: { curatedMerchantPubkeys: [merchantA, malformed] },
+        })
+      ).toThrow(
+        `Conduit config: catalog.curatedMerchantPubkeys[1] must be a 64-character lowercase hex public key, not ${JSON.stringify(malformed)}.`
+      )
+    }
+    expect(() => define({ checkout: { flows: [] } })).toThrow(
+      'Conduit config: checkout.flows must list at least one of "pay_now", "order_first".'
+    )
+    expect(() => define({ checkout: { flows: "pay_now" } })).toThrow(
+      /checkout\.flows must list at least one/
+    )
+    expect(() =>
+      define({ checkout: { flows: ["pay_now", "pay_later"] } })
+    ).toThrow(
+      'Conduit config: checkout.flows may only contain "pay_now", "order_first", not "pay_later".'
+    )
+    for (const [settings, key] of [
+      [{ checkout: { guest: { enabled: "false" } } }, "checkout.guest.enabled"],
+      [
+        { checkout: { guest: { requirePhone: 1 } } },
+        "checkout.guest.requirePhone",
+      ],
+      [{ tips: { enabled: "no" } }, "tips.enabled"],
+    ] as const) {
+      expect(() => define(settings)).toThrow(
+        `Conduit config: ${key} must be true or false`
+      )
+    }
+  })
+})
+
 describe("first-party app configuration", () => {
   test("keeps the Conduit relay set when the environment is empty", () => {
     const resolved = firstParty()
@@ -237,6 +393,11 @@ describe("configure", () => {
     expect(() => fresh.config.defaultRelays).toThrow(
       /config\.defaultRelays was read before configure\(\) was called/
     )
+    for (const key of ["app", "catalog", "checkout", "tips"] as const) {
+      expect(() => fresh.config[key]).toThrow(
+        `config.${key} was read before configure() was called`
+      )
+    }
     expect(() => ({ ...fresh.config })).toThrow(/configure\(/)
     expect(() => fresh.isMockPayments()).toThrow(/configure\(/)
 

@@ -8,6 +8,7 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/router-devtools"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
+  config,
   buildBugReportUrl,
   getClientErrorMessage,
   normalizePubkey,
@@ -251,7 +252,7 @@ function MarketProductRoot({ pathname }: { pathname: string }) {
 
   useEffect(() => {
     const title = getPageTitle(pathname)
-    document.title = `${title} | Conduit Market`
+    document.title = `${title} | ${config.app.name} Market`
   }, [pathname])
 
   useEffect(() => {

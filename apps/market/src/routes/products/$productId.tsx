@@ -1,6 +1,7 @@
 import { ChevronDown, SearchX, ShoppingCart, Store } from "lucide-react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import {
+  config,
   buildMarketProductShareUrl,
   formatNpub,
   getListingAvailabilityDisplay,
@@ -713,7 +714,7 @@ function ProductPage() {
                         <ShareLinkButton
                           url={productShareUrl}
                           shareTitle={selectedProduct.title}
-                          shareText={`View ${selectedProduct.title} on Conduit Market.`}
+                          shareText={`View ${selectedProduct.title} on ${config.app.name} Market.`}
                         />
                       ) : null}
                     </div>
@@ -954,7 +955,7 @@ function ProductPage() {
 
             <div className="min-w-0 max-w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-5 text-sm leading-7 text-[var(--text-secondary)]">
               <div className="font-medium text-[var(--text-primary)]">
-                Buying with Conduit
+                Buying with {config.app.name}
               </div>
               <p className="mt-2">
                 Add products to your cart, send the order through Nostr, and

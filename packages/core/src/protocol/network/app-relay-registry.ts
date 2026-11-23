@@ -1,3 +1,5 @@
+import type { ProductCatalogSourceMode } from "../catalog/catalog-perspective-authors"
+
 export type RelayBucketId =
   | "app_backplane"
   | "core_public_fallback"
@@ -38,6 +40,12 @@ export interface AppRelayDefinition {
   nip17Preset: boolean
 }
 
+/**
+ * A way to check out: pay at checkout ("pay_now"), or send the order and pay
+ * the invoice the merchant sends afterwards ("order_first").
+ */
+export type ConduitCheckoutFlow = "pay_now" | "order_first"
+
 /** The resolved configuration every part of core reads. */
 export interface ConduitConfig {
   e2eRelayIsolationEnabled: boolean
@@ -69,6 +77,30 @@ export interface ConduitConfig {
   nip89MarketDTag: string
   nip89MerchantDTag: string
   checkoutPricingPolicy: "signed-v1" | "invoice-historical-1pct-v1"
+  app: {
+    /** The product name used in interface text. */
+    name: string
+  }
+  catalog: {
+    /** The catalog source a shopper starts on. */
+    defaultSource: ProductCatalogSourceMode
+    /** The app's curated seller list (hex public keys). */
+    curatedMerchantPubkeys: string[]
+  }
+  checkout: {
+    /** The checkout flows the buyer app offers. Never empty. */
+    flows: ConduitCheckoutFlow[]
+    guest: {
+      /** Whether a visitor who is not signed in may check out. */
+      enabled: boolean
+      /** Whether a guest must give a phone number as well as an email. */
+      requirePhone: boolean
+    }
+  }
+  tips: {
+    /** Whether the apps show the "Leave a Tip" entry. */
+    enabled: boolean
+  }
 }
 
 /**

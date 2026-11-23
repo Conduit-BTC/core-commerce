@@ -4,9 +4,12 @@ import { AlertTriangle, LoaderCircle } from "lucide-react"
 export function CheckoutMerchantPaymentNotice({
   state,
   isGuestCheckout,
+  orderFirstOffered = true,
 }: {
   state: MerchantPaymentReadiness
   isGuestCheckout: boolean
+  /** False when the app does not offer the order-first flow. */
+  orderFirstOffered?: boolean
 }) {
   if (state === "ready") return null
 
@@ -25,9 +28,11 @@ export function CheckoutMerchantPaymentNotice({
     ? state === "checking_profile"
       ? "This profile lookup is separate from the product checks."
       : "The profile has a Lightning Address, but direct payment is not ready until its endpoint responds."
-    : isGuestCheckout
-      ? "Connect a signer to send the order and arrange payment with the merchant."
-      : "You can still send the order first and arrange payment with the merchant."
+    : !orderFirstOffered
+      ? "This order cannot be paid at checkout until that changes."
+      : isGuestCheckout
+        ? "Connect a signer to send the order and arrange payment with the merchant."
+        : "You can still send the order first and arrange payment with the merchant."
 
   return (
     <div

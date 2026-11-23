@@ -26,6 +26,7 @@ import {
   normalizePubkey,
   pubkeyToNpub,
   SHIPPING_COUNTRIES,
+  config,
   useAuth,
   useConduitSession,
   useProfile,
@@ -721,7 +722,11 @@ function MerchantCartCard({
     merchantLud16: getProfilePaymentAddress(profileContext),
     wallets,
   })
-  const canZapOut = capability.outcome === "zap_candidate"
+  // Zap out is the pay-now flow; an app that does not offer it
+  // (config.checkout.flows) labels the action "Order".
+  const canZapOut =
+    config.checkout.flows.includes("pay_now") &&
+    capability.outcome === "zap_candidate"
   // Only the initial no-evidence read blocks the card; a background refresh
   // keeps the prepared state actionable.
   const availabilityChecking = readiness?.isChecking === true
@@ -783,7 +788,9 @@ function MerchantCartCard({
           <p className="mt-4 text-sm text-[var(--text-muted)]">
             {pricing.status === "ok" && pricing.shippingCost.status !== "manual"
               ? `Shipping estimate: ${formatPrice({ price: pricing.shippingCost.totalSats, currency: "SATS", priceSats: pricing.shippingCost.totalSats }, { allowZero: true }).primary}. Confirm your full address at checkout.`
-              : "Enter a supported destination in Estimate shipping, or coordinate shipping with the merchant after sending an order."}
+              : config.checkout.flows.includes("order_first")
+                ? "Enter a supported destination in Estimate shipping, or coordinate shipping with the merchant after sending an order."
+                : "Enter a supported destination in Estimate shipping."}
           </p>
         )}
         <div className="mt-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

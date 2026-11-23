@@ -1,3 +1,4 @@
+import { config } from "@conduit/core"
 import { ExternalLink, X } from "lucide-react"
 import { Button } from "./Button"
 
@@ -20,8 +21,8 @@ export function SignerAuthUrlNotice({
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold">Signer approval required</div>
           <p className="mt-1 text-sm leading-5 text-[var(--text-secondary)]">
-            Approve the pending request in your remote signer, then return to
-            Conduit.
+            Approve the pending request in your remote signer, then return to{" "}
+            {config.app.name}.
           </p>
         </div>
         <Button
