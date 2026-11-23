@@ -635,9 +635,10 @@ now in core, in the folder its kind calls for: pure rules and plain types in
 (seller), browser storage in `platform-web/storage`, database code in
 `platform-web/storage-dexie`, hooks in `react/`.
 
-About 1,600 declarations moved. Four changed text, each only where a
-database call became a call to a repository function; about 40 gained
-`export` so that the other half of a split file could import them. Five
+About 1,200 declarations moved. Two changed text, both on the seller's
+stock path and only where a database call became a call to a repository
+function; about 45 gained `export` so that the other half of a split file
+could import them. Five
 database transactions moved, all intact. Storage keys are unchanged.
 
 |                                     | Before                 | After                 |
