@@ -97,10 +97,12 @@ import { NostrSignerError } from "../engine/ports/nostr-event-signer"
 import {
   extractFollowPubkeys,
   isPlausibleFollowListEventTimestamp,
+  type FollowListCoverageState,
+} from "../protocol/identity/follow-list"
+import {
   readLatestFollowLists,
   type FollowListAuthorRead,
-  type FollowListCoverageState,
-} from "./follows"
+} from "../engine/account/follows"
 import {
   verifySignedEventBatches,
   fetchPublicEvents,

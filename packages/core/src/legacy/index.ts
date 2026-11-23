@@ -141,7 +141,37 @@ export {
   searchNetworkProfiles,
   mergeProfileSearchResults,
 } from "../engine/account/profile-search"
-export * from "./follows"
+export {
+  type FollowListEventLike,
+  type MerchantTrustSocialSummary,
+  CONTACT_LIST_WRITES_AVAILABLE,
+  CONTACT_LIST_WRITE_UNAVAILABLE_MESSAGE,
+  ContactListWriteUnavailableError,
+  type FollowListCoverageState,
+  type RetainedOwnFollowListSnapshot,
+  FollowListEvidenceUnavailableError,
+  extractFollowPubkeys,
+  selectLatestFollowListEvent,
+  isPlausibleFollowListEventTimestamp,
+  getFollowListPubkeySet,
+  buildMerchantTrustSocialSummary,
+  buildContactListUpdateTags,
+} from "../protocol/identity/follow-list"
+export {
+  type FollowListAuthorRead,
+  type FollowListReadResult,
+  type MerchantTrustSocialReadResult,
+  type FollowListReadOptions,
+  type MerchantTrustSocialReadOptions,
+  __setFollowListTestOverrides,
+  __resetFollowListTestState,
+  peekRetainedOwnFollowListSnapshot,
+  readRetainedOwnFollowListSnapshot,
+  readLatestFollowLists,
+  fetchMerchantTrustSocialSummary,
+  requirePublishableContactListSnapshot,
+  publishContactListUpdate,
+} from "../engine/account/follows"
 export {
   parseOrderRumorEvent,
   serializeOrderRumorContent,
@@ -291,7 +321,6 @@ export {
 } from "../engine/wallet/lightning-network"
 export * from "../engine/shop/project-tip"
 export * from "./commerce"
-export * from "./follows"
 export * from "./inbox-declaration-evidence"
 export * from "../engine/runtime/owner-relay-list-evidence"
 export * from "../engine/account/network-preferences"
@@ -347,7 +376,24 @@ export {
 } from "../engine/shop/social-hydrator"
 export { __aggregateSocialCounts } from "../protocol/catalog/product-social-summary"
 export * from "../protocol/identity/social-visibility"
-export * from "./shopper-trust"
+export {
+  SHOPPER_TRUST_CACHE_FRESH_MS,
+  SHOPPER_TRUST_DEGRADED_CACHE_RETRY_MS,
+  NIP56_REPORT_TYPES,
+  type Nip56ReportType,
+  type ShopperTrustSignalState,
+  type ShopperTrustSignalSource,
+  type ShopperTrustCoverage,
+  type ShopperTrustSignal,
+  type ShopperTrustEvidence,
+} from "../protocol/identity/shopper-trust"
+export type { ShopperTrustEvidenceCache } from "../engine/ports/shopper-trust-evidence-cache"
+export {
+  type ShopperTrustFetchEvents,
+  type ShopperTrustResolveRelayLists,
+  type GetShopperTrustEvidenceOptions,
+  getShopperTrustEvidence,
+} from "../engine/merchant/shopper-trust"
 export * from "../engine/account/session"
 export * from "../engine/account/session-signer"
 export * from "../engine/ports/nostr-event-signer"
@@ -463,7 +509,45 @@ export {
   getShippingDimensionWarnings,
 } from "../protocol/shipping/shipping-policy-quote"
 export * from "../protocol/kernel/signed-event"
-export * from "./shopper-presets"
+export {
+  SHOPPER_PRESETS_D_TAG,
+  SHOPPER_PRESETS_FORMAT,
+  SHOPPER_PRESETS_VERSION,
+  SHOPPER_PRESETS_KDF,
+  SHOPPER_PRESETS_NONCE_LENGTH,
+  MAX_SHOPPER_PRESETS_PLAINTEXT_BYTES,
+  MAX_SHOPPER_PRESETS_ENVELOPE_BYTES,
+  SHOPPER_PRESET_PASSWORD_MIN_CHARACTERS,
+  SHOPPER_PRESET_PASSWORD_MAX_BYTES,
+  SHOPPER_PAYMENT_RAILS,
+  type ShopperPaymentRail,
+  shopperShippingPresetSchema,
+  type ShopperShippingPreset,
+  shopperPresetsDocumentSchema,
+  type ShopperPresetsDocument,
+  type ShopperPresetsValue,
+  DEFAULT_SHOPPER_PRESETS,
+  shopperPresetsEnvelopeSchema,
+  type ShopperPresetsEnvelope,
+  type ShopperPresetsRevision,
+  type ShopperPresetsReadResult,
+  getShopperPresetPasswordError,
+  parseShopperPresetsEnvelope,
+  serializeShopperPresetsEnvelope,
+  parseShopperPresetsPlaintext,
+  getShopperPresetsValue,
+  getShopperDiscoveryDestination,
+  buildShopperPresetsDocument,
+  decryptShopperPresetsDocument,
+  selectLatestShopperPresetsEvent,
+} from "../protocol/identity/shopper-presets"
+export {
+  type ShopperPresetsWriteResult,
+  type ShopperPresetsProtocolDependencies,
+  encryptShopperPresetsDocument,
+  fetchShopperPresets,
+  publishShopperPresets,
+} from "../engine/account/shopper-presets"
 export * from "./merchant-shipping-settings"
 export * from "./media-server-preferences"
 export * from "./product-image-upload"

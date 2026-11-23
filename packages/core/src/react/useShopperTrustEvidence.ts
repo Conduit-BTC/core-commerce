@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import {
-  getShopperTrustEvidence,
-  type ShopperTrustEvidence,
-} from "../legacy/shopper-trust"
+import { getShopperTrustEvidence } from "../engine/merchant/shopper-trust"
+import type { ShopperTrustEvidence } from "../protocol/identity/shopper-trust"
 import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-settings-store"
 
 export interface UseShopperTrustEvidenceOptions {

@@ -9,38 +9,47 @@ import type { Filter } from "nostr-tools"
 import type {
   CachedShopperTrustSignal,
   CachedShopperTrustSnapshot,
-} from "../db"
-import type { ShopperTrustEvidenceCache } from "../engine/ports/shopper-trust-evidence-cache"
-import { dexieShopperTrustEvidenceCache as defaultCache } from "../platform-web/storage-dexie/shopper-trust-snapshot-repository"
-import { filterEligibleAccountRelayTargets } from "./account-network-local-state"
+} from "../../db"
+import type { ShopperTrustEvidenceCache } from "../ports/shopper-trust-evidence-cache"
+import { dexieShopperTrustEvidenceCache as defaultCache } from "../../platform-web/storage-dexie/shopper-trust-snapshot-repository"
+import { filterEligibleAccountRelayTargets } from "../../legacy/account-network-local-state"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   selectRelayTargets,
   type RelayTarget,
-} from "../protocol/network/relay-authority"
-import { getFollowListPubkeySet } from "./follows"
-import { EVENT_KINDS } from "../protocol/kernel"
+} from "../../protocol/network/relay-authority"
+import { getFollowListPubkeySet } from "../../protocol/identity/follow-list"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   decodeLightningInvoiceAmount,
   parseZapReceiptDescription,
   validateZapInvoiceDescriptionBinding,
-} from "../protocol/checkout"
+} from "../../protocol/checkout"
 import {
   fetchSignedEventsFanoutDetailed,
   type PublicRelayReadOptions,
   type PublicRelayReadResult,
   verifySignedEvents,
-} from "../platform-web/relay/relay-reader"
-import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
-import { getRelayLists } from "./relay-list"
-import { planRelayReads } from "./relay-planner"
+} from "../../platform-web/relay/relay-reader"
+import { readDurableAccountRelaySettingsPlanningSnapshot } from "../account/network-preferences"
+import { getRelayLists } from "../../legacy/relay-list"
+import { planRelayReads } from "../../legacy/relay-planner"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-} from "./relay-settings"
-import { tryNormalizeRelayUrl } from "../protocol/network"
-import type { SignedPublicNostrEvent } from "../protocol/kernel"
+} from "../../legacy/relay-settings"
+import { tryNormalizeRelayUrl } from "../../protocol/network"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel"
+import {
+  NIP56_REPORT_TYPES,
+  SHOPPER_TRUST_CACHE_FRESH_MS,
+  SHOPPER_TRUST_DEGRADED_CACHE_RETRY_MS,
+  type Nip56ReportType,
+  type ShopperTrustCoverage,
+  type ShopperTrustEvidence,
+  type ShopperTrustSignal,
+} from "../../protocol/identity/shopper-trust"
 
 const HEX_PUBKEY = /^[0-9a-f]{64}$/i
 const CONTACT_LIST_LIMIT = 10
@@ -71,60 +80,6 @@ const ACCOUNT_ACTIVITY_KINDS = [
   EVENT_KINDS.ZAP_REQUEST,
   30_023,
 ] as const
-
-export const SHOPPER_TRUST_CACHE_FRESH_MS = 5 * 60_000
-export const SHOPPER_TRUST_DEGRADED_CACHE_RETRY_MS = 30_000
-
-export const NIP56_REPORT_TYPES = [
-  "nudity",
-  "malware",
-  "profanity",
-  "illegal",
-  "spam",
-  "impersonation",
-  "other",
-] as const
-
-export type Nip56ReportType = (typeof NIP56_REPORT_TYPES)[number]
-export type ShopperTrustSignalState =
-  "available" | "partial" | "stale" | "unavailable"
-export type ShopperTrustSignalSource = "cache" | "network" | "none"
-
-export interface ShopperTrustCoverage {
-  attemptedRelays: number
-  responsiveRelays: number
-  transportComplete: boolean
-  completeForPlan: boolean
-  truncated: boolean
-}
-
-export interface ShopperTrustSignal<T> {
-  state: ShopperTrustSignalState
-  value: T | null
-  source: ShopperTrustSignalSource
-  observedAt?: number
-  coverage: ShopperTrustCoverage
-}
-
-export interface ShopperTrustEvidence {
-  merchantPubkey: string
-  shopperPubkey: string
-  oldestEvent: ShopperTrustSignal<{ timestamp: number | null }>
-  followersObserved: ShopperTrustSignal<{ count: number }>
-  followsInCommon: ShopperTrustSignal<{ count: number }>
-  zapsSent: ShopperTrustSignal<{ count: number }>
-  zapsReceived: ShopperTrustSignal<{ count: number }>
-  reportsFromNetwork: ShopperTrustSignal<{
-    count: number
-    reporterCount: number
-    byType: Partial<Record<Nip56ReportType, number>>
-  }>
-  source: "cache" | "network" | "mixed" | "none"
-  degraded: boolean
-  refreshedAt?: number
-}
-
-export type { ShopperTrustEvidenceCache }
 
 export type ShopperTrustFetchEvents = (
   filter: Filter,
