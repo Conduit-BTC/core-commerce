@@ -1,25 +1,22 @@
-import {
-  db,
-  type OrderCheckoutMode,
-  type OrderLifecycle,
-  type OrderLifecyclePhase,
-  type OrderPaymentTarget,
-  type OrderPublicZapSigner,
-  type StoredPaymentAttempt,
-} from "../db"
+import { db } from "./database"
+import type { OrderLifecycle, OrderPaymentTarget } from "../../db"
 import {
   decodeLightningInvoicePaymentHash,
   isValidLud16Address,
   normalizeLightningInvoice,
-} from "../protocol/checkout"
-import { validateLightningInvoiceForPayment } from "./lightning"
-import { getEffectiveMerchantOrderStatus } from "./order-status"
-import { extractOrderSummary } from "./order-summary"
-import type { ParsedOrderMessage } from "./orders"
+  type OrderCheckoutMode,
+  type OrderLifecyclePhase,
+  type OrderPublicZapSigner,
+  type StoredPaymentAttempt,
+} from "../../protocol/checkout"
+import { validateLightningInvoiceForPayment } from "../../legacy/lightning"
+import { getEffectiveMerchantOrderStatus } from "../../legacy/order-status"
+import { extractOrderSummary } from "../../legacy/order-summary"
+import type { ParsedOrderMessage } from "../../legacy/orders"
 import {
   createRetainedSelectedProfileContext,
   type SelectedProfileContext,
-} from "./profile-cache"
+} from "../../legacy/profile-cache"
 
 export const GUEST_ORDER_LOCAL_RETENTION_MS = 24 * 60 * 60 * 1_000
 export const MAX_PRIOR_EXPIRED_MANUAL_INVOICES = 32

@@ -17,7 +17,7 @@ import {
   deriveOrderLifecyclePhase,
   isGuestOrderDataExpired,
   GUEST_ORDER_LOCAL_RETENTION_MS,
-} from "../../legacy/order-lifecycle"
+} from "../../platform-web/storage-dexie/order-lifecycle"
 import {
   retryPrivateDeliveryTargets,
   type PrivateDeliveryTargetPublisher,

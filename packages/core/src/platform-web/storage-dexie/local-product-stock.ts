@@ -1,20 +1,20 @@
-import {
-  db,
-  type LocalProductStockCheckpoint,
-  type ProductListingDeliveryJob,
-} from "../db"
-import { withLocalProductCoordinateLocks } from "../platform-web/storage-dexie/local-product-coordinate-lock"
-import { EVENT_KINDS } from "../protocol/kernel"
+import { db } from "./database"
+import type {
+  LocalProductStockCheckpoint,
+  ProductListingDeliveryJob,
+} from "../../protocol/catalog"
+import { withLocalProductCoordinateLocks } from "./local-product-coordinate-lock"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,
   isProductListingEventReplayEligible,
   isTerminalRecoverableProductListingJob,
-} from "./product-listing-delivery"
-import { parsePrivateOrderProductFields } from "./products"
+} from "../../legacy/product-listing-delivery"
+import { parsePrivateOrderProductFields } from "../../legacy/products"
 import { readCurrentProductWriteRevision } from "./local-product-write"
-import { isValidSignedPublicNostrEvent } from "../protocol/kernel"
-import type { SignedPublicNostrEvent } from "../protocol/kernel"
+import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 
 export interface LocalProductStockRecovery {
   checkpoint: LocalProductStockCheckpoint

@@ -22,7 +22,7 @@ import {
   resumeMerchantInventoryPublication,
   type MerchantInventoryOrderItem,
   type MerchantInventoryPriorStockAdjustment,
-} from "./merchant-inventory"
+} from "../platform-web/storage-dexie/merchant-inventory"
 
 interface MerchantOrderAcceptanceSession {
   merchantPubkey: string

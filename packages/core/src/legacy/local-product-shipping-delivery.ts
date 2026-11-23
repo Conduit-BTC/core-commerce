@@ -24,7 +24,7 @@ import {
   getProductListingDeliveryRelayTarget,
   isProductListingEventReplayEligible,
 } from "./product-listing-delivery"
-import { readCurrentProductWriteRevision } from "./local-product-write"
+import { readCurrentProductWriteRevision } from "../platform-web/storage-dexie/local-product-write"
 import { publishSignedEventToRelay } from "./relay-publish"
 import type { RelayTarget } from "../protocol/network/relay-authority"
 import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"

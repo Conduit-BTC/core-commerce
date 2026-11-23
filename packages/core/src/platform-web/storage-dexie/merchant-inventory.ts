@@ -1,13 +1,13 @@
+import type { ConduitDB } from "./database"
 import type {
-  ConduitDB,
-  MerchantInventoryAcceptedOrder,
   MerchantInventoryProduct,
   MerchantInventoryPublicationJob,
-} from "../db"
+} from "../../protocol/catalog"
+import type { MerchantInventoryAcceptedOrder } from "../../protocol/orders"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel"
+} from "../../protocol/kernel"
 
 const MAX_STOCK = 2_147_483_647
 const HEX_ID = /^[0-9a-f]{64}$/

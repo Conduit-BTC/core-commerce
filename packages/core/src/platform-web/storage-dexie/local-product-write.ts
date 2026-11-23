@@ -1,38 +1,38 @@
-import { sameSignedPublicEvent } from "../protocol/kernel"
-import {
-  db,
-  type CachedProduct,
-  type CachedProductTombstone,
-  type LocalProductShippingJob,
-  type LocalProductStockCheckpoint,
-  type LocalProductWriteFrontier,
-  type LocalProductWriteIntent,
-  type ProductDeletionDeliveryJob,
-  type ProductListingDeliveryJob,
-} from "../db"
-import { EVENT_KINDS } from "../protocol/kernel"
+import { sameSignedPublicEvent } from "../../protocol/kernel"
+import { db } from "./database"
+import type {
+  CachedProduct,
+  CachedProductTombstone,
+  LocalProductStockCheckpoint,
+  LocalProductWriteFrontier,
+  LocalProductWriteIntent,
+  ProductDeletionDeliveryJob,
+  ProductListingDeliveryJob,
+} from "../../protocol/catalog"
+import type { LocalProductShippingJob } from "../../protocol/shipping"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   projectSignedProductDeletionForLocalCommit,
   projectSignedProductListingForLocalCommit,
-} from "./commerce-product-cache"
+} from "../../legacy/commerce-product-cache"
 import {
   withLocalProductCoordinateLocks,
   readCurrentProductWriteRevision,
-} from "../platform-web/storage-dexie/local-product-coordinate-lock"
+} from "./local-product-coordinate-lock"
 export {
   readCurrentProductWriteRevision,
   withLocalProductCoordinateLocks,
-} from "../platform-web/storage-dexie/local-product-coordinate-lock"
+} from "./local-product-coordinate-lock"
 import {
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,
   isProductListingEventReplayEligible,
   isTerminalRecoverableProductListingJob,
-} from "./product-listing-delivery"
-import { isValidSignedPublicNostrEvent } from "../protocol/kernel"
-import type { SignedPublicNostrEvent } from "../protocol/kernel"
-import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
-import type { VerifiedNostrEvent } from "../protocol/kernel"
+} from "../../legacy/product-listing-delivery"
+import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel"
+import { admitPublicEvent } from "../relay/public-event-verification"
+import type { VerifiedNostrEvent } from "../../protocol/kernel"
 
 async function admitLocalProductWriteEvent(
   event: SignedPublicNostrEvent
