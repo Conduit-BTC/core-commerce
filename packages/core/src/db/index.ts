@@ -1,14 +1,10 @@
 import type { ReceivingWalletBinding } from "../engine/wallet/receiving"
 import type { ShippingPolicyQuote } from "../legacy/shipping-policy"
-import type {
-  OrderItemFulfillmentSchema,
-  ProductShippingOptionReference,
-  ProductZapMessagePolicy,
-} from "../schemas"
-import type { SignedPublicNostrEvent } from "../protocol/kernel"
+import type { OrderItemFulfillmentSchema } from "../schemas"
 import type { WalletProviderId } from "../engine/wallet"
 import type {
   ProductSpecification,
+  CachedProduct,
   CachedProductTombstone,
   ProductDeletionRelayRole,
   ProductDeletionRelayDeliveryStatus,
@@ -103,6 +99,7 @@ import type { StoredShoppingCart } from "../protocol/cart"
 // still declared below reference zod-inferred, engine or legacy types and move
 // when those do (restructure map, step 4).
 export type {
+  CachedProduct,
   CachedProductTombstone,
   ProductDeletionRelayRole,
   ProductDeletionRelayDeliveryStatus,
@@ -241,71 +238,6 @@ export interface StoredOrder {
   paidAt?: number
   createdAt: number
   updatedAt: number
-}
-
-export interface CachedProduct {
-  id: string
-  signedProductEvent?: SignedPublicNostrEvent
-  pubkey: string
-  dTag?: string
-  title: string
-  summary?: string
-  price: number
-  currency: string
-  priceSats?: number
-  sourcePrice?: {
-    amount: number
-    currency: string
-    normalizedCurrency: string
-  }
-  priceEvidenceMalformed?: true
-  type?: "simple" | "variable" | "variation"
-  parentProductId?: string
-  specifications?: Array<{ key: string; value: string }>
-  format?: "physical" | "digital"
-  shippingWeightGrams?: number
-  shippingWeightAllowanceGrams?: number
-  shippingHandling?: {
-    amount: number
-    currency: string
-    normalizedCurrency: string
-  }
-  shippingAdjustmentsMalformed?: true
-  shippingDimensionsCm?: { length: number; width: number; height: number }
-  shippingCostSats?: number
-  sourceShippingCost?: {
-    amount: number
-    currency: string
-    normalizedCurrency: string
-  }
-  shippingOptionId?: string
-  shippingOptionDTag?: string
-  /** Parsed evidence that the signed product used a launch-unsupported reference shape. */
-  shippingOptionLaunchUnsupported?: boolean
-  shippingOptionRefs?: ProductShippingOptionReference[]
-  collectionRefs?: string[]
-  shippingCountries?: string[]
-  shippingCountryRules?: Array<{
-    code: string
-    name: string
-    restrictTo: string[]
-    exclude: string[]
-  }>
-  visibility?: "public" | "private"
-  stock?: number
-  images: Array<{ url: string; alt?: string }>
-  tags: string[]
-  publicZapEnabled?: boolean
-  zapMessagePolicy?: ProductZapMessagePolicy
-  publicZapPolicyKnown?: boolean
-  location?: string
-  geohash?: string
-  eventId?: string
-  eventCreatedAt?: number
-  createdAt?: number
-  updatedAt?: number
-  sourceRelayUrls?: string[]
-  cachedAt: number
 }
 
 /**

@@ -3,6 +3,10 @@
 // inventory. Types only; db/ stores the record shapes declared here.
 
 import type { SignedPublicNostrEvent } from "../kernel"
+import type {
+  ProductShippingOptionReference,
+  ProductZapMessagePolicy,
+} from "./product-schema"
 
 export interface CachedProductTombstone {
   id: string
@@ -260,4 +264,69 @@ export interface ProductSpecification {
 export interface ProductImage {
   url: string
   alt?: string
+}
+
+export interface CachedProduct {
+  id: string
+  signedProductEvent?: SignedPublicNostrEvent
+  pubkey: string
+  dTag?: string
+  title: string
+  summary?: string
+  price: number
+  currency: string
+  priceSats?: number
+  sourcePrice?: {
+    amount: number
+    currency: string
+    normalizedCurrency: string
+  }
+  priceEvidenceMalformed?: true
+  type?: "simple" | "variable" | "variation"
+  parentProductId?: string
+  specifications?: Array<{ key: string; value: string }>
+  format?: "physical" | "digital"
+  shippingWeightGrams?: number
+  shippingWeightAllowanceGrams?: number
+  shippingHandling?: {
+    amount: number
+    currency: string
+    normalizedCurrency: string
+  }
+  shippingAdjustmentsMalformed?: true
+  shippingDimensionsCm?: { length: number; width: number; height: number }
+  shippingCostSats?: number
+  sourceShippingCost?: {
+    amount: number
+    currency: string
+    normalizedCurrency: string
+  }
+  shippingOptionId?: string
+  shippingOptionDTag?: string
+  /** Parsed evidence that the signed product used a launch-unsupported reference shape. */
+  shippingOptionLaunchUnsupported?: boolean
+  shippingOptionRefs?: ProductShippingOptionReference[]
+  collectionRefs?: string[]
+  shippingCountries?: string[]
+  shippingCountryRules?: Array<{
+    code: string
+    name: string
+    restrictTo: string[]
+    exclude: string[]
+  }>
+  visibility?: "public" | "private"
+  stock?: number
+  images: Array<{ url: string; alt?: string }>
+  tags: string[]
+  publicZapEnabled?: boolean
+  zapMessagePolicy?: ProductZapMessagePolicy
+  publicZapPolicyKnown?: boolean
+  location?: string
+  geohash?: string
+  eventId?: string
+  eventCreatedAt?: number
+  createdAt?: number
+  updatedAt?: number
+  sourceRelayUrls?: string[]
+  cachedAt: number
 }

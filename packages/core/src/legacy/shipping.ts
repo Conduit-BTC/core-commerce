@@ -8,11 +8,22 @@ import type { Filter } from "nostr-tools"
  * The canonical fixed-shipping writer publishes one complete, product-scoped
  * Gamma kind-30406 before its referencing kind-30402.
  */
-import {
-  db,
-  type CachedProductTombstone,
-  type CachedShippingOptionFrontier,
+import type {
+  CachedProductTombstone,
+  CachedShippingOptionFrontier,
 } from "../db"
+import {
+  selectShippingTombstoneUpdates,
+  uniqueStrings,
+} from "../protocol/shipping/cached-shipping-tombstone"
+import {
+  bulkGetProductTombstoneRows,
+  storeCachedShippingTombstonesTransaction,
+} from "../platform-web/storage-dexie/product-tombstone-repository"
+import {
+  bulkGetShippingOptionFrontierRows,
+  mergeObservedShippingOptionFrontiersTransaction,
+} from "../platform-web/storage-dexie/shipping-option-frontier-repository"
 import {
   canonicalizeShippingCost,
   getShippingCostSats,
@@ -695,10 +706,6 @@ function shippingNow(): number {
   return shippingTestOverrides.now?.() ?? Date.now()
 }
 
-function uniqueStrings(values: readonly string[]): string[] {
-  return Array.from(new Set(values)).sort()
-}
-
 function shippingTombstoneIdForAddress(addressId: string): string {
   return `${SHIPPING_TOMBSTONE_PREFIX}a:${addressId}`
 }
@@ -959,48 +966,19 @@ async function mergeObservedShippingOptionFrontiers(
       selectedRows = selected.selectedRows
     } else {
       const priorRows = (
-        await db.shippingOptionFrontiers.bulkGet([...coordinates])
+        await bulkGetShippingOptionFrontierRows(coordinates)
       ).filter((row): row is CachedShippingOptionFrontier => row !== undefined)
       const admittedPrior = await admitShippingFrontierRows(priorRows)
       const priorByCoordinate = new Map(
         admittedPrior.map((row) => [row.coordinate, row] as const)
       )
-      selectedRows = await db.transaction(
-        "rw",
-        db.shippingOptionFrontiers,
-        async () => {
-          const existing = (
-            await db.shippingOptionFrontiers.bulkGet([...coordinates])
-          ).filter(
-            (row): row is CachedShippingOptionFrontier => row !== undefined
-          )
-          if (
-            existing.length !== priorRows.length ||
-            existing.some((row) => {
-              const prior = priorByCoordinate.get(row.coordinate)
-              return (
-                !prior ||
-                row.signedEvents.length !== prior.signedEvents.length ||
-                row.signedEvents.some(
-                  (event, index) =>
-                    !sameSignedPublicEvent(event, prior.signedEvents[index]!)
-                )
-              )
-            })
-          )
-            throw new Error(
-              "Fixed shipping option frontier changed during read"
-            )
-          const selected = selectShippingOptionFrontierUpdates(
-            coordinates,
-            volatileEvents,
-            admittedPrior
-          )
-          if (selected.updatedRows.length > 0) {
-            await db.shippingOptionFrontiers.bulkPut(selected.updatedRows)
-          }
-          return selected.selectedRows
-        }
+      selectedRows = await mergeObservedShippingOptionFrontiersTransaction(
+        { selectShippingOptionFrontierUpdates },
+        coordinates,
+        priorRows,
+        priorByCoordinate,
+        volatileEvents,
+        admittedPrior
       )
     }
   } catch {
@@ -1303,50 +1281,6 @@ function removeShippingDeletionFallback(
   }
 }
 
-function selectShippingTombstoneUpdates(
-  rows: readonly CachedProductTombstone[],
-  existingRows: readonly CachedProductTombstone[]
-): CachedProductTombstone[] {
-  const selected = new Map(existingRows.map((row) => [row.id, row] as const))
-  const changed = new Map<string, CachedProductTombstone>()
-
-  for (const row of rows) {
-    const existing = selected.get(row.id)
-    if (!existing) {
-      selected.set(row.id, row)
-      changed.set(row.id, row)
-      continue
-    }
-
-    const candidateWins =
-      row.deletedAt > existing.deletedAt ||
-      (row.deletedAt === existing.deletedAt &&
-        row.deletionEventId <= existing.deletionEventId)
-    const winner = candidateWins ? row : existing
-    const sourceRelayUrls = uniqueStrings([
-      ...(existing.sourceRelayUrls ?? []),
-      ...(row.sourceRelayUrls ?? []),
-    ])
-    const merged: CachedProductTombstone = {
-      ...winner,
-      sourceRelayUrls,
-      observedLocally:
-        existing.observedLocally === true || row.observedLocally === true,
-      cachedAt: Math.max(existing.cachedAt, row.cachedAt),
-    }
-    if (
-      candidateWins ||
-      sourceRelayUrls.length !== (existing.sourceRelayUrls?.length ?? 0) ||
-      merged.observedLocally !== existing.observedLocally
-    ) {
-      selected.set(row.id, merged)
-      changed.set(row.id, merged)
-    }
-  }
-
-  return Array.from(changed.values())
-}
-
 async function loadCachedShippingTombstones(
   targetIds: readonly string[]
 ): Promise<CachedProductTombstone[]> {
@@ -1386,7 +1320,7 @@ async function loadPrimaryShippingTombstones(
 ): Promise<CachedProductTombstone[]> {
   const rows = shippingTestOverrides.getCachedDeletionTombstones
     ? await shippingTestOverrides.getCachedDeletionTombstones(targetIds)
-    : (await db.productTombstones.bulkGet([...targetIds])).filter(
+    : (await bulkGetProductTombstoneRows(targetIds)).filter(
         (row): row is CachedProductTombstone => row !== undefined
       )
   const admitted: CachedProductTombstone[] = []
@@ -1498,20 +1432,12 @@ async function storeCachedShippingTombstones(
 
   const ids = uniqueStrings(rows.map((row) => row.id))
   const priorRows = await loadPrimaryShippingTombstones(ids)
-  await db.transaction("rw", db.productTombstones, async () => {
-    const existingRows = (await db.productTombstones.bulkGet(ids)).filter(
-      (row): row is CachedProductTombstone => row !== undefined
-    )
-    if (JSON.stringify(existingRows) !== JSON.stringify(priorRows))
-      throw new Error("Fixed shipping deletion evidence changed during read")
-    const rowsToStore = selectShippingTombstoneUpdates(
-      rows,
-      priorRows.filter(isValidCachedShippingTombstone)
-    )
-    if (rowsToStore.length > 0) {
-      await db.productTombstones.bulkPut(rowsToStore)
-    }
-  })
+  await storeCachedShippingTombstonesTransaction(
+    { isValidCachedShippingTombstone },
+    ids,
+    priorRows,
+    rows
+  )
 }
 
 function rememberVolatileShippingTombstones(

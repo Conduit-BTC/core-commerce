@@ -1,5 +1,24 @@
-import { liveQuery } from "dexie"
-import { db, type CachedProduct, type CachedProductTombstone } from "../db"
+import type { CachedProduct, CachedProductTombstone } from "../db"
+import {
+  selectCachedProductTombstoneUpdates,
+  uniqueStrings,
+} from "../protocol/catalog/cached-product-tombstone"
+import {
+  bulkGetCachedProductRows,
+  loadAllCachedProductRows,
+  loadCachedProductRowsByAuthorPubkeys,
+  loadCachedProductRowsByAuthorsMatching,
+  loadCachedProductRowsByMerchantPubkey,
+  observeReadmittedCachedProductRows,
+  storeCachedProductsTransaction,
+} from "../platform-web/storage-dexie/product-repository"
+import {
+  loadAllCachedProductTombstoneRows,
+  loadCachedProductTombstoneRowsByAuthorPubkeys,
+  loadCachedProductTombstoneRowsByMerchantPubkey,
+  observeCachedProductTombstones,
+  storeCachedProductTombstonesTransaction,
+} from "../platform-web/storage-dexie/product-tombstone-repository"
 import type { Product } from "../types"
 import {
   canonicalizeProductTags,
@@ -96,14 +115,6 @@ function toEventCreatedAtSeconds(
   event: Pick<SignedPublicNostrEvent, "created_at">
 ): number {
   return event.created_at ?? 0
-}
-
-function uniqueStrings(
-  values: readonly (string | undefined | null)[]
-): string[] {
-  return Array.from(
-    new Set(values.map((value) => value?.trim()).filter(Boolean) as string[])
-  )
 }
 
 function toCachedProduct(record: CommerceProductRecord) {
@@ -300,19 +311,16 @@ async function loadRawCachedProducts(
   }
 
   if (merchantPubkey) {
-    return await db.products.where("pubkey").equals(merchantPubkey).toArray()
+    return await loadCachedProductRowsByMerchantPubkey(merchantPubkey)
   }
 
   // Perspective catalog reads scope to a known author set; hit the `pubkey`
   // index instead of scanning + filtering the whole products table in JS.
   if (authorPubkeys && authorPubkeys.length > 0) {
-    return await db.products
-      .where("pubkey")
-      .anyOf(authorPubkeys as string[])
-      .toArray()
+    return await loadCachedProductRowsByAuthorPubkeys(authorPubkeys)
   }
 
-  return await db.products.toArray()
+  return await loadAllCachedProductRows()
 }
 
 function cachedProductEventCreatedAt(row: CachedProduct): number {
@@ -412,20 +420,24 @@ async function storeCachedProducts(rows: CachedProduct[]): Promise<void> {
       // if another tab changed any row while its signed bytes were checked.
       let stored = false
       for (let attempt = 0; attempt < 4 && !stored; attempt++) {
-        const rawRows = await db.products.bulkGet(ids)
+        const rawRows = await bulkGetCachedProductRows(ids)
         const expected = JSON.stringify(rawRows)
         const admittedRows = await readmitProductRows(
           rawRows.filter((row): row is CachedProduct => row !== undefined)
         )
-        stored = await db.transaction("rw", db.products, async () => {
-          const current = await db.products.bulkGet(ids)
-          if (JSON.stringify(current) !== expected) return false
-          const rowsToStore = selectCachedProductUpdates(rows, admittedRows)
-          selectedRows = [...admittedRows, ...rowsToStore]
-          retainLocalProductRevisionEvidence(selectedRows)
-          if (rowsToStore.length > 0) await db.products.bulkPut(rowsToStore)
-          return true
-        })
+        const selection = { selectedRows }
+        try {
+          stored = await storeCachedProductsTransaction(
+            { selectCachedProductUpdates, retainLocalProductRevisionEvidence },
+            ids,
+            expected,
+            rows,
+            admittedRows,
+            selection
+          )
+        } finally {
+          selectedRows = selection.selectedRows
+        }
       }
       if (!stored) throw new Error("Product cache changed during verification")
     }
@@ -595,69 +607,14 @@ async function loadRawCachedProductTombstones(
   }
 
   if (merchantPubkey) {
-    return await db.productTombstones
-      .where("pubkey")
-      .equals(merchantPubkey)
-      .toArray()
+    return await loadCachedProductTombstoneRowsByMerchantPubkey(merchantPubkey)
   }
 
   if (authorPubkeys && authorPubkeys.length > 0) {
-    return await db.productTombstones
-      .where("pubkey")
-      .anyOf(authorPubkeys as string[])
-      .toArray()
+    return await loadCachedProductTombstoneRowsByAuthorPubkeys(authorPubkeys)
   }
 
-  return await db.productTombstones.toArray()
-}
-
-function selectCachedProductTombstoneUpdates(
-  rows: CachedProductTombstone[],
-  existingRows: CachedProductTombstone[]
-): CachedProductTombstone[] {
-  const ids = Array.from(new Set(rows.map((row) => row.id)))
-  const selected = new Map(
-    existingRows
-      .filter((row) => ids.includes(row.id))
-      .map((row) => [row.id, row])
-  )
-  const changed = new Map<string, CachedProductTombstone>()
-
-  for (const row of rows) {
-    const existing = selected.get(row.id)
-    if (!existing) {
-      selected.set(row.id, row)
-      changed.set(row.id, row)
-      continue
-    }
-
-    const candidateWins =
-      row.deletedAt > existing.deletedAt ||
-      (row.deletedAt === existing.deletedAt &&
-        row.deletionEventId <= existing.deletionEventId)
-    const winner = candidateWins ? row : existing
-    const sourceRelayUrls = uniqueStrings([
-      ...(existing.sourceRelayUrls ?? []),
-      ...(row.sourceRelayUrls ?? []),
-    ])
-    const merged: CachedProductTombstone = {
-      ...winner,
-      sourceRelayUrls,
-      observedLocally:
-        existing.observedLocally === true || row.observedLocally === true,
-      cachedAt: Math.max(existing.cachedAt, row.cachedAt),
-    }
-    if (
-      candidateWins ||
-      sourceRelayUrls.length !== (existing.sourceRelayUrls?.length ?? 0) ||
-      merged.observedLocally !== existing.observedLocally
-    ) {
-      selected.set(row.id, merged)
-      changed.set(row.id, merged)
-    }
-  }
-
-  return Array.from(changed.values())
+  return await loadAllCachedProductTombstoneRows()
 }
 
 /** Selected local product revisions, scoped to a retained catalog's dependencies. */
@@ -749,7 +706,7 @@ export function subscribeLocalProductRevisionChanges(
           (row) => observer.ids.has(row.id)
         )
       }
-      return (await db.products.bulkGet(ids)).filter(
+      return (await bulkGetCachedProductRows(ids)).filter(
         (row): row is CachedProduct => !!row
       )
     }
@@ -772,8 +729,9 @@ export function subscribeLocalProductRevisionChanges(
     ) {
       void load().then(readmitProductRows).then(delivery.next, delivery.error)
     } else
-      observer.subscription = liveQuery(async () =>
-        readmitProductRows(await load())
+      observer.subscription = observeReadmittedCachedProductRows(
+        { readmitProductRows },
+        load
       ).subscribe(delivery)
   }
   return () => {
@@ -901,9 +859,9 @@ export function subscribeLocalProductDeletionChanges(
       localProductDeletionSubscription = { unsubscribe() {} }
       void loadCachedProductTombstones().then(observer.next, observer.error)
     } else {
-      localProductDeletionSubscription = liveQuery(() =>
-        loadCachedProductTombstones()
-      ).subscribe(observer)
+      localProductDeletionSubscription = observeCachedProductTombstones({
+        loadCachedProductTombstones,
+      }).subscribe(observer)
     }
   }
   listener(localProductDeletionSnapshot)
@@ -949,25 +907,7 @@ async function storeCachedProductTombstones(
   }
 
   const ids = Array.from(new Set(rows.map((row) => row.id)))
-  const selectedRows = await db.transaction(
-    "rw",
-    db.productTombstones,
-    async () => {
-      const existingRows = (await db.productTombstones.bulkGet(ids)).filter(
-        (row): row is CachedProductTombstone => row !== undefined
-      )
-      const rowsToStore = selectCachedProductTombstoneUpdates(
-        rows,
-        existingRows
-      )
-      if (rowsToStore.length > 0) {
-        await db.productTombstones.bulkPut(rowsToStore)
-      }
-      // An older incoming row may cause no write. Still publish the stronger
-      // persisted winner before a retained catalog can project this observation.
-      return [...existingRows, ...rowsToStore]
-    }
-  )
+  const selectedRows = await storeCachedProductTombstonesTransaction(ids, rows)
   retainLocalProductDeletionEvidence(selectedRows)
 }
 
@@ -1295,17 +1235,13 @@ export async function getCachedExactProductRecords(
     }
     if (selection.ids) {
       return readmitProductRows(
-        (await db.products.bulkGet([...ids])).filter(
+        (await bulkGetCachedProductRows([...ids])).filter(
           (row): row is CachedProduct => row !== undefined && matches(row)
         )
       )
     }
     return readmitProductRows(
-      await db.products
-        .where("pubkey")
-        .anyOf([...selectedAuthors])
-        .filter(matches)
-        .toArray()
+      await loadCachedProductRowsByAuthorsMatching(selectedAuthors, matches)
     )
   }
   // Keep reading prior context IDs even after a sibling changes parent/type;

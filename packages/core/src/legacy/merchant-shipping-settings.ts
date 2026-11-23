@@ -5,8 +5,13 @@ import type {
 import { getAccountSigner } from "../engine/account/session-signer"
 import { config } from "../config"
 import { configuredRelayTargets } from "./account-network-local-state"
-import { db, type ConduitDB } from "../db"
+import type { ConduitDB } from "../db"
 import { SHIPPING_COUNTRIES } from "../protocol/shipping"
+import { InvalidMerchantShippingEvidenceError } from "../protocol/shipping/merchant-shipping-settings-evidence"
+import {
+  loadMerchantShippingSettingsEvidenceRow,
+  retainMerchantShippingEventTransaction,
+} from "../platform-web/storage-dexie/merchant-shipping-settings-evidence-repository"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import { getRelayLists } from "./relay-list"
@@ -28,7 +33,6 @@ import {
 } from "../platform-web/relay/public-event-verification"
 import {
   isVerifiedNostrEvent,
-  sameSignedPublicEvent,
   type VerifiedNostrEvent,
 } from "../protocol/kernel"
 import { normalizeOwnerSelectedRelayUrls } from "./relay-settings"
@@ -194,7 +198,6 @@ export function selectMerchantShippingEvent(
   )
 }
 
-class InvalidMerchantShippingEvidenceError extends Error {}
 class MerchantShippingVerificationUnavailableError extends Error {}
 
 async function admitMerchantShippingEvidence(
@@ -248,52 +251,22 @@ function validateMerchantShippingEvidence(
 async function retainMerchantShippingEvent(
   owner: string,
   candidate: SignedPublicNostrEvent,
-  evidenceDb: ConduitDB
+  evidenceDb: ConduitDB | undefined
 ): Promise<SignedPublicNostrEvent> {
   validateMerchantShippingEvidence(candidate, owner)
   // Verify any prior durable event before entering the Dexie transaction.
   // A changed row inside the transaction fails closed and can be retried by
   // the next read without keeping a worker promise inside that transaction.
-  const prior = await evidenceDb.merchantShippingSettingsEvidence.get(owner)
+  const prior = await loadMerchantShippingSettingsEvidenceRow(owner, evidenceDb)
   let priorEvent: SignedPublicNostrEvent | null = null
   if (prior) {
     priorEvent = await admitMerchantShippingEvidence(prior.signedEvent, owner)
   }
-  return evidenceDb.transaction(
-    "rw",
-    evidenceDb.merchantShippingSettingsEvidence,
-    async () => {
-      const stored =
-        await evidenceDb.merchantShippingSettingsEvidence.get(owner)
-      if (stored) {
-        if (
-          !priorEvent ||
-          !sameSignedPublicEvent(priorEvent, stored.signedEvent)
-        )
-          throw new InvalidMerchantShippingEvidenceError(
-            "Stored shipping settings evidence changed during read."
-          )
-        if (
-          compareReplaceableEventFrontiers(
-            { createdAt: candidate.created_at, eventId: candidate.id },
-            {
-              createdAt: stored.signedEvent.created_at,
-              eventId: stored.signedEvent.id,
-            }
-          ) <= 0
-        )
-          return priorEvent
-      } else if (priorEvent) {
-        throw new InvalidMerchantShippingEvidenceError(
-          "Stored shipping settings evidence changed during read."
-        )
-      }
-      await evidenceDb.merchantShippingSettingsEvidence.put({
-        pubkey: owner,
-        signedEvent: candidate,
-      })
-      return candidate
-    }
+  return retainMerchantShippingEventTransaction(
+    owner,
+    candidate,
+    priorEvent,
+    evidenceDb
   )
 }
 
@@ -318,10 +291,13 @@ export async function fetchMerchantShippingSettings(
   dependencies: MerchantShippingReadDependencies = {}
 ): Promise<MerchantShippingReadResult> {
   const owner = ownerPubkey(pubkey)
-  const evidenceDb = dependencies.evidenceDb ?? db
+  const evidenceDb = dependencies.evidenceDb ?? undefined
   let retained: SignedPublicNostrEvent | null
   try {
-    const stored = await evidenceDb.merchantShippingSettingsEvidence.get(owner)
+    const stored = await loadMerchantShippingSettingsEvidenceRow(
+      owner,
+      evidenceDb
+    )
     if (stored) {
       retained = await admitMerchantShippingEvidence(stored.signedEvent, owner)
     } else retained = null
@@ -431,8 +407,10 @@ export async function fetchMerchantShippingSettings(
     if (!latest) {
       // Another tab may have retained a revision while this read was pending.
       try {
-        const stored =
-          await evidenceDb.merchantShippingSettingsEvidence.get(owner)
+        const stored = await loadMerchantShippingSettingsEvidenceRow(
+          owner,
+          evidenceDb
+        )
         if (stored) {
           retained = await admitMerchantShippingEvidence(
             stored.signedEvent,
@@ -560,7 +538,7 @@ export async function publishMerchantShippingSettings(input: {
     await retainMerchantShippingEvent(
       owner,
       event,
-      input.dependencies?.evidenceDb ?? db
+      input.dependencies?.evidenceDb ?? undefined
     )
   } catch {
     throw new Error(
