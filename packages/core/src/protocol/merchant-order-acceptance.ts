@@ -17,7 +17,6 @@ import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "./signed-event"
-import { isVerifiedNostrEvent } from "./verified-public-event"
 import {
   acceptMerchantInventoryOrder,
   resumeMerchantInventoryPublication,
@@ -51,7 +50,9 @@ function isProductRevisionDeleted(
   const normalized = `${coordinate.slice(0, first)}:${authorPubkey}:${coordinate.slice(second + 1)}`
   if (
     deletion.kind !== 5 ||
-    !isVerifiedNostrEvent(deletion) ||
+    // A deletion read back from storage is a new object, so it is checked by
+    // its signature, not by whether this session has seen the object before.
+    !isValidSignedPublicNostrEvent(deletion) ||
     deletion.pubkey.toLowerCase() !== authorPubkey
   )
     return false
