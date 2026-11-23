@@ -8,9 +8,11 @@ import type { ShippingPolicyQuote } from "../protocol/shipping/shipping-policy-q
 import type {
   KnownOrderStatus,
   OrderItemFulfillmentSchema,
+} from "../protocol/orders/order-schema"
+import type {
   ProductShippingOptionReference,
   ProductZapMessagePolicy,
-} from "../schemas"
+} from "../protocol/catalog/product-schema"
 
 // Plain shared types live in the owning protocol module's model.ts and are
 // re-exported here so existing imports of "../types" keep working. The types

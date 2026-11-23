@@ -28,7 +28,7 @@ import {
   type ReceiptMessageSchema,
   type ShippingUpdateMessageSchema,
   type StatusUpdateMessageSchema,
-} from "../schemas"
+} from "../protocol/orders/order-schema"
 
 /**
  * Parse a Conduit MVP order rumor event (kind 16) from its JSON content.

@@ -1,6 +1,6 @@
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { Profile } from "../types"
-import type { ProfileFormValues } from "../schemas"
+import type { ProfileFormValues } from "../protocol/identity/profile-schema"
 import type { CachedProfile } from "../db"
 import { normalizePublicMediaUrl } from "../protocol/network"
 import { EVENT_KINDS } from "../protocol/kernel"

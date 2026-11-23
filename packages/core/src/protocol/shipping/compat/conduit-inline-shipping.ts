@@ -2,7 +2,7 @@ import {
   canonicalizeShippingCost,
   type CommerceShippingCostLike,
 } from "../../pricing"
-import type { ProductSchema } from "../../../schemas"
+import type { ProductSchema } from "../../catalog/product-schema"
 
 function parseLegacyShippingCostTag(
   tags: readonly (readonly string[])[] | undefined

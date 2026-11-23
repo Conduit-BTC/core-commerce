@@ -14,7 +14,10 @@
 // structurally so callers can pass the output straight through — without core
 // depending on @conduit/ui.
 
-import { isKnownOrderStatus, type KnownOrderStatus } from "../schemas"
+import {
+  isKnownOrderStatus,
+  type KnownOrderStatus,
+} from "../protocol/orders/order-schema"
 import type { ParsedOrderMessage } from "./orders"
 
 export type OrderStatusTone =

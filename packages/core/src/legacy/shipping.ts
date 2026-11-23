@@ -33,7 +33,7 @@ import {
   type CommerceShippingCostLike,
   type PricingRateInput,
 } from "../protocol/pricing"
-import type { ProductSchema } from "../schemas"
+import type { ProductSchema } from "../protocol/catalog/product-schema"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
   fetchPublicEvents,

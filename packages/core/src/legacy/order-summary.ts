@@ -4,7 +4,7 @@ import {
   isPaymentProofEvidenceMessage,
   type ParsedOrderMessage,
 } from "./orders"
-import type { OrderItemFulfillmentSchema } from "../schemas"
+import type { OrderItemFulfillmentSchema } from "../protocol/orders/order-schema"
 import type { ShippingPolicyQuote } from "../protocol/shipping/shipping-policy-quote"
 
 export type OrderSummary = {

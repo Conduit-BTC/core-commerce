@@ -12,7 +12,7 @@ import {
 import type {
   ProductSchema,
   ProductShippingOptionReference,
-} from "../../schemas"
+} from "./product-schema"
 
 const NON_NEGATIVE_DECIMAL = /^(?:0|[1-9]\d*)(?:\.\d+)?$/
 const PRODUCT_PREVIEW_TITLE_MAX_LENGTH = 200

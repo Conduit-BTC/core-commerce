@@ -1,6 +1,6 @@
 import type { ReceivingWalletBinding } from "../engine/wallet/receiving"
 import type { ShippingPolicyQuote } from "../protocol/shipping/shipping-policy-quote"
-import type { OrderItemFulfillmentSchema } from "../schemas"
+import type { OrderItemFulfillmentSchema } from "../protocol/orders/order-schema"
 import type { WalletProviderId } from "../engine/wallet"
 import type {
   ProductSpecification,
