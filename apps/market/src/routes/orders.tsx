@@ -12,7 +12,8 @@ import {
   appendConduitClientTag,
   clearProtectedReadAuthenticationSuppression,
   config,
-  db,
+  getOrderLifecycleRow,
+  getPaymentAttemptRow,
   deriveProtectedReadPresentationState,
   EVENT_KINDS,
   formatNpub,
@@ -2387,7 +2388,7 @@ function OrdersPage() {
         )
       }
       if (!selectedFromUrl || !guestIdentity) return []
-      const lifecycle = await db.orderLifecycles.get(selectedFromUrl)
+      const lifecycle = await getOrderLifecycleRow(selectedFromUrl)
       if (!lifecycle || lifecycle.buyerPubkey !== guestIdentity.pubkey)
         return []
       return [await reconcileOrderPaymentForDisplay(lifecycle)]
@@ -2670,7 +2671,7 @@ function OrdersPage() {
       !!selected?.orderId &&
       (!paymentFocused || selected.orderId === selectedFromUrl),
     queryFn: async () => {
-      const attempt = await db.paymentAttempts.get(selected!.orderId)
+      const attempt = await getPaymentAttemptRow(selected!.orderId)
       return attempt?.buyerPubkey === activeBuyerPubkey &&
         attempt?.merchantPubkey === selected!.merchantPubkey
         ? attempt

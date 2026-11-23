@@ -8,12 +8,10 @@ import {
   useRef,
   useState,
 } from "react"
-import { db } from "@conduit/core/db"
 import {
   getOrderConversationId,
   getProfilePaymentAddress,
   acceptMerchantOrder,
-  getMerchantInventoryAcceptedOrder,
   readMerchantAcceptedOrder,
   matchesMerchantOrderAcceptance,
   buildOrderStatusTimeline,
@@ -111,6 +109,8 @@ import {
   prepareOrderStockUpdate,
   useBtcUsdRate,
   useMerchantPaymentAutomation,
+  bulkGetMerchantInventoryProductRows,
+  getOwnMerchantInventoryAcceptedOrderRow,
 } from "@conduit/core"
 
 import {
@@ -1704,7 +1704,9 @@ function OrdersWorkspace() {
           "This stock update is already applied or awaiting delivery."
         )
       }
-      if (await getMerchantInventoryAcceptedOrder(db, pubkey, payload.orderId))
+      if (
+        await getOwnMerchantInventoryAcceptedOrderRow(pubkey, payload.orderId)
+      )
         throw new Error("This order already consumed inventory at acceptance.")
       const expectedRevision = captureOrderStockRevision(record)
       const assertCurrentWriteBaseline = async () => {
@@ -2294,7 +2296,7 @@ function OrdersWorkspace() {
     if (!pubkey || !order) throw new Error("No order selected.")
     const authority = captureFreshOrderAuthority()
     const productIds = [...new Set(order.items.map((item) => item.productId))]
-    const inventory = await db.merchantInventoryProducts.bulkGet(productIds)
+    const inventory = await bulkGetMerchantInventoryProductRows(productIds)
     const unresolved = productIds.filter((_, index) => !inventory[index])
     const resolved = unresolved.length
       ? await getProductsByIds(unresolved, {
@@ -2347,8 +2349,7 @@ function OrdersWorkspace() {
     mutationFn: async () => {
       if (!pubkey || !selectedOrder) throw new Error("No order selected.")
       const authority = captureFreshOrderAuthority()
-      const acceptance = await getMerchantInventoryAcceptedOrder(
-        db,
+      const acceptance = await getOwnMerchantInventoryAcceptedOrderRow(
         pubkey,
         selectedOrder.id
       )

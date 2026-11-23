@@ -1052,3 +1052,19 @@ export {
   MerchantPaymentAutomationProvider,
   useMerchantPaymentAutomation,
 } from "./react/useMerchantPaymentAutomation"
+
+// Database reads the screens still make directly
+export { getLocalProductWriteFrontierRow } from "./platform-web/storage-dexie/local-product-write-frontier-repository"
+export { getLocalProductWriteIntentRow } from "./platform-web/storage-dexie/local-product-write-intent-repository"
+export {
+  bulkGetMerchantInventoryProductRows,
+  getMerchantInventoryProductRow,
+  getOwnMerchantInventoryAcceptedOrderRow,
+} from "./platform-web/storage-dexie/merchant-inventory-default-database"
+export { getOrderLifecycleRow } from "./platform-web/storage-dexie/order-lifecycle"
+export { loadReceivedOrSentOrderMessageRows } from "./platform-web/storage-dexie/order-message-repository"
+export { getPaymentAttemptRow } from "./platform-web/storage-dexie/payment-attempt-repository"
+export {
+  getProductListingOutboxRow,
+  loadMerchantProductListingOutboxRows,
+} from "./platform-web/storage-dexie/product-listing-outbox-repository"

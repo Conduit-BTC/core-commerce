@@ -9,3 +9,7 @@ export function loadLocalProductWriteIntentRowsByListingJob(
     .equals(job.id)
     .toArray()
 }
+
+export function getLocalProductWriteIntentRow(intentId: string) {
+  return db.localProductWriteIntents.get(intentId)
+}

@@ -1,5 +1,5 @@
 # @conduit/core
-# 2436 names: 1500 value, 903 type, 33 value+type
+# 2446 names: 1510 value, 903 type, 33 value+type
 value      ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE
 value      ACCOUNT_NETWORK_LOCAL_STATE_VERSION
 value      ACCOUNT_NETWORK_ROUTING_POLICY_VERSION
@@ -1229,6 +1229,7 @@ value      buildShippingPolicyEventDraft
 value      buildShippingPolicyFromDraft
 value      buildShopperPresetsDocument
 value      buildZapRequestContent
+value      bulkGetMerchantInventoryProductRows
 value      bumpAuthRevision
 value      cacheOrderMessageRumor
 value      cacheParsedDirectMessage
@@ -1571,6 +1572,8 @@ value      getListingAvailabilityDisplay
 value      getLnurlReadyForCheckoutPayment
 value      getLocalProductDeletionSnapshot
 value      getLocalProductStockRecoveryForOrder
+value      getLocalProductWriteFrontierRow
+value      getLocalProductWriteIntentRow
 value      getMarketplaceProducts
 value      getMarketplaceProductsProgressive
 value      getMediaServerPreferencesStorageKey
@@ -1581,6 +1584,7 @@ value      getMerchantConversationQueue
 value      getMerchantConversationState
 value      getMerchantInventoryAcceptedOrder
 value      getMerchantInventoryProduct
+value      getMerchantInventoryProductRow
 value      getMerchantNwcAddressStatus
 value      getMerchantOrderActions
 value      getMerchantOrderDeliveryRecipients
@@ -1615,14 +1619,17 @@ value      getOrderConversationId
 value      getOrderFilterPhase
 value      getOrderLifecycle
 value      getOrderLifecyclePaymentAdmission
+value      getOrderLifecycleRow
 value      getOrderPaymentAddressReplacementAdmission
 value      getOrderPaymentState
 value      getOrderPaymentTargetReplacementAdmission
 value      getOrderPublicZapSigner
 value      getOrderStatusDisplay
 value      getOrderStockAdjustmentForDisplay
+value      getOwnMerchantInventoryAcceptedOrderRow
 value      getOwnerRelayListEvidence
 value      getPagedMerchantPubkeys
+value      getPaymentAttemptRow
 value      getPendingProductDeletionDeliveries
 value      getPendingProductDeletionJobs
 value      getPendingProductListingDeliveries
@@ -1644,6 +1651,7 @@ value      getProductInboxPublishStep
 value      getProductListingDelivery
 value      getProductListingDeliveryJobId
 value      getProductListingDeliveryRelayTarget
+value      getProductListingOutboxRow
 value      getProductPaymentSetupState
 value      getProductPreservedFulfillmentFields
 value      getProductPriceDisplay
@@ -1887,9 +1895,11 @@ value      loadListingPlaces
 value      loadMediaServerDraft
 value      loadMediaServerPreferenceRecord
 value      loadMerchantInvoiceReceivingAuthority
+value      loadMerchantProductListingOutboxRows
 value      loadProductDraft
 value      loadProductVariationAuthoringState
 value      loadProfileCacheSnapshot
+value      loadReceivedOrSentOrderMessageRows
 value      loadRelaySettings
 value      loadRelaySettingsForPlan
 value      loadRelaySettingsPlanningSnapshot

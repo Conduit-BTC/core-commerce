@@ -50,3 +50,7 @@ export async function updatePaymentAttempt(
     })
   })
 }
+
+export function getPaymentAttemptRow(id: string) {
+  return db.paymentAttempts.get(id)
+}

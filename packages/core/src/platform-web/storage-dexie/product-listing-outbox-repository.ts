@@ -134,3 +134,14 @@ export function getProductListingOutboxRowForListingJob(input: {
 }) {
   return db.productListingOutbox.get(input.listingJobId)
 }
+
+export function getProductListingOutboxRow(id: string) {
+  return db.productListingOutbox.get(id)
+}
+
+export function loadMerchantProductListingOutboxRows(merchantPubkey: string) {
+  return db.productListingOutbox
+    .where("merchantPubkey")
+    .equals(merchantPubkey)
+    .toArray()
+}

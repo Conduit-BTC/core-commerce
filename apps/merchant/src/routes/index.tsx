@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 import {
   clearProtectedReadAuthenticationSuppression,
-  db,
+  loadReceivedOrSentOrderMessageRows,
   deriveProtectedReadPresentationState,
   getCachedMerchantConversationList,
   getCachedMerchantStorefront,
@@ -97,12 +97,7 @@ async function fetchCachedDashboardStats(
 async function fetchDashboardStatsFromCacheOnly(
   pubkey: string
 ): Promise<Omit<MerchantDashboardStats, "listings"> & { listings: number }> {
-  const cachedMessages = await db.orderMessages
-    .where("recipientPubkey")
-    .equals(pubkey)
-    .or("senderPubkey")
-    .equals(pubkey)
-    .toArray()
+  const cachedMessages = await loadReceivedOrSentOrderMessageRows(pubkey)
 
   const parsedMessages = cachedMessages.flatMap((row) => {
     try {

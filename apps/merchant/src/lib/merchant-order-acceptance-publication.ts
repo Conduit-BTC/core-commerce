@@ -10,8 +10,12 @@ import {
   type SignedPublicNostrEvent,
   deliverQueuedProductListings,
   planCurrentProductListingRelayTargets,
+  getLocalProductWriteFrontierRow,
+  getLocalProductWriteIntentRow,
+  getMerchantInventoryProductRow,
+  getProductListingOutboxRow,
+  loadMerchantProductListingOutboxRows,
 } from "@conduit/core"
-import { db } from "@conduit/core/db"
 
 type Session = {
   merchantPubkey: string
@@ -38,7 +42,7 @@ export async function publishMerchantInventoryProduct(
   if (event.kind !== 30402 || d.length !== 1 || !d[0]?.[1])
     throw new Error("Inventory product projection is invalid")
   const coordinate = `30402:${event.pubkey}:${d[0][1]}`
-  const inventory = await db.merchantInventoryProducts.get(coordinate)
+  const inventory = await getMerchantInventoryProductRow(coordinate)
   if (
     !inventory?.publicationJobs.some(
       (work) =>
@@ -47,16 +51,16 @@ export async function publishMerchantInventoryProduct(
   )
     throw new Error("Exact retained inventory projection is unavailable")
   const id = getProductListingDeliveryJobId([event])
-  let queued = await db.productListingOutbox.get(id)
+  let queued = await getProductListingOutboxRow(id)
   if (!queued) {
     const current = await readCurrentProductWriteRevision(coordinate)
     if (
       current.eventId !== event.id &&
       (current.eventCreatedAt ?? -1) >= event.created_at
     ) {
-      const frontier = await db.localProductWriteFrontiers.get(coordinate)
+      const frontier = await getLocalProductWriteFrontierRow(coordinate)
       const ownIntent =
-        frontier && (await db.localProductWriteIntents.get(frontier.intentId))
+        frontier && (await getLocalProductWriteIntentRow(frontier.intentId))
       if (
         ownIntent &&
         ownIntent.merchantPubkey === input.merchantPubkey &&
@@ -79,10 +83,9 @@ export async function publishMerchantInventoryProduct(
       relayTargets,
       readyForDelivery: false,
     })
-    const priorJobs = await db.productListingOutbox
-      .where("merchantPubkey")
-      .equals(input.merchantPubkey)
-      .toArray()
+    const priorJobs = await loadMerchantProductListingOutboxRows(
+      input.merchantPubkey
+    )
     const retainedIds = new Set(
       inventory.publicationJobs.flatMap((work) =>
         work.signedEvent ? [work.signedEvent.id] : []
@@ -115,7 +118,7 @@ export async function publishMerchantInventoryProduct(
     shouldContinue: input.shouldContinue,
     expectedSignedEvents: [event],
   })
-  const delivered = await db.productListingOutbox.get(id)
+  const delivered = await getProductListingOutboxRow(id)
   if (!delivered)
     throw new Error("Queued inventory product projection is unavailable")
   if (!isProductListingEventReplayEligible(delivered, event.id))

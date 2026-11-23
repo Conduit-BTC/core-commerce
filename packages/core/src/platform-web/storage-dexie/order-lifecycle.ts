@@ -1684,3 +1684,7 @@ export async function pruneExpiredGuestOrderData(
   )
   return orderIds.length
 }
+
+export function getOrderLifecycleRow(orderId: string) {
+  return db.orderLifecycles.get(orderId)
+}
