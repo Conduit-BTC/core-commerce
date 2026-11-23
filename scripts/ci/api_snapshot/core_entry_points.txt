@@ -1571,16 +1571,6 @@ value      wrapPrivateMessage
 value      writeAuthSession
 value      writePendingLocalKeyRemoval
 
-# @conduit/core/protocol/commerce-inbox
-# 7 names: 3 value, 3 type, 1 value+type
-value+type CommerceInbox
-type       CommerceInboxDiagnostic
-type       CommerceInboxReadEvidence
-type       CommerceInboxSnapshot
-value      exportCommerceInboxDiagnostics
-value      getCommerceInbox
-value      readRetainedCommerceInbox
-
 # @conduit/core/protocol/project-tip
 # 15 names: 13 value, 2 type, 0 value+type
 value      PROJECT_TIP_AMOUNTS_SATS

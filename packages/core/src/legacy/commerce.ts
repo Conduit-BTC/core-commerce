@@ -42,7 +42,7 @@ import {
   getCommerceInbox as getDefaultCommerceInbox,
   type CommerceInbox,
   type CommerceInboxSnapshot,
-} from "./commerce-inbox"
+} from "../engine/messaging/commerce-inbox"
 import { getAccountSigner } from "../engine/account/session-signer"
 import type { CachedOrderMessage, CachedProfile, StoredMessage } from "../db"
 import { config } from "../config"
@@ -115,24 +115,24 @@ import {
   mergeEventSourceRelayUrls,
 } from "../platform-web/relay/relay-reader"
 import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
+import { resolveInboxDeclaration } from "../engine/messaging/private-message-routing"
 import {
-  resolveInboxDeclaration,
   type InboxDeclarationResolution,
   type InboxDeclarationState,
   type InboxReadCoverage,
   type InboxReadSource,
-} from "./private-message-routing"
+} from "../protocol/messaging/inbox-declaration-resolution"
 import {
   parseOrderMessageRumorEvent,
   type ParsedOrderMessage,
 } from "../protocol/orders/order-message"
 import type { PrivateMessageEvent } from "../protocol/messaging/model"
+import { __resetInboxRelayCache } from "../engine/messaging/private-message-primitives"
 import {
-  __resetInboxRelayCache,
   type DecryptFailure,
   type LegacyDmDecryptFailure,
   type ParsedDirectMessage,
-} from "./private-message-primitives"
+} from "../protocol/messaging/private-message"
 import { MAX_PRODUCT_RELAY_HINTS } from "../engine/catalog/product-reference"
 import {
   parseProfileEvent,

@@ -13,7 +13,7 @@ import {
   tryNormalizeRelayUrl,
   type RelayScanResult,
 } from "../../protocol/network"
-import { MAX_DECLARED_INBOX_WRITE_RELAYS } from "../../legacy/private-message-routing"
+import { MAX_DECLARED_INBOX_WRITE_RELAYS } from "../../protocol/messaging/inbox-declaration-resolution"
 
 export type AccountNetworkRole = "read" | "publish" | "private_inbox"
 export type AccountNetworkRelayReachability =

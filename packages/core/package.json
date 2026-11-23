@@ -11,7 +11,6 @@
     "./protocol": "./src/legacy/index.ts",
     "./protocol/*": "./src/protocol/*.ts",
     "./protocol/kernel/verified-event-table": null,
-    "./protocol/commerce-inbox": "./src/legacy/commerce-inbox.ts",
     "./protocol/project-tip": "./src/engine/shop/project-tip.ts",
     "./legacy/*": "./src/legacy/*.ts",
     "./pricing": "./src/protocol/pricing/index.ts",

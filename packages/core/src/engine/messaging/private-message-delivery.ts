@@ -1,26 +1,25 @@
-import type { Nip17CompatibilityOutcome } from "../protocol/messaging"
+import type { Nip17CompatibilityOutcome } from "../../protocol/messaging"
 import {
   relayTargetsFromUrls,
   type RelayTarget,
-} from "../protocol/network/relay-authority"
+} from "../../protocol/network/relay-authority"
 import type {
   OrderDeliveryRoute,
   OrderRelayCompatibilityPlan,
   OrderRelayDeliveryRecord,
   OrderRelayDeliveryStatus,
   OrderRelayRoutingAuthority,
-} from "../db"
-
+} from "../../protocol/orders/model"
 import {
   filterEligibleAccountRelayTargets,
   orderEquivalentAccountRelayOperations,
-} from "../engine/account/account-network-local-state"
-import { normalizeAccountNetworkPubkey } from "../protocol/network/account-network-local-state"
-import type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
+} from "../account/account-network-local-state"
+import { normalizeAccountNetworkPubkey } from "../../protocol/network/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import {
   CommerceInboxStore,
   assertInboxTransportDeliveryRow,
-} from "../platform-web/storage-dexie/commerce-inbox-store"
+} from "../../platform-web/storage-dexie/commerce-inbox-store"
 import {
   getCommerceInboxDeliveryRow,
   getCommerceInboxDeliveryRowByRowId,
@@ -30,14 +29,14 @@ import {
   recordPrivateDeliveryTransaction,
   retryPrivateDeliveriesClaimTransaction,
   stagePrivateDeliveryTransaction,
-} from "../platform-web/storage-dexie/commerce-inbox-delivery-repository"
-import { assertPrivateMessageSignerSessionCurrent } from "../protocol/messaging/private-message-signer-session"
-import { waitForVisibleDocument } from "../platform-web/signers/interactive-signer"
-import { EVENT_KINDS } from "../protocol/kernel"
+} from "../../platform-web/storage-dexie/commerce-inbox-delivery-repository"
+import { assertPrivateMessageSignerSessionCurrent } from "../../protocol/messaging/private-message-signer-session"
+import { waitForVisibleDocument } from "../../platform-web/signers/interactive-signer"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   type AccountSigner,
   type NostrKeySigner,
-} from "../engine/ports/nostr-event-signer"
+} from "../ports/nostr-event-signer"
 import {
   assertPrivateMessageFitsTransport,
   completePrivateMessageEvent,
@@ -47,30 +46,36 @@ import {
   inspectRetainedOwnPrivateMessageRelayReadiness,
   wrapPrivateMessage,
   type FetchInboxRelayOptions,
+} from "./private-message-primitives"
+import {
   type OwnPrivateMessageRelayReadiness,
-  type PrivateMessageEvent,
   type ValidatedGuestOrderCompanionScope,
   type ValidatedOrderRouteScope,
-} from "./private-message-primitives"
-import type { ResolveInboxDeclarationOptions } from "./private-message-routing"
+} from "../../protocol/messaging/private-message"
+import { type PrivateMessageEvent } from "../../protocol/messaging/model"
+import type { ResolveInboxDeclarationOptions } from "./private-message-retained-evidence"
 import {
   isApprovedCompatibilityOrderRelayPlan,
-  publicRelayHintUrls,
-  readRetainedInboxDeclaration,
   resolveInboxDeclaration,
   selectPrivateMessageDeliveryRoute,
+} from "./private-message-routing"
+import { type DeliveryRouteSelection } from "../../protocol/messaging/private-message-route"
+import {
+  publicRelayHintUrls,
+  readRetainedInboxDeclaration,
+} from "./private-message-retained-evidence"
+import {
   type CompatibilityOrderRelaySource,
-  type DeliveryRouteSelection,
   type InboxDeclarationResolution,
   type PrivateMessageDeliveryRoute,
-} from "./private-message-routing"
+} from "../../protocol/messaging/inbox-declaration-resolution"
 import {
   assertProtectedReadAuthorization,
   getProtectedReadAuthorization,
   hasProtectedReadAuthority,
   type ProtectedReadAuthorization,
-} from "../engine/account/protected-read-authorization"
-import { getRelayLists } from "../engine/runtime/relay-list"
+} from "../account/protected-read-authorization"
+import { getRelayLists } from "../runtime/relay-list"
 import {
   getRelayPublishTargetStatus,
   publishSignedEventToRelay,
@@ -79,13 +84,19 @@ import {
   RelayPublishDiagnosticsError,
   type ProgressivePublishSnapshot,
   type PublishWithPlannerResult,
-} from "../engine/runtime/relay-publish"
-import { type PublicRelayReadOptions } from "../platform-web/relay/relay-reader"
-import { normalizeOwnerSelectedRelayUrls } from "../engine/runtime/relay-settings"
+} from "../runtime/relay-publish"
+import { type PublicRelayReadOptions } from "../../platform-web/relay/relay-reader"
+import { normalizeOwnerSelectedRelayUrls } from "../runtime/relay-settings"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel"
+} from "../../protocol/kernel"
+import {
+  type PreparedPrivateMessageRecipientDelivery,
+  type PrivateMessageSelfDeliveryStatus,
+  type PrivateMessageRelayReadinessReason,
+  PrivateMessageRelayReadinessError,
+} from "../../protocol/messaging/private-message-delivery"
 
 export interface PrivateDeliveryLeg {
   recipientPubkey: string
@@ -684,18 +695,6 @@ function createInteractionGatedSigner(
   })
 }
 
-export interface PreparedPrivateMessageRecipientDelivery {
-  rumorId: string
-  wrappedToRecipient: SignedPublicNostrEvent
-  deliveryRoute: OrderDeliveryRoute
-  routingAuthority?: OrderRelayRoutingAuthority
-  compatibilityPlan?: OrderRelayCompatibilityPlan
-  relayPlan: Array<{
-    relayUrl: string
-    source: "declared" | "recipient_nip65" | "compatibility_registry"
-  }>
-}
-
 export interface PublishPrivateMessageResult {
   wrappedToRecipient: SignedPublicNostrEvent
   wrappedToSelf: SignedPublicNostrEvent | null
@@ -729,9 +728,6 @@ export interface PrivateMessagePostAcceptanceResult {
   selfDeliveryStatus: PrivateMessageSelfDeliveryStatus | null
   selfCopyError: string | null
 }
-
-export type PrivateMessageSelfDeliveryStatus =
-  "zero_success" | "partial_success" | "full_success"
 
 export function summarizePrivateMessageSelfDelivery(
   delivery: PublishWithPlannerResult
@@ -768,38 +764,6 @@ function isCanonicalInitialOrderRumor(rumor: PrivateMessageEvent): boolean {
 }
 
 const ORDER_RELAY_RETRY_RETENTION_MS = 24 * 60 * 60 * 1_000
-
-export type PrivateMessageRelayReadinessReason =
-  | "sender_not_ready"
-  | "recipient_not_ready"
-  | "recipient_relays_excluded"
-  | "recipient_lookup_failed"
-  | "recipient_declaration_signed_empty"
-  | "recipient_declaration_malformed"
-
-const READINESS_MESSAGES: Record<PrivateMessageRelayReadinessReason, string> = {
-  sender_not_ready:
-    "Your current NIP-17 inbox declaration is not ready for direct messages.",
-  recipient_not_ready:
-    "No usable recipient NIP-17 inbox declaration was found on the relays checked.",
-  recipient_relays_excluded:
-    "Recipient inbox relays are excluded by your Network settings.",
-  recipient_lookup_failed: "Recipient inbox relay discovery failed.",
-  recipient_declaration_signed_empty:
-    "Recipient's signed inbox declaration lists no relays.",
-  recipient_declaration_malformed:
-    "Recipient inbox relay declaration is unusable.",
-}
-
-export class PrivateMessageRelayReadinessError extends Error {
-  readonly reason: PrivateMessageRelayReadinessReason
-
-  constructor(reason: PrivateMessageRelayReadinessReason) {
-    super(READINESS_MESSAGES[reason])
-    this.name = "PrivateMessageRelayReadinessError"
-    this.reason = reason
-  }
-}
 
 function recordValidatedOrderCompatibilityOutcome(
   input: PublishPrivateMessageInput,
@@ -1798,20 +1762,6 @@ export async function publishPrivateDeliveryLeg(
       undefined
     )
   return delivery
-}
-
-export function privateMessageCounterparty(
-  principal: string,
-  recipients: readonly string[]
-): string {
-  const peers = [
-    ...new Set(recipients.map((p) => p.trim().toLowerCase())),
-  ].filter((p) => p !== principal.trim().toLowerCase())
-  if (peers.length !== 1 || !/^[0-9a-f]{64}$/.test(peers[0]!))
-    throw new Error(
-      "Invalid conversation participants: one explicit counterparty required"
-    )
-  return peers[0]!
 }
 
 /** Revalidate saved targets without rediscovering or widening an exact retry plan.

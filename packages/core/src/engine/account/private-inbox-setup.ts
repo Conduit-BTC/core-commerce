@@ -8,10 +8,10 @@ import {
 } from "./account-network-mutation"
 import {
   invalidateInboxDeclaration,
-  resolveInboxDeclaration,
-  type InboxDeclarationResolution,
   type ResolveInboxDeclarationOptions,
-} from "../../legacy/private-message-routing"
+} from "../messaging/private-message-retained-evidence"
+import { type InboxDeclarationResolution } from "../../protocol/messaging/inbox-declaration-resolution"
+import { resolveInboxDeclaration } from "../messaging/private-message-routing"
 import { normalizeOwnerSelectedRelayUrls } from "../runtime/relay-settings"
 import {
   NostrSignerError,

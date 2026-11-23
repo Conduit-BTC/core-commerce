@@ -4,7 +4,7 @@ import type {
   DirectConversationSummary,
 } from "./commerce"
 import type { ParsedOrderMessage } from "../protocol/orders/order-message"
-import type { ParsedDirectMessage } from "./private-message-primitives"
+import type { ParsedDirectMessage } from "../protocol/messaging/private-message"
 import { groupOrderConversationMessages } from "../protocol/orders"
 import { extractOrderSummary } from "../protocol/orders/order-summary"
 import { getEffectiveMerchantOrderStatus } from "../protocol/orders/order-status"

@@ -241,8 +241,114 @@ export {
 } from "../engine/merchant/merchant-order-publish"
 export * from "../platform-web/storage-dexie/order-lifecycle"
 export * from "../engine/runtime/order-relay-delivery"
-export * from "./private-message-primitives"
-export * from "./private-message-routing"
+export {
+  type PrivateMessageRumor,
+  createPrivateMessageRumor,
+  completePrivateMessageEvent,
+  getOrderCompanionNotificationContentOrderId,
+  getOrderCompanionNotificationIdentity,
+  isOrderCompanionNotificationRumor,
+  createOrderCompanionNotificationRumor,
+  createValidatedOrderRouteScope,
+  createValidatedGuestOrderCompanion,
+  type GiftUnwrapFn,
+  type UnwrapGiftWrapOptions,
+  assertPrivateMessageFitsTransport,
+  wrapPrivateMessage,
+  unwrapPrivateMessageEnvelope,
+  unwrapGiftWrap,
+  buildDirectMessageRumor,
+  createLegacyDmDecrypt,
+  decryptLegacyDirectMessage,
+  consumeValidatedOrderRouteScope,
+  consumeValidatedGuestOrderCompanionScope,
+  detectNip44Capabilities,
+  type FetchInboxRelayOptions,
+  inspectRetainedOwnPrivateMessageRelayReadiness,
+  __resetInboxRelayCache,
+  fetchInboxRelayUrls,
+  inspectOwnPrivateMessageRelayReadiness,
+  createParticipantMessageRumor,
+} from "../engine/messaging/private-message-primitives"
+export type { PrivateMessageEvent } from "../protocol/messaging/model"
+export {
+  type PrivateMessageCategory,
+  type ValidatedOrderRouteScope,
+  type ValidatedGuestOrderCompanionScope,
+  ORDER_COMPANION_NOTIFICATION_SUBJECT,
+  ORDER_COMPANION_NOTIFICATION_MARKER,
+  ORDER_COMPANION_NOTIFICATION_VERSION,
+  buildOrderCompanionNotificationMarkerTag,
+  type OrderCompanionNotificationIdentity,
+  type DecryptFailureReason,
+  type DecryptFailure,
+  type UnwrapOutcome,
+  acceptsAuthenticatedSealMetadata,
+  type PrivateMessageWrappingOperation,
+  classifyPrivateMessageKind,
+  type BuildDirectMessageRumorInput,
+  type ParsedDirectMessage,
+  type DirectMessageTransport,
+  type LegacyDmFailureReason,
+  type LegacyDmDecryptFailure,
+  type LegacyDmDecryptOutcome,
+  type LegacyDmDecrypt,
+  parseDirectMessageRumor,
+  type Nip44Version,
+  type Nip44Capabilities,
+  NIP44_V3_SEND_ENABLED,
+  type OwnPrivateMessageRelayReadiness,
+} from "../protocol/messaging/private-message"
+export { normalizeSecureRelayUrls as secureRelayUrls } from "../protocol/network/relay-url"
+export {
+  type InboxDeclarationState,
+  type InboxReadCoverage,
+  type InboxReadSource,
+  type PrivateMessageDeliveryRoute,
+  type CompatibilityOrderRelaySource,
+  type CompatibilityOrderRelayPlan,
+  MAX_COMPATIBILITY_ORDER_RELAYS,
+  MAX_DECLARED_INBOX_WRITE_RELAYS,
+  MAX_SHARED_INBOX_DISCOVERY_RELAYS,
+  MAX_INBOX_DISCOVERY_RELAYS,
+  type PrivateMessageRelays,
+  parsePrivateMessageRelays,
+  type InboxDeclarationResolution,
+  type InboxDeclarationObservation,
+  INBOX_DECLARATION_FRESHNESS_MS,
+} from "../protocol/messaging/inbox-declaration-resolution"
+export {
+  type ResolveInboxDeclarationOptions,
+  __resetInboxDeclarationCache,
+  invalidateInboxDeclaration,
+  primeInboxDeclarationCache,
+  primeInboxDeclarationEvidence,
+  getCachedInboxDeclarationEvidence,
+  type ReadRetainedInboxDeclarationOptions,
+  readRetainedInboxDeclarationEvidence,
+  readRetainedInboxDeclaration,
+  mergeInboxDeclarationEvidenceInMemory,
+  mergeInboxDeclarationEvidenceDurably,
+  getCachedInboxDeclaration,
+  publicRelayHintUrls,
+  sharedInboxDiscoveryRelayUrls,
+  inboxDiscoveryRelayUrls,
+  inboxDeclarationPublishRelayUrls,
+} from "../engine/messaging/private-message-retained-evidence"
+export {
+  resolveInboxDeclaration,
+  planInboxReadRelays,
+  planCompatibilityOrderRelays,
+  isApprovedCompatibilityOrderRelayPlan,
+  selectPrivateMessageDeliveryRoute,
+} from "../engine/messaging/private-message-routing"
+export {
+  type InboxReadPlan,
+  type PlanInboxReadRelaysInput,
+  deriveInboxReadCoverage,
+  type DeliveryRouteSelection,
+  type SelectDeliveryRouteInput,
+} from "../protocol/messaging/private-message-route"
 export * from "../protocol/shipping/address-validation"
 export * from "../protocol/checkout/anon-zap"
 export {
@@ -828,7 +934,15 @@ export {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
 } from "../protocol/kernel"
-export * from "./commerce-inbox"
+export {
+  type CommerceInboxReadEvidence,
+  type CommerceInboxDiagnostic,
+  type CommerceInboxSnapshot,
+  readRetainedCommerceInbox,
+  CommerceInbox,
+  getCommerceInbox,
+  exportCommerceInboxDiagnostics,
+} from "../engine/messaging/commerce-inbox"
 export {
   type CommerceRumor,
   type CommerceProvenance,
@@ -840,7 +954,31 @@ export {
 } from "../protocol/messaging/commerce-message-codec"
 export * from "../protocol/messaging/private-file-message"
 export * from "../engine/runtime/protected-inbox-history"
-export * from "./private-message-delivery"
+export {
+  type PrivateDeliveryLeg,
+  type PrivateDeliveryJob,
+  stagePrivateDelivery,
+  recordPrivateDelivery,
+  holdPrivateDeliveryClaim,
+  retryPrivateDeliveries,
+  resumePrivateDelivery,
+  type PublishPrivateMessageInput,
+  type PublishPrivateMessageResult,
+  type PrivateMessagePostAcceptanceResult,
+  summarizePrivateMessageSelfDelivery,
+  publishPrivateMessage,
+  publishPrivateDeliveryLeg,
+  retryPrivateMessageWraps,
+  type PrivateDeliveryTargetPublisher,
+  retryPrivateDeliveryTargets,
+} from "../engine/messaging/private-message-delivery"
+export {
+  type PreparedPrivateMessageRecipientDelivery,
+  type PrivateMessageSelfDeliveryStatus,
+  type PrivateMessageRelayReadinessReason,
+  PrivateMessageRelayReadinessError,
+  privateMessageCounterparty,
+} from "../protocol/messaging/private-message-delivery"
 export * from "../protocol/orders/commerce-wire"
 export * from "../engine/messaging/inbox-send"
 export * from "../engine/messaging/private-file-upload"

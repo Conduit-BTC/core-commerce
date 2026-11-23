@@ -1,17 +1,17 @@
-import { planLegacyDirectMessageRead } from "../engine/runtime/commerce-read-relay-plan"
-import type { RelayTarget } from "../protocol/network/relay-authority"
+import { planLegacyDirectMessageRead } from "../runtime/commerce-read-relay-plan"
+import type { RelayTarget } from "../../protocol/network/relay-authority"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
-import { sendPrivateAttachment } from "../engine/messaging/private-file-upload"
-import { sendAccountInboxRumor } from "../engine/messaging/inbox-send"
-import type { AccountInboxSendResult } from "../engine/messaging/inbox-send"
+import { sendPrivateAttachment } from "./private-file-upload"
+import { sendAccountInboxRumor } from "./inbox-send"
+import type { AccountInboxSendResult } from "./inbox-send"
 import { retryPrivateDeliveries } from "./private-message-delivery"
 import {
   decodeCommerceMessageRumor,
   commerceMessageSearchText,
   commerceReplyCounterparty,
   type DecodedCommerceMessage,
-} from "../protocol/messaging/commerce-message-codec"
+} from "../../protocol/messaging/commerce-message-codec"
 import {
   CommerceInboxStore,
   isInboxTransportDeliveryRow,
@@ -22,7 +22,7 @@ import {
   type InboxDecodeState,
   type InboxProjection,
   type InboxRangeRow,
-} from "../platform-web/storage-dexie/commerce-inbox-store"
+} from "../../platform-web/storage-dexie/commerce-inbox-store"
 import {
   getCommerceInboxRangeRow,
   loadCommerceInboxDeliveryRows,
@@ -30,49 +30,48 @@ import {
   loadOlderPageTransaction,
   observeCommerceInboxTables,
   reconcileRecentHistoryTransaction,
-} from "../platform-web/storage-dexie/commerce-inbox-repository"
+} from "../../platform-web/storage-dexie/commerce-inbox-repository"
 import {
   unwrapPrivateMessageEnvelope,
-  type ParsedDirectMessage,
-  type DecryptFailure,
-  type LegacyDmDecryptFailure,
   type PrivateMessageRumor,
   createLegacyDmDecrypt,
   decryptLegacyDirectMessage,
 } from "./private-message-primitives"
 import {
+  type ParsedDirectMessage,
+  type DecryptFailure,
+  type LegacyDmDecryptFailure,
+} from "../../protocol/messaging/private-message"
+import {
   NostrSignerError,
   classifyNostrSignerError,
   type NostrKeySigner,
   type SignedNostrEvent,
-} from "../engine/ports/nostr-event-signer"
-import type { ParsedOrderMessage } from "../protocol/orders/order-message"
+} from "../ports/nostr-event-signer"
+import type { ParsedOrderMessage } from "../../protocol/orders/order-message"
 import {
   assertProtectedReadAuthorization,
   getProtectedReadAuthorization,
   subscribeProtectedReadSignerRevocation,
   type ProtectedReadAuthorization,
-} from "../engine/account/protected-read-authorization"
+} from "../account/protected-read-authorization"
 import {
   readProtectedInbox,
   type ProtectedInboxReadResult,
   type ReadProtectedInboxOptions,
-} from "../engine/runtime/protected-inbox-read"
+} from "../runtime/protected-inbox-read"
 import {
   visitProtectedInboxHistoryPage,
   bindProtectedInboxHistoryCursor,
   isCompleteProtectedInboxRead,
-} from "../engine/runtime/protected-inbox-history"
+} from "../runtime/protected-inbox-history"
 import {
   planInboxReadRelays,
   resolveInboxDeclaration,
-  type InboxDeclarationResolution,
 } from "./private-message-routing"
-import {
-  getAccountSigner,
-  SessionSigner,
-} from "../engine/account/session-signer"
-import type { RelayFailureCode } from "../platform-web/relay/relay-executor"
+import { type InboxDeclarationResolution } from "../../protocol/messaging/inbox-declaration-resolution"
+import { getAccountSigner, SessionSigner } from "../account/session-signer"
+import type { RelayFailureCode } from "../../platform-web/relay/relay-executor"
 
 const INBOX_READ_FAILURE_CODES = new Set<RelayFailureCode>([
   "transport_unavailable",

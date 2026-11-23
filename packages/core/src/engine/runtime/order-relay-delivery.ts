@@ -16,12 +16,12 @@ import {
 import {
   retryPrivateDeliveryTargets,
   type PrivateDeliveryTargetPublisher,
-} from "../../legacy/private-message-delivery"
+} from "../messaging/private-message-delivery"
+import { isApprovedCompatibilityOrderRelayPlan } from "../messaging/private-message-routing"
 import {
-  isApprovedCompatibilityOrderRelayPlan,
   MAX_COMPATIBILITY_ORDER_RELAYS,
   MAX_DECLARED_INBOX_WRITE_RELAYS,
-} from "../../legacy/private-message-routing"
+} from "../../protocol/messaging/inbox-declaration-resolution"
 import { normalizeSecureOrIsolatedE2eRelayUrls } from "./relay-settings"
 import { tryNormalizeRelayUrl } from "../../protocol/network"
 import {

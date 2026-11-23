@@ -11,7 +11,7 @@ import { cacheParsedOrderMessage } from "../../legacy/commerce"
 import {
   getCommerceInbox,
   type CommerceInbox,
-} from "../../legacy/commerce-inbox"
+} from "../messaging/commerce-inbox"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   createAcceptedInboxSendCheckpoint,
@@ -27,9 +27,9 @@ import type {
   MerchantOrderDelivery,
   PublishMerchantOrderMessageInput,
 } from "../../protocol/orders/merchant-order-delivery"
-import { createValidatedOrderRouteScope } from "../../legacy/private-message-primitives"
-import { publishPrivateMessage } from "../../legacy/private-message-delivery"
-import type { PrivateMessageDeliveryRoute } from "../../legacy/private-message-routing"
+import { createValidatedOrderRouteScope } from "../messaging/private-message-primitives"
+import { publishPrivateMessage } from "../messaging/private-message-delivery"
+import type { PrivateMessageDeliveryRoute } from "../../protocol/messaging/inbox-declaration-resolution"
 
 export function buildMerchantOrderRumorTags(
   input: Pick<

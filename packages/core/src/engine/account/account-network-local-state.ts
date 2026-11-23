@@ -753,7 +753,7 @@ async function currentOwnerGrantSelection(
     { readRetainedInboxDeclarationEvidence },
     { getActiveInboxCutoverRecoveryRelayUrls },
   ] = await Promise.all([
-    import("../../legacy/private-message-retained-evidence"),
+    import("../messaging/private-message-retained-evidence"),
     import("../messaging/inbox-declaration-evidence"),
   ])
   const retained = await readRetainedInboxDeclarationEvidence(pubkey, {
@@ -914,7 +914,7 @@ export async function filterEligibleAccountRelayTargets(input: {
         ) {
           try {
             const { readRetainedInboxDeclaration } =
-              await import("../../legacy/private-message-retained-evidence")
+              await import("../messaging/private-message-retained-evidence")
             const declaration = await readRetainedInboxDeclaration(
               grant.recipientPubkey,
               {

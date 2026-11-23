@@ -3,7 +3,7 @@ import type {
   NetworkPreferenceRelayOutcome,
 } from "./model"
 import type { OwnerRelayListResolution } from "./owner-relay-list-evidence-record"
-import type { InboxDeclarationResolution } from "../../legacy/private-message-routing"
+import type { InboxDeclarationResolution } from "../messaging/inbox-declaration-resolution"
 import type {
   PublicRelayReadDiagnosticsResult,
   PublicRelayReadResult,

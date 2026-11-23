@@ -58,10 +58,8 @@ import {
   applyOwnerRelayListDistributionStage,
   normalizeOwnerRelayListPubkey,
 } from "../runtime/owner-relay-list-evidence"
-import {
-  sharedInboxDiscoveryRelayUrls,
-  type InboxDeclarationResolution,
-} from "../../legacy/private-message-routing"
+import { sharedInboxDiscoveryRelayUrls } from "../messaging/private-message-retained-evidence"
+import { type InboxDeclarationResolution } from "../../protocol/messaging/inbox-declaration-resolution"
 import {
   publishSignedEventToRelay,
   type ExclusiveRelayPublishStatus,

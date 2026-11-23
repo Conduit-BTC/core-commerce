@@ -1,35 +1,32 @@
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,
-  type RelayTarget,
-} from "../protocol/network/relay-authority"
+} from "../../protocol/network/relay-authority"
 import {
   interpretAccountNetworkPreference,
   classifyAccountNetworkReadback,
   interpretAccountNetworkRead,
   reconcileAccountNetworkReadDiagnostics,
-} from "../protocol/network/account-network-evidence"
-import { config } from "../config"
+} from "../../protocol/network/account-network-evidence"
+import { config } from "../../config"
 import {
   cloneInboxDeclarationEvidenceRecord,
   getInboxDeclarationEvidence,
   recordInboxDeclarationCutoverRecoveryReadback,
-} from "../engine/messaging/inbox-declaration-evidence"
+} from "./inbox-declaration-evidence"
 import {
   InboxDeclarationEvidenceUnavailableError,
   normalizeInboxDeclarationEvidencePubkey,
-} from "../protocol/network/inbox-declaration-evidence-record"
-import type { InboxDeclarationEvidenceRecord } from "../protocol/network/model"
-import type { InboxDeclarationEvidenceRepository } from "../engine/ports/inbox-declaration-evidence-repository"
-import { EVENT_KINDS } from "../protocol/kernel"
+} from "../../protocol/network/inbox-declaration-evidence-record"
+import type { InboxDeclarationEvidenceRecord } from "../../protocol/network/model"
+import type { InboxDeclarationEvidenceRepository } from "../ports/inbox-declaration-evidence-repository"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   fetchPublicEventsWithDiagnostics,
   type PublicRelayReadOptions,
-} from "../platform-web/relay/relay-reader"
+} from "../../platform-web/relay/relay-reader"
 import {
-  type InboxReadCoverage,
   type InboxReadSource,
-  type PrivateMessageDeliveryRoute,
   type CompatibilityOrderRelaySource,
   type CompatibilityOrderRelayPlan,
   MAX_COMPATIBILITY_ORDER_RELAYS,
@@ -37,20 +34,24 @@ import {
   MAX_INBOX_DECLARATION_READ_EVENTS,
   type InboxDeclarationResolution,
   type InboxDeclarationObservation,
-  type ResolveInboxDeclarationOptions,
   INBOX_DECLARATION_FRESHNESS_MS,
+  hasCurrentCompleteLookup,
+  currentEvidenceWasObservedAt,
+  cacheKey,
+  allowsLocalRelayUrls,
+  declarationEventsNewestFirst,
+  toSignedDeclarationEvent,
+} from "../../protocol/messaging/inbox-declaration-resolution"
+import {
+  type ResolveInboxDeclarationOptions,
   declarationCache,
   declarationEvidenceCache,
   invalidatedDeclarationKeys,
-  hasCurrentCompleteLookup,
   mergeRecordEventEvidence,
   backfillLegacySharedSourceProvenance,
   canonicalizeRetainedInboxDeclarationEvidence,
   reconcileInboxDeclarationEvidenceBatch,
-  currentEvidenceWasObservedAt,
   projectAndCacheInboxDeclarationResolution,
-  cacheKey,
-  allowsLocalRelayUrls,
   retainedRelayUrls,
   secureAutomaticRelayUrls,
   ownerAuthorizedDiscoveryRelayTargets,
@@ -59,46 +60,16 @@ import {
   sharedInboxDiscoveryRelayUrls,
   inboxDiscoveryRelayCandidates,
   readDurableOwnerReadRelayUrls,
-  declarationEventsNewestFirst,
-  toSignedDeclarationEvent,
   resolutionFromEvidence,
   persistCachedLookupOutcome,
   declarationEventSourceRelayUrls,
 } from "./private-message-retained-evidence"
-export {
-  secureRelayUrls,
-  type InboxDeclarationState,
-  type InboxReadCoverage,
-  type InboxReadSource,
-  type PrivateMessageDeliveryRoute,
-  type CompatibilityOrderRelaySource,
-  type CompatibilityOrderRelayPlan,
-  MAX_COMPATIBILITY_ORDER_RELAYS,
-  MAX_DECLARED_INBOX_WRITE_RELAYS,
-  MAX_SHARED_INBOX_DISCOVERY_RELAYS,
-  MAX_INBOX_DISCOVERY_RELAYS,
-  type PrivateMessageRelays,
-  parsePrivateMessageRelays,
-  type InboxDeclarationResolution,
-  type InboxDeclarationObservation,
-  type ResolveInboxDeclarationOptions,
-  INBOX_DECLARATION_FRESHNESS_MS,
-  __resetInboxDeclarationCache,
-  invalidateInboxDeclaration,
-  primeInboxDeclarationCache,
-  primeInboxDeclarationEvidence,
-  getCachedInboxDeclarationEvidence,
-  type ReadRetainedInboxDeclarationOptions,
-  readRetainedInboxDeclarationEvidence,
-  readRetainedInboxDeclaration,
-  mergeInboxDeclarationEvidenceInMemory,
-  mergeInboxDeclarationEvidenceDurably,
-  getCachedInboxDeclaration,
-  publicRelayHintUrls,
-  sharedInboxDiscoveryRelayUrls,
-  inboxDiscoveryRelayUrls,
-  inboxDeclarationPublishRelayUrls,
-} from "./private-message-retained-evidence"
+import {
+  type InboxReadPlan,
+  type PlanInboxReadRelaysInput,
+  type DeliveryRouteSelection,
+  type SelectDeliveryRouteInput,
+} from "../../protocol/messaging/private-message-route"
 
 async function reconcilePendingInboxCutoverReadbacks(input: {
   pubkey: string
@@ -618,39 +589,6 @@ export async function resolveInboxDeclaration(
   return declarationForContext(resolution, allowLocal)
 }
 
-export interface InboxReadPlan {
-  relayTargets: RelayTarget[]
-  relayUrls: string[]
-  /**
-   * Derived owner-selected subset for diagnostics. Executable authority is
-   * carried by relayTargets and revalidated at final I/O.
-   */
-  ownerSelectedRelayUrls: string[]
-  /** Per-relay provenance for diagnostics (content-free). */
-  relaySources: Record<string, Exclude<InboxReadSource, "mixed">>
-  /** Aggregate provenance of the plan. */
-  source: InboxReadSource
-}
-
-export interface PlanInboxReadRelaysInput {
-  declaration: InboxDeclarationResolution
-  /** Exact authenticated inbox owner whose private/local relays may be read. */
-  authenticatedPubkey?: string | null
-  /** Bounded compatibility reads; defaults to config.commerceDmFallbackRelayUrls. */
-  compatibilityRelayUrls?: readonly string[]
-  /**
-   * Compatibility write targets Conduit must also poll. Defaults to the
-   * operator-approved order registry and may only select from the read set.
-   */
-  requiredCompatibilityRelayUrls?: readonly string[]
-  /**
-   * Total fanout target for optional compatibility reads. Current,
-   * retained, recovery, and required compatibility targets are
-   * never truncated to satisfy this target.
-   */
-  maxRelays?: number
-}
-
 /**
  * Permissive inbox read plan: union of prepared current/retained inbox relays,
  * active cutover recovery, and the
@@ -765,67 +703,6 @@ export function planInboxReadRelays(
     relaySources,
     source,
   }
-}
-
-/** Derive read coverage from fanout diagnostics. */
-export function deriveInboxReadCoverage(diagnostics: {
-  successfulRelayUrls: readonly string[]
-  failedRelayUrls: readonly string[]
-  cappedRelayUrls?: readonly string[]
-}): InboxReadCoverage {
-  return interpretAccountNetworkRead(
-    [
-      ...diagnostics.successfulRelayUrls,
-      ...diagnostics.failedRelayUrls,
-      ...(diagnostics.cappedRelayUrls ?? []),
-    ],
-    {
-      events: [],
-      successfulRelayUrls: [...diagnostics.successfulRelayUrls],
-      failedRelayUrls: [...diagnostics.failedRelayUrls],
-      cappedRelayUrls: [...(diagnostics.cappedRelayUrls ?? [])],
-    }
-  ).coverage
-}
-
-export interface DeliveryRouteSelection {
-  relayTargets: RelayTarget[]
-  route: PrivateMessageDeliveryRoute
-  /** Exclusive write targets for the selected route; empty when blocked. */
-  relayUrls: string[]
-  /** Derived diagnostic subset; relayTargets carries executable authority. */
-  ownerSelectedRelayUrls: string[]
-  /** Content-free per-target routing evidence. */
-  relaySources: Record<string, "declared" | CompatibilityOrderRelaySource>
-  truncated: boolean
-  /** Content-free reason for a blocked route. */
-  blockedReason?:
-    | "recipient_not_ready"
-    | "recipient_lookup_failed"
-    | "declaration_signed_empty"
-    | "declaration_malformed"
-}
-
-export interface SelectDeliveryRouteInput {
-  rumorKind: number
-  declaration: InboxDeclarationResolution
-  /**
-   * True only for a validated kind-16 order lifecycle: locally created
-   * checkout/order or a validated inbound order with matching order identity
-   * and counterparty. General kind-14 DMs must pass false.
-   */
-  validatedOrder: boolean
-  /** Deployment-profile-controlled compatibility flag; defaults to config. */
-  compatibilityEnabled?: boolean
-  /** Operator-approved compatibility registry; defaults to config. */
-  compatibilityRelayUrls?: readonly string[]
-  /** Signed recipient NIP-65 read relays may rank, but never widen, the pool. */
-  recipientReadRelayUrls?: readonly string[]
-  maxCompatibilityRelays?: number
-  /** Authenticated account allowed to authorize its own self-copy targets. */
-  authenticatedOwnerPubkey?: string | null
-  /** Exact targets explicitly selected by that authenticated owner. */
-  ownerSelectedRelayUrls?: readonly string[]
 }
 
 /**

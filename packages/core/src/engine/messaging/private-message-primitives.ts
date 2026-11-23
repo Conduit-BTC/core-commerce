@@ -1,44 +1,60 @@
-import "../platform-web/signers/nip07-window"
-import { inboxDeclarationEvidenceFacts } from "../protocol/network/account-network-evidence"
+import "../../platform-web/signers/nip07-window"
+import { inboxDeclarationEvidenceFacts } from "../../protocol/network/account-network-evidence"
 import { getEventHash } from "nostr-tools"
 import { v2 as nip44 } from "nostr-tools/nip44"
 import { createWrap } from "nostr-tools/nip59"
-import { buildMerchantOrderReviewUrl } from "../app-links"
-import { type AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
-import {
-  decodeCommerceMessageRumor,
-  type DecodedCommerceMessage,
-} from "../protocol/messaging/commerce-message-codec"
-import type { InboxDeclarationEvidenceRepository } from "../engine/ports/inbox-declaration-evidence-repository"
-import { EVENT_KINDS } from "../protocol/kernel"
-import { appendConduitClientTag } from "../engine/runtime/nip89-app-identity"
-import type { ConduitAppId } from "../protocol/kernel"
+import { buildMerchantOrderReviewUrl } from "../../app-links"
+import { type AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
+import { decodeCommerceMessageRumor } from "../../protocol/messaging/commerce-message-codec"
+import type { InboxDeclarationEvidenceRepository } from "../ports/inbox-declaration-evidence-repository"
+import { EVENT_KINDS } from "../../protocol/kernel"
+import { appendConduitClientTag } from "../runtime/nip89-app-identity"
 import {
   NostrSignerError,
   type NostrKeySigner,
   type UnsignedNostrEvent,
-} from "../engine/ports/nostr-event-signer"
-import { parseOrderMessageRumorEvent } from "../protocol/orders/order-message"
-import type { PrivateMessageEvent } from "../protocol/messaging"
+} from "../ports/nostr-event-signer"
+import { parseOrderMessageRumorEvent } from "../../protocol/orders/order-message"
+import type { PrivateMessageEvent } from "../../protocol/messaging"
 import {
   __resetInboxDeclarationCache,
   readRetainedInboxDeclaration,
-  resolveInboxDeclaration,
   sharedInboxDiscoveryRelayUrls,
-  type InboxDeclarationResolution,
   type ResolveInboxDeclarationOptions,
-} from "./private-message-routing"
+} from "./private-message-retained-evidence"
+import { type InboxDeclarationResolution } from "../../protocol/messaging/inbox-declaration-resolution"
+import { resolveInboxDeclaration } from "./private-message-routing"
 import {
   fetchPublicEvents,
   fetchPublicEventsWithDiagnostics,
   type PublicRelayReadOptions,
-} from "../platform-web/relay/relay-reader"
-import { normalizeSecureOrIsolatedE2eRelayUrls } from "../engine/runtime/relay-settings"
-import { MAX_RELAY_MESSAGE_CHARS } from "../protocol/kernel"
+} from "../../platform-web/relay/relay-reader"
+import { normalizeSecureOrIsolatedE2eRelayUrls } from "../runtime/relay-settings"
+import { MAX_RELAY_MESSAGE_CHARS } from "../../protocol/kernel"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel"
+} from "../../protocol/kernel"
+import {
+  type ValidatedOrderRouteScope,
+  type ValidatedGuestOrderCompanionScope,
+  ORDER_COMPANION_NOTIFICATION_SUBJECT,
+  ORDER_COMPANION_NOTIFICATION_MARKER,
+  ORDER_COMPANION_NOTIFICATION_VERSION,
+  buildOrderCompanionNotificationMarkerTag,
+  type OrderCompanionNotificationIdentity,
+  type DecryptFailureReason,
+  type UnwrapOutcome,
+  acceptsAuthenticatedSealMetadata,
+  type PrivateMessageWrappingOperation,
+  type BuildDirectMessageRumorInput,
+  type LegacyDmDecryptOutcome,
+  type LegacyDmDecrypt,
+  type Nip44Version,
+  type Nip44Capabilities,
+  NIP44_V3_SEND_ENABLED,
+  type OwnPrivateMessageRelayReadiness,
+} from "../../protocol/messaging/private-message"
 
 /**
  * NIP-17 rumor/envelope construction, parsing and retained inbox readiness.
@@ -49,7 +65,6 @@ import {
  * by counterparty) vs kind 16 order-linked messages (threaded by order id).
  */
 
-export type { PrivateMessageEvent } from "../protocol/messaging"
 export type PrivateMessageRumor = UnsignedNostrEvent & { id: string }
 export function createPrivateMessageRumor(
   input: UnsignedNostrEvent
@@ -72,56 +87,10 @@ export function completePrivateMessageEvent(
   }
 }
 
-export type PrivateMessageCategory = "order" | "direct"
-
-export interface ValidatedOrderRouteScope {
-  readonly rumorId: string
-  readonly orderId: string
-  readonly senderPubkey: string
-  readonly recipientPubkey: string
-}
-
 const validatedOrderRouteScopes = new WeakSet<ValidatedOrderRouteScope>()
-
-export interface ValidatedGuestOrderCompanionScope {
-  readonly rumorId: string
-  readonly orderRumorId: string
-  readonly orderId: string
-  readonly subject: string
-  readonly senderPubkey: string
-  readonly recipientPubkey: string
-}
 
 const validatedGuestOrderCompanionScopes =
   new WeakSet<ValidatedGuestOrderCompanionScope>()
-
-export const ORDER_COMPANION_NOTIFICATION_SUBJECT = "conduit-order-notification"
-export const ORDER_COMPANION_NOTIFICATION_MARKER = "order-companion"
-export const ORDER_COMPANION_NOTIFICATION_VERSION = "1"
-
-export function buildOrderCompanionNotificationMarkerTag(
-  authoritativeOrderId: string
-): string[] {
-  const orderRumorId = authoritativeOrderId.trim()
-  if (!orderRumorId) {
-    throw new Error(
-      "Order companion marker requires an authoritative event id."
-    )
-  }
-  return [
-    "conduit",
-    ORDER_COMPANION_NOTIFICATION_MARKER,
-    ORDER_COMPANION_NOTIFICATION_VERSION,
-    orderRumorId,
-  ]
-}
-
-export interface OrderCompanionNotificationIdentity {
-  orderId: string
-  orderRumorId: string
-  senderPubkey: string
-  recipientPubkey: string
-}
 
 const GUEST_ORDER_COMPANION_COPY =
   "A new guest order was sent to you through Conduit Market.\n" +
@@ -395,33 +364,6 @@ export function createValidatedGuestOrderCompanion(input: {
   return { companion, scope }
 }
 
-/** Coarse, content-free decrypt-failure reason. */
-export type DecryptFailureReason =
-  "nip44_failed" | "nip04_failed" | "timeout" | "malformed"
-
-/** Content-free record of a gift wrap that could not be turned into a message. */
-export interface DecryptFailure {
-  wrapId: string
-  reason: DecryptFailureReason
-}
-
-export type UnwrapOutcome =
-  | {
-      status: "ok"
-      wrapId: string
-      rumor: PrivateMessageEvent
-      category: PrivateMessageCategory
-    }
-  | {
-      status: "external"
-      wrapId: string
-      rumor: PrivateMessageEvent
-      category: "order"
-      record: DecodedCommerceMessage
-    }
-  | { status: "ignored"; wrapId: string; kind: number | undefined }
-  | { status: "decrypt_failed"; wrapId: string; reason: DecryptFailureReason }
-
 /** Injectable unwrap implementation (tests / capability overrides). */
 export type GiftUnwrapFn = (
   event: PrivateMessageEvent,
@@ -437,21 +379,6 @@ export interface UnwrapGiftWrapOptions {
 }
 
 const DEFAULT_UNWRAP_TIMEOUT_MS = 8_000
-/** Named read-only exception for authenticated client metadata on seals.
- * Canonical writes still emit empty tags. Routing/domain tags never qualify.
- */
-export function acceptsAuthenticatedSealMetadata(
-  tags: readonly (readonly string[])[]
-): boolean {
-  return (
-    tags.length === 0 ||
-    (tags.length === 1 &&
-      tags[0]?.[0] === "client" &&
-      tags[0].length >= 2 &&
-      tags[0].length <= 4 &&
-      tags[0].slice(1).every((value) => value.length <= 512))
-  )
-}
 
 /** Bound both NIP-44 layers before asking a signer to encrypt or sign. */
 export function assertPrivateMessageFitsTransport(
@@ -494,14 +421,6 @@ export function assertPrivateMessageFitsTransport(
     )
   }
 }
-
-export type PrivateMessageWrappingOperation =
-  | "identity"
-  | "preparation"
-  | "encryption"
-  | "seal_signing"
-  | "seal_validation"
-  | "local_wrap"
 
 /** NIP-59 construction with plain key operations, independent of relay clients. */
 export async function wrapPrivateMessage(
@@ -614,14 +533,6 @@ export async function unwrapPrivateMessageEnvelope(
   if (seal.tags.length) options.onClientSealMetadataAccepted?.()
   return rumor
 }
-/** Map an inner rumor kind to its conversation type, or null when unrelated. */
-export function classifyPrivateMessageKind(
-  kind: number | undefined
-): PrivateMessageCategory | null {
-  if (kind === EVENT_KINDS.ORDER) return "order"
-  if (kind === EVENT_KINDS.DIRECT_MESSAGE) return "direct"
-  return null
-}
 
 /**
  * Unwrap a single NIP-17 gift wrap into a classified outcome. Decrypt failures
@@ -703,16 +614,6 @@ export async function unwrapGiftWrap(
   return { status: "ignored", wrapId, kind: rumor.kind }
 }
 
-export interface BuildDirectMessageRumorInput {
-  senderPubkey: string
-  recipientPubkey: string
-  content: string
-  appId: ConduitAppId
-  subject?: string
-  replyTo?: string
-  createdAt?: number
-}
-
 /** Build an unsigned kind-14 general direct-message rumor (NIP-17). */
 export function buildDirectMessageRumor(
   input: BuildDirectMessageRumorInput
@@ -738,43 +639,6 @@ export function buildDirectMessageRumor(
   }
   return rumor
 }
-
-export interface ParsedDirectMessage {
-  id: string
-  senderPubkey: string
-  recipientPubkey: string
-  content: string
-  /** Present only for an exact canonical companion awaiting order evidence. */
-  orderCompanionIdentity?: OrderCompanionNotificationIdentity
-  /** Milliseconds, matching ParsedOrderMessage.createdAt. */
-  createdAt: number
-  transport: DirectMessageTransport
-  participants?: string[]
-  conversationId?: string
-  replyTo?: string
-  file?: Extract<DecodedCommerceMessage, { category: "file" }>
-}
-
-export type DirectMessageTransport = "nip17" | "nip04"
-
-export type LegacyDmFailureReason =
-  "nip04_unavailable" | "decrypt_failed" | "timeout" | "malformed"
-
-export interface LegacyDmDecryptFailure {
-  eventId: string
-  reason: LegacyDmFailureReason
-  retryable: boolean
-}
-
-export type LegacyDmDecryptOutcome =
-  | { status: "ok"; message: ParsedDirectMessage }
-  | { status: "ignored"; eventId: string }
-  | { status: "decrypt_failed"; failure: LegacyDmDecryptFailure }
-
-export type LegacyDmDecrypt = (
-  counterpartyPubkey: string,
-  ciphertext: string
-) => Promise<string>
 
 export function createLegacyDmDecrypt(signer: NostrKeySigner): LegacyDmDecrypt {
   return async (counterpartyPubkey, ciphertext) =>
@@ -830,30 +694,6 @@ export async function decryptLegacyDirectMessage(
         retryable: true,
       },
     }
-  }
-}
-
-/** Parse an unwrapped kind-14 rumor into a general direct message. */
-export function parseDirectMessageRumor(
-  rumor: PrivateMessageEvent
-): ParsedDirectMessage {
-  const recipientPubkey =
-    (rumor.tags ?? []).find((tag) => tag[0] === "p")?.[1] ?? ""
-  return {
-    id: rumor.id,
-    senderPubkey: rumor.pubkey,
-    recipientPubkey,
-    content: rumor.content ?? "",
-    createdAt: (rumor.created_at ?? 0) * 1000,
-    transport: "nip17",
-    participants: [
-      ...new Set([
-        rumor.pubkey,
-        ...rumor.tags.filter((tag) => tag[0] === "p").map((tag) => tag[1]!),
-      ]),
-    ].sort(),
-    conversationId: `nip17:${[...new Set([rumor.pubkey, ...rumor.tags.filter((tag) => tag[0] === "p").map((tag) => tag[1]!)])].sort().join(":")}`,
-    replyTo: rumor.tags.filter((tag) => tag[0] === "e").at(-1)?.[1],
   }
 }
 
@@ -915,24 +755,6 @@ export function consumeValidatedGuestOrderCompanionScope(input: {
   )
 }
 
-export type Nip44Version = "v2" | "v3"
-
-export interface Nip44Capabilities {
-  hasNip44: boolean
-  hasNip44V3: boolean
-  /** Versions Conduit will actually use for sending, most-capable first. */
-  supportedVersions: Nip44Version[]
-  /** Current wire default. Stays v2 until v3 is source-gated on. */
-  defaultVersion: Nip44Version
-}
-
-/**
- * NIP-44 v3 stays OFF as a send default until public draft/client references,
- * library support, and recipient capability detection are in place (CND-119).
- * The seam parses/negotiates so v3 can be enabled later without a rewrite.
- */
-export const NIP44_V3_SEND_ENABLED = false
-
 type Nip44SignerSurface = {
   nip44?: unknown
   nip44v3?: unknown
@@ -986,32 +808,6 @@ export interface FetchInboxRelayOptions {
   /** Live account session authority for declaration reads. */
   shouldContinue?: PublicRelayReadOptions["shouldContinue"]
 }
-
-export type OwnPrivateMessageRelayReadiness =
-  | {
-      state: "ready"
-      eventId: string
-      relayUrls: string[]
-      stale: boolean
-      distributionRepairable: boolean
-    }
-  | {
-      state: "signed_empty"
-      eventId: string
-      stale: boolean
-      distributionRepairable: boolean
-      retainedRelayUrls: string[]
-    }
-  | { state: "not_observed" }
-  | {
-      state: "malformed"
-      eventId: string
-      stale: boolean
-      distributionRepairable: boolean
-      retainedRelayUrls: string[]
-    }
-  | { state: "lookup_partial" }
-  | { state: "lookup_unavailable" }
 
 function projectOwnPrivateMessageRelayReadiness(
   resolution: InboxDeclarationResolution,

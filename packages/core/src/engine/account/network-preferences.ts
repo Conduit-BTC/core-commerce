@@ -27,10 +27,10 @@ import {
 import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import {
   readRetainedInboxDeclaration,
-  resolveInboxDeclaration,
-  type InboxDeclarationResolution,
   type ResolveInboxDeclarationOptions,
-} from "../../legacy/private-message-routing"
+} from "../messaging/private-message-retained-evidence"
+import { type InboxDeclarationResolution } from "../../protocol/messaging/inbox-declaration-resolution"
+import { resolveInboxDeclaration } from "../messaging/private-message-routing"
 import {
   createRelaySettingsFromPreferences,
   type RelaySettingsPlanningSnapshot,

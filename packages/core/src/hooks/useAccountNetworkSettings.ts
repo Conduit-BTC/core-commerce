@@ -60,7 +60,7 @@ import {
   type AccountNetworkRole,
   type AccountNetworkSettingsView,
 } from "../engine/account/network-settings-view"
-import { invalidateInboxDeclaration } from "../legacy/private-message-routing"
+import { invalidateInboxDeclaration } from "../engine/messaging/private-message-retained-evidence"
 import {
   getRelayAuthenticationEvidence,
   subscribeRelayAuthenticationEvidence,

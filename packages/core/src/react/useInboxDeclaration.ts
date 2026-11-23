@@ -2,11 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuth } from "../context/AuthContext"
 import { useConduitSession } from "./ConduitSessionContext"
-import {
-  inspectOwnPrivateMessageRelayReadiness,
-  type OwnPrivateMessageRelayReadiness,
-} from "../legacy/private-message-primitives"
-import { invalidateInboxDeclaration } from "../legacy/private-message-routing"
+import { inspectOwnPrivateMessageRelayReadiness } from "../engine/messaging/private-message-primitives"
+import { type OwnPrivateMessageRelayReadiness } from "../protocol/messaging/private-message"
+import { invalidateInboxDeclaration } from "../engine/messaging/private-message-retained-evidence"
 import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-settings-store"
 
 /**

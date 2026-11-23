@@ -8,11 +8,9 @@ import {
   decodeCommerceMessageRumor,
   type DecodedCommerceMessage,
 } from "../../protocol/messaging/commerce-message-codec"
-import {
-  getOrderCompanionNotificationIdentity,
-  type ParsedDirectMessage,
-  type PrivateMessageEvent,
-} from "../../legacy/private-message-primitives"
+import { getOrderCompanionNotificationIdentity } from "../../engine/messaging/private-message-primitives"
+import { type ParsedDirectMessage } from "../../protocol/messaging/private-message"
+import { type PrivateMessageEvent } from "../../protocol/messaging/model"
 import {
   parseOrderMessageRumorEvent,
   type ParsedOrderMessage,

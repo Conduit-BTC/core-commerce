@@ -1,4 +1,4 @@
-import { privateMessageCounterparty } from "../../legacy/private-message-delivery"
+import { privateMessageCounterparty } from "../../protocol/messaging/private-message-delivery"
 import { createUploadAuth } from "nostr-tools/nipb7"
 import { normalizePublicHttpsUrl } from "../../protocol/network"
 import {

@@ -1,11 +1,7 @@
-import {
-  createPrivateMessageRumor,
-  type PrivateMessageEvent,
-} from "../../legacy/private-message-primitives"
-import {
-  publishPrivateMessage,
-  privateMessageCounterparty,
-} from "../../legacy/private-message-delivery"
+import { createPrivateMessageRumor } from "./private-message-primitives"
+import { type PrivateMessageEvent } from "../../protocol/messaging/model"
+import { publishPrivateMessage } from "./private-message-delivery"
+import { privateMessageCounterparty } from "../../protocol/messaging/private-message-delivery"
 import {
   CommerceInboxStore,
   projectDirectOrFileRumor,

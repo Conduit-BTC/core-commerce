@@ -15,7 +15,7 @@ export interface RelayPolicyFinding {
 const configuredGrantOwners = new Set([
   "packages/core/src/engine/account/account-network-local-state.ts",
   "packages/core/src/engine/runtime/relay-planner.ts",
-  "packages/core/src/legacy/private-message-routing.ts",
+  "packages/core/src/engine/messaging/private-message-routing.ts",
   "packages/core/src/engine/runtime/owner-relay-list-evidence.ts",
   "packages/core/src/engine/account/account-network-mutation.ts",
   "packages/core/src/engine/runtime/relay-publish.ts",
