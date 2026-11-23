@@ -19,10 +19,8 @@ import {
   hasCommonAcknowledgedRelay,
 } from "./product-listing-delivery"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
-import {
-  admitPublicEvent,
-  type VerifiedNostrEvent,
-} from "./verified-public-event"
+import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
+import type { VerifiedNostrEvent } from "../protocol/kernel"
 import { getConfiguredIsolatedE2eRelayUrl } from "./relay-settings"
 import {
   normalizeUntrustedRelayHintsForContext,

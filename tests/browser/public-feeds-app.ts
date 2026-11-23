@@ -41,7 +41,7 @@ import { searchNetworkProfiles } from "../../packages/core/src/legacy/profile-se
 import { ingestRelayListEvent } from "../../packages/core/src/legacy/relay-list"
 import { closePublicRelayConnections } from "../../packages/core/src/platform-web/relay/relay-reader"
 import { __resetRelayHealth } from "../../packages/core/src/platform-web/relay/relay-health"
-import { admitPublicEvent } from "../../packages/core/src/legacy/verified-public-event"
+import { admitPublicEvent } from "../../packages/core/src/platform-web/relay/public-event-verification"
 
 // Disposable identity and destinations exist only in this isolated test app.
 const key = new Uint8Array(32).fill(29)

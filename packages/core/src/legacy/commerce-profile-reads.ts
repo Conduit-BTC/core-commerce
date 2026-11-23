@@ -36,7 +36,7 @@ import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "../protocol/kernel"
-import type { VerifiedNostrEvent } from "./verified-public-event"
+import type { VerifiedNostrEvent } from "../protocol/kernel"
 
 type ContextualRelayHints = {
   publicRelayUrls: string[]

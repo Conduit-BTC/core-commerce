@@ -86,10 +86,8 @@ import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "../protocol/kernel"
-import {
-  admitPublicEvent,
-  sameSignedPublicEvent,
-} from "./verified-public-event"
+import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
+import { sameSignedPublicEvent } from "../protocol/kernel"
 
 const MAX_NETWORK_PREFERENCE_FUTURE_SKEW_SECONDS = 5 * 60
 export const MAX_ACCOUNT_NETWORK_DISTRIBUTION_RELAYS = 8

@@ -16,7 +16,7 @@ import {
 } from "./product-deletion"
 import { decodeProductReference } from "./product-reference"
 import { compareReplaceableEventFrontiers } from "../protocol/kernel"
-import { isVerifiedNostrEvent } from "./verified-public-event"
+import { isVerifiedNostrEvent } from "../protocol/kernel"
 
 export interface CommerceProductRecord {
   product: Product

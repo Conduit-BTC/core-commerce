@@ -13,6 +13,7 @@ pattern    ./wallets/*
 # Blocked subpaths
 blocked    ./platform-web/signers/local-key
 blocked    ./platform-web/signers/local-key/*
+blocked    ./protocol/kernel/verified-event-table
 
 # @conduit/core/types
 # 13 names: 0 value, 13 type, 0 value+type

@@ -26,7 +26,7 @@ import {
 import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
-} from "./verified-public-event"
+} from "../protocol/kernel"
 import {
   compareProfileFrontiers,
   projectCachedProfile,

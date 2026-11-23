@@ -1,7 +1,7 @@
 import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
-} from "./verified-public-event"
+} from "../protocol/kernel"
 import { db, type CachedProfile } from "../db"
 import type { Profile } from "../types"
 import { getProfileName } from "../utils"

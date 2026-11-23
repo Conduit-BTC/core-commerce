@@ -32,10 +32,10 @@ import {
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   sameSignedPublicEvent,
-  admitPublicEvent,
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
-} from "./verified-public-event"
+} from "../protocol/kernel"
+import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
 
 const PRODUCT_CACHE_TTL_MS = 24 * 60 * 60_000
 

@@ -33,7 +33,7 @@ import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "../protocol/kernel"
-import { isVerifiedNostrEvent } from "./verified-public-event"
+import { isVerifiedNostrEvent } from "../protocol/kernel"
 
 import {
   HEX_64,

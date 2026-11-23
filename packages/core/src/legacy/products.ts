@@ -2,7 +2,7 @@ import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
-} from "./verified-public-event"
+} from "../protocol/kernel"
 import {
   canonicalizeProductPrice,
   isSupportedCommercePriceCurrency,

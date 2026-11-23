@@ -12,7 +12,7 @@ import type { ConduitAppId } from "../protocol/kernel"
 import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
-} from "./verified-public-event"
+} from "../protocol/kernel"
 import type { ShippingOptionEventDraft } from "./shipping"
 
 export const MERCHANT_SHIPPING_POLICY_D_TAG = "conduit-shipping-policy"

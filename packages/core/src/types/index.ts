@@ -3,7 +3,7 @@ import type { Profile } from "../protocol/identity"
 import type { EventId, Pubkey, Signature } from "../protocol/kernel"
 import type { RelayConfig } from "../protocol/network"
 import type { ShippingAddress, ShippingOption } from "../protocol/shipping"
-import type { VerifiedNostrEvent } from "../legacy/verified-public-event"
+import type { VerifiedNostrEvent } from "../protocol/kernel"
 import type { ShippingPolicyQuote } from "../legacy/shipping-policy"
 import type {
   KnownOrderStatus,

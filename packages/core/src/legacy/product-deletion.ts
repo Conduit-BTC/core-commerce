@@ -3,7 +3,7 @@ import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
-} from "./verified-public-event"
+} from "../protocol/kernel"
 
 const HEX_64 = /^[0-9a-f]{64}$/i
 

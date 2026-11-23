@@ -226,10 +226,12 @@ export * from "./merchant-order-acceptance"
 export * from "../engine/merchant/merchant-inventory-recovery"
 export {
   admitPublicEvent,
+  type PublicEventAdmission,
+} from "../platform-web/relay/public-event-verification"
+export {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
-  type PublicEventAdmission,
-} from "./verified-public-event"
+} from "../protocol/kernel"
 export * from "./commerce-inbox"
 export * from "./commerce-message-codec"
 export * from "../protocol/messaging/private-file-message"

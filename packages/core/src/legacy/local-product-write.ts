@@ -1,4 +1,4 @@
-import { sameSignedPublicEvent } from "./verified-public-event"
+import { sameSignedPublicEvent } from "../protocol/kernel"
 import {
   db,
   type CachedProduct,
@@ -31,10 +31,8 @@ import {
 } from "./product-listing-delivery"
 import { isValidSignedPublicNostrEvent } from "../protocol/kernel"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
-import {
-  admitPublicEvent,
-  type VerifiedNostrEvent,
-} from "./verified-public-event"
+import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
+import type { VerifiedNostrEvent } from "../protocol/kernel"
 
 async function admitLocalProductWriteEvent(
   event: SignedPublicNostrEvent

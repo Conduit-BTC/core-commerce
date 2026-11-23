@@ -42,12 +42,12 @@ import {
   assertSafeReplaceablePublish,
 } from "../protocol/kernel"
 import { type SignedPublicNostrEvent } from "../protocol/kernel"
+import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
 import {
-  admitPublicEvent,
   isVerifiedNostrEvent,
   sameSignedPublicEvent,
   type VerifiedNostrEvent,
-} from "./verified-public-event"
+} from "../protocol/kernel"
 
 export type FollowListEventLike = {
   id?: string

@@ -15,11 +15,11 @@ import {
   type PublicRelayReadOptions,
   type PublicRelayReadResult,
 } from "../platform-web/relay/relay-reader"
+import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
 import {
-  admitPublicEvent,
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
-} from "./verified-public-event"
+} from "../protocol/kernel"
 import {
   getGeneralReadRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,

@@ -35,11 +35,11 @@ import {
   type NetworkPreferenceDistributionOutcomeUpdate,
 } from "./network-preference-delivery"
 import { type SignedPublicNostrEvent } from "../protocol/kernel"
+import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
 import {
-  admitPublicEvent,
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
-} from "./verified-public-event"
+} from "../protocol/kernel"
 
 export type {
   NormalizedOwnerRelayListPubkey,

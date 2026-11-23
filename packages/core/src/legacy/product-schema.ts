@@ -3,7 +3,7 @@ import { normalizeCurrencyIdentity } from "../protocol/pricing"
 import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
-} from "./verified-public-event"
+} from "../protocol/kernel"
 import { shippingMoneyToMinorUnits } from "./shipping-policy-model"
 
 /** Conduit product extension; not an Open Markets physical-property tag. */

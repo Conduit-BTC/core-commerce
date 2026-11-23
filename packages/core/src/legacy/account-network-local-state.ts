@@ -25,7 +25,7 @@ import {
   type RelaySettingsState,
 } from "../protocol/network"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
-import { isVerifiedNostrEvent } from "./verified-public-event"
+import { isVerifiedNostrEvent } from "../protocol/kernel"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,

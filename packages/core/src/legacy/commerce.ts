@@ -133,7 +133,7 @@ import {
   type SelectedProfileContext,
 } from "./profile-cache"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
-import { type VerifiedNostrEvent } from "./verified-public-event"
+import type { VerifiedNostrEvent } from "../protocol/kernel"
 import type { ProductDeletionEvidence } from "./product-deletion"
 import {
   normalizeOwnerSelectedRelayUrls,

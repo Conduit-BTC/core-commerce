@@ -38,13 +38,15 @@ import {
   verifySignedEvents as admitSignedEvents,
   __resetPublicEventVerificationForTests,
   __setPublicEventVerifyTimeoutMsForTests,
+  PublicEventVerificationUnavailableError,
+  type VerifySignedPublicNostrEventsOptions,
+} from "./public-event-verification"
+import {
   sameSignedPublicEvent,
   snapshotSignedPublicEvent,
   signedPublicEventProofKey,
-  PublicEventVerificationUnavailableError,
   type VerifiedNostrEvent,
-  type VerifySignedPublicNostrEventsOptions,
-} from "../../legacy/verified-public-event"
+} from "../../protocol/kernel"
 export async function verifySignedEvents(
   events: readonly unknown[],
   options: VerifySignedPublicNostrEventsOptions = {}
@@ -109,7 +111,7 @@ export async function verifySignedEventBatches(
 export type {
   VerifySignedPublicNostrEventsOptions,
   VerifySignedPublicNostrEventsResult,
-} from "../../legacy/verified-public-event"
+} from "./public-event-verification"
 
 export interface PublicRelayReadSocket {
   readyState: number

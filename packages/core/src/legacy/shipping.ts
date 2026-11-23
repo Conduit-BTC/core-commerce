@@ -41,12 +41,12 @@ import { normalizeOwnerSelectedRelayUrls } from "./relay-settings"
 import type { ConduitAppId } from "../protocol/kernel"
 import { appendConduitClientTag } from "./nip89"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
+import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
 import {
-  admitPublicEvent,
   isVerifiedNostrEvent,
   sameSignedPublicEvent,
   type VerifiedNostrEvent,
-} from "./verified-public-event"
+} from "../protocol/kernel"
 
 import {
   MERCHANT_SHIPPING_POLICY_D_TAG,

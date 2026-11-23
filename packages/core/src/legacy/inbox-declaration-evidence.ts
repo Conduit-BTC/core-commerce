@@ -26,7 +26,8 @@ import {
   type NetworkPreferenceReadbackObservation,
 } from "./network-preference-delivery"
 import { type SignedPublicNostrEvent } from "../protocol/kernel"
-import { admitPublicEvent, isVerifiedNostrEvent } from "./verified-public-event"
+import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
+import { isVerifiedNostrEvent } from "../protocol/kernel"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,

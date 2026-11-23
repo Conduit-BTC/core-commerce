@@ -20,12 +20,14 @@ import {
 } from "../protocol/kernel"
 import {
   admitPublicEvent,
-  isVerifiedNostrEvent,
-  sameSignedPublicEvent,
   verifySignedEvents,
   PublicEventVerificationUnavailableError,
+} from "../platform-web/relay/public-event-verification"
+import {
+  isVerifiedNostrEvent,
+  sameSignedPublicEvent,
   type VerifiedNostrEvent,
-} from "./verified-public-event"
+} from "../protocol/kernel"
 import { normalizeOwnerSelectedRelayUrls } from "./relay-settings"
 
 export const MERCHANT_SHIPPING_SETTINGS_D_TAG =
