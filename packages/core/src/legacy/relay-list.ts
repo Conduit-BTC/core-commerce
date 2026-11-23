@@ -1,6 +1,6 @@
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { Filter } from "nostr-tools"
-import { db, type CachedRelayList } from "../db"
+import type { CachedRelayList } from "../db"
 import { config } from "../config"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
@@ -24,11 +24,18 @@ import {
   getGeneralReadRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,
 } from "./relay-settings"
+import { parseNip65RelayTags, type RelayPreference } from "../protocol/network"
 import {
-  parseNip65RelayTags,
-  tryNormalizeRelayUrl,
-  type RelayPreference,
-} from "../protocol/network"
+  dedupeUrls,
+  fromCachedRow,
+  preferFetchedRelayList,
+  toCachedRow,
+  type RelayList,
+} from "../protocol/network/cached-relay-list"
+import {
+  loadCachedRelayListRow,
+  retainStrongestRelayListTransaction,
+} from "../platform-web/storage-dexie/relay-list-repository"
 
 /**
  * NIP-65 relay list resolution for arbitrary pubkeys.
@@ -48,17 +55,7 @@ export const RELAY_LIST_CACHE_TTL_MS = 24 * 60 * 60 * 1_000
 export const RELAY_LIST_FETCH_TIMEOUT_MS = 6_000
 export const RELAY_LIST_CONNECT_TIMEOUT_MS = 4_000
 
-export interface RelayList {
-  pubkey: string
-  readRelayUrls: string[]
-  writeRelayUrls: string[]
-  eventCreatedAt: number
-  eventId?: string
-  /** How this lookup obtained the list; stale hints must degrade coverage. */
-  lookupState?: "network" | "fresh-cache" | "stale-cache"
-  sourceRelayUrls?: string[]
-  cachedAt: number
-}
+export type { RelayList } from "../protocol/network/cached-relay-list"
 
 export interface RelayListLookupOptions {
   /** Skip cache check and fetch from network. */
@@ -140,19 +137,6 @@ export function __resetRelayListTestOverrides(): void {
 
 function now(opts?: RelayListLookupOptions): number {
   return opts?.now?.() ?? testOverrides.now?.() ?? Date.now()
-}
-
-function dedupeUrls(urls: readonly string[]): string[] {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const raw of urls) {
-    const normalized = tryNormalizeRelayUrl(raw)
-    if (!normalized.ok) continue
-    if (seen.has(normalized.url)) continue
-    seen.add(normalized.url)
-    out.push(normalized.url)
-  }
-  return out
 }
 
 function comparisonPubkey(pubkey: string | null | undefined): string | null {
@@ -257,39 +241,13 @@ export function parseRelayListEvent(
   }
 }
 
-function toCachedRow(list: RelayList): CachedRelayList {
-  return {
-    pubkey: list.pubkey,
-    readRelayUrls: list.readRelayUrls,
-    writeRelayUrls: list.writeRelayUrls,
-    eventCreatedAt: list.eventCreatedAt,
-    eventId: list.eventId,
-    sourceRelayUrls: list.sourceRelayUrls,
-    cachedAt: list.cachedAt,
-  }
-}
-
-function fromCachedRow(row: CachedRelayList): RelayList {
-  return {
-    pubkey: row.pubkey,
-    readRelayUrls: dedupeUrls(row.readRelayUrls ?? []),
-    writeRelayUrls: dedupeUrls(row.writeRelayUrls ?? []),
-    eventCreatedAt: row.eventCreatedAt ?? 0,
-    eventId: row.eventId,
-    sourceRelayUrls: row.sourceRelayUrls
-      ? dedupeUrls(row.sourceRelayUrls)
-      : undefined,
-    cachedAt: row.cachedAt ?? 0,
-  }
-}
-
 async function loadCached(pubkey: string): Promise<RelayList | undefined> {
   if (testOverrides.loadCached) {
     const row = await testOverrides.loadCached(pubkey)
     return row ? fromCachedRow(row) : undefined
   }
   try {
-    const row = await db.relayLists.get(pubkey)
+    const row = await loadCachedRelayListRow(pubkey)
     return row ? fromCachedRow(row) : undefined
   } catch {
     // IndexedDB unavailable (e.g. SSR / non-browser test env) — treat as miss.
@@ -329,24 +287,6 @@ export function pickLatestRelayListEvent<
     }
   }
   return latest
-}
-
-/**
- * Compare a fetched replaceable event with the retained cache projection.
- * A matching event refreshes cache freshness; an older or higher-id event
- * never displaces the NIP-01 winner already observed on another relay.
- */
-function preferFetchedRelayList(
-  fetched: RelayList,
-  cached: RelayList | undefined
-): RelayList {
-  if (!cached) return fetched
-  if (fetched.eventCreatedAt > cached.eventCreatedAt) return fetched
-  if (fetched.eventCreatedAt < cached.eventCreatedAt) return cached
-
-  if (!cached.eventId) return fetched
-  if (!fetched.eventId) return cached
-  return fetched.eventId <= cached.eventId ? fetched : cached
 }
 
 async function withTestCacheWriteLock<T>(
@@ -395,15 +335,7 @@ async function retainStrongestRelayList(
   }
 
   try {
-    return await db.transaction("rw", db.relayLists, async () => {
-      const currentRow = await db.relayLists.get(fetched.pubkey)
-      const current = currentRow ? fromCachedRow(currentRow) : undefined
-      const winner = preferFetchedRelayList(fetched, current)
-      if (winner === fetched) {
-        await db.relayLists.put(toCachedRow(fetched))
-      }
-      return winner
-    })
+    return await retainStrongestRelayListTransaction(fetched)
   } catch {
     // Cache persistence is best-effort when IndexedDB is unavailable. The
     // verified network candidate remains usable in this execution.

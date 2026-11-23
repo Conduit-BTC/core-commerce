@@ -10,7 +10,12 @@ import {
  * events, but do not attempt expensive reverse follower discovery.
  */
 
-import { db, type CachedOwnContactListSnapshot } from "../db"
+import type { CachedOwnContactListSnapshot } from "../db"
+import type { AdmittedOwnContactListSnapshot } from "../protocol/identity"
+import {
+  loadOwnContactListSnapshotRow,
+  persistOwnContactListSnapshotTransaction,
+} from "../platform-web/storage-dexie/own-contact-list-repository"
 import { normalizePublicWebSocketUrl } from "../protocol/network"
 import type { AccountNetworkLocalStateRepository } from "./account-network-local-state"
 import { EVENT_KINDS } from "../protocol/kernel"
@@ -173,11 +178,6 @@ type ObservedOwnFollowList = {
 }
 
 const observedOwnFollowLists = new Map<string, ObservedOwnFollowList>()
-
-type AdmittedOwnContactListSnapshot = Omit<
-  CachedOwnContactListSnapshot,
-  "event"
-> & { event: VerifiedNostrEvent }
 
 export class FollowListEvidenceUnavailableError extends Error {
   constructor() {
@@ -371,7 +371,7 @@ async function loadOwnContactListSnapshot(
   try {
     stored = followListTestOverrides.loadOwnContactListSnapshot
       ? await followListTestOverrides.loadOwnContactListSnapshot(pubkey)
-      : await db.ownContactListSnapshots.get(pubkey)
+      : await loadOwnContactListSnapshotRow(pubkey)
   } catch {
     stored = undefined
   }
@@ -473,7 +473,7 @@ async function persistOwnContactListSnapshot(
       ? await followListTestOverrides.loadOwnContactListSnapshot(
           normalized.pubkey
         )
-      : await db.ownContactListSnapshots.get(normalized.pubkey)
+      : await loadOwnContactListSnapshotRow(normalized.pubkey)
   const currentAdmission = currentBeforeTransaction
     ? await admitPublicEvent(currentBeforeTransaction.event)
     : null
@@ -542,17 +542,9 @@ async function persistOwnContactListSnapshot(
       chosen = chooseAfterBaseCheck(current)
       await followListTestOverrides.putOwnContactListSnapshot(chosen)
     } else {
-      chosen = await db.transaction(
-        "rw",
-        db.ownContactListSnapshots,
-        async () => {
-          const current = await db.ownContactListSnapshots.get(
-            normalized.pubkey
-          )
-          const next = chooseAfterBaseCheck(current)
-          await db.ownContactListSnapshots.put(next)
-          return next
-        }
+      chosen = await persistOwnContactListSnapshotTransaction(
+        normalized,
+        chooseAfterBaseCheck
       )
     }
     return rememberOwnContactListSnapshot(chosen)

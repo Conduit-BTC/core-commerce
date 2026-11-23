@@ -2,7 +2,11 @@
 // and shopper trust snapshots. Types only; db/ stores the record shapes
 // declared here.
 
-import type { Pubkey, SignedPublicNostrEvent } from "../kernel"
+import type {
+  Pubkey,
+  SignedPublicNostrEvent,
+  VerifiedNostrEvent,
+} from "../kernel"
 
 export interface CachedProfile {
   pubkey: string
@@ -22,6 +26,11 @@ export interface CachedProfile {
   cachedAt: number
 }
 
+export interface CachedProfileRetentionResult {
+  rows: CachedProfile[]
+  displacedPubkeys: Set<string>
+}
+
 /**
  * Strongest verified kind-3 snapshot observed for the authenticated owner.
  *
@@ -37,6 +46,11 @@ export interface CachedOwnContactListSnapshot {
   state: "observed" | "pending"
   cachedAt: number
 }
+
+export type AdmittedOwnContactListSnapshot = Omit<
+  CachedOwnContactListSnapshot,
+  "event"
+> & { event: VerifiedNostrEvent }
 
 export interface CachedNip05Verification {
   /** Stable cache key for this pubkey + normalized NIP-05 identifier. */

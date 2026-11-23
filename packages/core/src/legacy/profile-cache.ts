@@ -2,7 +2,12 @@ import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
 } from "../protocol/kernel"
-import { db, type CachedProfile } from "../db"
+import type { CachedProfile } from "../db"
+import type { CachedProfileRetentionResult } from "../protocol/identity"
+import {
+  bulkGetCachedProfileRows,
+  retainStrongestCachedProfilesTransaction,
+} from "../platform-web/storage-dexie/profile-repository"
 import type { Profile } from "../types"
 import { getProfileName } from "../utils"
 import { normalizePublicMediaUrl } from "../protocol/network"
@@ -11,10 +16,7 @@ import type { SignedPublicNostrEvent } from "../protocol/kernel"
 
 export type ProfileMap = Record<string, Profile | undefined>
 
-export interface CachedProfileRetentionResult {
-  rows: CachedProfile[]
-  displacedPubkeys: Set<string>
-}
+export type { CachedProfileRetentionResult } from "../protocol/identity/model"
 
 /** Kind-0 replacement frontier: the event timestamp and id behind a profile. */
 export interface ProfileFrontier {
@@ -267,15 +269,11 @@ export async function retainStrongestCachedProfiles(
   const pubkeys = Array.from(
     new Set(candidates.map((candidate) => candidate.pubkey))
   )
-  return db.transaction("rw", db.profiles, async () => {
-    const currentRows = await db.profiles.bulkGet(pubkeys)
-    const { rows, updates, displacedPubkeys } = reduceCachedProfileRows(
-      candidates,
-      currentRows
-    )
-    if (updates.length > 0) await db.profiles.bulkPut(updates)
-    return { rows, displacedPubkeys }
-  })
+  return retainStrongestCachedProfilesTransaction(
+    { reduceCachedProfileRows },
+    candidates,
+    pubkeys
+  )
 }
 
 export function sanitizeProfileMedia(
@@ -617,7 +615,7 @@ export async function loadProfileCacheSnapshot(pubkeys: string[]): Promise<{
   try {
     rows = profileCacheTestOverrides.getCachedProfiles
       ? await profileCacheTestOverrides.getCachedProfiles(pubkeys)
-      : await db.profiles.bulkGet(pubkeys)
+      : await bulkGetCachedProfileRows(pubkeys)
   } catch {
     storageAvailable = false
     rows = []
