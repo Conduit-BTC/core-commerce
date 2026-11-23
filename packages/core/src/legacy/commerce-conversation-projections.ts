@@ -3,7 +3,7 @@ import type {
   MerchantConversationSummary,
   DirectConversationSummary,
 } from "./commerce"
-import type { ParsedOrderMessage } from "./orders"
+import type { ParsedOrderMessage } from "../protocol/orders/order-message"
 import type { ParsedDirectMessage } from "./messaging"
 import { groupOrderConversationMessages } from "../protocol/orders"
 import { extractOrderSummary } from "./order-summary"

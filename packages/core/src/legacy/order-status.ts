@@ -18,7 +18,7 @@ import {
   isKnownOrderStatus,
   type KnownOrderStatus,
 } from "../protocol/orders/order-schema"
-import type { ParsedOrderMessage } from "./orders"
+import type { ParsedOrderMessage } from "../protocol/orders/order-message"
 
 export type OrderStatusTone =
   "success" | "info" | "warning" | "error" | "neutral"

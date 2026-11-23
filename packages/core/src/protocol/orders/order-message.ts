@@ -1,10 +1,10 @@
-import { decodeConduitCommerceExtension } from "../protocol/orders"
-import type { PrivateMessageEvent } from "./messaging"
+import { decodeConduitCommerceExtension } from "./commerce-wire"
+import type { PrivateMessageEvent } from "../messaging/model"
 import { z } from "zod"
 import {
   hasSameShippingPolicyQuote,
   type ShippingPolicyQuote,
-} from "../protocol/shipping/shipping-policy-quote"
+} from "../shipping/shipping-policy-quote"
 import {
   conversationMessageSchema,
   orderMessageTypeSchema,
@@ -28,7 +28,7 @@ import {
   type ReceiptMessageSchema,
   type ShippingUpdateMessageSchema,
   type StatusUpdateMessageSchema,
-} from "../protocol/orders/order-schema"
+} from "./order-schema"
 
 /**
  * Parse a Conduit MVP order rumor event (kind 16) from its JSON content.

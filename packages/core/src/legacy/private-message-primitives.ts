@@ -18,7 +18,8 @@ import {
   type NostrKeySigner,
   type UnsignedNostrEvent,
 } from "../engine/ports/nostr-event-signer"
-import { parseOrderMessageRumorEvent } from "./orders"
+import { parseOrderMessageRumorEvent } from "../protocol/orders/order-message"
+import type { PrivateMessageEvent } from "../protocol/messaging"
 import {
   __resetInboxDeclarationCache,
   readRetainedInboxDeclaration,
@@ -48,16 +49,7 @@ import {
  * by counterparty) vs kind 16 order-linked messages (threaded by order id).
  */
 
-/** Plain event surface shared by envelopes, codecs and immutable delivery. */
-export interface PrivateMessageEvent {
-  id: string
-  pubkey: string
-  kind: number
-  created_at?: number
-  tags: string[][]
-  content: string
-  sig?: string
-}
+export type { PrivateMessageEvent } from "../protocol/messaging"
 export type PrivateMessageRumor = UnsignedNostrEvent & { id: string }
 export function createPrivateMessageRumor(
   input: UnsignedNostrEvent

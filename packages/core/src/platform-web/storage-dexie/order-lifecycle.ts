@@ -13,7 +13,7 @@ import {
 import { validateLightningInvoiceForPayment } from "../../legacy/lightning"
 import { getEffectiveMerchantOrderStatus } from "../../legacy/order-status"
 import { extractOrderSummary } from "../../legacy/order-summary"
-import type { ParsedOrderMessage } from "../../legacy/orders"
+import type { ParsedOrderMessage } from "../../protocol/orders/order-message"
 import {
   createRetainedSelectedProfileContext,
   type SelectedProfileContext,

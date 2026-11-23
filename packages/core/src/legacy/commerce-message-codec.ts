@@ -1,4 +1,7 @@
-import { parseOrderMessageRumorEvent, type ParsedOrderMessage } from "./orders"
+import {
+  parseOrderMessageRumorEvent,
+  type ParsedOrderMessage,
+} from "../protocol/orders/order-message"
 
 /** An already authenticated inner NIP-17 rumor. Authentication belongs to unwrap. */
 export interface CommerceRumor {

@@ -46,7 +46,7 @@ import {
   type NostrKeySigner,
   type SignedNostrEvent,
 } from "../engine/ports/nostr-event-signer"
-import type { ParsedOrderMessage } from "./orders"
+import type { ParsedOrderMessage } from "../protocol/orders/order-message"
 import {
   assertProtectedReadAuthorization,
   getProtectedReadAuthorization,

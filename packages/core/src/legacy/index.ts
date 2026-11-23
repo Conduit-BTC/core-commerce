@@ -34,7 +34,16 @@ export * from "./profile-cache"
 export * from "../engine/messaging/direct-message-unread"
 export * from "./profile-search"
 export * from "./follows"
-export * from "./orders"
+export {
+  parseOrderRumorEvent,
+  serializeOrderRumorContent,
+  type ParsedOrderMessage,
+  type BuildLightningPaymentProofMessageInput,
+  hasPaymentProofEvidence,
+  isPaymentProofEvidenceMessage,
+  parseOrderMessageRumorEvent,
+  buildLightningPaymentProofMessage,
+} from "../protocol/orders/order-message"
 export * from "./order-status"
 export * from "../protocol/orders/order-conversation"
 export * from "../wallets/nwc/nwc"

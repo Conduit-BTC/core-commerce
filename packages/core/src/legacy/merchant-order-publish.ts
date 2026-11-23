@@ -16,7 +16,10 @@ import {
 } from "../engine/messaging/inbox-send"
 import { getAccountSigner } from "../engine/account/session-signer"
 import { appendConduitClientTag } from "./nip89"
-import { parseOrderMessageRumorEvent, type ParsedOrderMessage } from "./orders"
+import {
+  parseOrderMessageRumorEvent,
+  type ParsedOrderMessage,
+} from "../protocol/orders/order-message"
 import {
   createValidatedOrderRouteScope,
   publishPrivateMessage,

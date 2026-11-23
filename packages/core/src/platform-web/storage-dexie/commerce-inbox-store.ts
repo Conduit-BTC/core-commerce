@@ -16,7 +16,7 @@ import {
 import {
   parseOrderMessageRumorEvent,
   type ParsedOrderMessage,
-} from "../../legacy/orders"
+} from "../../protocol/orders/order-message"
 import {
   NostrSignerError,
   type SignedNostrEvent,

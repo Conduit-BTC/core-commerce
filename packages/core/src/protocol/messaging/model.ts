@@ -16,3 +16,14 @@ export interface StoredMessage {
   createdAt: number
   read: 0 | 1
 }
+
+/** Plain event surface shared by envelopes, codecs and immutable delivery. */
+export interface PrivateMessageEvent {
+  id: string
+  pubkey: string
+  kind: number
+  created_at?: number
+  tags: string[][]
+  content: string
+  sig?: string
+}

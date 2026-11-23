@@ -1,4 +1,4 @@
-import type { ParsedOrderMessage } from "../../legacy/orders"
+import type { ParsedOrderMessage } from "./order-message"
 
 export interface OrderConversationIdentity {
   orderId: string

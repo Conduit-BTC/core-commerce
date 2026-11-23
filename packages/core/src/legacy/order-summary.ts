@@ -3,7 +3,7 @@ import { isMerchantOrderAccepted, isMerchantOrderPaid } from "./order-status"
 import {
   isPaymentProofEvidenceMessage,
   type ParsedOrderMessage,
-} from "./orders"
+} from "../protocol/orders/order-message"
 import type { OrderItemFulfillmentSchema } from "../protocol/orders/order-schema"
 import type { ShippingPolicyQuote } from "../protocol/shipping/shipping-policy-quote"
 

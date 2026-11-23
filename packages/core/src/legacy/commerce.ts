@@ -116,7 +116,10 @@ import {
   type InboxReadCoverage,
   type InboxReadSource,
 } from "./private-message-routing"
-import { parseOrderMessageRumorEvent, type ParsedOrderMessage } from "./orders"
+import {
+  parseOrderMessageRumorEvent,
+  type ParsedOrderMessage,
+} from "../protocol/orders/order-message"
 import {
   __resetInboxRelayCache,
   type PrivateMessageEvent,
