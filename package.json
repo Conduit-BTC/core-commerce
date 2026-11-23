@@ -69,7 +69,8 @@
     "cycles:check": "bun scripts/ci/check_dependency_cycles.ts",
     "boundaries:check": "bun scripts/ci/check_boundaries.ts --enforce protocol",
     "api:check": "bun scripts/ci/check_api_snapshot.ts",
-    "api:update": "bun scripts/ci/check_api_snapshot.ts --update"
+    "api:update": "bun scripts/ci/check_api_snapshot.ts --update",
+    "template:check": "bun scripts/templates/check_shop.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

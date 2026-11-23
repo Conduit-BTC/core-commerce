@@ -1,0 +1,19 @@
+{
+  "name": "conduit-shop",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:mock": "vite --mode mock",
+    "relay": "RELAY_DATA_DIR=.local-relay bun scripts/local-relay.ts",
+    "sample-product": "bun scripts/sample-product.ts",
+    "routes": "bun scripts/generate-routes.ts",
+    "typecheck": "bun scripts/generate-routes.ts && tsc --noEmit",
+    "build": "bun run typecheck && vite build",
+    "preview": "vite preview",
+    "check": "bun run build"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

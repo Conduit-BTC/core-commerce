@@ -1,0 +1,55 @@
+// Store settings for this storefront: the one file a store owner edits.
+//
+// src/env.ts passes this object to @conduit/core when the app starts. Every
+// key is written out at its default; change a value, save, and reload (the
+// dev server) or rebuild. Core checks the values at start-up and stops with a
+// message naming the setting if one is not allowed.
+//
+// The relays, the Lightning network and other deployment values are not here:
+// they come from the environment (.env), see src/env.ts.
+import type { ConduitSettingsInput } from "@conduit/core/config"
+import { MARKET_MERCHANT_PUBKEYS } from "./src/lib/marketMerchants"
+
+const settings: ConduitSettingsInput = {
+  app: {
+    // The store's name in interface text: page titles ("Cart | <name>
+    // Market"), headings and notices. Any non-empty text.
+    name: "Conduit",
+  },
+  catalog: {
+    // Which products a shopper sees first on the products page:
+    // "following"  products from sellers the shopper follows on Nostr,
+    // "conduit"    products from the curated seller list below only (the
+    //              page labels this source with the store name),
+    // "combined"   both.
+    // The shopper can still switch source on the page.
+    defaultSource: "combined",
+    // The curated seller list: 64-character lowercase hex public keys.
+    // Kept in src/data/market-merchants.json; edit that file to change it.
+    // An empty list leaves "conduit" with no products.
+    curatedMerchantPubkeys: MARKET_MERCHANT_PUBKEYS,
+  },
+  checkout: {
+    // The ways a buyer can check out, at least one of:
+    // "pay_now"      pay the merchant's Lightning address at checkout,
+    // "order_first"  send the order, then pay the invoice the merchant sends.
+    // A flow left out is not offered. A guest can only pay now, so without
+    // "pay_now" a buyer has to sign in to order.
+    flows: ["pay_now", "order_first"],
+    guest: {
+      // true: a visitor who is not signed in may check out as a guest.
+      // false: they are asked to sign in first.
+      enabled: true,
+      // true: a guest must give a phone number as well as an email.
+      // false: email required, phone optional.
+      requirePhone: false,
+    },
+  },
+  tips: {
+    // true: the "Leave a Tip" entry is shown (tips go to the Conduit
+    // project). false: no tip entry and no tip can be prepared.
+    enabled: true,
+  },
+}
+
+export default settings
