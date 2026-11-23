@@ -779,3 +779,55 @@ export {
   type ShopperPresetsUnlockState,
 } from "./react/useShopperPresets"
 export { useShopperPricing } from "./react/useShopperPricing"
+
+// Moved from apps/merchant
+export {
+  canMerchantIssueOrderInvoice,
+  getMerchantConversationCommunication,
+  getMerchantConversationPhase,
+  getMerchantConversationQueue,
+  getMerchantConversationState,
+  getMerchantOrderFulfillment,
+  getMerchantOrderPhase,
+  getMerchantOrderPlacedAt,
+  getMerchantOrderSelection,
+  getMerchantOrderSummary,
+  isMerchantConversationActiveFulfillment,
+  isMerchantGuestOrder,
+  sortMerchantConversations,
+  type MerchantOrderCommunication,
+  type MerchantOrderSort,
+  type OrderPhaseTab,
+  type OrderQueueTab,
+} from "./protocol/orders/merchant-order-phase"
+export {
+  getMerchantNwcAddressStatus,
+  getMerchantPaymentVerificationCandidates,
+  type MerchantNwcAddressStatus,
+} from "./protocol/orders/merchant-payment-verification"
+export { verifyMerchantPaymentCandidates } from "./engine/merchant/merchant-payment-verification"
+export type { MerchantPaymentConfirmationInput } from "./protocol/orders/order-payment-release"
+export { confirmMerchantPayment } from "./engine/merchant/order-payment-release"
+export { prepareShippingUpdate } from "./protocol/orders/shipping-update"
+export {
+  buildMerchantOrderActionView,
+  captureMerchantPaymentConfirmationTarget,
+  isMerchantOrderActionSurfacePending,
+  resolveMerchantPaymentConfirmationSelection,
+  type MerchantPaymentConfirmationTarget,
+} from "./protocol/orders/merchant-order-action-view"
+export { runExclusiveOrderAction } from "./engine/merchant/merchant-order-action"
+export type {
+  MerchantInvoiceActionSource,
+  MerchantPendingInvoice,
+} from "./protocol/orders/merchant-invoice-rules"
+export type { MerchantPendingInvoiceStore } from "./engine/ports/merchant-pending-invoice-store"
+export {
+  createDefaultMerchantInvoiceModule,
+  createMerchantInvoiceModule,
+  loadMerchantInvoiceReceivingAuthority,
+  type CreateMerchantInvoiceInput,
+  type MerchantInvoiceDependencies,
+  type MerchantInvoiceSelection,
+} from "./engine/merchant/merchant-invoice"
+export { classifyMerchantTipPaymentError } from "./engine/merchant/merchant-tip-payment"

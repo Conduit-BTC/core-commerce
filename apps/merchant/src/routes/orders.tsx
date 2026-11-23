@@ -60,6 +60,31 @@ import {
   useProfile,
   useProfiles,
   useShopperTrustEvidence,
+  getMerchantConversationQueue,
+  getMerchantConversationCommunication,
+  getMerchantConversationState,
+  canMerchantIssueOrderInvoice,
+  getMerchantOrderFulfillment,
+  getMerchantOrderSummary,
+  getMerchantOrderSelection,
+  isMerchantGuestOrder,
+  isMerchantConversationActiveFulfillment,
+  sortMerchantConversations,
+  type MerchantOrderCommunication,
+  type MerchantOrderSort,
+  type OrderQueueTab,
+  buildMerchantOrderActionView,
+  captureMerchantPaymentConfirmationTarget,
+  isMerchantOrderActionSurfacePending,
+  resolveMerchantPaymentConfirmationSelection,
+  runExclusiveOrderAction,
+  type MerchantPaymentConfirmationTarget,
+  prepareShippingUpdate,
+  confirmMerchantPayment,
+  type MerchantPaymentConfirmationInput,
+  createDefaultMerchantInvoiceModule,
+  type MerchantInvoiceActionSource,
+  type MerchantInvoiceSelection,
 } from "@conduit/core"
 
 import {
@@ -102,44 +127,17 @@ import { MerchantProjectTip } from "../components/MerchantProjectTip"
 import { ShopperTrustCard } from "../components/ShopperTrustCard"
 import {
   getMerchantBuyerDisplayName,
-  getMerchantConversationQueue,
-  getMerchantConversationCommunication,
-  getMerchantConversationState,
   getMerchantConversationStatusDisplay,
-  canMerchantIssueOrderInvoice,
-  getMerchantOrderFulfillment,
-  getMerchantOrderSummary,
-  getMerchantOrderSelection,
-  isMerchantGuestOrder,
-  isMerchantConversationActiveFulfillment,
   ORDER_PHASE_OPTIONS,
   ORDER_SORT_OPTIONS,
-  sortMerchantConversations,
-  type MerchantOrderCommunication,
-  type MerchantOrderSort,
-  type OrderQueueTab,
 } from "../lib/order-phase"
 import {
   readMerchantOrderSort,
   saveMerchantOrderSort,
 } from "../lib/order-sort-preference"
 import { parseMerchantOrderSearch } from "../lib/order-search"
-import {
-  buildMerchantOrderActionView,
-  captureMerchantPaymentConfirmationTarget,
-  getMerchantOrderCancellationCopy,
-  isMerchantOrderActionSurfacePending,
-  resolveMerchantPaymentConfirmationSelection,
-  runExclusiveOrderAction,
-  type MerchantPaymentConfirmationTarget,
-} from "../lib/order-action-view"
-import { prepareShippingUpdate } from "../lib/shipping-update"
+import { getMerchantOrderCancellationCopy } from "../lib/order-action-view"
 import { formatMerchantOrderAmount } from "../lib/order-summary-display"
-import {
-  createDefaultMerchantInvoiceModule,
-  type MerchantInvoiceActionSource,
-  type MerchantInvoiceSelection,
-} from "../lib/merchant-invoice"
 import {
   buildLocalProductDeliveryNotice,
   buildLocalProductRetryNotice,
@@ -182,10 +180,6 @@ import { Check, ChevronRight, Copy, MessageCircle, Search } from "lucide-react"
 import { useBtcUsdRate } from "../hooks/useBtcUsdRate"
 import { useMerchantPaymentAutomation } from "../hooks/useMerchantPaymentAutomation"
 import { OrderStockPanel } from "../components/OrderStockPanel"
-import {
-  confirmMerchantPayment,
-  type MerchantPaymentConfirmationInput,
-} from "../lib/order-payment-release"
 
 type ReopenOrderMutationInput = {
   merchantPubkey: string

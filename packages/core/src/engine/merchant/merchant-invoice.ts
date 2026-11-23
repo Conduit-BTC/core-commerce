@@ -1,39 +1,49 @@
-import { createWalletReceivingInvoice } from "@conduit/core/engine/wallet/wallet-receiving"
+import { createWalletReceivingInvoice } from "../wallet/wallet-receiving"
 import {
   receivingWalletBindingSchema,
   type ReceivingWalletBinding,
-} from "@conduit/core/protocol/checkout/receiving-wallet-binding"
+} from "../../protocol/checkout/receiving-wallet-binding"
+import { getProfilePaymentAddress } from "../../protocol/identity/profile-frontier"
+import { loadSelectedProfileContext } from "../account/profile-cache"
+import { canMockInvoice, mockMakeInvoice } from "../wallet/mock-invoice"
 import {
-  getProfilePaymentAddress,
-  loadSelectedProfileContext,
-  canMockInvoice,
-  db,
   fetchLnurlInvoice,
   fetchLnurlPayMetadata,
-  getCommerceInbox,
+} from "../../wallets/lightning-address/lnurl"
+import { getCommerceInbox } from "../messaging/commerce-inbox"
+import {
   isValidLud16Address,
-  mockMakeInvoice,
   normalizeLightningInvoice,
-  normalizePubkey,
+  type LnurlPayMetadata,
+} from "../../protocol/checkout/lightning-invoice"
+import { normalizePubkey } from "../../protocol/kernel/pubkey"
+import {
   nwcGetInfo,
   nwcMakeInvoice,
-  publishMerchantOrderMessage,
-  RelayPublishDiagnosticsError,
-  validateLightningInvoiceForPayment,
-  weblnMakeInvoice,
-  type LnurlPayMetadata,
-  type MerchantOrderDelivery,
   type NwcConnection,
   type NwcGetInfoResult,
-  type PublishMerchantOrderMessageInput,
+} from "../../wallets/nwc/nwc"
+import {
+  publishMerchantOrderMessage,
   type PublishMerchantOrderMessageResult,
-  type StoredMerchantPendingInvoice,
-} from "@conduit/core"
-
-export type MerchantInvoiceSource = StoredMerchantPendingInvoice["source"]
-export type MerchantPendingInvoice = StoredMerchantPendingInvoice
-
-export type MerchantInvoiceActionSource = Exclude<MerchantInvoiceSource, "mock">
+} from "./merchant-order-publish"
+import { RelayPublishDiagnosticsError } from "../runtime/relay-publish"
+import { validateLightningInvoiceForPayment } from "../wallet/lightning-network"
+import { weblnMakeInvoice } from "../../wallets/webln/webln"
+import type {
+  MerchantOrderDelivery,
+  PublishMerchantOrderMessageInput,
+} from "../../protocol/orders/merchant-order-delivery"
+import {
+  type MerchantInvoiceSource,
+  type MerchantPendingInvoice,
+  type MerchantInvoiceScope,
+  type RetryMerchantInvoiceInput,
+  type MerchantInvoiceStatus,
+  pendingInvoiceId,
+} from "../../protocol/orders/merchant-invoice-rules"
+import type { MerchantPendingInvoiceStore } from "../ports/merchant-pending-invoice-store"
+import { DexieMerchantPendingInvoiceStore } from "../../platform-web/storage-dexie/merchant-pending-invoice-repository"
 
 export type MerchantInvoiceSelection =
   | { type: "wallet"; walletId: string }
@@ -42,12 +52,6 @@ export type MerchantInvoiceSelection =
   | { type: "nwc"; connection: NwcConnection }
   | { type: "manual"; invoice: string }
 
-export type MerchantInvoiceScope = {
-  merchantPubkey: string
-  buyerPubkey: string
-  orderId: string
-}
-
 export type CreateMerchantInvoiceInput = MerchantInvoiceScope & {
   amountSats: number
   note?: string
@@ -55,32 +59,6 @@ export type CreateMerchantInvoiceInput = MerchantInvoiceScope & {
   source: MerchantInvoiceSelection
   authenticatedPubkey?: string | null
   shouldContinue?: () => boolean
-}
-
-export type RetryMerchantInvoiceInput = MerchantInvoiceScope & {
-  authenticatedPubkey?: string | null
-  shouldContinue?: () => boolean
-}
-
-export type MerchantInvoiceStatus =
-  | { state: "none" }
-  | {
-      state: "pending" | "sent" | "accepted_unrecorded" | "delivery_unknown"
-    }
-
-export interface MerchantPendingInvoiceStore {
-  get(
-    merchantPubkey: string,
-    orderId: string
-  ): Promise<MerchantPendingInvoice | null>
-  put(invoice: MerchantPendingInvoice): Promise<void>
-  delete(merchantPubkey: string, orderId: string): Promise<void>
-}
-
-type PendingInvoiceTable = {
-  get(id: string): Promise<StoredMerchantPendingInvoice | undefined>
-  put(invoice: StoredMerchantPendingInvoice): Promise<unknown>
-  delete(id: string): Promise<void>
 }
 
 export interface MerchantInvoiceLockManager {
@@ -140,19 +118,6 @@ export interface MerchantInvoiceModule {
   ): Promise<PublishMerchantOrderMessageResult | void>
 }
 
-const MERCHANT_INVOICE_SOURCES: readonly MerchantInvoiceSource[] = [
-  "wallet",
-  "profile_lud16",
-  "webln",
-  "nwc",
-  "manual",
-  "mock",
-]
-
-function pendingInvoiceId(merchantPubkey: string, orderId: string): string {
-  return `${merchantPubkey}:${orderId}`
-}
-
 function validateScope(input: MerchantInvoiceScope): MerchantInvoiceScope {
   const merchantPubkey = normalizePubkey(input.merchantPubkey)
   const buyerPubkey = normalizePubkey(input.buyerPubkey)
@@ -169,77 +134,6 @@ function validateScope(input: MerchantInvoiceScope): MerchantInvoiceScope {
     throw new Error("A valid order is required.")
   }
   return { merchantPubkey, buyerPubkey, orderId }
-}
-
-function parseStoredPendingInvoice(
-  value: StoredMerchantPendingInvoice | undefined,
-  expectedId: string
-): MerchantPendingInvoice | null {
-  if (!value) return null
-  const merchantPubkey = normalizePubkey(value.merchantPubkey)
-  const buyerPubkey = normalizePubkey(value.buyerPubkey)
-  const orderId = value.orderId
-  if (
-    value.id !== expectedId ||
-    !merchantPubkey ||
-    !buyerPubkey ||
-    typeof orderId !== "string" ||
-    !orderId.trim() ||
-    orderId !== orderId.trim() ||
-    value.id !== pendingInvoiceId(merchantPubkey, orderId) ||
-    typeof value.invoice !== "string" ||
-    !value.invoice ||
-    !Number.isSafeInteger(value.amountMsats) ||
-    value.amountMsats <= 0 ||
-    (value.note !== undefined && typeof value.note !== "string") ||
-    (value.delivery !== "buyer_and_self" && value.delivery !== "self_only") ||
-    !MERCHANT_INVOICE_SOURCES.includes(value.source) ||
-    (value.receivingWallet !== undefined &&
-      !receivingWalletBindingSchema.safeParse(value.receivingWallet).success) ||
-    !Number.isSafeInteger(value.invoiceExpiresAt) ||
-    (value.deliveryState !== "pending" && value.deliveryState !== "sent") ||
-    !Number.isSafeInteger(value.updatedAt)
-  ) {
-    throw new Error("Invalid saved invoice state cannot be replaced.")
-  }
-
-  return {
-    ...value,
-    merchantPubkey,
-    buyerPubkey,
-    orderId,
-  }
-}
-
-export class DexieMerchantPendingInvoiceStore implements MerchantPendingInvoiceStore {
-  constructor(
-    private readonly table: PendingInvoiceTable = db.merchantPendingInvoices
-  ) {}
-
-  async get(
-    merchantPubkey: string,
-    orderId: string
-  ): Promise<MerchantPendingInvoice | null> {
-    const merchant = normalizePubkey(merchantPubkey)
-    const normalizedOrderId = orderId.trim()
-    if (!merchant || !normalizedOrderId) return null
-    const id = pendingInvoiceId(merchant, normalizedOrderId)
-    return parseStoredPendingInvoice(await this.table.get(id), id)
-  }
-
-  async put(invoice: MerchantPendingInvoice): Promise<void> {
-    const parsed = parseStoredPendingInvoice(invoice, invoice.id)
-    if (!parsed)
-      throw new Error("Cannot persist invalid pending invoice state.")
-    await this.table.put(parsed)
-  }
-
-  async delete(merchantPubkey: string, orderId: string): Promise<void> {
-    const merchant = normalizePubkey(merchantPubkey)
-    const normalizedOrderId = orderId.trim()
-    if (!merchant || !normalizedOrderId) return
-    await this.table.delete(pendingInvoiceId(merchant, normalizedOrderId))
-  }
 }
 
 /** Resolve only the exact device-retained issuer; missing authority needs manual review. */

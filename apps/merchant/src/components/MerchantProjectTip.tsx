@@ -12,10 +12,10 @@ import {
   useProjectTipReceipt,
   validateLightningInvoiceForPayment,
   type PreparedProjectTip,
+  classifyMerchantTipPaymentError,
 } from "@conduit/core"
 import { ProjectTip, type ProjectTipPayResult } from "@conduit/ui"
 import { useNwcConnection } from "../hooks/useNwcConnection"
-import { classifyMerchantTipPaymentError } from "../lib/project-tip-payment"
 
 export function MerchantProjectTip({ className }: { className?: string }) {
   const auth = useAuth()

@@ -1,11 +1,14 @@
 import { UserRound } from "lucide-react"
-import { type MerchantConversationSummary, type Profile } from "@conduit/core"
+import {
+  type MerchantConversationSummary,
+  type Profile,
+  getMerchantOrderPlacedAt,
+  isMerchantGuestOrder,
+} from "@conduit/core"
 import { Avatar, AvatarFallback, AvatarImage, StatusPill } from "@conduit/ui"
 import {
   getMerchantBuyerDisplayName,
   getMerchantConversationStatusDisplay,
-  getMerchantOrderPlacedAt,
-  isMerchantGuestOrder,
 } from "../lib/order-phase"
 
 export function BuyerAvatar({

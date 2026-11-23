@@ -29,16 +29,14 @@ import {
   useAuth,
   useProfile,
   type NwcGetInfoResult,
-} from "@conduit/core"
-
-import {
   getMerchantNwcAddressStatus,
   getMerchantPaymentVerificationCandidates,
   verifyMerchantPaymentCandidates,
   type MerchantNwcAddressStatus,
-} from "../lib/merchant-payment-verification"
+  loadMerchantInvoiceReceivingAuthority,
+} from "@conduit/core"
+
 import { getNwcConnectionCacheKey, getNwcUriStorageKey } from "../lib/readiness"
-import { loadMerchantInvoiceReceivingAuthority } from "../lib/merchant-invoice"
 import { useNwcConnection } from "./useNwcConnection"
 
 type VerificationRunState = {

@@ -3,8 +3,8 @@ import {
   getNwcErrorCode,
   isNwcPrePublishDiagnosticCode,
   isNwcWalletRefusalErrorCode,
-  type NwcConnection,
-} from "@conduit/core"
+} from "../../wallets/nwc/nwc-diagnostics"
+import type { NwcConnection } from "../../wallets/nwc/nwc"
 
 export function classifyMerchantTipPaymentError(
   error: unknown,

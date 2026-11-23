@@ -12,6 +12,9 @@ import {
   useAuth,
   useProfiles,
   type ParsedOrderMessage,
+  getMerchantConversationQueue,
+  isMerchantGuestOrder,
+  type OrderQueueTab,
 } from "@conduit/core"
 import {
   ArrowRight,
@@ -48,11 +51,6 @@ import {
 import { parseMerchantAuthHandoffSearch } from "../lib/market-links"
 import { useDisplayBtcUsdRate } from "@conduit/core"
 import { useMerchantReadinessState } from "../hooks/useMerchantReadinessContext"
-import {
-  getMerchantConversationQueue,
-  isMerchantGuestOrder,
-  type OrderQueueTab,
-} from "../lib/order-phase"
 import { type MerchantSetupReadiness } from "../lib/readiness"
 
 export const Route = createFileRoute("/")({

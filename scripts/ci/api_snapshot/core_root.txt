@@ -1,5 +1,5 @@
 # @conduit/core
-# 2231 names: 1340 value, 862 type, 29 value+type
+# 2271 names: 1367 value, 875 type, 29 value+type
 value      ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE
 value      ACCOUNT_NETWORK_LOCAL_STATE_VERSION
 value      ACCOUNT_NETWORK_ROUTING_POLICY_VERSION
@@ -229,6 +229,7 @@ type       ConversationListQuery
 type       ConversationMessageSchema
 type       ConversationSummary
 type       CountryOption
+type       CreateMerchantInvoiceInput
 type       CurrencyAmountNormalization
 value      DEFAULT_BROADCAST_FANOUT
 value      DEFAULT_CHECKOUT_SHIPPING
@@ -411,18 +412,28 @@ type       MerchantInventoryOrderItem
 type       MerchantInventoryPriorStockAdjustment
 type       MerchantInventoryProduct
 type       MerchantInventoryRecoveryResult
+type       MerchantInvoiceActionSource
+type       MerchantInvoiceDependencies
 type       MerchantInvoicePaymentBindingResult
 type       MerchantInvoiceReopenEvidence
+type       MerchantInvoiceSelection
 type       MerchantLnurlPreflight
+type       MerchantNwcAddressStatus
 type       MerchantOrderAction
 type       MerchantOrderActionKind
 type       MerchantOrderCancellation
+type       MerchantOrderCommunication
 type       MerchantOrderDelivery
 type       MerchantOrderParticipants
 type       MerchantOrderReopenTransition
+type       MerchantOrderSort
 type       MerchantOrderState
+type       MerchantPaymentConfirmationInput
+type       MerchantPaymentConfirmationTarget
 type       MerchantPaymentProfileState
 type       MerchantPaymentReadiness
+type       MerchantPendingInvoice
+type       MerchantPendingInvoiceStore
 type       MerchantShippingArea
 type       MerchantShippingCountry
 type       MerchantShippingPolicyReadResult
@@ -532,8 +543,10 @@ type       OrderPaymentStatus
 type       OrderPaymentTarget
 type       OrderPaymentTargetReplacementAdmission
 type       OrderPaymentWalletSuccessRecoveryInput
+type       OrderPhaseTab
 type       OrderProofDeliveryStatus
 type       OrderPublicZapSigner
+type       OrderQueueTab
 type       OrderRelayDelivery
 type       OrderRelayDeliveryPublisher
 type       OrderRelayDeliveryRecord
@@ -1139,6 +1152,7 @@ value      buildLightningPaymentProofMessage
 value      buildMarketCheckoutBuyUrl
 value      buildMarketCheckoutCartUrl
 value      buildMarketProductShareUrl
+value      buildMerchantOrderActionView
 value      buildMerchantOrderReviewUrl
 value      buildMerchantOrderRumorTags
 value      buildMerchantTrustSocialSummary
@@ -1169,6 +1183,7 @@ value      cachePublishedMerchantOrderMessage
 value      cacheSignedProductDeletionEvent
 value      cacheSignedProductListingEvent
 value      canClaimManualInvoiceReport
+value      canMerchantIssueOrderInvoice
 value      canMockInvoice
 value      canObserveOrderPublicZapReceipt
 value      canStartAuthConnection
@@ -1179,6 +1194,7 @@ value      canonicalizeProductTags
 value      canonicalizeShippingCost
 value      captureCartPurchase
 value      captureCheckoutIntentFragment
+value      captureMerchantPaymentConfirmationTarget
 value      cartItemInputFromProductSelection
 value      cartItemsMatchCurrentProducts
 value      checkOrderPaymentAddressForRenewal
@@ -1194,6 +1210,7 @@ value      claimOrderLifecyclePrivateFallbackPayment
 value      claimOrderLifecycleUpdatedAddressPayment
 value      claimOrderPaymentProofDelivery
 value      classifyAccountNetworkPersonalRelayEvidence
+value      classifyMerchantTipPaymentError
 value      classifyNostrSignerError
 value      classifyNwcPaymentError
 value      classifyPrivateMessageKind
@@ -1235,6 +1252,7 @@ value      config
 value      configure
 value      configuredRelayTargets
 value      confirmLocalProductStockRecovery
+value      confirmMerchantPayment
 value      consumeCartPurchase
 value      consumeHudZapIntent
 value      consumeValidatedGuestOrderCompanionScope
@@ -1258,12 +1276,14 @@ value      createBoundedLimiter
 value      createCandidateNetworkRelayRow
 value      createCartItemFromProduct
 value      createDefaultAccountNetworkRoutingPolicy
+value      createDefaultMerchantInvoiceModule
 value      createDefaultRelaySettings
 value      createInMemoryAccountNetworkLocalStateRepository
 value      createInMemoryAccountNetworkMutationRepository
 value      createInMemoryInboxDeclarationEvidenceRepository
 value      createInMemoryOwnerRelayListEvidenceRepository
 value      createLegacyDmDecrypt
+value      createMerchantInvoiceModule
 value      createOrderCompanionNotificationRumor
 value      createOrderLifecycle
 value      createOrderRelayDeliveryRepository
@@ -1476,17 +1496,28 @@ value      getLocalProductStockRecoveryForOrder
 value      getMarketplaceProducts
 value      getMarketplaceProductsProgressive
 value      getMediaServerPreferencesStorageKey
+value      getMerchantConversationCommunication
 value      getMerchantConversationList
+value      getMerchantConversationPhase
+value      getMerchantConversationQueue
+value      getMerchantConversationState
 value      getMerchantInventoryAcceptedOrder
 value      getMerchantInventoryProduct
+value      getMerchantNwcAddressStatus
 value      getMerchantOrderActions
 value      getMerchantOrderDeliveryRecipients
+value      getMerchantOrderFulfillment
 value      getMerchantOrderFulfillmentMode
+value      getMerchantOrderPhase
+value      getMerchantOrderPlacedAt
 value      getMerchantOrderPublishTarget
 value      getMerchantOrderReopenTransition
+value      getMerchantOrderSelection
+value      getMerchantOrderSummary
 value      getMerchantPaymentLud16
 value      getMerchantPaymentProfileState
 value      getMerchantPaymentReadiness
+value      getMerchantPaymentVerificationCandidates
 value      getMerchantProfileAuthenticatedPubkey
 value      getMerchantShippingPolicyCoordinate
 value      getMerchantStorefront
@@ -1687,8 +1718,11 @@ value      isListingMarketVisible
 value      isListingPurchasable
 value      isMainnet
 value      isMarketBrowseRefreshStale
+value      isMerchantConversationActiveFulfillment
+value      isMerchantGuestOrder
 value      isMerchantInvoicePaymentActionBound
 value      isMerchantOrderAccepted
+value      isMerchantOrderActionSurfacePending
 value      isMerchantOrderPaid
 value      isMockPayments
 value      isMsatsLikeCurrency
@@ -1740,6 +1774,7 @@ value      listOrderLifecycles
 value      listSessionGuestOrderIds
 value      loadMediaServerDraft
 value      loadMediaServerPreferenceRecord
+value      loadMerchantInvoiceReceivingAuthority
 value      loadProfileCacheSnapshot
 value      loadRelaySettings
 value      loadRelaySettingsForPlan
@@ -1906,6 +1941,7 @@ value      prepareProductListingDeliveryJob
 value      prepareProjectTip
 value      prepareProtectedReadRefreshState
 value      prepareRemoteSignerSessionStorage
+value      prepareShippingUpdate
 value      previewShippingPolicy
 value      primeInboxDeclarationCache
 value      primeInboxDeclarationEvidence
@@ -2042,6 +2078,7 @@ value      resolveConduitSession
 value      resolveDmCompatibilityOrderRoutingEnabled
 value      resolveE2eRelayIsolation
 value      resolveInboxDeclaration
+value      resolveMerchantPaymentConfirmationSelection
 value      resolveOwnerRelayList
 value      resolvePerspectiveAuthorPubkeys
 value      resolveProductCartFulfillment
@@ -2079,6 +2116,7 @@ value      revokeAuthSessionAuthority
 value      rollbackAndAbandonRemoteSignerConnection
 value      rollbackAuthSession
 value      rollbackNewRemoteSignerSession
+value      runExclusiveOrderAction
 value      runOrderPayment
 value      runOrderPaymentWithRenewedInvoice
 value      runOrderPrivateFallback
@@ -2142,6 +2180,7 @@ value      shouldEnforceNip01ProfileMinimumFields
 value      shouldPreserveCheckoutOrderAttempt
 value      shouldRetireAuthSessionAfterAuthorityChange
 value      snapshotRelayHealth
+value      sortMerchantConversations
 value      sortStoreFacetOptionsByRecentPublisher
 value      splitMerchantHydrationTargets
 value      stageOrderRelayDelivery
@@ -2214,6 +2253,7 @@ value      validateShippingFields
 value      validateZapInvoiceDescriptionBinding
 value      validateZapReceiptEvent
 value      verifyAnonZapProviderAttestation
+value      verifyMerchantPaymentCandidates
 value      verifyOmfZapoutReceiptAuthority
 value      verifyRemoteSignerConnection
 value      verifySignedEventBatches

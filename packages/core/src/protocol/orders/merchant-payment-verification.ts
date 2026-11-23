@@ -1,13 +1,12 @@
 import {
   decodeLightningInvoiceAmount,
   decodeLightningInvoicePaymentHash,
-  type MerchantConversationSummary,
-  type NwcLookupInvoiceResult,
-} from "@conduit/core"
+} from "../checkout/lightning-invoice"
+import type { MerchantConversationSummary } from "./order-conversation-summary"
 import {
   getMerchantConversationCommunication,
   getMerchantConversationQueue,
-} from "./order-phase"
+} from "./merchant-order-phase"
 
 export type MerchantNwcAddressStatus =
   "match" | "mismatch" | "unconfirmed" | "missing_profile"
@@ -27,79 +26,6 @@ export type MerchantPaymentVerificationResult = {
   checked: number
   verified: number
   lookupFailures: number
-}
-
-function getMerchantPaymentEvidenceKey(
-  candidate: MerchantPaymentVerificationCandidate
-): string {
-  // A later buyer proof is new evidence for the same invoice, not a new
-  // settlement. Keep confirmation suppression scoped to that exact intent.
-  return JSON.stringify([
-    candidate.orderId,
-    candidate.buyerPubkey,
-    candidate.invoice.trim().toLowerCase(),
-    candidate.expectedAmountMsats,
-  ])
-}
-
-export async function verifyMerchantPaymentCandidates({
-  candidates,
-  confirmedEvidence,
-  lookupInvoice,
-  publishConfirmation,
-}: {
-  candidates: MerchantPaymentVerificationCandidate[]
-  confirmedEvidence: Set<string>
-  lookupInvoice: (
-    candidate: MerchantPaymentVerificationCandidate
-  ) => Promise<NwcLookupInvoiceResult>
-  publishConfirmation: (
-    candidate: MerchantPaymentVerificationCandidate
-  ) => Promise<void>
-}): Promise<MerchantPaymentVerificationResult> {
-  const pendingCandidates = candidates.filter(
-    (candidate) =>
-      !confirmedEvidence.has(getMerchantPaymentEvidenceKey(candidate))
-  )
-  let checked = 0
-  let verified = 0
-  let lookupFailures = 0
-  const matches: Array<{
-    candidate: MerchantPaymentVerificationCandidate
-    paymentHash: string
-  }> = []
-
-  for (const candidate of pendingCandidates) {
-    try {
-      const settlement = await lookupInvoice(candidate)
-      checked += 1
-      if (isNwcSettlementMatch(candidate, settlement)) {
-        matches.push({
-          candidate,
-          paymentHash: settlement.paymentHash.toLowerCase(),
-        })
-      }
-    } catch {
-      lookupFailures += 1
-    }
-  }
-
-  const paymentHashCounts = new Map<string, number>()
-  for (const match of matches) {
-    paymentHashCounts.set(
-      match.paymentHash,
-      (paymentHashCounts.get(match.paymentHash) ?? 0) + 1
-    )
-  }
-
-  for (const match of matches) {
-    if (paymentHashCounts.get(match.paymentHash) !== 1) continue
-    await publishConfirmation(match.candidate)
-    confirmedEvidence.add(getMerchantPaymentEvidenceKey(match.candidate))
-    verified += 1
-  }
-
-  return { checked, verified, lookupFailures }
 }
 
 function normalizeLud16(value: string | null | undefined): string | null {
@@ -251,37 +177,5 @@ export function getMerchantPaymentVerificationCandidates(
   return candidates.filter(
     (candidate) =>
       invoiceOrders.get(candidate.invoice.toLowerCase())?.size === 1
-  )
-}
-
-export function isNwcSettlementMatch(
-  candidate: MerchantPaymentVerificationCandidate,
-  settlement: NwcLookupInvoiceResult,
-  now = Date.now()
-): boolean {
-  if (settlement.type !== "incoming" || settlement.state !== "settled") {
-    return false
-  }
-  if (
-    settlement.invoice.trim().toLowerCase() !== candidate.invoice.toLowerCase()
-  ) {
-    return false
-  }
-  if (settlement.amountMsats !== candidate.expectedAmountMsats) return false
-  const invoiceHash = decodeLightningInvoicePaymentHash(candidate.invoice)
-  if (!invoiceHash || settlement.paymentHash.toLowerCase() !== invoiceHash)
-    return false
-  if (
-    candidate.paymentHash &&
-    settlement.paymentHash.toLowerCase() !== candidate.paymentHash.toLowerCase()
-  ) {
-    return false
-  }
-  if (!settlement.settledAt) return false
-  const settledAtMs = settlement.settledAt * 1000
-  const clockToleranceMs = 5 * 60_000
-  return (
-    settledAtMs >= candidate.orderCreatedAt - clockToleranceMs &&
-    settledAtMs <= now + clockToleranceMs
   )
 }

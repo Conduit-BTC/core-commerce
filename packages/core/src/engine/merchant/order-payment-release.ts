@@ -1,19 +1,9 @@
 import {
   publishMerchantOrderMessage,
-  type MerchantOrderDelivery,
-  type OrderSchema,
   type PublishMerchantOrderMessageResult,
-} from "@conduit/core"
+} from "./merchant-order-publish"
+import type { MerchantPaymentConfirmationInput } from "../../protocol/orders/order-payment-release"
 
-export interface MerchantPaymentConfirmationInput {
-  merchantPubkey: string
-  buyerPubkey: string
-  orderId: string
-  delivery: MerchantOrderDelivery
-  order: OrderSchema | null
-  authenticatedPubkey?: string | null
-  shouldContinue?: () => boolean
-}
 interface PaymentConfirmationDependencies {
   publishPaid(
     input: MerchantPaymentConfirmationInput

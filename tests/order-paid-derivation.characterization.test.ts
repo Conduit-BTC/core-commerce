@@ -19,13 +19,11 @@ import {
   buildOrderViewModel,
   getOrderFilterPhase,
   isBuyerOrderPaid,
-} from "@conduit/core"
-import {
   canMerchantIssueOrderInvoice,
   getMerchantConversationQueue,
   getMerchantConversationState,
   getMerchantOrderPhase,
-} from "../apps/merchant/src/lib/order-phase"
+} from "@conduit/core"
 
 const buyer = "b".repeat(64)
 const merchant = "a".repeat(64)

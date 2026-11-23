@@ -6,8 +6,9 @@ import {
   type MerchantConversationSummary,
   type ParsedOrderMessage,
   type PricingRateInput,
+  getMerchantConversationPhase,
+  type OrderPhaseTab,
 } from "@conduit/core"
-import { getMerchantConversationPhase, type OrderPhaseTab } from "./order-phase"
 
 export interface TimeBucketPoint {
   /** Bucket start (ms). */

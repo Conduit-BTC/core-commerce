@@ -15,15 +15,13 @@ import {
   RelayPublishDiagnosticsError,
   type PublishMerchantOrderMessageInput,
   type PublishMerchantOrderMessageResult,
-} from "@conduit/core"
-import {
   createMerchantInvoiceModule,
   loadMerchantInvoiceReceivingAuthority,
   type CreateMerchantInvoiceInput,
   type MerchantInvoiceDependencies,
   type MerchantPendingInvoice,
   type MerchantPendingInvoiceStore,
-} from "../apps/merchant/src/lib/merchant-invoice"
+} from "@conduit/core"
 import {
   bolt11PaymentHashField,
   bolt11PlainDescriptionField,
