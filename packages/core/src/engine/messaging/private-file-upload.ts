@@ -9,8 +9,8 @@ import {
 import {
   readMediaServerPreferences,
   loadMediaServerDraft,
-} from "../../legacy/media-server-preferences"
-import { resolveProductImageUploadTarget } from "../../legacy/product-image-upload"
+} from "../account/media-server-preferences"
+import { resolveProductImageUploadTarget } from "../../protocol/catalog/product-image-plan"
 import { encodeBlossomAuthorizationHeader } from "../../platform-web/media/blossom-auth"
 import { getAccountSigner } from "../account/session-signer"
 import {

@@ -6,50 +6,53 @@ import type {
   ProductDeletionRelayRole,
   ProductDeletionRelayTarget,
   ProductListingDeliveryJob,
-} from "../db"
-import { normalizePublicWebSocketUrl } from "../protocol/network"
+} from "../../db"
+import { normalizePublicWebSocketUrl } from "../../protocol/network"
 import {
   isProductDeletedByNip09,
   validateProductDeletionEvent,
-} from "../protocol/catalog/product-deletion"
-import { EVENT_KINDS } from "../protocol/kernel"
+} from "../../protocol/catalog/product-deletion"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,
-} from "./product-listing-delivery"
-import type { SignedPublicNostrEvent } from "../protocol/kernel"
-import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
-import type { VerifiedNostrEvent } from "../protocol/kernel"
-import { getConfiguredIsolatedE2eRelayUrl } from "../engine/runtime/relay-settings"
+} from "../../protocol/catalog/product-listing-delivery-family"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel"
+import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
+import type { VerifiedNostrEvent } from "../../protocol/kernel"
+import { getConfiguredIsolatedE2eRelayUrl } from "../runtime/relay-settings"
 import {
   normalizeUntrustedRelayHintsForContext,
   tryNormalizeRelayUrl,
-} from "../protocol/network"
-import { config } from "../config"
+} from "../../protocol/network"
+import { config } from "../../config"
 import {
   configuredRelayTargets,
   filterEligibleAccountRelayTargets,
-} from "../engine/account/account-network-local-state"
-import type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
+} from "../account/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
-} from "../protocol/network/relay-authority"
+} from "../../protocol/network/relay-authority"
 import {
   cloneJob,
   cloneRelayPlan,
   cloneSignedEvent,
   signedEventMatches,
-} from "../protocol/catalog/product-deletion-delivery-job"
-import type { ProductDeletionOutboxRepository } from "../engine/ports/product-deletion-outbox-repository"
-import { dexieProductDeletionOutboxRepository } from "../platform-web/storage-dexie/product-deletion-outbox-repository"
+} from "../../protocol/catalog/product-deletion-delivery-job"
+import type { ProductDeletionOutboxRepository } from "../ports/product-deletion-outbox-repository"
+import { dexieProductDeletionOutboxRepository } from "../../platform-web/storage-dexie/product-deletion-outbox-repository"
 import {
   getCompanionProductListingOutboxRow,
   loadProductListingOutboxRowsByDeletionAuthor,
-} from "../platform-web/storage-dexie/product-listing-outbox-repository"
-
-export type { ProductDeletionOutboxRepository } from "../engine/ports/product-deletion-outbox-repository"
+} from "../../platform-web/storage-dexie/product-listing-outbox-repository"
+import type {
+  PersistProductDeletionDeliveryInput,
+  ProductDeletionPublisherResult,
+  ProductDeletionRelayPlanInput,
+} from "../../protocol/catalog/product-deletion-delivery-plan"
 
 const DEFAULT_RETRY_DELAY_MS = 30_000
 const MAX_REJECTED_RETRY_DELAY_MS = 30 * 60_000
@@ -59,23 +62,6 @@ const ROLE_ORDER: readonly ProductDeletionRelayRole[] = [
   "source",
   "conduit",
 ]
-
-export interface ProductDeletionRelayPlanInput {
-  /** Current relay output from the authenticated author's write planner. */
-  currentWriteRelayUrls: readonly string[]
-  /** Exact current-write subset contributed by the app layer. */
-  currentAppRelayUrls?: readonly string[]
-  /** Exact current-write subset contributed by the personal NIP-65 layer. */
-  currentPersonalRelayUrls?: readonly string[]
-  /** Untrusted source provenance retained with product observations. */
-  sourceRelayUrls: readonly string[]
-  canonicalConduitRelayUrl: string
-}
-
-export interface PersistProductDeletionDeliveryInput extends ProductDeletionRelayPlanInput {
-  signedEvent: SignedPublicNostrEvent
-  companionListingJobId?: string
-}
 
 /** Historical ACKs remain source hints even when a superseded cache row is pruned.
  * They never restore listing authority or confer owner-selected relay access.
@@ -138,10 +124,6 @@ export async function readProductDeletionAcknowledgedSourceRelayUrls(
   return collectProductDeletionAcknowledgedSourceRelayUrls(signedDeletion, jobs)
 }
 
-export type ProductDeletionPublisherResult = {
-  status: Exclude<ProductDeletionRelayDeliveryStatus, "pending">
-}
-
 /**
  * A delivery adapter must classify relay outcomes structurally. Provider error
  * text is intentionally excluded from durable state and diagnostics.
@@ -167,7 +149,7 @@ export type ProductDeletionRelayPublisher = (input: {
     "get"
   >
   ownerRelayListEvidenceRepository?: Pick<
-    import("../engine/runtime/owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
+    import("../runtime/owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
     "get"
   >
 }) => Promise<ProductDeletionPublisherResult>
@@ -183,7 +165,7 @@ export interface ProductDeletionDeliveryOptions {
     "get"
   >
   ownerRelayListEvidenceRepository?: Pick<
-    import("../engine/runtime/owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
+    import("../runtime/owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
     "get"
   >
   now?: () => number

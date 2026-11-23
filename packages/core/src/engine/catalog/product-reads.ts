@@ -1,9 +1,9 @@
-import { compareCommercePrices } from "../protocol/pricing"
-import type { Product } from "../types"
-import { EVENT_KINDS } from "../protocol/kernel"
-import { NostrSignerError } from "../engine/ports/nostr-event-signer"
-import { canonicalizeProductTags } from "../protocol/catalog/product-event"
-import type { PublicReadScope } from "../engine/shop/public-feed-read-scope"
+import { compareCommercePrices } from "../../protocol/pricing"
+import type { Product } from "../../types"
+import { EVENT_KINDS } from "../../protocol/kernel"
+import { NostrSignerError } from "../ports/nostr-event-signer"
+import { canonicalizeProductTags } from "../../protocol/catalog/product-event"
+import type { PublicReadScope } from "../shop/public-feed-read-scope"
 import {
   filterProductRecordsForRead,
   filterExactProductRecordsForRead,
@@ -13,18 +13,20 @@ import {
   withProductFamilyRecordReadEvidence,
   mergeProductRecordSources,
   type CommerceProductRecord,
-} from "../protocol/catalog/product-selection"
-import { getProductLookupIds } from "../engine/shop/product-lookup-ids"
+} from "../../protocol/catalog/product-selection"
+import { getProductLookupIds } from "../shop/product-lookup-ids"
 import {
   cacheProductRecords,
-  filterDeletedProductRecords,
-  mergeDeletionTimestamps,
   getCachedProductRecords,
   getCachedExactProductRecords,
   getLocalProductDeletionTimestamps,
+} from "./product-cache"
+import {
+  filterDeletedProductRecords,
+  mergeDeletionTimestamps,
   type CachedProductReadOptions,
   type DeletionTimestamps,
-} from "./commerce-product-cache"
+} from "../../protocol/catalog/product-cache-rules"
 import type {
   CommerceFreshnessMeta,
   CommerceQueryMeta,
@@ -37,7 +39,11 @@ import type {
   ProductDetailQuery,
   ProductsByIdsOptions,
   ProductsByIdsResult,
-} from "./commerce"
+} from "../../legacy/commerce"
+import {
+  applyProductLimit,
+  getProductRawEventLimit,
+} from "../../protocol/catalog/product-query"
 
 /** Existing transport and facade metadata remain composed by commerce.ts. */
 export interface StorefrontReadDependencies {
@@ -121,11 +127,6 @@ export interface ProductDetailReadDependencies {
   readonly now: () => number
 }
 
-const PRODUCT_RAW_EVENT_LIMIT_DEFAULT = 600
-const PRODUCT_RAW_EVENT_LIMIT_FLOOR = 100
-const PRODUCT_RAW_EVENT_LIMIT_MAX = 1_200
-const PRODUCT_RAW_EVENT_OVERFETCH_FACTOR = 6
-
 function normalizeText(value: string | undefined): string {
   return (value ?? "").trim().toLowerCase()
 }
@@ -200,33 +201,6 @@ export function sortProducts(
           b.product.updatedAt - a.product.updatedAt
       )
   }
-}
-
-export function applyProductLimit(
-  records: CommerceProductRecord[],
-  limit: number | undefined
-): CommerceProductRecord[] {
-  return limit === undefined ? records : records.slice(0, limit)
-}
-
-export function getProductRawEventLimit(
-  displayLimit: number | undefined
-): number {
-  if (
-    displayLimit === undefined ||
-    !Number.isFinite(displayLimit) ||
-    displayLimit <= 0
-  ) {
-    return PRODUCT_RAW_EVENT_LIMIT_DEFAULT
-  }
-
-  return Math.min(
-    PRODUCT_RAW_EVENT_LIMIT_MAX,
-    Math.max(
-      PRODUCT_RAW_EVENT_LIMIT_FLOOR,
-      Math.ceil(displayLimit) * PRODUCT_RAW_EVENT_OVERFETCH_FACTOR
-    )
-  )
 }
 
 export async function getMerchantStorefront(

@@ -1,8 +1,8 @@
-import type { CachedProduct, CachedProductTombstone } from "../db"
+import type { CachedProduct, CachedProductTombstone } from "../../db"
 import {
   selectCachedProductTombstoneUpdates,
   uniqueStrings,
-} from "../protocol/catalog/cached-product-tombstone"
+} from "../../protocol/catalog/cached-product-tombstone"
 import {
   bulkGetCachedProductRows,
   loadAllCachedProductRows,
@@ -11,57 +11,63 @@ import {
   loadCachedProductRowsByMerchantPubkey,
   observeReadmittedCachedProductRows,
   storeCachedProductsTransaction,
-} from "../platform-web/storage-dexie/product-repository"
+} from "../../platform-web/storage-dexie/product-repository"
 import {
   loadAllCachedProductTombstoneRows,
   loadCachedProductTombstoneRowsByAuthorPubkeys,
   loadCachedProductTombstoneRowsByMerchantPubkey,
   observeCachedProductTombstones,
   storeCachedProductTombstonesTransaction,
-} from "../platform-web/storage-dexie/product-tombstone-repository"
-import type { Product } from "../types"
+} from "../../platform-web/storage-dexie/product-tombstone-repository"
+import type { Product } from "../../types"
 import {
   canonicalizeProductTags,
   getProductProtocolImages,
   normalizeProductSummaryForDisplay,
   parseProductEvent,
-} from "../protocol/catalog/product-event"
-import { EVENT_KINDS } from "../protocol/kernel"
-import { evaluateListingAvailability } from "../protocol/catalog"
+} from "../../protocol/catalog/product-event"
+import { EVENT_KINDS } from "../../protocol/kernel"
+import { evaluateListingAvailability } from "../../protocol/catalog"
 import {
   withListingAvailability,
   isMarketRenderableRecord,
   shouldReplaceProductRecord,
   mergeProductRecordSources,
   type CommerceProductRecord,
-} from "../protocol/catalog/product-selection"
+} from "../../protocol/catalog/product-selection"
 import {
-  isProductDeletedByNip09,
   parseProductAddressCoordinate,
   productDeletionAddressKey,
   productDeletionEventKey as scopedProductDeletionEventKey,
   validateProductDeletionEvent,
   type ProductDeletionEvidence,
-} from "../protocol/catalog/product-deletion"
+} from "../../protocol/catalog/product-deletion"
 import {
   verifySignedEventBatches,
   attachEventSourceRelayUrl,
   getEventSourceRelayUrls,
-} from "../platform-web/relay/relay-reader"
-import type { SignedPublicNostrEvent } from "../protocol/kernel"
+} from "../../platform-web/relay/relay-reader"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import {
   sameSignedPublicEvent,
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
-} from "../protocol/kernel"
-import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
+} from "../../protocol/kernel"
+import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
+import {
+  type CachedProductReadOptions,
+  toEventCreatedAtSeconds,
+  type LocalProductRevisionSnapshot,
+  type LocalProductDeletionSnapshot,
+  mergeDeletionTimestamps,
+  filterDeletedProductRecords,
+  type DeletionTimestamps,
+  setLatestDeletionEvidence,
+  isDeletedByNip09,
+  isRecordDeletedByNip09,
+} from "../../protocol/catalog/product-cache-rules"
 
 const PRODUCT_CACHE_TTL_MS = 24 * 60 * 60_000
-
-export interface CachedProductReadOptions {
-  includeStale?: boolean
-  includeMarketHidden?: boolean
-}
 
 export interface ProductCacheTestOverrides {
   now?: () => number
@@ -109,12 +115,6 @@ function getTagValue(
     if (tag[0] === name && typeof tag[1] === "string") return tag[1]
   }
   return null
-}
-
-function toEventCreatedAtSeconds(
-  event: Pick<SignedPublicNostrEvent, "created_at">
-): number {
-  return event.created_at ?? 0
 }
 
 function toCachedProduct(record: CommerceProductRecord) {
@@ -617,12 +617,6 @@ async function loadRawCachedProductTombstones(
   return await loadAllCachedProductTombstoneRows()
 }
 
-/** Selected local product revisions, scoped to a retained catalog's dependencies. */
-export type LocalProductRevisionSnapshot = Readonly<{
-  status: "loading" | "ready" | "unavailable"
-  records: readonly CommerceProductRecord[]
-}>
-
 type LocalProductRevisionObserver = {
   ids: Set<string>
   status: LocalProductRevisionSnapshot["status"]
@@ -748,13 +742,6 @@ function resetLocalProductRevisionObservation(): void {
   localProductRevisionRecords.clear()
   volatileProductRevisionRows.clear()
 }
-
-/** Local signed deletion evidence shared by retained query projections. */
-export type LocalProductDeletionSnapshot = Readonly<{
-  status: "loading" | "ready" | "unavailable"
-  revision: number
-  evidence: readonly ProductDeletionEvidence[]
-}>
 
 let localProductDeletionSnapshot: LocalProductDeletionSnapshot = {
   status: "loading",
@@ -983,24 +970,6 @@ function deletionTimestampsFromTombstones(
   return { byEventId, byAddressId }
 }
 
-export function mergeDeletionTimestamps(
-  ...frontiers: readonly DeletionTimestamps[]
-): DeletionTimestamps {
-  const byEventId = new Map<string, ProductDeletionEvidence>()
-  const byAddressId = new Map<string, ProductDeletionEvidence>()
-
-  for (const frontier of frontiers) {
-    for (const [key, evidence] of frontier.byEventId) {
-      setLatestDeletionEvidence(byEventId, key, evidence)
-    }
-    for (const [key, evidence] of frontier.byAddressId) {
-      setLatestDeletionEvidence(byAddressId, key, evidence)
-    }
-  }
-
-  return { byEventId, byAddressId }
-}
-
 async function mergeObservedDeletionTimestampsWithLocal(
   observed: DeletionTimestamps,
   authors: readonly string[]
@@ -1040,15 +1009,6 @@ export async function getLocalProductDeletionTimestamps(
     if (volatileRows.length === 0) throw error
   }
   return deletionTimestampsFromTombstones([...persistedRows, ...volatileRows])
-}
-
-export function filterDeletedProductRecords(
-  records: CommerceProductRecord[],
-  deletionTimestamps: DeletionTimestamps
-): CommerceProductRecord[] {
-  return records.filter(
-    (record) => !isRecordDeletedByNip09(record, deletionTimestamps)
-  )
 }
 
 export async function cacheSignedProductListingEvent(
@@ -1322,56 +1282,6 @@ export async function cacheProductRecords(
   }
 }
 
-export type DeletionTimestamps = {
-  byEventId: Map<string, ProductDeletionEvidence>
-  byAddressId: Map<string, ProductDeletionEvidence>
-}
-
-function setLatestDeletionEvidence(
-  map: Map<string, ProductDeletionEvidence>,
-  key: string,
-  value: ProductDeletionEvidence
-): void {
-  const existing = map.get(key)
-  if (
-    !existing ||
-    value.deletedAt > existing.deletedAt ||
-    (value.deletedAt === existing.deletedAt &&
-      value.deletionEventId <= existing.deletionEventId)
-  ) {
-    map.set(key, value)
-  }
-}
-
-function isDeletedByNip09(
-  event: Pick<SignedPublicNostrEvent, "id" | "pubkey" | "created_at">,
-  addressId: string | null,
-  deletionTimestamps: DeletionTimestamps
-): boolean {
-  const createdAt = toEventCreatedAtSeconds(event)
-  const eventKey = event.id
-    ? scopedProductDeletionEventKey(event.pubkey, event.id)
-    : null
-  const addressKey = addressId ? productDeletionAddressKey(addressId) : null
-  const evidence = [
-    ...(eventKey && deletionTimestamps.byEventId.get(eventKey)
-      ? [deletionTimestamps.byEventId.get(eventKey)!]
-      : []),
-    ...(addressKey && deletionTimestamps.byAddressId.get(addressKey)
-      ? [deletionTimestamps.byAddressId.get(addressKey)!]
-      : []),
-  ]
-  return isProductDeletedByNip09(
-    {
-      authorPubkey: event.pubkey,
-      eventId: event.id,
-      addressId,
-      createdAt,
-    },
-    evidence
-  )
-}
-
 const MAX_PRODUCT_PARSE_CACHE = 20_000
 const productParseCache = new Map<
   string,
@@ -1452,21 +1362,6 @@ export function dedupeProductEvents(
   }
 
   return Array.from(byKey.values())
-}
-
-export function isRecordDeletedByNip09(
-  record: CommerceProductRecord,
-  deletionTimestamps: DeletionTimestamps
-): boolean {
-  return isDeletedByNip09(
-    {
-      id: record.eventId,
-      pubkey: record.product.pubkey,
-      created_at: record.eventCreatedAt,
-    },
-    record.dTag ? record.addressId : null,
-    deletionTimestamps
-  )
 }
 
 export async function retainObservedProductDeletions(

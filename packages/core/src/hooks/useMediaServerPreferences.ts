@@ -10,23 +10,25 @@ import { useQuery } from "@tanstack/react-query"
 import type { AccountSigner } from "../engine/ports/nostr-event-signer"
 import {
   addMediaServerPreference,
-  loadMediaServerDraft,
-  loadMediaServerPreferenceRecord,
   moveMediaServerPreference,
   parseBlossomServerListTags,
-  publishMediaServerPreferences,
-  readMediaServerPreferences,
   removeMediaServerPreference,
-  retryMediaServerPreferencesPublish,
   sameOrderedMediaServerList,
-  saveMediaServerDraft,
   toReviewedMediaServerEvidence,
   type MediaServerLookupCoverage,
   type MediaServerPreferenceResolution,
   type MediaServerPreferenceStatus,
   type MediaServerPublishOutcome,
   type MediaServerPublishResult,
-} from "../legacy/media-server-preferences"
+} from "../protocol/identity/media-server-list"
+import {
+  loadMediaServerDraft,
+  loadMediaServerPreferenceRecord,
+  publishMediaServerPreferences,
+  readMediaServerPreferences,
+  retryMediaServerPreferencesPublish,
+  saveMediaServerDraft,
+} from "../engine/account/media-server-preferences"
 import { NostrSignerError } from "../engine/ports/nostr-event-signer"
 import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-settings-store"
 

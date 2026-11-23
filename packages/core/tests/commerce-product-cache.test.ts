@@ -26,7 +26,7 @@ import {
   getCachedProductRecords,
   getCachedExactProductRecords,
   retainObservedProductDeletions,
-} from "../src/legacy/commerce-product-cache"
+} from "../src/engine/catalog/product-cache"
 
 const testDb = new ConduitDB(`product-cache-${crypto.randomUUID()}`, {
   indexedDB,

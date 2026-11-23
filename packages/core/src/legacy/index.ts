@@ -697,11 +697,65 @@ export {
   type ExactRelayPublishInput,
 } from "../engine/runtime/relay-publish"
 export * from "../protocol/catalog/product-deletion"
-export * from "./product-deletion-delivery"
-export * from "./product-listing-delivery"
+export type { ProductDeletionOutboxRepository } from "../engine/ports/product-deletion-outbox-repository"
+export type {
+  ProductDeletionRelayPlanInput,
+  PersistProductDeletionDeliveryInput,
+  ProductDeletionPublisherResult,
+} from "../protocol/catalog/product-deletion-delivery-plan"
+export {
+  collectProductDeletionAcknowledgedSourceRelayUrls,
+  readProductDeletionAcknowledgedSourceRelayUrls,
+  type ProductDeletionRelayPublisher,
+  type ProductDeletionDeliveryOptions,
+  planProductDeletionRelays,
+  prepareProductDeletionDeliveryJob,
+  persistProductDeletionDelivery,
+  isDeliveredCompanionListingForDeletion,
+  deliverProductDeletionJob,
+  getProductDeletionDelivery,
+  getPendingProductDeletionDeliveries,
+  deliverPendingProductDeletions,
+} from "../engine/merchant/product-deletion-delivery"
+export { isProductListingEventReplayEligible } from "../protocol/catalog/product-listing-delivery-job"
+export {
+  getProductListingDeliveryJobId,
+  hasCommonAcknowledgedRelay,
+  isTerminalRecoverableProductListingJob,
+} from "../protocol/catalog/product-listing-delivery-family"
+export type { ProductListingOutboxRepository } from "../engine/ports/product-listing-outbox-repository"
+export type {
+  PersistProductListingDeliveryInput,
+  ProductListingPublisherResult,
+} from "../protocol/catalog/product-listing-delivery-plan"
+export {
+  type ProductListingRelayPublisher,
+  type ProductListingDeliveryOptions,
+  getProductListingDeliveryRelayTarget,
+  prepareProductListingDeliveryJob,
+  persistProductListingDelivery,
+  markProductListingDeliveryReady,
+  deliverProductListingJob,
+  getProductListingDelivery,
+  getRejectedProductListingDeliveries,
+  getPendingProductListingDeliveries,
+  getStagedProductListingDeliveries,
+} from "../engine/merchant/product-listing-delivery"
 export * from "../platform-web/storage-dexie/local-product-write"
 export * from "../platform-web/storage-dexie/local-product-stock"
-export * from "./local-product-shipping-delivery"
+export type {
+  CommittedProductShippingDelivery,
+  ProductShippingOutboxRepository,
+} from "../engine/ports/product-shipping-outbox-repository"
+export {
+  type ProductShippingRelayPublisher,
+  publishExactProductShippingRelay,
+  type ProductShippingDeliveryOptions,
+  getVerifiedProductShippingAcknowledgements,
+  deliverProductShippingJob,
+  deliverLocalProductShippingJob,
+  deliverPendingProductShippingJobs,
+} from "../engine/merchant/local-product-shipping-delivery"
 export * from "../protocol/kernel/replaceable-safety"
 export * from "./auth-session"
 export * from "../engine/account/auth-session-lifecycle"
@@ -892,9 +946,109 @@ export {
   fetchShopperPresets,
   publishShopperPresets,
 } from "../engine/account/shopper-presets"
-export * from "./merchant-shipping-settings"
-export * from "./media-server-preferences"
-export * from "./product-image-upload"
+export {
+  MERCHANT_SHIPPING_SETTINGS_D_TAG,
+  type MerchantShippingArea,
+  type MerchantShippingCountry,
+  type MerchantShippingSettings,
+  type MerchantShippingRevision,
+  type MerchantShippingReadResult,
+  parseMerchantShippingSettings,
+  serializeMerchantShippingSettings,
+  selectMerchantShippingEvent,
+} from "../protocol/shipping/merchant-shipping-settings"
+export {
+  fetchMerchantShippingSettings,
+  publishMerchantShippingSettings,
+} from "../engine/merchant/merchant-shipping-settings"
+export {
+  BLOSSOM_SERVER_LIST_KIND,
+  MAX_MEDIA_SERVER_READ_RELAYS,
+  MAX_MEDIA_SERVER_PUBLISH_RELAYS,
+  MAX_MEDIA_SERVER_FUTURE_SKEW_SECONDS,
+  MEDIA_SERVER_PREFERENCES_STORAGE_VERSION,
+  type MediaServerTagParseState,
+  type ParsedMediaServerTags,
+  type MediaServerPreferenceEventLike,
+  type SelectedMediaServerPreferenceEvent,
+  type MediaServerLookupCoverage,
+  type MediaServerPreferenceStatus,
+  type MediaServerPreferenceRevision,
+  type MediaServerPublishedEvidence,
+  type MediaServerFrontierEvidence,
+  type MediaServerLookupEvidence,
+  type PendingMediaServerPublish,
+  type MediaServerDraftRecord,
+  type MediaServerPreferenceEvidenceRecord,
+  type MediaServerPreferenceResolution,
+  type ReviewedMediaServerEvidence,
+  type MediaServerPublishOutcome,
+  type MediaServerPublishResult,
+  MediaServerPreferencesError,
+  normalizeMediaServerPreferenceOwner,
+  normalizeBlossomServerRoot,
+  parseBlossomServerListTags,
+  normalizeMediaServerPreferenceList,
+  serializeBlossomServerListTags,
+  selectLatestValidBlossomServerListEvent,
+  selectLatestObservedBlossomServerListEvent,
+  getMediaServerPreferencesStorageKey,
+  sameOrderedMediaServerList,
+  addMediaServerPreference,
+  removeMediaServerPreference,
+  moveMediaServerPreference,
+  mediaServerPreferenceEvidenceFacts,
+  selectMediaServerPreferenceUse,
+  toReviewedMediaServerEvidence,
+  selectMediaServerPreferenceCreatedAt,
+} from "../protocol/identity/media-server-list"
+export {
+  type MediaServerPreferencesStorage,
+  type ReadMediaServerPreferencesDependencies,
+  type PublishMediaServerPreferencesDependencies,
+  type PublishMediaServerPreferencesInput,
+  type RetryMediaServerPreferencesInput,
+  loadMediaServerPreferenceRecord,
+  loadMediaServerDraft,
+  saveMediaServerDraft,
+  readMediaServerPreferences,
+  publishMediaServerPreferences,
+  retryMediaServerPreferencesPublish,
+  __resetMediaServerPreferencesForTests,
+} from "../engine/account/media-server-preferences"
+export {
+  PRODUCT_IMAGE_FALLBACK_SERVER,
+  PRODUCT_IMAGE_UPLOAD_AUTH_TTL_SECONDS,
+  PRODUCT_IMAGE_SIGNER_TIMEOUT_MS,
+  PRODUCT_IMAGE_UPLOAD_CAPABILITY_TIMEOUT_MS,
+  PRODUCT_IMAGE_UPLOAD_TIMEOUT_MS,
+  PRODUCT_IMAGE_VERIFY_TIMEOUT_MS,
+  MAX_PRODUCT_IMAGE_INPUT_BYTES,
+  MAX_PRODUCT_IMAGE_INPUT_DIMENSION,
+  MAX_PRODUCT_IMAGE_DECODED_PIXELS,
+  MAX_PRODUCT_IMAGE_OUTPUT_DIMENSION,
+  MAX_PRODUCT_IMAGE_OUTPUT_PIXELS,
+  MAX_PRODUCT_IMAGE_OUTPUT_BYTES,
+  type ProductImageUploadTarget,
+  type ProductImageUploadPhase,
+  type ProductImageUploadFailureCode,
+  type ProductImageUploadOutcome,
+  ProductImageUploadError,
+  type PreparedProductImage,
+  type ProductImageSourceMetadata,
+  getProductImageUploadErrorMessage,
+  resolveProductImageUploadTarget,
+  getPreparedProductImageDimensions,
+  inspectProductImageBytes,
+} from "../protocol/catalog/product-image-plan"
+export {
+  type PrepareProductImageDependencies,
+  type UploadPreparedProductImageDependencies,
+  type UploadPreparedProductImageInput,
+  readLocalProductImageServerDraft,
+  prepareProductImageFile,
+  uploadPreparedProductImage,
+} from "../platform-web/media/product-image-upload"
 export {
   disconnectRelaySession,
   refreshRelaySessionSettings,

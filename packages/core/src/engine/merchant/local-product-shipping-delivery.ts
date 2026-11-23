@@ -1,39 +1,35 @@
-import { config } from "../config"
-import type { LocalProductShippingJob, ProductListingRelayTarget } from "../db"
-import { filterEligibleAccountRelayTargets } from "../engine/account/account-network-local-state"
-import type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
-import { EVENT_KINDS } from "../protocol/kernel"
-import { withLocalProductCoordinateLocks } from "../platform-web/storage-dexie/local-product-coordinate-lock"
-import { getConfiguredIsolatedE2eRelayUrl } from "../engine/runtime/relay-settings"
-import { tryNormalizeRelayUrl } from "../protocol/network"
+import { config } from "../../config"
+import type {
+  LocalProductShippingJob,
+  ProductListingRelayTarget,
+} from "../../db"
+import { filterEligibleAccountRelayTargets } from "../account/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
+import { EVENT_KINDS } from "../../protocol/kernel"
+import { withLocalProductCoordinateLocks } from "../../platform-web/storage-dexie/local-product-coordinate-lock"
+import { getConfiguredIsolatedE2eRelayUrl } from "../runtime/relay-settings"
+import { tryNormalizeRelayUrl } from "../../protocol/network"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel"
-import {
-  getProductListingDeliveryJobId,
-  getProductListingDeliveryRelayTarget,
-  isProductListingEventReplayEligible,
-} from "./product-listing-delivery"
-import { publishSignedEventToRelay } from "../engine/runtime/relay-publish"
-import type { RelayTarget } from "../protocol/network/relay-authority"
-import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
+} from "../../protocol/kernel"
+import { getProductListingDeliveryJobId } from "../../protocol/catalog/product-listing-delivery-family"
+import { getProductListingDeliveryRelayTarget } from "./product-listing-delivery"
+import { isProductListingEventReplayEligible } from "../../protocol/catalog/product-listing-delivery-job"
+import { publishSignedEventToRelay } from "../runtime/relay-publish"
+import type { RelayTarget } from "../../protocol/network/relay-authority"
+import type { OwnerRelayListEvidenceRepository } from "../runtime/owner-relay-list-evidence"
 import {
   cloneJob,
   listingCoordinate,
   sameRelayPlan,
   sameSignedEvent,
-} from "../protocol/shipping/local-product-shipping-job"
+} from "../../protocol/shipping/local-product-shipping-job"
 import type {
   CommittedProductShippingDelivery,
   ProductShippingOutboxRepository,
-} from "../engine/ports/product-shipping-outbox-repository"
-import { createDexieProductShippingOutboxRepository } from "../platform-web/storage-dexie/product-shipping-outbox-repository"
-
-export type {
-  CommittedProductShippingDelivery,
-  ProductShippingOutboxRepository,
-} from "../engine/ports/product-shipping-outbox-repository"
+} from "../ports/product-shipping-outbox-repository"
+import { createDexieProductShippingOutboxRepository } from "../../platform-web/storage-dexie/product-shipping-outbox-repository"
 
 const DEFAULT_MAX_RELAY_ATTEMPTS = 6
 const DEFAULT_MAX_JOBS = 8

@@ -9,22 +9,24 @@ import {
 import { useQuery } from "@tanstack/react-query"
 import type { AccountSigner } from "../engine/ports/nostr-event-signer"
 import { useAuth, type AuthMethod } from "../context/AuthContext"
+import { readMediaServerPreferences } from "../engine/account/media-server-preferences"
 import {
-  readMediaServerPreferences,
   toReviewedMediaServerEvidence,
   type MediaServerPreferenceResolution,
-} from "../legacy/media-server-preferences"
+} from "../protocol/identity/media-server-list"
 import {
   getProductImageUploadErrorMessage,
-  prepareProductImageFile,
-  readLocalProductImageServerDraft,
   resolveProductImageUploadTarget,
-  uploadPreparedProductImage,
   ProductImageUploadError,
   type PreparedProductImage,
   type ProductImageUploadPhase,
   type ProductImageUploadTarget,
-} from "../legacy/product-image-upload"
+} from "../protocol/catalog/product-image-plan"
+import {
+  prepareProductImageFile,
+  readLocalProductImageServerDraft,
+  uploadPreparedProductImage,
+} from "../platform-web/media/product-image-upload"
 import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-settings-store"
 
 export interface ProductImageUploadRequest {

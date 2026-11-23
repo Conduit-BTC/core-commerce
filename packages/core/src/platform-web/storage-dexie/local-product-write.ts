@@ -14,7 +14,7 @@ import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   projectSignedProductDeletionForLocalCommit,
   projectSignedProductListingForLocalCommit,
-} from "../../legacy/commerce-product-cache"
+} from "../../engine/catalog/product-cache"
 import {
   withLocalProductCoordinateLocks,
   readCurrentProductWriteRevision,

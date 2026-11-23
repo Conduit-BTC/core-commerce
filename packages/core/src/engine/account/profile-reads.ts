@@ -7,7 +7,7 @@ import type {
   ProfileBatchQuery,
   ProfileBatchResult,
 } from "../../legacy/commerce"
-import { loadCachedProducts } from "../../legacy/commerce-product-cache"
+import { loadCachedProducts } from "../catalog/product-cache"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   projectProfileContent,

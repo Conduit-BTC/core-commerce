@@ -31,7 +31,7 @@ import {
   getMarketplaceProductsProgressive as readMarketplaceProductsProgressive,
   getCachedMarketplaceProducts as readCachedMarketplaceProducts,
   type MarketplaceReadDependencies,
-} from "./commerce-product-reads"
+} from "../engine/catalog/product-reads"
 import { groupOrderConversationMessages } from "../protocol/orders"
 import {
   cachedDirectMessageRow,
@@ -77,14 +77,16 @@ import {
   getLocalProductDeletionSnapshot,
   cacheProductRecords,
   dedupeProductEvents,
+  retainObservedProductDeletions,
+  type ProductCacheTestOverrides,
+} from "../engine/catalog/product-cache"
+import {
   filterDeletedProductRecords,
   isRecordDeletedByNip09,
   mergeDeletionTimestamps,
-  retainObservedProductDeletions,
   type CachedProductReadOptions,
   type DeletionTimestamps,
-  type ProductCacheTestOverrides,
-} from "./commerce-product-cache"
+} from "../protocol/catalog/product-cache-rules"
 export {
   cacheSignedProductListingEvent,
   cacheSignedProductDeletionEvent,
@@ -93,7 +95,7 @@ export {
   subscribeLocalProductRevisionChanges,
   subscribeLocalProductDeletionChanges,
   getLocalProductDeletionSnapshot,
-} from "./commerce-product-cache"
+} from "../engine/catalog/product-cache"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { NostrSignerError } from "../engine/ports/nostr-event-signer"
 import {
@@ -444,7 +446,7 @@ export type {
   CachedProductReadOptions,
   LocalProductRevisionSnapshot,
   LocalProductDeletionSnapshot,
-} from "./commerce-product-cache"
+} from "../protocol/catalog/product-cache-rules"
 
 export interface CommerceReadPolicy {
   maxRelays?: number

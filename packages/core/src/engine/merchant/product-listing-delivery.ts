@@ -1,24 +1,24 @@
-import { config } from "../config"
+import { config } from "../../config"
 import type {
   ProductListingDeliveryJob,
   ProductListingDeliveryState,
   ProductListingRelayDeliveryStatus,
   ProductListingRelayTarget,
-} from "../db"
+} from "../../db"
 import {
   configuredRelayTargets,
   filterEligibleAccountRelayTargets,
-} from "../engine/account/account-network-local-state"
-import type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
+} from "../account/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
-} from "../protocol/network/relay-authority"
-import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
-import { getConfiguredIsolatedE2eRelayUrl } from "../engine/runtime/relay-settings"
-import { tryNormalizeRelayUrl } from "../protocol/network"
-import type { SignedPublicNostrEvent } from "../protocol/kernel"
+} from "../../protocol/network/relay-authority"
+import type { OwnerRelayListEvidenceRepository } from "../runtime/owner-relay-list-evidence"
+import { getConfiguredIsolatedE2eRelayUrl } from "../runtime/relay-settings"
+import { tryNormalizeRelayUrl } from "../../protocol/network"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import {
   cloneJob,
   cloneRelayTargets,
@@ -29,26 +29,22 @@ import {
   shippingPrerequisitesMatch,
   signedEventsMatch,
   startedDeliveryAttempt,
-} from "../protocol/catalog/product-listing-delivery-job"
+} from "../../protocol/catalog/product-listing-delivery-job"
 import {
   assertSignedProductFamily,
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,
   isTerminalRecoverableProductListingJob,
-} from "../protocol/catalog/product-listing-delivery-family"
-import type { ProductListingOutboxRepository } from "../engine/ports/product-listing-outbox-repository"
-import { dexieProductListingOutboxRepository } from "../platform-web/storage-dexie/product-listing-outbox-repository"
-import { getProductDeletionOutboxRow } from "../platform-web/storage-dexie/product-deletion-outbox-repository"
-import { loadLocalProductWriteIntentRowsByListingJob } from "../platform-web/storage-dexie/local-product-write-intent-repository"
-import { getLocalProductShippingOutboxRow } from "../platform-web/storage-dexie/product-shipping-outbox-repository"
-
-export { isProductListingEventReplayEligible } from "../protocol/catalog/product-listing-delivery-job"
-export {
-  getProductListingDeliveryJobId,
-  hasCommonAcknowledgedRelay,
-  isTerminalRecoverableProductListingJob,
-} from "../protocol/catalog/product-listing-delivery-family"
-export type { ProductListingOutboxRepository } from "../engine/ports/product-listing-outbox-repository"
+} from "../../protocol/catalog/product-listing-delivery-family"
+import type { ProductListingOutboxRepository } from "../ports/product-listing-outbox-repository"
+import { dexieProductListingOutboxRepository } from "../../platform-web/storage-dexie/product-listing-outbox-repository"
+import { getProductDeletionOutboxRow } from "../../platform-web/storage-dexie/product-deletion-outbox-repository"
+import { loadLocalProductWriteIntentRowsByListingJob } from "../../platform-web/storage-dexie/local-product-write-intent-repository"
+import { getLocalProductShippingOutboxRow } from "../../platform-web/storage-dexie/product-shipping-outbox-repository"
+import type {
+  PersistProductListingDeliveryInput,
+  ProductListingPublisherResult,
+} from "../../protocol/catalog/product-listing-delivery-plan"
 
 const DEFAULT_RETRY_DELAY_MS = 30_000
 const MAX_PAIR_DELIVERY_CONCURRENCY = 6
@@ -69,21 +65,6 @@ async function runWithConcurrency<T>(
       }
     })
   )
-}
-
-export interface PersistProductListingDeliveryInput {
-  merchantPubkey: string
-  signedEvents: readonly SignedPublicNostrEvent[]
-  relayTargets: readonly ProductListingRelayTarget[]
-  companionDeletionJobId?: string
-  prerequisiteShippingEventIds?: readonly string[]
-  readyForDelivery?: boolean
-  /** An explicit rejected predecessor; recovery must atomically link and arm. */
-  replacesRejectedListingJobId?: string
-}
-
-export type ProductListingPublisherResult = {
-  status: Exclude<ProductListingRelayDeliveryStatus, "pending">
 }
 
 /**
