@@ -18,8 +18,12 @@ Read this first, then `plan.md`, `blueprint.md` and section 7 of
   database file). Core now takes its configuration from the app through
   `configure(defineConduitConfig(...))`; each app's `src/env.ts` is the first
   import of its `main.tsx`. A default relay is required.
-- `packages/core/src/legacy/` still holds about 60 files and 58,500 lines that
-  mix rules with I/O. Core is about 101,000 lines in total.
+- Done on `restructure` on 2026-11-23: storage (map step 6). All database
+  code in core is in `platform-web/storage-dexie`; the schema restarted at
+  version 1 under the database name `conduit-commerce`. See "Storage behind
+  repositories" in `plan.md` for what moved how, and what was left.
+- `packages/core/src/legacy/` still holds 55 files and about 51,300 lines that
+  mix rules with I/O. Core is about 102,400 lines in total.
 - Also built: automatic NIP-17 inbox setup (`engine/account/private-inbox-setup.ts`),
   four money-path fixes (see `money-path-findings.md`).
 
@@ -61,14 +65,17 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
 
 ## Next steps, in order
 
-1. **Storage** (map step 6): put database access behind repositories in
+1. **Storage** (map step 6) — done 2026-11-23. Was: put database access behind repositories in
    `platform-web/storage-dexie` with ports in `engine/ports`; non-money files
    first; then collapse the schema to version 1. Dexie transactions must keep
    their scope when code moves. Before moving on from this step (owner,
    2026-11-23): report plainly to the owner whether every database
    transaction kept its scope, and load both apps in a browser.
 2. **Split the rest of core** (map step 7): the remaining `legacy/` files,
-   one file per commit, `commerce.ts` last.
+   one file per commit, `commerce.ts` last. This now includes the rules and
+   the reconciliation workflow inside the five files that moved whole into
+   `storage-dexie` (`order-lifecycle` and the stock files are money and stock
+   paths), and giving each workflow that lands in `engine/` its storage port.
 3. **Checkpoint: full order run on a local relay.**
 4. **Sign-in and large hooks** (map step 8). The owner asked to borrow
    mkstack's login design. Default if no answer: keep the existing signers and
@@ -94,9 +101,11 @@ From the root: `bun run lint`, `bun test`, `bun run cycles:check`,
 `bun run boundaries:check`, `bun run build`, `bun run build:production`,
 `bun run build:preview`, `bun run test:browser`.
 
-State at handoff: all green; 537 unit tests, 9 browser tests, 0 import
-cycles, 123 layering violations outside `protocol/` (the to-do list),
-`protocol/` has no runtime violation.
+State on 2026-11-23 after storage: all green; 537 unit tests, 9 browser
+tests, 0 import cycles, 137 layering violations outside `protocol/` (the
+to-do list; up from 123 because files left the unchecked `legacy/` folder),
+`protocol/` has no runtime violation. Both apps load on every route, signed
+out and signed in, against a local relay.
 
 ## Running an order by hand
 
@@ -114,6 +123,9 @@ they will need rewriting for the checkpoints.
 
 ## Open questions for the owner
 
+- The old `conduit` browser database is left behind by the schema restart,
+  with whatever wallet credentials, orders and messages it held. Delete it on
+  first load of the new build, or leave it?
 - Sign-in: reshape on the existing signers (default), or adopt
   `@nostrify/react` for login as mkstack does?
 - Inbox setup lists both app relays; the owner said "the default relay". One

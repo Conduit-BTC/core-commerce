@@ -3,7 +3,7 @@
 How the code in `bitkarrot/core-commerce` moves to the shape described in the
 [blueprint](blueprint.md).
 
-Last updated 2026-11-22.
+Last updated 2026-11-23.
 
 ## Goal
 
@@ -269,7 +269,7 @@ type-only imports remain. Three reach `Product` and zod-inferred types in
 (`auth-session.ts`, `private-message-primitives.ts`, `orders.ts`). All six go
 with the phase 4 splits of those files.
 
-### 4. Split mixed files — five root splits done
+### 4. Split mixed files — root splits and storage done
 
 - Files that mix pure rules with storage or relay calls are split: rules to
   `protocol/`, I/O to `platform-web/` or `engine/`.
@@ -384,6 +384,92 @@ Deferred, with reasons:
 - **Test fixture harnesses** under `apps/*/src/test-fixtures` are not loaded
   by anything in the repo. If one is used as a page entry it must import the
   app's `env` module first.
+
+#### Storage behind repositories (map step 6) — done
+
+Done on `restructure` on 2026-11-23, in ten commits (`9028e647` to
+`6dc2acba`). Code was moved, not rewritten.
+
+What it is now:
+
+- No file in core outside `platform-web/storage-dexie/` holds the Dexie
+  database, one of its tables, or opens a Dexie transaction. A type-based
+  audit over the whole package confirms it. `storage-dexie` is 33 files and
+  about 8,350 lines.
+- `database.ts` holds the schema, the `db` handle and the three live-query
+  subscriptions; `cache-maintenance.ts` holds cache scope and pruning.
+  `db/index.ts` keeps the record types that still wait for the schema split,
+  and re-exports `db` for the apps.
+- Twelve repository interfaces that the code already declared are ports in
+  `engine/ports/` (account-network state, relay-list and inbox evidence,
+  account-network mutation, the three product outboxes, order relay delivery,
+  and two small caches).
+- The schema restarted at version 1: one declaration with the same 36 tables,
+  primary keys and indexes as before. The default database name changed from
+  `conduit` to `conduit-commerce`. Data in the old database is not migrated,
+  and nothing deletes the old database.
+
+How each file was moved:
+
+| How                                                                                                   | Files                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Whole file, import paths only                                                                         | `commerce-inbox-store`, `merchant-inventory`, `local-product-write`, `local-product-stock`, `order-lifecycle`                                                                                                                                                                                                   |
+| Repository object or factory moved whole; helpers that read config or verify events passed in by name | the four account-network files, the three product outboxes, `order-relay-delivery`                                                                                                                                                                                                                              |
+| Each transaction and each single read extracted as a function; the workflow around it left in place   | `nip05`, `shopper-trust`, `social-hydrator`, `profile-search`, `relay-list`, `profile-cache`, `follows`, `shipping`, `merchant-shipping-settings`, `commerce-product-cache`, `private-message-delivery`, `merchant-order-publish`, `commerce-inbox`, `merchant-order-acceptance`, `merchant-inventory-recovery` |
+
+Transactions. The code base has 95 calls of a `transaction` method. 71 of
+them were Dexie transactions outside `storage-dexie` and moved there: 70
+with identical text, and one (`storeCachedProducts`) changed in two lines,
+because it assigned a variable of the calling function from inside the
+transaction; it now writes it through a holder object. No transaction was
+split, merged, or had its mode or table list changed, and no statement moved
+into or out of one. The other 24 were not touched: 6 already in
+`storage-dexie`, 9 on the signers' own IndexedDB vaults, 4 calls of the
+wallet store's own `transaction` method from wallet code (they move with the
+wallet and sign-in work), and 5 in the apps.
+
+Evidence, besides the existing checks: every moved transaction was compared
+by text before and after; six sub-tasks ran the same sequence of calls on an
+in-memory IndexedDB against the code before and after and got identical
+transcripts (about 8,500 lines in total, with every transaction's mode,
+tables and outcome logged, including failing writes); the four whole-file
+moves are byte-identical below their import blocks.
+
+Left for later:
+
+- **The apps still use `db` directly** in nine files (cart, payment attempts,
+  the two orders screens, merchant invoice, acceptance publication, listing
+  delivery, staged repair, the merchant dashboard). They move with the app
+  steps. Until then the package root keeps exporting `db`.
+- **Ports are written only where an interface already existed.** The other
+  storage functions are plain exported functions; a workflow gets its port
+  when it moves into `engine/`.
+- **Five files moved into `storage-dexie` whole, rules included.** Their
+  pure rules and the reconciliation workflow in `order-lifecycle` are split
+  out in the next step.
+- **Three old tables** (`orders`, `messages`, `orderMessages`) and their
+  reader (`migrateLegacy`) are still there, as is the old-format half of
+  `wallet-migration.ts`.
+- **Core grew by about 1,000 lines** in this step (function signatures,
+  parameter types of passed-in helpers, port files), after the schema
+  collapse took out about 185.
+
+Boundary check after this pass (violations, of which type-only):
+
+| Rule                                                  | Before | After | Type-only after |
+| ----------------------------------------------------- | ------ | ----- | --------------- |
+| `protocol/` imports outside `protocol/`               | 9      | 9     | 9               |
+| `protocol/` direct I/O                                | 0      | 0     | 0               |
+| `engine/` imports outside `protocol/`                 | 57     | 60    | 13              |
+| `engine/shop` and `engine/merchant` import each other | 0      | 0     | 0               |
+| `platform-web/` imports above `engine/ports`          | 26     | 37    | 6               |
+| `wallets/` imports above `engine/ports`               | 4      | 4     | 1               |
+| `react/` imports below `sdk/`                         | 27     | 27    | 1               |
+
+Total 137, up from 123. The rise is not new coupling: files that left the
+unchecked `legacy/` folder brought their existing imports of other legacy
+files into a checked folder. `protocol/` is 74 files and about 12,300 lines;
+`legacy/` is 55 files and about 51,300 lines.
 
 ### 5. Empty the logic out of `ui`
 

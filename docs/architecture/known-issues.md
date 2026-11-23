@@ -60,6 +60,109 @@ here.
   against the blueprint's "one table" rule.
 - Nine type-only imports still point out of `protocol/`.
 
+## From the storage step
+
+Noticed while moving the database code; none was caused by the move unless it
+says so.
+
+- The old `conduit` database stays in any browser profile that ran an earlier
+  build, including its wallet credentials, orders and messages. Nothing
+  deletes it.
+- Browser storage that pairs with database rows (for example the cart cut-over
+  marker in localStorage) was not checked against the new, empty database.
+- `recoverMerchantInventoryProduct` reads `input.db` twice instead of once; a
+  caller that swapped the handle mid-call would see a difference. No caller
+  does.
+- Local profile search scans the first 5,000 cached profiles in pubkey order,
+  not the most recent, and the profile cache is never pruned; past 5,000 rows
+  the rest are silently skipped.
+- The seller lookup in profile search loads whole product rows only to collect
+  their pubkeys.
+- Saving a follow list as "best effort" still fails when the first read of the
+  stored row fails: the read happens before the try block, so the call rejects
+  even when the write is not required.
+- `dedupeUrls` (protocol/network/cached-relay-list.ts) duplicates
+  `uniqueRelayUrls` (protocol/network/relay-url.ts).
+- `legacy/index.ts` exports `./follows` twice.
+- A stored account-network row that fails normalisation throws inside the live
+  subscription's handler; `onError` is not called and the error surfaces as an
+  unhandled rejection.
+- Recording an inbox cut-over readback rethrows on an unverifiable stored row,
+  while the batch merge and the relay-list reconcile treat such a row as
+  absent and overwrite it.
+- The account-network mutation repository reads its three tables before the
+  transaction outside any transaction, and only rejects changed signed events;
+  the owner and inbox repositories reject any change to the row.
+- A stage with no publish targets throws a plain Error, not the typed
+  `no_publish_targets` error.
+- Three pubkey normalisers, three timestamp assertions and three
+  same-signed-event comparisons duplicate each other across the
+  account-network files.
+- The shipping tombstone write compares stored rows with re-verified rows by
+  JSON text, so a stored row whose signed event has its properties in another
+  order makes every later write for that id fail with "changed during read".
+- storeCachedProducts notifies revision observers inside its transaction,
+  before the write; when the write then fails, subscribers have been told of a
+  revision that was not stored.
+- fetchMerchantShippingSettings can report a stored event as retained after
+  the row was deleted between its two reads.
+- Loading cached products or tombstones with an empty author list returns
+  every row.
+- Product tombstone reads also load and verify shipping tombstone rows (same
+  table) before discarding them.
+- Two `uniqueStrings` helpers with different behaviour (one sorts, one trims
+  and drops empties) and two near-identical tombstone selectors now sit in
+  protocol/shipping and protocol/catalog.
+- recordPrivateDelivery does not check claim ownership: after another tab
+  takes the claim mid-publish, the losing tab still writes the job and state
+  into the row; only the release then fails, and that error hides the publish
+  error.
+- recordPrivateDelivery saves the publisher's delivery object unfiltered, so a
+  relay outside the plan stays in the saved successful relays.
+- An exact replay that gets no acknowledgement overwrites the leg's saved
+  delivery with the empty outcome while the row stays accepted.
+- A first leg that settles with no acknowledgement releases the claim for the
+  whole job although later legs have not been attempted.
+- A saved paid confirmation asked for again with another delivery mode throws
+  "Saved paid confirmation binding changed" (delivery is checked on read but
+  is not part of the intent hash).
+- CommerceInboxStore.deleteRecords writes tombstones and then updates records
+  one by one outside any transaction, and writes a tombstone for whatever
+  author is passed.
+- A complete recent window on a relay with no stored range writes no range
+  row, so that relay is missing from the history ranges until a partial window
+  or an older page.
+- Two checks can never fire: the "belongs to another account" check in
+  retryPrivateDeliveries and the heartbeat's check of its own lost flag.
+- Listing delivery runs its relay pairs concurrently and rejects on the first
+  failure while the other pairs keep running; they can still publish and write
+  outcomes after the caller saw the error and the lock was released.
+- Deletion delivery: when the lease is lost mid-run a non-ACK outcome is
+  dropped but the relay stays pending with the attempt counted, and the
+  rejection backoff no longer applies.
+- In the outbox insert race with a different plan the caller gets the raw
+  Dexie ConstraintError, not the "already exists with a different immutable
+  intent" error.
+- A listing job becomes delivered once one relay has every event; its other
+  pending pairs drop out of the pending list.
+- The current-revision check lives only in the Dexie claimReplayAttempt; an
+  injected repository without that method publishes with no local product
+  revision check.
+- The shipping outbox snapshot reads each frontier row twice and scans the
+  whole write-intents table; listPendingIds loads the whole shipping outbox
+  including finished jobs.
+- Clone and signed-event comparison helpers exist in near-identical copies
+  across protocol/catalog, protocol/shipping and protocol/kernel.
+- The order relay delivery repository's update writes the row back even when
+  the updater returns it unchanged, so every refused begin or retry is a
+  write.
+- An order delivery retry that finds no admissible relay still takes the lease
+  and increments the retry count although nothing was attempted.
+- beginOrderRelayDeliveryAttempt reports "could not acquire its staged relay
+  plan" when the real cause is the session changing inside the update.
+- acceptMerchantOrder runs the same tombstone query once per order item and
+  reads each product row three times, the first two outside any transaction.
+
 ## Reported by the other refactor's notes, not yet checked here
 
 - A listing with an unknown or duplicated visibility tag is treated as public.
