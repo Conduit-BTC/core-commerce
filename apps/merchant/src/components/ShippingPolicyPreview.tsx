@@ -10,7 +10,7 @@ import {
 import { Combobox, Input, InputWithSuffix, Label } from "@conduit/ui"
 import { ShippingWeightInput } from "./ShippingWeightInput"
 
-const countryOptions = SHIPPING_COUNTRIES.map(({ code, name }) => ({
+export const countryOptions = SHIPPING_COUNTRIES.map(({ code, name }) => ({
   value: code,
   label: name,
 }))

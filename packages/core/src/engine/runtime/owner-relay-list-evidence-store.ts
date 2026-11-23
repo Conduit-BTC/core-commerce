@@ -54,6 +54,7 @@ import type {
   ReconcileOwnerRelayListEvidenceInput,
 } from "../ports/owner-relay-list-evidence-repository"
 import { createDexieOwnerRelayListEvidenceRepository } from "../../platform-web/storage-dexie/owner-relay-list-evidence-repository"
+import { assertTimestamp } from "../../protocol/network/account-network-local-state"
 
 const MAX_OWNER_NETWORK_DISCOVERY_RELAYS = 8
 
@@ -95,13 +96,6 @@ export const processEvidence = new Map<
   OwnerRelayListEvidenceRecord
 >()
 const reconciliationTails = new Map<string, Promise<void>>()
-
-function assertTimestamp(value: number, label: string): number {
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new Error(`${label} must be a non-negative integer timestamp`)
-  }
-  return value
-}
 
 function normalizeSourceRelayUrls(urls: readonly string[]): string[] {
   return normalizePublicOrIsolatedE2eRelayHints(urls).sort()

@@ -6,13 +6,13 @@ import {
   EVENT_KINDS,
   type SignedPublicNostrEvent,
 } from "../kernel"
+import { ownerPubkey } from "./shipping-policy-model"
 
 export const MERCHANT_SHIPPING_SETTINGS_D_TAG =
   "conduit/merchant-shipping-settings"
 const FORMAT = "conduit-merchant-shipping-settings"
 const VERSION = 1
 const GEOHASH = /^[0123456789bcdefghjkmnpqrstuvwxyz]{4}$/
-const PUBKEY = /^[0-9a-f]{64}$/i
 const acceptedCountries = new Map(
   SHIPPING_COUNTRIES.map((country) => [country.code, country.name])
 )
@@ -57,13 +57,6 @@ export type MerchantShippingReadResult =
         | "evidence_storage"
         | "verification_unavailable"
     }
-
-export function ownerPubkey(pubkey: string): string {
-  const owner = pubkey.trim().toLowerCase()
-  if (!PUBKEY.test(owner))
-    throw new Error("Connected merchant identity is invalid.")
-  return owner
-}
 
 export function parseMerchantShippingSettings(
   input: unknown

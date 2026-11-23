@@ -63,6 +63,7 @@ import {
   type ShippingOptionDeletionEventDraft,
   type ShippingOptionsDetailedResult,
 } from "../../protocol/shipping/shipping-option"
+import { mapWithConcurrency } from "./commerce"
 
 const SHIPPING_OPTION_READ_LIMIT = 100
 const SHIPPING_DELETION_READ_LIMIT = 300
@@ -1295,27 +1296,6 @@ function requireCompleteShippingRead(
     )
   }
   return result.events
-}
-
-async function mapWithConcurrency<T, TResult>(
-  values: readonly T[],
-  concurrency: number,
-  mapper: (value: T) => Promise<TResult>
-): Promise<TResult[]> {
-  const results = new Array<TResult>(values.length)
-  let nextIndex = 0
-  async function worker() {
-    while (nextIndex < values.length) {
-      const index = nextIndex++
-      results[index] = await mapper(values[index]!)
-    }
-  }
-  await Promise.all(
-    Array.from({ length: Math.min(concurrency, values.length) }, async () =>
-      worker()
-    )
-  )
-  return results
 }
 
 /** Fixed-only reads retain their original complete-current-observation contract. */

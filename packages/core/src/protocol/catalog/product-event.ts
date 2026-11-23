@@ -240,7 +240,7 @@ export function hasMarketVisibleProductImage(
   return getProductImageCandidates(product).length > 0
 }
 
-function getTagValue(
+export function getTagValue(
   tags: readonly (readonly string[])[] | undefined,
   name: string
 ): string | null {

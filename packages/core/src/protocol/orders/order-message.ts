@@ -1,6 +1,7 @@
 import { decodeConduitCommerceExtension } from "./commerce-wire"
 import type { PrivateMessageEvent } from "../messaging/model"
 import { hasText } from "../kernel/replaceable-safety"
+import { getTagValue } from "../catalog/product-event"
 import { z } from "zod"
 import {
   hasSameShippingPolicyQuote,
@@ -210,16 +211,6 @@ const lightningPaymentProofInputSchema = z
 export type BuildLightningPaymentProofMessageInput = z.input<
   typeof lightningPaymentProofInputSchema
 >
-
-function getTagValue(
-  tags: readonly (readonly string[])[] | undefined,
-  name: string
-): string | null {
-  for (const tag of tags ?? []) {
-    if (tag[0] === name && typeof tag[1] === "string") return tag[1]
-  }
-  return null
-}
 
 function parseNumericTag(
   tags: readonly (readonly string[])[] | undefined,

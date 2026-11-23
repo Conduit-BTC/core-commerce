@@ -12,7 +12,6 @@ import { normalizePubkey } from "../kernel/pubkey"
 import { normalizePublicHttpsUrl } from "../network"
 import type { ConduitConfig } from "../network"
 import {
-  isSatsLikeCurrency,
   isUsdCurrencyCode,
   normalizeCommercePrice,
   type PricingRateInput,
@@ -248,10 +247,6 @@ type ParsedBolt11Invoice = {
   hrp: string
   values: number[]
   taggedFields: Bolt11TaggedField[]
-}
-
-export function isSatsCurrency(currency: string): boolean {
-  return isSatsLikeCurrency(currency)
 }
 
 export function isUsdCurrency(currency: string): boolean {

@@ -24,7 +24,10 @@ import {
   type ProductDeletionDeliveryOptions,
 } from "./product-deletion-delivery"
 import { getProductListingDeliveryJobId } from "../../protocol/catalog/product-listing-delivery-family"
-import { isProductListingEventReplayEligible } from "../../protocol/catalog/product-listing-delivery-job"
+import {
+  isProductListingEventReplayEligible,
+  signedEventsMatch,
+} from "../../protocol/catalog/product-listing-delivery-job"
 import {
   getAuthorEventFallbackRelayUrls,
   planPublishRelays,
@@ -458,36 +461,6 @@ export interface DeliverQueuedProductListingOptions extends ProductListingDelive
   restoreLocalEvidence?: (job: ProductListingDeliveryJob) => Promise<void>
   shouldContinue?: () => boolean
   expectedSignedEvents?: readonly SignedPublicNostrEvent[]
-}
-
-function signedEventsMatch(
-  left: readonly SignedPublicNostrEvent[],
-  right: readonly SignedPublicNostrEvent[]
-): boolean {
-  return (
-    left.length === right.length &&
-    left.every((event, index) => {
-      const candidate = right[index]
-      return (
-        !!candidate &&
-        event.id === candidate.id &&
-        event.pubkey === candidate.pubkey &&
-        event.created_at === candidate.created_at &&
-        event.kind === candidate.kind &&
-        event.content === candidate.content &&
-        event.sig === candidate.sig &&
-        event.tags.length === candidate.tags.length &&
-        event.tags.every(
-          (tag, tagIndex) =>
-            tag.length === candidate.tags[tagIndex]?.length &&
-            tag.every(
-              (value, valueIndex) =>
-                value === candidate.tags[tagIndex]?.[valueIndex]
-            )
-        )
-      )
-    })
-  )
 }
 
 function bindAuthenticatedProductListingAuthority(

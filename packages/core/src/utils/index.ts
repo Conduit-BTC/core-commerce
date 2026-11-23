@@ -1,5 +1,3 @@
-import { type ClassValue, clsx } from "clsx"
-import { twMerge } from "tailwind-merge"
 import {
   formatSats,
   getComparablePriceValue,
@@ -16,13 +14,6 @@ export {
   formatRelativeTime,
   normalizeSafeHttpUrl,
 } from "../protocol/kernel/format"
-
-/**
- * Merge Tailwind classes with clsx
- */
-export function cn(...inputs: ClassValue[]): string {
-  return twMerge(clsx(inputs))
-}
 
 export { formatSats, getComparablePriceValue, getProductPriceDisplay }
 

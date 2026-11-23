@@ -97,9 +97,9 @@ import {
   cacheProductRecords,
   dedupeProductEvents,
   retainObservedProductDeletions,
-  getTagValue,
   type ProductCacheTestOverrides,
 } from "./product-cache"
+import { getTagValue } from "../../protocol/catalog/product-event"
 import {
   filterDeletedProductRecords,
   isRecordDeletedByNip09,
@@ -880,7 +880,7 @@ function chunkStrings(values: readonly string[], size: number): string[][] {
   return chunks
 }
 
-async function mapWithConcurrency<T, R>(
+export async function mapWithConcurrency<T, R>(
   values: readonly T[],
   concurrency: number,
   worker: (value: T, index: number) => Promise<R>

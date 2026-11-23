@@ -23,6 +23,7 @@ import type { Product } from "../../types"
 import {
   canonicalizeProductTags,
   getProductProtocolImages,
+  getTagValue,
   normalizeProductSummaryForDisplay,
   parseProductEvent,
 } from "../../protocol/catalog/product-event"
@@ -104,17 +105,6 @@ export function __resetProductCacheTestOverrides(): void {
 
 function now(): number {
   return productCacheTestOverrides.now?.() ?? Date.now()
-}
-
-export function getTagValue(
-  tags: readonly (readonly string[])[] | undefined,
-  name: string
-): string | null {
-  if (!tags) return null
-  for (const tag of tags) {
-    if (tag[0] === name && typeof tag[1] === "string") return tag[1]
-  }
-  return null
 }
 
 function toCachedProduct(record: CommerceProductRecord) {

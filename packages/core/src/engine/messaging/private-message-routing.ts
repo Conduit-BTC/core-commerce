@@ -42,6 +42,7 @@ import {
   declarationEventsNewestFirst,
   toSignedDeclarationEvent,
 } from "../../protocol/messaging/inbox-declaration-resolution"
+import { normalizePublicOrIsolatedE2eRelayHints as publicRelayHintUrls } from "../runtime/relay-settings"
 import {
   type ResolveInboxDeclarationOptions,
   declarationCache,
@@ -55,7 +56,6 @@ import {
   retainedRelayUrls,
   secureAutomaticRelayUrls,
   ownerAuthorizedDiscoveryRelayTargets,
-  publicRelayHintUrls,
   declarationForContext,
   sharedInboxDiscoveryRelayUrls,
   inboxDiscoveryRelayCandidates,

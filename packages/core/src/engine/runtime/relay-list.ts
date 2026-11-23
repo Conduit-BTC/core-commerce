@@ -16,7 +16,7 @@ import { admitPublicEvent } from "../../platform-web/relay/public-event-verifica
 import { isVerifiedNostrEvent } from "../../protocol/kernel"
 import {
   getGeneralReadRelayUrls,
-  normalizePublicOrIsolatedE2eRelayHints,
+  normalizePublicOrIsolatedE2eRelayHints as publicRelayHintUrls,
 } from "./relay-settings"
 import {
   fromCachedRow,
@@ -136,10 +136,6 @@ function allowsInsecureRelayUrls(
   const allowed = comparisonPubkey(allowedPubkey)
   const authenticated = comparisonPubkey(authenticatedPubkey)
   return !!owner && owner === allowed && owner === authenticated
-}
-
-function publicRelayHintUrls(urls: readonly string[]): string[] {
-  return normalizePublicOrIsolatedE2eRelayHints(urls)
 }
 
 export function filterRelayListForContext(

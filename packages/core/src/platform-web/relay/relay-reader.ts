@@ -34,6 +34,7 @@ import {
 } from "../../protocol/network/relay-authority"
 import { NostrSignerError } from "../../engine/ports/nostr-event-signer"
 import {
+  abortError,
   verifySignedEvents as admitSignedEvents,
   __resetPublicEventVerificationForTests,
   __setPublicEventVerifyTimeoutMsForTests,
@@ -282,12 +283,6 @@ const publicReadOperations = new Map<
     connections: Map<string, RelayConnection>
   }
 >()
-
-function abortError(): Error {
-  const error = new Error("The operation was aborted.")
-  error.name = "AbortError"
-  return error
-}
 
 function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw abortError()

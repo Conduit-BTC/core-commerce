@@ -12,7 +12,10 @@ import {
   type AuthStorage,
 } from "../../protocol/identity/auth-session"
 import type { Nip46AuthSession } from "../../protocol/identity"
-import { isRelayUrl } from "../../protocol/identity/nip46-auth-session"
+import {
+  isHexKey,
+  isRelayUrl,
+} from "../../protocol/identity/nip46-auth-session"
 import { isInvalidNip44CiphertextError } from "../../engine/ports/nostr-event-signer"
 import type {
   AccountSignerCapabilities,
@@ -57,8 +60,6 @@ export const CONDUIT_NIP46_PERMISSIONS = [
   "nip44_decrypt",
   "nip04_decrypt",
 ] as const
-
-const HEX_KEY_PATTERN = /^[0-9a-f]{64}$/
 
 export type RemoteSignerErrorCode =
   | "invalid_uri"
@@ -241,10 +242,6 @@ const defaultTimers: RemoteSignerTimers = {
   setTimeout: (callback, delayMs) => globalThis.setTimeout(callback, delayMs),
   clearTimeout: (handle) =>
     globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
-}
-
-function isHexKey(value: unknown): value is string {
-  return typeof value === "string" && HEX_KEY_PATTERN.test(value)
 }
 
 export function parseBunkerUri(uri: string): BunkerPointer {

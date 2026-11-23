@@ -20,7 +20,7 @@ import {
 // this file: its URL is built relative to it). The table of verified events
 // itself is in protocol/kernel/verified-event-table.ts.
 
-function abortError(): DOMException {
+export function abortError(): DOMException {
   return new DOMException("The operation was aborted.", "AbortError")
 }
 function throwIfAborted(signal?: AbortSignal): void {

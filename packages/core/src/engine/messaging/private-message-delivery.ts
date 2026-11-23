@@ -58,10 +58,7 @@ import {
   selectPrivateMessageDeliveryRoute,
 } from "./private-message-routing"
 import { type DeliveryRouteSelection } from "../../protocol/messaging/private-message-route"
-import {
-  publicRelayHintUrls,
-  readRetainedInboxDeclaration,
-} from "./private-message-retained-evidence"
+import { readRetainedInboxDeclaration } from "./private-message-retained-evidence"
 import {
   type CompatibilityOrderRelaySource,
   type InboxDeclarationResolution,
@@ -84,7 +81,10 @@ import {
   type PublishWithPlannerResult,
 } from "../runtime/relay-publish"
 import { type PublicRelayReadOptions } from "../../platform-web/relay/relay-reader"
-import { normalizeOwnerSelectedRelayUrls } from "../runtime/relay-settings"
+import {
+  normalizeOwnerSelectedRelayUrls,
+  normalizePublicOrIsolatedE2eRelayHints as publicRelayHintUrls,
+} from "../runtime/relay-settings"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,

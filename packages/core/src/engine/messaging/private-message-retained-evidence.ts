@@ -29,7 +29,7 @@ import {
 } from "../../platform-web/relay/relay-reader"
 import {
   normalizeOwnerSelectedRelayUrls,
-  normalizePublicOrIsolatedE2eRelayHints,
+  normalizePublicOrIsolatedE2eRelayHints as publicRelayHintUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
 } from "../runtime/relay-settings"
 import { readRetainedOwnerRelayList } from "../runtime/owner-relay-list-evidence-store"
@@ -566,10 +566,6 @@ export function ownerAuthorizedDiscoveryRelayTargets(
   return candidates.filter(
     (relayUrl) => secure.has(relayUrl) || ownerSelected.has(relayUrl)
   )
-}
-
-export function publicRelayHintUrls(relayUrls: readonly string[]): string[] {
-  return normalizePublicOrIsolatedE2eRelayHints(relayUrls)
 }
 
 export function declarationForContext(

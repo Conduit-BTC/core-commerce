@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   fetchMerchantShippingPolicy,
   publishMerchantShippingPolicy,
-  SHIPPING_COUNTRIES,
   SUPPORTED_PRODUCT_PRICE_CURRENCIES,
   useAuth,
   withdrawMerchantShippingPolicy,
@@ -39,12 +38,7 @@ import {
 } from "@conduit/ui"
 
 import { ShippingTableEditor } from "./ShippingTableEditor"
-import { ShippingPolicyPreview } from "./ShippingPolicyPreview"
-
-const countryOptions = SHIPPING_COUNTRIES.map((country) => ({
-  value: country.code,
-  label: country.name,
-}))
+import { countryOptions, ShippingPolicyPreview } from "./ShippingPolicyPreview"
 
 function errorMessage(error: unknown): string {
   if (

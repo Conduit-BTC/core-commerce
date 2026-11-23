@@ -1,6 +1,9 @@
 import { ShoppingBag } from "lucide-react"
 import { useId } from "react"
-import type { OrderSummary } from "@conduit/core"
+import {
+  isSatsLikeCurrency as isSatsCurrency,
+  type OrderSummary,
+} from "@conduit/core"
 import { formatMerchantOrderAmount } from "../lib/order-summary-display"
 
 type ProductLookup = Map<
@@ -127,11 +130,6 @@ function getShippingDisplay(
     warning: null,
     reconciledShippingSats: null,
   }
-}
-
-function isSatsCurrency(currency: string): boolean {
-  const normalized = currency.trim().toUpperCase()
-  return normalized === "SAT" || normalized === "SATS"
 }
 
 export function OrderItemsCard({

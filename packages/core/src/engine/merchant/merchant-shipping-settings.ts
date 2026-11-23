@@ -37,11 +37,11 @@ import {
   type MerchantShippingReadResult,
   type MerchantShippingRevision,
   type MerchantShippingSettings,
-  ownerPubkey,
   parseMerchantShippingSettings,
   selectMerchantShippingEvent,
   serializeMerchantShippingSettings,
 } from "../../protocol/shipping/merchant-shipping-settings"
+import { ownerPubkey } from "../../protocol/shipping/shipping-policy-model"
 
 interface MerchantShippingReadDependencies {
   fetchEvents?: typeof fetchSignedEventsFanoutDetailed
