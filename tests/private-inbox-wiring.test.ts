@@ -1,13 +1,13 @@
+import {
+  getProductInboxPublishStep,
+  privateInboxSetupAllowsPublish,
+} from "@conduit/core"
 import { describe, expect, it } from "bun:test"
 import type {
   EnsurePrivateInboxOutcome,
   InboxDeclarationStatus,
 } from "@conduit/core"
 import { getOrderReplyInboxNotice } from "../apps/market/src/lib/order-reply-inbox-notice"
-import {
-  getProductInboxPublishStep,
-  privateInboxSetupAllowsPublish,
-} from "../apps/merchant/src/lib/productInboxReadiness"
 
 const statuses: InboxDeclarationStatus[] = [
   "loading",

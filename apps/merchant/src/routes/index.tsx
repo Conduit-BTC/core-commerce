@@ -15,6 +15,9 @@ import {
   getMerchantConversationQueue,
   isMerchantGuestOrder,
   type OrderQueueTab,
+  parseMerchantAuthHandoffSearch,
+  type MerchantSetupReadiness,
+  useMerchantReadinessState,
 } from "@conduit/core"
 import {
   ArrowRight,
@@ -48,10 +51,7 @@ import {
   resolveDashboardPresetRange,
   type DashboardRangePreset,
 } from "../lib/dashboard-charts"
-import { parseMerchantAuthHandoffSearch } from "../lib/market-links"
 import { useDisplayBtcUsdRate } from "@conduit/core"
-import { useMerchantReadinessState } from "../hooks/useMerchantReadinessContext"
-import { type MerchantSetupReadiness } from "../lib/readiness"
 
 export const Route = createFileRoute("/")({
   validateSearch: parseMerchantAuthHandoffSearch,

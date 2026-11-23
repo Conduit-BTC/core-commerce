@@ -1,10 +1,10 @@
-import { useWallets } from "@conduit/core/react/useWallets"
-import { migrateAccountNwcConnection } from "@conduit/core/engine/wallet/wallet-migration"
+import { useWallets } from "./useWallets"
+import { migrateAccountNwcConnection } from "../engine/wallet/wallet-migration"
 import {
   getMarketWalletStore,
   getMarketWalletRegistry,
-} from "@conduit/core/platform-web/storage-dexie/wallet-storage"
-import { lookupAccountReceivingInvoice } from "@conduit/core/engine/wallet/wallet-receiving"
+} from "../platform-web/storage-dexie/wallet-storage"
+import { lookupAccountReceivingInvoice } from "../engine/wallet/wallet-receiving"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   createContext,
@@ -17,26 +17,25 @@ import {
   useState,
   type ReactNode,
 } from "react"
+import { getProfilePaymentAddress } from "../protocol/identity/profile-frontier"
+import { config } from "../config"
+import { getWalletNetworkFromLightningConfig } from "../engine/wallet"
+import { getAccountSigner } from "../engine/account/session-signer"
+import { clearProtectedReadAuthenticationSuppression } from "../engine/account/protected-read-authorization"
+import { getMerchantConversationList } from "../engine/catalog/commerce"
+import { nwcGetInfo, type NwcGetInfoResult } from "../wallets/nwc/nwc"
+import { publishMerchantOrderMessage } from "../engine/merchant/merchant-order-publish"
+import { useAuth } from "./AuthContext"
+import { useProfile } from "./useProfile"
 import {
-  getProfilePaymentAddress,
-  config,
-  getWalletNetworkFromLightningConfig,
-  getAccountSigner,
-  clearProtectedReadAuthenticationSuppression,
-  getMerchantConversationList,
-  nwcGetInfo,
-  publishMerchantOrderMessage,
-  useAuth,
-  useProfile,
-  type NwcGetInfoResult,
   getMerchantNwcAddressStatus,
   getMerchantPaymentVerificationCandidates,
-  verifyMerchantPaymentCandidates,
   type MerchantNwcAddressStatus,
-  loadMerchantInvoiceReceivingAuthority,
-} from "@conduit/core"
-
-import { getNwcConnectionCacheKey, getNwcUriStorageKey } from "../lib/readiness"
+} from "../protocol/orders/merchant-payment-verification"
+import { verifyMerchantPaymentCandidates } from "../engine/merchant/merchant-payment-verification"
+import { loadMerchantInvoiceReceivingAuthority } from "../engine/merchant/merchant-invoice"
+import { getNwcConnectionCacheKey } from "../engine/merchant/merchant-readiness"
+import { getNwcUriStorageKey } from "../protocol/checkout/merchant-readiness"
 import { useNwcConnection } from "./useNwcConnection"
 
 type VerificationRunState = {

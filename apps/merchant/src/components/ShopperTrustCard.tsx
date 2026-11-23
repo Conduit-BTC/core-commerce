@@ -6,11 +6,11 @@ import {
   type ShopperTrustEvidence,
   type ShopperTrustSignal,
   type ShopperTrustSignalState,
+  getIdentityUrl,
 } from "@conduit/core"
 import { Button, StatusPill, type StatusPillProps } from "@conduit/ui"
 import { useId } from "react"
 import { BuyerAvatar } from "./OrderListItem"
-import { getIdentityUrl } from "../lib/market-links"
 
 type StatusTone = NonNullable<StatusPillProps["variant"]>
 

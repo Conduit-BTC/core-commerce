@@ -1,8 +1,6 @@
-import {
-  buildProfileDetailsUpdatePayload,
-  type Profile,
-  type ProfileFormValues,
-} from "@conduit/core"
+import { buildProfileDetailsUpdatePayload } from "./profile-payload"
+import type { Profile } from "./model"
+import type { ProfileFormValues } from "./profile-schema"
 
 export const EMPTY_PROFILE_FORM: ProfileFormValues = {
   name: "",

@@ -8,31 +8,31 @@ import {
   useSyncExternalStore,
 } from "react"
 import { useQuery } from "@tanstack/react-query"
-import {
-  getMerchantShippingPolicyCoordinate,
-  getShippingOptionAddress,
-  getShippingOptionsByCoordinates,
-  useAuth,
-  useConduitSession,
-  useInboxDeclaration,
-  useProfile,
-} from "@conduit/core"
+import { getMerchantShippingPolicyCoordinate } from "../protocol/shipping/shipping-policy-model"
+import { getShippingOptionAddress } from "../protocol/shipping/shipping-option"
+import { getShippingOptionsByCoordinates } from "../engine/catalog/shipping"
+import { useAuth } from "./AuthContext"
+import { useConduitSession } from "./ConduitSessionContext"
+import { useInboxDeclaration } from "./useInboxDeclaration"
+import { useProfile } from "./useProfile"
 import {
   getNwcUriStorageKey,
   getShippingStorageKey,
-  getMerchantSetupReadiness,
-  hasNwcConfigured,
   isStoredShippingConfigAuthoritative,
   MERCHANT_READINESS_STORAGE_EVENT,
   parseShippingConfig,
-  saveShippingConfig,
   selectConduitShippingOption,
   shippingOptionToConfig,
   shouldHydrateShippingConfig,
   isPaymentsComplete,
-  isNetworkComplete,
   isProfileComplete,
-} from "../lib/readiness"
+} from "../protocol/checkout/merchant-readiness"
+import {
+  getMerchantSetupReadiness,
+  hasNwcConfigured,
+  isNetworkComplete,
+} from "../engine/merchant/merchant-readiness"
+import { saveShippingConfig } from "../platform-web/storage/merchant-readiness-store"
 
 const EMPTY_STORAGE_SNAPSHOT = JSON.stringify([null, null])
 const PROFILE_READINESS_POLL_MS = 2_500

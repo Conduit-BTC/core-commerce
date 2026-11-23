@@ -1,15 +1,17 @@
 import {
   parseShippingPolicy,
-  normalizeCurrencyIdentity,
-  type SourcePriceQuote,
   shippingMoneyToMinorUnits,
   shippingMinorUnitsToAmount,
-  getCurrencyFractionDigits,
   type ShippingPolicy,
   type ShippingPolicyRule,
   type ShippingPolicyTable,
-} from "@conduit/core"
-import { parsePlainDecimalAmount } from "./productPriceForm"
+} from "./shipping-policy-model"
+import {
+  normalizeCurrencyIdentity,
+  type SourcePriceQuote,
+  getCurrencyFractionDigits,
+} from "../pricing"
+import { parsePlainDecimalAmount } from "../pricing/product-price-form"
 
 export interface ShippingBandDraft {
   id: string

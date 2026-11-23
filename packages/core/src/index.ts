@@ -900,3 +900,155 @@ export {
   prepareOrderStockUpdate,
 } from "./protocol/catalog/order-stock-fulfillment"
 export { repairSupersededStagedProductWrite } from "./engine/merchant/product-staged-repair"
+export {
+  canonicalizeProductShippingCost,
+  formatProductAmountInput,
+  getProductAmountInputMode,
+  isPlainDecimalInput,
+  normalizePublishableProductPrice,
+  parsePlainDecimalAmount,
+  type ProductFulfillmentFormat,
+  type ProductShippingPricingMode,
+} from "./protocol/pricing/product-price-form"
+export {
+  SHIPPING_WEIGHT_UNITS,
+  displayShippingWeight,
+  shippingWeightInputToGrams,
+  type ShippingWeightUnit,
+} from "./protocol/shipping/shipping-weight-units"
+export {
+  getShippingWeightUnitPreference,
+  saveShippingWeightUnitPreference,
+} from "./platform-web/storage/shipping-weight-unit-store"
+export { US_LISTING_AREA_STATES } from "./protocol/catalog/us-listing-area-states"
+export {
+  formatListingPlace,
+  type PlaceRow,
+} from "./protocol/catalog/listing-area"
+export {
+  getListingAreaForPublication,
+  loadListingPlaces,
+  resolveListingArea,
+  searchListingPlaces,
+} from "./engine/merchant/listing-area"
+export {
+  buildShippingPolicyFromDraft,
+  changeShippingPolicyOrigin,
+  createShippingPolicyDraft,
+  createShippingRuleDraft,
+  getProductShippingMeasurements,
+  shippingPolicyToDraft,
+  type ShippingPolicyDraft,
+  type ShippingTableDraft,
+} from "./protocol/shipping/shipping-policy-form"
+export {
+  isProfileComplete,
+  isShippingComplete,
+  selectConduitShippingOption,
+  serializeShippingConfig,
+  shippingOptionToConfig,
+  shouldHydrateShippingConfig,
+} from "./protocol/checkout/merchant-readiness"
+export {
+  loadShippingConfig,
+  type MerchantSetupReadiness,
+} from "./engine/merchant/merchant-readiness"
+export {
+  getStoredShippingConfigRaw,
+  saveShippingConfig,
+} from "./platform-web/storage/merchant-readiness-store"
+export {
+  getProductInboxPublishStep,
+  privateInboxSetupAllowsPublish,
+} from "./engine/merchant/product-inbox-readiness"
+export { getProductPaymentSetupState } from "./protocol/checkout/product-payment-setup"
+export {
+  buildProductTagCatalog,
+  getProductTagSuggestions,
+  type ProductTagCatalogEntry,
+} from "./protocol/catalog/product-tag-suggestions"
+export {
+  EMPTY_PROFILE_FORM,
+  profileFormToUpdatePayload,
+  profileToFormValues,
+} from "./protocol/identity/profile-form"
+export {
+  getIdentityUrl,
+  getProductUrl,
+  parseMerchantAuthHandoffSearch,
+} from "./engine/catalog/market-links"
+export {
+  MAX_PRODUCT_VARIATION_AXES,
+  MAX_PRODUCT_VARIATION_COUNT,
+  addProductVariationAxis,
+  createEmptyProductVariationForm,
+  formatProductVariationImageInput,
+  generateProductVariationRows,
+  getProductFamilyRevisionKey,
+  getProductVariationCartesianCount,
+  getProductVariationCombinations,
+  getProductVariationFormState,
+  getProductVariationMatrix,
+  getProductVariationRemovalCount,
+  groupProductVariationRecords,
+  mergeProductVariationAuthoringState,
+  parseProductVariationImageInput,
+  reconcileProductVariationDraftResolution,
+  reconcileProductVariationForm,
+  removeProductVariationAxis,
+  setProductVariationCombinationIncluded,
+  updateProductVariationAxis,
+  updateProductVariationInheritance,
+  updateProductVariationMeasurements,
+  updateProductVariationOverride,
+  type ProductVariationAxis,
+  type ProductVariationCombination,
+  type ProductVariationFormResult,
+} from "./protocol/catalog/product-variation-form"
+export { buildProductFamilyChangePlan } from "./engine/merchant/product-editor"
+export {
+  MAX_PRODUCT_TAG_COUNT,
+  MAX_PRODUCT_TAG_LENGTH,
+  RECOMMENDED_MAX_PRODUCT_TAG_COUNT,
+  RECOMMENDED_MIN_PRODUCT_TAG_COUNT,
+  addProductTags,
+  buildProductShippingMetadata,
+  canSubmitProductForm,
+  formatProductTags,
+  getProductShippingPricingMode,
+  isProductUsingPresetShippingZone,
+  parseProductTags,
+  prepareProductImages,
+  reconcileProductFormFulfillmentResolution,
+  reconcileProductFormShippingPreset,
+  removeProductTagAtIndex,
+  validateProductPublishForm,
+  type MerchantProductFormValues,
+  type ProductFulfillmentChoice,
+  type ProductPublishFormValues,
+  type ProductTagEditResult,
+} from "./protocol/catalog/product-form"
+export {
+  getProductDraftStorageKey,
+  isProductDraftOwnedBySigner,
+  isProductDraftPublishAuthorized,
+  type ProductDraftLoadResult,
+  type ProductDraftTarget,
+  type ProductVariationAuthoringTarget,
+} from "./protocol/catalog/product-draft"
+export {
+  ProductDraftStore,
+  clearProductVariationAuthoringState,
+  loadProductDraft,
+  loadProductVariationAuthoringState,
+  saveProductVariationAuthoringState,
+} from "./platform-web/storage/product-draft-store"
+export {
+  MerchantReadinessProvider,
+  useMerchantReadinessState,
+} from "./react/useMerchantReadinessContext"
+export { useNwcConnection } from "./react/useNwcConnection"
+export {
+  MerchantPaymentAutomationProvider,
+  useMerchantPaymentAutomation,
+} from "./react/useMerchantPaymentAutomation"

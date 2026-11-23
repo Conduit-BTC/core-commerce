@@ -15,6 +15,7 @@ import {
   useAccountNetworkSettings,
   useAuth,
   useCommerceInbox,
+  loadProductDraft,
 } from "@conduit/core"
 import {
   CommerceInboxRecovery,
@@ -24,7 +25,6 @@ import {
   UnpublishedRelayChangesDialog,
 } from "@conduit/ui"
 import { requireAuth } from "../lib/auth"
-import { loadProductDraft } from "../lib/productDraft"
 import {
   clearProductDraftReturnIntent,
   loadProductDraftReturnIntent,

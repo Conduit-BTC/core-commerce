@@ -5,9 +5,9 @@ import {
   shippingMinorUnitsToAmount,
   shippingMoneyToMinorUnits,
   type ShippingPolicy,
+  type ShippingWeightUnit,
 } from "@conduit/core"
 import { Combobox, Input, InputWithSuffix, Label } from "@conduit/ui"
-import type { ShippingWeightUnit } from "../lib/shippingWeightUnits"
 import { ShippingWeightInput } from "./ShippingWeightInput"
 
 const countryOptions = SHIPPING_COUNTRIES.map(({ code, name }) => ({

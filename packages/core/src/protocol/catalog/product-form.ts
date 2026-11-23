@@ -1,0 +1,517 @@
+import {
+  canonicalizeProductTags,
+  MAX_PRODUCT_IMAGE_CANDIDATES,
+} from "./product-event"
+import {
+  CONDUIT_DEFAULT_SHIPPING_OPTION_D_TAG,
+  getProductShippingOptionAddress,
+  getProductShippingOptionDTag,
+  type ProductFulfillmentIntent,
+} from "../shipping/shipping-option"
+import { normalizePublicMediaUrl } from "../network/network-target-safety"
+import type { ProductImage } from "./model"
+import type { ProductSchema, ProductZapMessagePolicy } from "./product-schema"
+import { getProductStockInputError } from "./product-stock"
+import type { ShippingConfig } from "../shipping/merchant-shipping-config"
+import { isShippingComplete } from "../checkout/merchant-readiness"
+import {
+  normalizePublishableProductPrice,
+  normalizePublishableProductShippingCost,
+  parsePlainDecimalAmount,
+  type ProductFulfillmentFormat,
+  type ProductShippingPricingMode,
+} from "../pricing/product-price-form"
+import type { ShippingWeightUnit } from "../shipping/shipping-weight-units"
+import { getProductShippingMeasurements } from "../shipping/shipping-policy-form"
+import {
+  getProductVariationFormError,
+  reconcileProductVariationDraftResolution,
+  type ProductVariationFormState,
+} from "./product-variation-form"
+
+export const MIN_PRODUCT_TAG_COUNT = 3
+export const RECOMMENDED_MIN_PRODUCT_TAG_COUNT = 5
+export const RECOMMENDED_MAX_PRODUCT_TAG_COUNT = 12
+export const MAX_PRODUCT_TAG_COUNT = 24
+export const MAX_PRODUCT_TAG_LENGTH = 40
+
+export type ProductFulfillmentChoice = "digital" | "ship" | "preserve"
+
+export interface ProductPublishFormValues {
+  title: string
+  price: string
+  stock: string
+  variations?: ProductVariationFormState
+  currency: string
+  format: ProductFulfillmentFormat
+  shippingPricingMode: ProductShippingPricingMode
+  shippingCost: string
+  shippingWeightGrams?: string
+  shippingWeightUnit?: ShippingWeightUnit
+  shippingWeightAllowanceGrams?: string
+  shippingHandling?: string
+  shippingLengthCm?: string
+  shippingWidthCm?: string
+  shippingHeightCm?: string
+  usePresetShippingZone: boolean
+  customShippingConfig: ShippingConfig
+  images: ProductImage[]
+  tags: string
+}
+
+export interface MerchantProductFormValues extends ProductPublishFormValues {
+  summary: string
+  listingAreaCountry: string
+  listingAreaState: string
+  listingAreaPlaceId: number | null
+  listingAreaMode: "unchanged" | "default" | "selected" | "clear"
+  listingAreaDefault?: { location: string; geohash: string } | null
+  variations: ProductVariationFormState
+  fulfillment: ProductFulfillmentChoice
+  publicZapEnabled: boolean
+  zapMessagePolicy: ProductZapMessagePolicy
+}
+
+/** Refresh evidence for the same signed revisions without replacing authored edits. */
+export function reconcileProductFormFulfillmentResolution(
+  current: MerchantProductFormValues,
+  previous: MerchantProductFormValues,
+  prepared: MerchantProductFormValues
+): MerchantProductFormValues {
+  const fields = [
+    "format",
+    "shippingPricingMode",
+    "shippingCost",
+    "usePresetShippingZone",
+    "customShippingConfig",
+  ] as const
+  const untouched = fields.every(
+    (field) =>
+      JSON.stringify(current[field]) === JSON.stringify(previous[field])
+  )
+  return {
+    ...current,
+    ...(untouched || current.fulfillment === "preserve"
+      ? {
+          format: prepared.format,
+          shippingPricingMode: prepared.shippingPricingMode,
+          shippingCost: prepared.shippingCost,
+          usePresetShippingZone: prepared.usePresetShippingZone,
+          customShippingConfig: prepared.customShippingConfig,
+        }
+      : {}),
+    variations: reconcileProductVariationDraftResolution(
+      { supported: true, state: prepared.variations },
+      current.variations,
+      previous.variations
+    ),
+  }
+}
+
+export function isProductUsingPresetShippingZone(
+  product: Pick<ProductSchema, "shippingOptionDTag">,
+  presetAvailable: boolean
+): boolean {
+  return (
+    presetAvailable &&
+    product.shippingOptionDTag === CONDUIT_DEFAULT_SHIPPING_OPTION_D_TAG
+  )
+}
+
+export function getProductShippingPricingMode(
+  product: Pick<
+    ProductSchema,
+    "format" | "shippingOptionId" | "sourceShippingCost" | "shippingCostSats"
+  >
+): ProductShippingPricingMode {
+  const hasFixedShippingCost =
+    typeof product.sourceShippingCost?.amount === "number" ||
+    typeof product.shippingCostSats === "number"
+  return product.format === "physical" &&
+    !product.shippingOptionId &&
+    !hasFixedShippingCost
+    ? "coordinate_after_order"
+    : "fixed"
+}
+
+export function buildProductShippingMetadata(
+  merchantPubkey: string,
+  productDTag: string,
+  intent: ProductFulfillmentIntent
+): Pick<
+  ProductSchema,
+  | "shippingOptionId"
+  | "shippingOptionDTag"
+  | "shippingCountries"
+  | "shippingCountryRules"
+> {
+  if (intent.kind !== "fixed_standard") return {}
+  const shippingOptionDTag = getProductShippingOptionDTag(productDTag)
+
+  return {
+    shippingOptionId: getProductShippingOptionAddress(
+      merchantPubkey,
+      productDTag
+    ),
+    shippingOptionDTag,
+    shippingCountries: [...intent.countries],
+    shippingCountryRules: intent.countries.map((code) => ({
+      code,
+      name: code,
+      restrictTo: [],
+      exclude: [],
+    })),
+  }
+}
+
+export function reconcileProductFormShippingPreset(
+  form: MerchantProductFormValues,
+  hasPresetShippingZone: boolean
+): MerchantProductFormValues {
+  if (
+    form.usePresetShippingZone &&
+    (!hasPresetShippingZone ||
+      form.format === "digital" ||
+      form.fulfillment !== "ship")
+  ) {
+    return { ...form, usePresetShippingZone: false }
+  }
+
+  return form
+}
+
+export type ProductPublishFormField =
+  | "title"
+  | "price"
+  | "stock"
+  | "images"
+  | "tags"
+  | "variations"
+  | "shippingCost"
+  | "shippingWeight"
+  | "shippingZone"
+
+export interface ProductPublishFormValidation {
+  canPublish: boolean
+  errors: Partial<Record<ProductPublishFormField, string>>
+  firstError: string | null
+  tags: string[]
+}
+
+export interface ProductTagEditResult {
+  tags: string[]
+  rejected: {
+    duplicates: string[]
+    tooLong: string[]
+    tooMany: string[]
+  }
+}
+
+export function parseProductTags(tagsCsv: string): string[] {
+  return canonicalizeProductTags(tagsCsv.split(","))
+}
+
+export function formatProductTags(tags: string[]): string {
+  return parseProductTags(tags.join(",")).join(", ")
+}
+
+export function addProductTags(
+  currentTagsCsv: string,
+  input: string
+): ProductTagEditResult {
+  const tags = parseProductTags(currentTagsCsv)
+  const seen = new Set(tags)
+  const rejected: ProductTagEditResult["rejected"] = {
+    duplicates: [],
+    tooLong: [],
+    tooMany: [],
+  }
+
+  const candidates = input
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+
+  for (const candidate of candidates) {
+    const canonicalTag = canonicalizeProductTags([candidate])[0]
+    if (!canonicalTag) continue
+    if (seen.has(canonicalTag)) {
+      rejected.duplicates.push(candidate)
+      continue
+    }
+    if (canonicalTag.length > MAX_PRODUCT_TAG_LENGTH) {
+      rejected.tooLong.push(candidate)
+      continue
+    }
+    if (tags.length >= MAX_PRODUCT_TAG_COUNT) {
+      rejected.tooMany.push(candidate)
+      continue
+    }
+
+    tags.push(canonicalTag)
+    seen.add(canonicalTag)
+  }
+
+  return { tags, rejected }
+}
+
+export function removeProductTagAtIndex(
+  currentTagsCsv: string,
+  index: number
+): string[] {
+  const tags = parseProductTags(currentTagsCsv)
+  if (index < 0 || index >= tags.length) return tags
+
+  return tags.filter((_, tagIndex) => tagIndex !== index)
+}
+
+export function prepareProductImages(
+  images: readonly ProductImage[]
+): ProductImage[] {
+  return images.map((image) => ({
+    url: image.url.trim(),
+    ...(typeof image.alt === "string" && image.alt ? { alt: image.alt } : {}),
+  }))
+}
+
+function addError(
+  errors: Partial<Record<ProductPublishFormField, string>>,
+  field: ProductPublishFormField,
+  message: string
+): void {
+  errors[field] = message
+}
+
+function firstError(
+  errors: Partial<Record<ProductPublishFormField, string>>
+): string | null {
+  return (
+    errors.title ??
+    errors.price ??
+    errors.stock ??
+    errors.images ??
+    errors.tags ??
+    errors.variations ??
+    errors.shippingWeight ??
+    errors.shippingCost ??
+    errors.shippingZone ??
+    null
+  )
+}
+
+export function validateProductPublishForm(
+  form: ProductPublishFormValues,
+  options: {
+    hasPresetShippingZone: boolean
+    presetShippingConfig?: ShippingConfig
+    preserveExistingFulfillment?: boolean
+    skipShippingMeasurements?: boolean
+  }
+): ProductPublishFormValidation {
+  const errors: Partial<Record<ProductPublishFormField, string>> = {}
+  const title = form.title.trim()
+  const currency = form.currency.trim().toUpperCase() || "USD"
+  const tags = parseProductTags(form.tags)
+  const isDigital = form.format === "digital"
+  const hasFixedShipping =
+    !options.preserveExistingFulfillment &&
+    !isDigital &&
+    form.shippingPricingMode === "fixed"
+  const shippingCostInput = hasFixedShipping ? form.shippingCost.trim() : ""
+
+  if (!title) {
+    addError(errors, "title", "Add a product title.")
+  }
+
+  try {
+    normalizePublishableProductPrice(
+      parsePlainDecimalAmount(form.price, "Price"),
+      currency
+    )
+  } catch (error) {
+    addError(
+      errors,
+      "price",
+      error instanceof Error ? error.message : "Price must be greater than zero"
+    )
+  }
+
+  try {
+    const measurements =
+      isDigital || options.skipShippingMeasurements
+        ? {}
+        : getProductShippingMeasurements(form)
+    if (
+      !isDigital &&
+      !options.skipShippingMeasurements &&
+      form.shippingPricingMode === "weight_table" &&
+      !measurements.shippingWeightGrams
+    ) {
+      addError(
+        errors,
+        "shippingWeight",
+        "Add the shipping weight in grams to use your shipping table."
+      )
+    }
+  } catch (error) {
+    addError(
+      errors,
+      "shippingWeight",
+      error instanceof Error
+        ? error.message
+        : "Check the shipping weight and dimensions."
+    )
+  }
+
+  const stockError = getProductStockInputError(form.stock)
+  if (stockError) addError(errors, "stock", stockError)
+
+  if (form.variations) {
+    const variationError = getProductVariationFormError(
+      form.variations,
+      currency,
+      {
+        preserveExistingFulfillment: options.preserveExistingFulfillment,
+        shippingPricingMode: options.skipShippingMeasurements
+          ? undefined
+          : form.shippingPricingMode,
+        baseFormat: form.format,
+      }
+    )
+    if (variationError) addError(errors, "variations", variationError)
+  }
+
+  if (form.images.length === 0) {
+    addError(
+      errors,
+      "images",
+      "Image URL is required for Market-visible products."
+    )
+  } else if (form.images.length > MAX_PRODUCT_IMAGE_CANDIDATES) {
+    addError(
+      errors,
+      "images",
+      `Use ${MAX_PRODUCT_IMAGE_CANDIDATES} images or fewer.`
+    )
+  } else {
+    const normalizedUrls = new Set<string>()
+    for (const [index, image] of form.images.entries()) {
+      const imageUrl = image.url.trim()
+      if (!imageUrl) {
+        addError(
+          errors,
+          "images",
+          index === 0
+            ? "Image URL is required for Market-visible products."
+            : `Add a URL for image ${index + 1} or remove it.`
+        )
+        break
+      }
+      if (!/^https:\/\//i.test(imageUrl)) {
+        addError(errors, "images", "Image URL must start with https://")
+        break
+      }
+      const normalizedUrl = normalizePublicMediaUrl(imageUrl)
+      if (!normalizedUrl) {
+        addError(
+          errors,
+          "images",
+          "Image URL must use a public network destination."
+        )
+        break
+      }
+      if (normalizedUrls.has(normalizedUrl)) {
+        addError(errors, "images", "Use each image URL only once.")
+        break
+      }
+      normalizedUrls.add(normalizedUrl)
+    }
+  }
+
+  if (tags.length < MIN_PRODUCT_TAG_COUNT) {
+    addError(
+      errors,
+      "tags",
+      `Add at least ${MIN_PRODUCT_TAG_COUNT} distinct tags.`
+    )
+  } else if (tags.length > MAX_PRODUCT_TAG_COUNT) {
+    addError(errors, "tags", `Use ${MAX_PRODUCT_TAG_COUNT} tags or fewer.`)
+  } else if (tags.some((tag) => tag.length > MAX_PRODUCT_TAG_LENGTH)) {
+    addError(
+      errors,
+      "tags",
+      `Keep each tag to ${MAX_PRODUCT_TAG_LENGTH} characters or fewer.`
+    )
+  }
+
+  if (hasFixedShipping && !shippingCostInput) {
+    addError(
+      errors,
+      "shippingCost",
+      "Enter 0 for included shipping or a fixed amount, or choose coordinate shipping after the order."
+    )
+  }
+
+  if (shippingCostInput) {
+    try {
+      normalizePublishableProductShippingCost(
+        parsePlainDecimalAmount(shippingCostInput, "Shipping"),
+        currency
+      )
+    } catch (error) {
+      addError(
+        errors,
+        "shippingCost",
+        error instanceof Error
+          ? error.message
+          : "Shipping must be a non-negative amount."
+      )
+    }
+
+    const hasShippingZone = form.usePresetShippingZone
+      ? options.hasPresetShippingZone
+      : isShippingComplete(form.customShippingConfig)
+    if (!hasShippingZone) {
+      addError(
+        errors,
+        "shippingZone",
+        form.usePresetShippingZone
+          ? "Attach your preset shipping zone before publishing a physical product with a fixed shipping cost."
+          : "Add at least one custom shipping destination before publishing a physical product with a fixed shipping cost."
+      )
+    } else {
+      const selectedShippingConfig = form.usePresetShippingZone
+        ? options.presetShippingConfig
+        : form.customShippingConfig
+      if (
+        selectedShippingConfig?.countries.some(
+          (country) =>
+            country.restrictTo.length > 0 || country.exclude.length > 0
+        )
+      ) {
+        addError(
+          errors,
+          "shippingZone",
+          "Fixed checkout supports country destinations only. Remove postal restrictions or coordinate shipping after the order."
+        )
+      }
+    }
+  }
+
+  const first = firstError(errors)
+  return {
+    canPublish: !first,
+    errors,
+    firstError: first,
+    tags,
+  }
+}
+
+export function canSubmitProductForm(
+  validation: ProductPublishFormValidation,
+  options: { isEditing: boolean; hasProductChanges: boolean }
+): boolean {
+  return (
+    validation.canPublish && (!options.isEditing || options.hasProductChanges)
+  )
+}

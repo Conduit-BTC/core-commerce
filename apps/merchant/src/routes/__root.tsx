@@ -13,6 +13,8 @@ import {
   getClientErrorMessage,
   useAuth,
   useNip07Availability,
+  MerchantReadinessProvider,
+  MerchantPaymentAutomationProvider,
 } from "@conduit/core"
 import {
   ErrorPage,
@@ -28,8 +30,6 @@ import {
   MerchantWorkspaceHeader,
 } from "../components/MerchantHeader"
 import { MerchantPublicAboutShell } from "../components/MerchantPublicAboutShell"
-import { MerchantReadinessProvider } from "../hooks/useMerchantReadinessContext"
-import { MerchantPaymentAutomationProvider } from "../hooks/useMerchantPaymentAutomation"
 import { isMerchantPublicAboutPath } from "../lib/publicRoutes"
 
 export const Route = createRootRoute({

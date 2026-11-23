@@ -18,6 +18,11 @@ import {
   useProfile,
   useUpdateProfile,
   type ProfileFormValues,
+  EMPTY_PROFILE_FORM,
+  profileFormToUpdatePayload,
+  profileToFormValues,
+  isProfileComplete,
+  getIdentityUrl,
 } from "@conduit/core"
 import {
   PageLayout,
@@ -34,13 +39,6 @@ import {
   cn,
 } from "@conduit/ui"
 import { requireAuth } from "../lib/auth"
-import {
-  EMPTY_PROFILE_FORM,
-  profileFormToUpdatePayload,
-  profileToFormValues,
-} from "../lib/profileForm"
-import { isProfileComplete } from "../lib/readiness"
-import { getIdentityUrl } from "../lib/market-links"
 
 export const Route = createFileRoute("/profile")({
   beforeLoad: () => {

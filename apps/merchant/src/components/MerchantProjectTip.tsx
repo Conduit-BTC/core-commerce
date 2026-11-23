@@ -13,9 +13,9 @@ import {
   validateLightningInvoiceForPayment,
   type PreparedProjectTip,
   classifyMerchantTipPaymentError,
+  useNwcConnection,
 } from "@conduit/core"
 import { ProjectTip, type ProjectTipPayResult } from "@conduit/ui"
-import { useNwcConnection } from "../hooks/useNwcConnection"
 
 export function MerchantProjectTip({ className }: { className?: string }) {
   const auth = useAuth()

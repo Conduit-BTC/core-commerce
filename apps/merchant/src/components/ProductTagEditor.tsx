@@ -1,4 +1,16 @@
 import {
+  getProductTagSuggestions,
+  type ProductTagCatalogEntry,
+  addProductTags,
+  formatProductTags,
+  MAX_PRODUCT_TAG_COUNT,
+  MAX_PRODUCT_TAG_LENGTH,
+  parseProductTags,
+  RECOMMENDED_MAX_PRODUCT_TAG_COUNT,
+  RECOMMENDED_MIN_PRODUCT_TAG_COUNT,
+  removeProductTagAtIndex,
+} from "@conduit/core"
+import {
   useCallback,
   useEffect,
   useMemo,
@@ -19,21 +31,7 @@ import {
   PopoverContent,
   cn,
 } from "@conduit/ui"
-import {
-  addProductTags,
-  formatProductTags,
-  getProductTagEditFeedback,
-  MAX_PRODUCT_TAG_COUNT,
-  MAX_PRODUCT_TAG_LENGTH,
-  parseProductTags,
-  RECOMMENDED_MAX_PRODUCT_TAG_COUNT,
-  RECOMMENDED_MIN_PRODUCT_TAG_COUNT,
-  removeProductTagAtIndex,
-} from "../lib/productForm"
-import {
-  getProductTagSuggestions,
-  type ProductTagCatalogEntry,
-} from "../lib/productTagSuggestions"
+import { getProductTagEditFeedback } from "../lib/productForm"
 
 interface ProductTagEditorProps {
   id: string

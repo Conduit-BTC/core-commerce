@@ -9,6 +9,15 @@ import {
   withdrawMerchantShippingPolicy,
   type ShippingPolicy,
   type ShippingPolicyRevision,
+  buildShippingPolicyFromDraft,
+  changeShippingPolicyOrigin,
+  createShippingPolicyDraft,
+  shippingPolicyToDraft,
+  type ShippingPolicyDraft,
+  getShippingWeightUnitPreference,
+  saveShippingWeightUnitPreference,
+  SHIPPING_WEIGHT_UNITS,
+  type ShippingWeightUnit,
 } from "@conduit/core"
 import {
   AlertDialog,
@@ -28,20 +37,7 @@ import {
   SelectValue,
   SignedActionStatus,
 } from "@conduit/ui"
-import {
-  buildShippingPolicyFromDraft,
-  changeShippingPolicyOrigin,
-  createShippingPolicyDraft,
-  shippingPolicyToDraft,
-  type ShippingPolicyDraft,
-} from "../lib/shippingPolicyForm"
 
-import {
-  getShippingWeightUnitPreference,
-  saveShippingWeightUnitPreference,
-  SHIPPING_WEIGHT_UNITS,
-  type ShippingWeightUnit,
-} from "../lib/shippingWeightUnits"
 import { ShippingTableEditor } from "./ShippingTableEditor"
 import { ShippingPolicyPreview } from "./ShippingPolicyPreview"
 

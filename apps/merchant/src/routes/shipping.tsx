@@ -1,3 +1,7 @@
+import type {
+  ShippingConfig,
+  ShippingCountryConfig,
+} from "@conduit/core/protocol/shipping/merchant-shipping-config"
 import {
   useCallback,
   useEffect,
@@ -18,14 +22,7 @@ import {
   type MerchantShippingReadResult,
   type MerchantShippingRevision,
   type MerchantShippingSettings,
-} from "@conduit/core"
-import { PageLayout, Badge, Button, SignedActionStatus } from "@conduit/ui"
-import { MerchantShippingPolicyEditor } from "../components/MerchantShippingPolicyEditor"
-import { ListingAreaPicker } from "../components/ListingAreaPicker"
-import { ShippingDestinationsEditor } from "../components/ShippingDestinationsEditor"
-import { resolveListingArea } from "../lib/listingArea"
-import { requireAuth } from "../lib/auth"
-import {
+  resolveListingArea,
   getStoredShippingConfigRaw,
   loadShippingConfig,
   saveShippingConfig,
@@ -33,9 +30,12 @@ import {
   shippingOptionToConfig,
   selectConduitShippingOption,
   shouldHydrateShippingConfig,
-  type ShippingConfig,
-  type ShippingCountryConfig,
-} from "../lib/readiness"
+} from "@conduit/core"
+import { PageLayout, Badge, Button, SignedActionStatus } from "@conduit/ui"
+import { MerchantShippingPolicyEditor } from "../components/MerchantShippingPolicyEditor"
+import { ListingAreaPicker } from "../components/ListingAreaPicker"
+import { ShippingDestinationsEditor } from "../components/ShippingDestinationsEditor"
+import { requireAuth } from "../lib/auth"
 
 export const Route = createFileRoute("/shipping")({
   beforeLoad: () => {

@@ -34,6 +34,7 @@ import {
   getProfileDisplayLabel,
   useAuth,
   useProfile,
+  useMerchantReadinessState,
 } from "@conduit/core"
 import {
   Avatar,
@@ -56,7 +57,6 @@ import {
   cn,
 } from "@conduit/ui"
 
-import { useMerchantReadinessState } from "../hooks/useMerchantReadinessContext"
 import { SignerSwitch } from "./SignerSwitch"
 import { MerchantProjectTip } from "./MerchantProjectTip"
 

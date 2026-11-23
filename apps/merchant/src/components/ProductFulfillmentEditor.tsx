@@ -1,3 +1,4 @@
+import type { ProductFulfillmentChoice } from "@conduit/core"
 import {
   Label,
   Select,
@@ -6,7 +7,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@conduit/ui"
-import type { ProductFulfillmentChoice } from "../lib/productForm"
 
 export function ProductFulfillmentEditor({
   intent,

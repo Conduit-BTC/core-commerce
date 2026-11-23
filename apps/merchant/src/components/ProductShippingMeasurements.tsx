@@ -1,4 +1,13 @@
-import { getShippingDimensionWarnings, useAuth } from "@conduit/core"
+import {
+  getShippingDimensionWarnings,
+  useAuth,
+  getProductShippingMeasurements,
+  getShippingWeightUnitPreference,
+  saveShippingWeightUnitPreference,
+  SHIPPING_WEIGHT_UNITS,
+  type ShippingWeightUnit,
+  type ProductPublishFormValues,
+} from "@conduit/core"
 import {
   InputWithSuffix,
   Label,
@@ -8,14 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@conduit/ui"
-import type { ProductPublishFormValues } from "../lib/productForm"
-import { getProductShippingMeasurements } from "../lib/shippingPolicyForm"
-import {
-  getShippingWeightUnitPreference,
-  saveShippingWeightUnitPreference,
-  SHIPPING_WEIGHT_UNITS,
-  type ShippingWeightUnit,
-} from "../lib/shippingWeightUnits"
 import { ShippingWeightInput } from "./ShippingWeightInput"
 
 type Measurements = Pick<

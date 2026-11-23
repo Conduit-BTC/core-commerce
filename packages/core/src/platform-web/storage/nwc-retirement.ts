@@ -1,5 +1,5 @@
-import type { LegacyNwcRetirement } from "@conduit/core/engine/wallet/wallet-migration"
-import { NWC_URI_STORAGE_KEY } from "./readiness"
+import type { LegacyNwcRetirement } from "../../engine/wallet/wallet-migration"
+import { NWC_URI_STORAGE_KEY } from "../../protocol/checkout/merchant-readiness"
 
 interface NwcRetirementStorage {
   getItem(key: string): string | null

@@ -1,4 +1,5 @@
-import { canonicalizeProductTags, type Product } from "@conduit/core"
+import { canonicalizeProductTags } from "./product-event"
+import type { Product } from "./model"
 
 export interface ProductTagCatalogEntry {
   tag: string

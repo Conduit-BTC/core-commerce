@@ -121,7 +121,8 @@ const statesSource = `// Generated from GeoNames admin1CodesASCII.txt and cities
   null,
   2
 )} as const\n`
-const statesPath = "apps/merchant/src/lib/usListingAreaStates.ts"
+const statesPath =
+  "packages/core/src/protocol/catalog/us-listing-area-states.ts"
 writeFileSync(
   statesPath,
   await format(statesSource, {

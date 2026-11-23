@@ -109,6 +109,8 @@ import {
   assertOrderStockRevisionCurrent,
   captureOrderStockRevision,
   prepareOrderStockUpdate,
+  useBtcUsdRate,
+  useMerchantPaymentAutomation,
 } from "@conduit/core"
 
 import {
@@ -169,8 +171,6 @@ import {
   type ProductDeliveryNotice,
 } from "../lib/product-delivery"
 import { Check, ChevronRight, Copy, MessageCircle, Search } from "lucide-react"
-import { useBtcUsdRate } from "../hooks/useBtcUsdRate"
-import { useMerchantPaymentAutomation } from "../hooks/useMerchantPaymentAutomation"
 import { OrderStockPanel } from "../components/OrderStockPanel"
 
 type ReopenOrderMutationInput = {

@@ -1,5 +1,11 @@
 import { Plus, Trash2 } from "lucide-react"
-import { SHIPPING_COUNTRIES } from "@conduit/core"
+import {
+  SHIPPING_COUNTRIES,
+  createShippingRuleDraft,
+  type ShippingTableDraft,
+  US_LISTING_AREA_STATES,
+  type ShippingWeightUnit,
+} from "@conduit/core"
 import {
   Button,
   Checkbox,
@@ -8,12 +14,6 @@ import {
   InputWithSuffix,
   Label,
 } from "@conduit/ui"
-import {
-  createShippingRuleDraft,
-  type ShippingTableDraft,
-} from "../lib/shippingPolicyForm"
-import { US_LISTING_AREA_STATES } from "../lib/usListingAreaStates"
-import type { ShippingWeightUnit } from "../lib/shippingWeightUnits"
 import { ShippingWeightInput } from "./ShippingWeightInput"
 
 const countries = SHIPPING_COUNTRIES.map(({ code, name }) => ({

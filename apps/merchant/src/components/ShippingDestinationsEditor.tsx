@@ -1,8 +1,11 @@
+import type {
+  ShippingConfig,
+  ShippingCountryConfig,
+} from "@conduit/core/protocol/shipping/merchant-shipping-config"
 import { useCallback, useId, useMemo, useState } from "react"
 import { Trash2, X } from "lucide-react"
 import { SHIPPING_COUNTRIES, type CountryOption } from "@conduit/core"
 import { Badge, Button, Combobox, Label, cn } from "@conduit/ui"
-import type { ShippingConfig, ShippingCountryConfig } from "../lib/readiness"
 
 function PostalTagInput({
   label,

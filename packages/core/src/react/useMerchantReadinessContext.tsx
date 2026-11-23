@@ -1,7 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react"
-
 import { useMerchantReadiness } from "./useMerchantReadiness"
-import type { MerchantSetupReadiness } from "../lib/readiness"
+import type { MerchantSetupReadiness } from "../engine/merchant/merchant-readiness"
 
 const MerchantReadinessContext = createContext<MerchantSetupReadiness | null>(
   null

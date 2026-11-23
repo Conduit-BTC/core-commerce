@@ -7,17 +7,19 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
-import { useAuth } from "@conduit/core"
-import type { LegacyNwcRetirement } from "@conduit/core/engine/wallet/wallet-migration"
+import { useAuth } from "./AuthContext"
+import type { LegacyNwcRetirement } from "../engine/wallet/wallet-migration"
 import {
   NWC_URI_STORAGE_KEY,
   MERCHANT_READINESS_STORAGE_EVENT,
   getNwcUriStorageKey,
-  notifyMerchantReadinessStorageChange,
+} from "../protocol/checkout/merchant-readiness"
+import { notifyMerchantReadinessStorageChange } from "../platform-web/storage/merchant-readiness-store"
+import {
   parseStoredNwcConnection,
   type StoredNwcConnection,
-} from "../lib/readiness"
-import { retireAccountNwcUri } from "../lib/nwc-retirement"
+} from "../engine/merchant/merchant-readiness"
+import { retireAccountNwcUri } from "../platform-web/storage/nwc-retirement"
 
 interface UseNwcConnectionResult {
   connection: StoredNwcConnection | null

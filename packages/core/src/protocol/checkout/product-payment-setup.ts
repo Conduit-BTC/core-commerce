@@ -1,4 +1,4 @@
-import { isValidLud16Address } from "@conduit/core"
+import { isValidLud16Address } from "./lightning-invoice"
 
 export type ProductPaymentSetupState =
   "checking" | "ready" | "missing" | "unavailable"

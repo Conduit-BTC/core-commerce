@@ -7,9 +7,9 @@ import {
   normalizePubkey,
   useAuth,
   useProfile,
+  getProductPaymentSetupState,
 } from "@conduit/core"
 import { Button } from "@conduit/ui"
-import { getProductPaymentSetupState } from "../lib/product-payment-setup"
 
 export function ProductPaymentSetupNotice({
   merchantPubkey,

@@ -1,3 +1,4 @@
+import type { ShippingConfig } from "@conduit/core/protocol/shipping/merchant-shipping-config"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -57,6 +58,69 @@ import {
   type SignedProductWriteBundle,
   type ProductWriteDeliveryResult,
   repairSupersededStagedProductWrite,
+  getProductShippingMeasurements,
+  getListingAreaForPublication,
+  resolveListingArea,
+  getProductUrl,
+  canonicalizeProductShippingCost,
+  formatProductAmountInput,
+  getProductAmountInputMode,
+  isPlainDecimalInput,
+  normalizePublishableProductPrice,
+  parsePlainDecimalAmount,
+  buildProductTagCatalog,
+  isShippingComplete,
+  loadShippingConfig,
+  saveShippingConfig,
+  getProductInboxPublishStep,
+  privateInboxSetupAllowsPublish,
+  clearProductVariationAuthoringState,
+  getProductDraftStorageKey,
+  isProductDraftOwnedBySigner,
+  isProductDraftPublishAuthorized,
+  loadProductVariationAuthoringState,
+  ProductDraftStore,
+  saveProductVariationAuthoringState,
+  type ProductDraftLoadResult,
+  type ProductDraftTarget,
+  type ProductVariationAuthoringTarget,
+  buildProductShippingMetadata,
+  canSubmitProductForm,
+  getProductShippingPricingMode,
+  isProductUsingPresetShippingZone,
+  MAX_PRODUCT_TAG_COUNT,
+  MAX_PRODUCT_TAG_LENGTH,
+  prepareProductImages,
+  reconcileProductFormFulfillmentResolution,
+  reconcileProductFormShippingPreset,
+  validateProductPublishForm,
+  type MerchantProductFormValues,
+  addProductVariationAxis,
+  buildProductFamilyChangePlan,
+  createEmptyProductVariationForm,
+  formatProductVariationImageInput,
+  generateProductVariationRows,
+  getProductVariationCartesianCount,
+  getProductVariationCombinations,
+  getProductFamilyRevisionKey,
+  getProductVariationMatrix,
+  getProductVariationFormState,
+  getProductVariationRemovalCount,
+  groupProductVariationRecords,
+  MAX_PRODUCT_VARIATION_AXES,
+  MAX_PRODUCT_VARIATION_COUNT,
+  mergeProductVariationAuthoringState,
+  parseProductVariationImageInput,
+  reconcileProductVariationDraftResolution,
+  reconcileProductVariationForm,
+  removeProductVariationAxis,
+  setProductVariationCombinationIncluded,
+  updateProductVariationAxis,
+  updateProductVariationInheritance,
+  updateProductVariationMeasurements,
+  updateProductVariationOverride,
+  type ProductVariationFormResult,
+  useBtcUsdRate,
 } from "@conduit/core"
 import {
   Badge,
@@ -97,27 +161,8 @@ import {
   SharedVariationMeasurementsToggle,
   VariationShippingMeasurements,
 } from "../components/VariationShippingMeasurements"
-import { getProductShippingMeasurements } from "../lib/shippingPolicyForm"
 import { ShippingDestinationsEditor } from "../components/ShippingDestinationsEditor"
-import {
-  getListingAreaForPublication,
-  resolveListingArea,
-} from "../lib/listingArea"
-import { useBtcUsdRate } from "../hooks/useBtcUsdRate"
 import { requireAuth } from "../lib/auth"
-import { getProductUrl } from "../lib/market-links"
-import {
-  clearProductVariationAuthoringState,
-  getProductDraftStorageKey,
-  isProductDraftOwnedBySigner,
-  isProductDraftPublishAuthorized,
-  loadProductVariationAuthoringState,
-  ProductDraftStore,
-  saveProductVariationAuthoringState,
-  type ProductDraftLoadResult,
-  type ProductDraftTarget,
-  type ProductVariationAuthoringTarget,
-} from "../lib/productDraft"
 import {
   clearProductDraftReturnIntent,
   consumeProductDraftResumeRequest,
@@ -125,29 +170,9 @@ import {
   saveProductDraftReturnIntent,
 } from "../lib/productDraftReturn"
 import {
-  buildProductShippingMetadata,
-  canSubmitProductForm,
-  getProductShippingPricingMode,
-  isProductUsingPresetShippingZone,
-  MAX_PRODUCT_TAG_COUNT,
-  MAX_PRODUCT_TAG_LENGTH,
-  prepareProductImages,
-  reconcileProductFormFulfillmentResolution,
-  reconcileProductFormShippingPreset,
-  validateProductPublishForm,
-  type MerchantProductFormValues,
-} from "../lib/productForm"
-import {
-  canonicalizeProductShippingCost,
-  formatProductAmountInput,
-  getProductAmountInputMode,
   getProductShippingCostHelpText,
   getProductShippingCurrencyLabel,
-  isPlainDecimalInput,
-  normalizePublishableProductPrice,
-  parsePlainDecimalAmount,
 } from "../lib/productPriceForm"
-import { buildProductTagCatalog } from "../lib/productTagSuggestions"
 import {
   buildLocalProductDeliveryNotice,
   buildLocalProductQueueFailureNotice,
@@ -159,48 +184,11 @@ import {
   resolveProductWriteDeliveryNotice,
   type ProductDeliveryNotice,
 } from "../lib/product-delivery"
-import {
-  isShippingComplete,
-  loadShippingConfig,
-  saveShippingConfig,
-  type ShippingConfig,
-} from "../lib/readiness"
-import {
-  getProductInboxPublishStep,
-  privateInboxSetupAllowsPublish,
-} from "../lib/productInboxReadiness"
 import { getProductSignerRequestMessage } from "../lib/product-publishing"
 import {
   getProductFamilyStockDisplay,
   getProductStockDisplay,
 } from "../lib/productStock"
-import {
-  addProductVariationAxis,
-  buildProductFamilyChangePlan,
-  createEmptyProductVariationForm,
-  formatProductVariationImageInput,
-  generateProductVariationRows,
-  getProductVariationCartesianCount,
-  getProductVariationCombinations,
-  getProductFamilyRevisionKey,
-  getProductVariationMatrix,
-  getProductVariationFormState,
-  getProductVariationRemovalCount,
-  groupProductVariationRecords,
-  MAX_PRODUCT_VARIATION_AXES,
-  MAX_PRODUCT_VARIATION_COUNT,
-  mergeProductVariationAuthoringState,
-  parseProductVariationImageInput,
-  reconcileProductVariationDraftResolution,
-  reconcileProductVariationForm,
-  removeProductVariationAxis,
-  setProductVariationCombinationIncluded,
-  updateProductVariationAxis,
-  updateProductVariationInheritance,
-  updateProductVariationMeasurements,
-  updateProductVariationOverride,
-  type ProductVariationFormResult,
-} from "../lib/productVariations"
 
 export const Route = createFileRoute("/products")({
   beforeLoad: () => {
