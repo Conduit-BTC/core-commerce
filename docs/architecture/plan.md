@@ -358,6 +358,10 @@ depend on 7 and 8.
     relay for any buyer or merchant who has none, so both sides always have a
     common place to exchange messages. It is only done when the lookup proves
     there is no existing declaration, never when the lookup was incomplete.
+    Built on 2026-11-22 (`ensurePrivateInbox` in `engine/account`): runs when
+    a signed-in buyer places an order and when a merchant first publishes a
+    product; costs one extra signature; lists the app relays flagged for
+    private inbox. Tested at unit level only; not yet exercised in a browser.
   - Because of that, the default relay is a required environment setting for
     template builds, and the template's `AGENTS.md` says so (see the
     blueprint).
@@ -368,6 +372,23 @@ depend on 7 and 8.
 - Overselling is the merchant's choice (see open items).
 
 ## Open items
+
+- Decided 2026-11-22: step 4 of the map (the five root splits) is approved.
+- Decided 2026-11-22: keep the two app relays and the public zap-receipt
+  relays. The Clave signer relay is still to be decided.
+- Decided 2026-11-22: the core package keeps the name `@conduit/core` if the
+  owner holds that npm scope (not yet checked; otherwise a scope they do
+  hold). It is published privately first (GitHub Packages) while the exported
+  surface is still changing, and goes public at 1.0 when templates ship.
+  `ui` stays private. A licence must be chosen before going public.
+- Decided 2026-11-22: an order counts as paid in two ways only, a payment
+  secret that matches the invoice or the merchant's confirmation, and the
+  order records which. To be built, with tests first.
+- Decided 2026-11-22: mock mode gets a working buyer payment path, so a full
+  purchase can be tried without real money.
+- Decided 2026-11-22: the Clave signer relay stays.
+- The web-of-trust feed will be an endpoint on the new Conduit relay, which is
+  not built yet. Its contract waits until the settings work.
 
 - Decided 2026-11-22: what happens when an order exceeds stock is the
   merchant's choice (stop the checkout, or allow backorders). Core keeps one
