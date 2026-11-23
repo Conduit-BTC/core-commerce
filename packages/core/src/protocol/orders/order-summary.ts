@@ -1,11 +1,11 @@
-import { decodeLightningInvoiceAmount } from "../protocol/checkout"
+import { decodeLightningInvoiceAmount } from "../checkout"
 import { isMerchantOrderAccepted, isMerchantOrderPaid } from "./order-status"
 import {
   isPaymentProofEvidenceMessage,
   type ParsedOrderMessage,
-} from "../protocol/orders/order-message"
-import type { OrderItemFulfillmentSchema } from "../protocol/orders/order-schema"
-import type { ShippingPolicyQuote } from "../protocol/shipping/shipping-policy-quote"
+} from "./order-message"
+import type { OrderItemFulfillmentSchema } from "./order-schema"
+import type { ShippingPolicyQuote } from "../shipping/shipping-policy-quote"
 
 export type OrderSummary = {
   buyerIdentityKind: "signed_in" | "guest_ephemeral" | null

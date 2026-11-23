@@ -44,13 +44,41 @@ export {
   parseOrderMessageRumorEvent,
   buildLightningPaymentProofMessage,
 } from "../protocol/orders/order-message"
-export * from "./order-status"
+export {
+  type OrderStatusTone,
+  type OrderStatusDisplay,
+  type OrderTimelineStepStatus,
+  type OrderTimelineStep,
+  type MerchantOrderCancellation,
+  type MerchantOrderState,
+  type OrderFlow,
+  type EffectiveMerchantOrderStatus,
+  type MerchantOrderParticipants,
+  getEffectiveMerchantOrderStatus,
+  type MerchantOrderReopenTransition,
+  getMerchantOrderReopenTransition,
+  getMerchantOrderFulfillmentMode,
+  isMerchantOrderPaid,
+  isMerchantOrderAccepted,
+  getOrderStatusDisplay,
+  deriveOrderFlow,
+  orderFlowFromCheckoutMode,
+  buildOrderStatusTimeline,
+  type MerchantOrderActionKind,
+  type MerchantOrderAction,
+  getMerchantOrderActions,
+} from "../protocol/orders/order-status"
 export * from "../protocol/orders/order-conversation"
 export * from "../wallets/nwc/nwc"
 export * from "../wallets/webln/webln"
 export * from "./mock-invoice"
 export * from "./nip05"
-export * from "./order-summary"
+export {
+  type OrderSummary,
+  type OrderSummaryParticipants,
+  isExternalPaymentReportMessage,
+  extractOrderSummary,
+} from "../protocol/orders/order-summary"
 export * from "./merchant-order-publish"
 export * from "../platform-web/storage-dexie/order-lifecycle"
 export * from "../engine/runtime/order-relay-delivery"
@@ -248,7 +276,15 @@ export {
   type VerifiedNostrEvent,
 } from "../protocol/kernel"
 export * from "./commerce-inbox"
-export * from "./commerce-message-codec"
+export {
+  type CommerceRumor,
+  type CommerceProvenance,
+  type CommerceFields,
+  type DecodedCommerceMessage,
+  decodeCommerceMessageRumor,
+  commerceMessageSearchText,
+  commerceReplyCounterparty,
+} from "../protocol/messaging/commerce-message-codec"
 export * from "../protocol/messaging/private-file-message"
 export * from "../engine/runtime/protected-inbox-history"
 export * from "./private-message-delivery"

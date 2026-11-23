@@ -7,7 +7,7 @@ import { db, type ConduitDB } from "./database"
 import {
   decodeCommerceMessageRumor,
   type DecodedCommerceMessage,
-} from "../../legacy/commerce-message-codec"
+} from "../../protocol/messaging/commerce-message-codec"
 import {
   getOrderCompanionNotificationIdentity,
   type ParsedDirectMessage,

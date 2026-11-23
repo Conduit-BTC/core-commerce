@@ -11,7 +11,7 @@ import {
   commerceMessageSearchText,
   commerceReplyCounterparty,
   type DecodedCommerceMessage,
-} from "./commerce-message-codec"
+} from "../protocol/messaging/commerce-message-codec"
 import {
   CommerceInboxStore,
   isInboxTransportDeliveryRow,

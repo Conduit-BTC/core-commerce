@@ -8,7 +8,7 @@ import { type AccountNetworkLocalStateRepository } from "./account-network-local
 import {
   decodeCommerceMessageRumor,
   type DecodedCommerceMessage,
-} from "./commerce-message-codec"
+} from "../protocol/messaging/commerce-message-codec"
 import type { InboxDeclarationEvidenceRepository } from "./inbox-declaration-evidence"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { appendConduitClientTag } from "./nip89"

@@ -11,8 +11,8 @@ import {
   type OrderPaymentTarget,
 } from "../../protocol/checkout"
 import { validateLightningInvoiceForPayment } from "../../legacy/lightning"
-import { getEffectiveMerchantOrderStatus } from "../../legacy/order-status"
-import { extractOrderSummary } from "../../legacy/order-summary"
+import { getEffectiveMerchantOrderStatus } from "../../protocol/orders/order-status"
+import { extractOrderSummary } from "../../protocol/orders/order-summary"
 import type { ParsedOrderMessage } from "../../protocol/orders/order-message"
 import {
   createRetainedSelectedProfileContext,

@@ -6,8 +6,8 @@ import type {
 import type { ParsedOrderMessage } from "../protocol/orders/order-message"
 import type { ParsedDirectMessage } from "./messaging"
 import { groupOrderConversationMessages } from "../protocol/orders"
-import { extractOrderSummary } from "./order-summary"
-import { getEffectiveMerchantOrderStatus } from "./order-status"
+import { extractOrderSummary } from "../protocol/orders/order-summary"
+import { getEffectiveMerchantOrderStatus } from "../protocol/orders/order-status"
 
 function getConversationPreview(message: ParsedOrderMessage): string {
   switch (message.type) {
