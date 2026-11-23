@@ -16,7 +16,7 @@ import {
   applyPreparedProductFulfillment,
   resolveProductFulfillment,
   selectLatestShippingOptions,
-} from "./shipping"
+} from "../protocol/shipping/shipping-option"
 import type { AnonZapRequestDraft } from "../protocol/checkout"
 import { type SignedPublicNostrEvent } from "../protocol/kernel"
 

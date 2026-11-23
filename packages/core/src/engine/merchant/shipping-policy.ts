@@ -11,8 +11,8 @@ import {
   getShippingOptionsByCoordinatesDetailed,
   rememberPublishedShippingEvidence,
   type ShippingOptionReadOptions,
-  type ShippingOptionEventDraft,
-} from "../../legacy/shipping"
+} from "../catalog/shipping"
+import type { ShippingOptionEventDraft } from "../../protocol/shipping/model"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
