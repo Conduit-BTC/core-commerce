@@ -140,9 +140,8 @@ Boundary check after this pass (violations, of which type-only):
 | `react/` imports below `sdk/`                         | 33    | 7         |
 
 `protocol` has no runtime violation. Its seven type-only imports reach record
-types in `db/`, `schemas/`, `types/` and three `legacy/` files; they go when
-the record types move (map step 5), after which `--enforce-types` can be
-turned on.
+types in `db/`, `schemas/`, `types/` and three `legacy/` files. The record
+type move (map step 5, below) removed the ones that pointed at `db/`.
 
 Deferred, with reasons:
 
@@ -168,8 +167,8 @@ Deferred, with reasons:
 - **Files leaving core** (`bug-report.ts`, `build-info.ts`,
   `wallet-provider-label.ts`) and `mock-invoice.ts` (to `testing/`) are later
   steps.
-- **Characterisation tests for the money paths** (map step 0d) are not
-  written. They are required before any step that changes behaviour.
+- **Characterisation tests for the money paths** (map step 0d) were deferred
+  in this pass and written in the next one; see below.
 - **`scripts/ci` to `tools/`** is not done.
 - Seven lint findings that already existed in five core files (core has no
   lint script) carry `eslint-disable-next-line` comments so the pre-commit hook
@@ -183,6 +182,87 @@ release for the old subpaths of every file moved out of `hooks/`, `context/`,
 `wallets/` and `pricing/`, and for the four `./protocol/<name>` subpaths that
 apps and tests imported. Deep imports in apps, `ui`, tests and scripts that
 pointed at a moved file already use the new path.
+
+#### Characterisation tests (map step 0d) — done
+
+Written on `restructure` on 2026-11-22. 256 tests in eight files named
+`*.characterization.test.ts`; the suite is 494 tests. They pin what the code
+does today, including behaviour that looks wrong, so that a later split that
+changes an outcome fails a test. No production code changed. `tests/README.md`
+has the table of files.
+
+What they cover:
+
+| File                                                                     | Tests | Pins                                                                                                           |
+| ------------------------------------------------------------------------ | ----- | -------------------------------------------------------------------------------------------------------------- |
+| `packages/core/tests/order-lifecycle.characterization.test.ts`           | 72    | Buyer payment lifecycle: create, claim, mark paid, proof delivery, external proof, receipt, recovery, patching |
+| `packages/core/tests/merchant-order-acceptance.characterization.test.ts` | 63    | Order acceptance, stock decrement, inventory publication and its recovery                                      |
+| `packages/core/tests/order-messages.characterization.test.ts`            | 62    | Order message wire format, parsing, status derivation, conversation grouping                                   |
+| `packages/core/tests/shipping-allocation.characterization.test.ts`       | 7     | `allocateShippingPolicySats`                                                                                   |
+| `tests/order-payment-service.characterization.test.ts`                   | 11    | Market payment service: wallet success, failure, ambiguity, proof submission                                   |
+| `tests/merchant-invoice.characterization.test.ts`                        | 21    | Merchant invoice creation, validation, delivery states                                                         |
+| `tests/order-paid-derivation.characterization.test.ts`                   | 16    | Paid state as the buyer view and the merchant queue derive it                                                  |
+| `tests/checkout-pricing.characterization.test.ts`                        | 4     | `buildCheckoutPricingIntent`, sats path                                                                        |
+
+What they do not cover:
+
+- The order message as the apps build it. The buyer order rumor is assembled
+  inline in `apps/market/src/routes/checkout.tsx` and the merchant one in a
+  private function of `merchant-order-publish.ts`; the tests rebuild both
+  shapes instead of calling that code.
+- The shipping-quote group form on the wire.
+- Publishing: `publishBuyerOrderMessage`, `publishMerchantOrderMessage`, the
+  paid-confirmation replay, NIP-17 wrapping and relay delivery.
+- Zap receipt observation, payment with an updated address or a renewed
+  invoice, `resendOrderProof`, `prepareMerchantInvoicePaymentAction`.
+- Fiat conversion and the shipping-policy paths of
+  `buildCheckoutPricingIntent`.
+- Merchant payment automation, React and route code, behaviour across tabs.
+
+The tests pin several behaviours that need an owner decision before the code
+they sit in is split; they are listed in the hand-over report for this pass
+and belong in "Open items" once triaged. The two most serious: a wallet
+exception after the invoice is handed over is recorded as `failed`, so the
+next attempt can pay a second invoice; and the known-deletion check in order
+acceptance never fires for tombstones read from storage.
+
+#### Record types to `protocol/` (map step 5) — first pass done
+
+Done on `restructure` on 2026-11-22. Type-only; the emitted JavaScript of
+every touched file is identical and the API snapshot is unchanged.
+
+- 77 record types (763 lines) left `db/index.ts`, which went from 1,740 to
+  1,081 lines. 9 plain types left `types/index.ts` and 3 read-evidence types
+  left `legacy/account-network-evidence.ts`. The old files import and
+  re-export them.
+- They are in `model.ts` of the owning module: network 30, catalog 20, orders
+  13, identity 8, checkout 8, shipping 5, kernel 3, messaging 1, cart 1
+  (`protocol/cart` is new).
+- Eight record types stay in `db/index.ts` because they reference types that
+  are zod-inferred or live in `engine/` or `legacy/`: `StoredOrder`,
+  `CachedProduct`, `AccountNetworkLocalState`, `StoredMerchantPendingInvoice`,
+  `StoredWalletCredential`, `OrderPaymentTarget`, `OrderLifecycleItem`,
+  `OrderLifecycle`. `Product`, `Order` and `OrderItem` stay in
+  `types/index.ts` for the same reason. They move with the schema split in
+  phase 4.
+
+Boundary check after this pass (violations, of which type-only):
+
+| Rule                                                  | Count | Type-only |
+| ----------------------------------------------------- | ----- | --------- |
+| `protocol/` imports outside `protocol/`               | 6     | 6         |
+| `protocol/` direct I/O                                | 0     | 0         |
+| `engine/` imports outside `protocol/`                 | 64    | 14        |
+| `engine/shop` and `engine/merchant` import each other | 0     | 0         |
+| `platform-web/` imports above `engine/ports`          | 31    | 3         |
+| `wallets/` imports above `engine/ports`               | 8     | 3         |
+| `react/` imports below `sdk/`                         | 29    | 3         |
+
+Total 138, down from 147. `--enforce-types` is not on for `protocol`: six
+type-only imports remain. Three reach `Product` and zod-inferred types in
+`types/` and `schemas/`; three reach types declared in `legacy/` files
+(`auth-session.ts`, `private-message-primitives.ts`, `orders.ts`). All six go
+with the phase 4 splits of those files.
 
 ### 4. Split mixed files
 
