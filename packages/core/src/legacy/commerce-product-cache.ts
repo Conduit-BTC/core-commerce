@@ -34,7 +34,7 @@ import {
   shouldReplaceProductRecord,
   mergeProductRecordSources,
   type CommerceProductRecord,
-} from "./commerce-product-selection"
+} from "../protocol/catalog/product-selection"
 import {
   isProductDeletedByNip09,
   parseProductAddressCoordinate,

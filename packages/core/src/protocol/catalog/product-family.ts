@@ -1,6 +1,6 @@
-import type { Product } from "../types"
-import { compareCommercePrices } from "../protocol/pricing"
-import { getProductImageCandidates } from "../protocol/catalog/product-event"
+import type { Product } from "./model"
+import { compareCommercePrices } from "../pricing"
+import { getProductImageCandidates } from "./product-event"
 
 export interface ProductFamilyRecord {
   product: Product

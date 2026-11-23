@@ -11,10 +11,10 @@ import {
   getVariationParentAddress,
   withProductFamilyReadEvidence,
   withProductFamilyRecordReadEvidence,
-  getProductLookupIds,
   mergeProductRecordSources,
   type CommerceProductRecord,
-} from "./commerce-product-selection"
+} from "../protocol/catalog/product-selection"
+import { getProductLookupIds } from "../engine/shop/product-lookup-ids"
 import {
   cacheProductRecords,
   filterDeletedProductRecords,

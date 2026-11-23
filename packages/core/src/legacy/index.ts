@@ -26,8 +26,24 @@ export {
 } from "../engine/merchant/product-event-drafts"
 export * from "./product-reference"
 export * from "../protocol/catalog/catalog-perspective-authors"
-export * from "./shipping-policy-allocation"
-export * from "./product-family"
+export { allocateShippingPolicySats } from "../protocol/shipping/shipping-policy-allocation"
+export {
+  type ProductFamilyRecord,
+  type ProductFamilyReadEvidence,
+  type ProductFamilyAxis,
+  type ProductFamilyDiagnostic,
+  type ProductFamilyPriceSummary,
+  type ProductFamilyInventorySummary,
+  type PreparedProductFamily,
+  type ProductCatalogItem,
+  type UnresolvedProductFamilyRecord,
+  type PreparedProductCatalog,
+  type ProductFamilySelectionInput,
+  type ProductSelectionImageProjection,
+  type PurchasableSelectionResult,
+  prepareProductCatalog,
+  resolvePurchasableSelection,
+} from "../protocol/catalog/product-family"
 export * from "../protocol/catalog/listing-availability"
 export * from "./profiles"
 export * from "./profile-cache"

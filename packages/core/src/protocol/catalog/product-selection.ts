@@ -1,10 +1,11 @@
-import type { Product } from "../types"
-import { normalizePublicMediaUrl } from "../protocol/network"
+// Pure product-record selection: availability, family preparation, revision and deletion reconciliation.
+import type { Product } from "./model"
+import { normalizePublicMediaUrl } from "../network"
 import {
   evaluateListingAvailability,
   isListingMarketVisible,
   type ListingAvailabilityEvaluation,
-} from "../protocol/catalog"
+} from "./listing-availability"
 import {
   prepareProductCatalog,
   type PreparedProductFamily,
@@ -13,10 +14,9 @@ import {
 import {
   prepareProductDeletionResolver,
   type ProductDeletionEvidence,
-} from "../protocol/catalog/product-deletion"
-import { decodeProductReference } from "./product-reference"
-import { compareReplaceableEventFrontiers } from "../protocol/kernel"
-import { isVerifiedNostrEvent } from "../protocol/kernel"
+} from "./product-deletion"
+import { compareReplaceableEventFrontiers } from "../kernel"
+import { isVerifiedNostrEvent } from "../kernel"
 
 export interface CommerceProductRecord {
   product: Product
@@ -538,42 +538,6 @@ export function mergeProductRecordSources(
       ...(loser.sourceRelayUrls ?? []),
     ]),
   }
-}
-
-export function parseAddress(
-  productId: string
-): { kind: number; pubkey: string; d: string; relayHints: string[] } | null {
-  const reference = decodeProductReference(productId)
-  if (!reference) return null
-  return {
-    kind: reference.kind,
-    pubkey: reference.authorPubkey,
-    d: reference.dTag,
-    relayHints: reference.relayHints ?? [],
-  }
-}
-
-export function getProductLookupIds(productId: string): {
-  decodedId: string
-  addressId: string | null
-  address: {
-    kind: number
-    pubkey: string
-    d: string
-    relayHints: string[]
-  } | null
-} {
-  let decodedId = productId
-  try {
-    decodedId = decodeURIComponent(productId)
-  } catch {
-    // Keep malformed percent encoding as an invalid product reference.
-  }
-  const address = parseAddress(productId)
-  const addressId = address
-    ? `${address.kind}:${address.pubkey}:${address.d}`
-    : null
-  return { decodedId, addressId, address }
 }
 
 function uniqueStrings(

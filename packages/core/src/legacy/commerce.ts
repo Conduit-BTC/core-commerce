@@ -60,11 +60,13 @@ import {
   getVariationParentAddress,
   selectLatestProductRecordsByAddress,
   hasCompleteLiveVariationGroupCoverage,
+  type CommerceProductRecord,
+} from "../protocol/catalog/product-selection"
+import {
   parseAddress,
   getProductLookupIds,
-  type CommerceProductRecord,
-} from "./commerce-product-selection"
-export { hasMarketProductImage } from "./commerce-product-selection"
+} from "../engine/shop/product-lookup-ids"
+export { hasMarketProductImage } from "../protocol/catalog/product-selection"
 import {
   __setProductCacheTestOverrides,
   __resetProductCacheTestOverrides,
@@ -280,7 +282,7 @@ export interface FollowListResult extends CommerceResult<string[]> {
   event?: SignedPublicNostrEvent
 }
 
-export type { CommerceProductRecord } from "./commerce-product-selection"
+export type { CommerceProductRecord } from "../protocol/catalog/product-selection"
 
 export interface MarketplaceProductsQuery {
   readScope?: PublicReadScope

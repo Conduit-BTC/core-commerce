@@ -3,14 +3,14 @@ import { type CommerceProductRecord } from "../src"
 import {
   filterExactProductRecordsForRead,
   filterProductRecordsForRead,
-  getProductLookupIds,
   getVariationParentAddress,
   selectLatestProductRecordsByAddress,
   hasCompleteLiveVariationGroupCoverage,
   mergeProductRecordSources,
   reconcileProductRecordsWithDeletions,
   reconcileProductRecordsWithRevisions,
-} from "../src/legacy/commerce-product-selection"
+} from "../src/protocol/catalog/product-selection"
+import { getProductLookupIds } from "../src/engine/shop/product-lookup-ids"
 import type { Product } from "../src"
 
 const author = "a".repeat(64)
