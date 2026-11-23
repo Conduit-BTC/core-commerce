@@ -47,8 +47,8 @@ feed, and get a working app with core unchanged.
   changes no behaviour.
 - Money paths (checkout, order payment, order acceptance, invoicing) are
   ported, not redesigned, and each change to them is reviewed before merge.
-- Nothing publishes test data to a public relay. Local tests use the
-  single-relay isolation mode.
+- Nothing publishes test data to a public relay, with no exceptions. Tests
+  use the single-relay isolation mode.
 
 ## Phases
 
@@ -69,8 +69,13 @@ feed, and get a working app with core unchanged.
 
 - [ ] Local run: merchant publishes a product, buyer places an order, merchant
       accepts, both exchange messages. Local relay, mock Lightning.
-- [ ] Real payment: one low-priced product on `relay.conduit.market`, paid
-      from an NWC wallet, then deleted. Needs the wallet.
+- [ ] Real payment: the same flow on the local relay with real Lightning, paid
+      from an NWC wallet. Commerce events stay on the controlled relay; only
+      the wallet's own NWC relay and the Lightning address lookup leave the
+      machine. No listing is published to a public relay: a deletion event
+      does not erase the original from relays, so "publish, pay, delete" is
+      not a safe procedure. A public-relay test, if ever wanted, needs its own
+      written procedure with dedicated accounts and clearly labelled listings.
 - [ ] Fix whatever these turn up before restructuring starts on money paths.
 
 ### 2. Map — in progress
@@ -336,6 +341,12 @@ start once the config-related files have moved in phase 4. Phases 9 and 10
 depend on 7 and 8.
 
 ## Open items
+
+- Decided 2026-11-22: what happens when an order exceeds stock is the
+  merchant's choice (stop the checkout, or allow backorders). Core keeps one
+  stock implementation with that mode; the seller app's older clamp-to-zero
+  path is removed. The choice has to be published with the listing so that any
+  storefront honours it. Built in phase 8.
 
 - Triage of [money-path findings](money-path-findings.md): two serious (a
   possible double payment; the deleted-product check at order acceptance never
