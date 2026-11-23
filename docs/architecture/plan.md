@@ -337,6 +337,10 @@ depend on 7 and 8.
 
 ## Open items
 
+- Triage of [money-path findings](money-path-findings.md): two serious (a
+  possible double payment; the deleted-product check at order acceptance never
+  fires) and about thirty smaller ones, all inherited, none fixed yet.
+
 - The NWC wallet for the real-payment test.
 - Owner review of the policy list from the map.
 - Whether to reduce the app relays to `relay.conduit.market` alone, and
