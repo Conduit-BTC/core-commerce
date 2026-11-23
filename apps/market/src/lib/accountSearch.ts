@@ -5,11 +5,10 @@ import {
   sanitizeProfileMedia,
   type ProfileSearchMatch,
   type ProfileSearchResult,
+  type SellerEligibilityState,
 } from "@conduit/core"
 import type { SearchSuggestionItem } from "@conduit/ui"
-import type { SellerEligibilityState } from "./sellerDirectory"
 
-export const ACCOUNT_SUGGESTION_LIMIT = 5
 /**
  * Both account surfaces read one shared query, then narrow it themselves: the
  * header shows the first `ACCOUNT_SUGGESTION_LIMIT` rows, and the Merchants page
@@ -42,14 +41,6 @@ export function resolveActiveSuggestionIndex(
 ): number {
   if (!activeId) return -1
   return items.findIndex((item) => item.id === activeId)
-}
-
-/** Caps a suggestion list after any surface-specific filtering. */
-export function limitAccountMatches(
-  matches: readonly ProfileSearchMatch[],
-  limit: number = ACCOUNT_SUGGESTION_LIMIT
-): ProfileSearchMatch[] {
-  return matches.slice(0, limit)
 }
 
 export type AccountSuggestionTarget = {

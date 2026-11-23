@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { ChevronDown, X } from "lucide-react"
-import { normalizePubkey, pubkeyToNpub } from "@conduit/core"
+import {
+  normalizePubkey,
+  pubkeyToNpub,
+  normalizeFacetValues,
+  type MarketBrowseSearch,
+  type MarketBrowseSortOption,
+  DEFAULT_MARKET_CATALOG_SOURCE,
+  type ProductCatalogSourceMode,
+  MERCHANT_PAGE_SIZE,
+} from "@conduit/core"
 import {
   Badge,
   Button,
@@ -26,20 +35,10 @@ import { ResolvedProductGridCard } from "../../components/ResolvedProductGridCar
 import { SellerCard } from "../../components/SellerCard"
 import { useShopperPricing } from "../../hooks/useShopperPricing"
 import { useMarketBrowseModel } from "../../hooks/useMarketBrowseModel"
-import { normalizeFacetValues } from "../../lib/facets"
 import {
-  MERCHANT_PAGE_SIZE,
   MERCHANT_SEARCH_PREVIEW_SIZE,
   PRODUCT_PAGE_SIZE as PAGE_SIZE,
 } from "../../lib/clientHydration"
-import {
-  type MarketBrowseSearch,
-  type MarketBrowseSortOption,
-} from "../../lib/marketBrowseModel"
-import {
-  DEFAULT_MARKET_CATALOG_SOURCE,
-  type ProductCatalogSourceMode,
-} from "../../lib/productCatalogRead"
 
 const SORT_OPTIONS: Array<{
   value: MarketBrowseSortOption

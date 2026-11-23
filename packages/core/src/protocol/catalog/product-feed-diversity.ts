@@ -1,4 +1,4 @@
-import type { Product } from "@conduit/core"
+import type { Product } from "./model"
 
 const RECENT_PRODUCT_WINDOW_MS = 60 * 24 * 60 * 60 * 1_000
 

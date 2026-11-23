@@ -5,40 +5,34 @@ import {
   normalizePubkey,
   useAuth,
   type PricingRateInput,
-} from "@conduit/core"
-import {
   filterProductsByFacets,
   getCategoryFacetOptions,
   getStoreFacetOptions,
-} from "../lib/facets"
-import {
   getBrowseSearchKey,
   getGlobalProductSearchQueryKey,
-  getStoreTriggerLabel,
-  hasUnavailablePriceForBrowseSort,
   isMarketBrowseRefreshStale,
   mergeProductSearchResults,
   refreshMarketBrowseData,
-  sortBrowseProducts,
   sortStoreFacetOptionsByRecentPublisher,
   type MarketBrowseSearch,
   type MarketProductCardView,
-} from "../lib/marketBrowseModel"
-import type { ProductCatalogSourceMode } from "../lib/productCatalogRead"
-import {
+  type ProductCatalogSourceMode,
+  filterSellersByName,
+  groupDiscoveredSellers,
   getBrowseBackgroundHydrationPubkeys,
   getPagedMerchantPubkeys,
+  isRemoteMarketSearchEligible,
+  MARKET_SEARCH_QUERY_POLICY,
+} from "@conduit/core"
+import {
+  getStoreTriggerLabel,
+  hasUnavailablePriceForBrowseSort,
+  sortBrowseProducts,
+} from "../lib/marketBrowseModel"
+import {
   MERCHANT_SEARCH_PREVIEW_SIZE,
   PRODUCT_PAGE_SIZE,
 } from "../lib/clientHydration"
-import {
-  isRemoteMarketSearchEligible,
-  MARKET_SEARCH_QUERY_POLICY,
-} from "../lib/searchPolicy"
-import {
-  filterSellersByName,
-  groupDiscoveredSellers,
-} from "../lib/sellerDirectory"
 import { useShopperPresets } from "./useShopperPresets"
 import { useMerchantIdentities } from "./useMerchantIdentities"
 import { useProgressiveProducts } from "./useProgressiveProducts"

@@ -2,12 +2,10 @@ import {
   getProductsByIds,
   hasExactLiveProductAvailabilityEvidence,
   type CheckoutIntent,
-} from "@conduit/core"
-import {
   createCartItemFromProduct,
   groupCartPurchases,
   type CartItem,
-} from "./cart-model"
+} from "@conduit/core"
 
 export type CheckoutImportError =
   | "merchant_scope_mismatch"

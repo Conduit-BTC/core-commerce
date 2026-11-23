@@ -1,4 +1,4 @@
-import { normalizeFacetValues } from "./facets"
+import { normalizeFacetValues } from "@conduit/core"
 
 export type IdentitySearch = {
   q?: string

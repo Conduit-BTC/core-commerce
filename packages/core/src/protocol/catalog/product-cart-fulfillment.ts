@@ -1,4 +1,4 @@
-import type { Product } from "@conduit/core"
+import type { Product } from "./model"
 
 export type ProductCartFulfillmentResolution = {
   status: "standard"

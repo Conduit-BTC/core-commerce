@@ -65,6 +65,19 @@ import {
   type ShippingAddressSchema,
   type WalletDescriptor,
   type WalletNetwork,
+  getCartShippingDestinationEligibility,
+  getCartShippingOptionCoordinates,
+  getCartShippingOptionsAvailable,
+  hasPhysicalItemsMissingShippingZone,
+  prepareCartFulfillment,
+  getCartFulfillmentLane,
+  getCartItemKey,
+  getCartPurchaseReference,
+  getCartPublicZapPolicy,
+  groupCartPurchases,
+  isCartProductAvailabilityBlocking,
+  type CartAvailabilityReadDecision,
+  type CartProductAvailability,
 } from "@conduit/core"
 import {
   Avatar,
@@ -108,20 +121,13 @@ import {
 } from "../hooks/useCartReadiness"
 import { useMerchantTrustContext } from "../hooks/useMerchantTrustContext"
 import { useShopperPricing } from "../hooks/useShopperPricing"
-import { useWallets } from "../hooks/useWallets"
+import { useWallets } from "@conduit/core/react/useWallets"
 import { useShopperPresets } from "../hooks/useShopperPresets"
 import {
   type NwcSessionBalanceState,
   type NwcSessionBudgetState,
   type NwcSessionSnapshot,
-} from "../lib/buyer-nwc-session"
-import {
-  getCartShippingDestinationEligibility,
-  getCartShippingOptionCoordinates,
-  getCartShippingOptionsAvailable,
-  hasPhysicalItemsMissingShippingZone,
-  prepareCartFulfillment,
-} from "../lib/cart-shipping-options"
+} from "@conduit/core/wallets/nwc/buyer-nwc-session"
 import {
   authorizeCurrentCheckoutItems,
   type CheckoutAuthorizationResult,
@@ -129,14 +135,6 @@ import {
 import {
   getCartAvailabilityBlockingMessage,
   getCartAvailabilityVerificationMessage,
-  getCartFulfillmentLane,
-  getCartItemKey,
-  getCartPurchaseReference,
-  getCartPublicZapPolicy,
-  groupCartPurchases,
-  isCartProductAvailabilityBlocking,
-  type CartAvailabilityReadDecision,
-  type CartProductAvailability,
 } from "../lib/cart-model"
 import {
   buildShippingAddressFromForm,

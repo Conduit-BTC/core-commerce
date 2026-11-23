@@ -31,9 +31,9 @@ import {
   type ResolvedCartShippingCostSummary,
   type ShippingDestinationEligibility,
   type SourcePriceQuote,
+  type CartItem,
+  allocateShippingPolicyCosts,
 } from "@conduit/core"
-import type { CartItem } from "./cart-model"
-import { allocateShippingPolicyCosts } from "./shipping-policy-pricing"
 
 export const CHECKOUT_QUOTE_MAX_AGE_MS = DEFAULT_PRICING_RATE_MAX_AGE_MS
 

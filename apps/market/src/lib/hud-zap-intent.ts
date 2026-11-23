@@ -1,4 +1,4 @@
-import { getCartCommerceFingerprint, type CartItem } from "./cart-model"
+import { getCartCommerceFingerprint, type CartItem } from "@conduit/core"
 
 const HUD_ZAP_INTENT_TTL_MS = 30_000
 

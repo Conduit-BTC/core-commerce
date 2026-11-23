@@ -1,20 +1,14 @@
+import type { ProductCatalogSourceMode } from "../../protocol/catalog/catalog-perspective-authors"
+import type { ProductCatalogScope } from "../../protocol/catalog/product-catalog-read"
+import {
+  isCommerceReadIncomplete,
+  type CommerceQueryMeta,
+} from "../catalog/commerce"
 import {
   getPublicFeedReadScopeKey,
-  isCommerceReadIncomplete,
-  selectLatestFollowListEvent,
-  type CommerceQueryMeta,
-  type ProductCatalogSourceMode,
-  type SignedPublicNostrEvent,
   type PublicReadScope,
-} from "@conduit/core"
+} from "./public-feed-read-scope"
 
-export type {
-  PerspectiveAuthorResolution,
-  PerspectiveAuthorSource,
-  ProductCatalogSourceMode,
-} from "@conduit/core"
-
-export type ProductCatalogScope = "marketplace" | "storefront"
 export const DEFAULT_MARKET_CATALOG_SOURCE: ProductCatalogSourceMode =
   "combined"
 
@@ -51,16 +45,6 @@ export function settlePendingProgressiveRefreshes(
     }
   }
   return remaining
-}
-
-export function retainedFollowSnapshotSupersedesLive(
-  live: Pick<SignedPublicNostrEvent, "id" | "created_at"> | null | undefined,
-  retained: Pick<SignedPublicNostrEvent, "id" | "created_at"> | null | undefined
-): boolean {
-  if (!retained) return false
-  if (!live) return true
-  if (live.id === retained.id) return false
-  return selectLatestFollowListEvent([live, retained])?.id === retained.id
 }
 
 export async function refreshProductCatalogSources(input: {
@@ -104,21 +88,6 @@ export function isPerspectiveMarketplaceRead(
   input: Pick<ProductCatalogReadInput, "scope" | "merchantPubkey">
 ): boolean {
   return input.scope === "marketplace" && !input.merchantPubkey
-}
-
-export function getCatalogAuthorPubkeys(
-  perspectiveAuthorPubkeys: string[] | undefined
-): string[] | undefined {
-  if (!perspectiveAuthorPubkeys) return undefined
-  return Array.from(new Set(perspectiveAuthorPubkeys)).sort()
-}
-
-export function getCatalogAuthorKey(
-  authorPubkeys: readonly string[] | undefined
-): string {
-  return authorPubkeys === undefined
-    ? "unscoped"
-    : `authors:${Array.from(new Set(authorPubkeys)).sort().join(",")}`
 }
 
 /** Marketplace owners always read the public feed; storefronts remain opt-in. */

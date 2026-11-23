@@ -1,9 +1,10 @@
 import { useMemo } from "react"
-import { type PricingRateInput, type Product } from "@conduit/core"
 import {
+  type PricingRateInput,
+  type Product,
   resolveProductCartFulfillment,
   type ProductCartFulfillmentResolution,
-} from "../lib/product-cart-fulfillment"
+} from "@conduit/core"
 
 /** Ordinary shop fulfillment. */
 export function useProductCartFulfillmentBatch(

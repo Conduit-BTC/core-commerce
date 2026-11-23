@@ -35,6 +35,24 @@ import {
   type Product,
   type ShopperPriceDisplay,
   type ShopperPriceDisplayOptions,
+  getCartShippingDestinationEligibility,
+  getCartShippingOptionCoordinates,
+  prepareCartFulfillment,
+  getCartCostSummary,
+  getCartItemStockEvidenceForAvailability,
+  getCartItemKey,
+  getCartPurchaseReference,
+  getProductAddAvailability,
+  groupCartPurchases,
+  isCartProductAvailabilityBlocking,
+  selectCartLine,
+  type CartPurchaseGroup,
+  type CartProductAvailability,
+  cartItemInputFromProductSelection,
+  getDefaultProductSelection,
+  getProductSelection,
+  getProductSelectionImages,
+  type MarketProductFamily,
 } from "@conduit/core"
 import {
   Avatar,
@@ -78,13 +96,11 @@ import {
 } from "../hooks/useCartReadiness"
 import { useMerchantCheckoutCapability } from "../hooks/useMerchantCheckoutCapability"
 import { useShopperPricing } from "../hooks/useShopperPricing"
-import { useWallets, type UseWalletsReturn } from "../hooks/useWallets"
-import { useShopperPresets } from "../hooks/useShopperPresets"
 import {
-  getCartShippingDestinationEligibility,
-  getCartShippingOptionCoordinates,
-  prepareCartFulfillment,
-} from "../lib/cart-shipping-options"
+  useWallets,
+  type UseWalletsReturn,
+} from "@conduit/core/react/useWallets"
+import { useShopperPresets } from "../hooks/useShopperPresets"
 import {
   DEFAULT_CHECKOUT_SHIPPING,
   readCheckoutShippingCapabilityInitialization,
@@ -92,25 +108,6 @@ import {
   writeCheckoutShippingSession,
 } from "../lib/checkout-session"
 import { buildCheckoutPricingIntent } from "../lib/checkout-payment"
-import {
-  getCartCostSummary,
-  getCartItemStockEvidenceForAvailability,
-  getCartItemKey,
-  getCartPurchaseReference,
-  getProductAddAvailability,
-  groupCartPurchases,
-  isCartProductAvailabilityBlocking,
-  selectCartLine,
-  type CartPurchaseGroup,
-  type CartProductAvailability,
-} from "../lib/cart-model"
-import {
-  cartItemInputFromProductSelection,
-  getDefaultProductSelection,
-  getProductSelection,
-  getProductSelectionImages,
-  type MarketProductFamily,
-} from "../lib/productVariations"
 
 type PriceFormatter = (
   price: CommercePriceLike,

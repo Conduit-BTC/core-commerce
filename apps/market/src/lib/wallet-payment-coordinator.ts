@@ -19,8 +19,8 @@ import {
   getBuyerNwcSession,
   type NwcSessionPaymentResult,
   type NwcSessionSnapshot,
-} from "./buyer-nwc-session"
-import { getMarketWalletRegistry } from "./wallet-storage"
+} from "@conduit/core/wallets/nwc/buyer-nwc-session"
+import { getMarketWalletRegistry } from "@conduit/core/platform-web/storage-dexie/wallet-storage"
 
 export class WalletProviderRegistry {
   readonly #providers = new Map<WalletProviderId, RegisteredWalletProvider>()

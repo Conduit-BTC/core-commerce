@@ -28,8 +28,6 @@ import {
   type Product,
   useAuth,
   useConduitSession,
-} from "@conduit/core"
-import {
   DEFAULT_MARKET_CATALOG_SOURCE,
   getCatalogAuthorKey,
   getCatalogAuthorPubkeys,
@@ -42,14 +40,12 @@ import {
   type PerspectiveAuthorSource,
   type ProductCatalogSourceMode,
   type ProductCatalogReadInput,
-} from "../lib/productCatalogRead"
-import { MARKET_MERCHANT_PUBKEYS } from "../lib/marketMerchants"
-import { getProductSourceRelayHintsByPubkey } from "../lib/clientHydration"
-import {
   createProgressiveCatalogQuery,
   hasAuthoritativeQuerySnapshot,
   selectProgressiveProductFrontier,
-} from "../lib/progressiveProductFrontier"
+  getProductSourceRelayHintsByPubkey,
+} from "@conduit/core"
+import { MARKET_MERCHANT_PUBKEYS } from "../lib/marketMerchants"
 
 // One bounded progressive pass paints from cumulative callbacks while retaining
 // the wider catalog coverage previously reserved for a second full scan.

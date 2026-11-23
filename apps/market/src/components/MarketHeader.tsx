@@ -27,6 +27,8 @@ import {
   useAuth,
   useProfile,
   useUnreadDirectMessageCount,
+  DEFAULT_MARKET_CATALOG_SOURCE,
+  MARKET_SEARCH_SETTLE_MS,
 } from "@conduit/core"
 import {
   Avatar,
@@ -50,9 +52,7 @@ import {
 import { SignerSwitch } from "./SignerSwitch"
 import { useCart } from "../hooks/useCart"
 import { useMarketHeaderSuggestions } from "../hooks/useMarketHeaderSuggestions"
-import { DEFAULT_MARKET_CATALOG_SOURCE } from "../lib/productCatalogRead"
 import { resolveActiveSuggestionIndex } from "../lib/accountSearch"
-import { MARKET_SEARCH_SETTLE_MS } from "../lib/searchPolicy"
 
 const SEARCH_SUGGESTIONS_LISTBOX_ID = "market-search-suggestions"
 

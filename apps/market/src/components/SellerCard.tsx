@@ -1,8 +1,11 @@
 import { Link } from "@tanstack/react-router"
-import { formatNpub, pubkeyToNpub } from "@conduit/core"
+import {
+  formatNpub,
+  pubkeyToNpub,
+  type MerchantIdentityView,
+} from "@conduit/core"
 import { Badge } from "@conduit/ui"
 import { DeferredMerchantAvatar } from "./DeferredMerchantAvatar"
-import type { MerchantIdentityView } from "../lib/marketBrowseModel"
 
 /**
  * One discovered storefront. The name is muted until its profile resolves, so

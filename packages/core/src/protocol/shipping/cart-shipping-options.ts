@@ -1,18 +1,19 @@
+import type { CartItem } from "../cart/cart-model"
+import { canonicalizeShippingCost, type PricingRateInput } from "../pricing"
 import {
-  canonicalizeShippingCost,
-  quoteShippingPolicy,
-  normalizeShippingPolicyRegion,
-  normalizeShippingPolicySubdivision,
-  shippingMoneyToMinorUnits,
   getShippingDestinationEligibility,
   hasCurrentShippingPolicyEvidence,
   resolveProductFulfillment,
   type ParsedShippingOption,
-  type PricingRateInput,
   type PreparedProductFulfillment,
   type ShippingDestinationEligibility,
-} from "@conduit/core"
-import type { CartItem } from "./cart-model"
+} from "./shipping-option"
+import {
+  normalizeShippingPolicyRegion,
+  normalizeShippingPolicySubdivision,
+  shippingMoneyToMinorUnits,
+} from "./shipping-policy-model"
+import { quoteShippingPolicy } from "./shipping-policy-quote"
 
 function isPhysicalItem(item: CartItem): boolean {
   return item.format !== "digital"

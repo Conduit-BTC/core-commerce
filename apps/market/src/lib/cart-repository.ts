@@ -7,8 +7,6 @@ import {
   orderItemFulfillmentSchema,
   subscribeToShoppingCartChanges,
   type StoredShoppingCart,
-} from "@conduit/core"
-import {
   getCartCommerceFingerprint,
   getCartItemKey,
   getCartLineFulfillmentId,
@@ -19,7 +17,7 @@ import {
   type CartItemIdentity,
   type CartItemInput,
   type CartItemStockEvidence,
-} from "./cart-model"
+} from "@conduit/core"
 
 export const LEGACY_CART_STORAGE_KEY = "conduit:cart"
 export const CART_RECORD_ID = "market"

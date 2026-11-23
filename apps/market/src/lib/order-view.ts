@@ -28,9 +28,10 @@ import {
   type ParsedOrderMessage,
   type StoredPaymentAttempt,
   type SourcePriceQuote,
+  type CartItem,
+  type CartItemFulfillment,
 } from "@conduit/core"
 import type { StatusStepperRow, StatusStepperRowStatus } from "@conduit/ui"
-import type { CartItem, CartItemFulfillment } from "./cart-model"
 
 /** Show controlled copy, never an arbitrary provider response saved in lastError. */
 export function getOrderPaymentFailureDetail(

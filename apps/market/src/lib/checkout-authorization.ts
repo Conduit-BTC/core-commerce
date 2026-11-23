@@ -4,21 +4,15 @@ import {
   type ParsedShippingOption,
   type PricingRateInput,
   type Product,
-} from "@conduit/core"
-import {
   getCartCommerceFingerprint,
   rebuildCurrentCartItems,
   type CartItem,
   type CartItemFulfillment,
-} from "./cart-model"
-import {
   getCartShippingOptionCoordinates,
   prepareCartFulfillment,
-} from "./cart-shipping-options"
-import {
   resolveProductCartFulfillment,
   type ProductCartFulfillmentResolution,
-} from "./product-cart-fulfillment"
+} from "@conduit/core"
 
 type CheckoutProductFulfillmentResolution =
   | ProductCartFulfillmentResolution

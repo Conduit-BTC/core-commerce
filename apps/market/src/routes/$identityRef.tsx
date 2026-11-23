@@ -40,10 +40,12 @@ import {
   publishContactListUpdate,
   pubkeyToNpub,
   useAuth,
+  filterProductsByFacets,
+  getCategoryFacetOptions,
+  resolveProfileReference,
 } from "@conduit/core"
 import { SignerSwitch } from "../components/SignerSwitch"
 import {
-  resolveProfileReference,
   getIdentityPath,
   rememberProfileRelayHints,
   getRememberedProfileRelayHints,
@@ -70,7 +72,6 @@ import { StorefrontFollowButton } from "../components/StorefrontFollowButton"
 import { useShopperPricing } from "../hooks/useShopperPricing"
 import { useMerchantTrustContext } from "../hooks/useMerchantTrustContext"
 import { useProgressiveProducts } from "../hooks/useProgressiveProducts"
-import { filterProductsByFacets, getCategoryFacetOptions } from "../lib/facets"
 import {
   createStorefrontFollowState,
   deriveStorefrontFollowControl,

@@ -1,7 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { Search } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { PROFILE_SEARCH_MIN_QUERY_LENGTH } from "@conduit/core"
+import {
+  PROFILE_SEARCH_MIN_QUERY_LENGTH,
+  type ProductCatalogSourceMode,
+  MERCHANT_PAGE_SIZE,
+} from "@conduit/core"
 import {
   Avatar,
   AvatarFallback,
@@ -24,8 +28,6 @@ import {
   getAccountSuggestionLabel,
   getAccountSuggestionTarget,
 } from "../lib/accountSearch"
-import type { ProductCatalogSourceMode } from "../lib/productCatalogRead"
-import { MERCHANT_PAGE_SIZE } from "../lib/clientHydration"
 
 export interface MerchantsSearch {
   source?: ProductCatalogSourceMode

@@ -394,3 +394,131 @@ export {
   type OrderAmountFormatter,
 } from "./protocol/orders/order-conversation-display"
 export { getConversationMessageDisplayContent } from "./protocol/messaging/conversation-message-display"
+
+// Moved from apps/market
+export {
+  cartItemsMatchCurrentProducts,
+  createCartItemFromProduct,
+  getCartCommerceFingerprint,
+  getCartCostSummary,
+  getCartFulfillmentLane,
+  getCartItemFulfillmentType,
+  getCartItemKey,
+  getCartItemStockEvidenceForAvailability,
+  getCartItemStockForAvailability,
+  getCartLineFulfillmentId,
+  getCartProductAvailability,
+  getCartPublicZapPolicy,
+  getCartPurchaseReference,
+  getCartTotals,
+  getProductAddAvailability,
+  groupCartPurchases,
+  isCartAvailabilityReadComplete,
+  isCartProductAvailabilityBlocking,
+  isSameCartLineFulfillment,
+  parsePersistedCart,
+  rebuildCurrentCartItems,
+  selectCartLine,
+  type CartAvailabilityReadDecision,
+  type CartItem,
+  type CartItemFulfillment,
+  type CartItemIdentity,
+  type CartItemInput,
+  type CartItemStockEvidence,
+  type CartProductAvailability,
+  type CartPurchaseGroup,
+} from "./protocol/cart/cart-model"
+export { getCartAvailabilityReadDecision } from "./engine/shop/cart-availability-read"
+export {
+  getCartShippingDestinationEligibility,
+  getCartShippingOptionCoordinates,
+  getCartShippingOptionsAvailable,
+  hasPhysicalItemsMissingShippingZone,
+  prepareCartFulfillment,
+} from "./protocol/shipping/cart-shipping-options"
+export { allocateShippingPolicyCosts } from "./protocol/shipping/shipping-policy-pricing"
+export {
+  resolveProductCartFulfillment,
+  type ProductCartFulfillmentResolution,
+} from "./protocol/catalog/product-cart-fulfillment"
+export {
+  cartItemInputFromProductSelection,
+  getDefaultProductSelection,
+  getProductSelectionForAxisValue,
+  getProductSelectionImages,
+  type MarketProductFamily,
+} from "./protocol/catalog/variation-selection"
+export { getProductSelection } from "./engine/shop/variation-selection"
+export {
+  filterProductsByFacets,
+  getCategoryFacetOptions,
+  getCategorySuggestionOptions,
+  getStoreFacetOptions,
+  normalizeFacetValues,
+  type FacetOption,
+} from "./protocol/catalog/product-facets"
+export { diversifyMerchantProductOrder } from "./protocol/catalog/product-feed-diversity"
+export {
+  getCatalogAuthorKey,
+  getCatalogAuthorPubkeys,
+  retainedFollowSnapshotSupersedesLive,
+} from "./protocol/catalog/product-catalog-read"
+export {
+  DEFAULT_MARKET_CATALOG_SOURCE,
+  getProductCatalogQueryKey,
+  getProductCatalogReadScope,
+  isPerspectiveMarketplaceRead,
+  isProductDiscoveryReadIncomplete,
+  refreshProductCatalogSources,
+  type ProductCatalogReadInput,
+} from "./engine/shop/product-catalog-read"
+export {
+  getBrowseSearchKey,
+  getProductShippingPresetEligibility,
+  isPriceSort,
+  mergeProductSearchResults,
+  sortStoreFacetOptionsByRecentPublisher,
+  type MarketBrowseSearch,
+  type MarketBrowseSortOption,
+  type MarketProductCardView,
+  type MerchantIdentityView,
+} from "./protocol/catalog/browse-model"
+export {
+  getGlobalProductSearchQueryKey,
+  isMarketBrowseRefreshStale,
+  refreshMarketBrowseData,
+} from "./engine/shop/browse-model"
+export {
+  excludeDiscoveredSellers,
+  filterSellersByName,
+  getSellerEligibilityState,
+  groupDiscoveredSellers,
+  type SellerEligibilityState,
+} from "./protocol/catalog/seller-directory"
+export {
+  isSellerCatalogEvidenceIncomplete,
+  isSellerDirectoryUnavailable,
+} from "./engine/shop/seller-directory"
+export {
+  hasAuthoritativeQuerySnapshot,
+  selectProgressiveProductFrontier,
+} from "./protocol/catalog/progressive-product-frontier"
+export { createProgressiveCatalogQuery } from "./react/progressiveCatalogQuery"
+export {
+  MERCHANT_PAGE_SIZE,
+  getBrowseBackgroundHydrationPubkeys,
+  getPagedMerchantPubkeys,
+  splitMerchantHydrationTargets,
+} from "./protocol/catalog/client-hydration"
+export { mergeRelayHintsByPubkey } from "./protocol/network/relay-hint-merge"
+export { getProductSourceRelayHintsByPubkey } from "./engine/shop/client-hydration"
+export { resolveProfileReference } from "./protocol/identity/profile-refs"
+export {
+  ACCOUNT_SUGGESTION_LIMIT,
+  limitAccountMatches,
+} from "./protocol/identity/account-search"
+export {
+  MARKET_SEARCH_QUERY_POLICY,
+  MARKET_SEARCH_SETTLE_MS,
+  isRemoteMarketSearchEligible,
+} from "./protocol/catalog/search-policy"

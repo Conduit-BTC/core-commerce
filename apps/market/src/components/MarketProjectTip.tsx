@@ -12,7 +12,7 @@ import {
   type PreparedProjectTip,
 } from "@conduit/core"
 import { ProjectTip, type ProjectTipPayResult } from "@conduit/ui"
-import { useWallets } from "../hooks/useWallets"
+import { useWallets } from "@conduit/core/react/useWallets"
 import { prepareGuestProjectTip } from "../lib/project-tip"
 import {
   getNwcPaymentReadiness,

@@ -5,6 +5,11 @@ import {
   type PricingRateInput,
   type Product,
   type ShopperPricePreference,
+  getProductAddAvailability,
+  getDefaultProductSelection,
+  getProductSelection,
+  getProductSelectionImages,
+  type MarketProductFamily,
 } from "@conduit/core"
 import {
   ProductCard,
@@ -13,13 +18,6 @@ import {
   cn,
 } from "@conduit/ui"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { getProductAddAvailability } from "../lib/cart-model"
-import {
-  getDefaultProductSelection,
-  getProductSelection,
-  getProductSelectionImages,
-  type MarketProductFamily,
-} from "../lib/productVariations"
 import {
   getVariationPanelPlacement,
   readRootPixelVariable,

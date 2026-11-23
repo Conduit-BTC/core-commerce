@@ -1,7 +1,7 @@
 import type {
   NwcSessionBalanceState,
   NwcSessionBudgetState,
-} from "./buyer-nwc-session"
+} from "@conduit/core/wallets/nwc/buyer-nwc-session"
 
 export type WalletPaymentConstraintCode =
   | "insufficient_balance"

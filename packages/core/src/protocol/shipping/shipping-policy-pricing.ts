@@ -1,8 +1,6 @@
-import {
-  allocateShippingPolicySats,
-  hasSameShippingPolicyQuote,
-} from "@conduit/core"
-import type { CartItem } from "./cart-model"
+import type { CartItem } from "../cart/cart-model"
+import { allocateShippingPolicySats } from "./shipping-policy-allocation"
+import { hasSameShippingPolicyQuote } from "./shipping-policy-quote"
 
 function handlingFingerprint(value: CartItem["shippingHandling"]): string {
   return JSON.stringify(

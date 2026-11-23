@@ -2,8 +2,8 @@ import {
   resolveCheckoutAttribution,
   type CheckoutAttribution,
   type CheckoutIntent,
+  type CartItem,
 } from "@conduit/core"
-import type { CartItem } from "./cart-model"
 
 const KEY = "conduit:checkout-referral:v1"
 const MAX_AGE_MS = 30 * 60_000

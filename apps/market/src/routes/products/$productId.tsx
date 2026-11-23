@@ -10,6 +10,11 @@ import {
   useAuth,
   useConduitSession,
   useProfile,
+  getProductAddAvailability,
+  selectCartLine,
+  cartItemInputFromProductSelection,
+  getProductSelection,
+  getProductSelectionImages,
 } from "@conduit/core"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
@@ -43,13 +48,7 @@ import {
   useProgressiveProductDetail,
   useProgressiveProducts,
 } from "../../hooks/useProgressiveProducts"
-import { getProductAddAvailability, selectCartLine } from "../../lib/cart-model"
 import { getProductDisplaySummary } from "../../lib/productDisplaySummary"
-import {
-  cartItemInputFromProductSelection,
-  getProductSelection,
-  getProductSelectionImages,
-} from "../../lib/productVariations"
 
 export const Route = createFileRoute("/products/$productId")({
   component: ProductPage,

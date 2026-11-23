@@ -16,6 +16,14 @@ import {
   pubkeyToNpub,
   useAuth,
   useProfiles,
+  getCartCommerceFingerprint,
+  getCartItemKey,
+  getCartItemStockEvidenceForAvailability,
+  getCartItemStockForAvailability,
+  getCartItemFulfillmentType,
+  groupCartPurchases,
+  isCartProductAvailabilityBlocking,
+  type CartPurchaseGroup,
 } from "@conduit/core"
 import {
   Avatar,
@@ -42,16 +50,6 @@ import {
 } from "../hooks/useCartReadiness"
 import { useMerchantCheckoutCapability } from "../hooks/useMerchantCheckoutCapability"
 import { useShopperPricing } from "../hooks/useShopperPricing"
-import {
-  getCartCommerceFingerprint,
-  getCartItemKey,
-  getCartItemStockEvidenceForAvailability,
-  getCartItemStockForAvailability,
-  getCartItemFulfillmentType,
-  groupCartPurchases,
-  isCartProductAvailabilityBlocking,
-  type CartPurchaseGroup,
-} from "../lib/cart-model"
 import {
   getCartHudRouteMode,
   isCartHudPreparationEnabled,

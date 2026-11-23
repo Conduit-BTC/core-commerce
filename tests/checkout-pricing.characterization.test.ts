@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "bun:test"
 import { buildCheckoutPricingIntent } from "../apps/market/src/lib/checkout-payment"
-import type { CartItem } from "../apps/market/src/lib/cart-model"
+import type { CartItem } from "@conduit/core"
 
 const merchant = "a".repeat(64)
 

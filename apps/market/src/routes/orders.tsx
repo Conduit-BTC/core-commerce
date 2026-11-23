@@ -47,6 +47,7 @@ import {
   type OrderPaymentTarget,
   type ShopperPriceDisplay,
   type ShopperPriceDisplayOptions,
+  groupCartPurchases,
 } from "@conduit/core"
 
 import {
@@ -89,7 +90,6 @@ import {
 import { ConversationProfilePicture } from "../components/ConversationProfilePicture"
 import { MarketProjectTip } from "../components/MarketProjectTip"
 import { useCart } from "../hooks/useCart"
-import { groupCartPurchases } from "../lib/cart-model"
 import { CopyButton } from "../components/CopyButton"
 import { ExternalWalletPanel } from "../components/ExternalWalletPanel"
 import { getMerchantDisplayName } from "../components/MerchantIdentity"
@@ -105,7 +105,7 @@ import {
 import { fetchStoreProducts } from "../lib/storeProducts"
 import { getOrderReplyInboxNotice } from "../lib/order-reply-inbox-notice"
 import { useShopperPricing } from "../hooks/useShopperPricing"
-import { useWallets } from "../hooks/useWallets"
+import { useWallets } from "@conduit/core/react/useWallets"
 import {
   buildOrderTimeline,
   buildOrderViewModel,

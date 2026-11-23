@@ -1,12 +1,12 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react"
-
 import {
   getCartTotals,
   type CartItem,
   type CartItemIdentity,
   type CartItemInput,
   type CartItemStockEvidence,
-} from "../lib/cart-model"
+} from "@conduit/core"
+import { useCallback, useMemo, useSyncExternalStore } from "react"
+
 import {
   LEGACY_CART_STORAGE_KEY,
   addCartRepositoryItem,

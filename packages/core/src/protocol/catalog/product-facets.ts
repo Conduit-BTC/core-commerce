@@ -1,4 +1,5 @@
-import { canonicalizeProductTags, type Product } from "@conduit/core"
+import type { Product } from "./model"
+import { canonicalizeProductTags } from "./product-event"
 
 export interface FacetOption {
   value: string

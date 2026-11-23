@@ -3,12 +3,10 @@ import {
   mergeRicherProfiles,
   useProfiles,
   type PublicReadScope,
-} from "@conduit/core"
-import {
-  getMerchantIdentityFromMap,
   type MerchantIdentityView,
-} from "../lib/marketBrowseModel"
-import { splitMerchantHydrationTargets } from "../lib/clientHydration"
+  splitMerchantHydrationTargets,
+} from "@conduit/core"
+import { getMerchantIdentityFromMap } from "../lib/marketBrowseModel"
 
 interface UseMerchantIdentitiesInput {
   readScope?: PublicReadScope

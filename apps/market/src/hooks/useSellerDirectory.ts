@@ -15,34 +15,24 @@ import {
   subscribeLocalProductDeletionChanges,
   useAuth,
   useProfileSearch,
-} from "@conduit/core"
-import {
-  ACCOUNT_SEARCH_CANDIDATE_LIMIT,
-  ACCOUNT_SUGGESTION_LIMIT,
-  limitAccountMatches,
-} from "../lib/accountSearch"
-import type { ProductCatalogSourceMode } from "../lib/productCatalogRead"
-import {
-  getMerchantIdentityView,
+  type ProductCatalogSourceMode,
   mergeProductSearchResults,
-} from "../lib/marketBrowseModel"
-import {
-  getProductSourceRelayHintsByPubkey,
-  getPagedMerchantPubkeys,
-  mergeRelayHintsByPubkey,
-} from "../lib/clientHydration"
-import {
-  isRemoteMarketSearchEligible,
-  MARKET_SEARCH_QUERY_POLICY,
-} from "../lib/searchPolicy"
-import {
   excludeDiscoveredSellers,
   filterSellersByName,
   getSellerEligibilityState,
   groupDiscoveredSellers,
   isSellerCatalogEvidenceIncomplete,
   isSellerDirectoryUnavailable,
-} from "../lib/sellerDirectory"
+  ACCOUNT_SUGGESTION_LIMIT,
+  limitAccountMatches,
+  getProductSourceRelayHintsByPubkey,
+  getPagedMerchantPubkeys,
+  mergeRelayHintsByPubkey,
+  isRemoteMarketSearchEligible,
+  MARKET_SEARCH_QUERY_POLICY,
+} from "@conduit/core"
+import { ACCOUNT_SEARCH_CANDIDATE_LIMIT } from "../lib/accountSearch"
+import { getMerchantIdentityView } from "../lib/marketBrowseModel"
 import { useMerchantIdentities } from "./useMerchantIdentities"
 import { useProgressiveProducts } from "./useProgressiveProducts"
 
