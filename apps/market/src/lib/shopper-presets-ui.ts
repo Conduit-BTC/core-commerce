@@ -1,5 +1,7 @@
-import type { ShopperPresetsValue } from "@conduit/core"
-import type { ShopperPresetsUnlockState } from "../hooks/useShopperPresets"
+import type {
+  ShopperPresetsValue,
+  ShopperPresetsUnlockState,
+} from "@conduit/core"
 
 type ShopperPresetsUiState = {
   hasRemotePreset: boolean

@@ -43,6 +43,12 @@ import {
   filterProductsByFacets,
   getCategoryFacetOptions,
   resolveProfileReference,
+  useShopperPricing,
+  useMerchantTrustContext,
+  createStorefrontFollowState,
+  deriveStorefrontFollowControl,
+  isStorefrontFollowScopeEqual,
+  storefrontFollowReducer,
 } from "@conduit/core"
 import { SignerSwitch } from "../components/SignerSwitch"
 import {
@@ -69,15 +75,7 @@ import {
 import { MerchantTrustSummary } from "../components/MerchantTrustSummary"
 import { ProfileBanner } from "../components/ProfileBanner"
 import { StorefrontFollowButton } from "../components/StorefrontFollowButton"
-import { useShopperPricing } from "../hooks/useShopperPricing"
-import { useMerchantTrustContext } from "../hooks/useMerchantTrustContext"
 import { useProgressiveProducts } from "../hooks/useProgressiveProducts"
-import {
-  createStorefrontFollowState,
-  deriveStorefrontFollowControl,
-  isStorefrontFollowScopeEqual,
-  storefrontFollowReducer,
-} from "../lib/storefront-follow-state"
 import {
   hasUnavailablePriceForBrowseSort,
   sortBrowseProducts,

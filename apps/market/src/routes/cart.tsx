@@ -58,6 +58,11 @@ import {
   initializeCheckoutShippingSession,
   writeCheckoutShippingSession,
   buildCheckoutPricingIntent,
+  type CartItem,
+  useCart,
+  useProductCartFulfillment,
+  useShopperPricing,
+  useShopperPresets,
 } from "@conduit/core"
 import {
   Avatar,
@@ -93,19 +98,15 @@ import {
   getProfileNip05,
 } from "../components/MerchantIdentity"
 import { ProductVariationSelector } from "../components/ProductVariationSelector"
-import { type CartItem, useCart } from "../hooks/useCart"
-import { useProductCartFulfillment } from "../hooks/useProductCartFulfillment"
 import {
   useCartReadiness,
   type MerchantCartReadiness,
 } from "../hooks/useCartReadiness"
 import { useMerchantCheckoutCapability } from "../hooks/useMerchantCheckoutCapability"
-import { useShopperPricing } from "../hooks/useShopperPricing"
 import {
   useWallets,
   type UseWalletsReturn,
 } from "@conduit/core/react/useWallets"
-import { useShopperPresets } from "../hooks/useShopperPresets"
 
 type PriceFormatter = (
   price: CommercePriceLike,

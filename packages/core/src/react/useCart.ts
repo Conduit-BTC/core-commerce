@@ -1,27 +1,27 @@
 import {
   getCartTotals,
-  type CartItem,
   type CartItemIdentity,
   type CartItemInput,
   type CartItemStockEvidence,
-  LEGACY_CART_STORAGE_KEY,
+} from "../protocol/cart/cart-model"
+import { LEGACY_CART_STORAGE_KEY } from "../protocol/cart/cart-repository-rules"
+import {
   addCartRepositoryItem,
-  captureCartPurchase,
   clearCartRepository,
   clearCartRepositoryPurchase,
   consumeCartPurchase,
   decrementCartRepositoryItem,
-  getCartRepositorySnapshot,
   incrementCartRepositoryItem,
-  installCheckoutIntentPurchase,
   refreshAndIncrementCartRepositoryItem,
   removeCartRepositoryItem,
+} from "../engine/shop/cart-repository"
+import {
+  captureCartPurchase,
+  getCartRepositorySnapshot,
+  installCheckoutIntentPurchase,
   subscribeToCartRepository,
-  type CartPurchaseClaim,
-} from "@conduit/core"
+} from "../platform-web/storage-dexie/shopping-cart-repository"
 import { useCallback, useMemo, useSyncExternalStore } from "react"
-
-export type { CartItem, CartItemIdentity, CartItemInput, CartPurchaseClaim }
 
 /** @deprecated Read only as the one-time version-2 migration source. */
 export const CART_STORAGE_KEY = LEGACY_CART_STORAGE_KEY

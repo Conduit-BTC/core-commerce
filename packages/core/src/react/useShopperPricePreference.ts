@@ -3,10 +3,10 @@ import {
   DEFAULT_SHOPPER_PRICE_PREFERENCE,
   isSupportedShopperDisplayCurrency,
   normalizeShopperPricePreference,
-  useAuth,
   type ShopperDisplayCurrency,
   type ShopperPricePreference,
-} from "@conduit/core"
+} from "../protocol/pricing"
+import { useAuth } from "./AuthContext"
 import { useShopperPresets } from "./useShopperPresets"
 
 type Listener = () => void

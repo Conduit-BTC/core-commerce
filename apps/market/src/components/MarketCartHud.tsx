@@ -27,6 +27,8 @@ import {
   isCartHudPreparationEnabled,
   reconcileCartHudMerchant,
   armHudZapIntent,
+  useCart,
+  useShopperPricing,
 } from "@conduit/core"
 import {
   Avatar,
@@ -46,13 +48,11 @@ import {
   useRef,
   useState,
 } from "react"
-import { useCart } from "../hooks/useCart"
 import {
   useCartLnurlPreflights,
   useCartReadiness,
 } from "../hooks/useCartReadiness"
 import { useMerchantCheckoutCapability } from "../hooks/useMerchantCheckoutCapability"
-import { useShopperPricing } from "../hooks/useShopperPricing"
 import { getCartHudRouteMode } from "../lib/cart-hud"
 import { MerchantAvatarFallback } from "./MerchantIdentity"
 

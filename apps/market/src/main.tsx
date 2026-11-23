@@ -24,6 +24,7 @@ import {
   checkoutReferralSessionFence,
   pruneExpiredCheckoutShippingSession,
   pruneExpiredSessionGuestOrderSigningIdentities,
+  ShopperPresetsProvider,
 } from "@conduit/core"
 import { isProductLegalPath } from "@conduit/ui"
 import { initializeTheme } from "@conduit/ui/theme"
@@ -31,7 +32,6 @@ import poppinsMediumUrl from "../../../packages/ui/src/assets/fonts/poppins-lati
 import poppinsRegularUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-400.woff2?url"
 import poppinsSemiBoldUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-600.woff2?url"
 import { routeTree } from "./routeTree.gen"
-import { ShopperPresetsProvider } from "./hooks/useShopperPresets"
 import "@conduit/ui/styles/site.css"
 import "./styles/index.css"
 

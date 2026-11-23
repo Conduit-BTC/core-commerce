@@ -90,6 +90,9 @@ import {
   isBuyerOrderPaid,
   type OrderHeaderStatus,
   type OrderViewModel,
+  useCart,
+  fetchStoreProducts,
+  useShopperPricing,
 } from "@conduit/core"
 
 import {
@@ -131,7 +134,6 @@ import {
 } from "lucide-react"
 import { ConversationProfilePicture } from "../components/ConversationProfilePicture"
 import { MarketProjectTip } from "../components/MarketProjectTip"
-import { useCart } from "../hooks/useCart"
 import { CopyButton } from "../components/CopyButton"
 import { ExternalWalletPanel } from "../components/ExternalWalletPanel"
 import { getMerchantDisplayName } from "../components/MerchantIdentity"
@@ -140,9 +142,7 @@ import {
   PaymentTargetSelectContent,
   PaymentTargetSelectValue,
 } from "../components/PaymentTargetSelectContent"
-import { fetchStoreProducts } from "../lib/storeProducts"
 import { getOrderReplyInboxNotice } from "../lib/order-reply-inbox-notice"
-import { useShopperPricing } from "../hooks/useShopperPricing"
 import { useWallets } from "@conduit/core/react/useWallets"
 import {
   buildOrderTimeline,

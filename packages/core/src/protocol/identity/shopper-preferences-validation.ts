@@ -1,11 +1,8 @@
+import { SHIPPING_COUNTRIES } from "../shipping/countries"
 import {
-  SHIPPING_COUNTRIES,
-  SHOPPER_PRESET_PASSWORD_MIN_CHARACTERS,
   getShopperPresetPasswordError,
   type ShopperShippingPreset,
-} from "@conduit/core"
-
-export { SHOPPER_PRESET_PASSWORD_MIN_CHARACTERS }
+} from "./shopper-presets"
 
 export type ShopperPreferencesRelayState =
   "disconnected" | "syncing" | "ready" | "synced" | "unavailable" | "error"

@@ -23,6 +23,7 @@ import {
   getPagedMerchantPubkeys,
   isRemoteMarketSearchEligible,
   MARKET_SEARCH_QUERY_POLICY,
+  useShopperPresets,
 } from "@conduit/core"
 import {
   getStoreTriggerLabel,
@@ -33,7 +34,6 @@ import {
   MERCHANT_SEARCH_PREVIEW_SIZE,
   PRODUCT_PAGE_SIZE,
 } from "../lib/clientHydration"
-import { useShopperPresets } from "./useShopperPresets"
 import { useMerchantIdentities } from "./useMerchantIdentities"
 import { useProgressiveProducts } from "./useProgressiveProducts"
 

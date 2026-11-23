@@ -61,6 +61,7 @@ import {
   type OptimisticConversationMessage,
   type OptimisticConversationScope,
   type BuyerConversation,
+  useShopperPricing,
 } from "@conduit/core"
 import type { DirectConversationSummary } from "@conduit/core"
 import { requireAuth } from "../lib/auth"
@@ -69,7 +70,6 @@ import { ConversationProfilePicture } from "../components/ConversationProfilePic
 import { getMerchantDisplayName } from "../components/MerchantIdentity"
 import { getAutomaticMerchantThreadId } from "../lib/message-route-state"
 import { getDirectMessageSearchEmptyCopy } from "../lib/protected-read-copy"
-import { useShopperPricing } from "../hooks/useShopperPricing"
 
 type MessagesSearch = {
   tab?: "dms" | "merchants"

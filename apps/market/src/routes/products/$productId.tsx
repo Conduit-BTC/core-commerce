@@ -15,6 +15,9 @@ import {
   cartItemInputFromProductSelection,
   getProductSelection,
   getProductSelectionImages,
+  useShopperPricing,
+  useCart,
+  useProductCartFulfillment,
 } from "@conduit/core"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
@@ -41,9 +44,6 @@ import {
 } from "../../components/ProductGridCard"
 import { ResolvedProductGridCard } from "../../components/ResolvedProductGridCard"
 import { ProductVariationSelector } from "../../components/ProductVariationSelector"
-import { useShopperPricing } from "../../hooks/useShopperPricing"
-import { useCart } from "../../hooks/useCart"
-import { useProductCartFulfillment } from "../../hooks/useProductCartFulfillment"
 import {
   useProgressiveProductDetail,
   useProgressiveProducts,

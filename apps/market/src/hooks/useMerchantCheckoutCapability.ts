@@ -22,13 +22,13 @@ import {
   getNwcPaymentReadiness,
   buildCheckoutPricingIntent,
   resolveCheckoutPaymentTarget,
+  useShopperPricing,
+  useShopperPresets,
 } from "@conduit/core"
 import {
   useMerchantLnurlPreflight,
   type MerchantCartReadiness,
 } from "./useCartReadiness"
-import { useShopperPricing } from "./useShopperPricing"
-import { useShopperPresets } from "./useShopperPresets"
 import {
   useWallets,
   type UseWalletsReturn,

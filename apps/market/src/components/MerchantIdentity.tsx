@@ -5,8 +5,8 @@ import {
   parseNip05Identifier,
   useNip05Verification,
   type Profile,
+  useBrainstormVerification,
 } from "@conduit/core"
-import { useBrainstormVerification } from "../hooks/useBrainstormVerification"
 
 export function getPendingMerchantDisplayName(
   pubkey: string,

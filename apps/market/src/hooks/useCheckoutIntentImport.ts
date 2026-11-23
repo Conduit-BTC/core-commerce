@@ -19,8 +19,8 @@ import {
   bindCheckoutReferral,
   clearCheckoutReferral,
   getCartRepositorySnapshot,
+  useCart,
 } from "@conduit/core"
-import { useCart } from "./useCart"
 
 export type CheckoutIntentGateState =
   | { status: "idle" }

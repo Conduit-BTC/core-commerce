@@ -33,6 +33,10 @@ import {
   type ShopperPaymentRail,
   type ShopperPresetsValue,
   type ShopperShippingPreset,
+  useShopperPresets,
+  useShopperPricing,
+  getShopperPreferencesSaveBlockers,
+  type ShopperPresetsUnlockPolicy,
 } from "@conduit/core"
 import {
   PageLayout,
@@ -55,11 +59,7 @@ import {
   StatusPill,
   Switch,
 } from "@conduit/ui"
-import { useShopperPresets } from "../hooks/useShopperPresets"
-import { useShopperPricing } from "../hooks/useShopperPricing"
 import { requireAuth } from "../lib/auth"
-import { getShopperPreferencesSaveBlockers } from "../lib/shopper-preferences-validation"
-import type { ShopperPresetsUnlockPolicy } from "../lib/shopper-presets-store"
 import { isClearedRemoteShopperPreset } from "../lib/shopper-presets-ui"
 
 export const Route = createFileRoute("/preferences")({

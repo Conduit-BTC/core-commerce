@@ -145,6 +145,12 @@ import {
   type BuyerOrderSigningIdentity,
   runOrderPayment,
   type OrderPaymentContext,
+  type CartItem,
+  type CartPurchaseClaim,
+  useCart,
+  useMerchantTrustContext,
+  useShopperPricing,
+  useShopperPresets,
 } from "@conduit/core"
 import {
   Avatar,
@@ -175,21 +181,13 @@ import {
 import { CheckoutMerchantPaymentNotice } from "../components/CheckoutMerchantPaymentNotice"
 import { SignerSwitch } from "../components/SignerSwitch"
 import {
-  type CartItem,
-  type CartPurchaseClaim,
-  useCart,
-} from "../hooks/useCart"
-import {
   merchantLnurlPreflightQueryOptions,
   normalizeMerchantLnurlAddress,
   useCartReadiness,
   useMerchantLnurlPreflight,
   type MerchantCartRefreshResult,
 } from "../hooks/useCartReadiness"
-import { useMerchantTrustContext } from "../hooks/useMerchantTrustContext"
-import { useShopperPricing } from "../hooks/useShopperPricing"
 import { useWallets } from "@conduit/core/react/useWallets"
-import { useShopperPresets } from "../hooks/useShopperPresets"
 import {
   type NwcSessionBalanceState,
   type NwcSessionBudgetState,

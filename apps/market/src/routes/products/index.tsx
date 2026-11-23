@@ -10,6 +10,7 @@ import {
   DEFAULT_MARKET_CATALOG_SOURCE,
   type ProductCatalogSourceMode,
   MERCHANT_PAGE_SIZE,
+  useShopperPricing,
 } from "@conduit/core"
 import {
   Badge,
@@ -33,7 +34,6 @@ import {
 } from "../../components/MarketBrowseNavigation"
 import { ResolvedProductGridCard } from "../../components/ResolvedProductGridCard"
 import { SellerCard } from "../../components/SellerCard"
-import { useShopperPricing } from "../../hooks/useShopperPricing"
 import { useMarketBrowseModel } from "../../hooks/useMarketBrowseModel"
 import {
   MERCHANT_SEARCH_PREVIEW_SIZE,

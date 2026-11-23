@@ -2,24 +2,29 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   getProfilePaymentAddress,
+  hasFreshProfilePaymentAddress,
+} from "../protocol/identity/profile-frontier"
+import {
   getPublicFeedReadScopeKey,
   type PublicReadScope,
-  hasFreshProfilePaymentAddress,
+} from "../engine/shop/public-feed-read-scope"
+import {
   buildMerchantTrustSocialSummary,
-  fetchMerchantTrustSocialSummary,
-  formatNpub,
-  getProfileDisplayLabel,
-  isCommerceReadIncomplete,
-  getMerchantProfileAuthenticatedPubkey,
-  subscribeRelaySettingsChanges,
-  useAuth,
-  useConduitSession,
-  useProfile,
   type MerchantTrustSocialSummary,
-  type Profile,
+} from "../protocol/identity/follow-list"
+import { fetchMerchantTrustSocialSummary } from "../engine/account/follows"
+import { formatNpub, getProfileDisplayLabel } from "../protocol/kernel/format"
+import { isCommerceReadIncomplete } from "../engine/catalog/commerce"
+import { getMerchantProfileAuthenticatedPubkey } from "../protocol/identity/merchant-trust-context"
+import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-settings-store"
+import { useAuth } from "./AuthContext"
+import { useConduitSession } from "./ConduitSessionContext"
+import { useProfile } from "./useProfile"
+import type { Profile } from "../protocol/identity/model"
+import {
   getMerchantPaymentProfileState,
   type MerchantPaymentProfileState,
-} from "@conduit/core"
+} from "../protocol/checkout/merchant-payment-readiness"
 
 type ProfileState = "idle" | "loading" | "available" | "limited"
 type SocialState =

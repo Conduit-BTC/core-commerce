@@ -29,6 +29,7 @@ import {
   useUnreadDirectMessageCount,
   DEFAULT_MARKET_CATALOG_SOURCE,
   MARKET_SEARCH_SETTLE_MS,
+  useCart,
 } from "@conduit/core"
 import {
   Avatar,
@@ -50,7 +51,6 @@ import {
 } from "@conduit/ui"
 
 import { SignerSwitch } from "./SignerSwitch"
-import { useCart } from "../hooks/useCart"
 import { useMarketHeaderSuggestions } from "../hooks/useMarketHeaderSuggestions"
 import { resolveActiveSuggestionIndex } from "../lib/accountSearch"
 

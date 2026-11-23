@@ -4,8 +4,8 @@ import {
   getShopperSatsDisplay,
   type CommercePriceLike,
   type ShopperPriceDisplayOptions,
-  useBtcUsdRate,
-} from "@conduit/core"
+} from "../protocol/pricing"
+import { useBtcUsdRate } from "./useBtcUsdRate"
 import { useShopperPricePreference } from "./useShopperPricePreference"
 
 export function useShopperPricing() {

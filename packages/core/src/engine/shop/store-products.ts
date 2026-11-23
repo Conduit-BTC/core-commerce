@@ -1,8 +1,5 @@
-import {
-  type CommerceResult,
-  getMerchantStorefront,
-  type Product,
-} from "@conduit/core"
+import { type CommerceResult, getMerchantStorefront } from "../catalog/commerce"
+import type { Product } from "../../protocol/catalog/model"
 
 export async function fetchStoreProducts(
   pubkey: string,

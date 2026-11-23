@@ -1,5 +1,5 @@
 # @conduit/core
-# 2214 names: 1327 value, 858 type, 29 value+type
+# 2231 names: 1340 value, 862 type, 29 value+type
 value      ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE
 value      ACCOUNT_NETWORK_LOCAL_STATE_VERSION
 value      ACCOUNT_NETWORK_ROUTING_POLICY_VERSION
@@ -430,6 +430,7 @@ type       MerchantShippingReadResult
 type       MerchantShippingRevision
 type       MerchantShippingSettings
 type       MerchantStorefrontQuery
+type       MerchantTrustContext
 type       MerchantTrustSocialReadOptions
 type       MerchantTrustSocialReadResult
 type       MerchantTrustSocialSummary
@@ -935,8 +936,11 @@ type       ShopperPaymentRail
 type       ShopperPresetsDocument
 type       ShopperPresetsEnvelope
 type       ShopperPresetsProtocolDependencies
+value      ShopperPresetsProvider
 type       ShopperPresetsReadResult
 type       ShopperPresetsRevision
+type       ShopperPresetsUnlockPolicy
+type       ShopperPresetsUnlockState
 type       ShopperPresetsValue
 type       ShopperPresetsWriteResult
 type       ShopperPriceDisplay
@@ -982,6 +986,7 @@ type       StoredPaymentAttempt
 type       StoredProtectedInboxHistoryCursor
 type       StoredShoppingCart
 type       StoredWalletCredential
+type       StorefrontFollowSaveState
 type       SupportedProductPriceCurrency
 type       TransientNip07ReadinessRetryOptions
 type       TrustedPricingRateOptions
@@ -1271,6 +1276,7 @@ value      createRelaySettingsFromPreferences
 value      createRetainedSelectedProfileContext
 value      createSelectedProfileContext
 value      createSessionGuestOrderSigningIdentity
+value      createStorefrontFollowState
 value      createUnreachableRelaySettingsEntry
 value      createValidatedGuestOrderCompanion
 value      createValidatedOrderRouteScope
@@ -1304,6 +1310,7 @@ value      deriveOrderHeaderStatus
 value      deriveOrderLifecyclePhase
 value      deriveProtectedReadPresentationState
 value      deriveRelayScanResult
+value      deriveStorefrontFollowControl
 value      desiredRolesFromRows
 value      detectNip44Capabilities
 value      dexieAccountNetworkLocalStateRepository
@@ -1342,6 +1349,7 @@ value      fetchPublicEventsProgressive
 value      fetchPublicEventsWithDiagnostics
 value      fetchShopperPresets
 value      fetchSignedEventsFanoutDetailed
+value      fetchStoreProducts
 value      fetchTrustedPricingRateQuote
 value      fetchZapInvoice
 value      filterEligibleAccountRelayTargets
@@ -1572,6 +1580,7 @@ value      getShippingRegionRequirement
 value      getShippingStepBlockingMessage
 value      getShopperCardPriceDisplay
 value      getShopperDiscoveryDestination
+value      getShopperPreferencesSaveBlockers
 value      getShopperPresetPasswordError
 value      getShopperPresetsValue
 value      getShopperPriceDisplay
@@ -1709,6 +1718,7 @@ value      isSatsLikeCurrency
 value      isSellerCatalogEvidenceIncomplete
 value      isSellerDirectoryUnavailable
 value      isSignet
+value      isStorefrontFollowScopeEqual
 value      isSupportedCommercePriceCurrency
 value      isSupportedShopperDisplayCurrency
 value      isTerminalRecoverableProductListingJob
@@ -2137,6 +2147,7 @@ value      splitMerchantHydrationTargets
 value      stageOrderRelayDelivery
 value      stagePrivateDelivery
 value      statusUpdateMessageSchema
+value      storefrontFollowReducer
 value      submitExternalPaymentProof
 value      subscribeAccountNetworkLocalState
 value      subscribeLocalProductDeletionChanges
@@ -2163,21 +2174,27 @@ value      upsertRelaySettingsEntry
 value      useAccountNetworkPreferences
 value      useAccountNetworkSettings
 value      useAuth
+value      useBrainstormVerification
 value      useBtcUsdRate
+value      useCart
 value      useCommerceInbox
 value      useConduitSession
 value      useDisplayBtcUsdRate
 value      useInboxDeclaration
 value      useMediaServerPreferences
+value      useMerchantTrustContext
 value      useNip05Verification
 value      useNip07Availability
 value      useOptimisticConversationMessages
 value      usePrivateInboxSetup
+value      useProductCartFulfillment
 value      useProductImageUpload
 value      useProfile
 value      useProfileSearch
 value      useProfiles
 value      useProjectTipReceipt
+value      useShopperPresets
+value      useShopperPricing
 value      useShopperTrustEvidence
 value      useSignerPairing
 value      useTimeBoundaryNow

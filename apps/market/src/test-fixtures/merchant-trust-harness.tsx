@@ -9,9 +9,8 @@ import {
   useAuth,
   getFastCheckoutUnavailableReasons,
   getMerchantPaymentLud16,
+  useMerchantTrustContext,
 } from "@conduit/core"
-
-import { useMerchantTrustContext } from "../hooks/useMerchantTrustContext"
 
 export function mountMerchantTrustHarness(
   container: HTMLElement,

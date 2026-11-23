@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
-import { normalizePubkey } from "@conduit/core"
-import { fetchBrainstormVerification } from "../lib/brainstorm-verification"
+import { normalizePubkey } from "../protocol/kernel/pubkey"
+import { fetchBrainstormVerification } from "../engine/shop/brainstorm-verification"
 
 export function useBrainstormVerification(
   pubkey: string,

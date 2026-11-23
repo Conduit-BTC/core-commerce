@@ -756,3 +756,26 @@ export {
   type OrderViewModel,
 } from "./protocol/orders/order-view"
 export { buildOrderViewModel } from "./engine/shop/order-tracking"
+export { getShopperPreferencesSaveBlockers } from "./protocol/identity/shopper-preferences-validation"
+export {
+  createStorefrontFollowState,
+  deriveStorefrontFollowControl,
+  isStorefrontFollowScopeEqual,
+  storefrontFollowReducer,
+  type StorefrontFollowSaveState,
+} from "./protocol/identity/storefront-follow-state"
+export type { ShopperPresetsUnlockPolicy } from "./platform-web/storage/shopper-presets-store"
+export { fetchStoreProducts } from "./engine/shop/store-products"
+export { useCart } from "./react/useCart"
+export { useProductCartFulfillment } from "./react/useProductCartFulfillment"
+export { useBrainstormVerification } from "./react/useBrainstormVerification"
+export {
+  useMerchantTrustContext,
+  type MerchantTrustContext,
+} from "./react/useMerchantTrustContext"
+export {
+  ShopperPresetsProvider,
+  useShopperPresets,
+  type ShopperPresetsUnlockState,
+} from "./react/useShopperPresets"
+export { useShopperPricing } from "./react/useShopperPricing"

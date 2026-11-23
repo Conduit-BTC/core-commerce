@@ -13,17 +13,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   DEFAULT_SHOPPER_PRESETS,
   decryptShopperPresetsDocument,
-  fetchShopperPresets,
   getShopperDiscoveryDestination,
   getShopperPresetsValue,
-  publishShopperPresets,
-  useAuth,
-  useConduitSession,
   type ShopperPresetsEnvelope,
   type ShopperPresetsReadResult,
   type ShopperPresetsRevision,
   type ShopperPresetsValue,
-} from "@conduit/core"
+} from "../protocol/identity/shopper-presets"
+import {
+  fetchShopperPresets,
+  publishShopperPresets,
+} from "../engine/account/shopper-presets"
+import { useAuth } from "./AuthContext"
+import { useConduitSession } from "./ConduitSessionContext"
 import {
   clearShopperPresetsUnlock,
   getBrowserShopperPresetsStorage,
@@ -32,9 +34,9 @@ import {
   readShopperPresetsUnlockPolicy,
   removeLegacyPlaintextShopperPresets,
   type ShopperPresetsUnlockPolicy,
-} from "../lib/shopper-presets-store"
+} from "../platform-web/storage/shopper-presets-store"
+import { createSerialOperationQueue } from "../engine/account/shopper-presets-relay-lifecycle"
 import {
-  createSerialOperationQueue,
   getShopperPresetsReadResultRevision,
   isCurrentShopperPresetsRevision,
   isCurrentShopperPresetsRelayLifecycle,
@@ -42,7 +44,7 @@ import {
   shouldApplyShopperPresetsReadResult,
   shouldRefetchShopperPresetsAfterRelayActivation,
   type ShopperPresetsRelayLifecycle,
-} from "../lib/shopper-presets-relay-lifecycle"
+} from "../protocol/identity/shopper-presets-relay-lifecycle"
 
 export type ShopperPresetsSyncState =
   "disconnected" | "syncing" | "ready" | "synced" | "unavailable" | "error"
