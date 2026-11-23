@@ -626,6 +626,89 @@ declaration was published for the merchant (at first product publish) and
 for the buyer (at checkout). Not covered: a real Lightning payment, and so
 proof verification.
 
+#### Logic out of `ui` and the apps (map steps 9 to 11) — moved, not merged
+
+Done on `restructure` on 2026-11-23, in eleven commits from `63bd962c` to
+`f4b55e84`. Every declaration that could move without changing its text is
+now in core, in the folder its kind calls for: pure rules and plain types in
+`protocol/`, workflows in `engine/shop` (buyer) and `engine/merchant`
+(seller), browser storage in `platform-web/storage`, database code in
+`platform-web/storage-dexie`, hooks in `react/`.
+
+About 1,600 declarations moved. Four changed text, each only where a
+database call became a call to a repository function; about 40 gained
+`export` so that the other half of a split file could import them. Five
+database transactions moved, all intact. Storage keys are unchanged.
+
+|                                     | Before                 | After                 |
+| ----------------------------------- | ---------------------- | --------------------- |
+| `apps/market/src/lib` and `hooks`   | 81 files, 19,560 lines | 30 files, 4,250 lines |
+| `apps/merchant/src/lib` and `hooks` | 43 files, 13,450 lines | 18 files, 1,500 lines |
+| `packages/ui/src`, logic files      | 7 files, 680 lines     | none                  |
+| Core                                | about 104,000 lines    | about 133,000 lines   |
+| Core root names                     | 1,932                  | 2,436                 |
+
+How each batch was checked: a per-declaration comparison with the previous
+commit; a check through the type checker that every identifier in every
+moved declaration still refers to the same declaration; the transaction
+fingerprint; all the gate checks; and for the two extractions on the stock
+path, a before-and-after transcript on a test database. Both apps then
+loaded every route, and the order run below passed.
+
+What stayed in the apps, and what it would take to move it:
+
+- **Screen text.** Labels, copy, option tables, DOM ids, route paths and
+  display ordering. This is where it belongs.
+- **Rules tangled with screen text.** A function that derives a state and
+  builds its label in the same body cannot move without being split, which
+  is a rewrite: the seller's dashboard charts (the whole file), the buyer's
+  timeline steps (typed with the `ui` package's stepper types), the pending
+  merchant name, the product delivery notices, the seller's conversation
+  status. Three buyer hooks stay because they call such functions.
+- **Hooks that read app data or the router.** The four buyer browse hooks
+  read the app's curated merchant list, which becomes a setting in phase 8;
+  one hook uses the router.
+- **Name clashes.** The buyer app's `pricing.ts` wraps core pricing
+  functions under the same names. The seller app's
+  `merchant-order-acceptance-publication.ts` wraps a core function under the
+  same name and still makes six database reads from the app.
+- **Logic written inline in `ui` components.** The relay settings review
+  hook builds its messages inline; the wallet, invoice, tip, attachment,
+  image upload and inbox recovery components hold their logic in the
+  component body. Taking these apart is the screen work of phase 7.
+- **Two routes read the database directly** (`apps/market/src/routes/orders.tsx`).
+
+What this step did not do:
+
+- **Nothing was merged.** Logic that exists in both apps now sits side by
+  side in core under different names. The clearest case is `ShippingConfig`:
+  core has two, and the seller's (in
+  `protocol/shipping/merchant-shipping-config.ts`, kept off the package
+  root) also carries a ships-from location.
+- **The engine still reaches storage and wallets directly.** The layering
+  count rose from 197 to 261 as app workflows entered the checked folders.
+  `protocol/` still has no runtime violation.
+- **The root export list was not curated.** Every moved name an app uses is
+  on the root, so each app's bundle can reach the other's workflows. They do
+  nothing at load. Phase 9 sorts this out.
+- **Code got moved, not smaller.** The apps lost about 27,000 lines and core
+  gained about 29,000; the difference is import and export lists.
+
+The guest contact ruling was applied as its own change (`2ab4a364`): a guest
+must give an email and may give a phone.
+
+#### Checkpoint: second order run on a local relay — passed
+
+Run on 2026-11-23 after the app logic moved, the same way as the first: mock
+mode, throwaway keys, a fresh local relay, nothing left the machine. Shipping
+rates and a product with 5 in stock were published; the buyer ordered 2
+(4,300 sats) giving no phone number; the seller accepted (stock republished
+as 3), sent the mock invoice, confirmed payment by hand, sent tracking and
+marked delivery; both apps show the order complete; a message went each way.
+The relay ended with the same event counts as the first run. No page errors.
+Nothing new looked wrong; the mock-mode oddities already listed in
+`known-issues.md` are unchanged.
+
 ### 5. Empty the logic out of `ui`
 
 - Business logic in `ui` components (the wallet screen, relay settings, media

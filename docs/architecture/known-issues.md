@@ -53,6 +53,100 @@ here.
 - A product image URL on `example.com` is refused as not a public network
   destination.
 
+## From the app logic move (2026-11-23)
+
+Noticed while moving the apps' logic into core. None is fixed; none was
+caused by the move.
+
+Money and stock paths:
+
+- `bindCartItemsToFreshProductPricing` has no caller. Its comment describes
+  it as the guard that binds cart prices to the freshly fetched signed
+  product. Four related functions for authorized anonymous zap pricing are
+  also uncalled.
+- `authorizeCurrentCheckoutItems` returns `ok` when only a listing's stock or
+  title changed, because the cart fingerprint leaves them out. The
+  restructure map says it refuses on a stock difference.
+- Once a cart write fails, or four attempts in a row lose to another tab,
+  that tab keeps its cart in memory until reload. A purchase completed after
+  that removes the bought lines only in memory; the stored cart keeps them.
+- On the seller side two helpers normalise a Lightning address differently:
+  payment verification trims and lowercases, invoicing also validates. The
+  address status can say "match" for an address that invoicing then rejects.
+- In `verifyMerchantPaymentCandidates`, an error while publishing one
+  confirmation aborts the loop; later matches are not confirmed in that pass.
+- `findCandidate` takes the first buyer order message without checking its
+  order id against the conversation.
+- `hasAcceptedInvoiceInEncryptedHistory` compares invoices exactly, where
+  other comparisons trim and lowercase.
+- For a staged product write paired with a deletion, the repair can never
+  succeed: the storage function it calls always throws "Paired product
+  deletion needs manual reconciliation".
+- The staged write repair compares the merchant key exactly, while the
+  storage function it calls trims and lowercases it.
+- Each pending stock delivery store has its own in-memory fallback, so the
+  publish and repair paths do not share one with the Orders screen when
+  browser storage is unavailable.
+- The payment service calls storage directly, not through its dependencies
+  object, in five places (`runOrderPrivateFallback` when storage is
+  unavailable, `resendOrderProof`, `submitExternalPaymentProof`,
+  `deliverReceiptLinkedProof`, `prepareMerchantInvoicePaymentAction`), so
+  tests cannot replace storage there.
+- `installCheckoutIntentPurchase` returns "unchanged" after it refreshed the
+  line snapshots and raised the revision.
+- A checkout referral source must be the registrable domain itself;
+  `shop.example.com` is rejected and clears the binding.
+
+Structure left behind by the move:
+
+- Core holds two `ShippingConfig` types with different shapes, and two
+  exported `uniqueRelayUrls` functions with different behaviour (one
+  normalises, one only removes duplicates).
+- App identity is written into core: the wallet readiness messages say
+  "Market is using …", payments are tagged with the app id `market`, and
+  product drafts with `merchant`.
+- Two engine files import a type from `react/` (`InboxDeclarationStatus`).
+- `protocol/shipping/shipping-policy-form.ts` calls `crypto.randomUUID()`
+  for draft row ids, and some storage key strings are declared in
+  `protocol/` files beside the rules that use them.
+- `react/useShopperPricePreference.ts` holds browser-storage code and
+  module-level state.
+- `getSessionStorage` exists with the same text in three storage files;
+  `getConversationPreview` exists twice in `protocol/orders` with slightly
+  different output.
+- The buyer's Orders screen reads two database tables directly.
+- The seller app keeps an unused copy of `inferMerchantOrigin`.
+- A few comments travelled with the declaration below them and now sit in
+  the wrong file (the publishing workflow's header is at the top of
+  `protocol/orders/order-publish-rules.ts`). Header comments in five
+  characterization tests still name the old app paths.
+- `docs/architecture/restructure-map.md`, its JSON and
+  `money-path-findings.md` name files by their old app paths.
+
+Dead code (exported, used nowhere; each was already unused before the move):
+
+- Buyer: `getCartHudCheckoutCapability`, `requiresCheckoutOrderRecovery`,
+  `createGuestOrderSigningIdentity`, `readCheckoutShippingInitialization`,
+  `initializeCartRepository`, `createCheckoutReferralSessionFence`,
+  `settlePendingProgressiveRefreshes`, `fetchBuyerConversations`,
+  `fetchCachedBuyerConversations` (their file is imported by nothing),
+  `computeOrderTimelineStatuses`, `formatWalletMsatsAsSats`.
+- Seller: `getMerchantOrderRequiresShipping`, `deliverSignedProductEvent`,
+  `deliverSignedProductEventBundle`, `publishCanonicalProductEvents`,
+  `signAndPublishProductListing`, `prepareProductPublicationListings`,
+  `checkpointSignedOrderStockDelivery`, the three `resume…Deliveries`
+  functions, `publishMerchantInventoryProduct`, `saveProductDraft`,
+  `clearProductDraft`, `getProductPriceInputStep`,
+  `assertPublishableProductShippingCost`.
+
+Small:
+
+- `buildDefaultZapContent` ignores two of its parameters.
+- `deriveOrderHeaderStatus` and `getMerchantConversationStatusDisplay` each
+  end with two identical branches.
+- A comment in `runOrderPaymentInternal` is cut off mid-sentence.
+- `packages/ui/src/components/Skeleton.tsx` is not formatted.
+
 ## From the automatic inbox work
 
 - Two tabs checking out at once can each sign an inbox list.

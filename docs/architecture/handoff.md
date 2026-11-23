@@ -27,6 +27,11 @@ Read this first, then `plan.md`, `blueprint.md` and section 7 of
   folder. See "The rest of core split" in `plan.md` for how, and what was
   left (the engine still imports relay, storage and config code directly).
   Core is about 104,000 lines in total.
+- Done on `restructure` on 2026-11-23: sign-in and the large hooks moved
+  into `react/` unchanged; the logic in `packages/ui` and in both apps'
+  `lib` and `hooks` folders moved into core unchanged. The apps keep screen
+  text, a few rules tangled with screen text, and the hooks that read app
+  data or the router.
 - Also built: automatic NIP-17 inbox setup (`engine/account/private-inbox-setup.ts`),
   four money-path fixes (see `money-path-findings.md`).
 
@@ -96,10 +101,15 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
    Still open: breaking the provider into a workflow (needs sign-in tests
    first) and the mkstack-style API with an account list and switcher (an
    owner decision; see "Sign-in and the large hooks" in `plan.md`).
-5. **Logic out of `ui`** (map step 9).
-6. **App `lib` into core** (map steps 10 and 11), merging logic that exists in
-   both apps. Guest contact: email required, phone optional.
-7. **Checkpoint: full order run on a local relay.**
+5. **Logic out of `ui`** (map step 9) — done 2026-11-23 for everything
+   declared at the top level of a file. Logic written inside component
+   bodies is still there and belongs to step 8.
+6. **App `lib` into core** (map steps 10 and 11) — moved 2026-11-23, not
+   merged. See "Logic out of `ui` and the apps" in `plan.md` for what
+   stayed in the apps and why. Guest contact is now email required, phone
+   optional.
+7. **Checkpoint: full order run on a local relay** — passed 2026-11-23,
+   after step 6, with the same result as the first run.
 8. **Checkout and orders screens** (map steps 13 and 14), checkout last.
 9. **Settings, curated exports, built core** (map step 15, trimmed).
 10. **Shop template and `AGENTS.md`**, then a final order run and a pass over
@@ -115,14 +125,18 @@ From the root: `bun run lint`, `bun test`, `bun run cycles:check`,
 `bun run boundaries:check`, `bun run build`, `bun run build:production`,
 `bun run build:preview`, `bun run test:browser`.
 
-State on 2026-11-23 after the core split: all green; 537 unit tests, 9
-browser tests, 0 import cycles, 182 layering violations outside `protocol/`
-(the to-do list; it rose as workflows left the unchecked `legacy/` folder),
-`protocol/` has no runtime violation and one type-only import left.
+State on 2026-11-23 after the app logic move: all green; 537 unit tests, 9
+browser tests, 0 import cycles, 261 layering violations outside `protocol/`
+(the to-do list; it rises whenever workflows enter a checked folder),
+`protocol/` has no runtime violation and one type-only import left. Core is
+about 133,000 lines and exports 2,436 root names.
 
 Working tools (checks runner, transaction and declaration fingerprints, the
 purity analysis, the route loader and the briefs given to sub-tasks) are
 outside the repo in `~/core-commerce-tools/` on the VM; see its README.
+`app-recipe.md` there is the brief the app-logic sub-tasks were given, and
+`step6-notes.md` the raw notes behind the lists in `plan.md` and
+`known-issues.md`.
 
 ## Running an order by hand
 
@@ -150,6 +164,10 @@ they were rewritten on 2026-11-23 as step scripts kept outside the repo
   logins and an account switcher on the existing signers, which changes
   what is stored for sign-in and needs sign-in tests first; (c) adopt
   `@nostrify/react` for login as mkstack does.
+- The buyer and seller apps each brought their own version of some logic
+  into core (for example two `ShippingConfig` shapes). Merging them changes
+  behaviour for one side, so it was not done inside the move. Merge now, or
+  leave until after the template?
 - Inbox setup lists both app relays; the owner said "the default relay". One
   relay or two?
 - A third way for an order to count as paid: the merchant's own wallet
