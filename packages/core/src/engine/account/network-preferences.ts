@@ -2,8 +2,8 @@ import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
-} from "../../legacy/relay-authority"
-import { inboxDeclarationEvidenceFacts } from "../../legacy/account-network-evidence"
+} from "../../protocol/network/relay-authority"
+import { inboxDeclarationEvidenceFacts } from "../../protocol/network/account-network-evidence"
 import {
   accountNetworkDiscoveryRelayUrls,
   dexieOwnerRelayListEvidenceRepository,
@@ -43,7 +43,7 @@ import { getAccountRelayScope } from "./session"
 import {
   classifyAccountNetworkPersonalRelayEvidence,
   reconcileAccountNetworkRoutingPolicy,
-} from "../../legacy/account-network-routing-policy"
+} from "../../protocol/network/account-network-routing-policy"
 
 export type NetworkRoleMembership = "published" | "pending" | null
 

@@ -32,7 +32,7 @@ import {
   mergeRelayTargets,
   selectRelayTargets,
   type RelayTarget,
-} from "../../legacy/relay-authority"
+} from "../../protocol/network/relay-authority"
 import { NostrSignerError } from "../../engine/ports/nostr-event-signer"
 import {
   verifySignedEvents as admitSignedEvents,

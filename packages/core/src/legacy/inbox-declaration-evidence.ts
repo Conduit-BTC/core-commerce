@@ -3,7 +3,7 @@ import {
   NETWORK_PREFERENCE_READBACK_STATUSES,
   mergeAccountNetworkLookup,
   interpretAccountNetworkInboxRecovery,
-} from "./account-network-evidence"
+} from "../protocol/network/account-network-evidence"
 import {
   db,
   type DeclaredInboxDeclarationEventEvidence,
@@ -24,7 +24,7 @@ import {
   hasCompletedExactNetworkPreferenceReadback,
   type NetworkPreferenceDistributionOutcomeUpdate,
   type NetworkPreferenceReadbackObservation,
-} from "./network-preference-delivery"
+} from "../protocol/network/network-preference-delivery"
 import { type SignedPublicNostrEvent } from "../protocol/kernel"
 import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
 import { isVerifiedNostrEvent } from "../protocol/kernel"
@@ -75,7 +75,7 @@ export interface MergeInboxDeclarationEvidenceInput {
     coverage: InboxDeclarationLookupCoverage
     hadEvent: boolean
     eventId?: string
-    sources?: import("./account-network-evidence").AccountNetworkReadEvidence["sources"]
+    sources?: import("../protocol/network/account-network-evidence").AccountNetworkReadEvidence["sources"]
   }
 }
 

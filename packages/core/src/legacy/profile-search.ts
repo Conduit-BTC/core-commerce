@@ -16,7 +16,7 @@ import {
   relayTargetsFromUrls,
   selectRelayTargets,
   type RelayTarget,
-} from "./relay-authority"
+} from "../protocol/network/relay-authority"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
   fetchSignedEventsFanoutDetailed,

@@ -2,13 +2,13 @@ import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
-} from "./relay-authority"
+} from "../protocol/network/relay-authority"
 import {
   interpretAccountNetworkPreference,
   classifyAccountNetworkReadback,
   interpretAccountNetworkRead,
   reconcileAccountNetworkReadDiagnostics,
-} from "./account-network-evidence"
+} from "../protocol/network/account-network-evidence"
 import { config } from "../config"
 import {
   cloneInboxDeclarationEvidenceRecord,

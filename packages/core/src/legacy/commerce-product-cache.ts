@@ -23,7 +23,7 @@ import {
   productDeletionEventKey as scopedProductDeletionEventKey,
   validateProductDeletionEvent,
   type ProductDeletionEvidence,
-} from "./product-deletion"
+} from "../protocol/catalog/product-deletion"
 import {
   verifySignedEventBatches,
   attachEventSourceRelayUrl,

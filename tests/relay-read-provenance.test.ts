@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { finalizeEvent } from "nostr-tools"
-import { classifyAccountNetworkReadback } from "../packages/core/src/legacy/account-network-evidence"
+import { classifyAccountNetworkReadback } from "../packages/core/src/protocol/network/account-network-evidence"
 import {
   attachEventSourceRelayUrl,
   getEventSourceRelayUrls,

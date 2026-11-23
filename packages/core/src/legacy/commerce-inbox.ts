@@ -1,5 +1,5 @@
 import { planLegacyDirectMessageRead } from "./commerce-read-relay-plan"
-import type { RelayTarget } from "./relay-authority"
+import type { RelayTarget } from "../protocol/network/relay-authority"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 import { sendPrivateAttachment } from "../engine/messaging/private-file-upload"

@@ -1,11 +1,11 @@
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,
-} from "../../legacy/relay-authority"
+} from "../../protocol/network/relay-authority"
 import {
   interpretAccountNetworkRead,
   reconcileAccountNetworkReadDiagnostics,
-} from "../../legacy/account-network-evidence"
+} from "../../protocol/network/account-network-evidence"
 import { type OwnerRelayListEvidenceRecord } from "../../protocol/network"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import {

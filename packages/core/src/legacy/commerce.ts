@@ -49,7 +49,7 @@ import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
-} from "./relay-authority"
+} from "../protocol/network/relay-authority"
 import type { Profile } from "../types"
 import {
   filterExactProductRecordsForRead as selectExactProductRecordsForRead,
@@ -134,7 +134,7 @@ import {
 } from "./profile-cache"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { VerifiedNostrEvent } from "../protocol/kernel"
-import type { ProductDeletionEvidence } from "./product-deletion"
+import type { ProductDeletionEvidence } from "../protocol/catalog/product-deletion"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,

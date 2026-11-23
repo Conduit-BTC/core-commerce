@@ -1,3 +1,4 @@
+import type { ShippingOptionEventDraft } from "../protocol/shipping/model"
 import type { Filter } from "nostr-tools"
 /**
  * Kind-30406 shipping option protocol helpers.
@@ -33,7 +34,7 @@ import {
   type PublicRelayReadResult,
 } from "../platform-web/relay/relay-reader"
 import { filterEligibleAccountRelayTargets } from "./account-network-local-state"
-import type { RelayTarget } from "./relay-authority"
+import type { RelayTarget } from "../protocol/network/relay-authority"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import { getRelayLists } from "./relay-list"
 import { planRelayReads } from "./relay-planner"
@@ -54,7 +55,7 @@ import {
   parsePrivateOrderShippingPolicyTags,
   shippingMinorUnitsToAmount,
   type ShippingPolicy,
-} from "./shipping-policy-model"
+} from "../protocol/shipping/shipping-policy-model"
 import type { ShippingPolicyQuote } from "./shipping-policy"
 
 export const CONDUIT_DEFAULT_SHIPPING_OPTION_D_TAG = "conduit-default"
@@ -252,11 +253,7 @@ export function compileProductFulfillmentIntent(input: {
   }
 }
 
-export interface ShippingOptionEventDraft {
-  kind: typeof EVENT_KINDS.SHIPPING_OPTION
-  content: string
-  tags: string[][]
-}
+export type { ShippingOptionEventDraft }
 
 export function buildFixedShippingOptionEventDraft(input: {
   productDTag: string

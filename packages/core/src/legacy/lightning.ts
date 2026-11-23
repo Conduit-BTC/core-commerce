@@ -21,7 +21,7 @@ import {
   fetchPublicEvents,
   type PublicRelayReadOptions,
 } from "../platform-web/relay/relay-reader"
-import { relayTargetsFromUrls } from "./relay-authority"
+import { relayTargetsFromUrls } from "../protocol/network/relay-authority"
 import { normalizeSecureOrIsolatedE2eRelayUrls } from "./relay-settings"
 
 // What is left of the old lightning module. Invoice decoding and validation

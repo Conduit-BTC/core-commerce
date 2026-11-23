@@ -26,7 +26,7 @@ import {
 } from "./product-listing-delivery"
 import { readCurrentProductWriteRevision } from "./local-product-write"
 import { publishSignedEventToRelay } from "./relay-publish"
-import type { RelayTarget } from "./relay-authority"
+import type { RelayTarget } from "../protocol/network/relay-authority"
 import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
 
 const DEFAULT_MAX_RELAY_ATTEMPTS = 6

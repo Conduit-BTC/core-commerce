@@ -1,5 +1,5 @@
 import "../platform-web/signers/nip07-window"
-import { inboxDeclarationEvidenceFacts } from "./account-network-evidence"
+import { inboxDeclarationEvidenceFacts } from "../protocol/network/account-network-evidence"
 import { getEventHash } from "nostr-tools"
 import { v2 as nip44 } from "nostr-tools/nip44"
 import { createWrap } from "nostr-tools/nip59"

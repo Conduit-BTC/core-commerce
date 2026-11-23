@@ -50,8 +50,8 @@ import {
   relayTargetsFromUrls,
   selectRelayTargets,
   type RelayTarget,
-} from "./relay-authority"
-import { createDefaultAccountNetworkRoutingPolicy } from "./account-network-routing-policy"
+} from "../protocol/network/relay-authority"
+import { createDefaultAccountNetworkRoutingPolicy } from "../protocol/network/account-network-routing-policy"
 
 const STANDARD_PUBLISH_TIMEOUT_MS = 5_000
 const CRITICAL_PUBLISH_TIMEOUT_MS = 10_000

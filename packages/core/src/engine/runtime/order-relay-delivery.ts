@@ -10,7 +10,7 @@ import {
   RETIRED_CONDUIT_RELAY_URL,
 } from "../../config"
 import { normalizePublicWebSocketUrl } from "../../protocol/network"
-import { relayTargetsFromUrls } from "../../legacy/relay-authority"
+import { relayTargetsFromUrls } from "../../protocol/network/relay-authority"
 import { type AccountNetworkLocalStateRepository } from "../../legacy/account-network-local-state"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import {

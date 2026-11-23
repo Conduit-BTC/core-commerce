@@ -29,7 +29,7 @@ import {
   type RelayListResolutionState,
 } from "./relay-list"
 import { planRelayReads } from "./relay-planner"
-import { mergeRelayTargets } from "./relay-authority"
+import { mergeRelayTargets } from "../protocol/network/relay-authority"
 import { publishWithPlanner } from "./relay-publish"
 import { normalizeOwnerSelectedRelayUrls } from "./relay-settings"
 import {

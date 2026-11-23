@@ -16,7 +16,7 @@ import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
-} from "./relay-authority"
+} from "../protocol/network/relay-authority"
 import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { readCurrentProductWriteRevision } from "../platform-web/storage-dexie/local-product-coordinate-lock"

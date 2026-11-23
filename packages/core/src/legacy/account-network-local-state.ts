@@ -12,7 +12,7 @@ import {
   migrateLegacyAccountNetworkRoutingPolicy,
   normalizeAccountNetworkRoutingPolicy,
   type AccountNetworkRoutingPolicy,
-} from "./account-network-routing-policy"
+} from "../protocol/network/account-network-routing-policy"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
   normalizeOwnerSelectedRelayUrls,
@@ -32,7 +32,7 @@ import {
   type RelayGrant,
   type RelayOperation,
   type RelayTarget,
-} from "./relay-authority"
+} from "../protocol/network/relay-authority"
 
 export type {
   AccountNetworkFrontierReference,

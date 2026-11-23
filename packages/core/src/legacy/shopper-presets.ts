@@ -34,7 +34,7 @@ import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
-} from "./relay-authority"
+} from "../protocol/network/relay-authority"
 import {
   publishWithPlanner,
   type PublishWithPlannerResult,

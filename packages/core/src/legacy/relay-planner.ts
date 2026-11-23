@@ -41,7 +41,7 @@ import {
 } from "../protocol/network"
 import { filterRelayListForContext, type RelayList } from "./relay-list"
 import { partitionByHealth } from "../platform-web/relay/relay-health"
-import type { AccountNetworkRoutingPolicy } from "./account-network-routing-policy"
+import type { AccountNetworkRoutingPolicy } from "../protocol/network/account-network-routing-policy"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
   mergeRelayTargets,
@@ -49,7 +49,7 @@ import {
   selectRelayTargets,
   type RelayGrant,
   type RelayTarget,
-} from "./relay-authority"
+} from "../protocol/network/relay-authority"
 
 export type RelayReadIntent =
   /** Marketplace listings — commerce + public fallback. */

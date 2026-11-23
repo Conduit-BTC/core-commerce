@@ -1,3 +1,4 @@
+import type { EVENT_KINDS } from "../kernel"
 // Shipping types: addresses and options, shipping option frontiers, shipping
 // settings evidence and the shipping publication outbox. Types only; db/
 // stores the record shapes declared here.
@@ -50,4 +51,11 @@ export interface ShippingOption {
   currency: string
   estimatedDays?: string
   regions: string[]
+}
+
+/** An unsigned shipping option event (kind 30406) ready for signing. */
+export interface ShippingOptionEventDraft {
+  kind: typeof EVENT_KINDS.SHIPPING_OPTION
+  content: string
+  tags: string[][]
 }

@@ -12,7 +12,7 @@ import {
   mergeRelayTargets,
   selectRelayTargets,
   type RelayTarget,
-} from "../../legacy/relay-authority"
+} from "../../protocol/network/relay-authority"
 import type { SignedNostrEvent } from "../ports/nostr-event-signer"
 import type { ProtectedReadAuthorization } from "../account/protected-read-authorization"
 

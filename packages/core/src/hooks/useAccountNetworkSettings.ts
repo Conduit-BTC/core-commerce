@@ -1,4 +1,4 @@
-import { inboxDeclarationEvidenceFacts } from "../legacy/account-network-evidence"
+import { inboxDeclarationEvidenceFacts } from "../protocol/network/account-network-evidence"
 import {
   useCallback,
   useEffect,
@@ -28,7 +28,7 @@ import {
   markAccountNetworkSetupPrompt,
   setAccountNetworkRoutingSourceEnabled,
   type AccountNetworkRoutingSource,
-} from "../legacy/account-network-routing-policy"
+} from "../protocol/network/account-network-routing-policy"
 import {
   publishAccountNetworkMutation,
   recordAccountNetworkRelayScans,

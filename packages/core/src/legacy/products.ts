@@ -16,7 +16,7 @@ import {
   type ProductSchema,
   type ProductShippingOptionReference,
   type ProductZapMessagePolicy,
-} from "./product-schema"
+} from "../protocol/catalog/product-schema"
 import { normalizePublicMediaUrl } from "../protocol/network"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { parseLegacyConduitInlineShippingTags } from "../protocol/shipping"

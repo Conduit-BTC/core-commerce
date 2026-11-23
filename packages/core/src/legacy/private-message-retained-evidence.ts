@@ -1,12 +1,12 @@
 // One owner for retained inbox evidence and process caches. Transport workflows
 // in private-message-routing and final grant checks share these exact bindings.
 import { getEventSourceRelayUrls } from "../protocol/kernel"
-import { type RelayTarget } from "./relay-authority"
+import { type RelayTarget } from "../protocol/network/relay-authority"
 import {
   interpretAccountNetworkPreference,
   interpretAccountNetworkInboxRecovery,
   compareAccountNetworkRevisions,
-} from "./account-network-evidence"
+} from "../protocol/network/account-network-evidence"
 import { config } from "../config"
 import {
   applyInboxDeclarationEvidenceMerge,
@@ -119,7 +119,7 @@ export function parsePrivateMessageRelays(event: {
 }
 
 export interface InboxDeclarationResolution {
-  evidence?: import("./account-network-evidence").AccountNetworkPreferenceFacts
+  evidence?: import("../protocol/network/account-network-evidence").AccountNetworkPreferenceFacts
   pubkey: string
   state: InboxDeclarationState
   /** Context-eligible declared inbox relays; empty unless state is "declared". */
@@ -128,7 +128,7 @@ export interface InboxDeclarationResolution {
   retainedReadRelayUrls?: string[]
   /** Previous inboxes retained read-only during a confirmed cutover grace. */
   cutoverRecoveryRelayUrls?: string[]
-  recovery?: import("./account-network-evidence").AccountNetworkInboxRecovery[]
+  recovery?: import("../protocol/network/account-network-evidence").AccountNetworkInboxRecovery[]
   /** True when served from cache past its freshness window. */
   stale: boolean
   fetchedAt: number
@@ -156,7 +156,7 @@ export interface InboxDeclarationResolution {
 }
 
 export interface InboxDeclarationObservation {
-  sources?: import("./account-network-evidence").AccountNetworkReadEvidence["sources"]
+  sources?: import("../protocol/network/account-network-evidence").AccountNetworkReadEvidence["sources"]
   coverage: InboxReadCoverage
   attemptedRelayUrls: string[]
   successfulRelayUrls: string[]

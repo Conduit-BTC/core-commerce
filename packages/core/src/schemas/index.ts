@@ -19,13 +19,13 @@ export {
   productSpecificationSchema,
   productShippingOptionReferenceSchema,
   productSchema,
-} from "../legacy/product-schema"
+} from "../protocol/catalog/product-schema"
 export type {
   ProductZapMessagePolicy,
   ProductSpecificationSchema,
   ProductShippingOptionReference,
   ProductSchema,
-} from "../legacy/product-schema"
+} from "../protocol/catalog/product-schema"
 
 const publicMediaUrlSchema = z
   .string()

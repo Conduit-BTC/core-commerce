@@ -1,5 +1,8 @@
 import type { Nip17CompatibilityOutcome } from "../protocol/messaging"
-import { relayTargetsFromUrls, type RelayTarget } from "./relay-authority"
+import {
+  relayTargetsFromUrls,
+  type RelayTarget,
+} from "../protocol/network/relay-authority"
 import type {
   OrderDeliveryRoute,
   OrderRelayCompatibilityPlan,

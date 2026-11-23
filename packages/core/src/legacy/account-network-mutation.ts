@@ -4,13 +4,13 @@ import {
   relayTargetsFromUrls,
   type RelayTarget,
   type RelayOperation,
-} from "./relay-authority"
+} from "../protocol/network/relay-authority"
 import {
   classifyAccountNetworkReadback,
   ownerRelayListEvidenceFacts,
   inboxDeclarationEvidenceFacts,
-} from "./account-network-evidence"
-import type { NetworkPreferenceReadbackObservation } from "./network-preference-delivery"
+} from "../protocol/network/account-network-evidence"
+import type { NetworkPreferenceReadbackObservation } from "../protocol/network/network-preference-delivery"
 import {
   db,
   type AccountNetworkFrontierReference,
@@ -44,7 +44,7 @@ import {
   unresolvedNetworkPreferencePublishRelayUrls,
   unresolvedNetworkPreferenceReadbackRelayUrls,
   type NetworkPreferenceDistributionOutcomeUpdate,
-} from "./network-preference-delivery"
+} from "../protocol/network/network-preference-delivery"
 import {
   reconcileAccountNetworkPreferences,
   type AccountNetworkPreferencesReconciliation,

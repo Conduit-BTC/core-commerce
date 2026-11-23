@@ -1,13 +1,13 @@
 // Retained kind-10002 authority is shared by transport and final grant checks.
 // Keep relay I/O in owner-relay-list-evidence so reading authority cannot start it.
 import { getEventSourceRelayUrls } from "../protocol/kernel"
-import { type RelayTarget } from "./relay-authority"
+import { type RelayTarget } from "../protocol/network/relay-authority"
 import {
   compareAccountNetworkRevisions,
   mergeAccountNetworkLookup,
   NETWORK_PREFERENCE_READBACK_STATUSES,
   interpretAccountNetworkPreference,
-} from "./account-network-evidence"
+} from "../protocol/network/account-network-evidence"
 import { config } from "../config"
 import {
   db,
@@ -33,7 +33,7 @@ import {
   applyNetworkPreferenceDistributionOutcomes,
   hasCompletedExactNetworkPreferenceReadback,
   type NetworkPreferenceDistributionOutcomeUpdate,
-} from "./network-preference-delivery"
+} from "../protocol/network/network-preference-delivery"
 import { type SignedPublicNostrEvent } from "../protocol/kernel"
 import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
 import {
@@ -71,7 +71,7 @@ export interface ReconcileOwnerRelayListEvidenceInput {
     coverage: OwnerRelayListLookupCoverage
     hadEvent: boolean
     eventId?: string
-    sources?: import("./account-network-evidence").AccountNetworkReadEvidence["sources"]
+    sources?: import("../protocol/network/account-network-evidence").AccountNetworkReadEvidence["sources"]
   }
   cachedAt?: number
 }
@@ -115,7 +115,7 @@ export type OwnerRelayListResolutionState =
   | "lookup_unavailable"
 
 export interface OwnerRelayListObservation {
-  sources?: import("./account-network-evidence").AccountNetworkReadEvidence["sources"]
+  sources?: import("../protocol/network/account-network-evidence").AccountNetworkReadEvidence["sources"]
   coverage: OwnerRelayListLookupCoverage
   attemptedRelayUrls: string[]
   successfulRelayUrls: string[]

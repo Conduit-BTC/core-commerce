@@ -9,7 +9,7 @@ import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
-} from "./relay-authority"
+} from "../protocol/network/relay-authority"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
 import type { ReadProtectedInboxOptions } from "../engine/runtime/protected-inbox-read"

@@ -12,7 +12,7 @@ import { normalizePublicWebSocketUrl } from "../protocol/network"
 import {
   isProductDeletedByNip09,
   validateProductDeletionEvent,
-} from "./product-deletion"
+} from "../protocol/catalog/product-deletion"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
   getProductListingDeliveryJobId,
@@ -36,7 +36,7 @@ import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
-} from "./relay-authority"
+} from "../protocol/network/relay-authority"
 
 const DEFAULT_RETRY_DELAY_MS = 30_000
 const MAX_REJECTED_RETRY_DELAY_MS = 30 * 60_000

@@ -1,4 +1,4 @@
-import type { AuthSessionMetadata } from "../../legacy/auth-session"
+import type { AuthSessionMetadata } from "./auth-session-model"
 
 export interface Nip46AuthSession extends AuthSessionMetadata {
   type: "nip46"

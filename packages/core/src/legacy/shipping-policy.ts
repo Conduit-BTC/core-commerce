@@ -42,14 +42,15 @@ import {
   ownerPubkey,
   MERCHANT_SHIPPING_POLICY_D_TAG,
   getMerchantShippingPolicyCoordinate,
-  buildShippingPolicyEventDraft,
   parsePrivateOrderShippingPolicyTags,
   parseShippingPolicy,
   normalizeShippingPolicySubdivision,
   normalizeShippingPolicyRegion,
   shippingMoneyToMinorUnits,
   type ShippingPolicy,
-} from "./shipping-policy-model"
+} from "../protocol/shipping/shipping-policy-model"
+
+import { buildShippingPolicyEventDraft } from "./shipping-policy-model"
 
 export {
   MERCHANT_SHIPPING_POLICY_D_TAG,
@@ -66,10 +67,10 @@ export {
   shippingMoneyToMinorUnits,
   shippingMinorUnitsToAmount,
   getMerchantShippingPolicyCoordinate,
-  buildShippingPolicyEventDraft,
   parsePrivateOrderShippingPolicyTags,
   parseShippingPolicyEventTags,
-} from "./shipping-policy-model"
+} from "../protocol/shipping/shipping-policy-model"
+export { buildShippingPolicyEventDraft }
 export type {
   ShippingPolicyV1,
   ShippingPolicyV2,
@@ -77,7 +78,7 @@ export type {
   ShippingPolicyTable,
   ShippingPolicyRule,
   ShippingPolicyBand,
-} from "./shipping-policy-model"
+} from "../protocol/shipping/shipping-policy-model"
 
 export interface ShippingPolicyRevision {
   eventId: string

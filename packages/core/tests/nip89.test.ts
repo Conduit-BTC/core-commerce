@@ -8,6 +8,11 @@ import {
   getConduitNip89AppDefinition,
   getConduitNip89HandlerAddress,
 } from "../src/legacy/nip89"
+import { buildShippingPolicyEventDraft as buildShippingPolicyEventDraftById } from "../src/legacy/shipping-policy"
+import {
+  buildShippingPolicyEventDraft,
+  parseShippingPolicy,
+} from "../src/protocol/shipping"
 import {
   appendNip89ClientTag,
   buildNip89ClientTagForApp,
@@ -152,5 +157,62 @@ describe("first-party entry points read the identity from config", () => {
       ["web", "https://shop.conduit.market/<bech32>", "nprofile"],
       ["web", "https://shop.conduit.market/products/<bech32>", "naddr"],
     ])
+  })
+})
+
+describe("a codec that stamps the client tag", () => {
+  const original = { ...config }
+  afterEach(() => {
+    Object.assign(config, original)
+  })
+  const policy = parseShippingPolicy({
+    version: 2,
+    title: "Domestic fixture",
+    originCountry: "US",
+    currency: "SATS",
+    domestic: {
+      rules: [
+        {
+          country: "US",
+          bands: [{ maxWeightGrams: 1_000, priceMinor: 25 }],
+        },
+      ],
+    },
+    international: null,
+  })
+
+  test("the pure shipping policy draft takes the identity; the old entry point looks it up", () => {
+    const untagged = buildShippingPolicyEventDraft({ policy })
+    expect(untagged.tags.some((tag) => tag[0] === "client")).toBe(false)
+    expect(
+      buildShippingPolicyEventDraft({ policy, clientApp: app }).tags
+    ).toEqual([...untagged.tags, clientTag])
+
+    // No pubkey configured: the old entry point adds nothing, as before.
+    Object.assign(config, { nip89MerchantPubkey: null })
+    expect(
+      buildShippingPolicyEventDraftById({ policy, clientAppId: "merchant" })
+    ).toEqual(untagged)
+    expect(buildShippingPolicyEventDraftById({ policy })).toEqual(untagged)
+
+    Object.assign(config, {
+      nip89MerchantPubkey: pubkey,
+      nip89MerchantDTag: "merchant-tag",
+      nip89RelayHint: "wss://hint.example",
+    })
+    expect(
+      buildShippingPolicyEventDraftById({ policy, clientAppId: "merchant" })
+    ).toEqual({
+      ...untagged,
+      tags: [
+        ...untagged.tags,
+        [
+          "client",
+          "Conduit Merchant Portal",
+          `31990:${pubkey}:merchant-tag`,
+          "wss://hint.example",
+        ],
+      ],
+    })
   })
 })

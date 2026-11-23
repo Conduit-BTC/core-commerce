@@ -1,9 +1,6 @@
-import { EVENT_KINDS } from "../protocol/kernel"
-import type { SignedPublicNostrEvent } from "../protocol/kernel"
-import {
-  isVerifiedNostrEvent,
-  type VerifiedNostrEvent,
-} from "../protocol/kernel"
+import { EVENT_KINDS } from "../kernel"
+import type { SignedPublicNostrEvent } from "../kernel"
+import { isVerifiedNostrEvent, type VerifiedNostrEvent } from "../kernel"
 
 const HEX_64 = /^[0-9a-f]{64}$/i
 

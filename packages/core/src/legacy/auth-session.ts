@@ -1,3 +1,7 @@
+import {
+  AUTH_SESSION_VERSION,
+  type AuthSessionMetadata,
+} from "../protocol/identity/auth-session-model"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 import { generateId } from "../utils"
@@ -12,7 +16,6 @@ export const AUTH_STORAGE_KEY = "conduit:auth"
 export const AUTH_REVISION_STORAGE_KEY = "conduit:auth:revision"
 const AUTH_SESSION_REVOCATION_STORAGE_PREFIX = "conduit:auth:revoked:"
 const LOCAL_KEY_REMOVAL_STORAGE_KEY = "conduit:auth:local-removal"
-export const AUTH_SESSION_VERSION = 1 as const
 export type AuthMethod = AuthSession["type"]
 export type AuthSessionDisposition = "retain_for_restore" | "discard"
 
@@ -43,11 +46,7 @@ export function getDefaultAuthStorage(): AuthStorage | undefined {
   }
 }
 
-export interface AuthSessionMetadata {
-  version: typeof AUTH_SESSION_VERSION
-  userPubkey: string
-  authClaim?: string
-}
+export { AUTH_SESSION_VERSION, type AuthSessionMetadata }
 
 export interface Nip07AuthSession extends AuthSessionMetadata {
   type: "nip07"

@@ -26,7 +26,7 @@ import {
   type ProfileFrontierState,
   type SelectedProfileContext,
 } from "./profile-cache"
-import type { RelayTarget } from "./relay-authority"
+import type { RelayTarget } from "../protocol/network/relay-authority"
 import {
   fetchPublicEventsProgressive,
   getEventSourceRelayUrls,

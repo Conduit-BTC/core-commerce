@@ -12,7 +12,7 @@ import type {
   ProductShippingOptionReference,
   ProductZapMessagePolicy,
 } from "../schemas"
-import type { AccountNetworkRoutingPolicy } from "../legacy/account-network-routing-policy"
+import type { AccountNetworkRoutingPolicy } from "../protocol/network/account-network-routing-policy"
 import type { RelayScanResult } from "../protocol/network"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { WalletDescriptor, WalletProviderId } from "../engine/wallet"

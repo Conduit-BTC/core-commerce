@@ -10,7 +10,7 @@ import {
   type ProtectedReadAuthorization,
 } from "../account/protected-read-authorization"
 import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"
-import type { RelayTarget } from "../../legacy/relay-authority"
+import type { RelayTarget } from "../../protocol/network/relay-authority"
 
 const PAGE_LIMIT = 50
 const BOUNDARY_LIMIT = 512

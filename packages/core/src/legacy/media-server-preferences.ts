@@ -2,7 +2,7 @@ import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
-} from "./relay-authority"
+} from "../protocol/network/relay-authority"
 import {
   compareAccountNetworkRevisions,
   interpretAccountNetworkRead,
@@ -11,11 +11,11 @@ import {
   classifyAccountNetworkReadback,
   summarizeAccountNetworkReadback,
   NETWORK_PREFERENCE_READBACK_STATUSES,
-} from "./account-network-evidence"
+} from "../protocol/network/account-network-evidence"
 import {
   applyNetworkPreferenceDistributionOutcomes,
   type NetworkPreferenceReadbackObservation,
-} from "./network-preference-delivery"
+} from "../protocol/network/network-preference-delivery"
 import { kinds, type Filter } from "nostr-tools"
 import { normalizePublicHttpsUrl } from "../protocol/network"
 import {
@@ -135,7 +135,7 @@ export interface MediaServerFrontierEvidence {
 }
 
 export interface MediaServerLookupEvidence {
-  sources?: import("./account-network-evidence").AccountNetworkReadEvidence["sources"]
+  sources?: import("../protocol/network/account-network-evidence").AccountNetworkReadEvidence["sources"]
   observedAt: number
   coverage: MediaServerLookupCoverage
   plannedRelayCount: number

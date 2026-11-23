@@ -1,21 +1,21 @@
 import type {
   NetworkPreferenceReadbackStatus,
   NetworkPreferenceRelayOutcome,
-} from "../db"
-import type { OwnerRelayListResolution } from "../engine/runtime/owner-relay-list-evidence"
-import type { InboxDeclarationResolution } from "./private-message-routing"
+} from "./model"
+import type { OwnerRelayListResolution } from "../../engine/runtime/owner-relay-list-evidence"
+import type { InboxDeclarationResolution } from "../../legacy/private-message-routing"
 import type {
   PublicRelayReadDiagnosticsResult,
   PublicRelayReadResult,
-} from "../platform-web/relay/relay-reader"
+} from "../../platform-web/relay/relay-reader"
 import type {
   AccountNetworkCoverage,
   AccountNetworkReadAvailability,
   AccountNetworkReadEvidence,
-} from "../protocol/network"
-import { getEventSourceRelayUrls } from "../protocol/kernel"
-import type { SignedPublicNostrEvent } from "../protocol/kernel"
-import { isVerifiedNostrEvent } from "../protocol/kernel"
+} from "./model"
+import { getEventSourceRelayUrls } from "../kernel"
+import type { SignedPublicNostrEvent } from "../kernel"
+import { isVerifiedNostrEvent } from "../kernel"
 
 // These three read-evidence types are part of the stored network records, so
 // they are declared with them in protocol/network and re-exported here.

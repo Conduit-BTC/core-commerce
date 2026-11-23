@@ -2,7 +2,7 @@ import type {
   NetworkPreferencePublishStatus,
   NetworkPreferenceReadbackStatus,
   NetworkPreferenceRelayOutcome,
-} from "../db"
+} from "./model"
 import { summarizeAccountNetworkReadback } from "./account-network-evidence"
 
 export interface NetworkPreferencePublishObservation {

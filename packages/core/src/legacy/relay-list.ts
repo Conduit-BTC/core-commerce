@@ -6,8 +6,8 @@ import { EVENT_KINDS } from "../protocol/kernel"
 import {
   compareAccountNetworkRevisions,
   reconcileAccountNetworkReadDiagnostics,
-} from "./account-network-evidence"
-import type { RelayTarget } from "./relay-authority"
+} from "../protocol/network/account-network-evidence"
+import type { RelayTarget } from "../protocol/network/relay-authority"
 import {
   fetchPublicEvents,
   fetchSignedEventsFanoutDetailed,

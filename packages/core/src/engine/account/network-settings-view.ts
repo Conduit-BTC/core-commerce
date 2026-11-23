@@ -4,7 +4,7 @@ import {
   ownerRelayListEvidenceFacts,
   inboxDeclarationEvidenceFacts,
   type AccountNetworkPreferenceFacts,
-} from "../../legacy/account-network-evidence"
+} from "../../protocol/network/account-network-evidence"
 import { config } from "../../config"
 import type { AccountNetworkLocalState } from "../../legacy/account-network-local-state"
 import type { AccountNetworkPreferencesReconciliation } from "./network-preferences"

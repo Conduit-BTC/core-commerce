@@ -13,7 +13,7 @@ import {
 import {
   prepareProductDeletionResolver,
   type ProductDeletionEvidence,
-} from "./product-deletion"
+} from "../protocol/catalog/product-deletion"
 import { decodeProductReference } from "./product-reference"
 import { compareReplaceableEventFrontiers } from "../protocol/kernel"
 import { isVerifiedNostrEvent } from "../protocol/kernel"

@@ -11,7 +11,10 @@ import { EVENT_KINDS } from "../protocol/kernel"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import { getRelayLists } from "./relay-list"
 import { planRelayReads } from "./relay-planner"
-import { mergeRelayTargets, type RelayTarget } from "./relay-authority"
+import {
+  mergeRelayTargets,
+  type RelayTarget,
+} from "../protocol/network/relay-authority"
 import { fetchSignedEventsFanoutDetailed } from "../platform-web/relay/relay-reader"
 import { publishWithPlanner } from "./relay-publish"
 import {

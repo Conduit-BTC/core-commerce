@@ -1,10 +1,7 @@
 import { z } from "zod"
-import { normalizeCurrencyIdentity } from "../protocol/pricing"
-import {
-  isVerifiedNostrEvent,
-  type VerifiedNostrEvent,
-} from "../protocol/kernel"
-import { shippingMoneyToMinorUnits } from "./shipping-policy-model"
+import { normalizeCurrencyIdentity } from "../pricing"
+import { isVerifiedNostrEvent, type VerifiedNostrEvent } from "../kernel"
+import { shippingMoneyToMinorUnits } from "../shipping/shipping-policy-model"
 
 /** Conduit product extension; not an Open Markets physical-property tag. */
 export const productShippingAdjustmentsSchema = z
