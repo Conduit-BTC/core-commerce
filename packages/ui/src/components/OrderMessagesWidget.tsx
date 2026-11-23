@@ -1,14 +1,11 @@
 import { useEffect, useId, useRef, type ReactNode } from "react"
 import { MessageCircle, Send, X } from "lucide-react"
-import type { ParsedOrderMessage } from "@conduit/core"
+import type { OrderAmountFormatter, ParsedOrderMessage } from "@conduit/core"
 import { Button } from "./Button"
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "./Dialog"
 import { Input } from "./Input"
 import { Label } from "./Label"
-import {
-  OrderConversationMessage,
-  type OrderAmountFormatter,
-} from "./OrderConversationMessage"
+import { OrderConversationMessage } from "./OrderConversationMessage"
 
 export type OrderMessagesWidgetProps = {
   open: boolean

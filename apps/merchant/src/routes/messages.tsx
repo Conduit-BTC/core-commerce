@@ -23,15 +23,18 @@ import {
   useInboxDeclaration,
   useProfiles,
   type Profile,
+  getConversationMessageDisplayContent,
+  matchesConversationSearch,
+  useOptimisticConversationMessages,
+  type OptimisticConversationMessage,
+  type OptimisticConversationScope,
 } from "@conduit/core"
 import {
   CommerceInboxRecovery,
   Button,
   ConversationCardScroller,
   ConversationMessageBubble,
-  getConversationMessageDisplayContent,
   LegacyDirectMessageNotice,
-  matchesConversationSearch,
   MessagingReadinessNotice,
   MessageComposer,
   PrivateSendNotice,
@@ -44,9 +47,6 @@ import {
   SheetTitle,
   SheetTrigger,
   toMessagingReadinessNoticeState,
-  useOptimisticConversationMessages,
-  type OptimisticConversationMessage,
-  type OptimisticConversationScope,
 } from "@conduit/ui"
 import { DirectConversationListItem } from "../components/DirectConversationListItem"
 import { OrderCardScroller } from "../components/OrderCardScroller"

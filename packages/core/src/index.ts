@@ -362,3 +362,35 @@ export {
 export { useCommerceInbox } from "./react/useCommerceInbox"
 
 export * from "./engine/shop/public-feed-read-scope"
+
+// Moved from the ui package
+export {
+  baselineRolesFromRows,
+  desiredRolesFromRows,
+  hasUnpublishedRelayRoleChanges,
+  reconcileRelaySettingsDraftRows,
+} from "./engine/account/relay-settings-draft"
+export { useSignerPairing } from "./react/useSignerPairing"
+export {
+  useOptimisticConversationMessages,
+  type OptimisticConversationMessage,
+  type OptimisticConversationScope,
+  type OptimisticMessageDeliveryState,
+} from "./react/useOptimisticConversationMessages"
+export { useTimeBoundaryNow } from "./react/useTimeBoundaryNow"
+export {
+  AMBER_INSTALL_URL,
+  androidSignerConnectUrl,
+  claveConnectUrl,
+  getSignerPlatform,
+  type SignerEnvironmentInput,
+  type SignerPlatform,
+} from "./platform-web/signers/signer-platform"
+export { clearLocalKeyClipboard } from "./platform-web/signers/local-key-clipboard"
+export { matchesConversationSearch } from "./protocol/messaging/conversation-search"
+export {
+  formatProductReference,
+  getConversationPreview,
+  type OrderAmountFormatter,
+} from "./protocol/orders/order-conversation-display"
+export { getConversationMessageDisplayContent } from "./protocol/messaging/conversation-message-display"

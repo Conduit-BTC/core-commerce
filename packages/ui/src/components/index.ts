@@ -81,7 +81,6 @@ export { InputWithSuffix, type InputWithSuffixProps } from "./InputWithSuffix"
 export { Textarea, type TextareaProps } from "./Textarea"
 export {
   ConversationMessageBubble,
-  getConversationMessageDisplayContent,
   type ConversationMessageBubbleProps,
 } from "./ConversationMessageBubble"
 export { MessageComposer, type MessageComposerProps } from "./MessageComposer"
@@ -192,14 +191,12 @@ export {
   ClaveConnectButton,
   type ClaveConnectButtonProps,
 } from "./ClaveConnectButton"
-export { claveConnectUrl } from "./signer-platform"
 export {
   NoSignerSetupGuide,
   SignerConnectPanel,
   SignerSwitch,
   SignerUnlockCard,
   isMobileSignerEnvironment,
-  type SignerEnvironmentInput,
   type SignerConnectPanelProps,
   type SignerSwitchProps,
   type SignerSwitchStatus,
@@ -213,13 +210,7 @@ export {
   DoubleSideStatusPill,
   type DoubleSideStatusPillProps,
 } from "./DoubleSideStatusPill"
-export {
-  OrderConversationMessage,
-  formatProductReference,
-  getConversationPreview,
-  type OrderAmountDisplay,
-  type OrderAmountFormatter,
-} from "./OrderConversationMessage"
+export { OrderConversationMessage } from "./OrderConversationMessage"
 export {
   OrderMessagesWidget,
   type OrderMessagesWidgetProps,

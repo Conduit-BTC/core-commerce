@@ -1,10 +1,11 @@
 # @conduit/core
-# 1932 names: 1098 value, 805 type, 29 value+type
+# 1954 names: 1114 value, 811 type, 29 value+type
 value      ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE
 value      ACCOUNT_NETWORK_LOCAL_STATE_VERSION
 value      ACCOUNT_NETWORK_ROUTING_POLICY_VERSION
 value      ACCOUNT_NETWORK_SINGLE_PUBLISH_WARNING
 value      ADDRESS_VALIDATION_V1_COUNTRIES
+value      AMBER_INSTALL_URL
 value      ANON_ZAP_ALLOWED_TAGS
 value      ANON_ZAP_PROVIDER_ATTESTATION_TAG
 value      APP_RELAY_REGISTRY_VERSION
@@ -447,8 +448,12 @@ type       ObservedOrderPaymentReceiptResult
 type       OmfZapoutReceipt
 type       OmfZapoutReceiptAuthorityVerificationResult
 type       OmfZapoutReceiptEvent
+type       OptimisticConversationMessage
+type       OptimisticConversationScope
+type       OptimisticMessageDeliveryState
 type       Order
 type       OrderAddressValidity
+type       OrderAmountFormatter
 type       OrderBuyerIdentityKind
 type       OrderBuyerIdentityKindSchema
 type       OrderCheckoutMode
@@ -896,7 +901,9 @@ type       SignedEmptyInboxDeclarationEventEvidence
 type       SignedEventRelayReadResult
 type       SignedNostrEvent
 type       SignedPublicNostrEvent
+type       SignerEnvironmentInput
 type       SignerOperationQueue
+type       SignerPlatform
 type       SocialMuteMatches
 type       SocialTrustContext
 type       SocialViewerContext
@@ -1013,6 +1020,7 @@ value      activeCheckoutPartnerCodes
 value      addMediaServerPreference
 value      admitPublicEvent
 value      allocateShippingPolicySats
+value      androidSignerConnectUrl
 value      appendConduitClientTag
 value      appendOmfZapoutMarker
 value      applyAccountNetworkRelayExclusion
@@ -1042,6 +1050,7 @@ value      assertSafeReplaceablePublish
 value      attachEventSourceRelayUrl
 value      authSessionsEqual
 value      authorizeAnonZapCheckout
+value      baselineRolesFromRows
 value      beginOrderRelayDeliveryAttempt
 value      bindMerchantInvoiceForPayment
 value      bindProtectedInboxHistoryCursor
@@ -1103,7 +1112,9 @@ value      classifyAccountNetworkPersonalRelayEvidence
 value      classifyNostrSignerError
 value      classifyNwcPaymentError
 value      classifyPrivateMessageKind
+value      claveConnectUrl
 value      cleanupInvalidatedAuthSession
+value      clearLocalKeyClipboard
 value      clearPendingLocalKeyRemoval
 value      clearProtectedReadAuthenticationSuppression
 value      cloneInboxDeclarationEventEvidence
@@ -1195,6 +1206,7 @@ value      deriveOrderFlow
 value      deriveOrderLifecyclePhase
 value      deriveProtectedReadPresentationState
 value      deriveRelayScanResult
+value      desiredRolesFromRows
 value      detectNip44Capabilities
 value      dexieAccountNetworkLocalStateRepository
 value      dexieAccountNetworkMutationRepository
@@ -1241,6 +1253,7 @@ value      formatBitcoinBaseUnits
 value      formatFiatPrice
 value      formatNpub
 value      formatPrice
+value      formatProductReference
 value      formatPubkey
 value      formatRelativeTime
 value      formatSats
@@ -1282,6 +1295,8 @@ value      getConfiguredBtcUsdRate
 value      getConfiguredIsolatedE2eRelayUrl
 value      getConfiguredPricingRateQuote
 value      getConversationDetail
+value      getConversationMessageDisplayContent
+value      getConversationPreview
 value      getCurrencyAmountStep
 value      getCurrencyFractionDigits
 value      getDefaultAuthStorage
@@ -1394,6 +1409,7 @@ value      getShopperPriceDisplay
 value      getShopperSatsDisplay
 value      getShopperTrustEvidence
 value      getSignedInRelayScope
+value      getSignerPlatform
 value      getStagedProductListingDeliveries
 value      getVerifiedProductShippingAcknowledgements
 value      getWalletDefaultReplacement
@@ -1417,6 +1433,7 @@ value      hasOmfZapoutMarker
 value      hasPaymentProofEvidence
 value      hasProfileContent
 value      hasSameShippingPolicyQuote
+value      hasUnpublishedRelayRoleChanges
 value      hasValidProfileEventContent
 value      hasWebLN
 value      holdPrivateDeliveryClaim
@@ -1519,6 +1536,7 @@ value      markAccountNetworkSetupPrompt
 value      markAuthSessionRevoked
 value      markDirectMessageConversationRead
 value      markProductListingDeliveryReady
+value      matchesConversationSearch
 value      matchesMerchantOrderAcceptance
 value      mediaServerPreferenceEvidenceFacts
 value      merchantOrderAcceptanceBindings
@@ -1733,6 +1751,7 @@ value      reconcileOwnerRelayListEvidence
 value      reconcileProductRecordsWithDeletions
 value      reconcileProductRecordsWithRevisions
 value      reconcileProfileFormDraft
+value      reconcileRelaySettingsDraftRows
 value      recordAccountNetworkRelayScans
 value      recordInboxDeclarationCutoverRecoveryReadback
 value      recordObservedOrderPaymentReceipt
@@ -1897,6 +1916,7 @@ value      useInboxDeclaration
 value      useMediaServerPreferences
 value      useNip05Verification
 value      useNip07Availability
+value      useOptimisticConversationMessages
 value      usePrivateInboxSetup
 value      useProductImageUpload
 value      useProfile
@@ -1904,6 +1924,8 @@ value      useProfileSearch
 value      useProfiles
 value      useProjectTipReceipt
 value      useShopperTrustEvidence
+value      useSignerPairing
+value      useTimeBoundaryNow
 value      useUnreadDirectMessageCount
 value      useUpdateProfile
 value      validateAccountNetworkDesiredRoles

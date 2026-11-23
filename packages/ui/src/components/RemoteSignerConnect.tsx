@@ -2,7 +2,7 @@ import { Check, Copy, Radio, ChevronDown } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 import { Button } from "./Button"
 import { SignerAppChoices, type SignerApp } from "./SignerAppChoices"
-import type { SignerPlatform } from "./signer-platform"
+import type { SignerPlatform } from "@conduit/core"
 import { ManualSignerConnection } from "./ManualSignerConnection"
 
 const primaryClassName =

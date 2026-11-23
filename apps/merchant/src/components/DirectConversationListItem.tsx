@@ -1,5 +1,9 @@
-import { formatNpub, type DirectConversationSummary } from "@conduit/core"
-import { Badge, getConversationMessageDisplayContent } from "@conduit/ui"
+import {
+  formatNpub,
+  getConversationMessageDisplayContent,
+  type DirectConversationSummary,
+} from "@conduit/core"
+import { Badge } from "@conduit/ui"
 import { BuyerAvatar, merchantListCardClass } from "./OrderListItem"
 
 export function DirectConversationListItem({

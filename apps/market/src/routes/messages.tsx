@@ -12,7 +12,6 @@ import {
   toMessagingReadinessNoticeState,
   MessageComposer,
   PrivateSendNotice,
-  matchesConversationSearch,
   SearchInput,
   SignerRecoveryNotice,
   Sheet,
@@ -22,13 +21,6 @@ import {
   SheetTrigger,
   OrderConversationMessage,
   ProtectedInboxNotice,
-  formatProductReference,
-  getConversationPreview,
-  getConversationMessageDisplayContent,
-  useOptimisticConversationMessages,
-  type OrderAmountFormatter,
-  type OptimisticConversationMessage,
-  type OptimisticConversationScope,
 } from "@conduit/ui"
 import { MessageCircleMore, Search, Store } from "lucide-react"
 import {
@@ -60,6 +52,14 @@ import {
   useInboxDeclaration,
   useProfile,
   useProfiles,
+  matchesConversationSearch,
+  formatProductReference,
+  getConversationPreview,
+  getConversationMessageDisplayContent,
+  useOptimisticConversationMessages,
+  type OrderAmountFormatter,
+  type OptimisticConversationMessage,
+  type OptimisticConversationScope,
 } from "@conduit/core"
 import type { DirectConversationSummary } from "@conduit/core"
 import { requireAuth } from "../lib/auth"

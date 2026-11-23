@@ -13,6 +13,7 @@ import {
   PROJECT_TIP_MIN_SATS,
   validateLightningInvoiceForPayment,
   validateProjectTipAmount,
+  useTimeBoundaryNow,
   type BtcUsdRateQuote,
   type PreparedProjectTip,
 } from "@conduit/core"
@@ -26,7 +27,6 @@ import {
 } from "./Dialog"
 import { Input } from "./Input"
 import { LightningStrikeOverlay } from "./LightningStrikeOverlay"
-import { useTimeBoundaryNow } from "../hooks/useTimeBoundaryNow"
 
 export type ProjectTipPayResult =
   | { status: "paid" }

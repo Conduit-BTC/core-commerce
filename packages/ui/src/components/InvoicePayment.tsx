@@ -8,11 +8,11 @@ import {
   getShopperSatsDisplay,
   getCashAppLightningUrl,
   normalizeLightningInvoice,
+  useTimeBoundaryNow,
   type BtcUsdRateQuote,
   type ShopperPricePreference,
 } from "@conduit/core"
 import { Button } from "./Button"
-import { useTimeBoundaryNow } from "../hooks/useTimeBoundaryNow"
 import { CashAppIcon } from "./CashAppIcon"
 export type ExternalInvoicePaymentAction =
   "cash_app" | "lightning" | "copy" | "qr"

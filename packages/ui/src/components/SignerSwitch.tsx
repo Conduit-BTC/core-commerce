@@ -22,11 +22,10 @@ import { SignerConnectedContent } from "./SignerConnectedContent"
 import { RemoteSignerConnect } from "./RemoteSignerConnect"
 import {
   getSignerPlatform,
+  useSignerPairing,
   type SignerEnvironmentInput,
   type SignerPlatform,
-} from "./signer-platform"
-import { useSignerPairing } from "./use-signer-pairing"
-export type { SignerEnvironmentInput } from "./signer-platform"
+} from "@conduit/core"
 import { cn } from "../utils"
 
 export type SignerSwitchStatus =

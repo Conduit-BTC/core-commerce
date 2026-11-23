@@ -2,7 +2,7 @@ import {
   orderAccountNetworkRelayRows,
   type AccountNetworkDesiredRelayRoles,
   type AccountNetworkRelayRowView,
-} from "@conduit/core"
+} from "./network-settings-view"
 
 export function desiredRolesFromRows(
   rows: readonly AccountNetworkRelayRowView[]

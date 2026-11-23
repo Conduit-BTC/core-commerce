@@ -26,10 +26,14 @@ import {
 } from "lucide-react"
 import {
   areAccountNetworkRelayRowsReorderEquivalent,
+  baselineRolesFromRows,
   CANONICAL_APP_RELAY_DEFINITIONS,
+  desiredRolesFromRows,
+  hasUnpublishedRelayRoleChanges,
   isAccountNetworkRelayCommerceRelevant,
   isAccountNetworkRelayRowOrderEligible,
   orderAccountNetworkRelayRows,
+  reconcileRelaySettingsDraftRows,
   tryNormalizeRelayUrl,
   type AccountNetworkFrontierView,
   type AccountNetworkRelayConfiguredUse,
@@ -63,12 +67,6 @@ import {
   PreferenceSectionDivider,
   PreferenceSectionFooter,
 } from "./PreferenceSectionCard"
-import {
-  baselineRolesFromRows,
-  desiredRolesFromRows,
-  hasUnpublishedRelayRoleChanges,
-  reconcileRelaySettingsDraftRows,
-} from "./relay-settings-draft"
 import { StatusPill } from "./StatusPill"
 import { Switch } from "./Switch"
 

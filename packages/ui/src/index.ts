@@ -1,9 +1,6 @@
 // Components
 export * from "./components"
-export * from "./hooks/useOptimisticConversationMessages"
-export * from "./hooks/useTimeBoundaryNow"
 export { useTheme, type ThemeState } from "./hooks/useTheme"
-export { matchesConversationSearch } from "./conversation-search"
 export * from "./protected-inbox-presentation"
 export * from "./result-presentation"
 export * from "./theme"
