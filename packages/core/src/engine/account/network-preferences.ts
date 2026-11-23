@@ -35,10 +35,10 @@ import {
 } from "../../legacy/private-message-routing"
 import {
   createRelaySettingsFromPreferences,
-  normalizeOwnerSelectedRelayUrls,
   type RelaySettingsPlanningSnapshot,
   type RelaySettingsState,
-} from "../../legacy/relay-settings"
+} from "../../protocol/network"
+import { normalizeOwnerSelectedRelayUrls } from "../../legacy/relay-settings"
 import { getAccountRelayScope } from "./session"
 import {
   classifyAccountNetworkPersonalRelayEvidence,

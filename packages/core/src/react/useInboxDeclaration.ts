@@ -7,7 +7,7 @@ import {
   type OwnPrivateMessageRelayReadiness,
 } from "../legacy/messaging"
 import { invalidateInboxDeclaration } from "../legacy/private-message-routing"
-import { subscribeRelaySettingsChanges } from "../legacy/relay-settings"
+import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-settings-store"
 
 /**
  * Read-only NIP-17 inbox-declaration readiness.

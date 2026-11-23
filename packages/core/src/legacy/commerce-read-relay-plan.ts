@@ -19,9 +19,11 @@ import {
   loadRelaySettingsPlanningSnapshot,
   normalizeOwnerSelectedRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,
+} from "./relay-settings"
+import {
   normalizePublicRelayHints,
   normalizeUntrustedRelayHintsForContext,
-} from "./relay-settings"
+} from "../protocol/network"
 import { getRelayLists, type RelayList } from "./relay-list"
 import {
   DEFAULT_READ_FANOUT,

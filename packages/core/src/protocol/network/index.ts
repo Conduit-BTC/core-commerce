@@ -1,3 +1,6 @@
 export * from "./model"
 export * from "./network-target-safety"
 export * from "./app-relay-registry"
+export * from "./relay-url"
+export * from "./relay-list-codec"
+export * from "./relay-settings-model"

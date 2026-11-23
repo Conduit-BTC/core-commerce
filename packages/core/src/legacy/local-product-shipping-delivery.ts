@@ -13,10 +13,8 @@ import {
 } from "./account-network-local-state"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { withLocalProductCoordinateLocks } from "../platform-web/storage-dexie/local-product-coordinate-lock"
-import {
-  getConfiguredIsolatedE2eRelayUrl,
-  tryNormalizeRelayUrl,
-} from "./relay-settings"
+import { getConfiguredIsolatedE2eRelayUrl } from "./relay-settings"
+import { tryNormalizeRelayUrl } from "../protocol/network"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,

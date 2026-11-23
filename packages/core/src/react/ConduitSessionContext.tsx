@@ -16,10 +16,10 @@ import {
 } from "../platform-web/relay/relay-session"
 import {
   getActiveRelaySettingsScope,
-  isAccountRelaySettingsScope,
   subscribeRelaySettingsChanges,
   setActiveRelaySettingsScope,
-} from "../legacy/relay-settings"
+} from "../platform-web/storage/relay-settings-store"
+import { isAccountRelaySettingsScope } from "../protocol/network"
 import { closeAllProtectedRelayConnections } from "../platform-web/relay/relay-executor"
 import {
   isConduitRelaySettingsReady,

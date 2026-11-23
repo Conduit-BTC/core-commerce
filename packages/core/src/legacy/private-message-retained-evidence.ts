@@ -41,7 +41,7 @@ import {
   type VerifiedNostrEvent,
 } from "./verified-public-event"
 
-export { normalizeSecureRelayUrls as secureRelayUrls } from "./relay-settings"
+export { normalizeSecureRelayUrls as secureRelayUrls } from "../protocol/network"
 
 /**
  * Shared NIP-17 inbox routing boundary (CND-208).

@@ -23,11 +23,11 @@ import {
   admitPublicEvent,
   type VerifiedNostrEvent,
 } from "./verified-public-event"
+import { getConfiguredIsolatedE2eRelayUrl } from "./relay-settings"
 import {
-  getConfiguredIsolatedE2eRelayUrl,
   normalizeUntrustedRelayHintsForContext,
   tryNormalizeRelayUrl,
-} from "./relay-settings"
+} from "../protocol/network"
 import { config } from "../config"
 import {
   configuredRelayTargets,

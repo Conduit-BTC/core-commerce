@@ -14,12 +14,14 @@ import {
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
   assertSafeNip65RelayTags,
+  normalizeUntrustedRelayHintsForContext,
+  tryNormalizeRelayUrl,
+} from "../protocol/network"
+import {
   getConfiguredIsolatedE2eRelayUrl,
   loadRelaySettingsPlanningSnapshot,
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-  normalizeUntrustedRelayHintsForContext,
-  tryNormalizeRelayUrl,
 } from "./relay-settings"
 import { config } from "../config"
 import {

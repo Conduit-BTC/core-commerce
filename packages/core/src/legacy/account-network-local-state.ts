@@ -17,11 +17,13 @@ import { EVENT_KINDS } from "../protocol/kernel"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
+} from "./relay-settings"
+import {
   normalizeRelaySettingsState,
   RELAY_SETTINGS_STORAGE_VERSION,
   type RelayScanResult,
   type RelaySettingsState,
-} from "./relay-settings"
+} from "../protocol/network"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import { isVerifiedNostrEvent } from "./verified-public-event"
 import {

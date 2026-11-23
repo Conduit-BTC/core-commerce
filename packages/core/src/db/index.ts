@@ -13,7 +13,7 @@ import type {
   ProductZapMessagePolicy,
 } from "../schemas"
 import type { AccountNetworkRoutingPolicy } from "../legacy/account-network-routing-policy"
-import type { RelayScanResult } from "../legacy/relay-settings"
+import type { RelayScanResult } from "../protocol/network"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { WalletDescriptor, WalletProviderId } from "../engine/wallet"
 import type {

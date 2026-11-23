@@ -38,8 +38,8 @@ import { planRelayReads } from "./relay-planner"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-  tryNormalizeRelayUrl,
 } from "./relay-settings"
+import { tryNormalizeRelayUrl } from "../protocol/network"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 
 const HEX_PUBKEY = /^[0-9a-f]{64}$/i

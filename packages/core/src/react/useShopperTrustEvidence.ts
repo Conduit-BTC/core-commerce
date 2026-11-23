@@ -4,7 +4,7 @@ import {
   getShopperTrustEvidence,
   type ShopperTrustEvidence,
 } from "../legacy/shopper-trust"
-import { subscribeRelaySettingsChanges } from "../legacy/relay-settings"
+import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-settings-store"
 
 export interface UseShopperTrustEvidenceOptions {
   enabled?: boolean

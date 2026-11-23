@@ -20,10 +20,8 @@ import {
 import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { readCurrentProductWriteRevision } from "../platform-web/storage-dexie/local-product-coordinate-lock"
-import {
-  getConfiguredIsolatedE2eRelayUrl,
-  tryNormalizeRelayUrl,
-} from "./relay-settings"
+import { getConfiguredIsolatedE2eRelayUrl } from "./relay-settings"
+import { tryNormalizeRelayUrl } from "../protocol/network"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,

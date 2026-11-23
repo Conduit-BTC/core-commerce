@@ -30,8 +30,8 @@ import { admitPublicEvent, isVerifiedNostrEvent } from "./verified-public-event"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-  tryNormalizeRelayUrl,
 } from "./relay-settings"
+import { tryNormalizeRelayUrl } from "../protocol/network"
 
 export type {
   DeclaredInboxDeclarationEventEvidence,

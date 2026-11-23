@@ -1,4 +1,4 @@
-import { tryNormalizeRelayUrl } from "./relay-settings"
+import { tryNormalizeRelayUrl } from "../protocol/network"
 
 export type RelayOperation = "read" | "write"
 export type AppRelayGrantBucket =

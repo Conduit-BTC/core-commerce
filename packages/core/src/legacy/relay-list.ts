@@ -23,10 +23,12 @@ import {
 import {
   getGeneralReadRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,
+} from "./relay-settings"
+import {
   parseNip65RelayTags,
   tryNormalizeRelayUrl,
   type RelayPreference,
-} from "./relay-settings"
+} from "../protocol/network"
 
 /**
  * NIP-65 relay list resolution for arbitrary pubkeys.

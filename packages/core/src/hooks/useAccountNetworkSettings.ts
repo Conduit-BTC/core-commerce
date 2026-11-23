@@ -67,10 +67,12 @@ import {
 } from "../platform-web/relay/relay-executor"
 import {
   createRelaySettingsEntryFromScan,
-  deriveRelayScanResult,
-  scanRelaySettingsEntry,
   tryNormalizeRelayUrl,
   type RelayScanResult,
+} from "../protocol/network"
+import {
+  deriveRelayScanResult,
+  scanRelaySettingsEntry,
 } from "../legacy/relay-settings"
 import type { AccountNetworkPreferencesStatus } from "../react/useAccountNetworkPreferences"
 import { INBOX_DECLARATION_QUERY_KEY } from "../react/useInboxDeclaration"

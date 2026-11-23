@@ -15,8 +15,8 @@ import {
   getConfiguredIsolatedE2eRelayUrl,
   getGeneralReadRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-  tryNormalizeRelayUrl,
 } from "../../legacy/relay-settings"
+import { tryNormalizeRelayUrl } from "../../protocol/network"
 import {
   isRelayRateLimited,
   partitionByHealth,

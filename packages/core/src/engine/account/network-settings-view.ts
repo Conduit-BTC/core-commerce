@@ -12,7 +12,7 @@ import type { RelayAuthEvidenceState } from "../../platform-web/relay/relay-exec
 import {
   tryNormalizeRelayUrl,
   type RelayScanResult,
-} from "../../legacy/relay-settings"
+} from "../../protocol/network"
 import { MAX_DECLARED_INBOX_WRITE_RELAYS } from "../../legacy/private-message-routing"
 
 export type AccountNetworkRole = "read" | "publish" | "private_inbox"

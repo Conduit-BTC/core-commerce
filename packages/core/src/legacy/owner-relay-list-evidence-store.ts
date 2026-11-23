@@ -27,9 +27,8 @@ import {
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,
-  tryNormalizeRelayUrl,
-  type RelayPreference,
 } from "./relay-settings"
+import { tryNormalizeRelayUrl, type RelayPreference } from "../protocol/network"
 import {
   applyNetworkPreferenceDistributionOutcomes,
   hasCompletedExactNetworkPreferenceReadback,

@@ -28,7 +28,7 @@ import {
   type MediaServerPublishResult,
 } from "../legacy/media-server-preferences"
 import { NostrSignerError } from "../engine/ports/nostr-event-signer"
-import { subscribeRelaySettingsChanges } from "../legacy/relay-settings"
+import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-settings-store"
 
 const MEDIA_SERVER_PREFERENCES_QUERY_KEY = "media-server-preferences"
 

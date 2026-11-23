@@ -72,13 +72,15 @@ import {
 import { fetchSignedEventsFanoutDetailed } from "../platform-web/relay/relay-reader"
 import {
   assertSafeNip65RelayList,
-  normalizeOwnerSelectedRelayUrls,
-  normalizePublicOrIsolatedE2eRelayHints,
-  normalizeSecureOrIsolatedE2eRelayUrls,
   parseNip65RelayTags,
   serializeNip65RelayTags,
   type RelayPreference,
   type RelayScanResult,
+} from "../protocol/network"
+import {
+  normalizeOwnerSelectedRelayUrls,
+  normalizePublicOrIsolatedE2eRelayHints,
+  normalizeSecureOrIsolatedE2eRelayUrls,
 } from "./relay-settings"
 import {
   isValidSignedPublicNostrEvent,

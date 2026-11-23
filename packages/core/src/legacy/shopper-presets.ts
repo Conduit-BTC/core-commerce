@@ -41,10 +41,9 @@ import {
 import {
   getCommerceWriteRelayUrls,
   normalizeOwnerSelectedRelayUrls,
-  normalizeRelayUrl,
   normalizeSecureOrIsolatedE2eRelayUrls,
-  tryNormalizeRelayUrl,
 } from "./relay-settings"
+import { normalizeRelayUrl, tryNormalizeRelayUrl } from "../protocol/network"
 
 export const SHOPPER_PRESETS_D_TAG = "conduit/shopper-presets"
 export const SHOPPER_PRESETS_FORMAT = "nostr-shopper-presets"

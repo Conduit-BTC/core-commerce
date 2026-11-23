@@ -33,10 +33,12 @@ import {
   normalizeOwnerSelectedRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,
   normalizeSecureOrIsolatedE2eRelayUrls,
+} from "./relay-settings"
+import {
   tryNormalizeRelayUrl,
   type RelayPlanOptions,
   type RelaySettingsState,
-} from "./relay-settings"
+} from "../protocol/network"
 import { filterRelayListForContext, type RelayList } from "./relay-list"
 import { partitionByHealth } from "../platform-web/relay/relay-health"
 import type { AccountNetworkRoutingPolicy } from "./account-network-routing-policy"

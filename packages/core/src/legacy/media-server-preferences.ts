@@ -49,9 +49,11 @@ import {
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
+} from "./relay-settings"
+import {
   tryNormalizeRelayUrl,
   type RelaySettingsPlanningSnapshot,
-} from "./relay-settings"
+} from "../protocol/network"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 import {
   isValidSignedPublicNostrEvent,
