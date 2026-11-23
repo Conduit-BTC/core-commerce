@@ -121,6 +121,44 @@ Fix: the stored deletion is checked by its signature
 - `protocol/shipping` allocation: `amountSats` wins over `amountMinor` and
   currency with no comparison between them.
 
+## Found by the real-payment run
+
+One 21-sat pay-now order was paid from an NWC wallet on 2026-11-22, with all
+commerce events on a local relay. The order completed on both sides. Payer and
+payee were the same wallet account, so no fee and no balance change were
+observed, and the run does not prove settlement between two parties.
+
+- **The buyer's payment proof cannot be verified by a merchant.** The wallet
+  returned a UUID as the preimage. `packages/core/src/wallets/nwc/nwc.ts`
+  ~286-290 accepts any non-empty string, so it was stored and sent as proof
+  with no check against the invoice's payment hash. Whether a UUID is specific
+  to same-account transfers at this provider is not confirmed.
+- **The merchant app never reads the preimage.** Its only verification is
+  `lookup_invoice` through the merchant's own NWC wallet
+  (`apps/merchant/src/lib/merchant-payment-verification.ts` 45-102, 257-276).
+  With no merchant wallet connected, "Payment Proof Received" is a claim and
+  the merchant confirms by hand.
+- **Stock is published without the stated approval.**
+  `apps/merchant/src/components/OrderStockPanel.tsx` ~190 says quantities do
+  not change public listings "until you approve and sign each update", but
+  "Confirm payment" published the reduced stock on its own.
+- Copy: "Retry acceptance publication" is always shown
+  (`apps/merchant/src/routes/orders.tsx` ~3014-3026); the buyer's header reads
+  "Waiting for merchant" after the merchant confirmed
+  (`apps/market/src/lib/order-view.ts` ~1200-1213); pay-now says "Merchant
+  returned a Lightning invoice" when the Lightning address provider did
+  (~791); "some recent order updates may be missing" and "Finish order
+  recovery" flash right after a successful payment.
+- The order notification links to `https://sell.conduit.market/...` from a
+  local build (`packages/core/src/app-links.ts` ~17).
+- The Lightning address is published lowercased.
+- The buyer app sends 2-3 wallet requests on each visit to cart, checkout or
+  orders.
+
+Not exercised: the order-first flow with a real payment, automatic merchant
+verification (needs a merchant wallet), and payment between two different
+accounts.
+
 ## Not covered by the tests
 
 - The order message as the apps actually build it. The buyer's is assembled

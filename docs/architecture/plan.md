@@ -67,9 +67,9 @@ feed, and get a working app with core unchanged.
 
 ### 1. Prove it still sells — in progress
 
-- [ ] Local run: merchant publishes a product, buyer places an order, merchant
+- [x] Local run: merchant publishes a product, buyer places an order, merchant
       accepts, both exchange messages. Local relay, mock Lightning.
-- [ ] Real payment: the same flow on the local relay with real Lightning, paid
+- [x] Real payment: the same flow on the local relay with real Lightning, paid
       from an NWC wallet. Commerce events stay on the controlled relay; only
       the wallet's own NWC relay and the Lightning address lookup leave the
       machine. No listing is published to a public relay: a deletion event
