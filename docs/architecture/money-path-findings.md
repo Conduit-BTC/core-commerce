@@ -2,7 +2,7 @@
 
 Behaviour pinned by the characterisation tests on 2026-11-22 that looks risky
 or wrong. The tests describe what the code does today; they do not approve it.
-Nothing here has been changed. Each item needs a decision: fix before the
+Only the two items under "Most serious" have been changed. Each item needs a decision: fix before the
 restructure touches that code, fix as part of it, or accept.
 
 None of these were introduced by removing Spark or event markets; they are in
@@ -11,7 +11,10 @@ code inherited from conduit-mono.
 Paths are under `packages/core/src/legacy/` unless given in full. Line numbers
 marked ~ are approximate and were measured at `32723376`.
 
-## Most serious
+## Most serious — both fixed
+
+Fixed on `restructure` and `delete-forward` the same day. The tests that pinned
+the old behaviour now assert the new one.
 
 ### Possible double payment
 
@@ -21,6 +24,10 @@ unless the error message contains `AMBIGUOUS_PAYMENT_WARNING`
 (`payment-rails.ts` 28-31). A failed attempt can be retried, and the retry can
 pay a second invoice while the first payment actually went through.
 
+Fix: any error thrown while the invoice is with the payment rail, before the
+rail returns a classified result, is recorded as `ambiguous`. That status
+blocks another automatic payment until the buyer has checked their wallet.
+
 ### Deleted-product check never fires for stored deletions
 
 `merchant-order-acceptance.ts` ~53-57 requires `isVerifiedNostrEvent(deletion)`.
@@ -29,6 +36,9 @@ That check is by object identity (a WeakSet in `verified-public-event.ts`
 copies, so they never match, and "Known deletion evidence blocks this product."
 (~226) cannot be reached in practice. A merchant can accept an order for a
 product they have deleted.
+
+Fix: the stored deletion is checked by its signature
+(`isValidSignedPublicNostrEvent`), as the product write path already does.
 
 ## Buyer payment record (`order-lifecycle.ts`)
 

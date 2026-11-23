@@ -61,6 +61,7 @@ import {
   type BuyerOrderSigningIdentity,
 } from "./order-publish"
 import {
+  AMBIGUOUS_PAYMENT_WARNING,
   isAmbiguousCheckoutPaymentError,
   payCheckoutInvoice,
   type CheckoutPaymentTarget,
@@ -1557,6 +1558,10 @@ async function runOrderPaymentInternal(
     const currency = "SATS"
     let paymentMoved = false
     let invoiceReceived = false
+    // True from the moment the invoice is handed to the payment rail until the
+    // rail returns a classified result. A throw inside that window means the
+    // outcome is unknown, never that the payment failed.
+    let walletOutcomeUnknown = false
     let walletSuccess: Omit<
       OrderPaymentWalletSuccessRecoveryInput,
       "proofDeliveryStatus"
@@ -1824,6 +1829,7 @@ async function runOrderPaymentInternal(
 
       await patchClaim({}, { stage: "paying_invoice" })
       await assertPaymentAuthority()
+      walletOutcomeUnknown = true
       const payResult = await dependencies.payCheckoutInvoice({
         invoice,
         amountMsats: ctx.totalMsats,
@@ -1841,6 +1847,7 @@ async function runOrderPaymentInternal(
           amountMsats: ctx.totalMsats,
         },
       })
+      walletOutcomeUnknown = false
       if (restoredAuthorityFailure.current) {
         throw restoredAuthorityFailure.current.error
       }
@@ -2085,15 +2092,21 @@ async function runOrderPaymentInternal(
             lifecycle: recovered.lifecycle,
           })
           clearSessionClaim = true
-        } else if (isAmbiguousCheckoutPaymentError(e)) {
+        } else if (isAmbiguousCheckoutPaymentError(e) || walletOutcomeUnknown) {
+          // An unclassified throw from the rail may hide a payment that went
+          // through. Recording it as failed would let a retry pay a second
+          // invoice, so it is held as ambiguous until the buyer checks.
+          const ambiguousMessage = isAmbiguousCheckoutPaymentError(e)
+            ? message
+            : `${message} ${AMBIGUOUS_PAYMENT_WARNING}`
           await patchClaim(
             {
               paymentClaimId: undefined,
               ...(invoiceReceived ? {} : { invoiceStatus: "failed" as const }),
               paymentStatus: "ambiguous",
-              lastError: message,
+              lastError: ambiguousMessage,
             },
-            { running: false, stage: null, error: message }
+            { running: false, stage: null, error: ambiguousMessage }
           )
         } else {
           await patchClaim(

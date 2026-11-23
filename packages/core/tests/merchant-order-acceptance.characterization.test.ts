@@ -1470,12 +1470,7 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
   })
 
   describe("known deletions", () => {
-    async function tombstone(
-      deletion: SignedPublicNostrEvent,
-      options: { admit: boolean }
-    ) {
-      // Admission (signature verification) is recorded per object in memory.
-      if (options.admit) await admitPublicEvent(deletion)
+    async function tombstone(deletion: SignedPublicNostrEvent) {
       await testDb.productTombstones.put({
         id: `tombstone-${deletion.id}`,
         pubkey: merchant,
@@ -1489,20 +1484,29 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
     const deletionOf = (tags: string[][], createdAt = 1_700_000_500) =>
       plain({ kind: 5, created_at: createdAt, content: "", tags }, merchantKey)
 
-    it("PINNED, looks wrong: a stored deletion does not block acceptance, because verification is remembered per in-memory object and a row read back from IndexedDB is a new object", async () => {
+    it("a stored deletion blocks acceptance even though the row read back from IndexedDB is a new object this session never verified", async () => {
       const event = listing("widget", { stock: 5 })
-      await tombstone(deletionOf([["a", coordinate("widget")]]), {
-        admit: true,
-      })
+      await tombstone(deletionOf([["a", coordinate("widget")]]))
+      await expect(
+        acceptMerchantOrder({
+          ...session(),
+          order: order("order-1", [{ name: "widget", quantity: 1 }]),
+          products: [observed(event)],
+        })
+      ).rejects.toThrow("Known deletion evidence blocks this product.")
+      expect(await testDb.merchantInventoryAcceptedOrders.count()).toBe(0)
+    })
+
+    it("a stored deletion with a bad signature does not block acceptance", async () => {
+      const event = listing("widget", { stock: 5 })
+      const deletion = deletionOf([["a", coordinate("widget")]])
+      await tombstone({ ...deletion, sig: "0".repeat(128) })
       const result = await acceptMerchantOrder({
         ...session(),
         order: order("order-1", [{ name: "widget", quantity: 1 }]),
         products: [observed(event)],
       })
       expect(result.replayed).toBe(false)
-      expect(
-        (await getMerchantInventoryProduct(testDb, coordinate("widget")))?.stock
-      ).toBe(4)
     })
 
     /** Accept one widget while the tombstone read returns this exact object. */

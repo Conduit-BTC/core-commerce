@@ -348,7 +348,7 @@ describe("runOrderPayment with a saved wallet", () => {
     expect((await f.saved())?.paymentStatus).toBe("ambiguous")
   })
 
-  it("PINNED: any other error thrown by the wallet after it received the invoice is recorded as failed, so the next run pays a second invoice", async () => {
+  it("any other error thrown by the wallet after it received the invoice is held as ambiguous, so the next run does not pay a second invoice", async () => {
     let attempts = 0
     const f = await fixture({
       pay: async () => {
@@ -358,13 +358,16 @@ describe("runOrderPayment with a saved wallet", () => {
       },
     })
     const first = await runOrderPayment(f.context, f.dependencies)
-    expect(first.error).toBe("socket closed")
-    expect((await f.saved())?.paymentStatus).toBe("failed")
+    expect(first.error).toBe(`socket closed ${AMBIGUOUS_PAYMENT_WARNING}`)
+    const saved = await f.saved()
+    expect(saved?.paymentStatus).toBe("ambiguous")
+    expect(saved?.invoiceStatus).toBe("received")
+    expect(saved?.invoice).toBe(f.calls.invoicesRequested[0])
+    expect(saved?.paymentClaimId).toBeUndefined()
 
     await runOrderPayment(f.context, f.dependencies)
-    expect(f.calls.invoicesPaid).toHaveLength(2)
-    expect(new Set(f.calls.invoicesPaid).size).toBe(2)
-    expect((await f.saved())?.paymentStatus).toBe("paid")
+    expect(f.calls.invoicesPaid).toHaveLength(1)
+    expect((await f.saved())?.paymentStatus).toBe("ambiguous")
   })
 
   it("no automatic rail: the invoice is stored as manual_required and the buyer may report an external payment", async () => {
