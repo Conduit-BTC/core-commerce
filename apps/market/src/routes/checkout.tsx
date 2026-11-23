@@ -1489,7 +1489,7 @@ function CheckoutPage() {
         ? "At least one product is missing public zap policy metadata, so checkout will use a private invoice."
         : null
   const requiresCheckoutDetailsStep = isShippingCheckout || isGuestCheckout
-  const requiresBothContactMethods = isGuestCheckout
+  const requiresGuestEmail = isGuestCheckout
   const liveShippingErrors = (() => {
     if (isAllDigital) {
       return isGuestCheckout ? validateGuestContactFields(shipping) : []
@@ -2077,7 +2077,7 @@ function CheckoutPage() {
     if (!isGuestCheckout) return undefined
     const email = shipping.email.trim()
     const phone = shipping.phone.trim()
-    if (!email || !phone) return undefined
+    if (!email) return undefined
     return { ...(email ? { email } : {}), ...(phone ? { phone } : {}) }
   }
 
@@ -2773,7 +2773,7 @@ function CheckoutPage() {
         : ("signed_in" as const)
       const guestContact = buildGuestContact()
       if (guestIdentity && !guestContact) {
-        throw new Error("Phone and email are required for guest checkout.")
+        throw new Error("Email is required for guest checkout.")
       }
       const orderCreatedAt = guestIdentity?.createdAt ?? Date.now()
       const currency = "SATS"
@@ -3660,17 +3660,7 @@ function CheckoutPage() {
                             />
                           </>
                         ) : null}
-                        <Label htmlFor="ship-phone">
-                          Phone
-                          {requiresBothContactMethods && (
-                            <>
-                              {" "}
-                              <span className="text-[var(--error-text)]">
-                                *
-                              </span>
-                            </>
-                          )}
-                        </Label>
+                        <Label htmlFor="ship-phone">Phone</Label>
                         <Input
                           id="ship-phone"
                           type="tel"
@@ -3692,8 +3682,6 @@ function CheckoutPage() {
                           autoComplete="tel"
                           placeholder="Local or + country code number"
                           aria-invalid={fieldInvalid("phone")}
-                          aria-required={requiresBothContactMethods}
-                          required={requiresBothContactMethods}
                           aria-describedby={
                             fieldInvalid("phone")
                               ? SHIPPING_PHONE_ERROR_ID
@@ -3719,7 +3707,7 @@ function CheckoutPage() {
                       <div className="grid gap-1 [&>p]:mt-1">
                         <Label htmlFor="ship-email">
                           Email
-                          {requiresBothContactMethods && (
+                          {requiresGuestEmail && (
                             <>
                               {" "}
                               <span className="text-[var(--error-text)]">
@@ -3739,13 +3727,13 @@ function CheckoutPage() {
                           autoComplete="email"
                           placeholder="jane@example.com"
                           aria-invalid={fieldInvalid("email")}
-                          aria-required={requiresBothContactMethods}
+                          aria-required={requiresGuestEmail}
                           aria-describedby={
                             fieldInvalid("email")
                               ? SHIPPING_EMAIL_ERROR_ID
                               : undefined
                           }
-                          required={requiresBothContactMethods}
+                          required={requiresGuestEmail}
                           className={fieldClassName("email")}
                         />
                         {fieldInvalid("email") && (

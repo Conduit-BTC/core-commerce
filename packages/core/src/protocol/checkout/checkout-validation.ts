@@ -200,15 +200,6 @@ function appendRequiredGuestContactErrors(
 ): ShippingValidationError[] {
   const next = [...errors]
   if (
-    shipping.phone.trim().length === 0 &&
-    !next.some((error) => error.field === "phone")
-  ) {
-    next.push({
-      field: "phone",
-      message: "Phone is required for guest checkout",
-    })
-  }
-  if (
     shipping.email.trim().length === 0 &&
     !next.some((error) => error.field === "email")
   ) {

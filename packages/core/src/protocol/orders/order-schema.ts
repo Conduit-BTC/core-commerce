@@ -314,12 +314,12 @@ export const orderSchema = z
     if (
       order.buyerIdentityKind === "guest_ephemeral" &&
       order.guestContact &&
-      (!order.guestContact.email || !order.guestContact.phone)
+      !order.guestContact.email
     ) {
       context.addIssue({
         code: "custom",
         path: ["guestContact"],
-        message: "Guest orders require both email and phone.",
+        message: "Guest orders require an email.",
       })
     }
     if (order.guestContact && order.buyerIdentityKind !== "guest_ephemeral") {
