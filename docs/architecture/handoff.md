@@ -117,15 +117,16 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
    direct database reads were moved into repositories.
 9. **Settings, curated exports, built core** (map step 15, trimmed) — done
    2026-11-23. See "Settings, curated exports, built core" in `plan.md`.
-10. **Shop template and `AGENTS.md`**, then a final order run and a pass over
-    `known-issues.md` — not started. The design is decided: the template is
-    generated from the buyer app (`apps/market`) by a script, with the
-    component kit copied in and core as a built package only, so that the
-    repo does not carry a second copy of the app. The repo keeps only the
-    template's own files (`templates/shop/AGENTS.md`, `README.md`,
-    `.env.example`, standalone build files), a settings file
-    `apps/market/shop.config.ts`, and a `template:check` script. The full
-    brief is `template-brief.md` in the working tools (see below).
+10. **Shop template and `AGENTS.md`** — built 2026-11-23 (`0f3f1f31`).
+    `bun scripts/templates/create_shop.ts <dir>` generates a standalone
+    project from the buyer app with core as a built package;
+    `bun run template:check` builds and scans one. Store settings are in
+    `apps/market/shop.config.ts`. Not yet confirmed: orders still go through
+    the relays built into core rather than the template's default relay.
+11. **Owner rulings of 2026-11-23**, in this order: one inbox relay with an
+    optional second; delete the old database; three kinds of payment
+    evidence; merge the duplicated logic. Then a final order run against a
+    generated template and a pass over `known-issues.md`.
 
 ## Checks
 
@@ -169,28 +170,38 @@ they were rewritten on 2026-11-23 as step scripts in the working tools
 (`order-run/`; `order-run-all.sh <label>` runs the whole order on a fresh
 local relay, and `BUILT=1` runs it against built apps).
 
+## Owner rulings of 2026-11-23
+
+- Checkout and orders screens: ship the template with them as they are. A
+  rewrite into workflows in core is a to-do for after the template is
+  confirmed working (see "To do after the template" below).
+- Logic that both apps brought into core is merged now, not after the
+  template.
+- The old `conduit` browser database is deleted on first load if present.
+- Private inbox: one relay for now (the app's default relay), with the
+  ability to add a second.
+- The merchant's own wallet confirming that it received an invoice counts as
+  paid. With the ruling of 2026-11-22 an order therefore counts as paid in
+  three ways (a payment secret that matches the invoice, the merchant's
+  wallet reporting the invoice settled, or the merchant's manual
+  confirmation), and the order records which.
+- The `restructure-tools` branch stays.
+
+## To do after the template
+
+- Rewrite the buyer checkout and both orders screens into workflows in core
+  (`engine/shop/checkout-session`, `engine/shop/order-tracking`,
+  `engine/merchant/fulfilment`), each with a scenario test first and a
+  real-payment run after. Starts once the shop template is confirmed
+  working.
+
 ## Open questions for the owner
 
-- The old `conduit` browser database is left behind by the schema restart,
-  with whatever wallet credentials, orders and messages it held. Delete it on
-  first load of the new build, or leave it?
-- Checkout and orders screens: rewrite them into workflows in core now, or
-  ship the template with those screens as they are (recommended) and do the
-  rewrite afterwards with scenario tests and a real-payment run?
 - Sign-in: there is one stored session today. Options: (a) add only a thin
-  facade with mkstack's hook names over that single session when the
-  template is written (recommended for this week); (b) build a real list of
-  logins and an account switcher on the existing signers, which changes
-  what is stored for sign-in and needs sign-in tests first; (c) adopt
-  `@nostrify/react` for login as mkstack does.
-- The buyer and seller apps each brought their own version of some logic
-  into core (for example two `ShippingConfig` shapes). Merging them changes
-  behaviour for one side, so it was not done inside the move. Merge now, or
-  leave until after the template?
-- Inbox setup lists both app relays; the owner said "the default relay". One
-  relay or two?
-- A third way for an order to count as paid: the merchant's own wallet
-  confirms it received the invoice. Proposed, not confirmed.
+  facade with mkstack's hook names over that single session (recommended for
+  now); (b) build a real list of logins and an account switcher on the
+  existing signers, which changes what is stored for sign-in and needs
+  sign-in tests first; (c) adopt `@nostrify/react` for login as mkstack does.
 - Whether to stop the other refactor (`conduit-refactor`). Assessment: do not
   adopt its code.
 - npm scope ownership and licence, needed only at publishing time.
