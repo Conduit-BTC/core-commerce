@@ -6,22 +6,82 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./config": "./src/config.ts",
-    "./engine/messaging/commerce-inbox": "./src/engine/messaging/commerce-inbox.ts",
-    "./protocol/kernel/verified-event": "./src/protocol/kernel/verified-event.ts",
+    ".": {
+      "conduit-built": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "default": "./src/index.ts"
+    },
+    "./config": {
+      "conduit-built": {
+        "types": "./dist/config.d.ts",
+        "default": "./dist/config.js"
+      },
+      "default": "./src/config.ts"
+    },
+    "./engine/messaging/commerce-inbox": {
+      "conduit-built": {
+        "types": "./dist/engine/messaging/commerce-inbox.d.ts",
+        "default": "./dist/engine/messaging/commerce-inbox.js"
+      },
+      "default": "./src/engine/messaging/commerce-inbox.ts"
+    },
+    "./protocol/kernel/verified-event": {
+      "conduit-built": {
+        "types": "./dist/protocol/kernel/verified-event.d.ts",
+        "default": "./dist/protocol/kernel/verified-event.js"
+      },
+      "default": "./src/protocol/kernel/verified-event.ts"
+    },
     "./protocol/kernel/verified-event-table": null,
-    "./protocol/orders/order-conversation-display": "./src/protocol/orders/order-conversation-display.ts",
-    "./protocol/shipping/merchant-shipping-config": "./src/protocol/shipping/merchant-shipping-config.ts",
-    "./react/useWalletAddress": "./src/react/useWalletAddress.ts",
-    "./react/useWallets": "./src/react/useWallets.ts",
-    "./wallets/nwc/buyer-nwc-session": "./src/wallets/nwc/buyer-nwc-session.ts",
-    "./wallets/wallet-provider-label": "./src/wallets/wallet-provider-label.ts"
+    "./protocol/orders/order-conversation-display": {
+      "conduit-built": {
+        "types": "./dist/protocol/orders/order-conversation-display.d.ts",
+        "default": "./dist/protocol/orders/order-conversation-display.js"
+      },
+      "default": "./src/protocol/orders/order-conversation-display.ts"
+    },
+    "./protocol/shipping/merchant-shipping-config": {
+      "conduit-built": {
+        "types": "./dist/protocol/shipping/merchant-shipping-config.d.ts",
+        "default": "./dist/protocol/shipping/merchant-shipping-config.js"
+      },
+      "default": "./src/protocol/shipping/merchant-shipping-config.ts"
+    },
+    "./react/useWalletAddress": {
+      "conduit-built": {
+        "types": "./dist/react/useWalletAddress.d.ts",
+        "default": "./dist/react/useWalletAddress.js"
+      },
+      "default": "./src/react/useWalletAddress.ts"
+    },
+    "./react/useWallets": {
+      "conduit-built": {
+        "types": "./dist/react/useWallets.d.ts",
+        "default": "./dist/react/useWallets.js"
+      },
+      "default": "./src/react/useWallets.ts"
+    },
+    "./wallets/nwc/buyer-nwc-session": {
+      "conduit-built": {
+        "types": "./dist/wallets/nwc/buyer-nwc-session.d.ts",
+        "default": "./dist/wallets/nwc/buyer-nwc-session.js"
+      },
+      "default": "./src/wallets/nwc/buyer-nwc-session.ts"
+    },
+    "./wallets/wallet-provider-label": {
+      "conduit-built": {
+        "types": "./dist/wallets/wallet-provider-label.d.ts",
+        "default": "./dist/wallets/wallet-provider-label.js"
+      },
+      "default": "./src/wallets/wallet-provider-label.ts"
+    }
   },
   "scripts": {
-    "build": "bun ../../node_modules/@typescript/native/bin/tsc",
+    "build": "rm -rf dist tsconfig.tsbuildinfo && bun ../../node_modules/@typescript/native/bin/tsc && bun ../../scripts/support/finish_core_dist.ts",
     "typecheck": "bun ../../node_modules/@typescript/native/bin/tsc --noEmit",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist tsconfig.tsbuildinfo"
   },
   "dependencies": {
     "@getalby/sdk": "^8.1.1",

@@ -18,9 +18,13 @@ const TYPE_FLAGS = ts.SymbolFlags.Type | ts.SymbolFlags.Namespace
 /** Read the `exports` map of a package manifest in declaration order. */
 export function readEntryPoints(manifestPath: string): EntryPoint[] {
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
-    exports?: Record<string, string | null>
+    exports?: Record<string, string | null | { default?: unknown }>
   }
-  return Object.entries(manifest.exports ?? {}).map(([subpath, target]) => {
+  return Object.entries(manifest.exports ?? {}).map(([subpath, entry]) => {
+    // A conditional entry maps a built file under a named condition and the
+    // source file under `default`; the snapshot describes the source.
+    const target =
+      entry !== null && typeof entry === "object" ? entry.default : entry
     if (target !== null && typeof target !== "string")
       throw new Error(`Unsupported conditional export for ${subpath}`)
     return { subpath, target, pattern: subpath.includes("*") }
