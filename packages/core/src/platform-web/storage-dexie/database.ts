@@ -103,205 +103,55 @@ export class ConduitDB extends Dexie {
     "orderId"
   >
 
-  constructor(databaseName = "conduit", options?: DexieOptions) {
+  constructor(databaseName = "conduit-commerce", options?: DexieOptions) {
     super(databaseName, options)
 
+    // The schema restarted at version 1 for this repository. Data in the
+    // earlier `conduit` database is not migrated. Later schema changes add
+    // `version(2)` and upward as usual.
     this.version(1).stores({
       orders: "id, buyerPubkey, merchantPubkey, status, createdAt",
       messages: "id, senderPubkey, recipientPubkey, kind, createdAt, read",
-      products: "id, pubkey, *tags, cachedAt",
-      profiles: "pubkey, cachedAt",
-    })
-
-    this.version(2).stores({
-      orders: "id, buyerPubkey, merchantPubkey, status, createdAt",
-      messages: "id, senderPubkey, recipientPubkey, kind, createdAt, read",
-      products: "id, pubkey, *tags, cachedAt",
-      profiles: "pubkey, cachedAt",
-      orderMessages:
-        "id, orderId, type, senderPubkey, recipientPubkey, createdAt",
-    })
-
-    this.version(3).stores({
-      orders: "id, buyerPubkey, merchantPubkey, status, createdAt",
-      messages: "id, senderPubkey, recipientPubkey, kind, createdAt, read",
-      products: "id, pubkey, *tags, cachedAt",
-      profiles: "pubkey, cachedAt",
-      orderMessages:
-        "id, orderId, type, senderPubkey, recipientPubkey, createdAt",
-      relayLists: "pubkey, cachedAt",
-    })
-
-    this.version(4).stores({
-      orders: "id, buyerPubkey, merchantPubkey, status, createdAt",
-      messages: "id, senderPubkey, recipientPubkey, kind, createdAt, read",
-      products: "id, pubkey, *tags, cachedAt",
-      profiles: "pubkey, cachedAt",
-      orderMessages:
-        "id, orderId, type, senderPubkey, recipientPubkey, createdAt",
-      relayLists: "pubkey, cachedAt",
-      productSocialSummaries: "key, cachedAt",
-    })
-
-    this.version(5).stores({
-      orders: "id, buyerPubkey, merchantPubkey, status, createdAt",
-      messages: "id, senderPubkey, recipientPubkey, kind, createdAt, read",
-      products: "id, pubkey, *tags, cachedAt",
-      profiles: "pubkey, cachedAt",
-      orderMessages:
-        "id, orderId, type, senderPubkey, recipientPubkey, createdAt",
-      relayLists: "pubkey, cachedAt",
-      productSocialSummaries: "key, cachedAt",
-      paymentAttempts:
-        "id, orderId, buyerPubkey, merchantPubkey, proofDeliveryStatus, createdAt",
-    })
-
-    this.version(6).stores({
-      orders: "id, buyerPubkey, merchantPubkey, status, createdAt",
-      messages: "id, senderPubkey, recipientPubkey, kind, createdAt, read",
-      products: "id, pubkey, *tags, cachedAt",
-      profiles: "pubkey, cachedAt",
-      orderMessages:
-        "id, orderId, type, senderPubkey, recipientPubkey, createdAt",
-      relayLists: "pubkey, cachedAt",
-      productSocialSummaries: "key, cachedAt",
-      nip05Verifications:
-        "id, pubkey, normalizedIdentifier, status, expiresAt, cachedAt",
-      paymentAttempts:
-        "id, orderId, buyerPubkey, merchantPubkey, proofDeliveryStatus, createdAt",
-    })
-
-    this.version(7).stores({
-      orders: "id, buyerPubkey, merchantPubkey, status, createdAt",
-      messages: "id, senderPubkey, recipientPubkey, kind, createdAt, read",
-      products: "id, pubkey, *tags, cachedAt",
-      profiles: "pubkey, cachedAt",
-      orderMessages:
-        "id, orderId, type, senderPubkey, recipientPubkey, createdAt",
-      relayLists: "pubkey, cachedAt",
-      productSocialSummaries: "key, cachedAt",
-      nip05Verifications:
-        "id, pubkey, normalizedIdentifier, status, expiresAt, cachedAt",
-      paymentAttempts:
-        "id, orderId, buyerPubkey, merchantPubkey, proofDeliveryStatus, createdAt",
-      orderLifecycles:
-        "orderId, buyerPubkey, merchantPubkey, phase, updatedAt, createdAt",
-    })
-
-    this.version(8).stores({
-      orders: "id, buyerPubkey, merchantPubkey, status, createdAt",
-      messages: "id, senderPubkey, recipientPubkey, kind, createdAt, read",
+      commerceInboxDeletions: "id, accountPubkey",
+      commerceInboxKeys: "id",
+      commerceInboxWrappers: "id, accountPubkey, state, observedAt",
+      commerceInboxRecords: "id, accountPubkey, kind, createdAt, read",
+      commerceInboxRanges: "id, accountPubkey",
+      commerceInboxDeliveries: "id, accountPubkey, state, updatedAt",
       products: "id, pubkey, *tags, cachedAt",
       productTombstones: "id, pubkey, addressId, eventId, deletedAt, cachedAt",
-      profiles: "pubkey, cachedAt",
-      orderMessages:
-        "id, orderId, type, senderPubkey, recipientPubkey, createdAt",
-      relayLists: "pubkey, cachedAt",
-      productSocialSummaries: "key, cachedAt",
-      nip05Verifications:
-        "id, pubkey, normalizedIdentifier, status, expiresAt, cachedAt",
-      paymentAttempts:
-        "id, orderId, buyerPubkey, merchantPubkey, proofDeliveryStatus, createdAt",
-      orderLifecycles:
-        "orderId, buyerPubkey, merchantPubkey, phase, updatedAt, createdAt",
-    })
 
-    this.version(9).stores({
-      orders: "id, buyerPubkey, merchantPubkey, status, createdAt",
-      messages: "id, senderPubkey, recipientPubkey, kind, createdAt, read",
-      products: "id, pubkey, *tags, cachedAt",
-      productTombstones: "id, pubkey, addressId, eventId, deletedAt, cachedAt",
-      profiles: "pubkey, cachedAt",
-      orderMessages:
-        "id, orderId, type, senderPubkey, recipientPubkey, createdAt",
-      relayLists: "pubkey, cachedAt",
-      productSocialSummaries: "key, cachedAt",
-      nip05Verifications:
-        "id, pubkey, normalizedIdentifier, status, expiresAt, cachedAt",
-      paymentAttempts:
-        "id, orderId, buyerPubkey, merchantPubkey, proofDeliveryStatus, createdAt",
-      orderLifecycles:
-        "orderId, buyerPubkey, merchantPubkey, phase, updatedAt, createdAt",
-      // Version 9 shipped independently on main and the shopper-trust preview.
-      // Keep the union here so Dexie does not delete either lineage's store
-      // before version 10 converges both schemas.
-      shopperTrustSnapshots: "id, merchantPubkey, shopperPubkey, cachedAt",
-      productDeletionOutbox:
-        "id, state, nextRetryAt, deliveryLeaseExpiresAt, updatedAt, createdAt",
-    })
-
-    this.version(10).stores({
-      shopperTrustSnapshots: "id, merchantPubkey, shopperPubkey, cachedAt",
-      productDeletionOutbox:
-        "id, state, nextRetryAt, deliveryLeaseExpiresAt, updatedAt, createdAt",
-    })
-
-    this.version(11).stores({
-      // Public signed declaration evidence is monotonic protocol state. It is
-      // intentionally excluded from relay-scope clearing and cache pruning.
-      inboxDeclarationEvidence: "pubkey, cachedAt",
-    })
-
-    this.version(12).stores({
-      ownContactListSnapshots: "pubkey, state, cachedAt",
-    })
-
-    this.version(13).stores({
-      wallets: "id",
-      walletCredentials: "walletId",
-    })
-
-    this.version(14).stores({
       // Signed positive protocol evidence is retained independently from the
       // relay-scoped product cache and monotonic deletion tombstones.
       shippingOptionFrontiers:
         "coordinate, pubkey, dTag, strongestCreatedAt, cachedAt",
-    })
 
-    this.version(15).stores({
-      merchantPendingInvoices:
-        "id, merchantPubkey, orderId, deliveryState, invoiceExpiresAt, updatedAt",
-    })
+      profiles: "pubkey, cachedAt",
+      orderMessages:
+        "id, orderId, type, senderPubkey, recipientPubkey, createdAt",
+      relayLists: "pubkey, cachedAt",
 
-    this.version(17).stores({
       // Owner kind-10002 frontiers are durable account evidence, not the
       // prunable arbitrary-author relay hint cache in `relayLists`.
       ownerRelayListEvidence: "pubkey, cachedAt",
-    })
 
-    this.version(18).stores({
       // Local policy only: exclusions, signer-free order, and capability
       // evidence. Signed account authority remains per kind.
       accountNetworkLocalState: "pubkey, updatedAt",
-    })
 
-    this.version(19).stores({
-      // Shared, signer-independent shopper state. Market owns the opaque
-      // payload while Core supplies one serialized cross-tab transaction lane.
-      shoppingCarts: "id, updatedAt",
-    })
+      productSocialSummaries: "key, cachedAt",
+      nip05Verifications:
+        "id, pubkey, normalizedIdentifier, status, expiresAt, cachedAt",
+      shopperTrustSnapshots: "id, merchantPubkey, shopperPubkey, cachedAt",
+      paymentAttempts:
+        "id, orderId, buyerPubkey, merchantPubkey, proofDeliveryStatus, createdAt",
+      merchantPendingInvoices:
+        "id, merchantPubkey, orderId, deliveryState, invoiceExpiresAt, updatedAt",
+      orderLifecycles:
+        "orderId, buyerPubkey, merchantPubkey, phase, updatedAt, createdAt",
+      productDeletionOutbox:
+        "id, state, nextRetryAt, deliveryLeaseExpiresAt, updatedAt, createdAt",
 
-    this.version(20).stores({
-      // The local product-write preview used v20/v21 independently. Retain its
-      // stores while upgrading either lineage; v24 also adds them to main.
-      productListingOutbox:
-        "id, merchantPubkey, state, nextRetryAt, updatedAt, createdAt",
-    })
-
-    this.version(21).stores({
-      localProductWriteIntents: "id, merchantPubkey, listingJobId, committedAt",
-      localProductWriteFrontiers: "id, merchantPubkey, intentId",
-      localProductShippingOutbox: "id, merchantPubkey, createdAt",
-      localProductStockCheckpoints:
-        "id, merchantPubkey, orderId, productAddressId, state, committedAt",
-    })
-
-    this.version(23).stores({
-      // Durable signed evidence, kept outside prunable commerce caches.
-      merchantShippingSettingsEvidence: "pubkey",
-    })
-
-    this.version(24).stores({
       // Local write authority and delivery history are durable, not prunable cache.
       productListingOutbox:
         "id, merchantPubkey, state, nextRetryAt, updatedAt, createdAt",
@@ -310,59 +160,25 @@ export class ConduitDB extends Dexie {
       localProductShippingOutbox: "id, merchantPubkey, createdAt",
       localProductStockCheckpoints:
         "id, merchantPubkey, orderId, productAddressId, state, committedAt",
-    })
-    // Both development histories introduced version 24 independently. Reapply
-    // their union so an already-v24 database acquires every durable table/index.
-    this.version(25).stores({
-      productListingOutbox:
-        "id, merchantPubkey, state, nextRetryAt, updatedAt, createdAt",
-      localProductWriteIntents: "id, merchantPubkey, listingJobId, committedAt",
-      localProductWriteFrontiers: "id, merchantPubkey, intentId",
-      localProductShippingOutbox: "id, merchantPubkey, createdAt",
-      localProductStockCheckpoints:
-        "id, merchantPubkey, orderId, productAddressId, state, committedAt",
-      commerceInboxDeletions: "id, accountPubkey",
-      commerceInboxKeys: "id",
-      commerceInboxWrappers: "id, accountPubkey, state, observedAt",
-      commerceInboxRecords: "id, accountPubkey, kind, createdAt, read",
-      commerceInboxRanges: "id, accountPubkey",
-      commerceInboxDeliveries: "id, accountPubkey, state, updatedAt",
-      // Dexie also replays the installed version's schema during upgrade.
-      // Keep the concurrent v25 assignment preview's populated stores here;
-      // adding them only at a later version would delete/recreate their rows.
+
+      // Public signed declaration evidence is monotonic protocol state. It is
+      // intentionally excluded from relay-scope clearing and cache pruning.
+      inboxDeclarationEvidence: "pubkey, cachedAt",
+
+      // Durable signed evidence, kept outside prunable commerce caches.
+      merchantShippingSettingsEvidence: "pubkey",
+
+      ownContactListSnapshots: "pubkey, state, cachedAt",
+      wallets: "id",
+      walletCredentials: "walletId",
+
+      // Shared, signer-independent shopper state. Market owns the opaque
+      // payload while Core supplies one serialized cross-tab transaction lane.
+      shoppingCarts: "id, updatedAt",
+
       merchantInventoryProducts: "coordinate, merchantPubkey",
       merchantInventoryAcceptedOrders: "orderId, merchantPubkey, acceptedAt",
     })
-    // Both preview lineages already opened v25. Add the complete union at a
-    // fresh version so neither lineage loses durable authority or recovery.
-    this.version(26).stores({
-      productListingOutbox:
-        "id, merchantPubkey, state, nextRetryAt, updatedAt, createdAt",
-      localProductWriteIntents: "id, merchantPubkey, listingJobId, committedAt",
-      localProductWriteFrontiers: "id, merchantPubkey, intentId",
-      localProductShippingOutbox: "id, merchantPubkey, createdAt",
-      localProductStockCheckpoints:
-        "id, merchantPubkey, orderId, productAddressId, state, committedAt",
-      commerceInboxDeletions: "id, accountPubkey",
-      commerceInboxKeys: "id",
-      commerceInboxWrappers: "id, accountPubkey, state, observedAt",
-      commerceInboxRecords: "id, accountPubkey, kind, createdAt, read",
-      commerceInboxRanges: "id, accountPubkey",
-      commerceInboxDeliveries: "id, accountPubkey, state, updatedAt",
-    })
-
-    // Versions 27-31 only declared stores that are no longer part of the
-    // schema. A fresh version lets installed databases drop them on upgrade,
-    // together with wallet rows of the removed provider so they cannot remain
-    // a selectable or default payment target.
-    this.version(32)
-      .stores({})
-      .upgrade(async (transaction) => {
-        const removed = (row: { providerId?: unknown }) =>
-          row.providerId === "spark"
-        await transaction.table("wallets").filter(removed).delete()
-        await transaction.table("walletCredentials").filter(removed).delete()
-      })
   }
 }
 
