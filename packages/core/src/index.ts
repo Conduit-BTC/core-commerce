@@ -865,7 +865,23 @@ export {
   type BuyerOrderSigningIdentity,
   publishBuyerOrderMessage,
 } from "./engine/shop/order-publish"
-export { buildOrderViewModel } from "./engine/shop/order-tracking/index"
+export {
+  buildBuyerOrderPaymentContext,
+  buildOrderViewModel,
+  checkMerchantInvoiceUse,
+  confirmBuyerPaymentAddressUpdate,
+  continueAcceptedBuyerCheckout,
+  continueBuyerPrivateFallback,
+  finishAcceptedOrderRecovery,
+  prepareBuyerMerchantInvoice,
+  renewExpiredBuyerInvoice,
+  reportBuyerExternalPayment,
+  reportPriorExpiredBuyerInvoice,
+  resendBuyerOrderProof,
+  retryBuyerOrderPayment,
+  retryStagedOrderDelivery,
+  sendBuyerOrderReply,
+} from "./engine/shop/order-tracking/index"
 export {
   type ProductCatalogReadInput,
   getDefaultCatalogSource,

@@ -9,17 +9,13 @@ import {
   useState,
 } from "react"
 import {
-  appendConduitClientTag,
   clearProtectedReadAuthenticationSuppression,
   config,
   getOrderLifecycleRow,
   getPaymentAttemptRow,
   deriveProtectedReadPresentationState,
-  EVENT_KINDS,
   formatNpub,
   formatPubkey,
-  getAccountSigner,
-  getOrderLifecycle,
   getOrderConversationId,
   findOrderConversation,
   getProductImageCandidates,
@@ -29,16 +25,12 @@ import {
   listOrderLifecycles,
   pruneExpiredGuestOrderData,
   prepareProtectedReadRefreshState,
-  patchOrderLifecycle,
   pubkeyToNpub,
-  replaceOrderPaymentTarget,
-  retryOrderRelayDelivery,
   resolveWalletPaymentInstance,
   useAuth,
   useCommerceInbox,
   useConduitSession,
   useInboxDeclaration,
-  type PrivateMessageEvent,
   useProfile,
   useProfiles,
   type CommercePriceLike,
@@ -46,49 +38,42 @@ import {
   type OrderPaymentTarget,
   type ShopperPriceDisplay,
   type ShopperPriceDisplayOptions,
-  groupCartPurchases,
   clearSessionGuestOrderSigningIdentity,
   getSessionGuestOrderSigningIdentity,
   isCurrentGuestOrderSigningIdentity,
   type GuestOrderSigningIdentity,
-  doesCartMatchOrderAttempt,
-  forgetCheckoutOrderAttempt,
-  hasCheckoutPaymentProgress,
-  requiresAcceptedOrderPaymentContinuation,
   getNwcPaymentReadiness,
   getCheckoutPaymentTargetOptions,
   getCheckoutPaymentTargetValue,
-  checkOrderPaymentAddressUpdate,
   type OrderPaymentAddressUpdate,
   mergeBuyerOrderConversations,
   type BuyerConversation,
   getDeliveryNotice,
-  publishBuyerOrderMessage,
   canObserveOrderPublicZapReceipt,
   getOrderPaymentState,
   isOrderPaymentRunning,
   isMerchantInvoicePaymentActionBound,
   observeOrderPublicZapReceipt,
-  prepareMerchantInvoicePaymentAction,
-  resendOrderProof,
-  runOrderPrivateFallback,
-  runOrderPaymentWithRenewedInvoice,
-  submitExternalPaymentProof,
   subscribeOrderPayment,
-  validateMerchantInvoicePaymentAction,
-  type OrderPaymentContext,
   getNextOrderPaymentLeaseExpiry,
   reconcileOrderPaymentForDisplay,
-  runOrderRetryPayment,
   buildOrderViewModel,
-  canClaimManualInvoiceReport,
-  canClaimPriorExpiredInvoiceReport,
   deriveBuyerOrderActions,
   getPersistedRetryTarget,
-  getRetryZapMode,
-  isGeneralPaymentRetryEligible,
-  isPriorExpiredInvoiceReportable,
-  isRenewableInvoiceUnchanged,
+  buildBuyerOrderPaymentContext,
+  checkMerchantInvoiceUse,
+  confirmBuyerPaymentAddressUpdate,
+  continueAcceptedBuyerCheckout,
+  continueBuyerPrivateFallback,
+  finishAcceptedOrderRecovery,
+  prepareBuyerMerchantInvoice,
+  renewExpiredBuyerInvoice,
+  reportBuyerExternalPayment,
+  reportPriorExpiredBuyerInvoice,
+  resendBuyerOrderProof,
+  retryBuyerOrderPayment,
+  retryStagedOrderDelivery,
+  sendBuyerOrderReply,
   deriveOrderHeaderStatus,
   getOrderFilterPhase,
   getPaymentEvidenceLabel,
@@ -828,83 +813,6 @@ function OrderDetail({
   const selectedStoredPaymentTarget: OrderPaymentTarget | null =
     retryTarget?.type === "wallet" && !paymentWallet ? null : retryTarget
 
-  function buildServiceCtx(): OrderPaymentContext | null {
-    if (!actionsReady) return null
-    const lc = row.lifecycle
-    if (!lc) return null
-    if (!lc.merchantLightningAddress) return null
-    const paymentTarget =
-      retryTarget?.type === "wallet" && paymentWallet && canTryNwc
-        ? retryTarget
-        : retryTarget?.type === "webln" && weblnAvailable
-          ? retryTarget
-          : retryTarget?.type === "manual"
-            ? retryTarget
-            : null
-    if (!paymentTarget) return null
-    return {
-      orderId: vm.orderId,
-      buyerPubkey,
-      accountPubkey: authenticatedPubkey,
-      authenticatedPubkey,
-      shouldContinue: shouldContinueBuyerSession,
-      shouldContinuePaymentAuthority: () =>
-        viewMountedRef.current &&
-        isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId),
-      buyerIdentity: guestIdentity ?? undefined,
-      merchantPubkey: row.merchantPubkey,
-      merchantLud16: lc.merchantLightningAddress ?? null,
-      zapMode: getRetryZapMode(lc),
-      zapContent: lc.zapContent ?? "",
-      totalSats: lc.totalSats,
-      totalMsats: lc.totalMsats,
-      items: lc.items.map((item) => ({
-        productAddress: item.productId,
-        quantity: item.quantity,
-      })),
-      paymentTarget,
-      formatSatsAmount: formatSats,
-    }
-  }
-
-  async function persistTargetAndBuildServiceCtx(): Promise<OrderPaymentContext> {
-    if (!selectedStoredPaymentTarget) {
-      throw new Error("Choose how to pay before trying again.")
-    }
-    assertGeneralPaymentRetryEligible()
-    const replacement = await replaceOrderPaymentTarget(
-      vm.orderId,
-      selectedStoredPaymentTarget,
-      () =>
-        viewMountedRef.current &&
-        isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId) &&
-        shouldContinueAccountRead()
-    )
-    if (replacement.status !== "updated") {
-      if (
-        !viewMountedRef.current ||
-        !isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId) ||
-        !shouldContinueAccountRead()
-      ) {
-        throw new Error(
-          "This order or account no longer has authority to change the payment target."
-        )
-      }
-      throw new Error(
-        replacement.status === "missing"
-          ? "Order payment state is unavailable."
-          : "Payment state changed in another tab. Refresh before trying again."
-      )
-    }
-    const ctx = buildServiceCtx()
-    if (!ctx) {
-      throw new Error(
-        "The selected payment target is unavailable. Choose another option."
-      )
-    }
-    return ctx
-  }
-
   const withBusy = useCallback(
     async (fn: () => Promise<unknown>) => {
       if (!actionsReady) {
@@ -928,243 +836,11 @@ function OrderDetail({
     [actionsReady]
   )
 
-  async function retryPayment(): Promise<void> {
-    assertGeneralPaymentRetryEligible()
-    const ctx = await persistTargetAndBuildServiceCtx()
-    const lifecycle = await getOrderLifecycle(vm.orderId)
-    assertGeneralPaymentRetryEligible()
-    if (
-      lifecycle &&
-      vm.phase !== "cancelled" &&
-      vm.phase !== "completed" &&
-      !vm.merchantInvoiceAction
-    ) {
-      const check = await checkOrderPaymentAddressUpdate(lifecycle, ctx)
-      if (check.status === "updated") {
-        setPaymentAddressUpdate(check.update)
-        return
-      }
-      if (check.status === "current_address_unusable") {
-        throw new Error(
-          "The merchant's current profile no longer has a usable Lightning address. No invoice was requested."
-        )
-      }
-      if (check.status === "current_address_changed") {
-        throw new Error(
-          "The merchant's payment address changed. This order cannot safely switch addresses. Contact the merchant before retrying. No invoice was requested."
-        )
-      }
-      if (check.status === "unavailable") {
-        setRecoveryError(
-          "We couldn't check for an updated merchant address. This retry uses the saved address."
-        )
-      }
-    }
-    await runRetryPayment(ctx)
-    // The completed attempt's saved result supersedes the address-check notice.
-    setRecoveryError(null)
-  }
-
-  async function renewExpiredInvoice(): Promise<void> {
-    assertGeneralPaymentRetryEligible()
-    if (!vm.invoice) {
-      throw new Error("The expired invoice is no longer available.")
-    }
-    const expectedInvoice = vm.invoice
-    const ctx = buildServiceCtx()
-    if (
-      !ctx ||
-      ctx.paymentTarget.type !== "manual" ||
-      retryTarget?.type !== "manual"
-    ) {
-      throw new Error("Choose manual payment to renew this invoice.")
-    }
-    const lifecycle = await getOrderLifecycle(vm.orderId)
-    if (
-      !lifecycle ||
-      !isRenewableInvoiceUnchanged({
-        lifecycle,
-        expectedInvoice,
-        retryTargetType: retryTarget.type,
-        zapMode: ctx.zapMode,
-        current: currentViewRef.current,
-      })
-    ) {
-      throw new Error("Order payment details changed. Refresh before retrying.")
-    }
-    const shouldContinueView = () =>
-      viewMountedRef.current &&
-      currentViewRef.current.orderId === vm.orderId &&
-      currentViewRef.current.invoice?.toLowerCase() ===
-        expectedInvoice.toLowerCase() &&
-      isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId)
-    await runOrderPaymentWithRenewedInvoice(
-      {
-        ...ctx,
-        shouldContinueBeforePaymentClaim: shouldContinueView,
-        shouldContinue: shouldContinueBuyerSession,
-      },
-      expectedInvoice,
-      lifecycle.updatedAt
-    )
-  }
-
-  async function runRetryPayment(
-    ctx: OrderPaymentContext,
-    update?: OrderPaymentAddressUpdate
-  ): Promise<void> {
-    await runOrderRetryPayment(
-      {
-        ...ctx,
-        shouldContinueBeforePaymentClaim: () =>
-          isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId),
-      },
-      update
-    )
-  }
-
-  async function finishAcceptedOrderRecovery(
-    lifecycle = row.lifecycle
-  ): Promise<void> {
-    if (
-      !lifecycle ||
-      lifecycle.orderDeliveryStatus !== "sent" ||
-      lifecycle.buyerPubkey !== buyerPubkey
-    ) {
-      throw new Error("The accepted order is unavailable for recovery.")
-    }
-    if (!shouldContinueBuyerSession()) {
-      throw new Error(
-        "The buyer session changed. Reopen this order to continue."
-      )
-    }
-    const matchingPurchase = groupCartPurchases(cart.items).find(
-      (purchase) =>
-        purchase.merchantPubkey === lifecycle.merchantPubkey &&
-        doesCartMatchOrderAttempt(purchase.items, lifecycle.items)
-    )
-    if (matchingPurchase) {
-      const claim = await cart.capturePurchase(
-        matchingPurchase.id,
-        matchingPurchase.items
-      )
-      if (!shouldContinueBuyerSession()) {
-        throw new Error(
-          "The buyer session changed. Reopen this order to continue."
-        )
-      }
-      await cart.consumePurchase(claim)
-    }
-    if (!shouldContinueBuyerSession()) {
-      throw new Error(
-        "The buyer session changed. Reopen this order to continue."
-      )
-    }
-    const resolved = await patchOrderLifecycle(lifecycle.orderId, {
-      checkoutRecoveryPending: false,
-    })
-    if (!resolved) {
-      throw new Error("The accepted order recovery state could not be saved.")
-    }
-    if (!shouldContinueBuyerSession()) {
-      await patchOrderLifecycle(lifecycle.orderId, {
-        checkoutRecoveryPending: true,
-      })
-      throw new Error(
-        "The buyer session changed. Reopen this order to continue."
-      )
-    }
-    forgetCheckoutOrderAttempt(lifecycle.orderId)
-    await queryClient.invalidateQueries({
-      queryKey: ["order-lifecycles", buyerPubkey],
-    })
-  }
-
-  async function retryStagedOrderDelivery(): Promise<void> {
-    const lifecycle = row.lifecycle
-    if (!lifecycle?.orderRelayDelivery) {
-      throw new Error("The saved encrypted order is unavailable for retry.")
-    }
-    const retried = await retryOrderRelayDelivery(
-      lifecycle.orderId,
-      buyerPubkey,
-      {
-        allowGuest: !!guestIdentity,
-        shouldContinue: shouldContinueBuyerSession,
-      }
-    )
-    await queryClient.invalidateQueries({
-      queryKey: ["order-lifecycles", buyerPubkey],
-    })
-    if (retried?.orderDeliveryStatus !== "sent") {
-      throw new Error(
-        "No merchant relay acknowledged the saved order yet. Retry the same order later."
-      )
-    }
-    if (requiresAcceptedOrderPaymentContinuation(retried)) return
-    await finishAcceptedOrderRecovery(retried)
-  }
-
-  async function continueAcceptedCheckoutPayment(): Promise<void> {
-    const lifecycle = row.lifecycle
-    if (!lifecycle || !requiresAcceptedOrderPaymentContinuation(lifecycle)) {
-      throw new Error("This checkout no longer needs pre-payment recovery.")
-    }
-
-    await retryPayment()
-    const current = await getOrderLifecycle(lifecycle.orderId)
-    if (!current) {
-      throw new Error("The saved checkout state could not be reloaded.")
-    }
-    if (!hasCheckoutPaymentProgress(current)) {
-      throw new Error(
-        "Payment did not start. This order remains recoverable; do not submit another order."
-      )
-    }
-    await finishAcceptedOrderRecovery(current)
-  }
-
-  async function confirmPaymentAddressUpdate(): Promise<void> {
-    const pending = paymentAddressUpdate
-    if (!pending) return
-    assertGeneralPaymentRetryEligible()
-    if (
-      vm.phase === "cancelled" ||
-      vm.phase === "completed" ||
-      vm.merchantInvoiceAction
-    ) {
-      throw new Error(
-        "This order no longer accepts an updated payment address."
-      )
-    }
-    const ctx = buildServiceCtx()
-    if (!ctx) {
-      throw new Error(
-        "Payment details are unavailable. Refresh before retrying."
-      )
-    }
-    await runRetryPayment(ctx, pending)
-    setPaymentAddressUpdate((current) => (current === pending ? null : current))
-  }
-
-  async function continuePrivateFallback(): Promise<void> {
-    assertGeneralPaymentRetryEligible()
-    const ctx = await persistTargetAndBuildServiceCtx()
-    assertGeneralPaymentRetryEligible()
-    await runOrderPrivateFallback({
-      ...ctx,
-      shouldContinueBeforePaymentClaim: () =>
-        isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId),
-    })
-    setPrivateFallbackOpen(false)
-  }
-
-  function assertGeneralPaymentRetryEligible(): void {
-    if (!isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId)) {
-      throw new Error("This order no longer accepts a new payment attempt.")
-    }
-  }
-
+  const flags = deriveBuyerOrderActions({
+    vm,
+    lifecycle: row.lifecycle,
+    conversationMessages: row.conversation?.messages,
+  })
   const {
     manualInvoiceAccess,
     merchantInvoiceReopenEvidence,
@@ -1184,75 +860,58 @@ function OrderDetail({
     showFinishAcceptedOrderRecovery,
     showPaymentRecoveryAction,
     canRenewExpiredInvoice,
-  } = deriveBuyerOrderActions({
-    vm,
+  } = flags
+  const scope = {
+    orderId: vm.orderId,
+    merchantPubkey: row.merchantPubkey,
+    buyerPubkey,
+    guestIdentity: guestIdentity ?? null,
+    authenticatedPubkey: authenticatedPubkey ?? null,
     lifecycle: row.lifecycle,
-    conversationMessages: row.conversation?.messages,
-  })
+    view: vm,
+    flags,
+    actionsReady,
+    signerReady,
+    shouldContinueBuyerSession,
+    shouldContinueAccountRead,
+    isViewMounted: () => viewMountedRef.current,
+    getCurrentView: () => currentViewRef.current,
+    refreshLifecycles: () =>
+      queryClient.invalidateQueries({
+        queryKey: ["order-lifecycles", buyerPubkey],
+      }),
+    setNotice: setRecoveryError,
+    requestAddressUpdate: setPaymentAddressUpdate,
+  }
+  const choice = {
+    retryTarget,
+    storedTarget: selectedStoredPaymentTarget,
+    hasPaymentWallet: !!paymentWallet,
+    canTryNwc,
+    weblnAvailable,
+    formatSats,
+  }
+
+  async function confirmPaymentAddressUpdate(): Promise<void> {
+    const pending = paymentAddressUpdate
+    if (!pending) return
+    await confirmBuyerPaymentAddressUpdate(scope, choice, pending)
+    setPaymentAddressUpdate((current) => (current === pending ? null : current))
+  }
+
+  async function continuePrivateFallback(): Promise<void> {
+    await continueBuyerPrivateFallback(scope, choice)
+    setPrivateFallbackOpen(false)
+  }
 
   function beginMerchantInvoicePayment(): boolean {
-    if (
-      manualInvoiceAccess === "report_only" ||
-      manualInvoiceAccess === "receipt_only" ||
-      manualInvoiceAccess === "closed"
-    ) {
-      setRecoveryError("This order no longer accepts payment.")
+    const check = checkMerchantInvoiceUse(scope)
+    if (!check.ok) {
+      setRecoveryError(check.reason)
       return false
     }
-    const action = vm.merchantInvoiceAction
-    if (!action) return true
-    const validation = validateMerchantInvoicePaymentAction(
-      row.lifecycle,
-      action,
-      { reopenEvidence: merchantInvoiceReopenEvidence }
-    )
-    if (!validation.ok) {
-      setRecoveryError(validation.reason)
-      return false
-    }
-
-    setRecoveryError(null)
+    if (check.clearError) setRecoveryError(null)
     return true
-  }
-
-  async function prepareCurrentMerchantInvoice(): Promise<void> {
-    if (!shouldContinueAccountRead()) {
-      throw new Error("Your account changed. Reopen the order to continue.")
-    }
-    const action = vm.merchantInvoiceAction
-    if (!action || action.status !== "payable") {
-      throw new Error("This merchant invoice is no longer payable.")
-    }
-    await prepareMerchantInvoicePaymentAction(
-      action,
-      merchantInvoiceReopenEvidence
-    )
-  }
-
-  async function reportExternalPayment(): Promise<void> {
-    if (manualInvoiceAccess === "closed") {
-      throw new Error("The merchant already confirmed this payment.")
-    }
-    const action = vm.merchantInvoiceAction
-    const unboundPaidInvoice =
-      action?.status === "blocked" && action.canReport ? action : undefined
-    await submitExternalPaymentProof(
-      vm.orderId,
-      guestIdentity ?? undefined,
-      unboundPaidInvoice,
-      merchantInvoiceReopenEvidence,
-      authenticatedPubkey ?? null,
-      authenticatedPubkey ?? null,
-      shouldContinueBuyerSession,
-      (lifecycle) =>
-        shouldContinueAccountRead() &&
-        canClaimManualInvoiceReport(
-          vm,
-          currentViewRef.current,
-          lifecycle,
-          buyerPubkey
-        )
-    )
   }
 
   async function reportPriorExpiredInvoice(): Promise<void> {
@@ -1260,31 +919,7 @@ function OrderDetail({
       priorInvoiceChoices.find(
         ({ index }) => index === Number(priorInvoiceIndex)
       )?.entry ?? priorInvoiceChoices[0]?.entry
-    if (!isPriorExpiredInvoiceReportable(vm, row.lifecycle, prior))
-      throw new Error("The previous invoice is no longer reportable.")
-    await submitExternalPaymentProof(
-      vm.orderId,
-      guestIdentity ?? undefined,
-      undefined,
-      undefined,
-      authenticatedPubkey ?? null,
-      authenticatedPubkey ?? null,
-      shouldContinueBuyerSession,
-      (lifecycle) =>
-        canClaimPriorExpiredInvoiceReport({
-          orderId: vm.orderId,
-          merchantPubkey: vm.merchantPubkey,
-          buyerPubkey,
-          current: currentViewRef.current,
-          lifecycle,
-          prior,
-        }),
-      {
-        invoice: prior.invoice,
-        paymentHash: prior.paymentHash,
-        expiresAt: prior.expiresAt,
-      }
-    )
+    await reportPriorExpiredBuyerInvoice(scope, prior)
   }
 
   const merchantInvoicePrepared =
@@ -1303,55 +938,7 @@ function OrderDetail({
       : null)
 
   const replyMutation = useMutation({
-    mutationFn: async () => {
-      if (guestIdentity) throw new Error("Guest orders cannot send messages")
-      if (!signerReady) throw new Error("Reconnect your signer to send.")
-      if (!replyText.trim()) throw new Error("Message is required")
-      if (!getAccountSigner()) throw new Error("Signer not connected")
-
-      const rumor: PrivateMessageEvent = {
-        id: "",
-        pubkey: buyerPubkey,
-        kind: 16,
-        tags: [],
-        content: "",
-      }
-      rumor.kind = EVENT_KINDS.ORDER
-      rumor.created_at = Math.floor(Date.now() / 1000)
-      rumor.tags = appendConduitClientTag(
-        [
-          ["p", row.merchantPubkey],
-          ["type", "message"],
-          ["order", vm.orderId],
-        ],
-        "market"
-      )
-      rumor.content = JSON.stringify({
-        note: replyText.trim(),
-        orderId: vm.orderId,
-        merchantPubkey: row.merchantPubkey,
-        buyerPubkey,
-        createdAt: Date.now(),
-      })
-      const delivery = await publishBuyerOrderMessage(
-        rumor,
-        row.merchantPubkey,
-        buyerPubkey,
-        {
-          accountPubkey: authenticatedPubkey ?? null,
-          authenticatedPubkey: authenticatedPubkey ?? null,
-          shouldContinue: shouldContinueBuyerSession,
-        }
-      )
-      return {
-        delivery,
-        buyerPubkey,
-        merchantPubkey: row.merchantPubkey,
-        orderId: vm.orderId,
-        draft: replyText,
-        isCurrent: shouldContinueBuyerSession,
-      }
-    },
+    mutationFn: () => sendBuyerOrderReply(scope, replyText),
     onSuccess: (sent) => {
       setReplyNotice({
         buyerPubkey: sent.buyerPubkey,
@@ -1474,7 +1061,9 @@ function OrderDetail({
             variant="outline"
             className="mt-4 h-10 px-4 text-sm"
             disabled={busy}
-            onClick={() => void withBusy(retryStagedOrderDelivery)}
+            onClick={() =>
+              void withBusy(() => retryStagedOrderDelivery(scope, cart))
+            }
           >
             <RotateCw className="h-4 w-4" />
             Retry saved order
@@ -1500,7 +1089,9 @@ function OrderDetail({
             variant="outline"
             className="mt-4 h-10 px-4 text-sm"
             disabled={busy}
-            onClick={() => void withBusy(finishAcceptedOrderRecovery)}
+            onClick={() =>
+              void withBusy(() => finishAcceptedOrderRecovery(scope, cart))
+            }
           >
             <Check className="h-4 w-4" />
             Finish order recovery
@@ -1538,7 +1129,9 @@ function OrderDetail({
               variant="outline"
               className="mt-4 h-10 px-4 text-sm"
               disabled={busy}
-              onClick={() => void withBusy(reportExternalPayment)}
+              onClick={() =>
+                void withBusy(() => reportBuyerExternalPayment(scope))
+              }
             >
               Report a payment already made
             </Button>
@@ -1625,16 +1218,18 @@ function OrderDetail({
             guestSession={!!guestIdentity}
             autoDetectReceipt={autoDetectPublicReceipt}
             onBeforeInvoiceUse={beginMerchantInvoicePayment}
-            onPrepareMerchantInvoice={prepareCurrentMerchantInvoice}
+            onPrepareMerchantInvoice={() => prepareBuyerMerchantInvoice(scope)}
             onRenewExpiredInvoice={
               canRenewExpiredInvoice
-                ? () => withBusy(renewExpiredInvoice)
+                ? () => withBusy(() => renewExpiredBuyerInvoice(scope, choice))
                 : undefined
             }
             preparationScope={`${authGeneration}:${authenticatedPubkey ?? "guest"}:${buyerPubkey}:${vm.orderId}`}
             merchantInvoicePrepared={merchantInvoicePrepared}
             boundMerchantInvoiceExpiresAt={boundMerchantInvoiceExpiresAt}
-            onMarkPaid={() => void withBusy(reportExternalPayment)}
+            onMarkPaid={() =>
+              void withBusy(() => reportBuyerExternalPayment(scope))
+            }
           />
           {recoveryError && (
             <p
@@ -1653,7 +1248,9 @@ function OrderDetail({
             variant="outline"
             className="h-10 w-full px-4 text-sm"
             disabled={busy}
-            onClick={() => void withBusy(finishAcceptedOrderRecovery)}
+            onClick={() =>
+              void withBusy(() => finishAcceptedOrderRecovery(scope, cart))
+            }
           >
             <Check className="h-4 w-4" />
             Finish saving this order
@@ -1735,13 +1332,13 @@ function OrderDetail({
                   !actionsReady ||
                   wallets.loading ||
                   !selectedStoredPaymentTarget ||
-                  !buildServiceCtx()
+                  !buildBuyerOrderPaymentContext(scope, choice)
                 }
                 onClick={() =>
                   void withBusy(
                     showContinueAcceptedCheckout
-                      ? continueAcceptedCheckoutPayment
-                      : retryPayment
+                      ? () => continueAcceptedBuyerCheckout(scope, choice, cart)
+                      : () => retryBuyerOrderPayment(scope, choice)
                   )
                 }
               >
@@ -1760,7 +1357,7 @@ function OrderDetail({
                   !actionsReady ||
                   wallets.loading ||
                   !selectedStoredPaymentTarget ||
-                  !buildServiceCtx()
+                  !buildBuyerOrderPaymentContext(scope, choice)
                 }
                 onClick={() => setPrivateFallbackOpen(true)}
               >
@@ -1773,15 +1370,7 @@ function OrderDetail({
                 className="h-10 px-4 text-sm"
                 disabled={busy || !actionsReady}
                 onClick={() =>
-                  void withBusy(() =>
-                    resendOrderProof(
-                      vm.orderId,
-                      guestIdentity ?? undefined,
-                      authenticatedPubkey ?? null,
-                      authenticatedPubkey ?? null,
-                      shouldContinueBuyerSession
-                    )
-                  )
+                  void withBusy(() => resendBuyerOrderProof(scope))
                 }
               >
                 <RotateCw className="h-4 w-4" />
@@ -1800,7 +1389,8 @@ function OrderDetail({
                       : showPaymentRecoveryAction &&
                           !selectedStoredPaymentTarget
                         ? "Choose the exact wallet or manual payment path for this retry."
-                        : showPaymentRecoveryAction && !buildServiceCtx()
+                        : showPaymentRecoveryAction &&
+                            !buildBuyerOrderPaymentContext(scope, choice)
                           ? "The saved payment target is unavailable. Unlock or reconnect it, or explicitly choose another option."
                           : showContinueAcceptedCheckout
                             ? "Continue payment for the accepted order. This does not resend the order."
@@ -1929,7 +1519,7 @@ function OrderDetail({
                 busy ||
                 !actionsReady ||
                 !selectedStoredPaymentTarget ||
-                !buildServiceCtx()
+                !buildBuyerOrderPaymentContext(scope, choice)
               }
               onClick={() => {
                 void withBusy(continuePrivateFallback)

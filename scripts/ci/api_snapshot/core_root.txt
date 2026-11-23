@@ -1,5 +1,5 @@
 # @conduit/core
-# 776 names: 592 value, 178 type, 6 value+type
+# 790 names: 606 value, 178 type, 6 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AccountInboxSendResult
@@ -240,6 +240,7 @@ value      authorizeCurrentCheckoutItems
 value      baselineRolesFromRows
 value      bindCheckoutReferral
 value      buildBugReportUrl
+value      buildBuyerOrderPaymentContext
 value      buildCheckoutPricingIntent
 value      buildDefaultZapContent
 value      buildMarketProductShareUrl
@@ -270,6 +271,7 @@ value      captureOrderStockRevision
 value      cartItemInputFromProductSelection
 value      cartItemsMatchCurrentProducts
 value      changeShippingPolicyOrigin
+value      checkMerchantInvoiceUse
 value      checkOrderPaymentAddressUpdate
 value      checkoutReferralSessionFence
 value      checkpointSignedOrderStockDeliveryWithHeldLock
@@ -288,10 +290,13 @@ value      compareCommercePrices
 value      compileProductFulfillmentIntent
 value      conduitBuildInfo
 value      config
+value      confirmBuyerPaymentAddressUpdate
 value      confirmExactPendingStockDelivery
 value      confirmLocalProductStockRecovery
 value      confirmMerchantPayment
 value      consumeHudZapIntent
+value      continueAcceptedBuyerCheckout
+value      continueBuyerPrivateFallback
 value      convertCommerceAmountToSats
 value      createAcceptedInboxSendCheckpoint
 value      createBoundedLimiter
@@ -338,6 +343,7 @@ value      filterProductsByFacets
 value      filterSellersByName
 value      findCheckoutOrderRecovery
 value      findOrderConversation
+value      finishAcceptedOrderRecovery
 value      forgetCheckoutOrderAttempt
 value      formatApproxUsdFromSats
 value      formatBitcoinBaseUnits
@@ -626,6 +632,7 @@ value      parseProductVariationImageInput
 value      patchOrderLifecycle
 value      peekRetainedOwnFollowListSnapshot
 value      planCurrentProductListingRelayTargets
+value      prepareBuyerMerchantInvoice
 value      prepareCartFulfillment
 value      prepareCheckoutIntent
 value      prepareGuestProjectTip
@@ -675,9 +682,13 @@ value      refreshProductCatalogSources
 value      refreshRelaySessionSettings
 value      removeProductTagAtIndex
 value      removeProductVariationAxis
+value      renewExpiredBuyerInvoice
 value      repairSupersededStagedProductWrite
 value      replaceOrderPaymentTarget
+value      reportBuyerExternalPayment
+value      reportPriorExpiredBuyerInvoice
 value      requiresAcceptedOrderPaymentContinuation
+value      resendBuyerOrderProof
 value      resendOrderProof
 value      resolveCheckoutPaymentTarget
 value      resolveListingArea
@@ -688,7 +699,9 @@ value      resolveWalletPaymentInstance
 value      resumeMerchantOrderAcceptancePublication
 value      resumePendingOrderRelayDeliveries
 value      retainedFollowSnapshotSupersedesLive
+value      retryBuyerOrderPayment
 value      retryOrderRelayDelivery
+value      retryStagedOrderDelivery
 value      runExclusiveOrderAction
 value      runOrderPayment
 value      runOrderPaymentWithRenewedInvoice
@@ -705,6 +718,7 @@ value      selectConduitShippingOption
 value      selectProgressiveProductFrontier
 value      selectProtectedReadRows
 value      sendAccountInboxRumor
+value      sendBuyerOrderReply
 value      serializeOrderRumorContent
 value      serializeShippingConfig
 value      setProductVariationCombinationIncluded
