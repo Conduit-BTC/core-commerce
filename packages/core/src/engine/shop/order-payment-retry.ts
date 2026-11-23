@@ -1,8 +1,6 @@
-import {
-  getOrderLifecycle,
-  hasCheckoutPaymentProgress,
-  type OrderPaymentAddressUpdate,
-} from "@conduit/core"
+import { getOrderLifecycle } from "../../platform-web/storage-dexie/order-lifecycle"
+import { hasCheckoutPaymentProgress } from "../../protocol/checkout/checkout-order-attempt"
+import type { OrderPaymentAddressUpdate } from "../../protocol/checkout/order-payment-address"
 import {
   runOrderPayment,
   runOrderPaymentWithUpdatedAddress,

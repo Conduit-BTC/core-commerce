@@ -3,15 +3,13 @@ import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import {
   createSelectedProfileContext,
   requiresAcceptedOrderPaymentContinuation,
-} from "@conduit/core"
-import { db, type OrderLifecycle } from "@conduit/core"
-import { ConduitDB } from "@conduit/core/db"
-import { runOrderRetryPayment } from "../apps/market/src/lib/order-payment-retry"
-import {
+  runOrderRetryPayment,
   runOrderPrivateFallback,
   type OrderPaymentContext,
   type OrderPaymentDependencies,
-} from "../apps/market/src/lib/order-payment-service"
+} from "@conduit/core"
+import { db, type OrderLifecycle } from "@conduit/core"
+import { ConduitDB } from "@conduit/core/db"
 import { makeSignedBolt11Fixture } from "./support/signed-bolt11-fixture"
 
 const testDb = new ConduitDB(`anonymous-retry-${crypto.randomUUID()}`, {

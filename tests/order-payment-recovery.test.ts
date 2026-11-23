@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 
-import { reconcileOrderPaymentForDisplay } from "../apps/market/src/lib/order-payment-recovery"
+import { reconcileOrderPaymentForDisplay } from "@conduit/core"
 import type { OrderLifecycle } from "@conduit/core"
 
 function lifecycle(

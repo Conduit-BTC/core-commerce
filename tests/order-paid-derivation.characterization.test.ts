@@ -16,12 +16,10 @@ import {
   type MerchantConversationSummary,
   type OrderLifecycle,
   type ParsedOrderMessage,
-} from "@conduit/core"
-import {
   buildOrderViewModel,
   getOrderFilterPhase,
   isBuyerOrderPaid,
-} from "../apps/market/src/lib/order-view"
+} from "@conduit/core"
 import {
   canMerchantIssueOrderInvoice,
   getMerchantConversationQueue,

@@ -4,9 +4,9 @@ import {
   getOrderPublicZapSigner,
   type BtcUsdRateQuote,
   type ShopperPricePreference,
+  type OrderViewModel,
 } from "@conduit/core"
 import { Button } from "@conduit/ui"
-import type { OrderViewModel } from "../lib/order-view"
 import { InvoicePayment } from "./InvoicePayment"
 
 /** External-wallet QR fallback (CND-120): shown when payment is manual_required. */

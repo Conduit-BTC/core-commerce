@@ -19,16 +19,14 @@ import {
   type OrderLifecycle,
   type PrivateMessageEvent,
   AMBIGUOUS_PAYMENT_WARNING,
-} from "@conduit/core"
-import { ConduitDB } from "@conduit/core/db"
-import {
   canSubmitExternalPaymentReport,
   isOrderPaymentRunning,
   runOrderPayment,
   submitExternalPaymentProof,
   type OrderPaymentContext,
   type OrderPaymentDependencies,
-} from "../apps/market/src/lib/order-payment-service"
+} from "@conduit/core"
+import { ConduitDB } from "@conduit/core/db"
 import {
   bolt11PaymentHashField,
   bolt11PlainDescriptionField,

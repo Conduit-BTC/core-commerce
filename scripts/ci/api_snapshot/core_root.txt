@@ -1,5 +1,5 @@
 # @conduit/core
-# 2180 names: 1299 value, 852 type, 29 value+type
+# 2214 names: 1327 value, 858 type, 29 value+type
 value      ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE
 value      ACCOUNT_NETWORK_LOCAL_STATE_VERSION
 value      ACCOUNT_NETWORK_ROUTING_POLICY_VERSION
@@ -113,7 +113,9 @@ type       BuildLightningPaymentProofMessageInput
 type       BuildProductDeletionEventDraftInput
 type       BuildProductListingEventDraftInput
 type       BunkerSignerFactory
+type       BuyerConversation
 type       BuyerConversationSummary
+type       BuyerOrderSigningIdentity
 value      CACHED_SELLER_LOOKUP_BUDGET_MS
 value      CANONICAL_APP_BACKPLANE_RELAYS
 value      CANONICAL_APP_READ_RELAYS
@@ -507,6 +509,7 @@ type       OrderDeliveryStatus
 type       OrderFlow
 type       OrderGuestContact
 type       OrderGuestContactSchema
+type       OrderHeaderStatus
 type       OrderInvoiceStatus
 type       OrderItem
 type       OrderItemFulfillmentSchema
@@ -518,6 +521,8 @@ type       OrderMessageTypeSchema
 type       OrderPaymentAddressUpdate
 type       OrderPaymentClaimInput
 type       OrderPaymentClaimResult
+type       OrderPaymentContext
+type       OrderPaymentDependencies
 type       OrderPaymentPreparationFailureResult
 type       OrderPaymentProofDeliveryClaimResult
 type       OrderPaymentProofDeliveryResult
@@ -545,6 +550,7 @@ type       OrderSummary
 type       OrderSummaryParticipants
 type       OrderTimelineStep
 type       OrderTimelineStepStatus
+type       OrderViewModel
 type       OrderZapReceiptStatus
 type       OwnPrivateMessageRelayReadiness
 value+type OwnerRelayListDistributionConflictError
@@ -1136,6 +1142,7 @@ value      buildNip01ProfilePublishContent
 value      buildNip89ClientTag
 value      buildOrderCompanionNotificationMarkerTag
 value      buildOrderStatusTimeline
+value      buildOrderViewModel
 value      buildPrivateFileRumor
 value      buildProductDeletionEventDraft
 value      buildProductDeletionTarget
@@ -1156,8 +1163,11 @@ value      cacheParsedOrderMessage
 value      cachePublishedMerchantOrderMessage
 value      cacheSignedProductDeletionEvent
 value      cacheSignedProductListingEvent
+value      canClaimManualInvoiceReport
 value      canMockInvoice
+value      canObserveOrderPublicZapReceipt
 value      canStartAuthConnection
+value      canSubmitExternalPaymentReport
 value      canonicalizeProductPrice
 value      canonicalizeProductSpecifications
 value      canonicalizeProductTags
@@ -1286,9 +1296,11 @@ value      deliverProductDeletionJob
 value      deliverProductListingJob
 value      deliverProductShippingJob
 value      deriveInboxReadCoverage
+value      deriveManualInvoiceAccess
 value      deriveMerchantCartReadinessState
 value      deriveMerchantCheckoutCapability
 value      deriveOrderFlow
+value      deriveOrderHeaderStatus
 value      deriveOrderLifecyclePhase
 value      deriveProtectedReadPresentationState
 value      deriveRelayScanResult
@@ -1425,6 +1437,7 @@ value      getCurrencyAmountStep
 value      getCurrencyFractionDigits
 value      getDefaultAuthStorage
 value      getDefaultProductSelection
+value      getDeliveryNotice
 value      getDirectMessageConversationList
 value      getDirectMessageThread
 value      getEffectiveMerchantOrderStatus
@@ -1469,6 +1482,7 @@ value      getMerchantPaymentReadiness
 value      getMerchantProfileAuthenticatedPubkey
 value      getMerchantShippingPolicyCoordinate
 value      getMerchantStorefront
+value      getNextOrderPaymentLeaseExpiry
 value      getNextProfileEventCreatedAt
 value      getNip05Verification
 value      getNip05VerificationCacheId
@@ -1481,9 +1495,11 @@ value      getNwcUriFingerprint
 value      getOrderCompanionNotificationContentOrderId
 value      getOrderCompanionNotificationIdentity
 value      getOrderConversationId
+value      getOrderFilterPhase
 value      getOrderLifecycle
 value      getOrderLifecyclePaymentAdmission
 value      getOrderPaymentAddressReplacementAdmission
+value      getOrderPaymentState
 value      getOrderPaymentTargetReplacementAdmission
 value      getOrderPublicZapSigner
 value      getOrderStatusDisplay
@@ -1631,6 +1647,7 @@ value      isAuthorizedProjectTipDraft
 value      isBtcLikeCurrency
 value      isBtcUsdRateQuoteFresh
 value      isBuyerCountryEligible
+value      isBuyerOrderPaid
 value      isCartAvailabilityReadComplete
 value      isCartHudPreparationEnabled
 value      isCartProductAvailabilityBlocking
@@ -1638,6 +1655,7 @@ value      isCheckoutPartnerCode
 value      isCheckoutPublicZapMode
 value      isCommerceReadIncomplete
 value      isCompleteProtectedInboxRead
+value      isCompletedMerchantStatus
 value      isConduitConfigured
 value      isConduitMarketOrigin
 value      isConduitMerchantOrigin
@@ -1660,6 +1678,7 @@ value      isListingMarketVisible
 value      isListingPurchasable
 value      isMainnet
 value      isMarketBrowseRefreshStale
+value      isMerchantInvoicePaymentActionBound
 value      isMerchantOrderAccepted
 value      isMerchantOrderPaid
 value      isMockPayments
@@ -1667,6 +1686,7 @@ value      isMsatsLikeCurrency
 value      isNwcPrePublishDiagnosticCode
 value      isNwcWalletRefusalErrorCode
 value      isOrderCompanionNotificationRumor
+value      isOrderPaymentRunning
 value      isOrderPublicZapMode
 value      isPaymentProofEvidenceMessage
 value      isPerspectiveMarketplaceRead
@@ -1726,6 +1746,7 @@ value      matchesConversationSearch
 value      matchesMerchantOrderAcceptance
 value      mediaServerPreferenceEvidenceFacts
 value      merchantOrderAcceptanceBindings
+value      mergeBuyerOrderConversations
 value      mergeEventSourceRelayUrls
 value      mergeInboxDeclarationEvidence
 value      mergeInboxDeclarationEvidenceBatch
@@ -1791,6 +1812,7 @@ value      nwcGetInfo
 value      nwcLookupInvoice
 value      nwcMakeInvoice
 value      nwcPayInvoice
+value      observeOrderPublicZapReceipt
 value      orderAccountNetworkRelayRows
 value      orderBuyerIdentityKindSchema
 value      orderEquivalentAccountRelayOperations
@@ -1865,6 +1887,7 @@ value      prepareAccountNetworkPreferencesPresentation
 value      prepareCartFulfillment
 value      prepareCheckoutIntent
 value      prepareGuestProjectTip
+value      prepareMerchantInvoicePaymentAction
 value      prepareProductCatalog
 value      prepareProductDeletionDeliveryJob
 value      prepareProductDeletionResolver
@@ -1903,6 +1926,7 @@ value      pruneShopperTrustSnapshots
 value      pubkeyToNpub
 value      publicRelayHintUrls
 value      publishAccountNetworkMutation
+value      publishBuyerOrderMessage
 value      publishContactListUpdate
 value      publishExactProductShippingRelay
 value      publishMediaServerPreferences
@@ -1948,6 +1972,7 @@ value      reconcileCartHudMerchant
 value      reconcileInterruptedOrderPayment
 value      reconcileInterruptedOrderProofDelivery
 value      reconcileLegacyInterruptedOrderPayment
+value      reconcileOrderPaymentForDisplay
 value      reconcileOwnerRelayListEvidence
 value      reconcileProductRecordsWithDeletions
 value      reconcileProductRecordsWithRevisions
@@ -1995,6 +2020,7 @@ value      requirePublishableContactListSnapshot
 value      requiredProductListingRecoveryRelayUrls
 value      requiresAcceptedOrderPaymentContinuation
 value      requiresRemoteSignerSessionCleanup
+value      resendOrderProof
 value      resolveAnonZapMerchantLud16
 value      resolveAuthConnectionMethod
 value      resolveCartShippingCost
@@ -2043,6 +2069,10 @@ value      revokeAuthSessionAuthority
 value      rollbackAndAbandonRemoteSignerConnection
 value      rollbackAuthSession
 value      rollbackNewRemoteSignerSession
+value      runOrderPayment
+value      runOrderPaymentWithRenewedInvoice
+value      runOrderPrivateFallback
+value      runOrderRetryPayment
 value      sameOrderedMediaServerList
 value      sanitizeNwcRelayHosts
 value      sanitizePhoneInput
@@ -2099,6 +2129,7 @@ value      shopperShippingPresetSchema
 value      shopperTrustSnapshotIsExpired
 value      shouldCloseProtectedConnectionsForScopeTransition
 value      shouldEnforceNip01ProfileMinimumFields
+value      shouldPreserveCheckoutOrderAttempt
 value      shouldRetireAuthSessionAfterAuthorityChange
 value      snapshotRelayHealth
 value      sortStoreFacetOptionsByRecentPublisher
@@ -2106,9 +2137,11 @@ value      splitMerchantHydrationTargets
 value      stageOrderRelayDelivery
 value      stagePrivateDelivery
 value      statusUpdateMessageSchema
+value      submitExternalPaymentProof
 value      subscribeAccountNetworkLocalState
 value      subscribeLocalProductDeletionChanges
 value      subscribeLocalProductRevisionChanges
+value      subscribeOrderPayment
 value      subscribeRelayAuthenticationEvidence
 value      subscribeRelaySettingsChanges
 value      subscribeToAccountSignerChanges
@@ -2156,6 +2189,7 @@ value      validateAnonZapRequestDraft
 value      validateGuestContactFields
 value      validateGuestShippingFields
 value      validateLightningInvoiceForPayment
+value      validateMerchantInvoicePaymentAction
 value      validateProductDeletionEvent
 value      validateProjectTipAmount
 value      validateProjectTipMetadata

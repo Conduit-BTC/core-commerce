@@ -710,3 +710,49 @@ export {
   checkOrderPaymentAddressForRenewal,
   checkOrderPaymentAddressUpdate,
 } from "./engine/shop/order-payment-address"
+export {
+  getDeliveryNotice,
+  shouldPreserveCheckoutOrderAttempt,
+} from "./protocol/orders/order-publish-rules"
+export {
+  publishBuyerOrderMessage,
+  type BuyerOrderSigningIdentity,
+} from "./engine/shop/order-publish"
+export {
+  mergeBuyerOrderConversations,
+  type BuyerConversation,
+} from "./protocol/orders/buyer-order-conversations"
+export {
+  canObserveOrderPublicZapReceipt,
+  canSubmitExternalPaymentReport,
+} from "./protocol/checkout/order-payment-rules"
+export {
+  getOrderPaymentState,
+  isMerchantInvoicePaymentActionBound,
+  isOrderPaymentRunning,
+  observeOrderPublicZapReceipt,
+  prepareMerchantInvoicePaymentAction,
+  resendOrderProof,
+  runOrderPayment,
+  runOrderPaymentWithRenewedInvoice,
+  runOrderPrivateFallback,
+  submitExternalPaymentProof,
+  subscribeOrderPayment,
+  validateMerchantInvoicePaymentAction,
+  type OrderPaymentContext,
+  type OrderPaymentDependencies,
+} from "./engine/shop/order-payment-service"
+export { getNextOrderPaymentLeaseExpiry } from "./protocol/checkout/order-payment-recovery"
+export { reconcileOrderPaymentForDisplay } from "./engine/shop/order-payment-recovery"
+export { runOrderRetryPayment } from "./engine/shop/order-payment-retry"
+export {
+  canClaimManualInvoiceReport,
+  deriveManualInvoiceAccess,
+  deriveOrderHeaderStatus,
+  getOrderFilterPhase,
+  isBuyerOrderPaid,
+  isCompletedMerchantStatus,
+  type OrderHeaderStatus,
+  type OrderViewModel,
+} from "./protocol/orders/order-view"
+export { buildOrderViewModel } from "./engine/shop/order-tracking"

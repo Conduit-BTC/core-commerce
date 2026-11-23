@@ -62,6 +62,34 @@ import {
   getCheckoutPaymentTargetValue,
   checkOrderPaymentAddressUpdate,
   type OrderPaymentAddressUpdate,
+  mergeBuyerOrderConversations,
+  type BuyerConversation,
+  getDeliveryNotice,
+  publishBuyerOrderMessage,
+  canObserveOrderPublicZapReceipt,
+  getOrderPaymentState,
+  isOrderPaymentRunning,
+  isMerchantInvoicePaymentActionBound,
+  observeOrderPublicZapReceipt,
+  prepareMerchantInvoicePaymentAction,
+  resendOrderProof,
+  runOrderPrivateFallback,
+  runOrderPaymentWithRenewedInvoice,
+  submitExternalPaymentProof,
+  subscribeOrderPayment,
+  validateMerchantInvoicePaymentAction,
+  type OrderPaymentContext,
+  getNextOrderPaymentLeaseExpiry,
+  reconcileOrderPaymentForDisplay,
+  runOrderRetryPayment,
+  buildOrderViewModel,
+  canClaimManualInvoiceReport,
+  deriveManualInvoiceAccess,
+  deriveOrderHeaderStatus,
+  getOrderFilterPhase,
+  isBuyerOrderPaid,
+  type OrderHeaderStatus,
+  type OrderViewModel,
 } from "@conduit/core"
 
 import {
@@ -112,56 +140,20 @@ import {
   PaymentTargetSelectContent,
   PaymentTargetSelectValue,
 } from "../components/PaymentTargetSelectContent"
-import {
-  mergeBuyerOrderConversations,
-  type BuyerConversation,
-} from "../lib/orderConversations"
 import { fetchStoreProducts } from "../lib/storeProducts"
 import { getOrderReplyInboxNotice } from "../lib/order-reply-inbox-notice"
 import { useShopperPricing } from "../hooks/useShopperPricing"
 import { useWallets } from "@conduit/core/react/useWallets"
 import {
   buildOrderTimeline,
-  buildOrderViewModel,
-  canClaimManualInvoiceReport,
-  deriveManualInvoiceAccess,
-  deriveOrderHeaderStatus,
-  getOrderFilterPhase,
   getOrderPaymentFailureDetail,
   getOrderPaymentMethodLabel,
-  isBuyerOrderPaid,
-  type OrderHeaderStatus,
-  type OrderViewModel,
 } from "../lib/order-view"
-import {
-  canObserveOrderPublicZapReceipt,
-  getOrderPaymentState,
-  isOrderPaymentRunning,
-  isMerchantInvoicePaymentActionBound,
-  observeOrderPublicZapReceipt,
-  prepareMerchantInvoicePaymentAction,
-  resendOrderProof,
-  runOrderPrivateFallback,
-  runOrderPaymentWithRenewedInvoice,
-  submitExternalPaymentProof,
-  subscribeOrderPayment,
-  validateMerchantInvoicePaymentAction,
-  type OrderPaymentContext,
-} from "../lib/order-payment-service"
-import {
-  getNextOrderPaymentLeaseExpiry,
-  reconcileOrderPaymentForDisplay,
-} from "../lib/order-payment-recovery"
 
 type PriceFormatter = (
   price: CommercePriceLike,
   options?: ShopperPriceDisplayOptions
 ) => ShopperPriceDisplay
-import {
-  getDeliveryNotice,
-  publishBuyerOrderMessage,
-} from "../lib/order-publish"
-import { runOrderRetryPayment } from "../lib/order-payment-retry"
 
 type OrdersSearch = {
   order?: string

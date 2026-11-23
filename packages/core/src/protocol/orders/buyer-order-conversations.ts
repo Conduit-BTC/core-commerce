@@ -1,31 +1,8 @@
-import {
-  type CommerceResult,
-  type OrderLifecycle,
-  getOrderConversationId,
-  getCachedBuyerConversationList,
-  getBuyerConversationList,
-  type BuyerConversationSummary,
-} from "@conduit/core"
+import type { OrderLifecycle } from "../checkout/model"
+import { getOrderConversationId } from "./order-conversation"
+import type { BuyerConversationSummary } from "./order-conversation-summary"
 
 export type BuyerConversation = BuyerConversationSummary
-
-export async function fetchBuyerConversations(
-  buyerPubkey: string
-): Promise<CommerceResult<BuyerConversation[]>> {
-  return await getBuyerConversationList({
-    principalPubkey: buyerPubkey,
-    limit: 200,
-  })
-}
-
-export async function fetchCachedBuyerConversations(
-  buyerPubkey: string
-): Promise<CommerceResult<BuyerConversation[]>> {
-  return await getCachedBuyerConversationList({
-    principalPubkey: buyerPubkey,
-    limit: 200,
-  })
-}
 
 export interface BuyerOrderEntry {
   id: string

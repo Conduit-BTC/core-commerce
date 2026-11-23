@@ -140,6 +140,11 @@ import {
   getCheckoutPaymentTargetValue,
   resolveCheckoutPaymentTarget,
   type CheckoutPaymentTarget,
+  publishBuyerOrderMessage,
+  shouldPreserveCheckoutOrderAttempt,
+  type BuyerOrderSigningIdentity,
+  runOrderPayment,
+  type OrderPaymentContext,
 } from "@conduit/core"
 import {
   Avatar,
@@ -200,15 +205,6 @@ import {
   SHIPPING_PHONE_ERROR_ID,
   shippingFieldLabel,
 } from "../lib/checkout-validation"
-import {
-  publishBuyerOrderMessage,
-  shouldPreserveCheckoutOrderAttempt,
-  type BuyerOrderSigningIdentity,
-} from "../lib/order-publish"
-import {
-  runOrderPayment,
-  type OrderPaymentContext,
-} from "../lib/order-payment-service"
 import { useCheckoutIntentImport } from "../hooks/useCheckoutIntentImport"
 
 import { formatBalanceFreshness } from "../lib/wallet-readiness"
