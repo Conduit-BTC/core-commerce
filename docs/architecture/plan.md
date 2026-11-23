@@ -152,13 +152,13 @@ Deferred, with reasons:
 
 - **`verify-worker.ts`** stays in `legacy/` beside `verified-public-event.ts`,
   which builds the Worker URL relative to its own file. Both move when that
-  file is split (map step 4d).
+  file is split (map step 4d). Done in phase 4.
 - **Four files the map lists as pure are not**: `account-network-evidence.ts`,
   `account-network-routing-policy.ts`, `network-preference-delivery.ts` and
   `product-deletion.ts` import `isVerifiedNostrEvent` from
   `verified-public-event.ts` (a Worker pool and a `window` read) at runtime,
   directly or through each other. They wait in `legacy/` for step 4d. The
-  provably pure set is 26 files, not 30.
+  provably pure set is 26 files, not 30. Moved in phase 4.
 - **Index-only entry outside `protocol/`.** For `engine/messaging`,
   `engine/runtime`, `engine/wallet` and `platform-web/signers` an index would
   close a runtime import cycle through a file that is still tangled with
@@ -269,13 +269,121 @@ type-only imports remain. Three reach `Product` and zod-inferred types in
 (`auth-session.ts`, `private-message-primitives.ts`, `orders.ts`). All six go
 with the phase 4 splits of those files.
 
-### 4. Split mixed files
+### 4. Split mixed files — five root splits done
 
 - Files that mix pure rules with storage or relay calls are split: rules to
   `protocol/`, I/O to `platform-web/` or `engine/`.
 - Largest first: `commerce.ts`, `relay-publish.ts`, `relay-reader.ts`,
   `schemas/index.ts`, `db/index.ts`.
 - Reset the database schema to version 1 as part of the `db` split.
+
+#### The five root splits (map step 4) — done
+
+Done on `restructure` on 2026-11-22, one commit per file plus one for the
+files they unblocked. Code was moved, not rewritten; where an entry point
+needed configuration, a pure version that takes it as an argument went to
+`protocol/` and a thin wrapper with the old signature stayed in `legacy/`.
+
+| File                       | Now                                                                                                                                                                                                                                               | Left in place, and why                                                                                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config.ts`                | No environment or `window` read. `defineConduitConfig` (pure, validating) and `configure`. Registry types and the URL normaliser in `protocol/network/app-relay-registry.ts`. Each app has `src/env.ts`, the first import of `main.tsx`.          | The first-party relay set (`CANONICAL_*`), `conduitAppConfigInput` and the relay-map banner stay in `config.ts`: the relay policy check allows relay URLs in that file only. |
+| `relay-settings.ts`        | `protocol/network`: `relay-url.ts`, `relay-list-codec.ts`, `relay-settings-model.ts`. `platform-web`: `storage/relay-settings-store.ts`, `relay/relay-info-scan.ts`, `signers/nip07-relay-preferences.ts`.                                        | 526 lines: the E2E-isolation normalisers, default settings, plan selectors and inbox candidates, all of which read `config` or stored settings.                              |
+| `nip89.ts`                 | `protocol/kernel/nip89.ts`: every rule takes the app identity as an argument.                                                                                                                                                                     | The two first-party identities and the entry points that look one up by app id. Callers still pass an app id; a codec gets the identity argument when it is split.           |
+| `verified-public-event.ts` | `protocol/kernel/verified-event-table.ts` (the one table, the synchronous check) and `verified-event.ts` (safe names). `platform-web/relay/public-event-verification.ts` (Worker pool, `admitPublicEvent`, `verifySignedEvents`) with the worker. | A re-export at the old path.                                                                                                                                                 |
+| `lightning.ts`             | `protocol/checkout/lightning-invoice.ts` (network-dependent functions take the network as an argument). `wallets/lightning-address/lnurl.ts`. `normalizePubkey` to `protocol/kernel/pubkey.ts`.                                                   | `waitForZapReceipt` (reads relays) and eight wrappers that pass `config.lightningNetwork`.                                                                                   |
+
+Configuration, as built:
+
+- `defineConduitConfig({ network: { defaultRelay, ... }, ... })` returns the
+  resolved `ConduitConfig`. `network.defaultRelay` is required; without it the
+  call throws a message naming the setting and `VITE_DEFAULT_RELAY_URL`. With
+  no `network.appRelays`, every relay role is the default relay, which is the
+  template case.
+- `configure(config)` puts it in force. The exported `config` object keeps its
+  shape; before `configure` every property throws an error naming
+  `configure()`, after it the object is plain data.
+- The first-party apps pass today's relay set explicitly through
+  `conduitAppConfigInput(env)`. `VITE_DEFAULT_RELAY_URL` overrides the default
+  relay; unset, it is `wss://relay.conduit.market`. For these apps it keeps
+  its old effect (an extra public read relay) and does not change the relay
+  registry.
+- No module of core or `ui` reads `config` while it is being imported. A
+  production bundle evaluates shared chunks before the entry module, so
+  "import the env module first" is not enough on its own; the two module-scope
+  reads were made lazy, and `tests/core-import-before-configure.test.ts` keeps
+  it that way.
+- `bun test` preloads `scripts/support/configure_core.ts` (first-party
+  settings, `VITE_*` overrides from the process environment). Scripts that
+  import core import it first.
+
+Verification admission: the table can record an event as verified without
+checking it, and the Worker pool now reaches it from another module. Only
+`verified-event.ts` and `public-event-verification.ts` may import the table
+file; a test enforces that, the kernel index does not export it, and the
+package blocks it as a subpath.
+
+Then moved to `protocol/`, pure now that they import no mixed module:
+`account-network-evidence`, `account-network-routing-policy`,
+`network-preference-delivery`, `relay-authority` (network), `product-deletion`,
+`product-schema` (catalog), `shipping-policy-model` (shipping).
+
+Public names added: `defineConduitConfig`, `configure`, `isConduitConfigured`,
+`ConduitConfigInput`, `ConduitNetworkConfigInput` (root and `./config`);
+`conduitAppConfigInput`, `configureConduitApp`, `ConduitAppEnv` (`./config`
+only). None removed. `./protocol/kernel/verified-event-table` is a blocked
+subpath.
+
+Boundary check after this pass (violations, of which type-only):
+
+| Rule                                                  | Before | After | Type-only after |
+| ----------------------------------------------------- | ------ | ----- | --------------- |
+| `protocol/` imports outside `protocol/`               | 6      | 9     | 9               |
+| `protocol/` direct I/O                                | 0      | 0     | 0               |
+| `engine/` imports outside `protocol/`                 | 68     | 57    | 11              |
+| `engine/shop` and `engine/merchant` import each other | 0      | 0     | 0               |
+| `platform-web/` imports above `engine/ports`          | 31     | 26    | 2               |
+| `wallets/` imports above `engine/ports`               | 8      | 4     | 1               |
+| `react/` imports below `sdk/`                         | 30     | 27    | 1               |
+
+Total 123, down from 143. `protocol/` is 61 files and about 11,500 lines;
+`legacy/` is 60 files and about 58,600 lines.
+
+Deferred, with reasons:
+
+- **`--enforce-types` is still off for `protocol`.** Nine type-only imports
+  remain. Five are the old ones that need `schemas/index.ts`, `types/index.ts`,
+  `orders.ts` and `private-message-primitives.ts` split (zod-inferred
+  `Product` and `ProductSchema`, `ParsedOrderMessage`, `ParsedDirectMessage`).
+  Four are new: `account-network-evidence` and
+  `account-network-routing-policy` describe read results whose types are
+  declared in `engine/runtime`, `platform-web/relay` and `legacy/`. One old
+  one (`AuthSessionMetadata`) was removed.
+- **Core still reads the environment in three other files**:
+  `build-info.ts`, `pricing/rates.ts` and `context/AuthContext.tsx`. They were
+  never part of `config.ts`; they become config fields in phase 8 (or leave
+  core, for `build-info.ts`).
+- **The first-party relay preset is still inside core** (`config.ts`), and
+  `order-relay-delivery.ts`, `AuthContext.tsx` and `ui`'s
+  `RelaySettingsPanel.tsx` still import `CANONICAL_*` constants directly.
+  Phase 8.
+- **Files still held in `legacy/` by one import each**: `product-reference.ts`
+  (an E2E-isolation normaliser that reads `config`), `order-status.ts`,
+  `order-summary.ts`, `commerce-message-codec.ts` and
+  `commerce-conversation-projections.ts` (`schemas/index.ts` and `orders.ts`),
+  `product-family.ts` and `commerce-product-selection.ts` (`products.ts`),
+  `anon-zap-checkout.ts` (`products.ts`, `shipping.ts`), `mock-invoice.ts`
+  (`config`). `merchant-inventory.ts` has no runtime import outside
+  `protocol/` but does its work through a database handle passed in; the map
+  has it as a split, not a move.
+- **Module-level caches in `protocol/`** besides the verified-event table: a
+  memo of relay URL normalisation (`relay-url.ts`, moved with the code), a
+  memo of verified BOLT11 signatures (`lightning-invoice.ts`, moved with the
+  code), and two that were already there (`signed-event.ts`,
+  `relay-read-provenance.ts`). None changes an answer, but the blueprint
+  allows one table; either the rule or the caches need an owner decision.
+- **Test fixture harnesses** under `apps/*/src/test-fixtures` are not loaded
+  by anything in the repo. If one is used as a page entry it must import the
+  app's `env` module first.
 
 ### 5. Empty the logic out of `ui`
 
