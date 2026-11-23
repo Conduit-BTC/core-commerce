@@ -38,9 +38,23 @@ here.
 - The market dev server binds to the LAN by default.
 - One load of the merchant Orders page hung past 30 seconds; not reproduced.
 
+## From the order run after the core split (2026-11-23)
+
+- In mock mode, after the merchant confirms payment by hand, the buyer's order
+  progress says "Payment sent: Payment of 4,300 sats was sent over Lightning"
+  and shows "Sending receipt to merchant" as in progress, although the buyer
+  never paid.
+- On an isolated local relay the buyer app's home page, with its default
+  "Following + Conduit" perspective, shows "Products couldn't be loaded. Retry
+  to check again." The merchant storefront and product pages load.
+- In mock mode the merchant can only send the fake invoice through the "Paste
+  BOLT11 manually" source unless a Lightning address or wallet is set up; the
+  pasted text is ignored and a fake invoice is sent.
+- A product image URL on `example.com` is refused as not a public network
+  destination.
+
 ## From the automatic inbox work
 
-- Not yet exercised in a browser.
 - Two tabs checking out at once can each sign an inbox list.
 - Checkout now waits for the inbox lookup (cached 5 minutes when present;
   otherwise up to about 9 seconds).

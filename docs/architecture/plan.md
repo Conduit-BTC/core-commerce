@@ -566,6 +566,17 @@ type-only import left to remove (a relay-reader type named by the
 account-network evidence model), after which `--enforce-types` can be turned
 on for it.
 
+#### Checkpoint: order run on a local relay — passed
+
+Run on 2026-11-23 after the core split, in mock mode with throwaway keys
+against the local relay only. Publish shipping rates and a product, order
+two, accept (stock 5 to 3), mock invoice, payment confirmed by hand, ship
+with tracking, deliver, one message each way. Both apps showed the order
+complete and no page raised an error. The automatic private inbox
+declaration was published for the merchant (at first product publish) and
+for the buyer (at checkout). Not covered: a real Lightning payment, and so
+proof verification.
+
 ### 5. Empty the logic out of `ui`
 
 - Business logic in `ui` components (the wallet screen, relay settings, media

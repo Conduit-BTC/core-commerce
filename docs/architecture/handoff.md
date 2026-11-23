@@ -79,7 +79,17 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
    the reconciliation workflow inside the five files that moved whole into
    `storage-dexie` (`order-lifecycle` and the stock files are money and stock
    paths), and giving each workflow that lands in `engine/` its storage port.
-3. **Checkpoint: full order run on a local relay.**
+3. **Checkpoint: full order run on a local relay** — passed 2026-11-23,
+   after the core split. Mock mode, throwaway keys, nothing left the machine.
+   The merchant published shipping rates and a product with 5 in stock; the
+   buyer ordered 2 (4,300 sats with shipping); the merchant accepted (stock
+   went to 3 and the listing was republished), sent the mock invoice,
+   confirmed payment by hand, sent tracking and marked delivery; both apps
+   show the order complete; a message went each way. Both accounts got
+   their private inbox declaration published automatically, which is the
+   first time that feature ran in a browser. No page errors. What looked
+   wrong is in `known-issues.md`. The step scripts are in
+   `~/core-commerce-tools/order-run/` on the VM.
 4. **Sign-in and large hooks** (map step 8). The owner asked to borrow
    mkstack's login design. Default if no answer: keep the existing signers and
    `nostr-tools`, and reshape the API like mkstack's (a list of logins, one
@@ -125,7 +135,8 @@ Use throwaway keys. Mock mode has no buyer payment path yet, so a mock order
 moves forward by the merchant confirming payment by hand. For real Lightning
 add `VITE_LIGHTNING_NETWORK=mainnet`; that needs wallet connections from the
 owner. The earlier Playwright scripts were in a temporary folder and are gone;
-they will need rewriting for the checkpoints.
+they were rewritten on 2026-11-23 as step scripts kept outside the repo
+(`~/core-commerce-tools/order-run/` on the VM).
 
 ## Open questions for the owner
 
