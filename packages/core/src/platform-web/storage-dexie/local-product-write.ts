@@ -26,9 +26,9 @@ export {
 import {
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,
-  isProductListingEventReplayEligible,
   isTerminalRecoverableProductListingJob,
-} from "../../legacy/product-listing-delivery"
+} from "../../protocol/catalog/product-listing-delivery-family"
+import { isProductListingEventReplayEligible } from "../../protocol/catalog/product-listing-delivery-job"
 import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import { admitPublicEvent } from "../relay/public-event-verification"

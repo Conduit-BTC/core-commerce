@@ -1,12 +1,11 @@
-import {
-  db,
-  type ProductDeletionDeliveryJob,
-  type ProductDeletionDeliveryState,
-  type ProductDeletionRelayDelivery,
-  type ProductDeletionRelayDeliveryStatus,
-  type ProductDeletionRelayRole,
-  type ProductDeletionRelayTarget,
-  type ProductListingDeliveryJob,
+import type {
+  ProductDeletionDeliveryJob,
+  ProductDeletionDeliveryState,
+  ProductDeletionRelayDelivery,
+  ProductDeletionRelayDeliveryStatus,
+  ProductDeletionRelayRole,
+  ProductDeletionRelayTarget,
+  ProductListingDeliveryJob,
 } from "../db"
 import { normalizePublicWebSocketUrl } from "../protocol/network"
 import {
@@ -37,6 +36,20 @@ import {
   relayTargetsFromUrls,
   type RelayTarget,
 } from "../protocol/network/relay-authority"
+import {
+  cloneJob,
+  cloneRelayPlan,
+  cloneSignedEvent,
+  signedEventMatches,
+} from "../protocol/catalog/product-deletion-delivery-job"
+import type { ProductDeletionOutboxRepository } from "../engine/ports/product-deletion-outbox-repository"
+import { dexieProductDeletionOutboxRepository } from "../platform-web/storage-dexie/product-deletion-outbox-repository"
+import {
+  getCompanionProductListingOutboxRow,
+  loadProductListingOutboxRowsByDeletionAuthor,
+} from "../platform-web/storage-dexie/product-listing-outbox-repository"
+
+export type { ProductDeletionOutboxRepository } from "../engine/ports/product-deletion-outbox-repository"
 
 const DEFAULT_RETRY_DELAY_MS = 30_000
 const MAX_REJECTED_RETRY_DELAY_MS = 30 * 60_000
@@ -120,10 +133,8 @@ export async function collectProductDeletionAcknowledgedSourceRelayUrls(
 export async function readProductDeletionAcknowledgedSourceRelayUrls(
   signedDeletion: SignedPublicNostrEvent
 ): Promise<string[]> {
-  const jobs = await db.productListingOutbox
-    .where("merchantPubkey")
-    .equals(signedDeletion.pubkey)
-    .toArray()
+  const jobs =
+    await loadProductListingOutboxRowsByDeletionAuthor(signedDeletion)
   return collectProductDeletionAcknowledgedSourceRelayUrls(signedDeletion, jobs)
 }
 
@@ -161,21 +172,6 @@ export type ProductDeletionRelayPublisher = (input: {
   >
 }) => Promise<ProductDeletionPublisherResult>
 
-/**
- * The small persistence boundary keeps delivery deterministic and testable.
- * Production uses Dexie; tests and non-browser runtimes can inject another
- * durable repository with the same atomic-update behavior.
- */
-export interface ProductDeletionOutboxRepository {
-  add(job: ProductDeletionDeliveryJob): Promise<void>
-  get(id: string): Promise<ProductDeletionDeliveryJob | undefined>
-  listUndelivered(): Promise<ProductDeletionDeliveryJob[]>
-  update(
-    id: string,
-    updater: (current: ProductDeletionDeliveryJob) => ProductDeletionDeliveryJob
-  ): Promise<ProductDeletionDeliveryJob>
-}
-
 export interface ProductDeletionDeliveryOptions {
   repository?: ProductDeletionOutboxRepository
   /** Active account, if any. This never changes the persisted job author. */
@@ -202,40 +198,6 @@ export interface ProductDeletionDeliveryOptions {
   getCompanionListingJob?: (
     jobId: string
   ) => Promise<ProductListingDeliveryJob | undefined>
-}
-
-function cloneSignedEvent(
-  event: SignedPublicNostrEvent | VerifiedNostrEvent
-): SignedPublicNostrEvent {
-  return {
-    id: event.id,
-    pubkey: event.pubkey,
-    created_at: event.created_at,
-    kind: event.kind,
-    tags: event.tags.map((tag) => [...tag]),
-    content: event.content,
-    sig: event.sig,
-  }
-}
-
-function cloneRelayPlan(
-  plan: readonly ProductDeletionRelayTarget[]
-): ProductDeletionRelayTarget[] {
-  return plan.map((target) => ({
-    relayUrl: target.relayUrl,
-    roles: [...target.roles],
-    // Layer flags record positive provenance at staging time. Preserve them for
-    // diagnostics; retry derives current candidates from author_write and lets
-    // the shared admission gate prove which authority remains available.
-    ...(target.appRelay === true ? { appRelay: true } : {}),
-    ...(target.personalRelay === true ? { personalRelay: true } : {}),
-  }))
-}
-
-function cloneRelayDelivery(
-  deliveries: readonly ProductDeletionRelayDelivery[]
-): ProductDeletionRelayDelivery[] {
-  return deliveries.map((delivery) => ({ ...delivery }))
 }
 
 function persistedTargetRelaySources(
@@ -326,15 +288,6 @@ function persistedTargetRelaySources(
     personalRelayUrls: personalRelay ? [relayUrl] : [],
     independentRelayUrls: target.roles.includes("source") ? [relayUrl] : [],
     relayTarget,
-  }
-}
-
-function cloneJob(job: ProductDeletionDeliveryJob): ProductDeletionDeliveryJob {
-  return {
-    ...job,
-    signedEvent: cloneSignedEvent(job.signedEvent),
-    relayPlan: cloneRelayPlan(job.relayPlan),
-    relayDelivery: cloneRelayDelivery(job.relayDelivery),
   }
 }
 
@@ -516,28 +469,6 @@ function relayPlanMatches(
   )
 }
 
-function signedEventMatches(
-  left: SignedPublicNostrEvent,
-  right: SignedPublicNostrEvent
-): boolean {
-  return (
-    left.id === right.id &&
-    left.pubkey === right.pubkey &&
-    left.created_at === right.created_at &&
-    left.kind === right.kind &&
-    left.content === right.content &&
-    left.sig === right.sig &&
-    left.tags.length === right.tags.length &&
-    left.tags.every(
-      (tag, index) =>
-        tag.length === right.tags[index]?.length &&
-        tag.every(
-          (value, valueIndex) => value === right.tags[index]?.[valueIndex]
-        )
-    )
-  )
-}
-
 function normalizeCompanionListingJobId(
   raw: string | undefined
 ): string | undefined {
@@ -547,49 +478,6 @@ function normalizeCompanionListingJobId(
     throw new Error("Product deletion companion listing job id is invalid")
   }
   return normalized
-}
-
-const dexieProductDeletionOutboxRepository: ProductDeletionOutboxRepository = {
-  async add(job) {
-    await db.productDeletionOutbox.add(cloneJob(job))
-  },
-
-  async get(id) {
-    const job = await db.productDeletionOutbox.get(id)
-    return job ? cloneJob(job) : undefined
-  },
-
-  async listUndelivered() {
-    const jobs = await db.productDeletionOutbox
-      .filter(
-        (job) =>
-          job.state !== "delivered" && job.state !== "superseded_unpublished"
-      )
-      .toArray()
-    return jobs.map(cloneJob)
-  },
-
-  async update(id, updater) {
-    return db.transaction("rw", db.productDeletionOutbox, async () => {
-      const current = await db.productDeletionOutbox.get(id)
-      if (!current) {
-        throw new Error("Product deletion delivery job not found")
-      }
-
-      const next = updater(cloneJob(current))
-      if (next.id !== id) {
-        throw new Error("Product deletion delivery job id is immutable")
-      }
-      if (
-        !signedEventMatches(next.signedEvent, current.signedEvent) ||
-        next.companionListingJobId !== current.companionListingJobId
-      ) {
-        throw new Error("Product deletion delivery intent is immutable")
-      }
-      await db.productDeletionOutbox.put(cloneJob(next))
-      return cloneJob(next)
-    })
-  },
 }
 
 function getRepository(
@@ -773,7 +661,7 @@ async function isCompanionListingReady(
 ): Promise<boolean> {
   const listing = await (options.getCompanionListingJob?.(
     deletionJob.companionListingJobId!
-  ) ?? db.productListingOutbox.get(deletionJob.companionListingJobId!))
+  ) ?? getCompanionProductListingOutboxRow(deletionJob))
   return isDeliveredCompanionListingForDeletion(listing, deletionJob)
 }
 
@@ -1322,7 +1210,7 @@ export async function getPendingProductDeletionDeliveries(
       try {
         listing = options.getCompanionListingJob
           ? await options.getCompanionListingJob(job.companionListingJobId)
-          : await db.productListingOutbox.get(job.companionListingJobId)
+          : await getCompanionProductListingOutboxRow(job)
       } catch {
         // A transient read must not starve unrelated jobs. The delivery gate
         // rechecks this companion and still refuses an unsafe tombstone.

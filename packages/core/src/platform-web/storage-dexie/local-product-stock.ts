@@ -8,9 +8,9 @@ import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,
-  isProductListingEventReplayEligible,
   isTerminalRecoverableProductListingJob,
-} from "../../legacy/product-listing-delivery"
+} from "../../protocol/catalog/product-listing-delivery-family"
+import { isProductListingEventReplayEligible } from "../../protocol/catalog/product-listing-delivery-job"
 import { parsePrivateOrderProductFields } from "../../legacy/products"
 import { readCurrentProductWriteRevision } from "./local-product-write"
 import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"

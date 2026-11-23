@@ -1,11 +1,9 @@
 import { config } from "../config"
-import {
-  db,
-  type ProductListingDeliveryJob,
-  type ProductListingDeliveryState,
-  type ProductListingRelayDelivery,
-  type ProductListingRelayDeliveryStatus,
-  type ProductListingRelayTarget,
+import type {
+  ProductListingDeliveryJob,
+  ProductListingDeliveryState,
+  ProductListingRelayDeliveryStatus,
+  ProductListingRelayTarget,
 } from "../db"
 import {
   configuredRelayTargets,
@@ -18,14 +16,39 @@ import {
   type RelayTarget,
 } from "../protocol/network/relay-authority"
 import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
-import { EVENT_KINDS } from "../protocol/kernel"
-import { readCurrentProductWriteRevision } from "../platform-web/storage-dexie/local-product-coordinate-lock"
 import { getConfiguredIsolatedE2eRelayUrl } from "./relay-settings"
 import { tryNormalizeRelayUrl } from "../protocol/network"
+import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {
-  isValidSignedPublicNostrEvent,
-  type SignedPublicNostrEvent,
-} from "../protocol/kernel"
+  cloneJob,
+  cloneRelayTargets,
+  cloneSignedEvent,
+  isProductListingEventReplayEligible,
+  isRetryableStatus,
+  relayTargetsMatch,
+  shippingPrerequisitesMatch,
+  signedEventsMatch,
+  startedDeliveryAttempt,
+} from "../protocol/catalog/product-listing-delivery-job"
+import {
+  assertSignedProductFamily,
+  getProductListingDeliveryJobId,
+  hasCommonAcknowledgedRelay,
+  isTerminalRecoverableProductListingJob,
+} from "../protocol/catalog/product-listing-delivery-family"
+import type { ProductListingOutboxRepository } from "../engine/ports/product-listing-outbox-repository"
+import { dexieProductListingOutboxRepository } from "../platform-web/storage-dexie/product-listing-outbox-repository"
+import { getProductDeletionOutboxRow } from "../platform-web/storage-dexie/product-deletion-outbox-repository"
+import { loadLocalProductWriteIntentRowsByListingJob } from "../platform-web/storage-dexie/local-product-write-intent-repository"
+import { getLocalProductShippingOutboxRow } from "../platform-web/storage-dexie/product-shipping-outbox-repository"
+
+export { isProductListingEventReplayEligible } from "../protocol/catalog/product-listing-delivery-job"
+export {
+  getProductListingDeliveryJobId,
+  hasCommonAcknowledgedRelay,
+  isTerminalRecoverableProductListingJob,
+} from "../protocol/catalog/product-listing-delivery-family"
+export type { ProductListingOutboxRepository } from "../engine/ports/product-listing-outbox-repository"
 
 const DEFAULT_RETRY_DELAY_MS = 30_000
 const MAX_PAIR_DELIVERY_CONCURRENCY = 6
@@ -92,30 +115,6 @@ export type ProductListingRelayPublisher = (input: {
   >
 }) => Promise<ProductListingPublisherResult>
 
-/**
- * The small persistence boundary keeps delivery deterministic and testable.
- * Production uses Dexie; tests and non-browser runtimes may inject another
- * repository with equivalent atomic-update behavior.
- */
-export interface ProductListingOutboxRepository {
-  add(job: ProductListingDeliveryJob): Promise<void>
-  get(id: string): Promise<ProductListingDeliveryJob | undefined>
-  listUndelivered(): Promise<ProductListingDeliveryJob[]>
-  /** Optional for injected repositories that do not support terminal recovery. */
-  listFailed?(merchantPubkey: string): Promise<ProductListingDeliveryJob[]>
-  /** Atomically compare selected local evidence and claim one exact replay pair. */
-  claimReplayAttempt?(
-    id: string,
-    eventId: string,
-    relayUrl: string,
-    timestamp: number
-  ): Promise<ProductListingDeliveryJob | null>
-  update(
-    id: string,
-    updater: (current: ProductListingDeliveryJob) => ProductListingDeliveryJob
-  ): Promise<ProductListingDeliveryJob>
-}
-
 export interface ProductListingDeliveryOptions {
   repository?: ProductListingOutboxRepository
   authenticatedPubkey?: string | null
@@ -176,47 +175,6 @@ export function getProductListingDeliveryRelayTarget(
   )[0]!
 }
 
-function cloneSignedEvent(
-  event: SignedPublicNostrEvent
-): SignedPublicNostrEvent {
-  return {
-    id: event.id,
-    pubkey: event.pubkey,
-    created_at: event.created_at,
-    kind: event.kind,
-    tags: event.tags.map((tag) => [...tag]),
-    content: event.content,
-    sig: event.sig,
-  }
-}
-
-function cloneRelayTargets(
-  targets: readonly ProductListingRelayTarget[]
-): ProductListingRelayTarget[] {
-  return targets.map((target) => ({ ...target }))
-}
-
-function cloneRelayDelivery(
-  deliveries: readonly ProductListingRelayDelivery[]
-): ProductListingRelayDelivery[] {
-  return deliveries.map((delivery) => ({ ...delivery }))
-}
-
-function cloneJob(job: ProductListingDeliveryJob): ProductListingDeliveryJob {
-  return {
-    ...job,
-    signedEvents: job.signedEvents.map(cloneSignedEvent),
-    relayTargets: cloneRelayTargets(job.relayTargets),
-    relayDelivery: cloneRelayDelivery(job.relayDelivery),
-    ...(job.localReplaySupersededBy
-      ? { localReplaySupersededBy: { ...job.localReplaySupersededBy } }
-      : {}),
-    ...(job.prerequisiteShippingEventIds
-      ? { prerequisiteShippingEventIds: [...job.prerequisiteShippingEventIds] }
-      : {}),
-  }
-}
-
 function normalizedCompanionDeletionJobId(
   raw: string | undefined
 ): string | undefined {
@@ -226,54 +184,6 @@ function normalizedCompanionDeletionJobId(
     throw new Error("Product listing companion deletion id is invalid")
   }
   return normalized
-}
-
-function signedEventMatches(
-  left: SignedPublicNostrEvent,
-  right: SignedPublicNostrEvent
-): boolean {
-  return (
-    left.id === right.id &&
-    left.pubkey === right.pubkey &&
-    left.created_at === right.created_at &&
-    left.kind === right.kind &&
-    left.content === right.content &&
-    left.sig === right.sig &&
-    left.tags.length === right.tags.length &&
-    left.tags.every(
-      (tag, index) =>
-        tag.length === right.tags[index]?.length &&
-        tag.every(
-          (value, valueIndex) => value === right.tags[index]?.[valueIndex]
-        )
-    )
-  )
-}
-
-function signedEventsMatch(
-  left: readonly SignedPublicNostrEvent[],
-  right: readonly SignedPublicNostrEvent[]
-): boolean {
-  return (
-    left.length === right.length &&
-    left.every((event, index) =>
-      right[index] ? signedEventMatches(event, right[index]) : false
-    )
-  )
-}
-
-function relayTargetsMatch(
-  left: readonly ProductListingRelayTarget[],
-  right: readonly ProductListingRelayTarget[]
-): boolean {
-  return JSON.stringify(left) === JSON.stringify(right)
-}
-
-function shippingPrerequisitesMatch(
-  left: readonly string[] | undefined,
-  right: readonly string[] | undefined
-): boolean {
-  return JSON.stringify(left ?? []) === JSON.stringify(right ?? [])
 }
 
 function normalizeShippingPrerequisiteIds(
@@ -382,140 +292,6 @@ function isApprovedPersistedRelayTarget(
   )
 }
 
-function assertSignedProductFamily(input: {
-  merchantPubkey: string
-  signedEvents: readonly SignedPublicNostrEvent[]
-}): void {
-  if (input.signedEvents.length === 0) {
-    throw new Error("Product listing delivery requires a signed product family")
-  }
-
-  const eventIds = new Set<string>()
-  for (const event of input.signedEvents) {
-    if (
-      event.kind !== EVENT_KINDS.PRODUCT ||
-      event.pubkey.toLowerCase() !== input.merchantPubkey ||
-      !isValidSignedPublicNostrEvent(event)
-    ) {
-      throw new Error(
-        "Product listing outbox requires valid signed kind-30402 events from one merchant"
-      )
-    }
-    if (eventIds.has(event.id)) {
-      throw new Error("Product listing delivery event ids must be unique")
-    }
-    eventIds.add(event.id)
-  }
-}
-
-export function getProductListingDeliveryJobId(
-  signedEvents: readonly SignedPublicNostrEvent[]
-): string {
-  if (signedEvents.length === 0) {
-    throw new Error("Product listing delivery requires a signed product family")
-  }
-  return `product-listing:${signedEvents.map((event) => event.id).join(":")}`
-}
-
-const dexieProductListingOutboxRepository: ProductListingOutboxRepository = {
-  async claimReplayAttempt(id, eventId, relayUrl, timestamp) {
-    return db.transaction(
-      "rw",
-      [
-        db.productListingOutbox,
-        db.products,
-        db.localProductWriteFrontiers,
-        db.productTombstones,
-      ],
-      async () => {
-        const job = await db.productListingOutbox.get(id)
-        const event = job?.signedEvents.find(
-          (candidate) => candidate.id === eventId
-        )
-        if (
-          !job ||
-          !event ||
-          !isProductListingEventReplayEligible(job, eventId)
-        )
-          return null
-        const dTag = event.tags.find(([name]) => name === "d")?.[1]
-        const current = await readCurrentProductWriteRevision(
-          `${event.kind}:${event.pubkey}:${dTag}`
-        )
-        if (
-          current.eventId !== eventId ||
-          current.eventCreatedAt !== event.created_at ||
-          current.exactEventDeleted ||
-          event.created_at <= current.deletionCreatedAt
-        )
-          return null
-        const pair = job.relayDelivery.find(
-          (delivery) =>
-            delivery.eventId === eventId && delivery.relayUrl === relayUrl
-        )
-        if (!pair || !isRetryableStatus(pair.status)) return null
-        const next = startedDeliveryAttempt(job, eventId, relayUrl, timestamp)
-        await db.productListingOutbox.put(next)
-        return cloneJob(next)
-      }
-    )
-  },
-  async add(job) {
-    await db.productListingOutbox.add(cloneJob(job))
-  },
-
-  async get(id) {
-    const job = await db.productListingOutbox.get(id)
-    return job ? cloneJob(job) : undefined
-  },
-
-  async listUndelivered() {
-    const jobs = await db.productListingOutbox
-      .filter((job) => job.state === "pending" || job.state === "partial")
-      .toArray()
-    return jobs.map(cloneJob)
-  },
-
-  async listFailed(merchantPubkey) {
-    const jobs = await db.productListingOutbox
-      .where("merchantPubkey")
-      .equals(merchantPubkey)
-      .filter((job) => job.state === "failed")
-      .toArray()
-    return jobs.map(cloneJob)
-  },
-
-  async update(id, updater) {
-    return db.transaction("rw", db.productListingOutbox, async () => {
-      const current = await db.productListingOutbox.get(id)
-      if (!current) {
-        throw new Error("Product listing delivery job not found")
-      }
-
-      const next = updater(cloneJob(current))
-      if (next.id !== id) {
-        throw new Error("Product listing delivery job id is immutable")
-      }
-      if (
-        next.merchantPubkey !== current.merchantPubkey ||
-        !signedEventsMatch(next.signedEvents, current.signedEvents) ||
-        !relayTargetsMatch(next.relayTargets, current.relayTargets) ||
-        next.companionDeletionJobId !== current.companionDeletionJobId ||
-        next.replacesRejectedListingJobId !==
-          current.replacesRejectedListingJobId ||
-        !shippingPrerequisitesMatch(
-          next.prerequisiteShippingEventIds,
-          current.prerequisiteShippingEventIds
-        )
-      ) {
-        throw new Error("Product listing delivery intent is immutable")
-      }
-      await db.productListingOutbox.put(cloneJob(next))
-      return cloneJob(next)
-    })
-  },
-}
-
 function getRepository(
   options?: ProductListingDeliveryOptions
 ): ProductListingOutboxRepository {
@@ -547,39 +323,6 @@ function getCurrentAuthenticatedPubkey(
   }
 }
 
-export function hasCommonAcknowledgedRelay(
-  job: ProductListingDeliveryJob
-): boolean {
-  return (
-    job.signedEvents.length > 0 &&
-    job.relayTargets.some((target) =>
-      job.signedEvents.every((event) =>
-        job.relayDelivery.some(
-          (delivery) =>
-            delivery.eventId === event.id &&
-            delivery.relayUrl === target.relayUrl &&
-            delivery.status === "acked"
-        )
-      )
-    )
-  )
-}
-
-/** Relay outcomes are immutable delivery evidence, not local replay authority. */
-export function isProductListingEventReplayEligible(
-  job: ProductListingDeliveryJob,
-  eventId: string
-): boolean {
-  return (
-    job.state !== "superseded_unpublished" &&
-    job.signedEvents.some((event) => event.id === eventId) &&
-    !Object.prototype.hasOwnProperty.call(
-      job.localReplaySupersededBy ?? {},
-      eventId
-    )
-  )
-}
-
 function hasReplayEligibleEvent(job: ProductListingDeliveryJob): boolean {
   return job.signedEvents.some((event) =>
     isProductListingEventReplayEligible(job, event.id)
@@ -592,10 +335,6 @@ function hasRetryableReplayPair(job: ProductListingDeliveryJob): boolean {
       isProductListingEventReplayEligible(job, delivery.eventId) &&
       isRetryableStatus(delivery.status)
   )
-}
-
-function isRetryableStatus(status: ProductListingRelayDeliveryStatus): boolean {
-  return status === "pending" || status === "timed_out"
 }
 
 function deriveDeliveryState(
@@ -747,7 +486,7 @@ async function isCompanionDeletionDurable(
   if (options.isCompanionDeletionDurable) {
     return await options.isCompanionDeletionDurable(eventId, listingJobId)
   }
-  const deletion = await db.productDeletionOutbox.get(eventId)
+  const deletion = await getProductDeletionOutboxRow(eventId)
   return deletion?.companionListingJobId === listingJobId
 }
 
@@ -759,10 +498,7 @@ async function shippingPrerequisiteEligibleRelays(
   if ((job.prerequisiteShippingEventIds ?? []).length === 0) return eligible
   const intents = options.isShippingPrerequisiteAcknowledged
     ? []
-    : await db.localProductWriteIntents
-        .where("listingJobId")
-        .equals(job.id)
-        .toArray()
+    : await loadLocalProductWriteIntentRowsByListingJob(job)
   for (const eventId of job.prerequisiteShippingEventIds ?? []) {
     if (options.isShippingPrerequisiteAcknowledged) {
       for (const relayUrl of [...eligible]) {
@@ -778,7 +514,7 @@ async function shippingPrerequisiteEligibleRelays(
       }
       continue
     }
-    const shipping = await db.localProductShippingOutbox.get(eventId)
+    const shipping = await getLocalProductShippingOutboxRow(eventId)
     if (
       !shipping ||
       shipping.signedEvent.id !== eventId ||
@@ -883,30 +619,6 @@ async function markDeliveryAttemptStarted(
     if (!isProductListingEventReplayEligible(current, eventId)) return current
     return startedDeliveryAttempt(current, eventId, relayUrl, timestamp)
   })
-}
-
-function startedDeliveryAttempt(
-  current: ProductListingDeliveryJob,
-  eventId: string,
-  relayUrl: string,
-  timestamp: number
-): ProductListingDeliveryJob {
-  return {
-    ...current,
-    relayDelivery: current.relayDelivery.map((delivery) =>
-      delivery.eventId === eventId &&
-      delivery.relayUrl === relayUrl &&
-      isRetryableStatus(delivery.status)
-        ? {
-            ...delivery,
-            status: "pending",
-            attemptCount: delivery.attemptCount + 1,
-            lastAttemptAt: timestamp,
-          }
-        : delivery
-    ),
-    updatedAt: timestamp,
-  }
 }
 
 async function markDeliveryOutcome(
@@ -1174,55 +886,6 @@ export async function getProductListingDelivery(
 ): Promise<ProductListingDeliveryJob | undefined> {
   const job = await getRepository(options).get(id)
   return job ? cloneJob(job) : undefined
-}
-
-/**
- * A failed signed family needs a new intentional delivery only when its exact
- * relay matrix has no retryable pair and no relay acknowledged the whole
- * family. Per-event ACKs on different relays do not release a companion
- * deletion or make the family usable as a whole.
- */
-export function isTerminalRecoverableProductListingJob(
-  job: ProductListingDeliveryJob
-): boolean {
-  if (
-    job.state !== "failed" ||
-    job.readyForDelivery === false ||
-    job.deliveryAttemptCount < 1 ||
-    job.signedEvents.length === 0 ||
-    job.relayTargets.length === 0 ||
-    job.relayDelivery.length !==
-      job.signedEvents.length * job.relayTargets.length
-  ) {
-    return false
-  }
-
-  try {
-    assertSignedProductFamily(job)
-  } catch {
-    return false
-  }
-
-  const expectedPairs = new Set(
-    job.signedEvents.flatMap((event) =>
-      job.relayTargets.map((target) => `${event.id}:${target.relayUrl}`)
-    )
-  )
-  if (expectedPairs.size !== job.relayDelivery.length) return false
-  if (hasCommonAcknowledgedRelay(job)) return false
-
-  return job.relayDelivery.every((delivery) => {
-    const pair = `${delivery.eventId}:${delivery.relayUrl}`
-    if (
-      !expectedPairs.has(pair) ||
-      (delivery.status !== "acked" && delivery.status !== "rejected") ||
-      delivery.attemptCount < 1
-    ) {
-      return false
-    }
-    expectedPairs.delete(pair)
-    return true
-  })
 }
 
 /**

@@ -1,12 +1,5 @@
 import { config } from "../config"
-import {
-  db,
-  type LocalProductShippingJob,
-  type LocalProductWriteFrontier,
-  type LocalProductWriteIntent,
-  type ProductListingDeliveryJob,
-  type ProductListingRelayTarget,
-} from "../db"
+import type { LocalProductShippingJob, ProductListingRelayTarget } from "../db"
 import {
   filterEligibleAccountRelayTargets,
   type AccountNetworkLocalStateRepository,
@@ -24,45 +17,28 @@ import {
   getProductListingDeliveryRelayTarget,
   isProductListingEventReplayEligible,
 } from "./product-listing-delivery"
-import { readCurrentProductWriteRevision } from "../platform-web/storage-dexie/local-product-write"
 import { publishSignedEventToRelay } from "./relay-publish"
 import type { RelayTarget } from "../protocol/network/relay-authority"
 import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
+import {
+  cloneJob,
+  listingCoordinate,
+  sameRelayPlan,
+  sameSignedEvent,
+} from "../protocol/shipping/local-product-shipping-job"
+import type {
+  CommittedProductShippingDelivery,
+  ProductShippingOutboxRepository,
+} from "../engine/ports/product-shipping-outbox-repository"
+import { createDexieProductShippingOutboxRepository } from "../platform-web/storage-dexie/product-shipping-outbox-repository"
+
+export type {
+  CommittedProductShippingDelivery,
+  ProductShippingOutboxRepository,
+} from "../engine/ports/product-shipping-outbox-repository"
 
 const DEFAULT_MAX_RELAY_ATTEMPTS = 6
 const DEFAULT_MAX_JOBS = 8
-
-export interface CommittedProductShippingDelivery {
-  shippingJob: LocalProductShippingJob
-  intent: LocalProductWriteIntent
-  listingJob: ProductListingDeliveryJob
-  currentFrontiers: LocalProductWriteFrontier[]
-  currentRevisions: Array<{
-    addressId: string
-    eventId: string | null
-    eventCreatedAt: number | null
-    deletionCreatedAt: number
-    exactEventDeleted: boolean
-  }>
-}
-
-/**
- * Implementations must read one committed intent, listing, shipping job, and
- * current product frontiers together. ACK URLs are historical delivery evidence:
- * add them atomically only if the exact committed event and relay plan remain
- * unchanged, even when a newer product intent prevents actionable completion.
- */
-export interface ProductShippingOutboxRepository {
-  getCommitted(
-    eventId: string
-  ): Promise<CommittedProductShippingDelivery | undefined>
-  listPendingIds(): Promise<string[]>
-  acknowledge(
-    eventId: string,
-    relayUrl: string,
-    expected: LocalProductShippingJob
-  ): Promise<LocalProductShippingJob>
-}
 
 /** Publish an exact kind-30406 frame; this adapter must not cache it as a product. */
 export type ProductShippingRelayPublisher = (input: {
@@ -150,47 +126,11 @@ export interface ProductShippingDeliveryOptions {
   ) => Promise<T>
 }
 
-function cloneJob(job: LocalProductShippingJob): LocalProductShippingJob {
-  return structuredClone(job)
-}
-
-function sameSignedEvent(
-  left: SignedPublicNostrEvent,
-  right: SignedPublicNostrEvent
-): boolean {
-  return (
-    left.id === right.id &&
-    left.pubkey === right.pubkey &&
-    left.created_at === right.created_at &&
-    left.kind === right.kind &&
-    left.content === right.content &&
-    left.sig === right.sig &&
-    JSON.stringify(left.tags) === JSON.stringify(right.tags)
-  )
-}
-
-function sameRelayPlan(
-  left: readonly string[],
-  right: readonly string[]
-): boolean {
-  return (
-    left.length === right.length &&
-    left.every((relayUrl) => right.includes(relayUrl))
-  )
-}
-
 function shippingCoordinate(event: SignedPublicNostrEvent): string {
   const dTags = event.tags.filter(([name]) => name === "d")
   const dTag = dTags.length === 1 ? dTags[0]?.[1] : undefined
   if (!dTag) throw new Error("Signed shipping coordinate is invalid")
   return `${EVENT_KINDS.SHIPPING_OPTION}:${event.pubkey}:${dTag}`
-}
-
-function listingCoordinate(event: SignedPublicNostrEvent): string {
-  const dTags = event.tags.filter(([name]) => name === "d")
-  const dTag = dTags.length === 1 ? dTags[0]?.[1] : undefined
-  if (!dTag) throw new Error("Signed product coordinate is invalid")
-  return `${EVENT_KINDS.PRODUCT}:${event.pubkey}:${dTag}`
 }
 
 function assertApprovedTarget(target: ProductListingRelayTarget): void {
@@ -306,110 +246,9 @@ function verifiedContext(
   return context
 }
 
-async function readCommitted(
-  eventId: string,
-  requireCurrent = true
-): Promise<CommittedProductShippingDelivery | undefined> {
-  const shippingJob = await db.localProductShippingOutbox.get(eventId)
-  if (!shippingJob) return undefined
-  const intents = await db.localProductWriteIntents
-    .filter((intent) => intent.shippingEventIds.includes(eventId))
-    .toArray()
-  if (intents.length !== 1 || !intents[0]?.listingJobId) {
-    throw new Error("Shipping delivery lacks a unique committed intent")
-  }
-  const listingJob = await db.productListingOutbox.get(intents[0].listingJobId)
-  if (!listingJob) {
-    throw new Error("Shipping delivery companion listing is missing")
-  }
-  const currentFrontiers = await Promise.all(
-    listingJob.signedEvents.map((event) =>
-      db.localProductWriteFrontiers.get(listingCoordinate(event))
-    )
-  )
-  const currentRevisions = await Promise.all(
-    listingJob.signedEvents.map(async (event) => {
-      const addressId = listingCoordinate(event)
-      const current = await readCurrentProductWriteRevision(addressId)
-      return { addressId, ...current }
-    })
-  )
-  return verifiedContext(
-    {
-      shippingJob,
-      intent: intents[0],
-      listingJob,
-      currentFrontiers: currentFrontiers.filter(
-        (frontier): frontier is LocalProductWriteFrontier =>
-          frontier !== undefined
-      ),
-      currentRevisions,
-    },
-    requireCurrent
-  )
-}
-
-const dexieRepository: ProductShippingOutboxRepository = {
-  getCommitted(eventId) {
-    return db.transaction(
-      "r",
-      [
-        db.localProductShippingOutbox,
-        db.localProductWriteIntents,
-        db.localProductWriteFrontiers,
-        db.productListingOutbox,
-        db.products,
-        db.productTombstones,
-      ],
-      () => readCommitted(eventId)
-    )
-  },
-  async listPendingIds() {
-    const jobs = await db.localProductShippingOutbox.toArray()
-    return jobs
-      .filter((job) =>
-        job.relayUrls.some(
-          (relayUrl) => !job.acknowledgedRelayUrls.includes(relayUrl)
-        )
-      )
-      .sort((left, right) => left.createdAt - right.createdAt)
-      .map((job) => job.id)
-  },
-  acknowledge(eventId, relayUrl, expected) {
-    return db.transaction(
-      "rw",
-      [
-        db.localProductShippingOutbox,
-        db.localProductWriteIntents,
-        db.localProductWriteFrontiers,
-        db.productListingOutbox,
-        db.products,
-        db.productTombstones,
-      ],
-      async () => {
-        const context = await readCommitted(eventId, false)
-        if (!context) throw new Error("Shipping delivery job is missing")
-        const current = context.shippingJob
-        if (
-          !sameSignedEvent(current.signedEvent, expected.signedEvent) ||
-          !sameRelayPlan(current.relayUrls, expected.relayUrls) ||
-          !current.relayUrls.includes(relayUrl)
-        ) {
-          throw new Error("Signed shipping delivery intent changed")
-        }
-        if (current.acknowledgedRelayUrls.includes(relayUrl)) {
-          return cloneJob(current)
-        }
-        const updated = {
-          ...current,
-          acknowledgedRelayUrls: [...current.acknowledgedRelayUrls, relayUrl],
-        }
-        await db.localProductShippingOutbox.put(updated)
-        return cloneJob(updated)
-      }
-    )
-  },
-}
+const dexieRepository = createDexieProductShippingOutboxRepository({
+  verifiedContext,
+})
 
 function repository(
   options: ProductShippingDeliveryOptions
