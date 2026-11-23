@@ -23,12 +23,10 @@ import {
   getOrderConversationId,
   findOrderConversation,
   getProductImageCandidates,
-  getOrderPublicZapSigner,
   getWalletDisplayLabels,
   getWalletNetworkFromLightningConfig,
   hasWebLN,
   listOrderLifecycles,
-  ORDER_PAYMENT_INTERRUPTED_BEFORE_WALLET_ERROR,
   pruneExpiredGuestOrderData,
   prepareProtectedReadRefreshState,
   patchOrderLifecycle,
@@ -58,7 +56,6 @@ import {
   hasCheckoutPaymentProgress,
   requiresAcceptedOrderPaymentContinuation,
   getNwcPaymentReadiness,
-  type CheckoutZapMode,
   getCheckoutPaymentTargetOptions,
   getCheckoutPaymentTargetValue,
   checkOrderPaymentAddressUpdate,
@@ -85,7 +82,13 @@ import {
   runOrderRetryPayment,
   buildOrderViewModel,
   canClaimManualInvoiceReport,
-  deriveManualInvoiceAccess,
+  canClaimPriorExpiredInvoiceReport,
+  deriveBuyerOrderActions,
+  getPersistedRetryTarget,
+  getRetryZapMode,
+  isGeneralPaymentRetryEligible,
+  isPriorExpiredInvoiceReportable,
+  isRenewableInvoiceUnchanged,
   deriveOrderHeaderStatus,
   getOrderFilterPhase,
   getPaymentEvidenceLabel,
@@ -164,21 +167,6 @@ type OrdersSearch = {
 }
 
 const ORDERS_SEARCH_DEFAULT: OrdersSearch = {}
-
-function getRetryZapMode(lifecycle: OrderLifecycle): CheckoutZapMode {
-  if (
-    lifecycle.checkoutMode === "anonymous_public_zap" ||
-    lifecycle.checkoutMode === "public_zap_as_shopper" ||
-    lifecycle.checkoutMode === "private_checkout"
-  ) {
-    return lifecycle.checkoutMode
-  }
-  const signer =
-    lifecycle.publicZapSigner ?? getOrderPublicZapSigner(lifecycle.checkoutMode)
-  if (signer === "anon") return "anonymous_public_zap"
-  if (signer === "shopper") return "public_zap_as_shopper"
-  return "private_checkout"
-}
 
 export const Route = createFileRoute("/orders")({
   validateSearch: (search: Record<string, unknown>): OrdersSearch => {
@@ -760,27 +748,9 @@ function OrderDetail({
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    if (
-      persistedRetryTargetType === "wallet" &&
-      persistedRetryWalletId !== null &&
-      persistedRetryProviderId !== null
-    ) {
-      setRetryTarget({
-        type: "wallet",
-        walletId: persistedRetryWalletId,
-        providerId: persistedRetryProviderId,
-      })
-      return
-    }
-    if (persistedRetryTargetType === "manual") {
-      setRetryTarget({ type: "manual" })
-      return
-    }
-    if (persistedRetryTargetType === "webln") {
-      setRetryTarget({ type: "webln" })
-      return
-    }
-    setRetryTarget(null)
+    setRetryTarget(getPersistedRetryTarget(row.lifecycle))
+    // The three saved-target fields and the order decide when to resync.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     persistedRetryProviderId,
     persistedRetryTargetType,
@@ -880,7 +850,7 @@ function OrderDetail({
       shouldContinue: shouldContinueBuyerSession,
       shouldContinuePaymentAuthority: () =>
         viewMountedRef.current &&
-        isGeneralPaymentRetryEligible(currentViewRef.current),
+        isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId),
       buyerIdentity: guestIdentity ?? undefined,
       merchantPubkey: row.merchantPubkey,
       merchantLud16: lc.merchantLightningAddress ?? null,
@@ -907,13 +877,13 @@ function OrderDetail({
       selectedStoredPaymentTarget,
       () =>
         viewMountedRef.current &&
-        isGeneralPaymentRetryEligible(currentViewRef.current) &&
+        isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId) &&
         shouldContinueAccountRead()
     )
     if (replacement.status !== "updated") {
       if (
         !viewMountedRef.current ||
-        !isGeneralPaymentRetryEligible(currentViewRef.current) ||
+        !isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId) ||
         !shouldContinueAccountRead()
       ) {
         throw new Error(
@@ -1012,17 +982,13 @@ function OrderDetail({
     const lifecycle = await getOrderLifecycle(vm.orderId)
     if (
       !lifecycle ||
-      lifecycle.invoice?.toLowerCase() !== expectedInvoice.toLowerCase() ||
-      lifecycle.paymentTarget?.type !== "manual" ||
-      lifecycle.paymentTarget.type !== retryTarget.type ||
-      (lifecycle.checkoutMode !== ctx.zapMode &&
-        !(
-          lifecycle.checkoutMode === "external_wallet" &&
-          ctx.zapMode === "private_checkout"
-        )) ||
-      lifecycle.publicZapSigner !== undefined ||
-      currentViewRef.current.invoice?.toLowerCase() !==
-        expectedInvoice.toLowerCase()
+      !isRenewableInvoiceUnchanged({
+        lifecycle,
+        expectedInvoice,
+        retryTargetType: retryTarget.type,
+        zapMode: ctx.zapMode,
+        current: currentViewRef.current,
+      })
     ) {
       throw new Error("Order payment details changed. Refresh before retrying.")
     }
@@ -1031,7 +997,7 @@ function OrderDetail({
       currentViewRef.current.orderId === vm.orderId &&
       currentViewRef.current.invoice?.toLowerCase() ===
         expectedInvoice.toLowerCase() &&
-      isGeneralPaymentRetryEligible(currentViewRef.current)
+      isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId)
     await runOrderPaymentWithRenewedInvoice(
       {
         ...ctx,
@@ -1051,7 +1017,7 @@ function OrderDetail({
       {
         ...ctx,
         shouldContinueBeforePaymentClaim: () =>
-          isGeneralPaymentRetryEligible(currentViewRef.current),
+          isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId),
       },
       update
     )
@@ -1188,41 +1154,41 @@ function OrderDetail({
     await runOrderPrivateFallback({
       ...ctx,
       shouldContinueBeforePaymentClaim: () =>
-        isGeneralPaymentRetryEligible(currentViewRef.current),
+        isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId),
     })
     setPrivateFallbackOpen(false)
   }
 
-  function isGeneralPaymentRetryEligible(current: OrderViewModel): boolean {
-    return (
-      current.orderId === vm.orderId &&
-      current.phase !== "cancelled" &&
-      current.phase !== "completed" &&
-      current.merchantStatus !== "cancelled" &&
-      current.merchantStatus !== "refund_requested" &&
-      !isBuyerOrderPaid(current)
-    )
-  }
-
   function assertGeneralPaymentRetryEligible(): void {
-    if (!isGeneralPaymentRetryEligible(currentViewRef.current)) {
+    if (!isGeneralPaymentRetryEligible(currentViewRef.current, vm.orderId)) {
       throw new Error("This order no longer accepts a new payment attempt.")
     }
   }
 
-  const manualInvoiceAccess = deriveManualInvoiceAccess(
-    row.lifecycle,
-    vm.merchantStatus,
-    vm.phase,
-    vm.paymentStatus === "paid"
-  )
-  const merchantInvoiceReopenEvidence =
-    vm.reopenedCancellationId && row.conversation?.messages
-      ? {
-          cancellationEventId: vm.reopenedCancellationId,
-          messages: row.conversation.messages,
-        }
-      : undefined
+  const {
+    manualInvoiceAccess,
+    merchantInvoiceReopenEvidence,
+    boundMerchantInvoiceExpiresAt,
+    showRetryPayment,
+    recoveredBeforeWallet,
+    showAnonPaymentRecovery,
+    showAmbiguousPayment,
+    showExternalWallet,
+    priorInvoiceChoices,
+    showPriorExpiredInvoiceReport,
+    autoDetectPublicReceipt,
+    publicReceiptNotObserved,
+    showResendProof,
+    showRetryOrderDelivery,
+    showContinueAcceptedCheckout,
+    showFinishAcceptedOrderRecovery,
+    showPaymentRecoveryAction,
+    canRenewExpiredInvoice,
+  } = deriveBuyerOrderActions({
+    vm,
+    lifecycle: row.lifecycle,
+    conversationMessages: row.conversation?.messages,
+  })
 
   function beginMerchantInvoicePayment(): boolean {
     if (
@@ -1294,23 +1260,7 @@ function OrderDetail({
       priorInvoiceChoices.find(
         ({ index }) => index === Number(priorInvoiceIndex)
       )?.entry ?? priorInvoiceChoices[0]?.entry
-    if (
-      !prior ||
-      vm.publicZapSigner ||
-      (row.lifecycle?.checkoutMode !== "private_checkout" &&
-        row.lifecycle?.checkoutMode !== "external_wallet") ||
-      row.lifecycle?.paymentTarget?.type !== "manual" ||
-      (vm.invoice
-        ? vm.invoiceStatus !== "manual_required" ||
-          vm.paymentStatus !== "manual_required" ||
-          vm.invoice.toLowerCase() === prior.invoice.toLowerCase()
-        : vm.invoiceStatus !== "failed" || vm.paymentStatus !== "failed") ||
-      vm.paymentStatus === "paid" ||
-      vm.paymentStatus === "paying" ||
-      vm.paymentStatus === "ambiguous" ||
-      vm.phase === "completed" ||
-      isBuyerOrderPaid(vm)
-    )
+    if (!isPriorExpiredInvoiceReportable(vm, row.lifecycle, prior))
       throw new Error("The previous invoice is no longer reportable.")
     await submitExternalPaymentProof(
       vm.orderId,
@@ -1321,35 +1271,14 @@ function OrderDetail({
       authenticatedPubkey ?? null,
       shouldContinueBuyerSession,
       (lifecycle) =>
-        currentViewRef.current.orderId === vm.orderId &&
-        (currentViewRef.current.invoice === undefined ||
-          (currentViewRef.current.invoiceStatus === "manual_required" &&
-            currentViewRef.current.paymentStatus === "manual_required" &&
-            currentViewRef.current.invoice.toLowerCase() !==
-              prior.invoice.toLowerCase())) &&
-        currentViewRef.current.priorExpiredManualInvoices.some(
-          (entry) =>
-            entry.invoice.toLowerCase() === prior.invoice.toLowerCase() &&
-            entry.paymentHash.toLowerCase() === prior.paymentHash.toLowerCase()
-        ) &&
-        lifecycle.buyerPubkey === buyerPubkey &&
-        lifecycle.merchantPubkey === vm.merchantPubkey &&
-        (lifecycle.invoice === undefined
-          ? lifecycle.invoiceStatus === "failed" &&
-            lifecycle.paymentStatus === "failed"
-          : lifecycle.invoiceStatus === "manual_required" &&
-            lifecycle.paymentStatus === "manual_required" &&
-            lifecycle.invoice.toLowerCase() !== prior.invoice.toLowerCase()) &&
-        lifecycle.checkoutMode !== "pay_later" &&
-        lifecycle.publicZapSigner === undefined &&
-        lifecycle.paymentTarget?.type === "manual" &&
-        !lifecycle.paymentClaimId &&
-        !lifecycle.proofDeliveryClaimId &&
-        lifecycle.proofDeliveryStatus === "not_started" &&
-        !["paid", "completed"].includes(currentViewRef.current.paymentStatus) &&
-        !["paid", "completed"].includes(
-          currentViewRef.current.merchantStatus ?? ""
-        ),
+        canClaimPriorExpiredInvoiceReport({
+          orderId: vm.orderId,
+          merchantPubkey: vm.merchantPubkey,
+          buyerPubkey,
+          current: currentViewRef.current,
+          lifecycle,
+          prior,
+        }),
       {
         invoice: prior.invoice,
         paymentHash: prior.paymentHash,
@@ -1366,79 +1295,12 @@ function OrderDetail({
       vm.merchantInvoiceAction,
       merchantInvoiceReopenEvidence
     )
-  const boundMerchantInvoiceExpiresAt =
-    row.lifecycle?.checkoutMode === "pay_later" &&
-    row.lifecycle.invoiceStatus === "manual_required" &&
-    row.lifecycle.paymentStatus === "manual_required"
-      ? (row.lifecycle.invoiceExpiresAt ?? null)
-      : null
 
-  const generalPaymentRetryEligible =
-    vm.phase !== "cancelled" &&
-    vm.phase !== "completed" &&
-    vm.merchantStatus !== "cancelled" &&
-    vm.merchantStatus !== "refund_requested" &&
-    !isBuyerOrderPaid(vm)
-  const showRetryPayment =
-    vm.paymentStatus === "failed" && generalPaymentRetryEligible
-  const recoveredBeforeWallet =
-    row.lifecycle?.lastError === ORDER_PAYMENT_INTERRUPTED_BEFORE_WALLET_ERROR
   const paymentRecoveryError =
     recoveryError ??
     (!busy && showRetryPayment && !recoveredBeforeWallet
       ? getOrderPaymentFailureDetail(row.lifecycle, vm)
       : null)
-  const showAnonPaymentRecovery =
-    showRetryPayment &&
-    vm.publicZapSigner === "anon" &&
-    row.lifecycle?.invoiceStatus === "failed"
-  const showAmbiguousPayment = vm.paymentStatus === "ambiguous"
-  const showExternalWallet =
-    manualInvoiceAccess !== "closed" &&
-    manualInvoiceAccess !== "report_only" &&
-    manualInvoiceAccess !== "receipt_only" &&
-    (vm.paymentStatus === "manual_required" || !!vm.merchantInvoiceAction)
-  const priorInvoiceChoices = vm.priorExpiredManualInvoices
-    .map((entry, index) => ({ entry, index }))
-    .filter(
-      ({ entry }) =>
-        !vm.invoice || entry.invoice.toLowerCase() !== vm.invoice.toLowerCase()
-    )
-  const showPriorExpiredInvoiceReport =
-    priorInvoiceChoices.length > 0 &&
-    !vm.publicZapSigner &&
-    (row.lifecycle?.checkoutMode === "private_checkout" ||
-      row.lifecycle?.checkoutMode === "external_wallet") &&
-    row.lifecycle?.paymentTarget?.type === "manual" &&
-    (vm.invoice
-      ? vm.invoiceStatus === "manual_required" &&
-        vm.paymentStatus === "manual_required" &&
-        priorInvoiceChoices.length > 0
-      : vm.invoiceStatus === "failed" && vm.paymentStatus === "failed") &&
-    vm.paymentStatus !== "paid" &&
-    vm.paymentStatus !== "paying" &&
-    vm.paymentStatus !== "ambiguous" &&
-    vm.phase !== "completed" &&
-    !isBuyerOrderPaid(vm)
-  const autoDetectPublicReceipt =
-    !!vm.publicZapSigner && vm.zapReceiptStatus === "waiting"
-  const publicReceiptNotObserved =
-    !!vm.publicZapSigner && vm.zapReceiptStatus === "receipt_not_observed"
-  const showResendProof =
-    vm.paymentStatus === "paid" &&
-    (vm.proofDeliveryStatus === "retry_needed" ||
-      vm.proofDeliveryStatus === "failed")
-  const showRetryOrderDelivery =
-    row.lifecycle?.orderDeliveryStatus === "pending" &&
-    !!row.lifecycle.orderRelayDelivery
-  const showContinueAcceptedCheckout =
-    !!row.lifecycle && requiresAcceptedOrderPaymentContinuation(row.lifecycle)
-  const showFinishAcceptedOrderRecovery =
-    row.lifecycle?.orderDeliveryStatus === "sent" &&
-    row.lifecycle.checkoutRecoveryPending === true &&
-    !showContinueAcceptedCheckout
-  const showPaymentRecoveryAction =
-    showRetryPayment || showContinueAcceptedCheckout
 
   const replyMutation = useMutation({
     mutationFn: async () => {
@@ -1765,10 +1627,7 @@ function OrderDetail({
             onBeforeInvoiceUse={beginMerchantInvoicePayment}
             onPrepareMerchantInvoice={prepareCurrentMerchantInvoice}
             onRenewExpiredInvoice={
-              (row.lifecycle?.checkoutMode === "private_checkout" ||
-                row.lifecycle?.checkoutMode === "external_wallet") &&
-              row.lifecycle.publicZapSigner === undefined &&
-              row.lifecycle.paymentTarget?.type === "manual"
+              canRenewExpiredInvoice
                 ? () => withBusy(renewExpiredInvoice)
                 : undefined
             }

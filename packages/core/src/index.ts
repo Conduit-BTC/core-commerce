@@ -444,6 +444,15 @@ export {
   tryNormalizeRelayUrl,
 } from "./protocol/network/relay-url"
 export {
+  canClaimPriorExpiredInvoiceReport,
+  deriveBuyerOrderActions,
+  getPersistedRetryTarget,
+  getRetryZapMode,
+  isGeneralPaymentRetryEligible,
+  isPriorExpiredInvoiceReportable,
+  isRenewableInvoiceUnchanged,
+} from "./protocol/orders/buyer-order-actions"
+export {
   type BuyerConversation,
   mergeBuyerOrderConversations,
 } from "./protocol/orders/buyer-order-conversations"
