@@ -1,26 +1,15 @@
 import {
-  getProductsByIds,
-  hasExactLiveProductAvailabilityEvidence,
-  type CheckoutIntent,
   createCartItemFromProduct,
   groupCartPurchases,
   type CartItem,
-} from "@conduit/core"
-
-export type CheckoutImportError =
-  | "merchant_scope_mismatch"
-  | "product_unresolved"
-  | "relay_unavailable"
-  | "product_unavailable"
-  | "incompatible_checkout"
-
-export type CheckoutImportPreparation =
-  | {
-      status: "ready"
-      merchantPubkey: string
-      items: CartItem[]
-    }
-  | { status: "error"; error: CheckoutImportError }
+} from "../../protocol/cart/cart-model"
+import { hasExactLiveProductAvailabilityEvidence } from "../../protocol/catalog/commerce-read-model"
+import type { CheckoutIntent } from "../../protocol/checkout/checkout-intent"
+import type {
+  CheckoutImportError,
+  CheckoutImportPreparation,
+} from "../../protocol/checkout/checkout-intent-import"
+import { getProductsByIds } from "../catalog/commerce"
 
 export async function prepareCheckoutIntent(
   intent: CheckoutIntent,

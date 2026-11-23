@@ -29,9 +29,9 @@ import {
   type PublishWithPlannerResult,
   type SignedPublicNostrEvent,
   type StagedOrderLifecycleInput,
+  rememberCheckoutOrderAttempt,
 } from "@conduit/core"
 
-import { rememberCheckoutOrderAttempt } from "./checkout-order-attempt"
 import { inferMerchantOrigin } from "./merchant-links"
 
 /**

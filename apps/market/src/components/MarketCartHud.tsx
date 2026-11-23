@@ -24,6 +24,9 @@ import {
   groupCartPurchases,
   isCartProductAvailabilityBlocking,
   type CartPurchaseGroup,
+  isCartHudPreparationEnabled,
+  reconcileCartHudMerchant,
+  armHudZapIntent,
 } from "@conduit/core"
 import {
   Avatar,
@@ -50,13 +53,8 @@ import {
 } from "../hooks/useCartReadiness"
 import { useMerchantCheckoutCapability } from "../hooks/useMerchantCheckoutCapability"
 import { useShopperPricing } from "../hooks/useShopperPricing"
-import {
-  getCartHudRouteMode,
-  isCartHudPreparationEnabled,
-  reconcileCartHudMerchant,
-} from "../lib/cart-hud"
+import { getCartHudRouteMode } from "../lib/cart-hud"
 import { MerchantAvatarFallback } from "./MerchantIdentity"
-import { armHudZapIntent } from "../lib/hud-zap-intent"
 
 const HUD_EXIT_DURATION_MS = 240
 

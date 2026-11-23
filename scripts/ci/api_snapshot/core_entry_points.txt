@@ -10,6 +10,7 @@ pattern    ./wallets/*
 # Blocked subpaths
 blocked    ./platform-web/signers/local-key
 blocked    ./platform-web/signers/local-key/*
+blocked    ./platform-web/storage/guest-order-identity-store
 blocked    ./protocol/kernel/verified-event-table
 
 # @conduit/core/types

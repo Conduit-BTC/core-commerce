@@ -1,91 +1,36 @@
 import {
-  admitPublicEvent,
-  compareReplaceableEventFrontiers,
-  db,
-  isFiatCurrencyCode,
-  normalizePublicMediaUrl,
-  orderItemFulfillmentSchema,
-  subscribeToShoppingCartChanges,
-  type StoredShoppingCart,
-  getCartCommerceFingerprint,
   getCartItemKey,
   getCartLineFulfillmentId,
   groupCartPurchases,
-  isSameCartLineFulfillment,
   parsePersistedCart,
   type CartItem,
-  type CartItemIdentity,
-  type CartItemInput,
-  type CartItemStockEvidence,
-} from "@conduit/core"
-
-export const LEGACY_CART_STORAGE_KEY = "conduit:cart"
-export const CART_RECORD_ID = "market"
-export const CART_RECORD_VERSION = 1
-export const LEGACY_CART_CUTOVER_VERSION = 3
-
-type CartQuantityBatch = {
-  id: string
-  quantity: number
-}
-
-type CartLine = {
-  id: string
-  item: CartItem
-  batches: CartQuantityBatch[]
-}
-
-type CanonicalCartRecord = Omit<StoredShoppingCart, "lines"> & {
-  id: typeof CART_RECORD_ID
-  version: typeof CART_RECORD_VERSION
-  lines: CartLine[]
-}
-
-export type CartPersistenceMode = "persistent" | "memory"
-
-export type CartRepositorySnapshot = {
-  items: CartItem[]
-  hydrated: boolean
-  persistenceMode: CartPersistenceMode
-  revision: number
-  mutationSequence: number
-}
-
-export type CartPurchaseClaim = {
-  purchaseId: string
-  reviewFingerprint: string
-  allocations: Array<{
-    lineId: string
-    batches: CartQuantityBatch[]
-  }>
-}
-
-export type CheckoutIntentInstallResult =
-  | { status: "installed" | "unchanged"; purchaseId: string; revision: number }
-  | {
-      status:
-        | "cart_conflict"
-        | "invalid_purchase"
-        | "revision_conflict"
-        | "storage_unavailable"
-    }
-
-export class CartChangedDuringCheckoutError extends Error {
-  constructor() {
-    super(
-      "Your cart changed in another tab. Review this purchase again before ordering."
-    )
-    this.name = "CartChangedDuringCheckoutError"
-  }
-}
-
-type CartMutationResult = {
-  before: CartItem[]
-  after: CartItem[]
-  changed: boolean
-}
-
-type RecordMutation = (record: CanonicalCartRecord) => boolean
+} from "../../protocol/cart/cart-model"
+import {
+  CART_RECORD_ID,
+  CART_RECORD_VERSION,
+  CartChangedDuringCheckoutError,
+  LEGACY_CART_CUTOVER_VERSION,
+  LEGACY_CART_STORAGE_KEY,
+  getCartReviewFingerprint,
+  getMerchantAddedAt,
+  materializeLines,
+  sanitizeCartItemImage,
+  selectCartItemSnapshot,
+  takeId,
+  type CanonicalCartRecord,
+  type CartLine,
+  type CartMutationResult,
+  type CartPersistenceMode,
+  type CartPurchaseClaim,
+  type CartQuantityBatch,
+  type CartRepositorySnapshot,
+  type CheckoutIntentInstallResult,
+  type RecordMutation,
+} from "../../protocol/cart/cart-repository-rules"
+import type { StoredShoppingCart } from "../../protocol/cart/model"
+import { admitPublicEvent } from "../relay/public-event-verification"
+import { markLegacyCutover } from "../storage/cart-store"
+import { db, subscribeToShoppingCartChanges } from "./database"
 
 type LegacyCartRead =
   | { status: "readable"; items: CartItem[] }
@@ -111,114 +56,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-function sanitizeCartItemImage(item: CartItem): CartItem {
-  const image = normalizePublicMediaUrl(item.image)
-  return { ...item, image: image ?? undefined }
-}
-
-function hasStrictlyNewerProductRevision(
-  current: Pick<CartItem, "productUpdatedAt" | "productEventId">,
-  candidate: Pick<CartItem, "productUpdatedAt" | "productEventId">
-): boolean {
-  return (
-    compareReplaceableEventFrontiers(
-      {
-        createdAt: candidate.productUpdatedAt,
-        eventId: candidate.productEventId,
-      },
-      {
-        createdAt: current.productUpdatedAt,
-        eventId: current.productEventId,
-      }
-    ) > 0
-  )
-}
-
-function hasStrictlyOlderProductRevision(
-  current: Pick<CartItem, "productUpdatedAt" | "productEventId">,
-  candidate: Pick<CartItem, "productUpdatedAt" | "productEventId">
-): boolean {
-  return (
-    compareReplaceableEventFrontiers(
-      {
-        createdAt: candidate.productUpdatedAt,
-        eventId: candidate.productEventId,
-      },
-      {
-        createdAt: current.productUpdatedAt,
-        eventId: current.productEventId,
-      }
-    ) < 0
-  )
-}
-
-type SourceAmount = {
-  amount: number
-  currency: string
-  normalizedCurrency: string
-}
-
-function hasSameQuoteDerivedSource(
-  current: SourceAmount | undefined,
-  candidate: SourceAmount | undefined
-): boolean {
-  return (
-    current !== undefined &&
-    candidate !== undefined &&
-    current.amount > 0 &&
-    isFiatCurrencyCode(current.normalizedCurrency) &&
-    current.amount === candidate.amount &&
-    current.currency === candidate.currency &&
-    current.normalizedCurrency === candidate.normalizedCurrency
-  )
-}
-
-function refreshQuoteDerivedFields(
-  current: CartItem,
-  candidate: CartItem
-): CartItem {
-  let next = current
-  if (
-    candidate.priceSats !== undefined &&
-    hasSameQuoteDerivedSource(current.sourcePrice, candidate.sourcePrice)
-  ) {
-    next = { ...next, priceSats: candidate.priceSats }
-  }
-  if (
-    candidate.shippingCostSats !== undefined &&
-    hasSameQuoteDerivedSource(
-      current.sourceShippingCost,
-      candidate.sourceShippingCost
-    )
-  ) {
-    next = { ...next, shippingCostSats: candidate.shippingCostSats }
-  }
-  return next
-}
-
-function selectCartItemSnapshot(
-  current: CartItem,
-  candidate: CartItem
-): CartItem {
-  if (hasStrictlyNewerProductRevision(current, candidate)) {
-    return {
-      ...current,
-      ...candidate,
-      merchantAddedAt: current.merchantAddedAt,
-    }
-  }
-  if (hasStrictlyOlderProductRevision(current, candidate)) return current
-  return refreshQuoteDerivedFields(current, candidate)
-}
-
-function materializeLines(lines: readonly CartLine[]): CartItem[] {
-  return lines.map((line) => ({
-    ...line.item,
-    cartLineId: line.id,
-    quantity: line.batches.reduce((sum, batch) => sum + batch.quantity, 0),
-  }))
-}
-
 function createEmptyRecord(migratedAt = Date.now()): CanonicalCartRecord {
   return {
     id: CART_RECORD_ID,
@@ -229,12 +66,6 @@ function createEmptyRecord(migratedAt = Date.now()): CanonicalCartRecord {
     migratedAt,
     updatedAt: migratedAt,
   }
-}
-
-function takeId(record: CanonicalCartRecord, prefix: "line" | "batch"): string {
-  const id = `${prefix}:${record.nextSequence}`
-  record.nextSequence += 1
-  return id
 }
 
 function createRecordFromLegacy(items: CartItem[]): CanonicalCartRecord {
@@ -532,22 +363,6 @@ async function readLegacyCart(): Promise<LegacyCartRead> {
   }
 }
 
-function markLegacyCutover(migratedAt: number): void {
-  if (typeof window === "undefined") return
-  try {
-    window.localStorage.setItem(
-      LEGACY_CART_STORAGE_KEY,
-      JSON.stringify({
-        version: LEGACY_CART_CUTOVER_VERSION,
-        migratedTo: "indexeddb",
-        migratedAt,
-      })
-    )
-  } catch {
-    // IndexedDB remains canonical even when the legacy marker cannot be saved.
-  }
-}
-
 async function loadCanonicalRecord(): Promise<CanonicalCartRecord> {
   const stored = await db.shoppingCarts.get(CART_RECORD_ID)
   if (!stored) throw new Error("Canonical cart record is missing")
@@ -651,7 +466,7 @@ export function subscribeToCartRepository(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-async function mutateCartWithFactory(
+export async function mutateCartWithFactory(
   createMutation: () => RecordMutation,
   requireProductEvidence = true
 ): Promise<CartMutationResult> {
@@ -720,11 +535,7 @@ async function mutateCartWithFactory(
   })
 }
 
-function mutateCart(mutation: RecordMutation): Promise<CartMutationResult> {
-  return mutateCartWithFactory(() => mutation)
-}
-
-function mutateObservedCart(
+export function mutateObservedCart(
   createMutation: (observed: CanonicalCartRecord) => RecordMutation
 ): Promise<CartMutationResult> {
   const observed = cloneRecord(
@@ -733,144 +544,6 @@ function mutateObservedCart(
       createMemoryRecordFromSnapshot(snapshot.items)
   )
   return mutateCartWithFactory(() => createMutation(observed), false)
-}
-
-function findLineIndex(
-  record: CanonicalCartRecord,
-  identity: CartItemIdentity
-): number {
-  if (identity.cartLineId) {
-    return record.lines.findIndex(
-      (line) =>
-        line.id === identity.cartLineId &&
-        line.item.merchantPubkey === identity.merchantPubkey &&
-        line.item.productId === identity.productId
-    )
-  }
-  const matches = record.lines.flatMap((line, index) =>
-    line.item.merchantPubkey === identity.merchantPubkey &&
-    line.item.productId === identity.productId
-      ? [index]
-      : []
-  )
-  return matches.length === 1 ? matches[0]! : -1
-}
-
-function getMerchantAddedAt(
-  record: CanonicalCartRecord,
-  merchantPubkey: string
-): number | undefined {
-  return record.lines.find(
-    (line) => line.item.merchantPubkey === merchantPubkey
-  )?.item.merchantAddedAt
-}
-
-function appendBatch(
-  record: CanonicalCartRecord,
-  line: CartLine,
-  quantity: number
-): void {
-  line.batches.push({ id: takeId(record, "batch"), quantity })
-}
-
-function removeAllocatedBatches(
-  record: CanonicalCartRecord,
-  allocations: CartPurchaseClaim["allocations"]
-): boolean {
-  let changed = false
-  for (const allocation of allocations) {
-    const lineIndex = record.lines.findIndex(
-      (line) => line.id === allocation.lineId
-    )
-    if (lineIndex < 0) continue
-    const line = record.lines[lineIndex]!
-    const quantityByBatch = new Map(
-      allocation.batches.map((batch) => [batch.id, batch.quantity])
-    )
-    line.batches = line.batches.flatMap((batch) => {
-      const consumed = quantityByBatch.get(batch.id) ?? 0
-      if (consumed <= 0) return [batch]
-      changed = true
-      const remaining = batch.quantity - consumed
-      return remaining > 0 ? [{ ...batch, quantity: remaining }] : []
-    })
-    if (line.batches.length === 0) record.lines.splice(lineIndex, 1)
-  }
-  return changed
-}
-
-function productQuantity(
-  record: CanonicalCartRecord,
-  item: CartItemIdentity
-): number {
-  return record.lines
-    .filter(
-      (line) =>
-        line.item.productId === item.productId &&
-        line.item.merchantPubkey === item.merchantPubkey
-    )
-    .reduce(
-      (sum, line) =>
-        sum + line.batches.reduce((n, batch) => n + batch.quantity, 0),
-      0
-    )
-}
-
-export function addCartRepositoryItem(
-  input: CartItemInput & { merchantAddedAt?: number },
-  quantity = 1
-): Promise<CartMutationResult> {
-  return mutateCart((record) => {
-    if (
-      input.fulfillment !== undefined &&
-      !orderItemFulfillmentSchema.safeParse(input.fulfillment).success
-    ) {
-      return false
-    }
-    const requested = Math.max(1, Math.floor(quantity))
-    const sanitized = sanitizeCartItemImage({ ...input, quantity: requested })
-    const index = record.lines.findIndex(
-      (line) =>
-        line.item.merchantPubkey === input.merchantPubkey &&
-        line.item.productId === input.productId &&
-        isSameCartLineFulfillment(line.item, sanitized)
-    )
-    if (index >= 0) {
-      const line = record.lines[index]!
-      const nextItem = selectCartItemSnapshot(line.item, sanitized)
-      if (
-        nextItem.stock === 0 ||
-        (typeof nextItem.stock === "number" &&
-          productQuantity(record, input) + requested > nextItem.stock)
-      ) {
-        return false
-      }
-      line.item = nextItem
-      appendBatch(record, line, requested)
-      return true
-    }
-
-    if (
-      sanitized.stock === 0 ||
-      (typeof sanitized.stock === "number" &&
-        productQuantity(record, input) + requested > sanitized.stock)
-    ) {
-      return false
-    }
-    const lineId = takeId(record, "line")
-    const merchantAddedAt =
-      getMerchantAddedAt(record, input.merchantPubkey) ??
-      input.merchantAddedAt ??
-      Date.now()
-    const line: CartLine = {
-      id: lineId,
-      item: { ...sanitized, merchantAddedAt },
-      batches: [],
-    }
-    appendBatch(record, line, requested)
-    record.lines.push(line)
-    return true
-  })
 }
 
 /** Install one resolved delivery purchase under the same revision-checked IDB transaction. */
@@ -1003,172 +676,6 @@ export async function installCheckoutIntentPurchase(
   })
 }
 
-export function incrementCartRepositoryItem(
-  identity: CartItemIdentity,
-  quantity = 1,
-  currentStockEvidence?: CartItemStockEvidence
-): Promise<CartMutationResult> {
-  return mutateCart((record) => {
-    const index = findLineIndex(record, identity)
-    if (index < 0) return false
-    const line = record.lines[index]!
-    const requested = Math.max(1, Math.floor(quantity))
-    const stock =
-      currentStockEvidence === undefined
-        ? line.item.stock
-        : line.item.stock === undefined ||
-            hasStrictlyNewerProductRevision(line.item, currentStockEvidence)
-          ? currentStockEvidence.stock
-          : currentStockEvidence.stock === undefined
-            ? line.item.stock
-            : Math.min(line.item.stock, currentStockEvidence.stock)
-    if (
-      typeof stock === "number" &&
-      productQuantity(record, identity) + requested > stock
-    ) {
-      return false
-    }
-    appendBatch(record, line, requested)
-    return true
-  })
-}
-
-/**
- * Refresh a rendered line from current product evidence and increment it in one
- * transaction. The exact line incarnation is mandatory so a delayed product
- * action cannot recreate a line that another tab removed.
- */
-export function refreshAndIncrementCartRepositoryItem(
-  identity: CartItemIdentity,
-  input: CartItemInput,
-  quantity = 1
-): Promise<CartMutationResult> {
-  return mutateCart((record) => {
-    if (!identity.cartLineId) return false
-    const index = findLineIndex(record, identity)
-    if (index < 0) return false
-
-    const line = record.lines[index]!
-    const requested = Math.max(1, Math.floor(quantity))
-    const current = line.batches.reduce((sum, batch) => sum + batch.quantity, 0)
-    const sanitized = sanitizeCartItemImage({
-      ...input,
-      quantity: current,
-    })
-    if (
-      sanitized.merchantPubkey !== line.item.merchantPubkey ||
-      sanitized.productId !== line.item.productId ||
-      !isSameCartLineFulfillment(line.item, sanitized)
-    ) {
-      return false
-    }
-
-    const nextItem = selectCartItemSnapshot(line.item, sanitized)
-    if (
-      nextItem.stock === 0 ||
-      (typeof nextItem.stock === "number" &&
-        productQuantity(record, input) + requested > nextItem.stock)
-    ) {
-      return false
-    }
-
-    line.item = nextItem
-    appendBatch(record, line, requested)
-    return true
-  })
-}
-
-export function decrementCartRepositoryItem(
-  identity: CartItemIdentity
-): Promise<CartMutationResult> {
-  return mutateObservedCart((observed) => {
-    const observedIndex = findLineIndex(observed, identity)
-    const observedLine = observed.lines[observedIndex]
-    const observedBatchIds =
-      observedLine?.batches.map((batch) => batch.id).reverse() ?? []
-    return (record) => {
-      if (!observedLine || observedBatchIds.length === 0) return false
-      const index = record.lines.findIndex(
-        (line) => line.id === observedLine.id
-      )
-      if (index < 0) return false
-      const line = record.lines[index]!
-      const batchIndex = observedBatchIds.reduce(
-        (match, batchId) =>
-          match >= 0
-            ? match
-            : line.batches.findIndex((batch) => batch.id === batchId),
-        -1
-      )
-      if (batchIndex < 0) return false
-      const batch = line.batches[batchIndex]!
-      if (batch.quantity > 1) batch.quantity -= 1
-      else line.batches.splice(batchIndex, 1)
-      if (line.batches.length === 0) record.lines.splice(index, 1)
-      return true
-    }
-  })
-}
-
-export function removeCartRepositoryItem(
-  identity: CartItemIdentity
-): Promise<CartMutationResult> {
-  return mutateObservedCart((observed) => {
-    const observedIndex = findLineIndex(observed, identity)
-    const observedLine = observed.lines[observedIndex]
-    const allocations = observedLine
-      ? [
-          {
-            lineId: observedLine.id,
-            batches: observedLine.batches.map((batch) => ({ ...batch })),
-          },
-        ]
-      : []
-    return (record) => removeAllocatedBatches(record, allocations)
-  })
-}
-
-export function clearCartRepository(): Promise<CartMutationResult> {
-  return mutateObservedCart((observed) => {
-    const allocations = observed.lines.map((line) => ({
-      lineId: line.id,
-      batches: line.batches.map((batch) => ({ ...batch })),
-    }))
-    return (record) => removeAllocatedBatches(record, allocations)
-  })
-}
-
-export function clearCartRepositoryPurchase(
-  purchaseId: string
-): Promise<CartMutationResult> {
-  return mutateObservedCart((observed) => {
-    const purchase = groupCartPurchases(materializeLines(observed.lines)).find(
-      (group) => group.id === purchaseId
-    )
-    const lineIds = new Set(
-      (purchase?.items ?? []).flatMap((item) =>
-        item.cartLineId ? [item.cartLineId] : []
-      )
-    )
-    const allocations = observed.lines
-      .filter((line) => lineIds.has(line.id))
-      .map((line) => ({
-        lineId: line.id,
-        batches: line.batches.map((batch) => ({ ...batch })),
-      }))
-    return (record) => removeAllocatedBatches(record, allocations)
-  })
-}
-
-export function getCartReviewFingerprint(items: readonly CartItem[]): string {
-  return JSON.stringify([
-    getCartCommerceFingerprint(items),
-    items
-      .map((item) => [item.cartLineId ?? null, item.quantity])
-      .sort((left, right) => String(left[0]).localeCompare(String(right[0]))),
-  ])
-}
-
 async function readCurrentRecord(): Promise<CanonicalCartRecord> {
   await initializeCartRepository()
   if (snapshot.persistenceMode === "memory") {
@@ -1224,13 +731,4 @@ export async function captureCartPurchase(
         })),
     }
   })
-}
-
-export function consumeCartPurchase(
-  claim: CartPurchaseClaim
-): Promise<CartMutationResult> {
-  return mutateCartWithFactory(
-    () => (record) => removeAllocatedBatches(record, claim.allocations),
-    false
-  )
 }

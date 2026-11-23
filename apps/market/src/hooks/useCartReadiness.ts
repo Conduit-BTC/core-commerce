@@ -13,8 +13,6 @@ import {
   type CartItem,
   type CartAvailabilityReadDecision,
   type CartProductAvailability,
-} from "@conduit/core"
-import {
   CART_READINESS_LEASE_MS,
   CART_READINESS_MAX_CONCURRENT_READS,
   LNURL_METADATA_LEASE_MS,
@@ -23,7 +21,7 @@ import {
   deriveMerchantCartReadinessState,
   type MerchantCartReadinessState,
   type MerchantLnurlPreflight,
-} from "../lib/cart-readiness"
+} from "@conduit/core"
 import { getCartAvailabilityBlockingMessage } from "../lib/cart-model"
 
 type CommerceReadResult = Awaited<ReturnType<typeof getProductsByIds>>

@@ -53,6 +53,10 @@ import {
   getProductSelection,
   getProductSelectionImages,
   type MarketProductFamily,
+  DEFAULT_CHECKOUT_SHIPPING,
+  readCheckoutShippingCapabilityInitialization,
+  initializeCheckoutShippingSession,
+  writeCheckoutShippingSession,
 } from "@conduit/core"
 import {
   Avatar,
@@ -101,12 +105,6 @@ import {
   type UseWalletsReturn,
 } from "@conduit/core/react/useWallets"
 import { useShopperPresets } from "../hooks/useShopperPresets"
-import {
-  DEFAULT_CHECKOUT_SHIPPING,
-  readCheckoutShippingCapabilityInitialization,
-  initializeCheckoutShippingSession,
-  writeCheckoutShippingSession,
-} from "../lib/checkout-session"
 import { buildCheckoutPricingIntent } from "../lib/checkout-payment"
 
 type PriceFormatter = (

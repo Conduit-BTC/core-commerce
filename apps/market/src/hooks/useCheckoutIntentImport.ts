@@ -6,23 +6,21 @@ import {
   useState,
 } from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { pubkeyToNpub, useAuth, useConduitSession } from "@conduit/core"
-import { useCart } from "./useCart"
 import {
+  pubkeyToNpub,
+  useAuth,
+  useConduitSession,
   prepareCheckoutIntent,
   type CheckoutImportError,
   type CheckoutImportPreparation,
-} from "../lib/checkout-intent-import"
-import {
   clearStagedCheckoutIntent,
   getStagedCheckoutIntent,
-} from "../lib/checkout-intent-stage"
-import { checkoutReferralSessionFence } from "../lib/checkout-referral-session"
-import { getCartRepositorySnapshot } from "../lib/cart-repository"
-import {
+  checkoutReferralSessionFence,
   bindCheckoutReferral,
   clearCheckoutReferral,
-} from "../lib/checkout-referral"
+  getCartRepositorySnapshot,
+} from "@conduit/core"
+import { useCart } from "./useCart"
 
 export type CheckoutIntentGateState =
   | { status: "idle" }

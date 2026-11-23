@@ -11,6 +11,14 @@ import {
   type CartItem,
   getCartShippingDestinationEligibility,
   hasPhysicalItemsMissingShippingZone,
+  deriveMerchantCheckoutCapability,
+  type MerchantCheckoutCapability,
+  type MerchantLnurlPreflight,
+  buildShippingAddressFromForm,
+  validateShippingFields,
+  DEFAULT_CHECKOUT_SHIPPING,
+  getIdentityBoundShippingPreset,
+  readCheckoutShippingCapabilityInitialization,
 } from "@conduit/core"
 import {
   useMerchantLnurlPreflight,
@@ -22,23 +30,9 @@ import {
   useWallets,
   type UseWalletsReturn,
 } from "@conduit/core/react/useWallets"
-import {
-  deriveMerchantCheckoutCapability,
-  getMerchantCapabilityFallbackMessage,
-  type MerchantCheckoutCapability,
-  type MerchantLnurlPreflight,
-} from "../lib/cart-readiness"
+import { getMerchantCapabilityFallbackMessage } from "../lib/cart-readiness"
 import { buildCheckoutPricingIntent } from "../lib/checkout-payment"
 import { resolveCheckoutPaymentTarget } from "../lib/checkout-payment-target"
-import {
-  DEFAULT_CHECKOUT_SHIPPING,
-  getIdentityBoundShippingPreset,
-  readCheckoutShippingCapabilityInitialization,
-} from "../lib/checkout-session"
-import {
-  buildShippingAddressFromForm,
-  validateShippingFields,
-} from "../lib/checkout-validation"
 import { getNwcPaymentReadiness } from "../lib/wallet-payment-coordinator"
 
 export type MerchantCheckoutCapabilityView = {

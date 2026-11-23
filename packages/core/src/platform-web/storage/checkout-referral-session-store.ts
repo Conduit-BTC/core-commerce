@@ -1,6 +1,5 @@
-import { generateId } from "@conduit/core"
-
-import { clearCheckoutReferral } from "./checkout-referral"
+import { generateId } from "../../utils"
+import { clearCheckoutReferral } from "./checkout-referral-store"
 
 const KEY = "conduit:checkout-referral-session:v1"
 type Fence = { identity: string | null; token: string }

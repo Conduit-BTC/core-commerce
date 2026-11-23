@@ -4,10 +4,6 @@ import {
   type CartItemIdentity,
   type CartItemInput,
   type CartItemStockEvidence,
-} from "@conduit/core"
-import { useCallback, useMemo, useSyncExternalStore } from "react"
-
-import {
   LEGACY_CART_STORAGE_KEY,
   addCartRepositoryItem,
   captureCartPurchase,
@@ -22,7 +18,8 @@ import {
   removeCartRepositoryItem,
   subscribeToCartRepository,
   type CartPurchaseClaim,
-} from "../lib/cart-repository"
+} from "@conduit/core"
+import { useCallback, useMemo, useSyncExternalStore } from "react"
 
 export type { CartItem, CartItemIdentity, CartItemInput, CartPurchaseClaim }
 

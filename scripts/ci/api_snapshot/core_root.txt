@@ -1,5 +1,5 @@
 # @conduit/core
-# 2050 names: 1193 value, 828 type, 29 value+type
+# 2139 names: 1266 value, 844 type, 29 value+type
 value      ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE
 value      ACCOUNT_NETWORK_LOCAL_STATE_VERSION
 value      ACCOUNT_NETWORK_ROUTING_POLICY_VERSION
@@ -127,6 +127,8 @@ value      CANONICAL_DM_DECLARATION_DISCOVERY_RELAYS
 value      CANONICAL_DM_INBOX_DEFAULT_RELAYS
 value      CANONICAL_SEARCH_INDEX_RELAYS
 value      CANONICAL_ZAP_PUBLIC_RELAYS
+value      CART_READINESS_LEASE_MS
+value      CART_READINESS_MAX_CONCURRENT_READS
 value      CHECKOUT_INTENT_MAX_FRAGMENT_BYTES
 value      CHECKOUT_INTENT_MAX_ITEMS
 value      CHECKOUT_INTENT_MAX_JSON_BYTES
@@ -149,15 +151,20 @@ type       CachedShopperTrustSignalState
 type       CachedShopperTrustSnapshot
 type       CardPriceLabel
 type       CartAvailabilityReadDecision
+type       CartHudCheckoutCapability
 type       CartItem
 type       CartItemFulfillment
 type       CartItemIdentity
 type       CartItemInput
 type       CartItemStockEvidence
 type       CartProductAvailability
+type       CartPurchaseClaim
 type       CartPurchaseGroup
 type       CartShippingCostLine
 type       CheckoutAttribution
+type       CheckoutAuthorizationResult
+type       CheckoutImportError
+type       CheckoutImportPreparation
 type       CheckoutIntent
 type       CheckoutIntentError
 type       CheckoutIntentItem
@@ -216,6 +223,7 @@ type       ConversationSummary
 type       CountryOption
 type       CurrencyAmountNormalization
 value      DEFAULT_BROADCAST_FANOUT
+value      DEFAULT_CHECKOUT_SHIPPING
 value      DEFAULT_MARKET_CATALOG_SOURCE
 value      DEFAULT_PRICING_RATE_MAX_AGE_MS
 value      DEFAULT_PRIMARY_FANOUT
@@ -265,6 +273,8 @@ value      GUEST_ORDER_LOCAL_RETENTION_MS
 type       GetShopperTrustEvidenceOptions
 type       GetWalletDefaultReplacementInput
 type       GiftUnwrapFn
+type       GuestOrderSigningIdentity
+type       HudZapAuthorization
 type       HydrateAccountNetworkPreferencesOptions
 type       HydrationTier
 value      INBOX_DECLARATION_CUTOVER_GRACE_MS
@@ -298,7 +308,10 @@ type       InvalidatedAuthSessionCleanupOptions
 type       InvalidatedAuthSessionCleanupStatus
 value      KNOWN_ORDER_STATUSES
 type       KnownOrderStatus
+value      LEGACY_CART_STORAGE_KEY
 value      LEGACY_ORDER_PAYMENT_RECOVERY_GRACE_MS
+value      LNURL_METADATA_LEASE_MS
+value      LNURL_PREFLIGHT_TIMEOUT_MS
 type       LegacyDmDecrypt
 type       LegacyDmDecryptFailure
 type       LegacyDmDecryptOutcome
@@ -382,6 +395,8 @@ type       MediaServerPublishPhase
 type       MediaServerPublishResult
 type       MediaServerPublishedEvidence
 type       MediaServerTagParseState
+type       MerchantCartReadinessState
+type       MerchantCheckoutCapability
 type       MerchantConversationSummary
 type       MerchantIdentityView
 type       MerchantInventoryOrderItem
@@ -390,6 +405,7 @@ type       MerchantInventoryProduct
 type       MerchantInventoryRecoveryResult
 type       MerchantInvoicePaymentBindingResult
 type       MerchantInvoiceReopenEvidence
+type       MerchantLnurlPreflight
 type       MerchantOrderAction
 type       MerchantOrderActionKind
 type       MerchantOrderCancellation
@@ -397,6 +413,8 @@ type       MerchantOrderDelivery
 type       MerchantOrderParticipants
 type       MerchantOrderReopenTransition
 type       MerchantOrderState
+type       MerchantPaymentProfileState
+type       MerchantPaymentReadiness
 type       MerchantShippingArea
 type       MerchantShippingCountry
 type       MerchantShippingPolicyReadResult
@@ -866,10 +884,13 @@ type       SessionSignerOptions
 type       SetWalletDefaultInput
 type       ShippingAddress
 type       ShippingAddressSchema
+type       ShippingCheckoutState
 type       ShippingConfig
 type       ShippingCountryConfig
 type       ShippingDeletionFallbackStorage
 type       ShippingDestinationEligibility
+type       ShippingFieldKey
+type       ShippingFormState
 type       ShippingOption
 type       ShippingOptionAddress
 type       ShippingOptionDeletionEventDraft
@@ -895,6 +916,7 @@ type       ShippingPolicyV1
 type       ShippingPolicyV2
 type       ShippingTestOverrides
 type       ShippingUpdateMessageSchema
+type       ShippingValidationError
 type       ShopperDisplayCurrency
 type       ShopperPaymentRail
 type       ShopperPresetsDocument
@@ -1039,6 +1061,7 @@ value      acceptsAuthenticatedSealMetadata
 value      accountNetworkDiscoveryRelayUrls
 value      activateAccountSigner
 value      activeCheckoutPartnerCodes
+value      addCartRepositoryItem
 value      addMediaServerPreference
 value      admitPublicEvent
 value      allocateShippingPolicyCosts
@@ -1062,6 +1085,7 @@ value      applyPreparedProductFulfillment
 value      areAccountNetworkRelayRowsReorderEquivalent
 value      areProfileProjectionsEqual
 value      areSameSignedInboxDeclarationEvent
+value      armHudZapIntent
 value      armRecoveredProductListingDelivery
 value      assertPrivateMessageFitsTransport
 value      assertProfileAddressChoice
@@ -1073,8 +1097,10 @@ value      assertSafeReplaceablePublish
 value      attachEventSourceRelayUrl
 value      authSessionsEqual
 value      authorizeAnonZapCheckout
+value      authorizeCurrentCheckoutItems
 value      baselineRolesFromRows
 value      beginOrderRelayDeliveryAttempt
+value      bindCheckoutReferral
 value      bindMerchantInvoiceForPayment
 value      bindProtectedInboxHistoryCursor
 value      buildAccountNetworkSettingsView
@@ -1105,6 +1131,7 @@ value      buildProductListingEventDraft
 value      buildProfileDetailsUpdatePayload
 value      buildProfileUpdatePayload
 value      buildProjectTipRequest
+value      buildShippingAddressFromForm
 value      buildShippingOptionDeletionEventDraft
 value      buildShippingOptionReadBatches
 value      buildShippingPolicyEventDraft
@@ -1122,9 +1149,12 @@ value      canonicalizeProductPrice
 value      canonicalizeProductSpecifications
 value      canonicalizeProductTags
 value      canonicalizeShippingCost
+value      captureCartPurchase
+value      captureCheckoutIntentFragment
 value      cartItemInputFromProductSelection
 value      cartItemsMatchCurrentProducts
 value      checkoutPartnerRegistry
+value      checkoutReferralSessionFence
 value      checkoutSourceFromReferrer
 value      claimAuthRevision
 value      claimExpiredOrderInvoiceForRetry
@@ -1139,9 +1169,15 @@ value      classifyNwcPaymentError
 value      classifyPrivateMessageKind
 value      claveConnectUrl
 value      cleanupInvalidatedAuthSession
+value      clearCartRepository
+value      clearCartRepositoryPurchase
+value      clearCheckoutReferral
+value      clearCheckoutShippingSession
 value      clearLocalKeyClipboard
 value      clearPendingLocalKeyRemoval
 value      clearProtectedReadAuthenticationSuppression
+value      clearSessionGuestOrderSigningIdentity
+value      clearStagedCheckoutIntent
 value      cloneInboxDeclarationEventEvidence
 value      cloneInboxDeclarationEvidenceRecord
 value      closeAllProtectedRelayConnections
@@ -1168,6 +1204,8 @@ value      config
 value      configure
 value      configuredRelayTargets
 value      confirmLocalProductStockRecovery
+value      consumeCartPurchase
+value      consumeHudZapIntent
 value      consumeValidatedGuestOrderCompanionScope
 value      consumeValidatedOrderRouteScope
 value      conversationMessageSchema
@@ -1185,6 +1223,7 @@ value      countWriteNip65Relays
 value      createAcceptedInboxSendCheckpoint
 value      createAccountIdentityScope
 value      createAnonZapProviderAttestation
+value      createBoundedLimiter
 value      createCandidateNetworkRelayRow
 value      createCartItemFromProduct
 value      createDefaultAccountNetworkRoutingPolicy
@@ -1205,6 +1244,7 @@ value      createRelaySettingsEntryFromScan
 value      createRelaySettingsFromPreferences
 value      createRetainedSelectedProfileContext
 value      createSelectedProfileContext
+value      createSessionGuestOrderSigningIdentity
 value      createUnreachableRelaySettingsEntry
 value      createValidatedGuestOrderCompanion
 value      createValidatedOrderRouteScope
@@ -1217,6 +1257,7 @@ value      decodeLightningInvoiceMetadata
 value      decodeLightningInvoicePaymentHash
 value      decodeLnurl
 value      decodeProductReference
+value      decrementCartRepositoryItem
 value      decryptLegacyDirectMessage
 value      decryptPrivateFileBytes
 value      decryptShopperPresetsDocument
@@ -1229,6 +1270,8 @@ value      deliverProductDeletionJob
 value      deliverProductListingJob
 value      deliverProductShippingJob
 value      deriveInboxReadCoverage
+value      deriveMerchantCartReadinessState
+value      deriveMerchantCheckoutCapability
 value      deriveOrderFlow
 value      deriveOrderLifecyclePhase
 value      deriveProtectedReadPresentationState
@@ -1241,6 +1284,7 @@ value      dexieInboxDeclarationEvidenceRepository
 value      dexieOwnerRelayListEvidenceRepository
 value      disconnectRelaySession
 value      diversifyMerchantProductOrder
+value      doesCartMatchOrderAttempt
 value      downloadAndDecryptPrivateFile
 value      emptyAccountNetworkLocalState
 value      encodeLnurl
@@ -1276,8 +1320,10 @@ value      filterEligibleAccountRelayTargets
 value      filterProductsByFacets
 value      filterRelayListForContext
 value      filterSellersByName
+value      findCheckoutOrderRecovery
 value      findOrderConversation
 value      forgetAuthSession
+value      forgetCheckoutOrderAttempt
 value      forgetRemoteSignerKey
 value      formatApproxUsdFromSats
 value      formatBitcoinBaseUnits
@@ -1327,6 +1373,7 @@ value      getCartLineFulfillmentId
 value      getCartProductAvailability
 value      getCartPublicZapPolicy
 value      getCartPurchaseReference
+value      getCartRepositorySnapshot
 value      getCartShippingDestinationEligibility
 value      getCartShippingOptionCoordinates
 value      getCartShippingOptionsAvailable
@@ -1336,6 +1383,7 @@ value      getCatalogAuthorKey
 value      getCatalogAuthorPubkeys
 value      getCategoryFacetOptions
 value      getCategorySuggestionOptions
+value      getCheckoutReferralClaim
 value      getClientErrorMessage
 value      getCommerceInbox
 value      getCommerceReadRelayUrls
@@ -1359,16 +1407,21 @@ value      getDirectMessageThread
 value      getEffectiveMerchantOrderStatus
 value      getEventSourceRelayUrls
 value      getExpectedLightningNetworks
+value      getFastCheckoutUnavailableReasons
 value      getFollowListPubkeySet
 value      getFollowPubkeys
 value      getGeneralReadRelayUrls
 value      getGeneralWriteRelayUrls
 value      getGlobalProductSearchQueryKey
 value      getGuestRelayScope
+value      getHudZapAuthorizationBindingMismatch
+value      getHudZapAuthorizationRejection
+value      getIdentityBoundShippingPreset
 value      getInboxCandidateRelayUrls
 value      getInboxDeclarationEvidence
 value      getInboxRelayCandidates
 value      getInvalidNwcUriDiagnostic
+value      getInvoiceCheckoutUnavailableReasons
 value      getLightningInvoiceNetwork
 value      getLightningNetworkMismatchMessage
 value      getListingAvailabilityDisplay
@@ -1385,6 +1438,9 @@ value      getMerchantOrderDeliveryRecipients
 value      getMerchantOrderFulfillmentMode
 value      getMerchantOrderPublishTarget
 value      getMerchantOrderReopenTransition
+value      getMerchantPaymentLud16
+value      getMerchantPaymentProfileState
+value      getMerchantPaymentReadiness
 value      getMerchantShippingPolicyCoordinate
 value      getMerchantStorefront
 value      getNextProfileEventCreatedAt
@@ -1459,13 +1515,18 @@ value      getRelayPublishTargetStatus
 value      getRelaySettingsStorageKey
 value      getRequiredProductListingRecoveryRelayUrls
 value      getSellerEligibilityState
+value      getSessionGuestOrderSigningIdentity
+value      getShippingCheckoutState
 value      getShippingCostSats
 value      getShippingDestinationEligibility
 value      getShippingDimensionWarnings
+value      getShippingFormFromPreset
 value      getShippingOptionAddress
 value      getShippingOptions
 value      getShippingOptionsByCoordinates
 value      getShippingOptionsByCoordinatesDetailed
+value      getShippingRegionRequirement
+value      getShippingStepBlockingMessage
 value      getShopperCardPriceDisplay
 value      getShopperDiscoveryDestination
 value      getShopperPresetPasswordError
@@ -1475,8 +1536,10 @@ value      getShopperSatsDisplay
 value      getShopperTrustEvidence
 value      getSignedInRelayScope
 value      getSignerPlatform
+value      getStagedCheckoutIntent
 value      getStagedProductListingDeliveries
 value      getStoreFacetOptions
+value      getValidationErrorFields
 value      getVerifiedProductShippingAcknowledgements
 value      getWalletDefaultReplacement
 value      getWalletDefaultUpdates
@@ -1488,6 +1551,7 @@ value      groupDiscoveredSellers
 value      groupOrderConversationMessages
 value      hasAuthSessionAuthority
 value      hasAuthoritativeQuerySnapshot
+value      hasCheckoutPaymentProgress
 value      hasCommonAcknowledgedRelay
 value      hasCurrentShippingPolicyEvidence
 value      hasEffectiveMerchantInvoiceReopenEvidence
@@ -1511,14 +1575,17 @@ value      hydrateAccountNetworkPreferences
 value      inboxDeclarationPublishRelayUrls
 value      inboxDiscoveryRelayUrls
 value      includeDefaultRelaySettingsEntries
+value      incrementCartRepositoryItem
 value      inferConduitAppOrigin
 value      ingestRelayListEvent
+value      initializeCheckoutShippingSession
 value      initializeMerchantInventoryProduct
 value      inspectAuthSessionStorage
 value      inspectOwnPrivateMessageRelayReadiness
 value      inspectProductImageBytes
 value      inspectRetainedOwnPrivateMessageRelayReadiness
 value      installAccountSigner
+value      installCheckoutIntentPurchase
 value      invalidateInboxDeclaration
 value      isAccountAuthMethod
 value      isAccountNetworkRelayCommerceRelevant
@@ -1536,6 +1603,7 @@ value      isBtcLikeCurrency
 value      isBtcUsdRateQuoteFresh
 value      isBuyerCountryEligible
 value      isCartAvailabilityReadComplete
+value      isCartHudPreparationEnabled
 value      isCartProductAvailabilityBlocking
 value      isCheckoutPartnerCode
 value      isCommerceReadIncomplete
@@ -1544,9 +1612,12 @@ value      isConduitConfigured
 value      isConduitMarketOrigin
 value      isConduitMerchantOrigin
 value      isConduitRelaySettingsReady
+value      isCurrentGuestOrderSigningIdentity
 value      isDeliveredCompanionListingForDeletion
 value      isExactRelayAuthEvent
 value      isExternalPaymentReportMessage
+value      isFastCheckoutEligible
+value      isFastCheckoutInputPending
 value      isFiatCurrencyCode
 value      isGuestOrderDataExpired
 value      isInsecureRelayUrl
@@ -1603,7 +1674,9 @@ value      isValidSignedPublicNostrEvent
 value      isVerifiedNostrEvent
 value      isWalletNetwork
 value      limitAccountMatches
+value      listCheckoutOrderAttemptIds
 value      listOrderLifecycles
+value      listSessionGuestOrderIds
 value      loadMediaServerDraft
 value      loadMediaServerPreferenceRecord
 value      loadProfileCacheSnapshot
@@ -1644,6 +1717,7 @@ value      normalizeAccountNetworkPubkey
 value      normalizeAccountNetworkRoutingPolicy
 value      normalizeAddressRegion
 value      normalizeBlossomServerRoot
+value      normalizeCheckoutPhone
 value      normalizeCheckoutSourceDomain
 value      normalizeCommercePrice
 value      normalizeCurrencyAmount
@@ -1756,6 +1830,7 @@ value      planRelayWrites
 value      planRelaysWithSnapshot
 value      prepareAccountNetworkPreferencesPresentation
 value      prepareCartFulfillment
+value      prepareCheckoutIntent
 value      prepareProductCatalog
 value      prepareProductDeletionDeliveryJob
 value      prepareProductDeletionResolver
@@ -1787,7 +1862,9 @@ value      projectProfilePaymentAuthority
 value      projectSignedProductDeletionForLocalCommit
 value      projectSignedProductListingForLocalCommit
 value      pruneCommerceCaches
+value      pruneExpiredCheckoutShippingSession
 value      pruneExpiredGuestOrderData
+value      pruneExpiredSessionGuestOrderSigningIdentities
 value      pruneShopperTrustSnapshots
 value      pubkeyToNpub
 value      publicRelayHintUrls
@@ -1811,6 +1888,7 @@ value      quoteShippingPolicy
 value      rankProfileSearchMatches
 value      readAuthRevision
 value      readAuthSession
+value      readCheckoutShippingCapabilityInitialization
 value      readCurrentProductWriteRevision
 value      readDurableAccountRelaySettingsPlanningSnapshot
 value      readLatestFollowLists
@@ -1831,6 +1909,7 @@ value      rebuildCurrentCartItems
 value      receiptMessageSchema
 value      reconcileAccountNetworkPreferences
 value      reconcileAccountNetworkRoutingPolicy
+value      reconcileCartHudMerchant
 value      reconcileInterruptedOrderPayment
 value      reconcileInterruptedOrderProofDelivery
 value      reconcileLegacyInterruptedOrderPayment
@@ -1854,13 +1933,16 @@ value      recordRelaySuccess
 value      recoverMerchantInventoryProduct
 value      redistributeAccountNetworkInboxDeclaration
 value      reduceCachedProfileRows
+value      refreshAndIncrementCartRepositoryItem
 value      refreshMarketBrowseData
 value      refreshProductCatalogSources
 value      refreshPublicRelayConnectionsWhenIdle
 value      refreshRelaySessionSettings
 value      refreshRelaySessionSettingsWhenIdle
 value      relayTargetsFromUrls
+value      rememberCheckoutOrderAttempt
 value      rememberPublishedShippingEvidence
+value      removeCartRepositoryItem
 value      removeMediaServerPreference
 value      removeRelaySettingsEntry
 value      renewOrderLifecyclePaymentClaim
@@ -1873,6 +1955,7 @@ value      replaceAccountNetworkRoutingPolicy
 value      replaceOrderPaymentTarget
 value      requirePublishableContactListSnapshot
 value      requiredProductListingRecoveryRelayUrls
+value      requiresAcceptedOrderPaymentContinuation
 value      requiresRemoteSignerSessionCleanup
 value      resolveAnonZapMerchantLud16
 value      resolveAuthConnectionMethod
@@ -1925,6 +2008,7 @@ value      sameOrderedMediaServerList
 value      sanitizeNwcRelayHosts
 value      sanitizePhoneInput
 value      sanitizeProfileMedia
+value      sanitizeShippingPhoneInput
 value      saveMediaServerDraft
 value      saveRelaySettings
 value      scanRelaySettingsEntry
@@ -1988,6 +2072,7 @@ value      subscribeLocalProductRevisionChanges
 value      subscribeRelayAuthenticationEvidence
 value      subscribeRelaySettingsChanges
 value      subscribeToAccountSignerChanges
+value      subscribeToCartRepository
 value      subscribeToProductCacheChanges
 value      subscribeToShoppingCartChanges
 value      subscribeToWalletDescriptorChanges
@@ -2027,10 +2112,13 @@ value      useUpdateProfile
 value      validateAccountNetworkDesiredRoles
 value      validateAddressConsistency
 value      validateAnonZapRequestDraft
+value      validateGuestContactFields
+value      validateGuestShippingFields
 value      validateLightningInvoiceForPayment
 value      validateProductDeletionEvent
 value      validateProjectTipAmount
 value      validateProjectTipMetadata
+value      validateShippingFields
 value      validateZapInvoiceDescriptionBinding
 value      validateZapReceiptEvent
 value      verifyAnonZapProviderAttestation
@@ -2049,4 +2137,5 @@ value      withTransientNip07ReadinessRetry
 value      withdrawMerchantShippingPolicy
 value      wrapPrivateMessage
 value      writeAuthSession
+value      writeCheckoutShippingSession
 value      writePendingLocalKeyRemoval

@@ -7,11 +7,11 @@ import {
   ConduitSessionProvider,
   getProfileSingletonQueryKey,
   useAuth,
+  getFastCheckoutUnavailableReasons,
+  getMerchantPaymentLud16,
 } from "@conduit/core"
 
 import { useMerchantTrustContext } from "../hooks/useMerchantTrustContext"
-import { getFastCheckoutUnavailableReasons } from "../lib/checkout-validation"
-import { getMerchantPaymentLud16 } from "../lib/merchant-payment-readiness"
 
 export function mountMerchantTrustHarness(
   container: HTMLElement,

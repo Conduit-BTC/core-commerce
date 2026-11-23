@@ -23,6 +23,7 @@
     "./platform-web/*": "./src/platform-web/*.ts",
     "./platform-web/signers/local-key": null,
     "./platform-web/signers/local-key/*": null,
+    "./platform-web/storage/guest-order-identity-store": null,
     "./react/*": "./src/react/*.ts",
     "./react/ConduitSessionContext": "./src/react/ConduitSessionContext.tsx",
     "./react/AuthContext": "./src/react/AuthContext.tsx",

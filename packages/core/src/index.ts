@@ -522,3 +522,130 @@ export {
   MARKET_SEARCH_SETTLE_MS,
   isRemoteMarketSearchEligible,
 } from "./protocol/catalog/search-policy"
+export {
+  CART_READINESS_LEASE_MS,
+  CART_READINESS_MAX_CONCURRENT_READS,
+  LNURL_METADATA_LEASE_MS,
+  LNURL_PREFLIGHT_TIMEOUT_MS,
+  deriveMerchantCartReadinessState,
+  deriveMerchantCheckoutCapability,
+  type MerchantCartReadinessState,
+  type MerchantCheckoutCapability,
+  type MerchantLnurlPreflight,
+} from "./protocol/cart/cart-readiness"
+export { createBoundedLimiter } from "./engine/shop/cart-readiness"
+export {
+  getMerchantPaymentLud16,
+  getMerchantPaymentProfileState,
+  getMerchantPaymentReadiness,
+  type MerchantPaymentProfileState,
+  type MerchantPaymentReadiness,
+} from "./protocol/checkout/merchant-payment-readiness"
+export {
+  isCartHudPreparationEnabled,
+  reconcileCartHudMerchant,
+  type CartHudCheckoutCapability,
+} from "./protocol/cart/cart-hud"
+export {
+  buildShippingAddressFromForm,
+  getFastCheckoutUnavailableReasons,
+  getInvoiceCheckoutUnavailableReasons,
+  getShippingCheckoutState,
+  getShippingRegionRequirement,
+  getShippingStepBlockingMessage,
+  getValidationErrorFields,
+  isFastCheckoutEligible,
+  isFastCheckoutInputPending,
+  normalizeCheckoutPhone,
+  sanitizeShippingPhoneInput,
+  validateGuestContactFields,
+  validateGuestShippingFields,
+  validateShippingFields,
+  type ShippingCheckoutState,
+  type ShippingFieldKey,
+  type ShippingFormState,
+  type ShippingValidationError,
+} from "./protocol/checkout/checkout-validation"
+export {
+  bindCheckoutReferral,
+  getCheckoutReferralClaim,
+} from "./engine/shop/checkout-referral"
+export { clearCheckoutReferral } from "./platform-web/storage/checkout-referral-store"
+export { checkoutReferralSessionFence } from "./platform-web/storage/checkout-referral-session-store"
+export { captureCheckoutIntentFragment } from "./engine/shop/checkout-intent-stage"
+export {
+  clearStagedCheckoutIntent,
+  getStagedCheckoutIntent,
+} from "./platform-web/storage/checkout-intent-stage-store"
+export { prepareCheckoutIntent } from "./engine/shop/checkout-intent-import"
+export type {
+  CheckoutImportError,
+  CheckoutImportPreparation,
+} from "./protocol/checkout/checkout-intent-import"
+export {
+  getHudZapAuthorizationBindingMismatch,
+  getHudZapAuthorizationRejection,
+  type HudZapAuthorization,
+} from "./protocol/checkout/hud-zap-intent"
+export {
+  armHudZapIntent,
+  consumeHudZapIntent,
+} from "./engine/shop/hud-zap-intent"
+export {
+  DEFAULT_CHECKOUT_SHIPPING,
+  getIdentityBoundShippingPreset,
+  getShippingFormFromPreset,
+} from "./protocol/checkout/checkout-session"
+export {
+  initializeCheckoutShippingSession,
+  readCheckoutShippingCapabilityInitialization,
+} from "./engine/shop/checkout-session"
+export {
+  clearCheckoutShippingSession,
+  pruneExpiredCheckoutShippingSession,
+  writeCheckoutShippingSession,
+} from "./platform-web/storage/checkout-session-store"
+export {
+  doesCartMatchOrderAttempt,
+  hasCheckoutPaymentProgress,
+  requiresAcceptedOrderPaymentContinuation,
+} from "./protocol/checkout/checkout-order-attempt"
+export { findCheckoutOrderRecovery } from "./engine/shop/checkout-order-attempt"
+export {
+  forgetCheckoutOrderAttempt,
+  listCheckoutOrderAttemptIds,
+  rememberCheckoutOrderAttempt,
+} from "./platform-web/storage/checkout-order-attempt-store"
+export type { CheckoutAuthorizationResult } from "./protocol/checkout/checkout-authorization"
+export { authorizeCurrentCheckoutItems } from "./engine/shop/checkout-authorization"
+export {
+  createSessionGuestOrderSigningIdentity,
+  getSessionGuestOrderSigningIdentity,
+  isCurrentGuestOrderSigningIdentity,
+  type GuestOrderSigningIdentity,
+} from "./engine/shop/guest-order-identity"
+export {
+  clearSessionGuestOrderSigningIdentity,
+  listSessionGuestOrderIds,
+  pruneExpiredSessionGuestOrderSigningIdentities,
+} from "./platform-web/storage/guest-order-identity-store"
+export {
+  LEGACY_CART_STORAGE_KEY,
+  type CartPurchaseClaim,
+} from "./protocol/cart/cart-repository-rules"
+export {
+  addCartRepositoryItem,
+  clearCartRepository,
+  clearCartRepositoryPurchase,
+  consumeCartPurchase,
+  decrementCartRepositoryItem,
+  incrementCartRepositoryItem,
+  refreshAndIncrementCartRepositoryItem,
+  removeCartRepositoryItem,
+} from "./engine/shop/cart-repository"
+export {
+  captureCartPurchase,
+  getCartRepositorySnapshot,
+  installCheckoutIntentPurchase,
+  subscribeToCartRepository,
+} from "./platform-web/storage-dexie/shopping-cart-repository"

@@ -17,11 +17,9 @@ import {
   useProfile,
   type MerchantTrustSocialSummary,
   type Profile,
-} from "@conduit/core"
-import {
   getMerchantPaymentProfileState,
   type MerchantPaymentProfileState,
-} from "../lib/merchant-payment-readiness"
+} from "@conduit/core"
 
 type ProfileState = "idle" | "loading" | "available" | "limited"
 type SocialState =

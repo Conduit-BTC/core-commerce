@@ -1,5 +1,5 @@
-import { isValidLud16Address } from "@conduit/core"
-import type { MerchantLnurlPreflightStatus } from "./cart-readiness"
+import type { MerchantLnurlPreflightStatus } from "../cart/cart-readiness"
+import { isValidLud16Address } from "./lightning-invoice"
 
 export type MerchantPaymentProfileState =
   "loading" | "available" | "unavailable"

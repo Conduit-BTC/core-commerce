@@ -20,6 +20,10 @@ import {
   useAuth,
   useBtcUsdRate,
   useConduitSession,
+  captureCheckoutIntentFragment,
+  checkoutReferralSessionFence,
+  pruneExpiredCheckoutShippingSession,
+  pruneExpiredSessionGuestOrderSigningIdentities,
 } from "@conduit/core"
 import { isProductLegalPath } from "@conduit/ui"
 import { initializeTheme } from "@conduit/ui/theme"
@@ -28,10 +32,6 @@ import poppinsRegularUrl from "../../../packages/ui/src/assets/fonts/poppins-lat
 import poppinsSemiBoldUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-600.woff2?url"
 import { routeTree } from "./routeTree.gen"
 import { ShopperPresetsProvider } from "./hooks/useShopperPresets"
-import { pruneExpiredCheckoutShippingSession } from "./lib/checkout-session"
-import { captureCheckoutIntentFragment } from "./lib/checkout-intent-stage"
-import { checkoutReferralSessionFence } from "./lib/checkout-referral-session"
-import { pruneExpiredSessionGuestOrderSigningIdentities } from "./lib/guest-order-identity"
 import "@conduit/ui/styles/site.css"
 import "./styles/index.css"
 

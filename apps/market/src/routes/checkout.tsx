@@ -78,6 +78,49 @@ import {
   isCartProductAvailabilityBlocking,
   type CartAvailabilityReadDecision,
   type CartProductAvailability,
+  buildShippingAddressFromForm,
+  isFastCheckoutEligible,
+  isFastCheckoutInputPending,
+  getFastCheckoutUnavailableReasons,
+  getInvoiceCheckoutUnavailableReasons,
+  getShippingCheckoutState,
+  getShippingStepBlockingMessage,
+  getShippingRegionRequirement,
+  getValidationErrorFields,
+  sanitizeShippingPhoneInput,
+  normalizeCheckoutPhone,
+  validateGuestContactFields,
+  validateGuestShippingFields,
+  validateShippingFields,
+  type ShippingFormState,
+  type ShippingFieldKey,
+  type ShippingCheckoutState,
+  type ShippingValidationError,
+  getMerchantPaymentLud16,
+  getMerchantPaymentProfileState,
+  getMerchantPaymentReadiness,
+  consumeHudZapIntent,
+  getHudZapAuthorizationBindingMismatch,
+  getHudZapAuthorizationRejection,
+  type HudZapAuthorization,
+  checkoutReferralSessionFence,
+  getCheckoutReferralClaim,
+  authorizeCurrentCheckoutItems,
+  type CheckoutAuthorizationResult,
+  clearCheckoutShippingSession,
+  DEFAULT_CHECKOUT_SHIPPING,
+  getIdentityBoundShippingPreset,
+  getShippingFormFromPreset,
+  initializeCheckoutShippingSession,
+  writeCheckoutShippingSession,
+  findCheckoutOrderRecovery,
+  forgetCheckoutOrderAttempt,
+  hasCheckoutPaymentProgress,
+  listCheckoutOrderAttemptIds,
+  clearSessionGuestOrderSigningIdentity,
+  createSessionGuestOrderSigningIdentity,
+  getSessionGuestOrderSigningIdentity,
+  listSessionGuestOrderIds,
 } from "@conduit/core"
 import {
   Avatar,
@@ -129,50 +172,15 @@ import {
   type NwcSessionSnapshot,
 } from "@conduit/core/wallets/nwc/buyer-nwc-session"
 import {
-  authorizeCurrentCheckoutItems,
-  type CheckoutAuthorizationResult,
-} from "../lib/checkout-authorization"
-import {
   getCartAvailabilityBlockingMessage,
   getCartAvailabilityVerificationMessage,
 } from "../lib/cart-model"
 import {
-  buildShippingAddressFromForm,
-  isFastCheckoutEligible,
-  isFastCheckoutInputPending,
-  getFastCheckoutUnavailableReasons,
-  getInvoiceCheckoutUnavailableReasons,
-  getShippingCheckoutState,
-  getShippingStepBlockingMessage,
   getCheckoutEvidenceCheckingLabel,
-  getShippingRegionRequirement,
-  getValidationErrorFields,
-  sanitizeShippingPhoneInput,
-  normalizeCheckoutPhone,
   SHIPPING_EMAIL_ERROR_ID,
   SHIPPING_PHONE_ERROR_ID,
   shippingFieldLabel,
-  validateGuestContactFields,
-  validateGuestShippingFields,
-  validateShippingFields,
-  type ShippingFormState,
-  type ShippingFieldKey,
-  type ShippingCheckoutState,
-  type ShippingValidationError,
 } from "../lib/checkout-validation"
-import {
-  getMerchantPaymentLud16,
-  getMerchantPaymentProfileState,
-  getMerchantPaymentReadiness,
-} from "../lib/merchant-payment-readiness"
-import {
-  clearCheckoutShippingSession,
-  DEFAULT_CHECKOUT_SHIPPING,
-  getIdentityBoundShippingPreset,
-  getShippingFormFromPreset,
-  initializeCheckoutShippingSession,
-  writeCheckoutShippingSession,
-} from "../lib/checkout-session"
 import {
   buildCheckoutPricingIntent,
   buildDefaultZapContent,
@@ -187,28 +195,10 @@ import {
   type CheckoutZapMode,
 } from "../lib/checkout-payment"
 import {
-  findCheckoutOrderRecovery,
-  forgetCheckoutOrderAttempt,
-  hasCheckoutPaymentProgress,
-  listCheckoutOrderAttemptIds,
-} from "../lib/checkout-order-attempt"
-import {
   publishBuyerOrderMessage,
   shouldPreserveCheckoutOrderAttempt,
   type BuyerOrderSigningIdentity,
 } from "../lib/order-publish"
-import {
-  clearSessionGuestOrderSigningIdentity,
-  createSessionGuestOrderSigningIdentity,
-  getSessionGuestOrderSigningIdentity,
-  listSessionGuestOrderIds,
-} from "../lib/guest-order-identity"
-import {
-  consumeHudZapIntent,
-  getHudZapAuthorizationBindingMismatch,
-  getHudZapAuthorizationRejection,
-  type HudZapAuthorization,
-} from "../lib/hud-zap-intent"
 import {
   runOrderPayment,
   type OrderPaymentContext,
@@ -221,9 +211,7 @@ import {
 } from "../lib/checkout-payment-target"
 import type { CheckoutPaymentTarget } from "../lib/payment-rails"
 import { getNwcPaymentReadiness } from "../lib/wallet-payment-coordinator"
-import { checkoutReferralSessionFence } from "../lib/checkout-referral-session"
 import { useCheckoutIntentImport } from "../hooks/useCheckoutIntentImport"
-import { getCheckoutReferralClaim } from "../lib/checkout-referral"
 
 import {
   formatBalanceFreshness,
