@@ -1,5 +1,5 @@
 # @conduit/core
-# 763 names: 581 value, 176 type, 6 value+type
+# 764 names: 582 value, 176 type, 6 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AccountInboxSendResult
@@ -302,6 +302,7 @@ value      createStorefrontFollowState
 value      createValidatedOrderRouteScope
 value      decodeLightningInvoiceAmount
 value      decodeLightningInvoiceMetadata
+value      deleteRetiredBrowserDatabases
 value      deliverQueuedProductDeletion
 value      deliverQueuedProductListings
 value      deliverSignedProductWriteBundle

@@ -913,6 +913,7 @@ export {
   pruneShopperTrustSnapshots,
 } from "./platform-web/storage-dexie/cache-maintenance"
 export { subscribeToProductCacheChanges } from "./platform-web/storage-dexie/database"
+export { deleteRetiredBrowserDatabases } from "./platform-web/storage-dexie/retired-databases"
 export { readCurrentProductWriteRevision } from "./platform-web/storage-dexie/local-product-coordinate-lock"
 export {
   type LocalProductStockRecovery,

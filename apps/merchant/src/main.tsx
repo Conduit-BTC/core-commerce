@@ -7,6 +7,7 @@ import { RouterProvider, createRouter } from "@tanstack/react-router"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 import {
+  deleteRetiredBrowserDatabases,
   AuthProvider,
   ConduitSessionProvider,
   pruneShopperTrustSnapshots,
@@ -64,6 +65,7 @@ if (isPublicEntry) {
     </StrictMode>
   )
 } else {
+  void deleteRetiredBrowserDatabases()
   void pruneShopperTrustSnapshots()
 
   root.render(

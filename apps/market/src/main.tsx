@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-query"
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 import {
+  deleteRetiredBrowserDatabases,
   AuthProvider,
   ConduitSessionProvider,
   pruneCommerceCaches,
@@ -166,6 +167,7 @@ if (isProductLegalEntry) {
     </StrictMode>
   )
 } else {
+  void deleteRetiredBrowserDatabases()
   void pruneCommerceCaches()
   pruneGuestRecoveryState()
   window.addEventListener("focus", pruneGuestRecoveryState)
