@@ -3,13 +3,15 @@ import {
   type PublicReadScope,
 } from "../engine/shop/public-feed-read-scope"
 import {
-  BROAD_AUTHOR_HINT_LIMIT,
   planCommerceReadRelayPlan,
   __setCommerceRelayPlanningTestOverrides,
   __resetCommerceRelayPlanningTestOverrides,
+} from "../engine/runtime/commerce-read-relay-plan"
+import {
+  BROAD_AUTHOR_HINT_LIMIT,
   type CommerceReadRelayPlan,
-} from "./commerce-read-relay-plan"
-export { planLegacyDirectMessageRead } from "./commerce-read-relay-plan"
+} from "../protocol/network/commerce-read-relay-plan"
+export { planLegacyDirectMessageRead } from "../engine/runtime/commerce-read-relay-plan"
 import {
   buildBuyerConversationSummaries,
   buildMerchantConversationSummaries,
@@ -147,13 +149,13 @@ import type { ProductDeletionEvidence } from "../protocol/catalog/product-deleti
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,
-} from "./relay-settings"
+} from "../engine/runtime/relay-settings"
 import {
   normalizePublicRelayHints,
   normalizeUntrustedRelayHintsForContext,
 } from "../protocol/network"
-import { getRelayLists, type RelayList } from "./relay-list"
-import { DEFAULT_READ_FANOUT } from "./relay-planner"
+import { getRelayLists, type RelayList } from "../engine/runtime/relay-list"
+import { DEFAULT_READ_FANOUT } from "../protocol/network/relay-plan"
 import {
   readProtectedInbox,
   type ProtectedInboxAuthSummary,

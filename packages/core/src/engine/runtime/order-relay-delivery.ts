@@ -22,7 +22,7 @@ import {
   MAX_COMPATIBILITY_ORDER_RELAYS,
   MAX_DECLARED_INBOX_WRITE_RELAYS,
 } from "../../legacy/private-message-routing"
-import { normalizeSecureOrIsolatedE2eRelayUrls } from "../../legacy/relay-settings"
+import { normalizeSecureOrIsolatedE2eRelayUrls } from "./relay-settings"
 import { tryNormalizeRelayUrl } from "../../protocol/network"
 import {
   isValidSignedPublicNostrEvent,

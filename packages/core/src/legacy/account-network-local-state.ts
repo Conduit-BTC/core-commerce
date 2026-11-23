@@ -15,7 +15,7 @@ import { EVENT_KINDS } from "../protocol/kernel"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-} from "./relay-settings"
+} from "../engine/runtime/relay-settings"
 import {
   normalizeRelaySettingsState,
   RELAY_SETTINGS_STORAGE_VERSION,

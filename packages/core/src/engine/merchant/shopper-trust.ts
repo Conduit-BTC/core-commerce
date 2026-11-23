@@ -33,12 +33,12 @@ import {
   verifySignedEvents,
 } from "../../platform-web/relay/relay-reader"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../account/network-preferences"
-import { getRelayLists } from "../../legacy/relay-list"
-import { planRelayReads } from "../../legacy/relay-planner"
+import { getRelayLists } from "../runtime/relay-list"
+import { planRelayReads } from "../runtime/relay-planner"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-} from "../../legacy/relay-settings"
+} from "../runtime/relay-settings"
 import { tryNormalizeRelayUrl } from "../../protocol/network"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import {

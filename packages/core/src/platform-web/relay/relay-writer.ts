@@ -1,6 +1,6 @@
 import { isAccountAuthMethod } from "../../legacy/auth-session"
 import { config } from "../../config"
-import { getConfiguredIsolatedE2eRelayUrl } from "../../legacy/relay-settings"
+import { getConfiguredIsolatedE2eRelayUrl } from "../../engine/runtime/relay-settings"
 import type { NostrEventSigner } from "../../engine/ports/nostr-event-signer"
 import { serializeSignerOperation } from "../signers/interactive-signer"
 import {

@@ -14,8 +14,8 @@ import {
 } from "../platform-web/storage-dexie/merchant-shipping-settings-evidence-repository"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
-import { getRelayLists } from "./relay-list"
-import { planRelayReads } from "./relay-planner"
+import { getRelayLists } from "../engine/runtime/relay-list"
+import { planRelayReads } from "../engine/runtime/relay-planner"
 import {
   mergeRelayTargets,
   type RelayTarget,
@@ -35,7 +35,7 @@ import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
 } from "../protocol/kernel"
-import { normalizeOwnerSelectedRelayUrls } from "./relay-settings"
+import { normalizeOwnerSelectedRelayUrls } from "../engine/runtime/relay-settings"
 
 export const MERCHANT_SHIPPING_SETTINGS_D_TAG =
   "conduit/merchant-shipping-settings"

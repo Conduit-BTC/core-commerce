@@ -1,4 +1,4 @@
-import { planLegacyDirectMessageRead } from "./commerce-read-relay-plan"
+import { planLegacyDirectMessageRead } from "../engine/runtime/commerce-read-relay-plan"
 import type { RelayTarget } from "../protocol/network/relay-authority"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"

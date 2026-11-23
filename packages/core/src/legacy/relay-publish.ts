@@ -1,6 +1,6 @@
 import { isAccountAuthMethod } from "./auth-session"
 /** Plain signed-event publication with explicit relay policy and exact wire writes. */
-import { getRelayLists } from "./relay-list"
+import { getRelayLists } from "../engine/runtime/relay-list"
 import {
   recordRelayFailure,
   recordRelaySuccess,
@@ -8,9 +8,11 @@ import {
 import {
   planRelayReads,
   planRelayWrites,
+} from "../engine/runtime/relay-planner"
+import {
   type RelayWriteIntent,
   type RelayWritePlan,
-} from "./relay-planner"
+} from "../protocol/network/relay-plan"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
   assertSafeNip65RelayTags,
@@ -22,7 +24,7 @@ import {
   loadRelaySettingsPlanningSnapshot,
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-} from "./relay-settings"
+} from "../engine/runtime/relay-settings"
 import { config } from "../config"
 import {
   assertSafeReplaceablePublish,

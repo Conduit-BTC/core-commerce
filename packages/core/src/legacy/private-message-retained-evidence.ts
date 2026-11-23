@@ -30,7 +30,7 @@ import {
   normalizeOwnerSelectedRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,
   normalizeSecureOrIsolatedE2eRelayUrls,
-} from "./relay-settings"
+} from "../engine/runtime/relay-settings"
 import {
   readRetainedOwnerRelayList,
   type OwnerRelayListEvidenceRepository,

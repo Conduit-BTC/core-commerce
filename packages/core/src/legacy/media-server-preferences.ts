@@ -23,7 +23,7 @@ import {
   orderEquivalentAccountRelayOperations,
   type AccountNetworkLocalStateRepository,
 } from "./account-network-local-state"
-import { getRelayLists } from "./relay-list"
+import { getRelayLists } from "../engine/runtime/relay-list"
 import {
   fetchSignedEventsFanoutDetailed,
   type SignedEventRelayReadResult,
@@ -34,12 +34,12 @@ import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
 } from "../protocol/kernel"
+import { planRelayReads } from "../engine/runtime/relay-planner"
 import {
   DEFAULT_READ_FANOUT,
   planPublicEventReadbackTargets,
-  planRelayReads,
   type RelayReadPlan,
-} from "./relay-planner"
+} from "../protocol/network/relay-plan"
 import {
   planPublishRelays,
   publishSignedEventToRelay,
@@ -49,7 +49,7 @@ import {
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-} from "./relay-settings"
+} from "../engine/runtime/relay-settings"
 import {
   tryNormalizeRelayUrl,
   type RelaySettingsPlanningSnapshot,

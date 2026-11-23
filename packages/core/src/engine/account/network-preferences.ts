@@ -38,7 +38,7 @@ import {
   type RelaySettingsPlanningSnapshot,
   type RelaySettingsState,
 } from "../../protocol/network"
-import { normalizeOwnerSelectedRelayUrls } from "../../legacy/relay-settings"
+import { normalizeOwnerSelectedRelayUrls } from "../runtime/relay-settings"
 import { getAccountRelayScope } from "./session"
 import {
   classifyAccountNetworkPersonalRelayEvidence,

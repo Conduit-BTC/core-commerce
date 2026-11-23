@@ -19,11 +19,9 @@ import { appendConduitClientTag } from "../runtime/nip89-app-identity"
 import type { ConduitAppId } from "../../protocol/kernel"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"
 import { NostrSignerError } from "../ports/nostr-event-signer"
-import { getRelayLists } from "../../legacy/relay-list"
-import {
-  planPublicEventReadbackTargets,
-  planRelayReads,
-} from "../../legacy/relay-planner"
+import { getRelayLists } from "../runtime/relay-list"
+import { planRelayReads } from "../runtime/relay-planner"
+import { planPublicEventReadbackTargets } from "../../protocol/network/relay-plan"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,
@@ -37,7 +35,7 @@ import {
   getCommerceWriteRelayUrls,
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-} from "../../legacy/relay-settings"
+} from "../runtime/relay-settings"
 import { normalizeRelayUrl, tryNormalizeRelayUrl } from "../../protocol/network"
 import {
   buildShopperPresetsDocument,

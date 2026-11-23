@@ -16,7 +16,7 @@ import {
   type RelayTarget,
 } from "../protocol/network/relay-authority"
 import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
-import { getConfiguredIsolatedE2eRelayUrl } from "./relay-settings"
+import { getConfiguredIsolatedE2eRelayUrl } from "../engine/runtime/relay-settings"
 import { tryNormalizeRelayUrl } from "../protocol/network"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {

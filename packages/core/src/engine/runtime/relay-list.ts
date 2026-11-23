@@ -1,41 +1,42 @@
-import type { SignedPublicNostrEvent } from "../protocol/kernel"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import type { Filter } from "nostr-tools"
-import type { CachedRelayList } from "../db"
-import { config } from "../config"
-import { EVENT_KINDS } from "../protocol/kernel"
-import {
-  compareAccountNetworkRevisions,
-  reconcileAccountNetworkReadDiagnostics,
-} from "../protocol/network/account-network-evidence"
-import type { RelayTarget } from "../protocol/network/relay-authority"
+import type { CachedRelayList } from "../../db"
+import { config } from "../../config"
+import { EVENT_KINDS } from "../../protocol/kernel"
+import { reconcileAccountNetworkReadDiagnostics } from "../../protocol/network/account-network-evidence"
+import type { RelayTarget } from "../../protocol/network/relay-authority"
 import {
   fetchPublicEvents,
   fetchSignedEventsFanoutDetailed,
   verifySignedEvents,
   type PublicRelayReadOptions,
   type PublicRelayReadResult,
-} from "../platform-web/relay/relay-reader"
-import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
-import {
-  isVerifiedNostrEvent,
-  type VerifiedNostrEvent,
-} from "../protocol/kernel"
+} from "../../platform-web/relay/relay-reader"
+import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
+import { isVerifiedNostrEvent } from "../../protocol/kernel"
 import {
   getGeneralReadRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,
 } from "./relay-settings"
-import { parseNip65RelayTags, type RelayPreference } from "../protocol/network"
 import {
-  dedupeUrls,
   fromCachedRow,
   preferFetchedRelayList,
   toCachedRow,
   type RelayList,
-} from "../protocol/network/cached-relay-list"
+} from "../../protocol/network/cached-relay-list"
 import {
   loadCachedRelayListRow,
   retainStrongestRelayListTransaction,
-} from "../platform-web/storage-dexie/relay-list-repository"
+} from "../../platform-web/storage-dexie/relay-list-repository"
+import {
+  RELAY_LIST_CACHE_TTL_MS,
+  RELAY_LIST_FETCH_TIMEOUT_MS,
+  RELAY_LIST_CONNECT_TIMEOUT_MS,
+  parseRelayListEvent,
+  pickLatestRelayListEvent,
+  type RelayListResolutionState,
+  type RelayListsDetailedResult,
+} from "../../protocol/network/relay-list-events"
 
 /**
  * NIP-65 relay list resolution for arbitrary pubkeys.
@@ -51,11 +52,7 @@ import {
  * uses a configurable fanout so we never block the UI on slow relays.
  */
 
-export const RELAY_LIST_CACHE_TTL_MS = 24 * 60 * 60 * 1_000
-export const RELAY_LIST_FETCH_TIMEOUT_MS = 6_000
-export const RELAY_LIST_CONNECT_TIMEOUT_MS = 4_000
-
-export type { RelayList } from "../protocol/network/cached-relay-list"
+export type { RelayList } from "../../protocol/network/cached-relay-list"
 
 export interface RelayListLookupOptions {
   /** Skip cache check and fetch from network. */
@@ -99,20 +96,6 @@ export interface RelayListLookupOptions {
   signal?: AbortSignal
 }
 
-export type RelayListResolutionState =
-  | "not-required"
-  | "network"
-  | "fresh-cache"
-  | "stale-cache"
-  | "missing"
-  | "partial-network"
-  | "lookup-unavailable"
-
-export interface RelayListsDetailedResult {
-  relayLists: Map<string, RelayList>
-  resolutionStates: Map<string, RelayListResolutionState>
-}
-
 interface RelayListTestOverrides {
   fetchPublicEvents?: typeof fetchPublicEvents
   fetchSignedEventsFanoutDetailed?: typeof fetchSignedEventsFanoutDetailed
@@ -142,15 +125,6 @@ function now(opts?: RelayListLookupOptions): number {
 function comparisonPubkey(pubkey: string | null | undefined): string | null {
   const normalized = pubkey?.trim().toLowerCase()
   return normalized ? normalized : null
-}
-
-export function isInsecureRelayUrl(url: string): boolean {
-  try {
-    const protocol = new URL(url).protocol
-    return protocol === "ws:" || protocol === "http:"
-  } catch {
-    return false
-  }
 }
 
 function allowsInsecureRelayUrls(
@@ -195,52 +169,6 @@ export function filterRelayListForContext(
   }
 }
 
-function preferencesToReadWrite(preferences: RelayPreference[]): {
-  readRelayUrls: string[]
-  writeRelayUrls: string[]
-} {
-  const reads: string[] = []
-  const writes: string[] = []
-  for (const pref of preferences) {
-    if (pref.readEnabled) reads.push(pref.url)
-    if (pref.writeEnabled) writes.push(pref.url)
-  }
-  return {
-    readRelayUrls: dedupeUrls(reads),
-    writeRelayUrls: dedupeUrls(writes),
-  }
-}
-
-/**
- * Parse a NIP-65 kind:10002 event into a `RelayList`.
- *
- * Tolerates malformed `r` tags. Empty or missing `r` tags produce an
- * empty list, which the planner can treat as "no NIP-65 hint".
- */
-export function parseRelayListEvent(
-  event: VerifiedNostrEvent,
-  options?: { sourceRelayUrls?: readonly string[]; cachedAt?: number }
-): RelayList {
-  if (!isVerifiedNostrEvent(event) || event.kind !== EVENT_KINDS.RELAY_LIST) {
-    throw new Error(
-      "Relay-list projection requires an admitted kind-10002 event"
-    )
-  }
-  const preferences = parseNip65RelayTags(event.tags ?? [])
-  const { readRelayUrls, writeRelayUrls } = preferencesToReadWrite(preferences)
-  return {
-    pubkey: event.pubkey,
-    readRelayUrls,
-    writeRelayUrls,
-    eventCreatedAt: event.created_at ?? 0,
-    eventId: event.id,
-    sourceRelayUrls: options?.sourceRelayUrls
-      ? dedupeUrls(options.sourceRelayUrls)
-      : undefined,
-    cachedAt: options?.cachedAt ?? Date.now(),
-  }
-}
-
 async function loadCached(pubkey: string): Promise<RelayList | undefined> {
   if (testOverrides.loadCached) {
     const row = await testOverrides.loadCached(pubkey)
@@ -267,26 +195,6 @@ function withLookupState(
   lookupState: NonNullable<RelayList["lookupState"]>
 ): RelayList | undefined {
   return list ? { ...list, lookupState } : undefined
-}
-
-/**
- * Pick the most recent NIP-65 event for the requested pubkey.
- *
- * Multiple relays may serve different revisions of the kind-10002
- * replaceable event. Per NIP-01, the highest `created_at` wins; equal
- * timestamps resolve to the event with the lowest id.
- */
-export function pickLatestRelayListEvent<
-  T extends Pick<SignedPublicNostrEvent, "id" | "pubkey" | "created_at">,
->(events: readonly T[], pubkey: string): T | undefined {
-  let latest: T | undefined
-  for (const event of events) {
-    if (event.pubkey !== pubkey) continue
-    if (!latest || compareAccountNetworkRevisions(event, latest) > 0) {
-      latest = event
-    }
-  }
-  return latest
 }
 
 async function withTestCacheWriteLock<T>(

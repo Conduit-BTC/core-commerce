@@ -73,7 +73,7 @@ import {
 import {
   deriveRelayScanResult,
   scanRelaySettingsEntry,
-} from "../legacy/relay-settings"
+} from "../engine/runtime/relay-settings"
 import type { AccountNetworkPreferencesStatus } from "../react/useAccountNetworkPreferences"
 import { INBOX_DECLARATION_QUERY_KEY } from "../react/useInboxDeclaration"
 import { useMediaServerPreferences } from "./useMediaServerPreferences"

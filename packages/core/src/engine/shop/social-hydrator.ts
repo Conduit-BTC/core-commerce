@@ -24,11 +24,9 @@ import {
   loadCachedProductSocialSummary as loadCachedSummary,
   persistProductSocialSummary as persistSummary,
 } from "../../platform-web/storage-dexie/product-social-summary-repository"
-import { getRelayLists } from "../../legacy/relay-list"
-import {
-  planRelayReads,
-  type RelayReadIntent,
-} from "../../legacy/relay-planner"
+import { getRelayLists } from "../runtime/relay-list"
+import { planRelayReads } from "../runtime/relay-planner"
+import { type RelayReadIntent } from "../../protocol/network/relay-plan"
 import { aggregateSocialCounts } from "../../protocol/catalog/product-social-summary"
 
 /**

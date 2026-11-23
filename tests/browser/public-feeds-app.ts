@@ -38,7 +38,7 @@ import {
 } from "../../packages/core/src/protocol/identity/profile-frontier"
 import { retainSelectedProfileRows } from "../../packages/core/src/engine/account/profile-cache"
 import { searchNetworkProfiles } from "../../packages/core/src/engine/account/profile-search"
-import { ingestRelayListEvent } from "../../packages/core/src/legacy/relay-list"
+import { ingestRelayListEvent } from "../../packages/core/src/engine/runtime/relay-list"
 import { closePublicRelayConnections } from "../../packages/core/src/platform-web/relay/relay-reader"
 import { __resetRelayHealth } from "../../packages/core/src/platform-web/relay/relay-health"
 import { admitPublicEvent } from "../../packages/core/src/platform-web/relay/public-event-verification"

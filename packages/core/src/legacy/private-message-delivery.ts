@@ -70,7 +70,7 @@ import {
   hasProtectedReadAuthority,
   type ProtectedReadAuthorization,
 } from "../engine/account/protected-read-authorization"
-import { getRelayLists } from "./relay-list"
+import { getRelayLists } from "../engine/runtime/relay-list"
 import {
   getRelayPublishTargetStatus,
   publishSignedEventToRelay,
@@ -81,7 +81,7 @@ import {
   type PublishWithPlannerResult,
 } from "./relay-publish"
 import { type PublicRelayReadOptions } from "../platform-web/relay/relay-reader"
-import { normalizeOwnerSelectedRelayUrls } from "./relay-settings"
+import { normalizeOwnerSelectedRelayUrls } from "../engine/runtime/relay-settings"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,

@@ -20,7 +20,7 @@ import {
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
 import type { VerifiedNostrEvent } from "../protocol/kernel"
-import { getConfiguredIsolatedE2eRelayUrl } from "./relay-settings"
+import { getConfiguredIsolatedE2eRelayUrl } from "../engine/runtime/relay-settings"
 import {
   normalizeUntrustedRelayHintsForContext,
   tryNormalizeRelayUrl,

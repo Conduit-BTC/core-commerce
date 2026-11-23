@@ -12,7 +12,7 @@ import {
   type InboxDeclarationResolution,
   type ResolveInboxDeclarationOptions,
 } from "../../legacy/private-message-routing"
-import { normalizeOwnerSelectedRelayUrls } from "../../legacy/relay-settings"
+import { normalizeOwnerSelectedRelayUrls } from "../runtime/relay-settings"
 import {
   NostrSignerError,
   type NostrEventSigner,

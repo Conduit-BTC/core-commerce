@@ -14,7 +14,7 @@ export interface RelayPolicyFinding {
 // Existing shared policy owners; feature modules must consume their interfaces.
 const configuredGrantOwners = new Set([
   "packages/core/src/legacy/account-network-local-state.ts",
-  "packages/core/src/legacy/relay-planner.ts",
+  "packages/core/src/engine/runtime/relay-planner.ts",
   "packages/core/src/legacy/private-message-routing.ts",
   "packages/core/src/engine/runtime/owner-relay-list-evidence.ts",
   "packages/core/src/legacy/account-network-mutation.ts",

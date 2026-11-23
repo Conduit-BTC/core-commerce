@@ -22,7 +22,7 @@ import {
   type PublicRelayReadOptions,
 } from "../../platform-web/relay/relay-reader"
 import { relayTargetsFromUrls } from "../../protocol/network/relay-authority"
-import { normalizeSecureOrIsolatedE2eRelayUrls } from "../../legacy/relay-settings"
+import { normalizeSecureOrIsolatedE2eRelayUrls } from "../runtime/relay-settings"
 
 // Invoice decoding and validation are in protocol/checkout/lightning-invoice.ts
 // and the LNURL HTTP calls in wallets/lightning-address/lnurl.ts. This file

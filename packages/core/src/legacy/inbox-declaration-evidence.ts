@@ -29,7 +29,7 @@ import { isVerifiedNostrEvent } from "../protocol/kernel"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-} from "./relay-settings"
+} from "../engine/runtime/relay-settings"
 import { tryNormalizeRelayUrl } from "../protocol/network"
 import {
   InboxDeclarationEvidenceUnavailableError,

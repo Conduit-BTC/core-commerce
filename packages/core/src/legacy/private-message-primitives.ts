@@ -33,7 +33,7 @@ import {
   fetchPublicEventsWithDiagnostics,
   type PublicRelayReadOptions,
 } from "../platform-web/relay/relay-reader"
-import { normalizeSecureOrIsolatedE2eRelayUrls } from "./relay-settings"
+import { normalizeSecureOrIsolatedE2eRelayUrls } from "../engine/runtime/relay-settings"
 import { MAX_RELAY_MESSAGE_CHARS } from "../protocol/kernel"
 import {
   isValidSignedPublicNostrEvent,

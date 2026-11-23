@@ -26,7 +26,7 @@ import {
   type SignedNostrEvent,
   type UnsignedNostrEvent,
 } from "../../engine/ports/nostr-event-signer"
-import { getConfiguredIsolatedE2eRelayUrl } from "../../legacy/relay-settings"
+import { getConfiguredIsolatedE2eRelayUrl } from "../../engine/runtime/relay-settings"
 import { normalizeRelayUrl } from "../../protocol/network"
 import { serializeSignerOperation } from "../signers/interactive-signer"
 

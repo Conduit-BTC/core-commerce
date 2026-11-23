@@ -31,12 +31,12 @@ import {
   getRelayLists,
   getRelayListsDetailed,
   type RelayList,
-  type RelayListResolutionState,
-} from "../../legacy/relay-list"
-import { planRelayReads } from "../../legacy/relay-planner"
+} from "../runtime/relay-list"
+import { type RelayListResolutionState } from "../../protocol/network/relay-list-events"
+import { planRelayReads } from "../runtime/relay-planner"
 import { mergeRelayTargets } from "../../protocol/network/relay-authority"
 import { publishWithPlanner } from "../../legacy/relay-publish"
-import { normalizeOwnerSelectedRelayUrls } from "../../legacy/relay-settings"
+import { normalizeOwnerSelectedRelayUrls } from "../runtime/relay-settings"
 import {
   fetchSignedEventsFanoutDetailed,
   type RelayReadSourceStatus,

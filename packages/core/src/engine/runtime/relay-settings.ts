@@ -1,5 +1,9 @@
-import "../platform-web/signers/nip07-window"
-import { config, isRetiredDefaultRelayUrl, type ConduitConfig } from "../config"
+import "../../platform-web/signers/nip07-window"
+import {
+  config,
+  isRetiredDefaultRelayUrl,
+  type ConduitConfig,
+} from "../../config"
 import {
   createDefaultRelaySettingsEntry,
   createEmptyRelaySettingsState,
@@ -22,15 +26,15 @@ import {
   type RelaySettingsEntry,
   type RelaySettingsPlanningSnapshot,
   type RelaySettingsState,
-} from "../protocol/network"
+} from "../../protocol/network"
 import {
   fetchRelaySettingsEntry,
   type RelayScanOptions,
-} from "../platform-web/relay/relay-info-scan"
+} from "../../platform-web/relay/relay-info-scan"
 import {
   getActiveRelaySettingsScope,
   loadRelaySettings,
-} from "../platform-web/storage/relay-settings-store"
+} from "../../platform-web/storage/relay-settings-store"
 
 // What is left of the old relay-settings module: the functions that read the
 // app configuration or the stored settings to decide which relays to use.
@@ -46,7 +50,7 @@ export {
   normalizeUntrustedRelayHintsForContext,
   normalizePublicRelayHints,
   getRelayInfoDocumentUrl,
-} from "../protocol/network/relay-url"
+} from "../../protocol/network/relay-url"
 export {
   parseNip65RelayTags,
   serializeNip65RelayTags,
@@ -59,7 +63,7 @@ export {
   mergeNip65RelayUrls,
   type Nip65RelayUrls,
   type RelayPreference,
-} from "../protocol/network/relay-list-codec"
+} from "../../protocol/network/relay-list-codec"
 export {
   RELAY_SETTINGS_STORAGE_VERSION,
   RELAY_SETTINGS_STORAGE_KEY,
@@ -100,16 +104,16 @@ export {
   type InboxRelayProtectedMessageCapabilityEvidence,
   type InboxRelayProtectedMessageRuntimeEvidence,
   type InboxRelayCandidate,
-} from "../protocol/network/relay-settings-model"
+} from "../../protocol/network/relay-settings-model"
 export {
   getActiveRelaySettingsScope,
   setActiveRelaySettingsScope,
   subscribeRelaySettingsChanges,
   loadRelaySettings,
   saveRelaySettings,
-} from "../platform-web/storage/relay-settings-store"
-export { type RelayScanOptions } from "../platform-web/relay/relay-info-scan"
-export { readNip07RelayPreferences } from "../platform-web/signers/nip07-relay-preferences"
+} from "../../platform-web/storage/relay-settings-store"
+export { type RelayScanOptions } from "../../platform-web/relay/relay-info-scan"
+export { readNip07RelayPreferences } from "../../platform-web/signers/nip07-relay-preferences"
 
 function now(): number {
   return Date.now()
