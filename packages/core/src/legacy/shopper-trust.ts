@@ -6,12 +6,12 @@ import type { Filter } from "nostr-tools"
  * Relay results and cached projections are bounded evidence, not global truth.
  */
 
-import {
-  db,
-  pruneShopperTrustSnapshots,
-  type CachedShopperTrustSignal,
-  type CachedShopperTrustSnapshot,
+import type {
+  CachedShopperTrustSignal,
+  CachedShopperTrustSnapshot,
 } from "../db"
+import type { ShopperTrustEvidenceCache } from "../engine/ports/shopper-trust-evidence-cache"
+import { dexieShopperTrustEvidenceCache as defaultCache } from "../platform-web/storage-dexie/shopper-trust-snapshot-repository"
 import { filterEligibleAccountRelayTargets } from "./account-network-local-state"
 import {
   mergeRelayTargets,
@@ -124,10 +124,7 @@ export interface ShopperTrustEvidence {
   refreshedAt?: number
 }
 
-export interface ShopperTrustEvidenceCache {
-  get: (id: string) => Promise<CachedShopperTrustSnapshot | undefined>
-  put: (row: CachedShopperTrustSnapshot) => Promise<void>
-}
+export type { ShopperTrustEvidenceCache }
 
 export type ShopperTrustFetchEvents = (
   filter: Filter,
@@ -214,18 +211,6 @@ function interleaveRelayGroups(
   }
 
   return selected
-}
-
-function defaultCache(): ShopperTrustEvidenceCache | null {
-  if (typeof window === "undefined") return null
-
-  return {
-    get: (id) => db.shopperTrustSnapshots.get(id),
-    put: async (row) => {
-      await db.shopperTrustSnapshots.put(row)
-      await pruneShopperTrustSnapshots(row.cachedAt)
-    },
-  }
 }
 
 function emptyCoverage(attemptedRelays = 0): ShopperTrustCoverage {

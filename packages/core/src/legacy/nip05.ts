@@ -1,4 +1,6 @@
-import { db, type CachedNip05Verification } from "../db"
+import type { CachedNip05Verification } from "../db"
+import type { Nip05VerificationCache } from "../engine/ports/nip05-verification-cache"
+import { dexieNip05VerificationCache as defaultCache } from "../platform-web/storage-dexie/nip05-verification-repository"
 import { isPublicNetworkHostname } from "../protocol/network"
 
 export type Nip05VerificationStatus = "valid" | "invalid" | "unknown"
@@ -20,11 +22,6 @@ export interface Nip05VerificationResult {
   source: "cache" | "network" | "syntax" | "unavailable"
 }
 
-type Nip05VerificationCache = {
-  get: (id: string) => Promise<CachedNip05Verification | undefined>
-  put: (row: CachedNip05Verification) => Promise<void>
-}
-
 type Nip05VerificationOptions = {
   cache?: Nip05VerificationCache
   fetcher?: typeof fetch
@@ -38,15 +35,6 @@ export const NIP05_VERIFICATION_UNKNOWN_TTL_MS = 5 * 60_000
 const NIP05_VERIFICATION_CACHE_VERSION = "v4"
 const HEX_PUBKEY_PATTERN = /^[0-9a-f]{64}$/i
 const NIP05_LOCAL_PART_PATTERN = /^[a-z0-9_.-]+$/i
-
-function defaultCache(): Nip05VerificationCache | null {
-  if (typeof window === "undefined") return null
-
-  return {
-    get: (id) => db.nip05Verifications.get(id),
-    put: (row) => db.nip05Verifications.put(row).then(() => undefined),
-  }
-}
 
 function verificationTtl(status: Nip05VerificationStatus): number {
   switch (status) {

@@ -18,8 +18,12 @@ import type { Filter } from "nostr-tools"
  *    work so a grid of cards does not stampede the relay set.
  */
 
-import { db, type CachedProductSocialSummary } from "../db"
+import type { CachedProductSocialSummary } from "../db"
 import { fetchPublicEvents } from "../platform-web/relay/relay-reader"
+import {
+  loadCachedProductSocialSummary as loadCachedSummary,
+  persistProductSocialSummary as persistSummary,
+} from "../platform-web/storage-dexie/product-social-summary-repository"
 import { getRelayLists } from "./relay-list"
 import { planRelayReads, type RelayReadIntent } from "./relay-planner"
 
@@ -151,24 +155,6 @@ function summaryToPublic(
     source,
     cachedAt: row.cachedAt,
     verifiedAt: row.verifiedAt,
-  }
-}
-
-async function loadCachedSummary(
-  key: string
-): Promise<CachedProductSocialSummary | undefined> {
-  try {
-    return await db.productSocialSummaries.get(key)
-  } catch {
-    return undefined
-  }
-}
-
-async function persistSummary(row: CachedProductSocialSummary): Promise<void> {
-  try {
-    await db.productSocialSummaries.put(row)
-  } catch {
-    // SSR / locked-down browser — soft-fail; cache is best-effort.
   }
 }
 

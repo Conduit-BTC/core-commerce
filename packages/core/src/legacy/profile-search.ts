@@ -5,7 +5,12 @@ import {
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { Filter } from "nostr-tools"
 import { config } from "../config"
-import { db, type CachedProfile } from "../db"
+import type { CachedProfile } from "../db"
+import { loadCachedSellerPubkeys as defaultLoadSellerPubkeys } from "../platform-web/storage-dexie/product-repository"
+import {
+  loadCachedProfileRowsByPubkey as defaultLoadCachedProfileRows,
+  loadCachedProfileRowsUpTo,
+} from "../platform-web/storage-dexie/profile-repository"
 import type { Profile } from "../types"
 import {
   filterEligibleAccountRelayTargets,
@@ -441,32 +446,9 @@ async function defaultPlanSearchRelayTargets(
   return admittedTargets.slice(0, PROFILE_SEARCH_MAX_RELAYS)
 }
 
-async function defaultLoadSellerPubkeys(
-  pubkeys: readonly string[]
-): Promise<Set<string>> {
-  if (pubkeys.length === 0) return new Set()
-  const rows = await db.products
-    .where("pubkey")
-    .anyOf([...pubkeys])
-    .toArray()
-  return new Set(rows.map((row) => row.pubkey))
-}
-
-async function defaultLoadCachedProfileRows(
-  pubkeys: readonly string[]
-): Promise<Map<string, CachedProfile>> {
-  if (pubkeys.length === 0) return new Map()
-  const rows = await db.profiles.bulkGet([...pubkeys])
-  return new Map(
-    rows
-      .filter((row): row is CachedProfile => !!row)
-      .map((row) => [row.pubkey, row])
-  )
-}
-
 const defaultDependencies: ProfileSearchDependencies = {
   networkBudgetMs: PROFILE_SEARCH_NETWORK_BUDGET_MS,
-  loadCachedProfiles: () => db.profiles.limit(LOCAL_CACHE_SCAN_LIMIT).toArray(),
+  loadCachedProfiles: () => loadCachedProfileRowsUpTo(LOCAL_CACHE_SCAN_LIMIT),
   loadCachedProfileRows: defaultLoadCachedProfileRows,
   loadSellerPubkeys: defaultLoadSellerPubkeys,
   planSearchRelayTargets: defaultPlanSearchRelayTargets,
