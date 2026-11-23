@@ -4,6 +4,67 @@ Bugs and rough edges found during the restructure and deliberately not fixed
 yet. Money-path items are in `money-path-findings.md` and are not repeated
 here.
 
+## Triage (2026-11-23)
+
+The sections after this one keep every item as it was logged. This section
+sorts them. "Before launch" means before a shop built from the template takes
+real payments; it is a recommendation, not an owner decision.
+
+Fix before launch: money, stock, safety:
+
+1. A recipient's inbox list can make the sender connect to a private network
+   address (from the other refactor's notes; unchecked here). Inbox lists are
+   now created automatically, so check this first.
+2. Fiat decimal places come from the browser, so a price can differ 100-fold
+   between browsers (other refactor's notes; unchecked here).
+3. Cart-to-saved-order matching can miss, allowing a second order (other
+   refactor's notes; unchecked here).
+4. `bindCartItemsToFreshProductPricing`, the guard that binds cart prices to
+   the freshly fetched signed product, has no caller. Check whether checkout
+   binds prices some other way.
+5. `authorizeCurrentCheckoutItems` returns `ok` when a listing's stock
+   changed.
+6. The payment-proof evidence check counts an unknown verification state as
+   evidence.
+7. `isMerchantOrderPaid` treats any shipping update or a shipped or delivered
+   status as paid. This is the "tightening paid" item the owner deferred.
+8. A listing with no price tag displays as 10 USD but sorts as 1 sat; a
+   listing with an unknown visibility tag is public (other refactor's notes).
+9. Verification of a buyer's payment secret has never run with a wallet that
+   returns one, and mock mode has no buyer payment path. A real-payment run is
+   needed before launch either way.
+
+Fix before launch: the template carries Conduit's identity:
+
+10. The anonymous checkout hard-codes `https://shop.conduit.market/` and the
+    `conduit-market` client tag.
+11. The order notification links to `sell.conduit.market`; wallet messages say
+    "Market is using …"; payments are tagged with the app id `market`.
+12. `app.name` does not reach the static `index.html` titles, the logo, the
+    legal and About pages, or about 40 messages inside core.
+
+Fix later: everything else in the sections below. The display ones the
+owner's users will notice first: "Retry acceptance publication" always shown,
+"Waiting for merchant" after confirmation, the mock-mode "Payment sent"
+timeline, "Loading profile" forever without a profile, and the empty
+"Open orders" card on the seller dashboard.
+
+Resolved since they were logged:
+
+- The old `conduit` database is now deleted on first load (`6a85f8cf`).
+- The two Lightning address normalisers, the two `ShippingConfig` types, the
+  two exported `uniqueRelayUrls`, the three `getSessionStorage` copies, the six
+  `uniqueStrings` copies and the app's unused `inferMerchantOrigin` were merged
+  or deleted (`f485041c`, `189ffe0b`, `9825d471`).
+
+Not a bug:
+
+- "A recovery write for a receipt-only payment attempt sets the evidence to
+  empty": the same write replaces the stored invoice and payment secret, so
+  the evidence field still describes the record it sits on.
+- The order-run step that prints "STEP FAILED: isChecked timeout" (m4) looks
+  for a checkbox in a closed dialog; the publish succeeds. A tooling issue.
+
 ## From the order and payment runs
 
 - Mock mode has no buyer payment path: the fake invoice is rejected by the
@@ -406,3 +467,34 @@ Noticed while splitting the legacy files; none was caused by the move.
 - Cart-to-saved-order matching can miss, allowing a second order.
 - A recipient's inbox list can make the sender connect to a private network
   address. Check this first, since inbox lists are now created automatically.
+
+## Copies left apart (2026-11-23)
+
+Same-name copies that behave differently where it can matter. None was
+merged; each needs a ruling. The recommendation is in brackets.
+
+- `parseGetInfoResult`: the NWC copy keeps the wallet's `lud16` from
+  `get_info`, the buyer session copy drops it, which changes the receiving
+  address the Wallets screen shows. [Keep the NWC copy.]
+- `getTagValue` in the anonymous zap checkout returns the first tag of that
+  name even when its value is missing; the others skip to the next one. On the
+  zap payment path. [Skip to the next one.]
+- `hasProfileContent`: the engine copy, which decides which profile event is
+  chosen and cached, does not clean the picture and banner first. [Use the
+  protocol copy.]
+- `PRODUCT_ADDRESS_PATTERN`: `[\s\S]+` and `.+` differ on d-tags containing a
+  newline. [`[\s\S]+`.]
+- `NATURAL_COLLATOR`: `"en"` in one, the browser's language in the other, for
+  variation ordering. [`"en"`, the same order in every browser.]
+- `HEX_64` and the hex-pubkey patterns: some accept uppercase hex for event
+  ids and keys, some do not. [Strict.]
+- `normalizePubkey`: four hex-only copies return null and two throw; merging
+  them needs a home that does not collide with the root `normalizePubkey`.
+- Left apart on purpose, with different jobs: `isApprovedPersistedRelayTarget`
+  (listing and deletion jobs admit different relays), `createLookupEvidence`,
+  `normalizeAccountRelayUrl`, the media-server `normalizeRetainedRelayUrls`,
+  and `normalizeRelayOutcomes` (merging would make inbox errors name the
+  owner relay list).
+- Display copies blocked by the root name list: `formatSats` (the seller's
+  chart rounds), `titleCase`, `getConversationPreview` (a test pins the
+  wording), `withTimeout`, `sameSignedEvent`.

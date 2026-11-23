@@ -682,10 +682,9 @@ What stayed in the apps, and what it would take to move it:
 What this step did not do:
 
 - **Nothing was merged.** Logic that exists in both apps now sits side by
-  side in core under different names. The clearest case is `ShippingConfig`:
-  core has two, and the seller's (in
-  `protocol/shipping/merchant-shipping-config.ts`, kept off the package
-  root) also carries a ships-from location.
+  side in core under different names. The clearest case was `ShippingConfig`:
+  core had two, and the seller's also carried a ships-from location. (Merged
+  later the same day; see "Merging the duplicated logic" below.)
 - **The engine still reaches storage and wallets directly.** The layering
   count rose from 197 to 261 as app workflows entered the checked folders.
   `protocol/` still has no runtime violation.
