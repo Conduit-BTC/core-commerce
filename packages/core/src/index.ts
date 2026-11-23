@@ -831,3 +831,72 @@ export {
   type MerchantInvoiceSelection,
 } from "./engine/merchant/merchant-invoice"
 export { classifyMerchantTipPaymentError } from "./engine/merchant/merchant-tip-payment"
+export {
+  applyOrderStockTarget,
+  buildOrderStockAdjustments,
+  getOrderStockAdjustmentForDisplay,
+  getProductStockInputError,
+  getUnpublishedOrderStockRepublishAdjustment,
+  isOrderStockAdjustmentMutationDisabled,
+  isPlainStockInput,
+  parseProductStockInput,
+  shouldShowOrderStockAdjustment,
+  type OrderStockAdjustment,
+  type OrderStockTargetMode,
+  type PendingProductStockDelivery,
+  type ProductStockDecision,
+} from "./protocol/catalog/product-stock"
+export {
+  PendingProductStockDeliveryStore,
+  ProductStockDecisionStore,
+} from "./platform-web/storage/product-stock-store"
+export {
+  checkpointSignedOrderStockDeliveryWithHeldLock,
+  confirmExactPendingStockDelivery,
+  settleSignedOrderStockDelivery,
+  withMerchantStockLock,
+} from "./engine/merchant/product-stock"
+export type { MerchantProduct } from "./protocol/catalog/merchant-products"
+export { fetchMerchantProducts } from "./engine/merchant/merchant-products"
+export {
+  deliverQueuedProductListings,
+  ensureSignedProductListingsQueued,
+  planCurrentProductListingRelayTargets,
+  startProductListingDeliveryWorker,
+} from "./engine/merchant/merchant-listing-delivery"
+export {
+  deliverQueuedProductDeletion,
+  getPendingProductDeletionJobs,
+  productDeletionJobToPublishResult,
+  startProductDeletionDeliveryWorker,
+} from "./engine/merchant/merchant-deletion-delivery"
+export {
+  SignedProductDeliveryError,
+  applyProductFulfillmentIntentForPublication,
+  buildProductRemovalDeletionTargets,
+  getProductPreservedFulfillmentFields,
+  resolveProductFulfillmentIntentForTarget,
+  resolvePublishedProductFulfillmentIntentForTarget,
+  type ProductPublicationFulfillmentIntent,
+  type ProductSignerRequestProgress,
+  type SignedProductWriteBundle,
+} from "./protocol/catalog/product-publishing-rules"
+export {
+  deliverSignedProductWriteBundle,
+  getCanonicalProductWriteFingerprint,
+  getRelayPublishDiagnosticsError,
+  signAndPublishProductWriteBundle,
+  type ProductWriteDeliveryResult,
+} from "./engine/merchant/product-publishing"
+export {
+  getRejectedMixedDeletionRecoveryTargets,
+  getTerminalRejectedListingRecoveryDTags,
+  reconcilePendingProductDeletionRetry,
+  type ProductWriteAction,
+} from "./protocol/catalog/product-delivery"
+export {
+  assertOrderStockRevisionCurrent,
+  captureOrderStockRevision,
+  prepareOrderStockUpdate,
+} from "./protocol/catalog/order-stock-fulfillment"
+export { repairSupersededStagedProductWrite } from "./engine/merchant/product-staged-repair"

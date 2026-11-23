@@ -1,19 +1,21 @@
+import { cacheSignedProductDeletionEvent } from "../catalog/product-cache"
+import { config } from "../../config"
 import {
-  cacheSignedProductDeletionEvent,
-  config,
   deliverProductDeletionJob,
   getProductDeletionDelivery,
   getPendingProductDeletionDeliveries,
   persistProductDeletionDelivery,
+  type ProductDeletionDeliveryOptions,
+  type ProductDeletionRelayPublisher,
+} from "./product-deletion-delivery"
+import {
   planPublishRelays,
   publishSignedEventToRelay,
-  normalizePublicWebSocketUrl,
-  type ProductDeletionDeliveryOptions,
-  type ProductDeletionDeliveryJob,
-  type ProductDeletionRelayPublisher,
   type PublishWithPlannerResult,
-  type SignedPublicNostrEvent,
-} from "@conduit/core"
+} from "../runtime/relay-publish"
+import { normalizePublicWebSocketUrl } from "../../protocol/network/network-target-safety"
+import type { ProductDeletionDeliveryJob } from "../../protocol/catalog/model"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
 
 const WORKER_INTERVAL_MS = 15_000
 

@@ -35,6 +35,28 @@ import {
   useInboxDeclaration,
   usePrivateInboxSetup,
   useProductImageUpload,
+  fetchMerchantProducts,
+  type MerchantProduct,
+  isPlainStockInput,
+  parseProductStockInput,
+  getRejectedMixedDeletionRecoveryTargets,
+  getTerminalRejectedListingRecoveryDTags,
+  reconcilePendingProductDeletionRetry,
+  type ProductWriteAction,
+  deliverQueuedProductDeletion,
+  getPendingProductDeletionJobs,
+  productDeletionJobToPublishResult,
+  buildProductRemovalDeletionTargets,
+  deliverSignedProductWriteBundle,
+  getProductPreservedFulfillmentFields,
+  type ProductPublicationFulfillmentIntent,
+  getRelayPublishDiagnosticsError,
+  signAndPublishProductWriteBundle,
+  SignedProductDeliveryError,
+  type ProductSignerRequestProgress,
+  type SignedProductWriteBundle,
+  type ProductWriteDeliveryResult,
+  repairSupersededStagedProductWrite,
 } from "@conduit/core"
 import {
   Badge,
@@ -68,7 +90,6 @@ import { ProductCombinationMatrix } from "../components/ProductCombinationMatrix
 import { ListingAreaPicker } from "../components/ListingAreaPicker"
 import { ProductInboxReadinessDialog } from "../components/ProductInboxReadinessDialog"
 import { ProductPaymentSetupNotice } from "../components/ProductPaymentSetupNotice"
-import { repairSupersededStagedProductWrite } from "../lib/product-staged-repair"
 import { ProductTagEditor } from "../components/ProductTagEditor"
 import { ProductFulfillmentEditor } from "../components/ProductFulfillmentEditor"
 import { ProductShippingMeasurements } from "../components/ProductShippingMeasurements"
@@ -97,10 +118,6 @@ import {
   type ProductDraftTarget,
   type ProductVariationAuthoringTarget,
 } from "../lib/productDraft"
-import {
-  fetchMerchantProducts,
-  type MerchantProduct,
-} from "../lib/merchant-products"
 import {
   clearProductDraftReturnIntent,
   consumeProductDraftResumeRequest,
@@ -139,12 +156,8 @@ import {
   buildQueuedProductDeletionNotice,
   formatProductRelayUrls,
   getProductDeliveryNoticeVariant,
-  getRejectedMixedDeletionRecoveryTargets,
-  getTerminalRejectedListingRecoveryDTags,
-  reconcilePendingProductDeletionRetry,
   resolveProductWriteDeliveryNotice,
   type ProductDeliveryNotice,
-  type ProductWriteAction,
 } from "../lib/product-delivery"
 import {
   isShippingComplete,
@@ -156,29 +169,10 @@ import {
   getProductInboxPublishStep,
   privateInboxSetupAllowsPublish,
 } from "../lib/productInboxReadiness"
-import {
-  deliverQueuedProductDeletion,
-  getPendingProductDeletionJobs,
-  productDeletionJobToPublishResult,
-} from "../lib/product-deletion-delivery"
-import {
-  buildProductRemovalDeletionTargets,
-  deliverSignedProductWriteBundle,
-  getProductPreservedFulfillmentFields,
-  type ProductPublicationFulfillmentIntent,
-  getProductSignerRequestMessage,
-  getRelayPublishDiagnosticsError,
-  signAndPublishProductWriteBundle,
-  SignedProductDeliveryError,
-  type ProductSignerRequestProgress,
-  type SignedProductWriteBundle,
-  type ProductWriteDeliveryResult,
-} from "../lib/product-publishing"
+import { getProductSignerRequestMessage } from "../lib/product-publishing"
 import {
   getProductFamilyStockDisplay,
   getProductStockDisplay,
-  isPlainStockInput,
-  parseProductStockInput,
 } from "../lib/productStock"
 import {
   addProductVariationAxis,

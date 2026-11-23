@@ -1,15 +1,15 @@
+import {
+  getProductStockInputError,
+  parseProductStockInput,
+  type OrderStockAdjustment,
+  type OrderStockTargetMode,
+} from "@conduit/core"
 import { useId, useState, type FormEvent } from "react"
 import { Button, cn, Input, Label, StatusPill } from "@conduit/ui"
 import {
   getProductDeliveryNoticeVariant,
   type ProductDeliveryNotice,
 } from "../lib/product-delivery"
-import {
-  getProductStockInputError,
-  parseProductStockInput,
-  type OrderStockAdjustment,
-  type OrderStockTargetMode,
-} from "../lib/productStock"
 
 interface OrderStockDeliveryView {
   adjustment: OrderStockAdjustment

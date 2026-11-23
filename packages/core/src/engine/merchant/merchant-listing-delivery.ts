@@ -1,37 +1,52 @@
 import {
   cacheSignedProductListingEvent,
   cacheSignedProductDeletionEvent,
-  config,
-  db,
+} from "../catalog/product-cache"
+import { config } from "../../config"
+import {
   deliverPendingProductShippingJobs,
-  deliverProductListingJob,
-  EVENT_KINDS,
-  getCachedMerchantStorefront,
-  getPendingProductListingDeliveries,
-  getProductDeletionDelivery,
-  getProductListingDelivery,
-  getProductListingDeliveryJobId,
-  getStagedProductListingDeliveries,
-  isProductListingEventReplayEligible,
-  getAuthorEventFallbackRelayUrls,
-  normalizePublicWebSocketUrl,
-  markProductListingDeliveryReady,
-  armRecoveredProductListingDelivery,
-  persistProductListingDelivery,
-  planPublishRelays,
   publishExactProductShippingRelay,
+} from "./local-product-shipping-delivery"
+import {
+  deliverProductListingJob,
+  getPendingProductListingDeliveries,
+  getProductListingDelivery,
+  getStagedProductListingDeliveries,
+  markProductListingDeliveryReady,
+  persistProductListingDelivery,
+  type ProductListingDeliveryOptions,
+  type ProductListingRelayPublisher,
+} from "./product-listing-delivery"
+import { EVENT_KINDS } from "../../protocol/kernel/kinds"
+import { getCachedMerchantStorefront } from "../catalog/commerce"
+import {
+  getProductDeletionDelivery,
+  type ProductDeletionDeliveryOptions,
+} from "./product-deletion-delivery"
+import { getProductListingDeliveryJobId } from "../../protocol/catalog/product-listing-delivery-family"
+import { isProductListingEventReplayEligible } from "../../protocol/catalog/product-listing-delivery-job"
+import {
+  getAuthorEventFallbackRelayUrls,
+  planPublishRelays,
   publishSignedEventToRelay,
+  type PublishWithPlannerResult,
+} from "../runtime/relay-publish"
+import { normalizePublicWebSocketUrl } from "../../protocol/network/network-target-safety"
+import { armRecoveredProductListingDelivery } from "../../platform-web/storage-dexie/local-product-write"
+import {
   readCurrentProductWriteRevision,
   withLocalProductCoordinateLocks,
-  type ProductListingDeliveryJob,
-  type ProductListingDeliveryOptions,
-  type ProductDeletionDeliveryOptions,
-  type ProductListingRelayPublisher,
-  type ProductListingRelayTarget,
-  type PublishWithPlannerResult,
-  type RelayWritePlan,
-  type SignedPublicNostrEvent,
-} from "@conduit/core"
+} from "../../platform-web/storage-dexie/local-product-coordinate-lock"
+import { getLocalProductWriteFrontierRow } from "../../platform-web/storage-dexie/local-product-write-frontier-repository"
+import { mergeCachedProductSourceRelayUrlsTransaction } from "../../platform-web/storage-dexie/product-repository"
+import { getExactEventProductTombstoneRow } from "../../platform-web/storage-dexie/product-tombstone-repository"
+import type {
+  ProductListingDeliveryJob,
+  ProductListingRelayTarget,
+} from "../../protocol/catalog/model"
+import type { RelayWritePlan } from "../../protocol/network/relay-plan"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
+import { uniqueRelayUrls } from "../../protocol/catalog/merchant-listing-delivery-rules"
 
 const WORKER_INTERVAL_MS = 15_000
 const MAX_JOB_DELIVERY_CONCURRENCY = 3
@@ -149,9 +164,9 @@ async function cacheCurrentListingEvidence(
   await withLocalProductCoordinateLocks([addressId], async () => {
     const [currentJob, frontier, current, exactTombstone] = await Promise.all([
       getProductListingDelivery(jobId, options),
-      db.localProductWriteFrontiers.get(addressId),
+      getLocalProductWriteFrontierRow(addressId),
       readCurrentProductWriteRevision(addressId),
-      db.productTombstones.get(`e:${event.pubkey}:${event.id}`),
+      getExactEventProductTombstoneRow(event),
     ])
     const selectedIsNewer =
       current.eventId !== null &&
@@ -170,18 +185,10 @@ async function cacheCurrentListingEvidence(
       // signed projection. With no cache row, the exact ACK remains in outbox
       // history; absence is not permission to recreate the older product.
       if (sourceRelayUrls.length > 0) {
-        await db.transaction("rw", db.products, async () => {
-          const row = await db.products.get(addressId)
-          if (row) {
-            await db.products.put({
-              ...row,
-              sourceRelayUrls: uniqueRelayUrls([
-                ...(row.sourceRelayUrls ?? []),
-                ...sourceRelayUrls,
-              ]),
-            })
-          }
-        })
+        await mergeCachedProductSourceRelayUrlsTransaction(
+          addressId,
+          sourceRelayUrls
+        )
       }
       return
     }
@@ -366,10 +373,6 @@ export async function ensureSignedProductListingsQueued(
     },
     options
   )
-}
-
-function uniqueRelayUrls(urls: readonly string[]): string[] {
-  return Array.from(new Set(urls))
 }
 
 export function productListingJobToPublishResult(

@@ -8,12 +8,10 @@ import {
   readCurrentProductWriteRevision,
   resumeMerchantOrderAcceptancePublication as resumeCoreOrderAcceptancePublication,
   type SignedPublicNostrEvent,
-} from "@conduit/core"
-import { db } from "@conduit/core/db"
-import {
   deliverQueuedProductListings,
   planCurrentProductListingRelayTargets,
-} from "./product-listing-delivery"
+} from "@conduit/core"
+import { db } from "@conduit/core/db"
 
 type Session = {
   merchantPubkey: string

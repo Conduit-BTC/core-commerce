@@ -6,6 +6,14 @@ import {
   normalizePublicMediaUrl,
   type ProductImage,
   type ProductSchema,
+  getProductStockInputError,
+  parseProductStockInput,
+  applyProductFulfillmentIntentForPublication,
+  getCanonicalProductWriteFingerprint,
+  getProductPreservedFulfillmentFields,
+  resolveProductFulfillmentIntentForTarget,
+  resolvePublishedProductFulfillmentIntentForTarget,
+  type ProductPublicationFulfillmentIntent,
 } from "@conduit/core"
 import {
   formatProductAmountInput,
@@ -13,18 +21,6 @@ import {
   normalizePublishableProductPrice,
   parsePlainDecimalAmount,
 } from "./productPriceForm"
-import {
-  getProductStockInputError,
-  parseProductStockInput,
-} from "./productStock"
-import {
-  applyProductFulfillmentIntentForPublication,
-  getCanonicalProductWriteFingerprint,
-  getProductPreservedFulfillmentFields,
-  resolveProductFulfillmentIntentForTarget,
-  resolvePublishedProductFulfillmentIntentForTarget,
-  type ProductPublicationFulfillmentIntent,
-} from "./product-publishing"
 
 import { getProductShippingMeasurements } from "./shippingPolicyForm"
 import {

@@ -1,25 +1,15 @@
 import {
   applyPreparedProductFulfillment,
-  evaluateListingAvailability,
-  getMerchantStorefront,
-  getShippingOptionsByCoordinatesDetailed,
   resolveProductFulfillment,
-  type CommerceResult,
-  type ListingAvailabilityEvaluation,
-  type ProductSchema,
   type ShippingOptionsDetailedResult,
+} from "../../protocol/shipping/shipping-option"
+import { evaluateListingAvailability } from "../../protocol/catalog/listing-availability"
+import { getMerchantStorefront, type CommerceResult } from "../catalog/commerce"
+import {
+  getShippingOptionsByCoordinatesDetailed,
   type ShippingOptionReadOptions,
-} from "@conduit/core"
-
-export type MerchantProduct = {
-  eventId: string
-  addressId: string
-  dTag: string | null
-  eventCreatedAt: number
-  sourceRelayUrls: string[]
-  product: ProductSchema
-  availability: ListingAvailabilityEvaluation
-}
+} from "../catalog/shipping"
+import type { MerchantProduct } from "../../protocol/catalog/merchant-products"
 
 export async function fetchMerchantProducts(
   merchantPubkey: string,

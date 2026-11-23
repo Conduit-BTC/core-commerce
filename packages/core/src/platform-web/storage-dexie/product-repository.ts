@@ -1,5 +1,6 @@
 import { liveQuery } from "dexie"
 import type { CachedProduct } from "../../protocol/catalog"
+import { uniqueRelayUrls } from "../../protocol/catalog/merchant-listing-delivery-rules"
 import { db } from "./database"
 
 export async function loadCachedSellerPubkeys(
@@ -86,5 +87,23 @@ export function storeCachedProductsTransaction(
     retainLocalProductRevisionEvidence(selection.selectedRows)
     if (rowsToStore.length > 0) await db.products.bulkPut(rowsToStore)
     return true
+  })
+}
+
+export function mergeCachedProductSourceRelayUrlsTransaction(
+  addressId: string,
+  sourceRelayUrls: readonly string[]
+) {
+  return db.transaction("rw", db.products, async () => {
+    const row = await db.products.get(addressId)
+    if (row) {
+      await db.products.put({
+        ...row,
+        sourceRelayUrls: uniqueRelayUrls([
+          ...(row.sourceRelayUrls ?? []),
+          ...sourceRelayUrls,
+        ]),
+      })
+    }
   })
 }

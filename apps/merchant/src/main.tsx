@@ -11,12 +11,12 @@ import {
   ConduitSessionProvider,
   pruneShopperTrustSnapshots,
   useAuth,
+  startProductDeletionDeliveryWorker,
+  startProductListingDeliveryWorker,
 } from "@conduit/core"
 import { isProductLegalPath } from "@conduit/ui"
 import { initializeTheme } from "@conduit/ui/theme"
 import { routeTree } from "./routeTree.gen"
-import { startProductDeletionDeliveryWorker } from "./lib/product-deletion-delivery"
-import { startProductListingDeliveryWorker } from "./lib/product-listing-delivery"
 import { isMerchantPublicAboutPath } from "./lib/publicRoutes"
 import "@conduit/ui/styles/site.css"
 import "./styles/index.css"

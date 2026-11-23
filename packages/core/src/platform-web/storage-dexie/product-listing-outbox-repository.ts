@@ -128,3 +128,9 @@ export function getCompanionProductListingOutboxRow(
 ) {
   return db.productListingOutbox.get(deletionJob.companionListingJobId!)
 }
+
+export function getProductListingOutboxRowForListingJob(input: {
+  listingJobId: string
+}) {
+  return db.productListingOutbox.get(input.listingJobId)
+}

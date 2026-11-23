@@ -1,11 +1,12 @@
-import type { CommerceProductRecord, OrderSummary } from "@conduit/core"
-import type { ProductPublicationFulfillmentIntent } from "./product-publishing"
+import type { CommerceProductRecord } from "./product-selection"
+import type { OrderSummary } from "../orders/order-summary"
+import type { ProductPublicationFulfillmentIntent } from "./product-publishing-rules"
 import {
   buildOrderStockAdjustments,
   getOrderStockAdjustmentForDisplay,
   type OrderStockAdjustment,
   type ProductStockDecision,
-} from "./productStock"
+} from "./product-stock"
 
 /** Exact local signed listing frontier used by one Orders stock write. */
 export function captureOrderStockRevision(record: CommerceProductRecord) {

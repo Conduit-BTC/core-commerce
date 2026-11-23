@@ -9,6 +9,7 @@ import {
   type ProductImage,
   type ProductSchema,
   type ProductZapMessagePolicy,
+  getProductStockInputError,
 } from "@conduit/core"
 import type { ShippingConfig } from "./readiness"
 import { isShippingComplete } from "./readiness"
@@ -21,7 +22,6 @@ import {
 } from "./productPriceForm"
 import type { ShippingWeightUnit } from "./shippingWeightUnits"
 import { getProductShippingMeasurements } from "./shippingPolicyForm"
-import { getProductStockInputError } from "./productStock"
 import {
   getProductVariationFormError,
   reconcileProductVariationDraftResolution,

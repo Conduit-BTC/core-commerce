@@ -85,6 +85,30 @@ import {
   createDefaultMerchantInvoiceModule,
   type MerchantInvoiceActionSource,
   type MerchantInvoiceSelection,
+  applyOrderStockTarget,
+  buildOrderStockAdjustments,
+  checkpointSignedOrderStockDeliveryWithHeldLock,
+  confirmExactPendingStockDelivery,
+  getOrderStockAdjustmentForDisplay,
+  getUnpublishedOrderStockRepublishAdjustment,
+  isOrderStockAdjustmentMutationDisabled,
+  PendingProductStockDeliveryStore,
+  ProductStockDecisionStore,
+  settleSignedOrderStockDelivery,
+  shouldShowOrderStockAdjustment,
+  withMerchantStockLock,
+  type PendingProductStockDelivery,
+  type ProductStockDecision,
+  type OrderStockAdjustment,
+  type OrderStockTargetMode,
+  getRelayPublishDiagnosticsError,
+  signAndPublishProductWriteBundle,
+  SignedProductDeliveryError,
+  deliverQueuedProductListings,
+  ensureSignedProductListingsQueued,
+  assertOrderStockRevisionCurrent,
+  captureOrderStockRevision,
+  prepareOrderStockUpdate,
 } from "@conduit/core"
 
 import {
@@ -144,38 +168,6 @@ import {
   buildProductDeliveryNotice,
   type ProductDeliveryNotice,
 } from "../lib/product-delivery"
-import {
-  getRelayPublishDiagnosticsError,
-  signAndPublishProductWriteBundle,
-  SignedProductDeliveryError,
-} from "../lib/product-publishing"
-import {
-  deliverQueuedProductListings,
-  ensureSignedProductListingsQueued,
-} from "../lib/product-listing-delivery"
-import {
-  assertOrderStockRevisionCurrent,
-  captureOrderStockRevision,
-  prepareOrderStockUpdate,
-} from "../lib/order-stock-fulfillment"
-import {
-  applyOrderStockTarget,
-  buildOrderStockAdjustments,
-  checkpointSignedOrderStockDeliveryWithHeldLock,
-  confirmExactPendingStockDelivery,
-  getOrderStockAdjustmentForDisplay,
-  getUnpublishedOrderStockRepublishAdjustment,
-  isOrderStockAdjustmentMutationDisabled,
-  PendingProductStockDeliveryStore,
-  ProductStockDecisionStore,
-  settleSignedOrderStockDelivery,
-  shouldShowOrderStockAdjustment,
-  withMerchantStockLock,
-  type PendingProductStockDelivery,
-  type ProductStockDecision,
-  type OrderStockAdjustment,
-  type OrderStockTargetMode,
-} from "../lib/productStock"
 import { Check, ChevronRight, Copy, MessageCircle, Search } from "lucide-react"
 import { useBtcUsdRate } from "../hooks/useBtcUsdRate"
 import { useMerchantPaymentAutomation } from "../hooks/useMerchantPaymentAutomation"

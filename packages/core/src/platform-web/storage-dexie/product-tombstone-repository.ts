@@ -1,11 +1,18 @@
 import { liveQuery } from "dexie"
 import type { CachedProductTombstone } from "../../protocol/catalog"
 import { selectCachedProductTombstoneUpdates } from "../../protocol/catalog/cached-product-tombstone"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import { selectShippingTombstoneUpdates } from "../../protocol/shipping/cached-shipping-tombstone"
 import { db } from "./database"
 
 export function bulkGetProductTombstoneRows(targetIds: readonly string[]) {
   return db.productTombstones.bulkGet([...targetIds])
+}
+
+export function getExactEventProductTombstoneRow(
+  event: Pick<SignedPublicNostrEvent, "pubkey" | "id">
+) {
+  return db.productTombstones.get(`e:${event.pubkey}:${event.id}`)
 }
 
 export function storeCachedShippingTombstonesTransaction(

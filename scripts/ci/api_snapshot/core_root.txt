@@ -1,5 +1,5 @@
 # @conduit/core
-# 2271 names: 1367 value, 875 type, 29 value+type
+# 2322 names: 1405 value, 885 type, 32 value+type
 value      ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE
 value      ACCOUNT_NETWORK_LOCAL_STATE_VERSION
 value      ACCOUNT_NETWORK_ROUTING_POLICY_VERSION
@@ -434,6 +434,7 @@ type       MerchantPaymentProfileState
 type       MerchantPaymentReadiness
 type       MerchantPendingInvoice
 type       MerchantPendingInvoiceStore
+type       MerchantProduct
 type       MerchantShippingArea
 type       MerchantShippingCountry
 type       MerchantShippingPolicyReadResult
@@ -560,6 +561,8 @@ type       OrderStatus
 type       OrderStatusDisplay
 type       OrderStatusSchema
 type       OrderStatusTone
+type       OrderStockAdjustment
+type       OrderStockTargetMode
 type       OrderSummary
 type       OrderSummaryParticipants
 type       OrderTimelineStep
@@ -615,6 +618,8 @@ type       PaymentRequestMessageSchema
 type       PendingInboxDeclarationDistribution
 type       PendingMediaServerPublish
 type       PendingOwnerRelayListDistribution
+type       PendingProductStockDelivery
+value+type PendingProductStockDeliveryStore
 type       PersistProductDeletionDeliveryInput
 type       PersistProductListingDeliveryInput
 type       PerspectiveAuthorResolution
@@ -706,16 +711,22 @@ type       ProductListingRelayDelivery
 type       ProductListingRelayDeliveryStatus
 type       ProductListingRelayPublisher
 type       ProductListingRelayTarget
+type       ProductPublicationFulfillmentIntent
 type       ProductSchema
 type       ProductSelectionImageProjection
 type       ProductShippingDeliveryOptions
 type       ProductShippingOptionReference
 type       ProductShippingOutboxRepository
 type       ProductShippingRelayPublisher
+type       ProductSignerRequestProgress
 type       ProductSocialKey
 type       ProductSocialSummary
 type       ProductSpecification
 type       ProductSpecificationSchema
+type       ProductStockDecision
+value+type ProductStockDecisionStore
+type       ProductWriteAction
+type       ProductWriteDeliveryResult
 type       ProductZapMessagePolicy
 type       ProductsByIdsOptions
 type       ProductsByIdsResult
@@ -975,6 +986,8 @@ type       SignedCheckoutZapRequest
 type       SignedEmptyInboxDeclarationEventEvidence
 type       SignedEventRelayReadResult
 type       SignedNostrEvent
+value+type SignedProductDeliveryError
+type       SignedProductWriteBundle
 type       SignedPublicNostrEvent
 type       SignerEnvironmentInput
 type       SignerOperationQueue
@@ -1111,15 +1124,18 @@ value      applyInboxDeclarationDistributionOutcomes
 value      applyInboxDeclarationDistributionRestage
 value      applyInboxDeclarationDistributionStage
 value      applyInboxDeclarationEvidenceMerge
+value      applyOrderStockTarget
 value      applyOwnerRelayListDistributionOutcomes
 value      applyOwnerRelayListDistributionStage
 value      applyOwnerRelayListEvidenceReconciliation
 value      applyPreparedProductFulfillment
+value      applyProductFulfillmentIntentForPublication
 value      areAccountNetworkRelayRowsReorderEquivalent
 value      areProfileProjectionsEqual
 value      areSameSignedInboxDeclarationEvent
 value      armHudZapIntent
 value      armRecoveredProductListingDelivery
+value      assertOrderStockRevisionCurrent
 value      assertPrivateMessageFitsTransport
 value      assertProfileAddressChoice
 value      assertProfilePublishRetained
@@ -1161,11 +1177,13 @@ value      buildNip01ProfilePublishContent
 value      buildNip89ClientTag
 value      buildOrderCompanionNotificationMarkerTag
 value      buildOrderStatusTimeline
+value      buildOrderStockAdjustments
 value      buildOrderViewModel
 value      buildPrivateFileRumor
 value      buildProductDeletionEventDraft
 value      buildProductDeletionTarget
 value      buildProductListingEventDraft
+value      buildProductRemovalDeletionTargets
 value      buildProfileDetailsUpdatePayload
 value      buildProfileUpdatePayload
 value      buildProjectTipRequest
@@ -1195,6 +1213,7 @@ value      canonicalizeShippingCost
 value      captureCartPurchase
 value      captureCheckoutIntentFragment
 value      captureMerchantPaymentConfirmationTarget
+value      captureOrderStockRevision
 value      cartItemInputFromProductSelection
 value      cartItemsMatchCurrentProducts
 value      checkOrderPaymentAddressForRenewal
@@ -1202,6 +1221,7 @@ value      checkOrderPaymentAddressUpdate
 value      checkoutPartnerRegistry
 value      checkoutReferralSessionFence
 value      checkoutSourceFromReferrer
+value      checkpointSignedOrderStockDeliveryWithHeldLock
 value      claimAuthRevision
 value      claimExpiredOrderInvoiceForRetry
 value      claimExternalOrderPaymentProof
@@ -1251,6 +1271,7 @@ value      conduitBuildInfo
 value      config
 value      configure
 value      configuredRelayTargets
+value      confirmExactPendingStockDelivery
 value      confirmLocalProductStockRecovery
 value      confirmMerchantPayment
 value      consumeCartPurchase
@@ -1321,6 +1342,9 @@ value      deliverPendingProductShippingJobs
 value      deliverProductDeletionJob
 value      deliverProductListingJob
 value      deliverProductShippingJob
+value      deliverQueuedProductDeletion
+value      deliverQueuedProductListings
+value      deliverSignedProductWriteBundle
 value      deriveInboxReadCoverage
 value      deriveManualInvoiceAccess
 value      deriveMerchantCartReadinessState
@@ -1347,6 +1371,7 @@ value      encodeProductNaddr
 value      encryptPrivateFileBytes
 value      encryptShopperPresetsDocument
 value      ensurePrivateInbox
+value      ensureSignedProductListingsQueued
 value      evaluateListingAvailability
 value      evaluateSocialVisibility
 value      excludeDiscoveredSellers
@@ -1359,6 +1384,7 @@ value      fetchInboxRelayUrls
 value      fetchLnurlInvoice
 value      fetchLnurlPayMetadata
 value      fetchLnurlPayMetadataFromUrl
+value      fetchMerchantProducts
 value      fetchMerchantShippingPolicy
 value      fetchMerchantShippingSettings
 value      fetchMerchantTrustSocialSummary
@@ -1417,6 +1443,7 @@ value      getCachedMerchantConversationList
 value      getCachedMerchantStorefront
 value      getCachedProductDetail
 value      getCachedProductsByIds
+value      getCanonicalProductWriteFingerprint
 value      getCartAvailabilityReadDecision
 value      getCartCommerceFingerprint
 value      getCartCostSummary
@@ -1542,9 +1569,11 @@ value      getOrderPaymentState
 value      getOrderPaymentTargetReplacementAdmission
 value      getOrderPublicZapSigner
 value      getOrderStatusDisplay
+value      getOrderStockAdjustmentForDisplay
 value      getOwnerRelayListEvidence
 value      getPagedMerchantPubkeys
 value      getPendingProductDeletionDeliveries
+value      getPendingProductDeletionJobs
 value      getPendingProductListingDeliveries
 value      getPreparedProductImageDimensions
 value      getPriceSats
@@ -1560,6 +1589,7 @@ value      getProductImageUploadErrorMessage
 value      getProductListingDelivery
 value      getProductListingDeliveryJobId
 value      getProductListingDeliveryRelayTarget
+value      getProductPreservedFulfillmentFields
 value      getProductPriceDisplay
 value      getProductProtocolImages
 value      getProductSelection
@@ -1570,6 +1600,7 @@ value      getProductShippingOptionDTag
 value      getProductShippingPresetEligibility
 value      getProductSocialSummary
 value      getProductSourceRelayHintsByPubkey
+value      getProductStockInputError
 value      getProductsByIds
 value      getProfileDisplayLabel
 value      getProfileLightningAddress
@@ -1585,6 +1616,7 @@ value      getProtectedReadAuthorization
 value      getPublicFeedReadPlan
 value      getPublicFeedReadScopeKey
 value      getPublishableRelaySettingsEntries
+value      getRejectedMixedDeletionRecoveryTargets
 value      getRejectedProductListingDeliveries
 value      getRelayAuthenticationEvidence
 value      getRelayBucketConfigs
@@ -1593,6 +1625,7 @@ value      getRelayInfoDocumentUrl
 value      getRelayList
 value      getRelayLists
 value      getRelayListsDetailed
+value      getRelayPublishDiagnosticsError
 value      getRelayPublishTargetStatus
 value      getRelaySettingsStorageKey
 value      getRequiredProductListingRecoveryRelayUrls
@@ -1622,6 +1655,8 @@ value      getSignerPlatform
 value      getStagedCheckoutIntent
 value      getStagedProductListingDeliveries
 value      getStoreFacetOptions
+value      getTerminalRejectedListingRecoveryDTags
+value      getUnpublishedOrderStockRepublishAdjustment
 value      getValidationErrorFields
 value      getVerifiedProductShippingAcknowledgements
 value      getWalletDefaultReplacement
@@ -1731,8 +1766,10 @@ value      isNwcWalletRefusalErrorCode
 value      isOrderCompanionNotificationRumor
 value      isOrderPaymentRunning
 value      isOrderPublicZapMode
+value      isOrderStockAdjustmentMutationDisabled
 value      isPaymentProofEvidenceMessage
 value      isPerspectiveMarketplaceRead
+value      isPlainStockInput
 value      isPlausibleFollowListEventTimestamp
 value      isPriceSort
 value      isPricingRateQuoteFresh
@@ -1890,6 +1927,7 @@ value      parsePersistedCart
 value      parsePrivateMessageRelays
 value      parseProductAddressCoordinate
 value      parseProductEvent
+value      parseProductStockInput
 value      parseProfileEvent
 value      parseRelayListEvent
 value      parseShippingOptionAddress
@@ -1919,6 +1957,7 @@ value      persistRemoteSignerSession
 value      pickLatestRelayListEvent
 value      planAccountNetworkInspectionTargets
 value      planCompatibilityOrderRelays
+value      planCurrentProductListingRelayTargets
 value      planInboxReadRelays
 value      planLegacyDirectMessageRead
 value      planProductDeletionRelays
@@ -1933,6 +1972,7 @@ value      prepareCartFulfillment
 value      prepareCheckoutIntent
 value      prepareGuestProjectTip
 value      prepareMerchantInvoicePaymentAction
+value      prepareOrderStockUpdate
 value      prepareProductCatalog
 value      prepareProductDeletionDeliveryJob
 value      prepareProductDeletionResolver
@@ -1949,6 +1989,7 @@ value      privateMessageCounterparty
 value      productDeletionAddressKey
 value      productDeletionEventKey
 value      productDeletionEvidenceFromSignedEvent
+value      productDeletionJobToPublishResult
 value      productSchema
 value      productShippingAdjustmentsSchema
 value      productShippingOptionReferenceSchema
@@ -2020,6 +2061,7 @@ value      reconcileInterruptedOrderProofDelivery
 value      reconcileLegacyInterruptedOrderPayment
 value      reconcileOrderPaymentForDisplay
 value      reconcileOwnerRelayListEvidence
+value      reconcilePendingProductDeletionRetry
 value      reconcileProductRecordsWithDeletions
 value      reconcileProductRecordsWithRevisions
 value      reconcileProfileFormDraft
@@ -2057,6 +2099,7 @@ value      renewOrderLifecyclePaymentClaim
 value      renewOrderPaymentProofDeliveryClaim
 value      reorderAccountNetworkRelays
 value      reorderCommerceRelay
+value      repairSupersededStagedProductWrite
 value      replaceAccountNetworkPreferredRelayOrder
 value      replaceAccountNetworkRelayScans
 value      replaceAccountNetworkRoutingPolicy
@@ -2084,9 +2127,11 @@ value      resolvePerspectiveAuthorPubkeys
 value      resolveProductCartFulfillment
 value      resolveProductDeletion
 value      resolveProductFulfillment
+value      resolveProductFulfillmentIntentForTarget
 value      resolveProductImageUploadTarget
 value      resolveProfileReference
 value      resolveProfileSearchEvidence
+value      resolvePublishedProductFulfillmentIntentForTarget
 value      resolvePurchasableSelection
 value      resolveReadPlan
 value      resolveWalletPaymentInstance
@@ -2159,6 +2204,7 @@ value      serializeSignerOperation
 value      setAccountNetworkRoutingSourceEnabled
 value      setActiveRelaySettingsScope
 value      settleLocalProductStockRecovery
+value      settleSignedOrderStockDelivery
 value      sharedInboxDiscoveryRelayUrls
 value      shippingAddressSchema
 value      shippingMinorUnitsToAmount
@@ -2179,12 +2225,16 @@ value      shouldCloseProtectedConnectionsForScopeTransition
 value      shouldEnforceNip01ProfileMinimumFields
 value      shouldPreserveCheckoutOrderAttempt
 value      shouldRetireAuthSessionAfterAuthorityChange
+value      shouldShowOrderStockAdjustment
+value      signAndPublishProductWriteBundle
 value      snapshotRelayHealth
 value      sortMerchantConversations
 value      sortStoreFacetOptionsByRecentPublisher
 value      splitMerchantHydrationTargets
 value      stageOrderRelayDelivery
 value      stagePrivateDelivery
+value      startProductDeletionDeliveryWorker
+value      startProductListingDeliveryWorker
 value      statusUpdateMessageSchema
 value      storefrontFollowReducer
 value      submitExternalPaymentProof
@@ -2265,6 +2315,7 @@ value      weblnMakeInvoice
 value      weblnSendPayment
 value      withLocalLegacyProductWriteStage
 value      withLocalProductCoordinateLocks
+value      withMerchantStockLock
 value      withTransientNip07ReadinessRetry
 value      withdrawMerchantShippingPolicy
 value      wrapPrivateMessage
