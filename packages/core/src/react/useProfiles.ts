@@ -20,7 +20,7 @@ import {
   mergeRicherProfiles,
   type ProfileMap,
   type SelectedProfileContext,
-} from "../legacy/profile-cache"
+} from "../protocol/identity/profile-frontier"
 import type { Profile } from "../protocol/identity"
 
 const PROFILE_STALE_TIME_MS = 30 * 60_000

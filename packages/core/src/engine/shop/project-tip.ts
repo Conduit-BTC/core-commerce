@@ -1,6 +1,6 @@
 import { schnorr } from "@noble/curves/secp256k1.js"
 import { config } from "../../config"
-import { normalizePubkey } from "../../utils"
+import { normalizePubkey } from "../../protocol/kernel/pubkey"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   fetchLnurlPayMetadata,

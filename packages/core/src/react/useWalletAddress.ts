@@ -3,7 +3,7 @@ import { useAuth } from "../context/AuthContext"
 import { useProfile } from "./useProfile"
 import { useUpdateProfile } from "./useUpdateProfile"
 import { isValidLud16Address } from "../protocol/checkout"
-import { getProfileLightningAddress } from "../legacy/profiles"
+import { getProfileLightningAddress } from "../protocol/identity/profile-payload"
 
 export interface WalletAddressSuggestion {
   address: string

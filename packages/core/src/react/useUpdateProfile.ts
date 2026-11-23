@@ -5,11 +5,9 @@ import type { ProfileBatchResult } from "../legacy/commerce"
 import {
   compareSelectedProfileContexts,
   type SelectedProfileContext,
-} from "../legacy/profile-cache"
-import {
-  ProfilePublishSupersededError,
-  publishProfileContext,
-} from "../legacy/profiles"
+} from "../protocol/identity/profile-frontier"
+import { ProfilePublishSupersededError } from "../protocol/identity/profile-payload"
+import { publishProfileContext } from "../engine/account/profiles"
 import type { Profile } from "../protocol/identity"
 import {
   getProfileQueryPerspectiveKey,

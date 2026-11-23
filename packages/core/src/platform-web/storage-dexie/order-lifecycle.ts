@@ -14,10 +14,8 @@ import { validateLightningInvoiceForPayment } from "../../engine/wallet/lightnin
 import { getEffectiveMerchantOrderStatus } from "../../protocol/orders/order-status"
 import { extractOrderSummary } from "../../protocol/orders/order-summary"
 import type { ParsedOrderMessage } from "../../protocol/orders/order-message"
-import {
-  createRetainedSelectedProfileContext,
-  type SelectedProfileContext,
-} from "../../legacy/profile-cache"
+import { createRetainedSelectedProfileContext } from "../../engine/account/profile-cache"
+import type { SelectedProfileContext } from "../../protocol/identity/profile-frontier"
 
 export const GUEST_ORDER_LOCAL_RETENTION_MS = 24 * 60 * 60 * 1_000
 export const MAX_PRIOR_EXPIRED_MANUAL_INVOICES = 32

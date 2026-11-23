@@ -36,8 +36,8 @@ import {
   compareProfileFrontiers,
   projectCachedProfile,
   type ProfileFrontier,
-} from "./profile-cache"
-import { parseProfileEvent } from "./profile-cache"
+} from "../protocol/identity/profile-frontier"
+import { parseProfileEvent } from "../protocol/identity/profile-frontier"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
 
 export const PROFILE_SEARCH_MIN_QUERY_LENGTH = 1

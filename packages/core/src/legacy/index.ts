@@ -50,8 +50,66 @@ export {
   resolvePurchasableSelection,
 } from "../protocol/catalog/product-family"
 export * from "../protocol/catalog/listing-availability"
-export * from "./profiles"
-export * from "./profile-cache"
+export {
+  buildNip01ProfileContent,
+  buildProfileUpdatePayload,
+  buildProfileDetailsUpdatePayload,
+  ProfileAddressChangedError,
+  getProfileLightningAddress,
+  assertProfileAddressChoice,
+  reconcileProfileFormDraft,
+  buildNip01ProfilePublishContent,
+  shouldEnforceNip01ProfileMinimumFields,
+  getNextProfileEventCreatedAt,
+  ProfilePublishSupersededError,
+  assertProfilePublishRetained,
+  type PublishProfileOptions,
+} from "../protocol/identity/profile-payload"
+export {
+  type ProfileFetchOptions,
+  fetchProfileContext,
+  fetchProfile,
+  publishProfile,
+  publishProfileContext,
+} from "../engine/account/profiles"
+export {
+  type ProfileMap,
+  type ProfileFrontier,
+  compareProfileFrontiers,
+  compareCachedProfileFrontiers,
+  projectCachedProfile,
+  projectProfileContent,
+  areProfileProjectionsEqual,
+  retainStrongestCachedProfileRow,
+  reduceCachedProfileRows,
+  sanitizeProfileMedia,
+  hasProfileContent,
+  getProfileRichness,
+  mergeRicherProfile,
+  mergeRicherProfiles,
+  type ProfileFrontierState,
+  type SelectedProfileContext,
+  compareSelectedProfileContexts,
+  getProfilePaymentAddress,
+  hasFreshProfilePaymentAddress,
+  hasValidProfileEventContent,
+  hasKnownProfileFrontier,
+  projectProfilePaymentAuthority,
+  retainedProfileFrontierState,
+  parseProfileEvent,
+} from "../protocol/identity/profile-frontier"
+export type { CachedProfileRetentionResult } from "../protocol/identity/model"
+export {
+  retainStrongestCachedProfiles,
+  __setProfileCacheTestOverrides,
+  __resetProfileCacheTestOverrides,
+  createSelectedProfileContext,
+  createRetainedSelectedProfileContext,
+  loadSelectedProfileContext,
+  loadProfileCacheSnapshot,
+  loadRetainedProfileRows,
+  retainSelectedProfileRows,
+} from "../engine/account/profile-cache"
 export * from "../engine/messaging/direct-message-unread"
 export * from "./profile-search"
 export * from "./follows"

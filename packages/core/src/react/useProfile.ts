@@ -1,7 +1,7 @@
 import {
   hasProfileContent,
   type SelectedProfileContext,
-} from "../legacy/profile-cache"
+} from "../protocol/identity/profile-frontier"
 import type { Profile } from "../protocol/identity"
 import {
   useProfiles,

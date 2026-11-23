@@ -132,11 +132,13 @@ import {
 import { MAX_PRODUCT_RELAY_HINTS } from "../engine/catalog/product-reference"
 import {
   parseProfileEvent,
-  __setProfileCacheTestOverrides,
-  __resetProfileCacheTestOverrides,
   type ProfileFrontierState,
   type SelectedProfileContext,
-} from "./profile-cache"
+} from "../protocol/identity/profile-frontier"
+import {
+  __setProfileCacheTestOverrides,
+  __resetProfileCacheTestOverrides,
+} from "../engine/account/profile-cache"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import type { VerifiedNostrEvent } from "../protocol/kernel"
 import type { ProductDeletionEvidence } from "../protocol/catalog/product-deletion"
@@ -238,7 +240,7 @@ export interface CommerceQueryMeta {
   profileFrontierStates?: Record<string, ProfileFrontierState>
 }
 
-export type { ProfileFrontierState } from "./profile-cache"
+export type { ProfileFrontierState } from "../protocol/identity/profile-frontier"
 
 export interface ProfileBatchResult extends CommerceResult<
   Record<string, Profile>

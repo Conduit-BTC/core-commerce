@@ -16,16 +16,18 @@ import {
   mergeRicherProfile,
   projectCachedProfile,
   reduceCachedProfileRows,
-  createSelectedProfileContext,
-  loadProfileCacheSnapshot,
-  retainSelectedProfileRows as storeCachedProfiles,
   hasKnownProfileFrontier,
   hasValidProfileEventContent,
   projectProfilePaymentAuthority,
   retainedProfileFrontierState,
   type ProfileFrontierState,
   type SelectedProfileContext,
-} from "./profile-cache"
+} from "../protocol/identity/profile-frontier"
+import {
+  createSelectedProfileContext,
+  loadProfileCacheSnapshot,
+  retainSelectedProfileRows as storeCachedProfiles,
+} from "../engine/account/profile-cache"
 import type { RelayTarget } from "../protocol/network/relay-authority"
 import {
   fetchPublicEventsProgressive,
