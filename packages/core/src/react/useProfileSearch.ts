@@ -8,12 +8,14 @@ import {
   PROFILE_SEARCH_DEFAULT_LIMIT,
   PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH,
   PROFILE_SEARCH_MIN_QUERY_LENGTH,
-  mergeProfileSearchResults,
   normalizeProfileSearchText,
+} from "../protocol/identity/profile-search-ranking"
+import {
+  mergeProfileSearchResults,
   searchCachedProfiles,
   searchNetworkProfiles,
   type ProfileSearchResult,
-} from "../legacy/profile-search"
+} from "../engine/account/profile-search"
 
 export const PROFILE_SEARCH_SETTLE_MS = 350
 

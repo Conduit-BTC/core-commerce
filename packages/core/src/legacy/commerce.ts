@@ -16,7 +16,7 @@ import {
   buildDirectConversationSummaries,
   counterpartyOf,
 } from "./commerce-conversation-projections"
-import { getProfiles as readProfiles } from "./commerce-profile-reads"
+import { getProfiles as readProfiles } from "../engine/account/profile-reads"
 import {
   getMerchantStorefront as readMerchantStorefront,
   getProductDetail as readProductDetail,

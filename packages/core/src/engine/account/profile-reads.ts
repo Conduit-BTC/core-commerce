@@ -1,15 +1,14 @@
-import type { PublicReadScope } from "../engine/shop/public-feed-read-scope"
+import type { PublicReadScope } from "../shop/public-feed-read-scope"
 import type { Filter } from "nostr-tools"
-import type { CachedProfile } from "../db"
-import type { Profile } from "../types"
+import type { CachedProfile, Profile } from "../../protocol/identity/model"
 import type {
   CommerceFreshnessMeta,
   CommerceQueryMeta,
   ProfileBatchQuery,
   ProfileBatchResult,
-} from "./commerce"
-import { loadCachedProducts } from "./commerce-product-cache"
-import { EVENT_KINDS } from "../protocol/kernel"
+} from "../../legacy/commerce"
+import { loadCachedProducts } from "../../legacy/commerce-product-cache"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   projectProfileContent,
   areProfileProjectionsEqual,
@@ -22,23 +21,23 @@ import {
   retainedProfileFrontierState,
   type ProfileFrontierState,
   type SelectedProfileContext,
-} from "../protocol/identity/profile-frontier"
+} from "../../protocol/identity/profile-frontier"
 import {
   createSelectedProfileContext,
   loadProfileCacheSnapshot,
   retainSelectedProfileRows as storeCachedProfiles,
-} from "../engine/account/profile-cache"
-import type { RelayTarget } from "../protocol/network/relay-authority"
+} from "./profile-cache"
+import type { RelayTarget } from "../../protocol/network/relay-authority"
 import {
   fetchPublicEventsProgressive,
   getEventSourceRelayUrls,
   type PublicRelayReadOptions,
-} from "../platform-web/relay/relay-reader"
+} from "../../platform-web/relay/relay-reader"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel"
-import type { VerifiedNostrEvent } from "../protocol/kernel"
+} from "../../protocol/kernel"
+import type { VerifiedNostrEvent } from "../../protocol/kernel"
 
 type ContextualRelayHints = {
   publicRelayUrls: string[]

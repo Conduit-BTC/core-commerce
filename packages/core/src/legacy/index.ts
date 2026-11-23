@@ -111,7 +111,36 @@ export {
   retainSelectedProfileRows,
 } from "../engine/account/profile-cache"
 export * from "../engine/messaging/direct-message-unread"
-export * from "./profile-search"
+export {
+  PROFILE_SEARCH_MIN_QUERY_LENGTH,
+  PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH,
+  PROFILE_SEARCH_DEFAULT_LIMIT,
+  PROFILE_SEARCH_MAX_RELAYS,
+  CACHED_SELLER_LOOKUP_BUDGET_MS,
+  type ProfileSearchEvidence,
+  type ProfileSearchSource,
+  type ProfileSearchDeviceReadState,
+  type ProfileSearchDeviceEvidence,
+  type ProfileSearchSupersededProfile,
+  mergeProfileSearchDeviceReadStates,
+  mergeProfileSearchDeviceEvidence,
+  type ProfileSearchMatch,
+  normalizeProfileSearchText,
+  scoreProfileSearchMatch,
+  rankProfileSearchMatches,
+  type ProfileSearchRelaySummary,
+  resolveProfileSearchEvidence,
+  planProfileSearchRelayUrls,
+} from "../protocol/identity/profile-search-ranking"
+export {
+  type ProfileSearchResult,
+  type ProfileSearchQuery,
+  type ProfileSearchDependencies,
+  summarizeProfileSearchRelays,
+  searchCachedProfiles,
+  searchNetworkProfiles,
+  mergeProfileSearchResults,
+} from "../engine/account/profile-search"
 export * from "./follows"
 export {
   parseOrderRumorEvent,
@@ -151,7 +180,17 @@ export * from "../protocol/orders/order-conversation"
 export * from "../wallets/nwc/nwc"
 export * from "../wallets/webln/webln"
 export { canMockInvoice, mockMakeInvoice } from "../engine/wallet/mock-invoice"
-export * from "./nip05"
+export {
+  type Nip05VerificationStatus,
+  type ParsedNip05Identifier,
+  type Nip05VerificationResult,
+  NIP05_VERIFICATION_VALID_TTL_MS,
+  NIP05_VERIFICATION_INVALID_TTL_MS,
+  NIP05_VERIFICATION_UNKNOWN_TTL_MS,
+  parseNip05Identifier,
+  getNip05VerificationCacheId,
+} from "../protocol/identity/nip05"
+export { getNip05Verification } from "../engine/account/nip05-verification"
 export {
   type OrderSummary,
   type OrderSummaryParticipants,
@@ -296,7 +335,17 @@ export * from "../engine/account/auth-session-lifecycle"
 export * from "../protocol/identity/nip46-auth-session"
 export * from "../platform-web/signers/remote-signer"
 export * from "../platform-web/signers/signing-retry"
-export * from "./social-hydrator"
+export {
+  type HydrationTier,
+  type ProductSocialKey,
+  type ProductSocialSummary,
+  type ProductCommentPreview,
+  __socialHydratorTestHooks,
+  getProductSocialSummary,
+  getProductCommentsPreview,
+  getProfileSocialFeed,
+} from "../engine/shop/social-hydrator"
+export { __aggregateSocialCounts } from "../protocol/catalog/product-social-summary"
 export * from "../protocol/identity/social-visibility"
 export * from "./shopper-trust"
 export * from "../engine/account/session"

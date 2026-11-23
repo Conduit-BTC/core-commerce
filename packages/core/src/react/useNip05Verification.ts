@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
+import { getNip05Verification } from "../engine/account/nip05-verification"
 import {
-  getNip05Verification,
   parseNip05Identifier,
   type Nip05VerificationResult,
-} from "../legacy/nip05"
+} from "../protocol/identity/nip05"
 
 export type Nip05TrustStatus =
   "absent" | "checking" | "valid" | "invalid" | "unknown"
