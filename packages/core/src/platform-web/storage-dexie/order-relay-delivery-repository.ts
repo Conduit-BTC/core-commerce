@@ -1,0 +1,33 @@
+import type { OrderRelayDeliveryRepository } from "../../engine/ports/order-relay-delivery-repository"
+import { db, type ConduitDB } from "./database"
+
+export function createOrderRelayDeliveryRepository(
+  database: ConduitDB = db
+): OrderRelayDeliveryRepository {
+  return {
+    get: async (orderId) => database.orderLifecycles.get(orderId),
+    list: async (buyerPubkey) =>
+      database.orderLifecycles
+        .where("buyerPubkey")
+        .equals(buyerPubkey)
+        .toArray(),
+    update: async (orderId, updater) =>
+      database.transaction("rw", database.orderLifecycles, async () => {
+        const current = await database.orderLifecycles.get(orderId)
+        if (!current) return undefined
+        const next = updater(current)
+        await database.orderLifecycles.put(next)
+        return next
+      }),
+    stage: async (record, assertCompatible) =>
+      database.transaction("rw", database.orderLifecycles, async () => {
+        const current = await database.orderLifecycles.get(record.orderId)
+        if (current) {
+          assertCompatible(current)
+          return { lifecycle: current, inserted: false }
+        }
+        await database.orderLifecycles.put(record)
+        return { lifecycle: record, inserted: true }
+      }),
+  }
+}

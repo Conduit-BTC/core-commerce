@@ -6,6 +6,10 @@ import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "../../protocol/kernel"
+import {
+  getMerchantInventoryProductRowForRecovery,
+  recoverMerchantInventoryProductTransaction,
+} from "../../platform-web/storage-dexie/merchant-inventory-repository"
 
 type Coverage = "complete" | "partial" | "unavailable"
 
@@ -35,8 +39,11 @@ export async function recoverMerchantInventoryProduct(input: {
   shouldContinue?: () => boolean
   signal?: AbortSignal
 }): Promise<MerchantInventoryRecoveryResult> {
-  const { db, merchantPubkey, productCoordinate, signedProductEvent } = input
-  const existing = await db.merchantInventoryProducts.get(productCoordinate)
+  const { merchantPubkey, productCoordinate, signedProductEvent } = input
+  const existing = await getMerchantInventoryProductRowForRecovery(
+    input,
+    productCoordinate
+  )
   if (existing)
     return {
       state: "ready",
@@ -91,32 +98,11 @@ export async function recoverMerchantInventoryProduct(input: {
     (input.authenticatedPubkey && input.authenticatedPubkey !== merchantPubkey)
   )
     throw new Error("Merchant recovery session changed")
-  return db.transaction("rw", db.merchantInventoryProducts, async () => {
-    if (input.signal?.aborted || input.shouldContinue?.() === false)
-      throw new Error("Merchant recovery session changed")
-    const current = await db.merchantInventoryProducts.get(productCoordinate)
-    if (current)
-      return {
-        state: "ready" as const,
-        coverage: "complete" as const,
-        product: current,
-        alreadyCommitted: true,
-      }
-    const product: MerchantInventoryProduct = {
-      coordinate: productCoordinate,
-      merchantPubkey,
-      stock: source.stock,
-      revision: 0,
-      sourceProductEvent: signedProductEvent,
-      signedProductEvent,
-      publicationJobs: [],
-    }
-    await db.merchantInventoryProducts.add(product)
-    return {
-      state: "ready" as const,
-      coverage: "complete" as const,
-      product,
-      alreadyCommitted: false,
-    }
-  })
+  return recoverMerchantInventoryProductTransaction(
+    input,
+    productCoordinate,
+    merchantPubkey,
+    source,
+    signedProductEvent
+  )
 }

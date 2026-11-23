@@ -1,9 +1,4 @@
-import {
-  db,
-  type OrderLifecycle,
-  type OrderRelayDeliveryStatus,
-  type ConduitDB,
-} from "../../db"
+import type { OrderLifecycle, OrderRelayDeliveryStatus } from "../../db"
 import {
   CANONICAL_APP_BACKPLANE_RELAYS,
   HISTORICAL_COMPATIBILITY_ORDER_RELAYS,
@@ -33,6 +28,11 @@ import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "../../protocol/kernel"
+import type {
+  OrderRelayDeliveryRepository,
+  OrderRelayDeliveryStageResult,
+} from "../ports/order-relay-delivery-repository"
+import { createOrderRelayDeliveryRepository } from "../../platform-web/storage-dexie/order-relay-delivery-repository"
 
 const RETRY_DELAY_MS = 60_000
 const FOREGROUND_RETRY_DELAY_MS = 15_000
@@ -92,23 +92,10 @@ export type StagedOrderLifecycleInput = Pick<
   | "createdAt"
 >
 
-export type OrderRelayDeliveryStageResult = {
-  lifecycle: OrderLifecycle
-  inserted: boolean
-}
-
-export interface OrderRelayDeliveryRepository {
-  get(orderId: string): Promise<OrderLifecycle | undefined>
-  list(buyerPubkey: string): Promise<OrderLifecycle[]>
-  update(
-    orderId: string,
-    updater: (current: OrderLifecycle) => OrderLifecycle
-  ): Promise<OrderLifecycle | undefined>
-  stage?(
-    record: OrderLifecycle,
-    assertCompatible: (current: OrderLifecycle) => void
-  ): Promise<OrderRelayDeliveryStageResult>
-}
+export type {
+  OrderRelayDeliveryRepository,
+  OrderRelayDeliveryStageResult,
+} from "../ports/order-relay-delivery-repository"
 
 export type OrderRelayDeliveryPublisher = PrivateDeliveryTargetPublisher
 
@@ -131,36 +118,7 @@ export interface RetryOrderRelayDeliveryOptions {
   shouldContinue?: () => boolean
 }
 
-export function createOrderRelayDeliveryRepository(
-  database: ConduitDB = db
-): OrderRelayDeliveryRepository {
-  return {
-    get: async (orderId) => database.orderLifecycles.get(orderId),
-    list: async (buyerPubkey) =>
-      database.orderLifecycles
-        .where("buyerPubkey")
-        .equals(buyerPubkey)
-        .toArray(),
-    update: async (orderId, updater) =>
-      database.transaction("rw", database.orderLifecycles, async () => {
-        const current = await database.orderLifecycles.get(orderId)
-        if (!current) return undefined
-        const next = updater(current)
-        await database.orderLifecycles.put(next)
-        return next
-      }),
-    stage: async (record, assertCompatible) =>
-      database.transaction("rw", database.orderLifecycles, async () => {
-        const current = await database.orderLifecycles.get(record.orderId)
-        if (current) {
-          assertCompatible(current)
-          return { lifecycle: current, inserted: false }
-        }
-        await database.orderLifecycles.put(record)
-        return { lifecycle: record, inserted: true }
-      }),
-  }
-}
+export { createOrderRelayDeliveryRepository }
 const dexieRepository = createOrderRelayDeliveryRepository()
 
 function nextLeaseOwner(): string {

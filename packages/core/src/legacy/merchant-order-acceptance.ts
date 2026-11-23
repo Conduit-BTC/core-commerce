@@ -5,7 +5,7 @@ import {
 } from "../platform-web/storage-dexie/merchant-acceptance-privacy"
 import { verifySignedEventBatches } from "../platform-web/relay/relay-reader"
 import { merchantOrderAcceptanceBindings } from "../engine/merchant/merchant-order-acceptance-bindings"
-import { db, type MerchantInventoryAcceptedOrder } from "../db"
+import type { MerchantInventoryAcceptedOrder } from "../db"
 import { normalizeCurrencyIdentity } from "../protocol/pricing"
 import { recoverMerchantInventoryProduct } from "../engine/merchant/merchant-inventory-recovery"
 import { orderSchema, type OrderSchema, type ProductSchema } from "../schemas"
@@ -23,6 +23,13 @@ import {
   type MerchantInventoryOrderItem,
   type MerchantInventoryPriorStockAdjustment,
 } from "../platform-web/storage-dexie/merchant-inventory"
+import {
+  getMerchantInventoryAcceptedOrderRowByOrderId,
+  getMerchantInventoryAcceptedOrderRowForOrder,
+  getMerchantInventoryProductRowForOrderItem,
+  withDefaultDatabase,
+} from "../platform-web/storage-dexie/merchant-inventory-default-database"
+import { loadCachedProductTombstoneRowsByMerchantPubkey } from "../platform-web/storage-dexie/product-tombstone-repository"
 
 interface MerchantOrderAcceptanceSession {
   merchantPubkey: string
@@ -82,8 +89,7 @@ export async function resumeMerchantOrderAcceptancePublication(
   }
 ) {
   assertSession(input)
-  return resumeMerchantInventoryPublication({
-    db,
+  return withDefaultDatabase(resumeMerchantInventoryPublication, {
     merchantPubkey: input.merchantPubkey,
     sign: async (draft) => {
       assertSession(input)
@@ -124,7 +130,7 @@ export async function readMerchantAcceptedOrder(input: {
 }): Promise<MerchantInventoryAcceptedOrder | undefined> {
   const store = merchantAcceptanceStore(input.merchantPubkey)
   await protectMerchantAcceptanceHistory(store)
-  const saved = await db.merchantInventoryAcceptedOrders.get(input.orderId)
+  const saved = await getMerchantInventoryAcceptedOrderRowByOrderId(input)
   store.assertCurrent()
   if (!saved) return undefined
   if (
@@ -182,7 +188,7 @@ export async function acceptMerchantOrder(
   assertSession(input)
   const { identityBinding, termsBinding } =
     merchantOrderAcceptanceBindings(order)
-  const previous = await db.merchantInventoryAcceptedOrders.get(order.id)
+  const previous = await getMerchantInventoryAcceptedOrderRowForOrder(order)
   if (previous) {
     assertSession(input)
     store.assertCurrent()
@@ -192,7 +198,7 @@ export async function acceptMerchantOrder(
   }
   const items: MerchantInventoryOrderItem[] = []
   for (const item of order.items) {
-    const committed = await db.merchantInventoryProducts.get(item.productId)
+    const committed = await getMerchantInventoryProductRowForOrderItem(item)
     const observed = strongestObservedProduct(input.products, item.productId)
     if (
       committed &&
@@ -212,10 +218,9 @@ export async function acceptMerchantOrder(
       throw new Error(
         "A newer independent product revision needs inventory reconciliation."
       )
-    const tombstones = await db.productTombstones
-      .where("pubkey")
-      .equals(input.merchantPubkey)
-      .toArray()
+    const tombstones = await loadCachedProductTombstoneRowsByMerchantPubkey(
+      input.merchantPubkey
+    )
     const source = committed?.signedProductEvent ?? observed
     if (!source || !isValidSignedPublicNostrEvent(source))
       throw new Error("Load the signed product before accepting this order.")
@@ -247,14 +252,16 @@ export async function acceptMerchantOrder(
       )
     // Explicit merchant acceptance honors the original order quote. Current
     // listing metadata remains the stock projection baseline, not a repricing.
-    const recovery = await recoverMerchantInventoryProduct({
-      db,
-      productCoordinate: product.id,
-      merchantPubkey: input.merchantPubkey,
-      signedProductEvent: source,
-      authenticatedPubkey: input.authenticatedPubkey,
-      shouldContinue: input.shouldContinue,
-    })
+    const recovery = await withDefaultDatabase(
+      recoverMerchantInventoryProduct,
+      {
+        productCoordinate: product.id,
+        merchantPubkey: input.merchantPubkey,
+        signedProductEvent: source,
+        authenticatedPubkey: input.authenticatedPubkey,
+        shouldContinue: input.shouldContinue,
+      }
+    )
     if (recovery.state === "unsafe_conflict")
       throw new Error(
         "Known inventory evidence needs reconciliation before accepting this product."
@@ -280,8 +287,7 @@ export async function acceptMerchantOrder(
     JSON.stringify(order)
   )
   assertSession(input)
-  return acceptMerchantInventoryOrder({
-    db,
+  return withDefaultDatabase(acceptMerchantInventoryOrder, {
     orderId: order.id,
     merchantPubkey: input.merchantPubkey,
     identityBinding,
