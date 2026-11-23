@@ -130,3 +130,29 @@ structure or meet a coverage percentage. Browser validation belongs on Linux.
 Changes affecting signing, payments, recovery, or stored data require a
 maintainer-owned validation plan identifying manual/provider/device checks the
 suite cannot establish. A passing build or these tests is not release approval.
+
+## Characterisation tests for the money paths
+
+Files named `*.characterization.test.ts` pin what checkout, order payment,
+invoicing and order acceptance do today, ahead of the restructure (see
+`docs/architecture/plan.md`). They describe current behaviour and do not judge
+it: a case whose name starts with `PINNED` records behaviour that looks
+surprising or risky, so that changing it is a deliberate decision with a test
+edit to show for it. When one of these fails after a move, the move changed
+behaviour.
+
+| File                                                                     | Cases | Pins                                                                                                                     |
+| ------------------------------------------------------------------------ | ----: | ------------------------------------------------------------------------------------------------------------------------ |
+| `packages/core/tests/order-lifecycle.characterization.test.ts`           |    72 | Buyer payment lifecycle: create, claim, invoice, paid, failed, ambiguous, reconcile after reload, proof delivery, leases |
+| `packages/core/tests/merchant-order-acceptance.characterization.test.ts` |    63 | Merchant inventory and order acceptance: single debit, replay, refusals, evidence sealing, stock revision publication    |
+| `packages/core/tests/order-messages.characterization.test.ts`            |    62 | Wire format of each order message type, and which messages make an order accepted, invoiced, paid, shipped, cancelled    |
+| `packages/core/tests/shipping-allocation.characterization.test.ts`       |     7 | Whole-sat shipping allocation, remainder order, error cases                                                              |
+| `tests/order-payment-service.characterization.test.ts`                   |    11 | Buyer payment service entry points against a simulated wallet and LNURL provider                                         |
+| `tests/merchant-invoice.characterization.test.ts`                        |    21 | Merchant invoice creation, delivery fence, retry and invoice sources                                                     |
+| `tests/order-paid-derivation.characterization.test.ts`                   |    16 | What counts as "paid" on the buyer's Orders page and in the merchant's queues                                            |
+| `tests/checkout-pricing.characterization.test.ts`                        |     4 | Checkout totals for sats-priced items                                                                                    |
+
+They use the real Dexie schema over in-memory IndexedDB, real signatures and
+real signed BOLT11 fixtures. Wallets, LNURL providers and relay publishing are
+simulated. They are not evidence of settlement, relay delivery or browser
+behaviour.
