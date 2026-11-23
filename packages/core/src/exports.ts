@@ -1,4 +1,4 @@
-export * from "../protocol/kernel/kinds"
+export * from "./protocol/kernel/kinds"
 export {
   PRODUCT_SHIPPING_ADJUSTMENTS_TAG,
   MAX_PRODUCT_IMAGE_CANDIDATES,
@@ -19,19 +19,19 @@ export {
   normalizeProductJsonDisplaySummary,
   normalizeProductSummaryForDisplay,
   parseProductEvent,
-} from "../protocol/catalog/product-event"
+} from "./protocol/catalog/product-event"
 export {
   buildProductDeletionEventDraft,
   buildProductListingEventDraft,
-} from "../engine/merchant/product-event-drafts"
+} from "./engine/merchant/product-event-drafts"
 export {
   MAX_PRODUCT_RELAY_HINTS,
   type ProductAddressReference,
   decodeProductReference,
   encodeProductNaddr,
-} from "../engine/catalog/product-reference"
-export * from "../protocol/catalog/catalog-perspective-authors"
-export { allocateShippingPolicySats } from "../protocol/shipping/shipping-policy-allocation"
+} from "./engine/catalog/product-reference"
+export * from "./protocol/catalog/catalog-perspective-authors"
+export { allocateShippingPolicySats } from "./protocol/shipping/shipping-policy-allocation"
 export {
   type ProductFamilyRecord,
   type ProductFamilyReadEvidence,
@@ -48,8 +48,8 @@ export {
   type PurchasableSelectionResult,
   prepareProductCatalog,
   resolvePurchasableSelection,
-} from "../protocol/catalog/product-family"
-export * from "../protocol/catalog/listing-availability"
+} from "./protocol/catalog/product-family"
+export * from "./protocol/catalog/listing-availability"
 export {
   buildNip01ProfileContent,
   buildProfileUpdatePayload,
@@ -64,14 +64,14 @@ export {
   ProfilePublishSupersededError,
   assertProfilePublishRetained,
   type PublishProfileOptions,
-} from "../protocol/identity/profile-payload"
+} from "./protocol/identity/profile-payload"
 export {
   type ProfileFetchOptions,
   fetchProfileContext,
   fetchProfile,
   publishProfile,
   publishProfileContext,
-} from "../engine/account/profiles"
+} from "./engine/account/profiles"
 export {
   type ProfileMap,
   type ProfileFrontier,
@@ -97,8 +97,8 @@ export {
   projectProfilePaymentAuthority,
   retainedProfileFrontierState,
   parseProfileEvent,
-} from "../protocol/identity/profile-frontier"
-export type { CachedProfileRetentionResult } from "../protocol/identity/model"
+} from "./protocol/identity/profile-frontier"
+export type { CachedProfileRetentionResult } from "./protocol/identity/model"
 export {
   retainStrongestCachedProfiles,
   __setProfileCacheTestOverrides,
@@ -109,8 +109,8 @@ export {
   loadProfileCacheSnapshot,
   loadRetainedProfileRows,
   retainSelectedProfileRows,
-} from "../engine/account/profile-cache"
-export * from "../engine/messaging/direct-message-unread"
+} from "./engine/account/profile-cache"
+export * from "./engine/messaging/direct-message-unread"
 export {
   PROFILE_SEARCH_MIN_QUERY_LENGTH,
   PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH,
@@ -131,7 +131,7 @@ export {
   type ProfileSearchRelaySummary,
   resolveProfileSearchEvidence,
   planProfileSearchRelayUrls,
-} from "../protocol/identity/profile-search-ranking"
+} from "./protocol/identity/profile-search-ranking"
 export {
   type ProfileSearchResult,
   type ProfileSearchQuery,
@@ -140,7 +140,7 @@ export {
   searchCachedProfiles,
   searchNetworkProfiles,
   mergeProfileSearchResults,
-} from "../engine/account/profile-search"
+} from "./engine/account/profile-search"
 export {
   type FollowListEventLike,
   type MerchantTrustSocialSummary,
@@ -156,7 +156,7 @@ export {
   getFollowListPubkeySet,
   buildMerchantTrustSocialSummary,
   buildContactListUpdateTags,
-} from "../protocol/identity/follow-list"
+} from "./protocol/identity/follow-list"
 export {
   type FollowListAuthorRead,
   type FollowListReadResult,
@@ -171,7 +171,7 @@ export {
   fetchMerchantTrustSocialSummary,
   requirePublishableContactListSnapshot,
   publishContactListUpdate,
-} from "../engine/account/follows"
+} from "./engine/account/follows"
 export {
   parseOrderRumorEvent,
   serializeOrderRumorContent,
@@ -181,7 +181,7 @@ export {
   isPaymentProofEvidenceMessage,
   parseOrderMessageRumorEvent,
   buildLightningPaymentProofMessage,
-} from "../protocol/orders/order-message"
+} from "./protocol/orders/order-message"
 export {
   type OrderStatusTone,
   type OrderStatusDisplay,
@@ -205,11 +205,11 @@ export {
   type MerchantOrderActionKind,
   type MerchantOrderAction,
   getMerchantOrderActions,
-} from "../protocol/orders/order-status"
-export * from "../protocol/orders/order-conversation"
-export * from "../wallets/nwc/nwc"
-export * from "../wallets/webln/webln"
-export { canMockInvoice, mockMakeInvoice } from "../engine/wallet/mock-invoice"
+} from "./protocol/orders/order-status"
+export * from "./protocol/orders/order-conversation"
+export * from "./wallets/nwc/nwc"
+export * from "./wallets/webln/webln"
+export { canMockInvoice, mockMakeInvoice } from "./engine/wallet/mock-invoice"
 export {
   type Nip05VerificationStatus,
   type ParsedNip05Identifier,
@@ -219,28 +219,28 @@ export {
   NIP05_VERIFICATION_UNKNOWN_TTL_MS,
   parseNip05Identifier,
   getNip05VerificationCacheId,
-} from "../protocol/identity/nip05"
-export { getNip05Verification } from "../engine/account/nip05-verification"
+} from "./protocol/identity/nip05"
+export { getNip05Verification } from "./engine/account/nip05-verification"
 export {
   type OrderSummary,
   type OrderSummaryParticipants,
   isExternalPaymentReportMessage,
   extractOrderSummary,
-} from "../protocol/orders/order-summary"
+} from "./protocol/orders/order-summary"
 export {
   type MerchantOrderDelivery,
   type PublishMerchantOrderMessageInput,
   getMerchantOrderDeliveryRecipients,
-} from "../protocol/orders/merchant-order-delivery"
+} from "./protocol/orders/merchant-order-delivery"
 export {
   buildMerchantOrderRumorTags,
   cachePublishedMerchantOrderMessage,
   type PublishMerchantOrderMessageResult,
   getMerchantOrderPublishTarget,
   publishMerchantOrderMessage,
-} from "../engine/merchant/merchant-order-publish"
-export * from "../platform-web/storage-dexie/order-lifecycle"
-export * from "../engine/runtime/order-relay-delivery"
+} from "./engine/merchant/merchant-order-publish"
+export * from "./platform-web/storage-dexie/order-lifecycle"
+export * from "./engine/runtime/order-relay-delivery"
 export {
   type PrivateMessageRumor,
   createPrivateMessageRumor,
@@ -269,8 +269,8 @@ export {
   fetchInboxRelayUrls,
   inspectOwnPrivateMessageRelayReadiness,
   createParticipantMessageRumor,
-} from "../engine/messaging/private-message-primitives"
-export type { PrivateMessageEvent } from "../protocol/messaging/model"
+} from "./engine/messaging/private-message-primitives"
+export type { PrivateMessageEvent } from "./protocol/messaging/model"
 export {
   type PrivateMessageCategory,
   type ValidatedOrderRouteScope,
@@ -298,8 +298,8 @@ export {
   type Nip44Capabilities,
   NIP44_V3_SEND_ENABLED,
   type OwnPrivateMessageRelayReadiness,
-} from "../protocol/messaging/private-message"
-export { normalizeSecureRelayUrls as secureRelayUrls } from "../protocol/network/relay-url"
+} from "./protocol/messaging/private-message"
+export { normalizeSecureRelayUrls as secureRelayUrls } from "./protocol/network/relay-url"
 export {
   type InboxDeclarationState,
   type InboxReadCoverage,
@@ -316,7 +316,7 @@ export {
   type InboxDeclarationResolution,
   type InboxDeclarationObservation,
   INBOX_DECLARATION_FRESHNESS_MS,
-} from "../protocol/messaging/inbox-declaration-resolution"
+} from "./protocol/messaging/inbox-declaration-resolution"
 export {
   type ResolveInboxDeclarationOptions,
   __resetInboxDeclarationCache,
@@ -334,23 +334,23 @@ export {
   sharedInboxDiscoveryRelayUrls,
   inboxDiscoveryRelayUrls,
   inboxDeclarationPublishRelayUrls,
-} from "../engine/messaging/private-message-retained-evidence"
+} from "./engine/messaging/private-message-retained-evidence"
 export {
   resolveInboxDeclaration,
   planInboxReadRelays,
   planCompatibilityOrderRelays,
   isApprovedCompatibilityOrderRelayPlan,
   selectPrivateMessageDeliveryRoute,
-} from "../engine/messaging/private-message-routing"
+} from "./engine/messaging/private-message-routing"
 export {
   type InboxReadPlan,
   type PlanInboxReadRelaysInput,
   deriveInboxReadCoverage,
   type DeliveryRouteSelection,
   type SelectDeliveryRouteInput,
-} from "../protocol/messaging/private-message-route"
-export * from "../protocol/shipping/address-validation"
-export * from "../protocol/checkout/anon-zap"
+} from "./protocol/messaging/private-message-route"
+export * from "./protocol/shipping/address-validation"
+export * from "./protocol/checkout/anon-zap"
 export {
   type AnonZapCheckoutItem,
   type AnonZapCheckoutIntent,
@@ -362,7 +362,7 @@ export {
   parseAnonZapCheckoutIntent,
   resolveAnonZapMerchantLud16,
   authorizeAnonZapCheckout,
-} from "../protocol/checkout/anon-zap-checkout"
+} from "./protocol/checkout/anon-zap-checkout"
 export {
   OMF_ZAPOUT_MARKER_TAG,
   OMF_ZAPOUT_PROVIDER_TAG,
@@ -403,7 +403,7 @@ export {
   type ZapInvoiceBindingErrorCode,
   type ZapInvoiceBindingValidation,
   type LightningInvoiceValidation,
-} from "../protocol/checkout/lightning-invoice"
+} from "./protocol/checkout/lightning-invoice"
 export {
   LnurlMetadataTransportUnavailableError,
   fetchLnurlPayMetadataFromUrl,
@@ -413,7 +413,7 @@ export {
   type FetchLnurlPayMetadataOptions,
   type FetchZapInvoiceResult,
   type FetchLnurlInvoiceOptions,
-} from "../wallets/lightning-address/lnurl"
+} from "./wallets/lightning-address/lnurl"
 export {
   getCashAppLightningUrl,
   getExpectedLightningNetworks,
@@ -424,13 +424,13 @@ export {
   verifyOmfZapoutReceiptAuthority,
   parseVerifiedOmfZapoutReceipt,
   waitForZapReceipt,
-} from "../engine/wallet/lightning-network"
-export * from "../engine/shop/project-tip"
-export { planLegacyDirectMessageRead } from "../engine/runtime/commerce-read-relay-plan"
+} from "./engine/wallet/lightning-network"
+export * from "./engine/shop/project-tip"
+export { planLegacyDirectMessageRead } from "./engine/runtime/commerce-read-relay-plan"
 export {
   hasMarketProductImage,
   type CommerceProductRecord,
-} from "../protocol/catalog/product-selection"
+} from "./protocol/catalog/product-selection"
 export {
   cacheSignedProductListingEvent,
   cacheSignedProductDeletionEvent,
@@ -439,12 +439,12 @@ export {
   subscribeLocalProductRevisionChanges,
   subscribeLocalProductDeletionChanges,
   getLocalProductDeletionSnapshot,
-} from "../engine/catalog/product-cache"
+} from "./engine/catalog/product-cache"
 export type {
   CachedProductReadOptions,
   LocalProductRevisionSnapshot,
   LocalProductDeletionSnapshot,
-} from "../protocol/catalog/product-cache-rules"
+} from "./protocol/catalog/product-cache-rules"
 export {
   type CommerceReadSource,
   type CommerceSortMode,
@@ -457,7 +457,7 @@ export {
   type ProductAvailabilityDiagnostic,
   type ProductAvailabilityCoverage,
   hasExactLiveProductAvailabilityEvidence,
-} from "../protocol/catalog/commerce-read-model"
+} from "./protocol/catalog/commerce-read-model"
 export type {
   ConversationListQuery,
   ConversationDetailQuery,
@@ -465,12 +465,12 @@ export type {
   MerchantConversationSummary,
   ConversationSummary,
   ConversationDetail,
-} from "../protocol/orders/order-conversation-summary"
+} from "./protocol/orders/order-conversation-summary"
 export type {
   DirectConversationSummary,
   DirectMessageThreadQuery,
   DirectMessageThread,
-} from "../protocol/messaging/direct-conversation"
+} from "./protocol/messaging/direct-conversation"
 export {
   type PrivateInboxReadStatus,
   type CommerceQueryMeta,
@@ -515,7 +515,7 @@ export {
   cacheParsedDirectMessage,
   markDirectMessageConversationRead,
   projectCommerceInbox,
-} from "../engine/catalog/commerce"
+} from "./engine/catalog/commerce"
 export {
   cloneInboxDeclarationEvidenceRecord,
   applyInboxDeclarationEvidenceMerge,
@@ -531,7 +531,7 @@ export {
   mergeInboxDeclarationEvidenceBatch,
   recordInboxDeclarationCutoverRecoveryReadback,
   dexieInboxDeclarationEvidenceRepository,
-} from "../engine/messaging/inbox-declaration-evidence"
+} from "./engine/messaging/inbox-declaration-evidence"
 export type {
   DeclaredInboxDeclarationEventEvidence,
   InboxDeclarationEventEvidence,
@@ -544,7 +544,7 @@ export type {
   NormalizedInboxDeclarationPubkey,
   NetworkPreferenceRelayOutcome,
   PendingInboxDeclarationDistribution,
-} from "../protocol/network/model"
+} from "./protocol/network/model"
 export {
   cloneInboxDeclarationEventEvidence,
   areSameSignedInboxDeclarationEvent,
@@ -555,15 +555,15 @@ export {
   INBOX_DECLARATION_CUTOVER_GRACE_MS,
   type StageInboxDeclarationDistributionInput,
   InboxDeclarationDistributionConflictError,
-} from "../protocol/network/inbox-declaration-evidence-record"
+} from "./protocol/network/inbox-declaration-evidence-record"
 export type {
   InboxDeclarationEvidenceRepository,
   MergeInboxDeclarationEvidenceInput,
   RecordInboxDeclarationCutoverRecoveryReadbackInput,
-} from "../engine/ports/inbox-declaration-evidence-repository"
-export * from "../engine/runtime/owner-relay-list-evidence"
-export * from "../engine/account/network-preferences"
-export * from "../protocol/network/account-network-routing-policy"
+} from "./engine/ports/inbox-declaration-evidence-repository"
+export * from "./engine/runtime/owner-relay-list-evidence"
+export * from "./engine/account/network-preferences"
+export * from "./protocol/network/account-network-routing-policy"
 export {
   normalizeAccountNetworkLocalState,
   subscribeAccountNetworkLocalState,
@@ -577,12 +577,12 @@ export {
   filterEligibleAccountRelayTargets,
   orderEquivalentAccountRelayOperations,
   dexieAccountNetworkLocalStateRepository,
-} from "../engine/account/account-network-local-state"
+} from "./engine/account/account-network-local-state"
 export type {
   AccountNetworkFrontierReference,
   AccountNetworkLocalState,
   AccountNetworkRelayExclusion,
-} from "../protocol/network/model"
+} from "./protocol/network/model"
 export {
   ACCOUNT_NETWORK_LOCAL_STATE_VERSION,
   emptyAccountNetworkLocalState,
@@ -590,8 +590,8 @@ export {
   type NormalizedAccountNetworkPubkey,
   type AccountNetworkAuthoritativeReadds,
   type AccountNetworkRelayOperation,
-} from "../protocol/network/account-network-local-state"
-export type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
+} from "./protocol/network/account-network-local-state"
+export type { AccountNetworkLocalStateRepository } from "./engine/ports/account-network-local-state-repository"
 export {
   reviewAccountNetworkMutation,
   createInMemoryAccountNetworkMutationRepository,
@@ -607,7 +607,7 @@ export {
   type AccountNetworkMutationDependencies,
   type AccountNetworkLocalMutationDependencies,
   dexieAccountNetworkMutationRepository,
-} from "../engine/account/account-network-mutation"
+} from "./engine/account/account-network-mutation"
 export {
   MAX_ACCOUNT_NETWORK_DISTRIBUTION_RELAYS,
   AccountNetworkMutationError,
@@ -617,22 +617,22 @@ export {
   type AccountNetworkMutationAction,
   type AccountNetworkReviewFrontier,
   type AccountNetworkReviewWarning,
-} from "../protocol/network/account-network-mutation"
+} from "./protocol/network/account-network-mutation"
 export type {
   AccountNetworkMutationRepository,
   AccountNetworkMutationSnapshot,
   AccountNetworkSignedKind,
   AccountNetworkStagedCheckpoint,
   StageAccountNetworkMutationInput,
-} from "../engine/ports/account-network-mutation-repository"
-export * from "../engine/account/network-settings-view"
-export * from "../platform-web/signers/interactive-signer"
+} from "./engine/ports/account-network-mutation-repository"
+export * from "./engine/account/network-settings-view"
+export * from "./platform-web/signers/interactive-signer"
 export {
   buildNip89ClientTag,
   type ConduitAppId,
   type ConduitNip89AppDefinition,
   type NIP89ClientTagParts,
-} from "../protocol/kernel/nip89"
+} from "./protocol/kernel/nip89"
 export {
   getConduitNip89AppDefinition,
   getConduitNip89HandlerAddress,
@@ -640,9 +640,9 @@ export {
   appendConduitClientTag,
   buildConduitHandlerEventContent,
   buildConduitHandlerEventTags,
-} from "../engine/runtime/nip89-app-identity"
-export * from "../platform-web/signers/nip07-signer"
-export * from "../wallets/nwc/nwc-diagnostics"
+} from "./engine/runtime/nip89-app-identity"
+export * from "./platform-web/signers/nip07-signer"
+export * from "./wallets/nwc/nwc-diagnostics"
 export {
   getConfiguredIsolatedE2eRelayUrl,
   normalizeOwnerSelectedRelayUrls,
@@ -723,7 +723,7 @@ export {
   saveRelaySettings,
   type RelayScanOptions,
   readNip07RelayPreferences,
-} from "../engine/runtime/relay-settings"
+} from "./engine/runtime/relay-settings"
 export {
   RELAY_LIST_CACHE_TTL_MS,
   RELAY_LIST_FETCH_TIMEOUT_MS,
@@ -733,7 +733,7 @@ export {
   pickLatestRelayListEvent,
   type RelayListResolutionState,
   type RelayListsDetailedResult,
-} from "../protocol/network/relay-list-events"
+} from "./protocol/network/relay-list-events"
 export {
   __setRelayListTestOverrides,
   __resetRelayListTestOverrides,
@@ -744,8 +744,8 @@ export {
   ingestRelayListEvent,
   type RelayList,
   type RelayListLookupOptions,
-} from "../engine/runtime/relay-list"
-export * from "../platform-web/relay/relay-health"
+} from "./engine/runtime/relay-list"
+export * from "./platform-web/relay/relay-health"
 export {
   planPublicEventReadbackTargets,
   DEFAULT_READ_FANOUT,
@@ -757,14 +757,14 @@ export {
   type RelayReadPlan,
   type RelayWritePlanInput,
   type RelayWritePlan,
-} from "../protocol/network/relay-plan"
+} from "./protocol/network/relay-plan"
 export {
   planRelayReads,
   planRelayWrites,
   planRelaysWithSnapshot,
-} from "../engine/runtime/relay-planner"
-export * from "../protocol/network/relay-authority"
-export * from "../platform-web/relay/relay-reader"
+} from "./engine/runtime/relay-planner"
+export * from "./protocol/network/relay-authority"
+export * from "./platform-web/relay/relay-reader"
 export {
   getRelayPublishTargetStatus,
   __setRelayPublishTestOverrides,
@@ -784,14 +784,14 @@ export {
   RelayPublishDiagnosticsError,
   type ExclusiveRelayPublishStatus,
   type ExactRelayPublishInput,
-} from "../engine/runtime/relay-publish"
-export * from "../protocol/catalog/product-deletion"
-export type { ProductDeletionOutboxRepository } from "../engine/ports/product-deletion-outbox-repository"
+} from "./engine/runtime/relay-publish"
+export * from "./protocol/catalog/product-deletion"
+export type { ProductDeletionOutboxRepository } from "./engine/ports/product-deletion-outbox-repository"
 export type {
   ProductDeletionRelayPlanInput,
   PersistProductDeletionDeliveryInput,
   ProductDeletionPublisherResult,
-} from "../protocol/catalog/product-deletion-delivery-plan"
+} from "./protocol/catalog/product-deletion-delivery-plan"
 export {
   collectProductDeletionAcknowledgedSourceRelayUrls,
   readProductDeletionAcknowledgedSourceRelayUrls,
@@ -805,18 +805,18 @@ export {
   getProductDeletionDelivery,
   getPendingProductDeletionDeliveries,
   deliverPendingProductDeletions,
-} from "../engine/merchant/product-deletion-delivery"
-export { isProductListingEventReplayEligible } from "../protocol/catalog/product-listing-delivery-job"
+} from "./engine/merchant/product-deletion-delivery"
+export { isProductListingEventReplayEligible } from "./protocol/catalog/product-listing-delivery-job"
 export {
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,
   isTerminalRecoverableProductListingJob,
-} from "../protocol/catalog/product-listing-delivery-family"
-export type { ProductListingOutboxRepository } from "../engine/ports/product-listing-outbox-repository"
+} from "./protocol/catalog/product-listing-delivery-family"
+export type { ProductListingOutboxRepository } from "./engine/ports/product-listing-outbox-repository"
 export type {
   PersistProductListingDeliveryInput,
   ProductListingPublisherResult,
-} from "../protocol/catalog/product-listing-delivery-plan"
+} from "./protocol/catalog/product-listing-delivery-plan"
 export {
   type ProductListingRelayPublisher,
   type ProductListingDeliveryOptions,
@@ -829,13 +829,13 @@ export {
   getRejectedProductListingDeliveries,
   getPendingProductListingDeliveries,
   getStagedProductListingDeliveries,
-} from "../engine/merchant/product-listing-delivery"
-export * from "../platform-web/storage-dexie/local-product-write"
-export * from "../platform-web/storage-dexie/local-product-stock"
+} from "./engine/merchant/product-listing-delivery"
+export * from "./platform-web/storage-dexie/local-product-write"
+export * from "./platform-web/storage-dexie/local-product-stock"
 export type {
   CommittedProductShippingDelivery,
   ProductShippingOutboxRepository,
-} from "../engine/ports/product-shipping-outbox-repository"
+} from "./engine/ports/product-shipping-outbox-repository"
 export {
   type ProductShippingRelayPublisher,
   publishExactProductShippingRelay,
@@ -844,12 +844,12 @@ export {
   deliverProductShippingJob,
   deliverLocalProductShippingJob,
   deliverPendingProductShippingJobs,
-} from "../engine/merchant/local-product-shipping-delivery"
-export * from "../protocol/kernel/replaceable-safety"
+} from "./engine/merchant/local-product-shipping-delivery"
+export * from "./protocol/kernel/replaceable-safety"
 export {
   AUTH_SESSION_VERSION,
   type AuthSessionMetadata,
-} from "../protocol/identity/auth-session-model"
+} from "./protocol/identity/auth-session-model"
 export {
   type AuthMethod,
   type AuthSessionDisposition,
@@ -869,7 +869,7 @@ export {
   type AuthSessionAuthorityRevocationOptions,
   resolveAuthConnectionMethod,
   isAccountAuthMethod,
-} from "../protocol/identity/auth-session"
+} from "./protocol/identity/auth-session"
 export {
   AUTH_STORAGE_KEY,
   AUTH_REVISION_STORAGE_KEY,
@@ -890,11 +890,11 @@ export {
   revokeAuthSessionAuthority,
   bumpAuthRevision,
   hasAuthSessionAuthority,
-} from "../platform-web/storage/auth-session-store"
-export * from "../engine/account/auth-session-lifecycle"
-export * from "../protocol/identity/nip46-auth-session"
-export * from "../platform-web/signers/remote-signer"
-export * from "../platform-web/signers/signing-retry"
+} from "./platform-web/storage/auth-session-store"
+export * from "./engine/account/auth-session-lifecycle"
+export * from "./protocol/identity/nip46-auth-session"
+export * from "./platform-web/signers/remote-signer"
+export * from "./platform-web/signers/signing-retry"
 export {
   type HydrationTier,
   type ProductSocialKey,
@@ -904,9 +904,9 @@ export {
   getProductSocialSummary,
   getProductCommentsPreview,
   getProfileSocialFeed,
-} from "../engine/shop/social-hydrator"
-export { __aggregateSocialCounts } from "../protocol/catalog/product-social-summary"
-export * from "../protocol/identity/social-visibility"
+} from "./engine/shop/social-hydrator"
+export { __aggregateSocialCounts } from "./protocol/catalog/product-social-summary"
+export * from "./protocol/identity/social-visibility"
 export {
   SHOPPER_TRUST_CACHE_FRESH_MS,
   SHOPPER_TRUST_DEGRADED_CACHE_RETRY_MS,
@@ -917,31 +917,31 @@ export {
   type ShopperTrustCoverage,
   type ShopperTrustSignal,
   type ShopperTrustEvidence,
-} from "../protocol/identity/shopper-trust"
-export type { ShopperTrustEvidenceCache } from "../engine/ports/shopper-trust-evidence-cache"
+} from "./protocol/identity/shopper-trust"
+export type { ShopperTrustEvidenceCache } from "./engine/ports/shopper-trust-evidence-cache"
 export {
   type ShopperTrustFetchEvents,
   type ShopperTrustResolveRelayLists,
   type GetShopperTrustEvidenceOptions,
   getShopperTrustEvidence,
-} from "../engine/merchant/shopper-trust"
-export * from "../engine/account/session"
-export * from "../engine/account/session-signer"
-export * from "../engine/ports/nostr-event-signer"
+} from "./engine/merchant/shopper-trust"
+export * from "./engine/account/session"
+export * from "./engine/account/session-signer"
+export * from "./engine/ports/nostr-event-signer"
 export type {
   ProtectedReadAuthorization,
   ProtectedReadAuthenticationSuppression,
   ProtectedReadAuthPolicy,
   ProtectedReadOperation,
-} from "../engine/account/protected-read-authorization"
+} from "./engine/account/protected-read-authorization"
 export {
   clearProtectedReadAuthenticationSuppression,
   getProtectedReadAuthorization,
-} from "../engine/account/protected-read-authorization"
-export * from "../engine/account/protected-read-session-lifecycle"
-export * from "../platform-web/relay/relay-executor"
-export * from "../engine/runtime/protected-inbox-read"
-export * from "../engine/runtime/protected-read-state"
+} from "./engine/account/protected-read-authorization"
+export * from "./engine/account/protected-read-session-lifecycle"
+export * from "./platform-web/relay/relay-executor"
+export * from "./engine/runtime/protected-inbox-read"
+export * from "./engine/runtime/protected-read-state"
 export {
   CONDUIT_DEFAULT_SHIPPING_OPTION_D_TAG,
   FIXED_PRODUCT_SHIPPING_D_TAG_SUFFIX,
@@ -977,8 +977,8 @@ export {
   normalizeShippingPostalCode,
   type ShippingDestinationEligibility,
   getShippingDestinationEligibility,
-} from "../protocol/shipping/shipping-option"
-export type { ShippingOptionEventDraft } from "../protocol/shipping/model"
+} from "./protocol/shipping/shipping-option"
+export type { ShippingOptionEventDraft } from "./protocol/shipping/model"
 export {
   type ShippingTestOverrides,
   __setShippingTestOverrides,
@@ -990,7 +990,7 @@ export {
   getShippingOptionsByCoordinates,
   getShippingOptionsByCoordinatesDetailed,
   rememberPublishedShippingEvidence,
-} from "../engine/catalog/shipping"
+} from "./engine/catalog/shipping"
 export {
   MERCHANT_SHIPPING_POLICY_D_TAG,
   SHIPPING_POLICY_EXTENSION_TAG,
@@ -1013,15 +1013,15 @@ export {
   shippingMinorUnitsToAmount,
   getMerchantShippingPolicyCoordinate,
   parseShippingPolicyEventTags,
-} from "../protocol/shipping/shipping-policy-model"
-export { buildShippingPolicyEventDraft } from "../engine/merchant/shipping-policy-event-draft"
+} from "./protocol/shipping/shipping-policy-model"
+export { buildShippingPolicyEventDraft } from "./engine/merchant/shipping-policy-event-draft"
 export {
   type ShippingPolicyRevision,
   type MerchantShippingPolicyReadResult,
   fetchMerchantShippingPolicy,
   publishMerchantShippingPolicy,
   withdrawMerchantShippingPolicy,
-} from "../engine/merchant/shipping-policy"
+} from "./engine/merchant/shipping-policy"
 export {
   hasSameShippingPolicyQuote,
   shippingPolicyQuoteSchema,
@@ -1038,8 +1038,8 @@ export {
   previewShippingPolicy,
   quoteShippingPolicy,
   getShippingDimensionWarnings,
-} from "../protocol/shipping/shipping-policy-quote"
-export * from "../protocol/kernel/signed-event"
+} from "./protocol/shipping/shipping-policy-quote"
+export * from "./protocol/kernel/signed-event"
 export {
   SHOPPER_PRESETS_D_TAG,
   SHOPPER_PRESETS_FORMAT,
@@ -1071,14 +1071,14 @@ export {
   buildShopperPresetsDocument,
   decryptShopperPresetsDocument,
   selectLatestShopperPresetsEvent,
-} from "../protocol/identity/shopper-presets"
+} from "./protocol/identity/shopper-presets"
 export {
   type ShopperPresetsWriteResult,
   type ShopperPresetsProtocolDependencies,
   encryptShopperPresetsDocument,
   fetchShopperPresets,
   publishShopperPresets,
-} from "../engine/account/shopper-presets"
+} from "./engine/account/shopper-presets"
 export {
   MERCHANT_SHIPPING_SETTINGS_D_TAG,
   type MerchantShippingArea,
@@ -1089,11 +1089,11 @@ export {
   parseMerchantShippingSettings,
   serializeMerchantShippingSettings,
   selectMerchantShippingEvent,
-} from "../protocol/shipping/merchant-shipping-settings"
+} from "./protocol/shipping/merchant-shipping-settings"
 export {
   fetchMerchantShippingSettings,
   publishMerchantShippingSettings,
-} from "../engine/merchant/merchant-shipping-settings"
+} from "./engine/merchant/merchant-shipping-settings"
 export {
   BLOSSOM_SERVER_LIST_KIND,
   MAX_MEDIA_SERVER_READ_RELAYS,
@@ -1134,7 +1134,7 @@ export {
   selectMediaServerPreferenceUse,
   toReviewedMediaServerEvidence,
   selectMediaServerPreferenceCreatedAt,
-} from "../protocol/identity/media-server-list"
+} from "./protocol/identity/media-server-list"
 export {
   type MediaServerPreferencesStorage,
   type ReadMediaServerPreferencesDependencies,
@@ -1148,7 +1148,7 @@ export {
   publishMediaServerPreferences,
   retryMediaServerPreferencesPublish,
   __resetMediaServerPreferencesForTests,
-} from "../engine/account/media-server-preferences"
+} from "./engine/account/media-server-preferences"
 export {
   PRODUCT_IMAGE_FALLBACK_SERVER,
   PRODUCT_IMAGE_UPLOAD_AUTH_TTL_SECONDS,
@@ -1173,7 +1173,7 @@ export {
   resolveProductImageUploadTarget,
   getPreparedProductImageDimensions,
   inspectProductImageBytes,
-} from "../protocol/catalog/product-image-plan"
+} from "./protocol/catalog/product-image-plan"
 export {
   type PrepareProductImageDependencies,
   type UploadPreparedProductImageDependencies,
@@ -1181,12 +1181,12 @@ export {
   readLocalProductImageServerDraft,
   prepareProductImageFile,
   uploadPreparedProductImage,
-} from "../platform-web/media/product-image-upload"
+} from "./platform-web/media/product-image-upload"
 export {
   disconnectRelaySession,
   refreshRelaySessionSettings,
   refreshRelaySessionSettingsWhenIdle,
-} from "../platform-web/relay/relay-session"
+} from "./platform-web/relay/relay-session"
 export {
   fetchPublicEvents,
   fetchSignedEventsFanoutDetailed,
@@ -1196,31 +1196,31 @@ export {
   __setPublicReaderVerifyTimeoutMsForTests,
   type PublicRelayReadResult,
   type PublicRelayReadSourceStatus,
-} from "../platform-web/relay/relay-reader"
+} from "./platform-web/relay/relay-reader"
 
 export type {
   VerifySignedPublicNostrEventsOptions,
   VerifySignedPublicNostrEventsResult,
-} from "../platform-web/relay/relay-reader"
+} from "./platform-web/relay/relay-reader"
 
-export * from "../engine/merchant/merchant-order-acceptance-bindings"
-export * from "../platform-web/storage-dexie/merchant-inventory"
+export * from "./engine/merchant/merchant-order-acceptance-bindings"
+export * from "./platform-web/storage-dexie/merchant-inventory"
 export {
   resumeMerchantOrderAcceptancePublication,
   matchesMerchantOrderAcceptance,
   readMerchantAcceptedOrder,
   acceptMerchantOrder,
-} from "../engine/merchant/merchant-order-acceptance"
+} from "./engine/merchant/merchant-order-acceptance"
 
-export * from "../engine/merchant/merchant-inventory-recovery"
+export * from "./engine/merchant/merchant-inventory-recovery"
 export {
   admitPublicEvent,
   type PublicEventAdmission,
-} from "../platform-web/relay/public-event-verification"
+} from "./platform-web/relay/public-event-verification"
 export {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
-} from "../protocol/kernel"
+} from "./protocol/kernel"
 export {
   type CommerceInboxReadEvidence,
   type CommerceInboxDiagnostic,
@@ -1229,7 +1229,7 @@ export {
   CommerceInbox,
   getCommerceInbox,
   exportCommerceInboxDiagnostics,
-} from "../engine/messaging/commerce-inbox"
+} from "./engine/messaging/commerce-inbox"
 export {
   type CommerceRumor,
   type CommerceProvenance,
@@ -1238,9 +1238,9 @@ export {
   decodeCommerceMessageRumor,
   commerceMessageSearchText,
   commerceReplyCounterparty,
-} from "../protocol/messaging/commerce-message-codec"
-export * from "../protocol/messaging/private-file-message"
-export * from "../engine/runtime/protected-inbox-history"
+} from "./protocol/messaging/commerce-message-codec"
+export * from "./protocol/messaging/private-file-message"
+export * from "./engine/runtime/protected-inbox-history"
 export {
   type PrivateDeliveryLeg,
   type PrivateDeliveryJob,
@@ -1258,14 +1258,14 @@ export {
   retryPrivateMessageWraps,
   type PrivateDeliveryTargetPublisher,
   retryPrivateDeliveryTargets,
-} from "../engine/messaging/private-message-delivery"
+} from "./engine/messaging/private-message-delivery"
 export {
   type PreparedPrivateMessageRecipientDelivery,
   type PrivateMessageSelfDeliveryStatus,
   type PrivateMessageRelayReadinessReason,
   PrivateMessageRelayReadinessError,
   privateMessageCounterparty,
-} from "../protocol/messaging/private-message-delivery"
-export * from "../protocol/orders/commerce-wire"
-export * from "../engine/messaging/inbox-send"
-export * from "../engine/messaging/private-file-upload"
+} from "./protocol/messaging/private-message-delivery"
+export * from "./protocol/orders/commerce-wire"
+export * from "./engine/messaging/inbox-send"
+export * from "./engine/messaging/private-file-upload"

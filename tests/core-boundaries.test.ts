@@ -2,9 +2,9 @@ import { expect, test } from "bun:test"
 import { classifyImport, layerOf } from "../scripts/ci/boundaries"
 
 test("files outside the layered folders are not checked themselves", () => {
-  expect(layerOf("legacy/commerce.ts")).toBeUndefined()
+  expect(layerOf("hooks/useWallets.ts")).toBeUndefined()
   expect(layerOf("config.ts")).toBeUndefined()
-  expect(classifyImport("legacy/commerce.ts", "db/index.ts")).toBeUndefined()
+  expect(classifyImport("hooks/useWallets.ts", "db/index.ts")).toBeUndefined()
 })
 
 test("protocol may import only protocol", () => {
@@ -14,7 +14,7 @@ test("protocol may import only protocol", () => {
   for (const target of [
     "config.ts",
     "db/index.ts",
-    "legacy/commerce.ts",
+    "hooks/useWallets.ts",
     "engine/ports/signer.ts",
     "platform-web/relay/relay-reader.ts",
   ])
@@ -39,7 +39,7 @@ test("engine may import protocol and engine, but shop and merchant stay apart", 
   expect(classifyImport("engine/runtime/a.ts", "platform-web/relay/b.ts")).toBe(
     "engine-imports-outside-protocol"
   )
-  expect(classifyImport("engine/runtime/a.ts", "legacy/commerce.ts")).toBe(
+  expect(classifyImport("engine/runtime/a.ts", "hooks/useWallets.ts")).toBe(
     "engine-imports-outside-protocol"
   )
 })

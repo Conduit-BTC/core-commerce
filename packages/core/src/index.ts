@@ -1,8 +1,8 @@
 // Types
 export * from "./types"
 
-// Protocol
-export * from "./legacy"
+// Everything exported by name from the layered folders
+export * from "./exports"
 export * from "./protocol/shipping/countries"
 
 // Schemas

@@ -10,7 +10,7 @@ const root = resolve(import.meta.dir, "..")
 
 for (const entry of [
   "packages/core/src/index.ts",
-  "packages/core/src/legacy/index.ts",
+  "packages/core/src/exports.ts",
   "packages/ui/src/index.ts",
 ]) {
   test(`${entry} can be imported before configure()`, () => {
@@ -20,7 +20,7 @@ for (const entry of [
         "-e",
         `await import(${JSON.stringify(resolve(root, entry))}); ` +
           `const { isConduitConfigured } = await import(${JSON.stringify(resolve(root, "packages/core/src/config.ts"))}); ` +
-          "if (isConduitConfigured()) throw new Error(\"expected an unconfigured core\"); console.log(\"imported\")",
+          'if (isConduitConfigured()) throw new Error("expected an unconfigured core"); console.log("imported")',
       ],
       // Outside the repo root, so no bunfig preload can configure core.
       cwd: resolve(root, "scripts"),
