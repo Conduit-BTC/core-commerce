@@ -25,7 +25,7 @@ import {
   decodeLightningInvoiceAmount,
   parseZapReceiptDescription,
   validateZapInvoiceDescriptionBinding,
-} from "./lightning"
+} from "../protocol/checkout"
 import {
   fetchSignedEventsFanoutDetailed,
   type PublicRelayReadOptions,

@@ -1,4 +1,4 @@
-import { decodeLightningInvoiceAmount } from "./lightning"
+import { decodeLightningInvoiceAmount } from "../protocol/checkout"
 import { isMerchantOrderAccepted, isMerchantOrderPaid } from "./order-status"
 import {
   isPaymentProofEvidenceMessage,

@@ -9,7 +9,7 @@ import {
   type BtcUsdRateQuote,
 } from "../protocol/pricing"
 import { EVENT_KINDS } from "../protocol/kernel"
-import { encodeLnurl, isValidLud16Address } from "./lightning"
+import { encodeLnurl, isValidLud16Address } from "../protocol/checkout"
 import { evaluateListingAvailability } from "../protocol/catalog"
 import { parseProductEvent } from "./products"
 import {

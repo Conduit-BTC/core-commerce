@@ -11,8 +11,8 @@ import {
   decodeLightningInvoicePaymentHash,
   isValidLud16Address,
   normalizeLightningInvoice,
-  validateLightningInvoiceForPayment,
-} from "./lightning"
+} from "../protocol/checkout"
+import { validateLightningInvoiceForPayment } from "./lightning"
 import { getEffectiveMerchantOrderStatus } from "./order-status"
 import { extractOrderSummary } from "./order-summary"
 import type { ParsedOrderMessage } from "./orders"

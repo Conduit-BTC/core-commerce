@@ -31,7 +31,7 @@ import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 import { normalizeURL } from "nostr-tools/utils"
 
-import { decodeLightningInvoiceAmount } from "../../legacy/lightning"
+import { decodeLightningInvoiceAmount } from "../../protocol/checkout"
 import type { ConduitAppId } from "../../protocol/kernel"
 
 export interface NwcConnection {

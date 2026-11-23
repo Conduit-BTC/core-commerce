@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useAuth } from "../context/AuthContext"
 import { useProfile } from "./useProfile"
 import { useUpdateProfile } from "./useUpdateProfile"
-import { isValidLud16Address } from "../legacy/lightning"
+import { isValidLud16Address } from "../protocol/checkout"
 import { getProfileLightningAddress } from "../legacy/profiles"
 
 export interface WalletAddressSuggestion {

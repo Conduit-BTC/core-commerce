@@ -5,9 +5,9 @@ import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   fetchLnurlPayMetadata,
   fetchZapInvoice,
-  validateLightningInvoiceForPayment,
-  type LnurlPayMetadata,
-} from "../../legacy/lightning"
+} from "../../wallets/lightning-address/lnurl"
+import { validateLightningInvoiceForPayment } from "../../legacy/lightning"
+import type { LnurlPayMetadata } from "../../protocol/checkout"
 import type {
   NostrEventSigner,
   UnsignedNostrEvent,
