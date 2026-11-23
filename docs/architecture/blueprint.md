@@ -327,6 +327,23 @@ A template is three things, all required:
 3. A scenario test the assistant can run to confirm buying and selling still
    work after its changes.
 
+### The default relay is a required setting
+
+Orders and order updates are NIP-17 private messages. A person can only
+receive them after publishing a signed list of the relays they read private
+messages on (kind 10050). Core sets that list up for buyers and merchants who
+do not have one, pointing at the app's default relay, so there is always a
+common place where the two sides can reach each other.
+
+That makes the default relay something an app cannot run without:
+
+- The template reads it from the environment (`VITE_DEFAULT_RELAY_URL`, one
+  `wss://` URL) and passes it to core as `network.defaultRelay`.
+- Core refuses to start when it is missing, with a message that names the
+  variable. There is no built-in fallback relay in a template build.
+- `AGENTS.md` states this in its setup section, and the template's
+  `.env.example` carries the variable.
+
 The template is done when a person with no knowledge of core can ask an
 assistant for a storefront with different branding, a different checkout
 policy and a custom feed, and get a working app without core changing.

@@ -354,10 +354,15 @@ depend on 7 and 8.
   - Manual "confirm payment" stays.
   - The order of steps (accept, invoice, confirm payment, stock) is a merchant
     setting, offered as named workflow variants, not as separate switches.
-  - A merchant with no private inbox gets a warning, not a block. The owner
-    also wants email delivery of orders to be mandatory for such a merchant.
-    No email delivery exists in the code and the app has no server, so this
-    is a new feature that needs a design before it can be promised.
+  - Private inbox: the app sets up a NIP-17 inbox (kind 10050) on the default
+    relay for any buyer or merchant who has none, so both sides always have a
+    common place to exchange messages. It is only done when the lookup proves
+    there is no existing declaration, never when the lookup was incomplete.
+  - Because of that, the default relay is a required environment setting for
+    template builds, and the template's `AGENTS.md` says so (see the
+    blueprint).
+  - Email delivery of orders to merchants is on hold until the other items
+    are finished.
   - The removed-countries list is locked: an app may add to it, not remove.
   - Tips to the Conduit project are off by default in templates.
 - Overselling is the merchant's choice (see open items).
