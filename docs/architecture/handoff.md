@@ -22,8 +22,11 @@ Read this first, then `plan.md`, `blueprint.md` and section 7 of
   code in core is in `platform-web/storage-dexie`; the schema restarted at
   version 1 under the database name `conduit-commerce`. See "Storage behind
   repositories" in `plan.md` for what moved how, and what was left.
-- `packages/core/src/legacy/` still holds 55 files and about 51,300 lines that
-  mix rules with I/O. Core is about 102,400 lines in total.
+- Done on `restructure` on 2026-11-23: the rest of core split (map step 7).
+  `packages/core/src/legacy/` no longer exists; every file is in a blueprint
+  folder. See "The rest of core split" in `plan.md` for how, and what was
+  left (the engine still imports relay, storage and config code directly).
+  Core is about 104,000 lines in total.
 - Also built: automatic NIP-17 inbox setup (`engine/account/private-inbox-setup.ts`),
   four money-path fixes (see `money-path-findings.md`).
 
@@ -71,7 +74,7 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
    their scope when code moves. Before moving on from this step (owner,
    2026-11-23): report plainly to the owner whether every database
    transaction kept its scope, and load both apps in a browser.
-2. **Split the rest of core** (map step 7): the remaining `legacy/` files,
+2. **Split the rest of core** (map step 7) — done 2026-11-23. Was: the remaining `legacy/` files,
    one file per commit, `commerce.ts` last. This now includes the rules and
    the reconciliation workflow inside the five files that moved whole into
    `storage-dexie` (`order-lifecycle` and the stock files are money and stock
@@ -101,11 +104,14 @@ From the root: `bun run lint`, `bun test`, `bun run cycles:check`,
 `bun run boundaries:check`, `bun run build`, `bun run build:production`,
 `bun run build:preview`, `bun run test:browser`.
 
-State on 2026-11-23 after storage: all green; 537 unit tests, 9 browser
-tests, 0 import cycles, 137 layering violations outside `protocol/` (the
-to-do list; up from 123 because files left the unchecked `legacy/` folder),
-`protocol/` has no runtime violation. Both apps load on every route, signed
-out and signed in, against a local relay.
+State on 2026-11-23 after the core split: all green; 537 unit tests, 9
+browser tests, 0 import cycles, 182 layering violations outside `protocol/`
+(the to-do list; it rose as workflows left the unchecked `legacy/` folder),
+`protocol/` has no runtime violation and one type-only import left.
+
+Working tools (checks runner, transaction and declaration fingerprints, the
+purity analysis, the route loader and the briefs given to sub-tasks) are
+outside the repo in `~/core-commerce-tools/` on the VM; see its README.
 
 ## Running an order by hand
 

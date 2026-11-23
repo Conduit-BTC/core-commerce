@@ -269,7 +269,7 @@ type-only imports remain. Three reach `Product` and zod-inferred types in
 (`auth-session.ts`, `private-message-primitives.ts`, `orders.ts`). All six go
 with the phase 4 splits of those files.
 
-### 4. Split mixed files — root splits and storage done
+### 4. Split mixed files — done
 
 - Files that mix pure rules with storage or relay calls are split: rules to
   `protocol/`, I/O to `platform-web/` or `engine/`.
@@ -470,6 +470,96 @@ Total 137, up from 123. The rise is not new coupling: files that left the
 unchecked `legacy/` folder brought their existing imports of other legacy
 files into a checked folder. `protocol/` is 74 files and about 12,300 lines;
 `legacy/` is 55 files and about 51,300 lines.
+
+#### The rest of core split (map step 7) — done
+
+Done on `restructure` on 2026-11-23, in 23 commits (`44f56959` to
+`477f0c9e`). `packages/core/src/legacy/` no longer exists. Code was moved,
+not rewritten.
+
+What it is now:
+
+| Folder          | Files | Lines  | Was (after the root splits) |
+| --------------- | ----- | ------ | --------------------------- |
+| `protocol/`     | 126   | 26,050 | 61 files, 11,500 lines      |
+| `engine/`       | 80    | 45,370 | 27 files, 6,000 lines       |
+| `platform-web/` | 62    | 19,270 | 29 files, 10,500 lines      |
+| `wallets/`      | 6     | 2,530  |                             |
+| `react/`        | 16    | 2,270  |                             |
+| `legacy/`       | 0     | 0      | 60 files, 58,600 lines      |
+
+Core is about 104,000 lines. Still outside the layered folders: `config.ts`,
+`bug-report.ts`, `build-info.ts`, `context/AuthContext.tsx`, four hooks in
+`hooks/`, and the re-export-only entries `db/`, `schemas/`, `types/`,
+`utils/`, `exports.ts` and `index.ts`.
+
+How each file was split:
+
+- Every declaration that is pure went to `protocol/<module>/`; the rest of
+  the file went, as it was, to `engine/<area>/` (or `platform-web/` for
+  browser storage and image handling). A tool classified each declaration by
+  following what it uses, across files, down to I/O globals, I/O packages,
+  `config` and module-level state; each move was then read.
+- Thirteen files were entirely pure and moved whole into `protocol/`: the
+  order message codec, order status, order summary, the conversation
+  projections, the commerce message codec, product family, shipping
+  allocation, the anonymous-zap checkout rules, and others.
+- The zod schemas, the plain types and the stored record types that were
+  still in `schemas/`, `types/` and `db/` are in the owning module's files;
+  those three folders are re-export-only entries.
+- The pure rules inside the five storage files that had moved whole
+  (`order-lifecycle` and others) are in `protocol/`; the storage files keep
+  only database code.
+- `engine/catalog/` is a new shared area for workflows that both the buyer
+  and the merchant side use (shipping option reads, the product cache and
+  reads, `commerce.ts`, product references, app links).
+- The flat barrel is `packages/core/src/exports.ts`.
+
+Checks on every commit: all existing checks; the root package exports the
+same 1,932 names throughout; and a comparison of every top-level declaration
+in core before and after. Across the whole step no declaration changed text,
+apart from four whose inline `import("...")` paths follow a moved file. No
+transaction changed. The sign-in session file and four storage sub-tasks
+also ran before-and-after transcripts.
+
+Left for later:
+
+- **`engine/` still imports relay, storage and config code directly.** The
+  workflows moved as they were. Wiring them through ports is a separate pass,
+  best done when the public entry (`sdk/`) is built. This is most of the 182
+  layering violations.
+- **Rules that reach `config` stayed in `engine/`.** The largest group is the
+  account-network and relay-planning reducers, which are pure by body but
+  call the relay URL normalisers that read the E2E isolation setting. They
+  become `protocol/` code once that setting is passed as an argument.
+- **`engine/catalog/commerce.ts` is still one 4,200-line file.** It holds the
+  product fetch pipeline, product detail and by-id reads, the order-message
+  cache, the inbox refresh and the conversation and thread lists, sharing
+  one test-override object. An outline by topic is in the hand-over notes of
+  this step.
+- **Private pure helpers stayed with their workflow** when only that
+  workflow uses them (about 600 lines in `shopper-trust`, smaller clusters
+  elsewhere).
+- **Three files are due to leave core**, not to be split: `bug-report.ts`,
+  `build-info.ts` and `wallets/wallet-provider-label.ts`.
+
+Boundary check after this pass (violations, of which type-only):
+
+| Rule                                                  | Before | After | Type-only after |
+| ----------------------------------------------------- | ------ | ----- | --------------- |
+| `protocol/` imports outside `protocol/`               | 9      | 1     | 1               |
+| `protocol/` direct I/O                                | 0      | 0     | 0               |
+| `engine/` imports outside `protocol/`                 | 60     | 139   | 24              |
+| `engine/shop` and `engine/merchant` import each other | 0      | 0     | 0               |
+| `platform-web/` imports above `engine/ports`          | 37     | 27    | 2               |
+| `wallets/` imports above `engine/ports`               | 4      | 1     | 1               |
+| `react/` imports below `sdk/`                         | 27     | 14    | 0               |
+
+Total 182, up from 137. The rise is the workflows leaving the unchecked
+`legacy/` folder: their existing imports are now counted. `protocol/` has one
+type-only import left to remove (a relay-reader type named by the
+account-network evidence model), after which `--enforce-types` can be turned
+on for it.
 
 ### 5. Empty the logic out of `ui`
 
