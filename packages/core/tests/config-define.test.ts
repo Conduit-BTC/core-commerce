@@ -1,0 +1,267 @@
+import { describe, expect, test } from "bun:test"
+import {
+  CANONICAL_ZAP_PUBLIC_RELAYS,
+  conduitAppConfigInput,
+  config,
+  configure,
+  defineConduitConfig,
+  isConduitConfigured,
+  type ConduitAppEnv,
+} from "../src/config"
+
+const emptyEnv: ConduitAppEnv = {
+  mode: "",
+  e2eRelayUrl: "",
+  e2ePublicZapReceiptHints: "",
+  relayUrl: "",
+  defaultRelayUrl: "",
+  defaultRelays: "",
+  appWriteRelayUrls: "",
+  publicRelayUrls: "",
+  commerceRelayUrls: "",
+  cacheApiUrl: "",
+  lightningNetwork: "",
+  deploymentProfile: "",
+  dmCompatibilityOrderRouting: "",
+  nip89RelayHint: "",
+  nip89MarketPubkey: "",
+  nip89MerchantPubkey: "",
+  nip89MarketDTag: "",
+  nip89MerchantDTag: "",
+  checkoutPricingPolicy: "",
+  runtimeHostname: null,
+}
+const firstParty = (env: Partial<ConduitAppEnv> = {}) =>
+  defineConduitConfig(conduitAppConfigInput({ ...emptyEnv, ...env }))
+
+describe("defineConduitConfig", () => {
+  test("requires network.defaultRelay and names the setting", () => {
+    for (const defaultRelay of [undefined, "", "   ", "ftp://relay.example"]) {
+      expect(() =>
+        defineConduitConfig({
+          network: { defaultRelay: defaultRelay as unknown as string },
+        })
+      ).toThrow(/network\.defaultRelay is required/)
+    }
+    expect(() =>
+      defineConduitConfig({} as Parameters<typeof defineConduitConfig>[0])
+    ).toThrow(/VITE_DEFAULT_RELAY_URL/)
+  })
+
+  test("builds every relay role from the default relay alone", () => {
+    const resolved = defineConduitConfig({
+      network: { defaultRelay: "relay.shop.example/" },
+    })
+    const only = ["wss://relay.shop.example"]
+    expect(resolved.relayUrl).toBe(only[0])
+    expect(resolved.appRelayDefinitions).toEqual([
+      {
+        url: only[0],
+        fallbackName: "Default relay",
+        read: true,
+        write: true,
+        commerce: true,
+        privateInbox: true,
+        nip65Preset: "read_write",
+        nip17Preset: true,
+      },
+    ])
+    for (const key of [
+      "defaultRelays",
+      "appReadRelayUrls",
+      "appCommerceRelayUrls",
+      "appBackplaneRelayUrls",
+      "appWriteRelayUrls",
+      "commerceRelayUrls",
+      "publicRelayUrls",
+      "corePublicFallbackRelayUrls",
+      "commerceDiscoveryRelayUrls",
+      "searchIndexRelayUrls",
+      "dmDeclarationDiscoveryRelayUrls",
+      "commerceDmFallbackRelayUrls",
+      "dmInboxDefaultRelayUrls",
+      "dmCompatibilityOrderRelayUrls",
+      "zapRelayUrls",
+    ] as const) {
+      expect(resolved[key]).toEqual(only)
+    }
+    expect(resolved.nip89RelayHint).toBe(only[0])
+    expect(resolved.lightningNetwork).toBe("mainnet")
+    expect(resolved.checkoutPricingPolicy).toBe("signed-v1")
+    expect(resolved.dmCompatibilityOrderRoutingEnabled).toBe(false)
+    expect(resolved.e2eRelayIsolationEnabled).toBe(false)
+  })
+
+  test("rejects an invalid relay in network.appRelays", () => {
+    expect(() =>
+      defineConduitConfig({
+        network: {
+          defaultRelay: "wss://relay.shop.example",
+          appRelays: [
+            {
+              url: "not a url",
+              fallbackName: "Broken",
+              read: true,
+              write: true,
+              commerce: true,
+              privateInbox: true,
+              nip65Preset: "read_write",
+              nip17Preset: true,
+            },
+          ],
+        },
+      })
+    ).toThrow(/network\.appRelays/)
+  })
+})
+
+describe("first-party app configuration", () => {
+  test("keeps the Conduit relay set when the environment is empty", () => {
+    const resolved = firstParty()
+    const app = ["wss://relay.conduit.market", "wss://relay.ditto.pub"]
+    expect(resolved.relayUrl).toBe(app[0])
+    expect(resolved.defaultRelays).toEqual(app)
+    expect(resolved.appReadRelayUrls).toEqual(app)
+    expect(resolved.appWriteRelayUrls).toEqual(app)
+    expect(resolved.appCommerceRelayUrls).toEqual(app)
+    expect(resolved.commerceRelayUrls).toEqual(app)
+    expect(resolved.appBackplaneRelayUrls).toEqual([app[0]])
+    expect(resolved.corePublicFallbackRelayUrls).toEqual(app)
+    expect(resolved.dmInboxDefaultRelayUrls).toEqual(app)
+    expect(resolved.dmCompatibilityOrderRelayUrls).toEqual(app)
+    expect(resolved.zapRelayUrls).toEqual(CANONICAL_ZAP_PUBLIC_RELAYS)
+    expect(resolved.appRelayDefinitions.map((relay) => relay.url)).toEqual([
+      app[0],
+      "wss://search.brainstorm.world",
+      app[1],
+    ])
+    expect(resolved.nip89RelayHint).toBe(app[0])
+    expect(resolved.nip89MarketDTag).toBe("conduit-market")
+    expect(resolved.nip89MerchantDTag).toBe("conduit-merchant")
+    expect(resolved.lightningNetwork).toBe("mainnet")
+    expect(resolved.checkoutPricingPolicy).toBe("signed-v1")
+    expect(resolved.cacheApiUrl).toBeNull()
+  })
+
+  test("VITE_DEFAULT_RELAY_URL adds a read relay and leaves the registry alone", () => {
+    const resolved = firstParty({ defaultRelayUrl: "relay.example.com/" })
+    expect(resolved.corePublicFallbackRelayUrls).toEqual([
+      "wss://relay.conduit.market",
+      "wss://relay.ditto.pub",
+      "wss://relay.example.com",
+    ])
+    expect(resolved.defaultRelays).toEqual(resolved.corePublicFallbackRelayUrls)
+    expect(resolved.dmInboxDefaultRelayUrls).toEqual(
+      firstParty().dmInboxDefaultRelayUrls
+    )
+    expect(resolved.appWriteRelayUrls).toEqual(firstParty().appWriteRelayUrls)
+    // An unusable value is ignored, as before.
+    expect(firstParty({ defaultRelayUrl: "ftp://nope" })).toEqual(firstParty())
+  })
+
+  test("keeps the E2E relay isolation rules", () => {
+    expect(() =>
+      firstParty({ mode: "development", e2eRelayUrl: "ws://127.0.0.1:7791" })
+    ).toThrow("VITE_E2E_RELAY_URL is only allowed in Vite mock mode")
+    expect(() =>
+      firstParty({ mode: "mock", e2eRelayUrl: "ws://relay.example.com" })
+    ).toThrow("VITE_E2E_RELAY_URL must use a loopback host")
+    expect(() =>
+      firstParty({ mode: "mock", e2eRelayUrl: "wss://127.0.0.1:7791" })
+    ).toThrow("VITE_E2E_RELAY_URL must use ws:// on a loopback host")
+    expect(() => firstParty({ mode: "mock", e2eRelayUrl: "ftp://x" })).toThrow(
+      "VITE_E2E_RELAY_URL must contain one valid relay URL"
+    )
+    expect(() =>
+      firstParty({ mode: "mock", e2ePublicZapReceiptHints: "true" })
+    ).toThrow(
+      "Public E2E zap receipt hints require explicit mock relay isolation"
+    )
+
+    const isolated = firstParty({
+      mode: "mock",
+      e2eRelayUrl: "ws://127.0.0.1:7791",
+    })
+    const only = ["ws://127.0.0.1:7791"]
+    expect(isolated.e2eRelayIsolationEnabled).toBe(true)
+    expect(isolated.defaultRelays).toEqual(only)
+    expect(isolated.zapRelayUrls).toEqual(only)
+    expect(isolated.appRelayDefinitions.map((relay) => relay.url)).toEqual(only)
+    expect(
+      firstParty({
+        mode: "mock",
+        e2eRelayUrl: "ws://127.0.0.1:7791",
+        e2ePublicZapReceiptHints: "true",
+      }).zapRelayUrls
+    ).toEqual(CANONICAL_ZAP_PUBLIC_RELAYS)
+  })
+
+  test("maps the Lightning network, pricing policy and compatibility lane", () => {
+    expect(firstParty({ lightningNetwork: "mock" }).lightningNetwork).toBe(
+      "mock"
+    )
+    expect(
+      firstParty({ checkoutPricingPolicy: "invoice-historical-1pct-v1" })
+        .checkoutPricingPolicy
+    ).toBe("invoice-historical-1pct-v1")
+    expect(
+      firstParty({ checkoutPricingPolicy: "anything-else" })
+        .checkoutPricingPolicy
+    ).toBe("signed-v1")
+    const lane = (deploymentProfile: string, runtimeHostname: string | null) =>
+      firstParty({
+        dmCompatibilityOrderRouting: "true",
+        deploymentProfile,
+        runtimeHostname,
+      }).dmCompatibilityOrderRoutingEnabled
+    expect(lane("production", "shop.conduit.market")).toBe(true)
+    expect(lane("preview", "shop.conduit.market")).toBe(false)
+    expect(lane("preview", "localhost")).toBe(true)
+    expect(firstParty().dmCompatibilityOrderRoutingEnabled).toBe(false)
+  })
+})
+
+describe("configure", () => {
+  test("the test preload has configured core", () => {
+    expect(isConduitConfigured()).toBe(true)
+    expect(config.defaultRelays.length).toBeGreaterThan(0)
+  })
+
+  test("an unconfigured core throws an error that names configure", async () => {
+    // A fresh copy of the module, as an app that forgot to call configure
+    // would see it.
+    const fresh = (await import(
+      `../src/config.ts?unconfigured=${Date.now()}`
+    )) as typeof import("../src/config")
+    expect(fresh.isConduitConfigured()).toBe(false)
+    expect(() => fresh.config.defaultRelays).toThrow(
+      /config\.defaultRelays was read before configure\(\) was called/
+    )
+    expect(() => ({ ...fresh.config })).toThrow(/configure\(/)
+    expect(() => fresh.isMockPayments()).toThrow(/configure\(/)
+
+    const resolved = fresh.defineConduitConfig({
+      network: { defaultRelay: "wss://relay.shop.example" },
+    })
+    expect(fresh.configure(resolved)).toBe(fresh.config)
+    expect(fresh.isConduitConfigured()).toBe(true)
+    expect({ ...fresh.config }).toEqual(resolved)
+    // After configure it is an ordinary object.
+    fresh.config.lightningNetwork = "mock"
+    expect(fresh.isMockPayments()).toBe(true)
+  })
+
+  test("a second call replaces every value on the same object", () => {
+    const before = { ...config }
+    try {
+      const next = defineConduitConfig({
+        network: { defaultRelay: "wss://relay.shop.example" },
+      })
+      expect(configure(next)).toBe(config)
+      expect(config.defaultRelays).toEqual(["wss://relay.shop.example"])
+    } finally {
+      configure(before)
+    }
+    expect({ ...config }).toEqual(before)
+  })
+})

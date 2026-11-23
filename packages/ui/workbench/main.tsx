@@ -1,3 +1,6 @@
+// Must stay the first import: it configures @conduit/core before anything
+// below calls it.
+import "./env"
 import { StrictMode, useState, useSyncExternalStore } from "react"
 import { createRoot } from "react-dom/client"
 import {

@@ -1,3 +1,6 @@
+// Must stay the first import: it configures @conduit/core before anything
+// below calls it.
+import "./configure-core"
 import { createElement, useEffect, useRef } from "react"
 import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"

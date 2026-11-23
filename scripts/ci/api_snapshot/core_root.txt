@@ -1,5 +1,5 @@
 # @conduit/core
-# 1927 names: 1095 value, 803 type, 29 value+type
+# 1932 names: 1098 value, 805 type, 29 value+type
 value      ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE
 value      ACCOUNT_NETWORK_LOCAL_STATE_VERSION
 value      ACCOUNT_NETWORK_ROUTING_POLICY_VERSION
@@ -187,7 +187,9 @@ type       ConduitAppTarget
 type       ConduitBrowserLocation
 type       ConduitBuildInfo
 type       ConduitConfig
+type       ConduitConfigInput
 type       ConduitDB
+type       ConduitNetworkConfigInput
 type       ConduitNip89AppDefinition
 type       ConduitRelaySettingsReadinessInput
 type       ConduitSession
@@ -1127,6 +1129,7 @@ value      compileProductFulfillmentIntent
 value      completePrivateMessageEvent
 value      conduitBuildInfo
 value      config
+value      configure
 value      configuredRelayTargets
 value      confirmLocalProductStockRecovery
 value      consumeValidatedGuestOrderCompanionScope
@@ -1180,6 +1183,7 @@ value      decryptLegacyDirectMessage
 value      decryptPrivateFileBytes
 value      decryptShopperPresetsDocument
 value      defaultPrivateInboxRelayUrls
+value      defineConduitConfig
 value      deliverLocalProductShippingJob
 value      deliverPendingProductDeletions
 value      deliverPendingProductShippingJobs
@@ -1447,6 +1451,7 @@ value      isBuyerCountryEligible
 value      isCheckoutPartnerCode
 value      isCommerceReadIncomplete
 value      isCompleteProtectedInboxRead
+value      isConduitConfigured
 value      isConduitMarketOrigin
 value      isConduitMerchantOrigin
 value      isConduitRelaySettingsReady

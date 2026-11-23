@@ -1,3 +1,5 @@
+// Must stay the first import: core throws until it is configured.
+import "./support/configure_core"
 import { SimplePool, finalizeEvent, getPublicKey, nip19 } from "nostr-tools"
 import { hexToBytes } from "nostr-tools/utils"
 import {

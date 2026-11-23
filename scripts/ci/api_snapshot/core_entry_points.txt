@@ -1824,7 +1824,7 @@ value      normalizeSafeHttpUrl
 value      pubkeyToNpub
 
 # @conduit/core/config
-# 33 names: 28 value, 5 type, 0 value+type
+# 41 names: 33 value, 8 type, 0 value+type
 value      APP_RELAY_REGISTRY_VERSION
 type       AppRelayDefinition
 type       AppRelayNip65Mode
@@ -1842,14 +1842,22 @@ value      CANONICAL_DM_INBOX_DEFAULT_RELAYS
 value      CANONICAL_SEARCH_INDEX_RELAYS
 value      CANONICAL_ZAP_PUBLIC_RELAYS
 value      CLAVE_PUSH_RELAY
+type       ConduitAppEnv
 type       ConduitConfig
+type       ConduitConfigInput
+type       ConduitNetworkConfigInput
 value      HISTORICAL_COMPATIBILITY_ORDER_RELAYS
 value      RETIRED_CONDUIT_RELAY_URL
 type       RelayBucketConfig
 type       RelayBucketId
 value      applyE2eRelayIsolation
+value      conduitAppConfigInput
 value      config
+value      configure
+value      configureConduitApp
+value      defineConduitConfig
 value      getRelayBucketConfigs
+value      isConduitConfigured
 value      isMainnet
 value      isMockPayments
 value      isRetiredDefaultRelayUrl

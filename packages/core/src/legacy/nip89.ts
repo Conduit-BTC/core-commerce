@@ -48,52 +48,56 @@ function createAppDefinition(params: {
   }
 }
 
-const appDefinitions: Record<ConduitAppId, ConduitNip89AppDefinition> = {
-  market: createAppDefinition({
-    id: "market",
-    name: "Conduit Market",
-    about:
-      "Buyer marketplace app for discovering products and sending orders over Nostr.",
-    dTag: config.nip89MarketDTag,
-    pubkey: config.nip89MarketPubkey,
-    relayHint: config.nip89RelayHint,
-    supportedKinds: [
-      EVENT_KINDS.PROFILE,
-      EVENT_KINDS.CONTACT_LIST,
-      EVENT_KINDS.ORDER,
-      EVENT_KINDS.PRODUCT,
-    ],
-    web: [
-      { url: "https://shop.conduit.market/<bech32>", entity: "nprofile" },
-      {
-        url: "https://shop.conduit.market/products/<bech32>",
-        entity: "naddr",
-      },
-    ],
-  }),
-  merchant: createAppDefinition({
-    id: "merchant",
-    name: "Conduit Merchant Portal",
-    about:
-      "Seller app for listings, invoices, fulfillment, and buyer conversations.",
-    dTag: config.nip89MerchantDTag,
-    pubkey: config.nip89MerchantPubkey,
-    relayHint: config.nip89RelayHint,
-    supportedKinds: [
-      EVENT_KINDS.PROFILE,
-      EVENT_KINDS.DELETION,
-      EVENT_KINDS.ORDER,
-      EVENT_KINDS.PRODUCT,
-      23194,
-    ],
-    web: [],
-  }),
+// Built on each call: `config` may only be read once the app has called
+// configure(), which is after this module is imported.
+const appDefinitions: Record<ConduitAppId, () => ConduitNip89AppDefinition> = {
+  market: () =>
+    createAppDefinition({
+      id: "market",
+      name: "Conduit Market",
+      about:
+        "Buyer marketplace app for discovering products and sending orders over Nostr.",
+      dTag: config.nip89MarketDTag,
+      pubkey: config.nip89MarketPubkey,
+      relayHint: config.nip89RelayHint,
+      supportedKinds: [
+        EVENT_KINDS.PROFILE,
+        EVENT_KINDS.CONTACT_LIST,
+        EVENT_KINDS.ORDER,
+        EVENT_KINDS.PRODUCT,
+      ],
+      web: [
+        { url: "https://shop.conduit.market/<bech32>", entity: "nprofile" },
+        {
+          url: "https://shop.conduit.market/products/<bech32>",
+          entity: "naddr",
+        },
+      ],
+    }),
+  merchant: () =>
+    createAppDefinition({
+      id: "merchant",
+      name: "Conduit Merchant Portal",
+      about:
+        "Seller app for listings, invoices, fulfillment, and buyer conversations.",
+      dTag: config.nip89MerchantDTag,
+      pubkey: config.nip89MerchantPubkey,
+      relayHint: config.nip89RelayHint,
+      supportedKinds: [
+        EVENT_KINDS.PROFILE,
+        EVENT_KINDS.DELETION,
+        EVENT_KINDS.ORDER,
+        EVENT_KINDS.PRODUCT,
+        23194,
+      ],
+      web: [],
+    }),
 }
 
 export function getConduitNip89AppDefinition(
   appId: ConduitAppId
 ): ConduitNip89AppDefinition {
-  return appDefinitions[appId]
+  return appDefinitions[appId]()
 }
 
 export function getConduitNip89HandlerAddress(

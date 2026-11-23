@@ -1,42 +1,31 @@
-export type RelayBucketId =
-  | "app_backplane"
-  | "core_public_fallback"
-  | "commerce_discovery"
-  | "search_index"
-  | "dm_declaration_discovery"
-  | "commerce_dm_fallback"
-  | "dm_inbox_default"
-  | "dm_compatibility_order"
-  | "zap_public"
+import {
+  APP_RELAY_REGISTRY_VERSION,
+  uniqueConfiguredRelayUrls as uniqueRelayUrlsExcluding,
+  normalizeConfiguredRelayUrl,
+  type AppRelayDefinition,
+  type ConduitConfig,
+  type RelayBucketConfig,
+} from "./protocol/network/app-relay-registry"
 
-export interface RelayBucketConfig {
-  id: RelayBucketId
-  label: string
-  relayUrls: string[]
-}
+// Configuration for @conduit/core.
+//
+// Core reads no environment. An app turns its own environment into a typed
+// object with `defineConduitConfig` and hands it over with `configure`, first
+// thing in its entry file. Until then every read of `config` throws.
+//
+// This file is also the one place relay endpoints are written down (the relay
+// policy check enforces that), so it carries the relay set of the first-party
+// Conduit apps as a preset: the CANONICAL_* constants and
+// `conduitAppConfigInput`. A template app passes its own relays instead.
 
-export type AppRelayNip65Mode = "read_write" | "write" | null
-export const APP_RELAY_REGISTRY_VERSION = 7
-
-/**
- * One transparent, code-owned Conduit app relay. These records are product
- * defaults, not claims about a user's signed NIP-65 or kind-10050 choices.
- */
-export interface AppRelayDefinition {
-  url: string
-  fallbackName: string
-  fallbackIconUrl?: string
-  read: boolean
-  write: boolean
-  commerce: boolean
-  privateInbox: boolean
-  /** Curated operator identity, independent of advertised relay capabilities. */
-  operator?: string
-  /** A membership decision can precede qualification of an executable role. */
-  qualificationNote?: string
-  nip65Preset: AppRelayNip65Mode
-  nip17Preset: boolean
-}
+export {
+  APP_RELAY_REGISTRY_VERSION,
+  type AppRelayDefinition,
+  type AppRelayNip65Mode,
+  type ConduitConfig,
+  type RelayBucketConfig,
+  type RelayBucketId,
+} from "./protocol/network/app-relay-registry"
 
 export const CANONICAL_APP_RELAY_DEFINITIONS: readonly AppRelayDefinition[] = [
   {
@@ -180,155 +169,17 @@ const CONDUIT_RELAY_DEBUG_BANNER = [
   "                 RELAY MAP\x1b[0m",
 ].join("\n")
 
-export interface ConduitConfig {
-  e2eRelayIsolationEnabled: boolean
-  appRelayRegistryVersion: number
-  relayUrl: string
-  defaultRelays: string[]
-  appRelayDefinitions: AppRelayDefinition[]
-  appReadRelayUrls: string[]
-  appCommerceRelayUrls: string[]
-  appBackplaneRelayUrls: string[]
-  appWriteRelayUrls: string[]
-  commerceRelayUrls: string[]
-  publicRelayUrls: string[]
-  corePublicFallbackRelayUrls: string[]
-  commerceDiscoveryRelayUrls: string[]
-  searchIndexRelayUrls: string[]
-  dmDeclarationDiscoveryRelayUrls: string[]
-  commerceDmFallbackRelayUrls: string[]
-  dmInboxDefaultRelayUrls: string[]
-  dmCompatibilityOrderRelayUrls: string[]
-  /** Redeploy-controlled flag for the validated-order compatibility lane. */
-  dmCompatibilityOrderRoutingEnabled: boolean
-  zapRelayUrls: string[]
-  cacheApiUrl: string | null
-  lightningNetwork: "mainnet" | "signet" | "testnet" | "mock"
-  nip89RelayHint: string
-  nip89MarketPubkey: string | null
-  nip89MerchantPubkey: string | null
-  nip89MarketDTag: string
-  nip89MerchantDTag: string
-  checkoutPricingPolicy: "signed-v1" | "invoice-historical-1pct-v1"
+function uniqueConfiguredRelayUrls(urls: readonly string[]): string[] {
+  return uniqueRelayUrlsExcluding(urls, RETIRED_DEFAULT_RELAYS)
 }
 
-// Vite only statically replaces direct property access (import.meta.env.VITE_FOO).
-// Dynamic access like import.meta.env[key] returns undefined in production builds.
-// Use direct access for each variable so Vite can inline them at build time.
-function getViteEnv(): {
-  mode: string
-  e2eRelayUrl: string
-  e2ePublicZapReceiptHints: string
-  relayUrl: string
-  defaultRelayUrl: string
-  defaultRelays: string
-  appWriteRelayUrls: string
-  publicRelayUrls: string
-  commerceRelayUrls: string
-  cacheApiUrl: string
-  lightningNetwork: string
-  deploymentProfile: string
-  dmCompatibilityOrderRouting: string
-  nip89RelayHint: string
-  nip89MarketPubkey: string
-  nip89MerchantPubkey: string
-  nip89MarketDTag: string
-  nip89MerchantDTag: string
-  checkoutPricingPolicy: string
-} {
-  if (typeof import.meta !== "undefined" && import.meta.env) {
-    return {
-      mode: import.meta.env.MODE ?? "",
-      e2eRelayUrl: import.meta.env.VITE_E2E_RELAY_URL ?? "",
-      e2ePublicZapReceiptHints:
-        import.meta.env.VITE_E2E_PUBLIC_ZAP_RECEIPT_HINTS ?? "",
-      relayUrl: import.meta.env.VITE_RELAY_URL ?? "",
-      defaultRelayUrl: import.meta.env.VITE_DEFAULT_RELAY_URL ?? "",
-      defaultRelays: import.meta.env.VITE_DEFAULT_RELAYS ?? "",
-      appWriteRelayUrls: import.meta.env.VITE_APP_WRITE_RELAY_URLS ?? "",
-      publicRelayUrls: import.meta.env.VITE_PUBLIC_RELAY_URLS ?? "",
-      commerceRelayUrls: import.meta.env.VITE_COMMERCE_RELAY_URLS ?? "",
-      cacheApiUrl: import.meta.env.VITE_CACHE_API_URL ?? "",
-      lightningNetwork: import.meta.env.VITE_LIGHTNING_NETWORK ?? "",
-      deploymentProfile: import.meta.env.VITE_DEPLOYMENT_PROFILE ?? "",
-      dmCompatibilityOrderRouting:
-        import.meta.env.VITE_DM_BOOTSTRAP_WRITES ?? "",
-      nip89RelayHint: import.meta.env.VITE_NIP89_RELAY_HINT ?? "",
-      nip89MarketPubkey: import.meta.env.VITE_NIP89_MARKET_PUBKEY ?? "",
-      nip89MerchantPubkey: import.meta.env.VITE_NIP89_MERCHANT_PUBKEY ?? "",
-      nip89MarketDTag: import.meta.env.VITE_NIP89_MARKET_D_TAG ?? "",
-      nip89MerchantDTag: import.meta.env.VITE_NIP89_MERCHANT_D_TAG ?? "",
-      checkoutPricingPolicy: import.meta.env.VITE_CHECKOUT_PRICING_POLICY ?? "",
-    }
-  }
-  return {
-    mode: "",
-    e2eRelayUrl: "",
-    e2ePublicZapReceiptHints: "",
-    relayUrl: "",
-    defaultRelayUrl: "",
-    defaultRelays: "",
-    appWriteRelayUrls: "",
-    publicRelayUrls: "",
-    commerceRelayUrls: "",
-    cacheApiUrl: "",
-    lightningNetwork: "",
-    deploymentProfile: "",
-    dmCompatibilityOrderRouting: "",
-    nip89RelayHint: "",
-    nip89MarketPubkey: "",
-    nip89MerchantPubkey: "",
-    nip89MarketDTag: "",
-    nip89MerchantDTag: "",
-    checkoutPricingPolicy: "",
-  }
-}
-
-function normalizeConfiguredRelayUrl(input: string): string | null {
-  const trimmed = input.trim()
-  if (!trimmed) return null
-
-  try {
-    const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
-      ? trimmed
-      : `wss://${trimmed}`
-    const parsed = new URL(withScheme)
-    if (parsed.protocol === "http:") parsed.protocol = "ws:"
-    if (parsed.protocol === "https:") parsed.protocol = "wss:"
-    if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:") return null
-    if (!parsed.hostname) return null
-
-    parsed.hash = ""
-    parsed.search = ""
-    const pathname =
-      parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/+$/, "")
-    return `${parsed.protocol}//${parsed.host.toLowerCase()}${pathname}`
-  } catch {
-    return null
-  }
+function parseRelayList(raw: string): string[] {
+  return uniqueConfiguredRelayUrls(raw.split(","))
 }
 
 export function isRetiredDefaultRelayUrl(input: string): boolean {
   const normalized = normalizeConfiguredRelayUrl(input)
   return !!normalized && RETIRED_DEFAULT_RELAYS.has(normalized)
-}
-
-function uniqueConfiguredRelayUrls(urls: readonly string[]): string[] {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const url of urls) {
-    const normalized = normalizeConfiguredRelayUrl(url)
-    if (!normalized) continue
-    if (RETIRED_DEFAULT_RELAYS.has(normalized)) continue
-    if (seen.has(normalized)) continue
-    seen.add(normalized)
-    out.push(normalized)
-  }
-  return out
-}
-
-function parseRelayList(raw: string): string[] {
-  return uniqueConfiguredRelayUrls(raw.split(","))
 }
 
 export function resolveE2eRelayIsolation(
@@ -459,10 +310,6 @@ export function resolveDmCompatibilityOrderRoutingEnabled(input: {
   return true
 }
 
-function getConfiguredRelayUrl(raw: string, fallback: string): string {
-  return uniqueConfiguredRelayUrls([raw])[0] ?? fallback
-}
-
 function formatRelayDebugList(relays: readonly string[]): string {
   return relays.length > 0
     ? relays.map((url) => `  - ${url}`).join("\n")
@@ -558,202 +405,481 @@ function logRelayDebugConfig(input: {
   )
 }
 
-const env = getViteEnv()
-const e2eRelayUrls = resolveE2eRelayIsolation(env.mode, env.e2eRelayUrl)
-const e2ePublicZapReceiptHints = resolveE2ePublicZapReceiptHints(
-  env.mode,
-  e2eRelayUrls,
-  env.e2ePublicZapReceiptHints
-)
-
-const relayUrl = getConfiguredRelayUrl(env.relayUrl, FALLBACK_RELAY_URL)
-const envRelayUrl = uniqueConfiguredRelayUrls([env.relayUrl])
-const envDefaultRelayUrl = uniqueConfiguredRelayUrls([env.defaultRelayUrl])
-const envDefaultRelays = parseRelayList(env.defaultRelays)
-const envAppWriteRelayUrls = parseRelayList(env.appWriteRelayUrls)
-const envPublicRelayUrls = parseRelayList(env.publicRelayUrls)
-const envCommerceRelayUrls = parseRelayList(env.commerceRelayUrls)
-const envGeneralRelayUrls = uniqueConfiguredRelayUrls([
-  ...envRelayUrl,
-  ...envDefaultRelayUrl,
-  ...envDefaultRelays,
-])
-const defaultRelays = uniqueConfiguredRelayUrls(CANONICAL_DEFAULT_RELAYS)
-const appRelayDefinitions = CANONICAL_APP_RELAY_DEFINITIONS.map((relay) => ({
-  ...relay,
-  url: uniqueConfiguredRelayUrls([relay.url])[0]!,
-}))
-const appReadRelayUrls = uniqueConfiguredRelayUrls([
-  ...CANONICAL_APP_RELAY_DEFINITIONS.filter((relay) => relay.read).map(
-    (relay) => relay.url
-  ),
-])
-const appCommerceRelayUrls = uniqueConfiguredRelayUrls([
-  ...CANONICAL_APP_RELAY_DEFINITIONS.filter((relay) => relay.commerce).map(
-    (relay) => relay.url
-  ),
-])
-const appCommercePublishRelayUrls = uniqueConfiguredRelayUrls([
-  ...CANONICAL_APP_RELAY_DEFINITIONS.filter(
-    (relay) => relay.commerce && relay.write
-  ).map((relay) => relay.url),
-])
-const appBackplaneRelayUrls = uniqueConfiguredRelayUrls([
-  ...CANONICAL_APP_BACKPLANE_RELAYS,
-])
-const appWriteRelayUrls = uniqueConfiguredRelayUrls([
-  ...CANONICAL_APP_WRITE_RELAYS,
-  ...envAppWriteRelayUrls,
-])
-const corePublicFallbackRelayUrls = uniqueConfiguredRelayUrls([
-  ...CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS,
-  ...envPublicRelayUrls,
-  ...envGeneralRelayUrls,
-])
-const commerceDiscoveryRelayUrls = uniqueConfiguredRelayUrls(
-  CANONICAL_COMMERCE_DISCOVERY_RELAYS
-)
-const searchIndexRelayUrls = uniqueConfiguredRelayUrls(
-  CANONICAL_SEARCH_INDEX_RELAYS
-)
-const dmDeclarationDiscoveryRelayUrls = uniqueConfiguredRelayUrls(
-  CANONICAL_DM_DECLARATION_DISCOVERY_RELAYS
-)
-const commerceDmFallbackRelayUrls = uniqueConfiguredRelayUrls(
-  CANONICAL_COMMERCE_DM_FALLBACK_RELAYS
-)
-const dmInboxDefaultRelayUrls = uniqueConfiguredRelayUrls(
-  CANONICAL_DM_INBOX_DEFAULT_RELAYS
-)
-const commerceDmFallbackRelaySet = new Set(commerceDmFallbackRelayUrls)
-const dmCompatibilityOrderRelayUrls = uniqueConfiguredRelayUrls(
-  CANONICAL_DM_COMPATIBILITY_ORDER_RELAYS
-).filter((url) => commerceDmFallbackRelaySet.has(url))
-const dmCompatibilityOrderRoutingEnabled =
-  resolveDmCompatibilityOrderRoutingEnabled({
-    profileEnabled: ["1", "true", "on"].includes(
-      env.dmCompatibilityOrderRouting.trim().toLowerCase()
-    ),
-    deploymentProfile: env.deploymentProfile,
-    runtimeHostname:
-      typeof window === "undefined" ? null : window.location.hostname,
-  })
-const zapRelayUrls = uniqueConfiguredRelayUrls(CANONICAL_ZAP_PUBLIC_RELAYS)
-const commerceRelayUrls = uniqueConfiguredRelayUrls([
-  ...appCommercePublishRelayUrls,
-  ...envCommerceRelayUrls,
-])
-const publicRelayUrls = uniqueConfiguredRelayUrls([
-  ...corePublicFallbackRelayUrls,
-])
-const resolvedDefaultRelays = uniqueConfiguredRelayUrls([
-  ...appBackplaneRelayUrls,
-  ...corePublicFallbackRelayUrls,
-  ...envDefaultRelays,
-])
-const nip89RelayHint = getConfiguredRelayUrl(
-  env.nip89RelayHint,
-  CANONICAL_APP_WRITE_RELAYS[0] ?? relayUrl
-)
-
-const configuredRelayConfig: ConduitConfig = {
-  e2eRelayIsolationEnabled: false,
-  appRelayRegistryVersion: APP_RELAY_REGISTRY_VERSION,
-  relayUrl,
-  defaultRelays: resolvedDefaultRelays,
-  appRelayDefinitions,
-  appReadRelayUrls,
-  appCommerceRelayUrls,
-  appBackplaneRelayUrls,
-  appWriteRelayUrls,
-  commerceRelayUrls,
-  publicRelayUrls,
-  corePublicFallbackRelayUrls,
-  commerceDiscoveryRelayUrls,
-  searchIndexRelayUrls,
-  dmDeclarationDiscoveryRelayUrls,
-  commerceDmFallbackRelayUrls,
-  dmInboxDefaultRelayUrls,
-  dmCompatibilityOrderRelayUrls,
-  dmCompatibilityOrderRoutingEnabled,
-  zapRelayUrls,
-  cacheApiUrl: env.cacheApiUrl.trim() || null,
-  lightningNetwork: (env.lightningNetwork ||
-    "mainnet") as ConduitConfig["lightningNetwork"],
-  nip89RelayHint,
-  nip89MarketPubkey: env.nip89MarketPubkey.trim() || null,
-  nip89MerchantPubkey: env.nip89MerchantPubkey.trim() || null,
-  nip89MarketDTag: env.nip89MarketDTag.trim() || "conduit-market",
-  nip89MerchantDTag: env.nip89MerchantDTag.trim() || "conduit-merchant",
-  checkoutPricingPolicy:
-    env.checkoutPricingPolicy === "invoice-historical-1pct-v1"
-      ? "invoice-historical-1pct-v1"
-      : "signed-v1",
+/** Relay settings an app passes to `defineConduitConfig`. */
+export interface ConduitNetworkConfigInput {
+  /**
+   * Required. The one relay the app cannot run without: buyers and merchants
+   * who have no private inbox get one here, so the two sides can always reach
+   * each other. With no `appRelays` it is also the whole relay registry.
+   */
+  defaultRelay: string
+  /**
+   * The app's relay registry. Every role list (read, write, commerce, private
+   * inbox, search) is derived from it. Default: the default relay in every
+   * role.
+   */
+  appRelays?: readonly AppRelayDefinition[]
+  /** Relays the app operator runs. Default: the default relay. */
+  backplaneRelays?: readonly string[]
+  /** Relays named in public zap requests. Default: the default relay. */
+  zapRelays?: readonly string[]
+  /** Single-relay hint kept for older call sites. Default: the first backplane relay. */
+  relayUrl?: string
+  /** Extra general-purpose read relays. */
+  additionalDefaultRelays?: readonly string[]
+  /** Extra relays that receive app writes. */
+  additionalAppWriteRelays?: readonly string[]
+  /** Extra public fallback read relays. */
+  additionalPublicRelays?: readonly string[]
+  /** Extra relays that receive commerce events. */
+  additionalCommerceRelays?: readonly string[]
+  /** Relay named in NIP-89 client tags. Default: the first write relay. */
+  nip89RelayHint?: string
 }
 
-export const config = applyE2eRelayIsolation(
-  configuredRelayConfig,
-  e2eRelayUrls,
-  e2ePublicZapReceiptHints
-)
+/** What an app passes to `defineConduitConfig`. */
+export interface ConduitConfigInput {
+  network: ConduitNetworkConfigInput
+  /** Default "mainnet". */
+  lightningNetwork?: ConduitConfig["lightningNetwork"]
+  cacheApiUrl?: string | null
+  /** Default "signed-v1". */
+  checkoutPricingPolicy?: ConduitConfig["checkoutPricingPolicy"]
+  nip89?: {
+    marketPubkey?: string | null
+    merchantPubkey?: string | null
+    marketDTag?: string
+    merchantDTag?: string
+  }
+  /** The validated-order compatibility lane. Off unless given. */
+  dmCompatibilityOrderRouting?: {
+    profileEnabled: boolean
+    deploymentProfile: string
+    runtimeHostname?: string | null
+  }
+  /**
+   * Single-relay isolation for local end-to-end tests. `mode` is the Vite
+   * mode; a relay is only accepted in mock mode, on a loopback host, over
+   * ws://.
+   */
+  e2e?: {
+    mode: string
+    relayUrl: string
+    publicZapReceiptHints?: string
+  }
+}
 
-logRelayDebugConfig({
-  codeDefaults: defaultRelays,
-  envSources: [
+const DEFAULT_RELAY_REQUIRED_MESSAGE =
+  "Conduit config: network.defaultRelay is required and must be one relay URL (wss://...). " +
+  "An app reads it from its environment (VITE_DEFAULT_RELAY_URL) and passes it to defineConduitConfig; " +
+  "core has no built-in fallback relay."
+
+/**
+ * Turn an app's settings into the resolved configuration core reads. Pure:
+ * no environment, no browser. Throws on settings core cannot run with.
+ */
+export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
+  const network = input?.network
+  const defaultRelay =
+    typeof network?.defaultRelay === "string"
+      ? normalizeConfiguredRelayUrl(network.defaultRelay)
+      : null
+  if (!network || !defaultRelay) throw new Error(DEFAULT_RELAY_REQUIRED_MESSAGE)
+
+  const registry: readonly AppRelayDefinition[] = network.appRelays ?? [
     {
-      label: "VITE_E2E_RELAY_URL",
-      raw: env.e2eRelayUrl,
-      relays: e2eRelayUrls,
+      url: defaultRelay,
+      fallbackName: "Default relay",
+      read: true,
+      write: true,
+      commerce: true,
+      privateInbox: true,
+      nip65Preset: "read_write",
+      nip17Preset: true,
     },
-    {
-      label: "VITE_RELAY_URL",
-      raw: env.relayUrl,
-      relays: envRelayUrl,
+  ]
+  for (const relay of registry) {
+    if (!normalizeConfiguredRelayUrl(relay.url)) {
+      throw new Error(
+        `Conduit config: network.appRelays contains an invalid relay URL: ${JSON.stringify(relay.url)}`
+      )
+    }
+  }
+  const backplaneRelays = network.backplaneRelays ?? [defaultRelay]
+  const zapPublicRelays = network.zapRelays ?? [defaultRelay]
+  const registryUrls = (
+    include: (relay: AppRelayDefinition) => boolean
+  ): string[] => registry.filter(include).map((relay) => relay.url)
+
+  const e2eMode = input.e2e?.mode ?? ""
+  const e2eRelayUrls = resolveE2eRelayIsolation(
+    e2eMode,
+    input.e2e?.relayUrl ?? ""
+  )
+  const e2ePublicZapReceiptHints = resolveE2ePublicZapReceiptHints(
+    e2eMode,
+    e2eRelayUrls,
+    input.e2e?.publicZapReceiptHints ?? ""
+  )
+
+  const additionalDefaultRelays = uniqueConfiguredRelayUrls(
+    network.additionalDefaultRelays ?? []
+  )
+  const generalRelayUrls = uniqueConfiguredRelayUrls([
+    network.relayUrl ?? "",
+    defaultRelay,
+    ...additionalDefaultRelays,
+  ])
+  const appBackplaneRelayUrls = uniqueConfiguredRelayUrls(backplaneRelays)
+  const relayUrl =
+    uniqueConfiguredRelayUrls([network.relayUrl ?? ""])[0] ??
+    appBackplaneRelayUrls[0] ??
+    defaultRelay
+  const appRelayDefinitions = registry.map((relay) => ({
+    ...relay,
+    url: uniqueConfiguredRelayUrls([relay.url])[0]!,
+  }))
+  const appReadRelayUrls = uniqueConfiguredRelayUrls(
+    registryUrls((relay) => relay.read)
+  )
+  const appCommerceRelayUrls = uniqueConfiguredRelayUrls(
+    registryUrls((relay) => relay.commerce)
+  )
+  const appCommercePublishRelayUrls = uniqueConfiguredRelayUrls(
+    registryUrls((relay) => relay.commerce && relay.write)
+  )
+  const appWriteRelayUrls = uniqueConfiguredRelayUrls([
+    ...registryUrls((relay) => relay.write),
+    ...(network.additionalAppWriteRelays ?? []),
+  ])
+  const corePublicFallbackRelayUrls = uniqueConfiguredRelayUrls([
+    ...registryUrls((relay) => relay.read),
+    ...(network.additionalPublicRelays ?? []),
+    ...generalRelayUrls,
+  ])
+  const commerceDmFallbackRelayUrls = uniqueConfiguredRelayUrls(
+    registryUrls((relay) => relay.privateInbox)
+  )
+  const commerceDmFallbackRelaySet = new Set(commerceDmFallbackRelayUrls)
+  const dmCompatibilityOrderRelayUrls = uniqueConfiguredRelayUrls(
+    registryUrls((relay) => relay.privateInbox)
+  ).filter((url) => commerceDmFallbackRelaySet.has(url))
+  const dmCompatibilityOrderRoutingEnabled =
+    resolveDmCompatibilityOrderRoutingEnabled({
+      profileEnabled:
+        input.dmCompatibilityOrderRouting?.profileEnabled ?? false,
+      deploymentProfile:
+        input.dmCompatibilityOrderRouting?.deploymentProfile ?? "",
+      runtimeHostname:
+        input.dmCompatibilityOrderRouting?.runtimeHostname ?? null,
+    })
+
+  const resolved: ConduitConfig = {
+    e2eRelayIsolationEnabled: false,
+    appRelayRegistryVersion: APP_RELAY_REGISTRY_VERSION,
+    relayUrl,
+    defaultRelays: uniqueConfiguredRelayUrls([
+      ...appBackplaneRelayUrls,
+      ...corePublicFallbackRelayUrls,
+      ...additionalDefaultRelays,
+    ]),
+    appRelayDefinitions,
+    appReadRelayUrls,
+    appCommerceRelayUrls,
+    appBackplaneRelayUrls,
+    appWriteRelayUrls,
+    commerceRelayUrls: uniqueConfiguredRelayUrls([
+      ...appCommercePublishRelayUrls,
+      ...(network.additionalCommerceRelays ?? []),
+    ]),
+    publicRelayUrls: uniqueConfiguredRelayUrls([
+      ...corePublicFallbackRelayUrls,
+    ]),
+    corePublicFallbackRelayUrls,
+    commerceDiscoveryRelayUrls: uniqueConfiguredRelayUrls(
+      registryUrls((relay) => relay.commerce)
+    ),
+    searchIndexRelayUrls: uniqueConfiguredRelayUrls(
+      registryUrls((relay) => relay.read)
+    ),
+    dmDeclarationDiscoveryRelayUrls: uniqueConfiguredRelayUrls(
+      registryUrls((relay) => relay.read)
+    ),
+    commerceDmFallbackRelayUrls,
+    dmInboxDefaultRelayUrls: uniqueConfiguredRelayUrls(
+      registryUrls((relay) => relay.privateInbox)
+    ),
+    dmCompatibilityOrderRelayUrls,
+    dmCompatibilityOrderRoutingEnabled,
+    zapRelayUrls: uniqueConfiguredRelayUrls(zapPublicRelays),
+    cacheApiUrl: input.cacheApiUrl?.trim() || null,
+    lightningNetwork: input.lightningNetwork || "mainnet",
+    nip89RelayHint:
+      uniqueConfiguredRelayUrls([network.nip89RelayHint ?? ""])[0] ??
+      uniqueConfiguredRelayUrls(registryUrls((relay) => relay.write))[0] ??
+      relayUrl,
+    nip89MarketPubkey: input.nip89?.marketPubkey?.trim() || null,
+    nip89MerchantPubkey: input.nip89?.merchantPubkey?.trim() || null,
+    nip89MarketDTag: input.nip89?.marketDTag?.trim() || "conduit-market",
+    nip89MerchantDTag: input.nip89?.merchantDTag?.trim() || "conduit-merchant",
+    checkoutPricingPolicy:
+      input.checkoutPricingPolicy === "invoice-historical-1pct-v1"
+        ? "invoice-historical-1pct-v1"
+        : "signed-v1",
+  }
+
+  return applyE2eRelayIsolation(
+    resolved,
+    e2eRelayUrls,
+    e2ePublicZapReceiptHints
+  )
+}
+
+// Every key of ConduitConfig. The `satisfies` makes a missing or extra key a
+// compile error, so the unconfigured guard below covers the whole object.
+const CONDUIT_CONFIG_KEYS = Object.keys({
+  e2eRelayIsolationEnabled: true,
+  appRelayRegistryVersion: true,
+  relayUrl: true,
+  defaultRelays: true,
+  appRelayDefinitions: true,
+  appReadRelayUrls: true,
+  appCommerceRelayUrls: true,
+  appBackplaneRelayUrls: true,
+  appWriteRelayUrls: true,
+  commerceRelayUrls: true,
+  publicRelayUrls: true,
+  corePublicFallbackRelayUrls: true,
+  commerceDiscoveryRelayUrls: true,
+  searchIndexRelayUrls: true,
+  dmDeclarationDiscoveryRelayUrls: true,
+  commerceDmFallbackRelayUrls: true,
+  dmInboxDefaultRelayUrls: true,
+  dmCompatibilityOrderRelayUrls: true,
+  dmCompatibilityOrderRoutingEnabled: true,
+  zapRelayUrls: true,
+  cacheApiUrl: true,
+  lightningNetwork: true,
+  nip89RelayHint: true,
+  nip89MarketPubkey: true,
+  nip89MerchantPubkey: true,
+  nip89MarketDTag: true,
+  nip89MerchantDTag: true,
+  checkoutPricingPolicy: true,
+} satisfies Record<keyof ConduitConfig, true>) as (keyof ConduitConfig)[]
+
+function notConfiguredError(key: string): Error {
+  return new Error(
+    `@conduit/core is not configured: config.${key} was read before configure() was called. ` +
+      "Call configure(defineConduitConfig({ ... })) from the first module the app's entry file imports " +
+      "(see apps/market/src/env.ts). Tests and scripts get a configured core from scripts/support/configure_core.ts " +
+      "(preloaded by `bun test` through bunfig.toml)."
+  )
+}
+
+let configured = false
+
+function createUnconfiguredConfig(): ConduitConfig {
+  const target = {}
+  for (const key of CONDUIT_CONFIG_KEYS) {
+    Object.defineProperty(target, key, {
+      configurable: true,
+      enumerable: true,
+      get() {
+        throw notConfiguredError(key)
+      },
+      set() {
+        throw notConfiguredError(key)
+      },
+    })
+  }
+  return target as ConduitConfig
+}
+
+/**
+ * The configuration in force. One object for the life of the page: before
+ * `configure` every property throws; `configure` replaces the properties with
+ * plain values, so after it this is an ordinary object.
+ */
+export const config: ConduitConfig = createUnconfiguredConfig()
+
+/**
+ * Hand core its configuration. Call it once, from the first module the app's
+ * entry file imports, before any core function is called.
+ *
+ * Core modules never read `config` while they are being imported (a bundler
+ * may evaluate them before the module that calls this), only inside
+ * functions. tests/core-import-before-configure.test.ts enforces that.
+ *
+ * A later call replaces every value (dev-server reloads and tests rely on
+ * that), but values that callers already copied out of `config` are not
+ * updated, so an app must not use a second call to change settings.
+ */
+export function configure(next: ConduitConfig): ConduitConfig {
+  for (const key of CONDUIT_CONFIG_KEYS) {
+    Object.defineProperty(config, key, {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: next[key],
+    })
+  }
+  configured = true
+  return config
+}
+
+/** Whether `configure` has been called. */
+export function isConduitConfigured(): boolean {
+  return configured
+}
+
+/**
+ * The raw environment of a first-party Conduit app, one string per variable
+ * ("" when unset). The app's env.ts fills it from `import.meta.env`; scripts
+ * and tests fill it from `process.env`.
+ */
+export interface ConduitAppEnv {
+  /** Vite mode (MODE). */
+  mode: string
+  /** VITE_E2E_RELAY_URL */
+  e2eRelayUrl: string
+  /** VITE_E2E_PUBLIC_ZAP_RECEIPT_HINTS */
+  e2ePublicZapReceiptHints: string
+  /** VITE_RELAY_URL */
+  relayUrl: string
+  /** VITE_DEFAULT_RELAY_URL */
+  defaultRelayUrl: string
+  /** VITE_DEFAULT_RELAYS */
+  defaultRelays: string
+  /** VITE_APP_WRITE_RELAY_URLS */
+  appWriteRelayUrls: string
+  /** VITE_PUBLIC_RELAY_URLS */
+  publicRelayUrls: string
+  /** VITE_COMMERCE_RELAY_URLS */
+  commerceRelayUrls: string
+  /** VITE_CACHE_API_URL */
+  cacheApiUrl: string
+  /** VITE_LIGHTNING_NETWORK */
+  lightningNetwork: string
+  /** VITE_DEPLOYMENT_PROFILE */
+  deploymentProfile: string
+  /** VITE_DM_BOOTSTRAP_WRITES */
+  dmCompatibilityOrderRouting: string
+  /** VITE_NIP89_RELAY_HINT */
+  nip89RelayHint: string
+  /** VITE_NIP89_MARKET_PUBKEY */
+  nip89MarketPubkey: string
+  /** VITE_NIP89_MERCHANT_PUBKEY */
+  nip89MerchantPubkey: string
+  /** VITE_NIP89_MARKET_D_TAG */
+  nip89MarketDTag: string
+  /** VITE_NIP89_MERCHANT_D_TAG */
+  nip89MerchantDTag: string
+  /** VITE_CHECKOUT_PRICING_POLICY */
+  checkoutPricingPolicy: string
+  /** `window.location.hostname` in a browser, null elsewhere. */
+  runtimeHostname: string | null
+}
+
+/**
+ * The first-party Conduit apps' settings: the canonical relay set above plus
+ * the overrides their environment may carry. `VITE_DEFAULT_RELAY_URL`
+ * overrides the default relay; unset (or unusable) it is the first Conduit
+ * backplane relay.
+ */
+export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
+  return {
+    network: {
+      defaultRelay:
+        uniqueConfiguredRelayUrls([env.defaultRelayUrl])[0] ??
+        FALLBACK_RELAY_URL,
+      appRelays: CANONICAL_APP_RELAY_DEFINITIONS,
+      backplaneRelays: CANONICAL_APP_BACKPLANE_RELAYS,
+      zapRelays: CANONICAL_ZAP_PUBLIC_RELAYS,
+      relayUrl: env.relayUrl,
+      additionalDefaultRelays: parseRelayList(env.defaultRelays),
+      additionalAppWriteRelays: parseRelayList(env.appWriteRelayUrls),
+      additionalPublicRelays: parseRelayList(env.publicRelayUrls),
+      additionalCommerceRelays: parseRelayList(env.commerceRelayUrls),
+      nip89RelayHint: env.nip89RelayHint,
     },
-    {
-      label: "VITE_DEFAULT_RELAY_URL",
-      raw: env.defaultRelayUrl,
-      relays: envDefaultRelayUrl,
+    lightningNetwork: (env.lightningNetwork ||
+      "mainnet") as ConduitConfig["lightningNetwork"],
+    cacheApiUrl: env.cacheApiUrl,
+    checkoutPricingPolicy:
+      env.checkoutPricingPolicy === "invoice-historical-1pct-v1"
+        ? "invoice-historical-1pct-v1"
+        : "signed-v1",
+    nip89: {
+      marketPubkey: env.nip89MarketPubkey,
+      merchantPubkey: env.nip89MerchantPubkey,
+      marketDTag: env.nip89MarketDTag,
+      merchantDTag: env.nip89MerchantDTag,
     },
-    {
-      label: "VITE_DEFAULT_RELAYS",
-      raw: env.defaultRelays,
-      relays: envDefaultRelays,
+    dmCompatibilityOrderRouting: {
+      profileEnabled: ["1", "true", "on"].includes(
+        env.dmCompatibilityOrderRouting.trim().toLowerCase()
+      ),
+      deploymentProfile: env.deploymentProfile,
+      runtimeHostname: env.runtimeHostname,
     },
-    {
-      label: "VITE_APP_WRITE_RELAY_URLS",
-      raw: env.appWriteRelayUrls,
-      relays: envAppWriteRelayUrls,
+    e2e: {
+      mode: env.mode,
+      relayUrl: env.e2eRelayUrl,
+      publicZapReceiptHints: env.e2ePublicZapReceiptHints,
     },
-    {
-      label: "VITE_PUBLIC_RELAY_URLS",
-      raw: env.publicRelayUrls,
-      relays: envPublicRelayUrls,
-    },
-    {
-      label: "VITE_COMMERCE_RELAY_URLS",
-      raw: env.commerceRelayUrls,
-      relays: envCommerceRelayUrls,
-    },
-  ],
-  resolved: {
-    relayUrl: config.relayUrl,
-    defaultRelays: config.defaultRelays,
-    appReadRelayUrls: config.appReadRelayUrls,
-    appCommerceRelayUrls: config.appCommerceRelayUrls,
-    appBackplaneRelayUrls: config.appBackplaneRelayUrls,
-    appWriteRelayUrls: config.appWriteRelayUrls,
-    publicRelayUrls: config.publicRelayUrls,
-    commerceRelayUrls: config.commerceRelayUrls,
-    corePublicFallbackRelayUrls: config.corePublicFallbackRelayUrls,
-    commerceDiscoveryRelayUrls: config.commerceDiscoveryRelayUrls,
-    searchIndexRelayUrls: config.searchIndexRelayUrls,
-    dmDeclarationDiscoveryRelayUrls: config.dmDeclarationDiscoveryRelayUrls,
-    commerceDmFallbackRelayUrls: config.commerceDmFallbackRelayUrls,
-    dmInboxDefaultRelayUrls: config.dmInboxDefaultRelayUrls,
-    zapRelayUrls: config.zapRelayUrls,
-  },
-})
+  }
+}
+
+/**
+ * Configure core for a first-party Conduit app from its raw environment and
+ * print the relay map to the browser console.
+ */
+export function configureConduitApp(env: ConduitAppEnv): ConduitConfig {
+  const resolved = configure(defineConduitConfig(conduitAppConfigInput(env)))
+  logRelayDebugConfig({
+    codeDefaults: uniqueConfiguredRelayUrls(CANONICAL_DEFAULT_RELAYS),
+    envSources: [
+      {
+        label: "VITE_E2E_RELAY_URL",
+        raw: env.e2eRelayUrl,
+        relays: resolveE2eRelayIsolation(env.mode, env.e2eRelayUrl),
+      },
+      {
+        label: "VITE_RELAY_URL",
+        raw: env.relayUrl,
+        relays: uniqueConfiguredRelayUrls([env.relayUrl]),
+      },
+      {
+        label: "VITE_DEFAULT_RELAY_URL",
+        raw: env.defaultRelayUrl,
+        relays: uniqueConfiguredRelayUrls([env.defaultRelayUrl]),
+      },
+      {
+        label: "VITE_DEFAULT_RELAYS",
+        raw: env.defaultRelays,
+        relays: parseRelayList(env.defaultRelays),
+      },
+      {
+        label: "VITE_APP_WRITE_RELAY_URLS",
+        raw: env.appWriteRelayUrls,
+        relays: parseRelayList(env.appWriteRelayUrls),
+      },
+      {
+        label: "VITE_PUBLIC_RELAY_URLS",
+        raw: env.publicRelayUrls,
+        relays: parseRelayList(env.publicRelayUrls),
+      },
+      {
+        label: "VITE_COMMERCE_RELAY_URLS",
+        raw: env.commerceRelayUrls,
+        relays: parseRelayList(env.commerceRelayUrls),
+      },
+    ],
+    resolved,
+  })
+  return resolved
+}
 
 export function getRelayBucketConfigs(
   cfg: ConduitConfig = config

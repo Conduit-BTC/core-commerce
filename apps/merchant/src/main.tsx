@@ -1,3 +1,6 @@
+// Must stay the first import: it configures @conduit/core before anything
+// below calls it.
+import "./env"
 import { StrictMode, useLayoutEffect } from "react"
 import { createRoot } from "react-dom/client"
 import { RouterProvider, createRouter } from "@tanstack/react-router"

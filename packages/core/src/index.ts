@@ -126,6 +126,9 @@ export {
   CANONICAL_SEARCH_INDEX_RELAYS,
   CANONICAL_ZAP_PUBLIC_RELAYS,
   config,
+  configure,
+  defineConduitConfig,
+  isConduitConfigured,
   getRelayBucketConfigs,
   isRetiredDefaultRelayUrl,
   resolveDmCompatibilityOrderRoutingEnabled,
@@ -137,6 +140,8 @@ export {
   type AppRelayDefinition,
   type AppRelayNip65Mode,
   type ConduitConfig,
+  type ConduitConfigInput,
+  type ConduitNetworkConfigInput,
   type RelayBucketConfig,
   type RelayBucketId,
 } from "./config"

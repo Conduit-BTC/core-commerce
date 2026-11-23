@@ -131,10 +131,12 @@ export const ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE =
 export const ACCOUNT_NETWORK_SINGLE_PUBLISH_WARNING =
   "One Publish relay is valid, but adding another improves redundancy."
 
-const CONFIGURED_USE_SOURCES: readonly [
+// Read on each call: `config` may only be read once the app has called
+// configure(), which is after this module is imported.
+const configuredUseSources = (): readonly [
   AccountNetworkRelayConfiguredUse,
   readonly string[],
-][] = [
+][] => [
   ["app_publishing", config.appWriteRelayUrls],
   ["product_discovery", config.commerceDiscoveryRelayUrls],
   ["search", config.searchIndexRelayUrls],
@@ -169,7 +171,7 @@ function configuredUsesByUrl(): ReadonlyMap<
   readonly AccountNetworkRelayConfiguredUse[]
 > {
   const usesByUrl = new Map<string, AccountNetworkRelayConfiguredUse[]>()
-  for (const [use, relayUrls] of CONFIGURED_USE_SOURCES) {
+  for (const [use, relayUrls] of configuredUseSources()) {
     for (const relayUrl of relayUrls) {
       const url = normalizedRelayUrl(relayUrl)
       if (!url) continue

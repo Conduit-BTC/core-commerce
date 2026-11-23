@@ -1,3 +1,5 @@
+// Must stay the first import: core throws until it is configured.
+import "../support/configure_core"
 import { finalizeEvent, getPublicKey, verifyEvent } from "nostr-tools"
 import {
   WebSocketCommerceRelayExecutor,

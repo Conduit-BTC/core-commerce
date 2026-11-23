@@ -1,0 +1,32 @@
+// Configures @conduit/core for code that runs outside an app: unit tests
+// (`bun test` preloads this file, see bunfig.toml) and the scripts under
+// scripts/. Import it before anything else from core.
+//
+// It applies the first-party Conduit settings with the same VITE_* overrides
+// the apps accept, read from the process environment.
+import { configureConduitApp } from "../../packages/core/src/config"
+
+const env = (name: string): string => process.env[name] ?? ""
+
+configureConduitApp({
+  mode: env("MODE"),
+  e2eRelayUrl: env("VITE_E2E_RELAY_URL"),
+  e2ePublicZapReceiptHints: env("VITE_E2E_PUBLIC_ZAP_RECEIPT_HINTS"),
+  relayUrl: env("VITE_RELAY_URL"),
+  defaultRelayUrl: env("VITE_DEFAULT_RELAY_URL"),
+  defaultRelays: env("VITE_DEFAULT_RELAYS"),
+  appWriteRelayUrls: env("VITE_APP_WRITE_RELAY_URLS"),
+  publicRelayUrls: env("VITE_PUBLIC_RELAY_URLS"),
+  commerceRelayUrls: env("VITE_COMMERCE_RELAY_URLS"),
+  cacheApiUrl: env("VITE_CACHE_API_URL"),
+  lightningNetwork: env("VITE_LIGHTNING_NETWORK"),
+  deploymentProfile: env("VITE_DEPLOYMENT_PROFILE"),
+  dmCompatibilityOrderRouting: env("VITE_DM_BOOTSTRAP_WRITES"),
+  nip89RelayHint: env("VITE_NIP89_RELAY_HINT"),
+  nip89MarketPubkey: env("VITE_NIP89_MARKET_PUBKEY"),
+  nip89MerchantPubkey: env("VITE_NIP89_MERCHANT_PUBKEY"),
+  nip89MarketDTag: env("VITE_NIP89_MARKET_D_TAG"),
+  nip89MerchantDTag: env("VITE_NIP89_MERCHANT_D_TAG"),
+  checkoutPricingPolicy: env("VITE_CHECKOUT_PRICING_POLICY"),
+  runtimeHostname: null,
+})
