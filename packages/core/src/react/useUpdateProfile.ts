@@ -10,7 +10,7 @@ import {
   ProfilePublishSupersededError,
   publishProfileContext,
 } from "../legacy/profiles"
-import type { Profile } from "../types"
+import type { Profile } from "../protocol/identity"
 import {
   getProfileQueryPerspectiveKey,
   getProfileSingletonQueryKey,

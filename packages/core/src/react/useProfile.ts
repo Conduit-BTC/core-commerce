@@ -2,7 +2,7 @@ import {
   hasProfileContent,
   type SelectedProfileContext,
 } from "../legacy/profile-cache"
-import type { Profile } from "../types"
+import type { Profile } from "../protocol/identity"
 import {
   useProfiles,
   type UseProfilesOptions,

@@ -1,4 +1,4 @@
-import type { StoredMessage } from "../../db"
+import type { StoredMessage } from "../../protocol/messaging"
 import { getCommerceInbox } from "../../legacy/commerce-inbox"
 
 /** Legacy migration predicate; unread authority comes from encrypted projections. */

@@ -622,7 +622,7 @@ export function buildAccountNetworkSettingsView(input: {
     label: "Read and Publish" | "Private inbox",
     eventId: string,
     urls: readonly string[],
-    outcomes: readonly import("../../db").NetworkPreferenceRelayOutcome[]
+    outcomes: readonly import("../../protocol/network").NetworkPreferenceRelayOutcome[]
   ) => {
     const byUrl = new Map(
       outcomes.map((outcome) => [outcome.relayUrl, outcome])

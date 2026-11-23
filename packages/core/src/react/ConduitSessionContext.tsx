@@ -27,7 +27,7 @@ import {
   shouldCloseProtectedConnectionsForScopeTransition,
   type ConduitSession,
 } from "../engine/account/session"
-import type { Profile } from "../types"
+import type { Profile } from "../protocol/identity"
 import {
   useAccountNetworkPreferences,
   type UseAccountNetworkPreferencesResult,

@@ -15,7 +15,6 @@ import type {
 import type { AccountNetworkRoutingPolicy } from "../legacy/account-network-routing-policy"
 import type { RelayScanResult } from "../legacy/relay-settings"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
-import type { ProductSpecification } from "../types"
 import type { WalletDescriptor, WalletProviderId } from "../engine/wallet"
 import type {
   InboxDeletionRow,
@@ -25,6 +24,188 @@ import type {
   InboxRangeRow,
   InboxDeliveryRow,
 } from "../legacy/commerce-inbox-store"
+import type {
+  ProductSpecification,
+  CachedProductTombstone,
+  ProductDeletionRelayRole,
+  ProductDeletionRelayDeliveryStatus,
+  ProductDeletionDeliveryState,
+  ProductDeletionRelayTarget,
+  ProductDeletionRelayDelivery,
+  ProductDeletionDeliveryJob,
+  ProductListingRelayDeliveryStatus,
+  ProductListingDeliveryState,
+  ProductListingRelayTarget,
+  ProductListingRelayDelivery,
+  ProductListingDeliveryJob,
+  LocalProductWriteIntent,
+  LocalProductWriteFrontier,
+  LocalProductStockCheckpoint,
+  CachedProductSocialSummary,
+  MerchantInventoryPublicationJob,
+  MerchantInventoryProduct,
+} from "../protocol/catalog"
+import type {
+  CachedShippingOptionFrontier,
+  StoredMerchantShippingSettingsEvidence,
+  LocalProductShippingJob,
+} from "../protocol/shipping"
+import type {
+  CachedProfile,
+  CachedOwnContactListSnapshot,
+  CachedNip05Verification,
+  CachedShopperTrustSignalState,
+  CachedShopperTrustCoverage,
+  CachedShopperTrustSignal,
+  CachedShopperTrustSnapshot,
+} from "../protocol/identity"
+import type { StoredMessage } from "../protocol/messaging"
+import type {
+  CachedRelayList,
+  NormalizedOwnerRelayListPubkey,
+  OwnerRelayListEvidenceState,
+  OwnerRelayListLookupCoverage,
+  OwnerRelayListLookupEvidence,
+  OwnerRelayListEventEvidence,
+  NetworkPreferencePublishStatus,
+  NetworkPreferenceReadbackStatus,
+  NetworkPreferenceRelayOutcome,
+  PendingOwnerRelayListDistribution,
+  OwnerRelayListEvidenceRecord,
+  NormalizedInboxDeclarationPubkey,
+  InboxDeclarationEvidenceState,
+  InboxDeclarationLookupCoverage,
+  InboxDeclarationLookupEvidence,
+  DeclaredInboxDeclarationEventEvidence,
+  SignedEmptyInboxDeclarationEventEvidence,
+  MalformedInboxDeclarationEventEvidence,
+  InboxDeclarationEventEvidence,
+  PendingInboxDeclarationDistribution,
+  InboxDeclarationCutoverConfirmationAttempt,
+  InboxDeclarationCutoverRecovery,
+  InboxDeclarationEvidenceRecord,
+  AccountNetworkFrontierReference,
+  AccountNetworkRelayExclusion,
+} from "../protocol/network"
+import type {
+  CachedOrderMessage,
+  OrderBuyerIdentityKind,
+  OrderGuestContact,
+  OrderAddressValidity,
+  OrderShippingZoneEligibility,
+  OrderDeliveryStatus,
+  OrderDeliveryRoute,
+  OrderRelayDeliveryStatus,
+  OrderRelayDelivery,
+  OrderRelayRoutingAuthority,
+  OrderRelayCompatibilityPlan,
+  OrderRelayDeliveryRecord,
+  MerchantInventoryAcceptedOrder,
+} from "../protocol/orders"
+import type {
+  StoredPaymentAttempt,
+  OrderCheckoutMode,
+  OrderPublicZapSigner,
+  OrderInvoiceStatus,
+  OrderPaymentStatus,
+  OrderProofDeliveryStatus,
+  OrderZapReceiptStatus,
+  OrderLifecyclePhase,
+} from "../protocol/checkout"
+import type { StoredShoppingCart } from "../protocol/cart"
+
+// Record types owned by a protocol module live in that module's model.ts and
+// are re-exported here so existing imports of "../db" keep working. The types
+// still declared below reference zod-inferred, engine or legacy types and move
+// when those do (restructure map, step 4).
+export type {
+  CachedProductTombstone,
+  ProductDeletionRelayRole,
+  ProductDeletionRelayDeliveryStatus,
+  ProductDeletionDeliveryState,
+  ProductDeletionRelayTarget,
+  ProductDeletionRelayDelivery,
+  ProductDeletionDeliveryJob,
+  ProductListingRelayDeliveryStatus,
+  ProductListingDeliveryState,
+  ProductListingRelayTarget,
+  ProductListingRelayDelivery,
+  ProductListingDeliveryJob,
+  LocalProductWriteIntent,
+  LocalProductWriteFrontier,
+  LocalProductStockCheckpoint,
+  CachedProductSocialSummary,
+  MerchantInventoryPublicationJob,
+  MerchantInventoryProduct,
+}
+export type {
+  CachedShippingOptionFrontier,
+  StoredMerchantShippingSettingsEvidence,
+  LocalProductShippingJob,
+}
+export type {
+  CachedProfile,
+  CachedOwnContactListSnapshot,
+  CachedNip05Verification,
+  CachedShopperTrustSignalState,
+  CachedShopperTrustCoverage,
+  CachedShopperTrustSignal,
+  CachedShopperTrustSnapshot,
+}
+export type { StoredMessage }
+export type {
+  CachedRelayList,
+  NormalizedOwnerRelayListPubkey,
+  OwnerRelayListEvidenceState,
+  OwnerRelayListLookupCoverage,
+  OwnerRelayListLookupEvidence,
+  OwnerRelayListEventEvidence,
+  NetworkPreferencePublishStatus,
+  NetworkPreferenceReadbackStatus,
+  NetworkPreferenceRelayOutcome,
+  PendingOwnerRelayListDistribution,
+  OwnerRelayListEvidenceRecord,
+  NormalizedInboxDeclarationPubkey,
+  InboxDeclarationEvidenceState,
+  InboxDeclarationLookupCoverage,
+  InboxDeclarationLookupEvidence,
+  DeclaredInboxDeclarationEventEvidence,
+  SignedEmptyInboxDeclarationEventEvidence,
+  MalformedInboxDeclarationEventEvidence,
+  InboxDeclarationEventEvidence,
+  PendingInboxDeclarationDistribution,
+  InboxDeclarationCutoverConfirmationAttempt,
+  InboxDeclarationCutoverRecovery,
+  InboxDeclarationEvidenceRecord,
+  AccountNetworkFrontierReference,
+  AccountNetworkRelayExclusion,
+}
+export type {
+  CachedOrderMessage,
+  OrderBuyerIdentityKind,
+  OrderGuestContact,
+  OrderAddressValidity,
+  OrderShippingZoneEligibility,
+  OrderDeliveryStatus,
+  OrderDeliveryRoute,
+  OrderRelayDeliveryStatus,
+  OrderRelayDelivery,
+  OrderRelayRoutingAuthority,
+  OrderRelayCompatibilityPlan,
+  OrderRelayDeliveryRecord,
+  MerchantInventoryAcceptedOrder,
+}
+export type {
+  StoredPaymentAttempt,
+  OrderCheckoutMode,
+  OrderPublicZapSigner,
+  OrderInvoiceStatus,
+  OrderPaymentStatus,
+  OrderProofDeliveryStatus,
+  OrderZapReceiptStatus,
+  OrderLifecyclePhase,
+}
+export type { StoredShoppingCart }
 
 export interface StoredOrder {
   id: string
@@ -75,22 +256,6 @@ export interface StoredOrder {
   paidAt?: number
   createdAt: number
   updatedAt: number
-}
-
-export interface StoredMessage {
-  id: string
-  senderPubkey: string
-  recipientPubkey: string
-  content: string
-  decrypted?: string
-  /** Typed provenance retained only for a validated pending order companion. */
-  orderCompanion?: {
-    orderId: string
-    orderRumorId: string
-  }
-  kind: number
-  createdAt: number
-  read: 0 | 1
 }
 
 export interface CachedProduct {
@@ -158,526 +323,6 @@ export interface CachedProduct {
   cachedAt: number
 }
 
-export interface CachedProductTombstone {
-  id: string
-  pubkey: string
-  addressId?: string
-  eventId?: string
-  deletedAt: number
-  deletionEventId: string
-  signedEvent?: SignedPublicNostrEvent
-  sourceRelayUrls?: string[]
-  observedLocally?: boolean
-  cachedAt: number
-}
-
-/**
- * Strongest validated kind-30406 revision(s) observed for one coordinate.
- * Equal-timestamp conflicts remain together so relay omission cannot turn an
- * ambiguous frontier into an older or arbitrarily selected payable option.
- */
-export interface CachedShippingOptionFrontier {
-  coordinate: string
-  pubkey: string
-  dTag: string
-  strongestCreatedAt: number
-  signedEvents: SignedPublicNostrEvent[]
-  cachedAt: number
-}
-
-/** Account-scoped signed settings evidence; relay omission cannot erase it. */
-export interface StoredMerchantShippingSettingsEvidence {
-  pubkey: string
-  signedEvent: SignedPublicNostrEvent
-}
-
-export type ProductDeletionRelayRole = "author_write" | "source" | "conduit"
-
-export type ProductDeletionRelayDeliveryStatus =
-  | "pending"
-  | "acked"
-  | "rejected"
-  | "timed_out"
-  | "auth_required"
-  | "cancelled"
-  | "policy_blocked"
-  | "error"
-
-export type ProductDeletionDeliveryState =
-  "pending" | "partial" | "delivered" | "superseded_unpublished"
-
-export interface ProductDeletionRelayTarget {
-  relayUrl: string
-  roles: ProductDeletionRelayRole[]
-  /** Persisted source provenance for live App-layer admission. */
-  appRelay?: boolean
-  /** Persisted source provenance for live Personal-layer admission. */
-  personalRelay?: boolean
-}
-
-export interface ProductDeletionRelayDelivery {
-  relayUrl: string
-  status: ProductDeletionRelayDeliveryStatus
-  attemptCount: number
-  /** Durable streak used only to pace background retries of explicit OK false. */
-  consecutiveRejections?: number
-  lastAttemptAt?: number
-  acknowledgedAt?: number
-  rejectedAt?: number
-  timedOutAt?: number
-}
-
-/**
- * Durable delivery state for one exact, already-signed NIP-09 deletion event.
- *
- * `relayPlan` is immutable after creation. Delivery attempts update only the
- * corresponding `relayDelivery` entry, allowing startup/background workers to
- * retry the same event without asking the signer to sign again.
- */
-export interface ProductDeletionDeliveryJob {
-  /** The signed deletion event id. */
-  id: string
-  signedEvent: SignedPublicNostrEvent
-  relayPlan: ProductDeletionRelayTarget[]
-  relayDelivery: ProductDeletionRelayDelivery[]
-  state: ProductDeletionDeliveryState
-  deliveryAttemptCount: number
-  retryCount: number
-  /** Mixed mutation gate; deletion waits for one relay to ACK the full listing family. */
-  companionListingJobId?: string
-  lastAttemptAt?: number
-  nextRetryAt?: number
-  /** Opaque local worker claim used to avoid duplicate cross-tab delivery. */
-  deliveryLeaseOwner?: string
-  /** Millisecond deadline after which another worker may recover the job. */
-  deliveryLeaseExpiresAt?: number
-  createdAt: number
-  updatedAt: number
-}
-
-export type ProductListingRelayDeliveryStatus =
-  "pending" | "acked" | "rejected" | "timed_out"
-
-export type ProductListingDeliveryState =
-  | "pending"
-  | "partial"
-  | "delivered"
-  | "failed"
-  /** Exact signed bytes remain durable, but this unattempted stage cannot publish. */
-  | "superseded_unpublished"
-
-export interface ProductListingRelayTarget {
-  relayUrl: string
-  /** True only when this target came from the merchant's own relay settings. */
-  ownerSelected: boolean
-  /** Immutable source provenance; retries still recheck the current layer policy. */
-  appRelay?: boolean
-  personalRelay?: boolean
-  independentRelay?: boolean
-}
-
-export interface ProductListingRelayDelivery {
-  eventId: string
-  relayUrl: string
-  status: ProductListingRelayDeliveryStatus
-  attemptCount: number
-  lastAttemptAt?: number
-  acknowledgedAt?: number
-  rejectedAt?: number
-  timedOutAt?: number
-}
-
-/**
- * Durable delivery state for one exact, already-signed product-family revision.
- *
- * The signed events and relay targets are immutable. Delivery updates only the
- * corresponding event/relay outcome so a later tab can replay the same bytes
- * without asking the merchant to sign a mixed family revision.
- */
-export interface ProductListingDeliveryJob {
-  id: string
-  merchantPubkey: string
-  signedEvents: SignedPublicNostrEvent[]
-  relayTargets: ProductListingRelayTarget[]
-  relayDelivery: ProductListingRelayDelivery[]
-  /** Exact NIP-09 job required by this mixed product mutation, when present. */
-  companionDeletionJobId?: string
-  /** Newly signed fixed-shipping events that must be ACKed before this listing can leave. */
-  prerequisiteShippingEventIds?: string[]
-  /** False while a mixed mutation is still staging its deletion and local cache. */
-  readyForDelivery?: boolean
-  /** Local-only provenance for an explicitly re-signed terminal rejection. */
-  replacedByListingJobId?: string
-  /** Durable successor-side recovery intent, persisted before readiness. */
-  replacesRejectedListingJobId?: string
-  /** Local replay authority only; historical signed bytes and ACKs stay immutable. */
-  localReplaySupersededBy?: Record<string, string>
-  state: ProductListingDeliveryState
-  deliveryAttemptCount: number
-  lastAttemptAt?: number
-  nextRetryAt?: number
-  createdAt: number
-  updatedAt: number
-}
-
-/** One committed local product mutation. No worker may infer authority from an uncommitted row. */
-export interface LocalProductWriteIntent {
-  id: string
-  merchantPubkey: string
-  productAddressIds: string[]
-  /** Exact signed baseline accepted by the atomic local commit. */
-  sourceRevisions?: Array<{ addressId: string; eventId: string | null }>
-  listingJobId?: string
-  deletionJobId?: string
-  shippingEventIds: string[]
-  stockCheckpointId?: string
-  committedAt: number
-}
-
-/** Device-local signed revision frontier for one merchant-owned coordinate. */
-export interface LocalProductWriteFrontier {
-  id: string
-  merchantPubkey: string
-  /** Last signed product revision, if any; a deletion does not invent a listing. */
-  eventId: string | null
-  eventCreatedAt: number | null
-  /** Strongest local address deletion cutoff, kept across later writes. */
-  deletionEventId?: string
-  deletionCreatedAt?: number
-  intentId: string
-}
-
-/** Exact signed shipping prerequisite; delivery and ACK handling remain separate. */
-export interface LocalProductShippingJob {
-  id: string
-  merchantPubkey: string
-  signedEvent: SignedPublicNostrEvent
-  relayUrls: string[]
-  acknowledgedRelayUrls: string[]
-  createdAt: number
-}
-
-/** Order stock recovery evidence committed with its signed product revision. */
-export interface LocalProductStockCheckpoint {
-  id: string
-  merchantPubkey: string
-  orderId: string
-  productAddressId: string
-  sourceEventId: string
-  signedEventId: string
-  adjustment: {
-    key: string
-    addressId: string
-    sourceEventId: string
-    title: string
-    quantity: number
-    currentStock: number
-    nextStock: number
-    shortfall: number
-    targetMode?: "custom"
-  }
-  state: "pending" | "applied" | "unpublished"
-  committedAt: number
-}
-
-export interface CachedProfile {
-  pubkey: string
-  /** Exact newest observed kind-0 content, retained only for safe republish. */
-  rawContent?: string
-  eventId?: string
-  eventCreatedAt?: number
-  name?: string
-  displayName?: string
-  about?: string
-  picture?: string
-  banner?: string
-  nip05?: string
-  lud16?: string
-  website?: string
-  sourceRelayUrls?: string[]
-  cachedAt: number
-}
-
-export interface CachedOrderMessage {
-  id: string
-  orderId: string
-  type: string
-  senderPubkey: string
-  recipientPubkey: string
-  createdAt: number
-  rawContent: string
-  cachedAt: number
-}
-
-/**
- * NIP-65 relay list cache entry for an arbitrary pubkey.
- *
- * Used by the relay planner to route reads at an author's write relays
- * and writes at a recipient's read/inbox relays. Distinct from the
- * local user's relay-settings preferences (`RelaySettingsState`), which
- * describe what the user has configured rather than what is observed
- * for other pubkeys.
- */
-export interface CachedRelayList {
-  pubkey: string
-  /** Relays the pubkey reads from (NIP-65 marker `read` or unmarked). */
-  readRelayUrls: string[]
-  /** Relays the pubkey writes to (NIP-65 marker `write` or unmarked). */
-  writeRelayUrls: string[]
-  /** `created_at` of the kind-10002 event in seconds. */
-  eventCreatedAt: number
-  /** Event id used to resolve equal-timestamp replaceable events per NIP-01. */
-  eventId?: string
-  /** Relays the kind-10002 event was observed on, if known. */
-  sourceRelayUrls?: string[]
-  /** Local cache time in milliseconds. */
-  cachedAt: number
-}
-
-/** A validated, lowercase 32-byte Nostr public key for owner relay evidence. */
-declare const normalizedOwnerRelayListPubkeyBrand: unique symbol
-export type NormalizedOwnerRelayListPubkey = string & {
-  readonly [normalizedOwnerRelayListPubkeyBrand]: true
-}
-
-export type OwnerRelayListEvidenceState =
-  "declared" | "signed_empty" | "malformed"
-
-export type OwnerRelayListLookupCoverage =
-  "complete" | "partial" | "unavailable"
-
-export interface OwnerRelayListLookupEvidence {
-  sources?: import("../legacy/account-network-evidence").AccountNetworkReadEvidence["sources"]
-  observedAt: number
-  coverage: OwnerRelayListLookupCoverage
-  /** True only when this lookup returned a valid, owner-authored kind-10002. */
-  hadEvent: boolean
-  eventId?: string
-}
-
-/**
- * Exact signed NIP-65 frontier for the authenticated owner.
- *
- * This is deliberately separate from `CachedRelayList`: arbitrary-author
- * routing hints are prunable, while an owner's signed preference frontier is
- * account state and must survive cache-scope changes and pruning.
- */
-export interface OwnerRelayListEventEvidence {
-  state: OwnerRelayListEvidenceState
-  signedEvent: SignedPublicNostrEvent
-  preferences: Array<{
-    url: string
-    readEnabled: boolean
-    writeEnabled: boolean
-  }>
-  sourceRelayUrls: string[]
-  observedAt: number
-  completeObservedAt?: number
-  invalidRelayTagCount: number
-  duplicateRelayTagCount: number
-}
-
-export type NetworkPreferencePublishStatus =
-  | "pending"
-  | "acked"
-  | "rejected"
-  | "timed_out"
-  | "auth_required"
-  | "cancelled"
-  | "policy_blocked"
-  | "error"
-
-export type NetworkPreferenceReadbackStatus =
-  | "pending"
-  | "observed"
-  | "absent"
-  | "timed_out"
-  | "auth_required"
-  | "verification_unavailable"
-  | "unavailable"
-  | "policy_blocked"
-  | "cancelled"
-
-/** Content-free delivery evidence for one immutable signed-event target. */
-export interface NetworkPreferenceRelayOutcome {
-  relayUrl: string
-  publishStatus: NetworkPreferencePublishStatus
-  publishAttemptCount: number
-  publishAttemptedAt?: number
-  readbackStatus: NetworkPreferenceReadbackStatus
-  readbackAttemptCount: number
-  readbackAttemptedAt?: number
-  observedAt?: number
-}
-
-/** Exact signed NIP-65 work retained until shared readback or supersession. */
-export interface PendingOwnerRelayListDistribution {
-  signedEvent: SignedPublicNostrEvent
-  publishRelayUrls: string[]
-  relayOutcomes: NetworkPreferenceRelayOutcome[]
-  stagedAt: number
-}
-
-export interface OwnerRelayListEvidenceRecord {
-  pubkey: NormalizedOwnerRelayListPubkey
-  /** Canonical NIP-01 frontier, including signed-empty or malformed events. */
-  current?: OwnerRelayListEventEvidence
-  /** Latest non-malformed signed projection retained when `current` is malformed. */
-  lastUsable?: OwnerRelayListEventEvidence
-  pendingDistribution?: PendingOwnerRelayListDistribution
-  latestLookup: OwnerRelayListLookupEvidence
-  cachedAt: number
-}
-
-/** A validated, lowercase 32-byte Nostr public key. */
-declare const normalizedInboxDeclarationPubkeyBrand: unique symbol
-export type NormalizedInboxDeclarationPubkey = string & {
-  readonly [normalizedInboxDeclarationPubkeyBrand]: true
-}
-
-export type InboxDeclarationEvidenceState =
-  "declared" | "signed_empty" | "malformed"
-
-export type InboxDeclarationLookupCoverage =
-  "complete" | "partial" | "unavailable"
-
-/**
- * Most recent bounded declaration lookup for this account. This is stored
- * independently from the signed frontier so an incomplete or conflicting
- * observation cannot disappear after a process restart.
- */
-export interface InboxDeclarationLookupEvidence {
-  sources?: import("../legacy/account-network-evidence").AccountNetworkReadEvidence["sources"]
-  observedAt: number
-  coverage: InboxDeclarationLookupCoverage
-  /** True when the lookup returned an event, including unusable evidence. */
-  hadEvent: boolean
-  /** Valid signed event selected by that lookup, when one was available. */
-  eventId?: string
-}
-
-interface InboxDeclarationEventEvidenceBase {
-  state: InboxDeclarationEvidenceState
-  /** Exact, signature-validated kind-10050 event observed from the network. */
-  signedEvent: SignedPublicNostrEvent
-  /** Secure normalized relay tags, preserving their signed event order. */
-  secureRelayUrls: string[]
-  /** Secure normalized relays on which this exact event was observed. */
-  sourceRelayUrls: string[]
-  /**
-   * Shared discovery relays that returned this exact event. Optional for
-   * records written before shared-source confirmation was persisted.
-   */
-  sharedSourceRelayUrls?: string[]
-  /** Most recent local observation time in milliseconds. */
-  observedAt: number
-  /**
-   * Most recent time a bounded discovery plan completed while this exact
-   * event was the winning observed frontier. Partial reads never advance it.
-   */
-  completeObservedAt?: number
-}
-
-export interface DeclaredInboxDeclarationEventEvidence extends InboxDeclarationEventEvidenceBase {
-  state: "declared"
-}
-
-export interface SignedEmptyInboxDeclarationEventEvidence extends InboxDeclarationEventEvidenceBase {
-  state: "signed_empty"
-  secureRelayUrls: []
-}
-
-export interface MalformedInboxDeclarationEventEvidence extends InboxDeclarationEventEvidenceBase {
-  state: "malformed"
-  secureRelayUrls: []
-}
-
-export type InboxDeclarationEventEvidence =
-  | DeclaredInboxDeclarationEventEvidence
-  | SignedEmptyInboxDeclarationEventEvidence
-  | MalformedInboxDeclarationEventEvidence
-
-/**
- * Exact signed declaration staged durably before its first network attempt.
- * The immutable publish plan lets a later process retry the same bytes without
- * asking the signer to create a second replaceable event.
- */
-export interface PendingInboxDeclarationDistribution {
-  signedEvent: SignedPublicNostrEvent
-  publishRelayUrls: string[]
-  /** Canonical shared subset used to confirm a locally owned recovery batch. */
-  confirmationRelayUrls?: string[]
-  /** Older exact checkpoints may omit per-relay outcomes until first retry. */
-  relayOutcomes?: NetworkPreferenceRelayOutcome[]
-  stagedAt: number
-}
-
-/** One immutable shared-set readback attempt for an inbox recovery batch. */
-export interface InboxDeclarationCutoverConfirmationAttempt {
-  relayUrls: string[]
-  completedRelayUrls?: string[]
-  observedRelayUrls?: string[]
-  stagedAt?: number
-}
-
-/**
- * Hidden read-only inboxes retained while stale senders adopt a replacement.
- * The seven-day clock starts only after exact shared-set readback.
- */
-export interface InboxDeclarationCutoverRecovery {
-  policyVersion: number
-  replacementEventId: string
-  relayUrls: string[]
-  /** Signature of the exact locally staged replacement event. */
-  replacementEventSig?: string
-  /** Immutable shared-set attempts; exact completion of any one starts grace. */
-  confirmationAttempts?: InboxDeclarationCutoverConfirmationAttempt[]
-  /** @deprecated Legacy singleton confirmation plan accepted for up-conversion. */
-  confirmationRelayUrls?: string[]
-  /** @deprecated Legacy singleton completion evidence. */
-  completedRelayUrls?: string[]
-  /** @deprecated Legacy singleton exact-observation evidence. */
-  observedRelayUrls?: string[]
-  /** Prior-relay or confirmation-attempt URLs blocked by whole removal. */
-  policyBlockedRelayUrls?: string[]
-  readbackObservedAt?: number
-  expiresAt?: number
-}
-
-/**
- * Account-scoped, monotonic NIP-17 inbox-declaration evidence.
- *
- * `current` follows the NIP-01 replaceable-event frontier. `lastUsable` keeps
- * the latest validated declaration when a newer signed empty or malformed
- * replacement becomes current, so reads can remain recoverable without
- * misrepresenting the current write route.
- */
-export interface InboxDeclarationEvidenceRecord {
-  pubkey: NormalizedInboxDeclarationPubkey
-  current: InboxDeclarationEventEvidence
-  lastUsable?: DeclaredInboxDeclarationEventEvidence
-  pendingDistribution?: PendingInboxDeclarationDistribution
-  /** Canonical independent recovery batches, keyed by replacement event id. */
-  cutoverRecoveries?: InboxDeclarationCutoverRecovery[]
-  /** @deprecated Legacy singleton accepted only for durable up-conversion. */
-  cutoverRecovery?: InboxDeclarationCutoverRecovery
-  latestLookup?: InboxDeclarationLookupEvidence
-  cachedAt: number
-}
-
-export interface AccountNetworkFrontierReference {
-  eventId: string | null
-  createdAt: number | null
-}
-
-/** A local whole-relay cutoff tied to the signed frontiers it followed. */
-export interface AccountNetworkRelayExclusion {
-  relayUrl: string
-  committedAt: number
-  relayListFrontier: AccountNetworkFrontierReference
-  inboxDeclarationFrontier: AccountNetworkFrontierReference
-}
-
 /**
  * Compact local policy shared by every Conduit surface using this database.
  * It is not signed authority and contains no desired role representation.
@@ -690,121 +335,6 @@ export interface AccountNetworkLocalState {
   preferredRelayOrder: string[]
   /** Existing capability vocabulary; observations are never signed authority. */
   relayScans: RelayScanResult[]
-  updatedAt: number
-}
-
-/**
- * Strongest verified kind-3 snapshot observed for the authenticated owner.
- *
- * This public event is retained across relay-plan changes and restarts so a
- * later incomplete/omitting read cannot authorize an older replacement.
- * `pending` means the exact signed event may have reached a relay but no ACK
- * was observed; callers may retry that event but must not replace it.
- */
-export interface CachedOwnContactListSnapshot {
-  pubkey: string
-  event: SignedPublicNostrEvent
-  sourceRelayUrls: string[]
-  state: "observed" | "pending"
-  cachedAt: number
-}
-
-/**
- * Aggregate social signals for a product, keyed by the product's
- * coordinate (NIP-33 `kind:pubkey:d-tag`) or event id when available.
- *
- * This is a scaffold cache: counters are filled in by the social
- * hydrator over time and consumed by product card surfaces. UI must
- * treat any field as optional/stale until `cachedAt` is recent.
- */
-export interface CachedProductSocialSummary {
-  /** `kind:pubkey:d-tag` coordinate or event id. */
-  key: string
-  /** Number of distinct reaction (kind 7) events seen. */
-  reactionCount?: number
-  /** Number of distinct zap receipts (kind 9735) seen. */
-  zapCount?: number
-  /** Sum of zap receipts in millisats, when payable. */
-  zapAmountMsats?: number
-  /** Number of distinct comment (kind 1111) events seen. */
-  commentCount?: number
-  /** Number of distinct reviews (NIP-25 / merchant feedback) seen. */
-  reviewCount?: number
-  /** Local cache time in ms. */
-  cachedAt: number
-  /** Last verified-fresh timestamp in ms. */
-  verifiedAt?: number
-}
-
-export interface CachedNip05Verification {
-  /** Stable cache key for this pubkey + normalized NIP-05 identifier. */
-  id: string
-  pubkey: string
-  nip05: string
-  normalizedIdentifier: string
-  status: "valid" | "invalid" | "unknown"
-  reason?: string
-  checkedAt: number
-  expiresAt: number
-  cachedAt: number
-}
-
-export type CachedShopperTrustSignalState =
-  "available" | "partial" | "stale" | "unavailable"
-
-export interface CachedShopperTrustCoverage {
-  attemptedRelays: number
-  responsiveRelays: number
-  transportComplete: boolean
-  completeForPlan: boolean
-  truncated: boolean
-}
-
-export interface CachedShopperTrustSignal<T> {
-  state: CachedShopperTrustSignalState
-  value: T | null
-  observedAt?: number
-  coverage: CachedShopperTrustCoverage
-}
-
-/**
- * Aggregate public evidence for one merchant/shopper pair.
- *
- * Raw follow graphs, report content, zap comments, invoices, descriptions,
- * and other event payloads must never be stored in this projection.
- */
-export interface CachedShopperTrustSnapshot {
-  id: string
-  merchantPubkey: string
-  shopperPubkey: string
-  oldestEvent: CachedShopperTrustSignal<{ timestamp: number | null }>
-  followersObserved: CachedShopperTrustSignal<{ count: number }>
-  followsInCommon: CachedShopperTrustSignal<{ count: number }>
-  zapsSent: CachedShopperTrustSignal<{ count: number }>
-  zapsReceived: CachedShopperTrustSignal<{ count: number }>
-  reportsFromNetwork: CachedShopperTrustSignal<{
-    count: number
-    reporterCount: number
-  }>
-  degraded: boolean
-  cachedAt: number
-}
-
-export interface StoredPaymentAttempt {
-  id: string
-  orderId: string
-  buyerPubkey: string
-  merchantPubkey: string
-  amountMsats: number
-  currency: "SATS"
-  invoice?: string
-  paymentHash?: string
-  preimage?: string
-  feeMsats?: number
-  zapRequestId?: string
-  zapReceiptId?: string
-  proofDeliveryStatus: "pending" | "sent" | "retry_needed"
-  createdAt: number
   updatedAt: number
 }
 
@@ -840,147 +370,6 @@ export interface StoredWalletCredential {
   createdAt: number
   updatedAt: number
 }
-
-/**
- * App-owned durable cart payload.
- *
- * Core owns only the IndexedDB transaction boundary. Market validates and
- * interprets the opaque lines so cart persistence cannot make Core depend on
- * an app package.
- */
-export interface StoredShoppingCart {
-  id: string
-  version: number
-  revision: number
-  nextSequence: number
-  lines: unknown[]
-  migratedAt: number
-  updatedAt: number
-}
-
-/** How the buyer initiated payment for this order. */
-export type OrderCheckoutMode =
-  | "anonymous_public_zap"
-  | "public_zap_as_shopper"
-  | "public_zap"
-  | "private_checkout"
-  | "pay_later"
-  | "external_wallet"
-
-export type OrderPublicZapSigner = "anon" | "shopper"
-
-export type OrderBuyerIdentityKind = "signed_in" | "guest_ephemeral"
-
-export interface OrderGuestContact {
-  email?: string
-  phone?: string
-}
-
-/**
- * Buyer-input address validity (CND-127). Distinct from
- * {@link OrderLifecycle.shippingZoneEligibility}, which is the merchant
- * fulfillment-coverage check.
- */
-export type OrderAddressValidity =
-  "not_required" | "valid" | "missing" | "inconsistent" | "unknown"
-
-/** Merchant shipping-zone coverage for the destination. */
-export type OrderShippingZoneEligibility =
-  "not_required" | "eligible" | "ineligible" | "unknown"
-
-export type OrderDeliveryStatus = "not_started" | "pending" | "sent" | "failed"
-
-/**
- * Which write lane delivered the kind-16 order message (CND-208):
- * the recipient's declared NIP-17 inbox, or the temporary bounded
- * compatibility route used only while no usable declaration exists.
- */
-export type OrderDeliveryRoute = "declared_inbox" | "compatibility_order"
-
-export type OrderRelayDeliveryStatus =
-  | "pending"
-  | "acked"
-  | "rejected"
-  | "timed_out"
-  | "auth_required"
-  | "cancelled"
-  | "policy_blocked"
-  | "error"
-
-export interface OrderRelayDelivery {
-  relayUrl: string
-  source: "declared" | "recipient_nip65" | "compatibility_registry"
-  status: OrderRelayDeliveryStatus
-  attemptCount: number
-  /** Monotonic attempt fence for late relay outcomes. */
-  attemptGeneration?: number
-  lastAttemptAt?: number
-  acknowledgedAt?: number
-  rejectedAt?: number
-  timedOutAt?: number
-}
-
-export interface OrderRelayRoutingAuthority {
-  /** Validated merchant-authored kind:10050 event used for this plan. */
-  eventId: string
-  eventCreatedAt: number
-  pubkey: string
-  kind: 10_050
-  /** Exact secure relay projection authorized by the signed declaration. */
-  relayUrls: string[]
-}
-
-export interface OrderRelayCompatibilityPlan {
-  /** Exact validated-order targets selected from the approved registry. */
-  relayUrls: string[]
-}
-
-/**
- * Content-safe retry state for the exact signed recipient gift wrap. The
- * encrypted wrap may be replayed to failed targets without retaining rumor
- * plaintext, signer material, or relay failure strings.
- */
-export interface OrderRelayDeliveryRecord {
-  /** Stable id of the plaintext rumor before it was gift-wrapped. */
-  rumorId?: string
-  signedRecipientWrap: SignedPublicNostrEvent
-  route: OrderDeliveryRoute
-  /** Signed kind:10050 authority for declared-inbox retries. */
-  routingAuthority?: OrderRelayRoutingAuthority
-  /** Exact bounded compatibility plan; never expanded by retry discovery. */
-  compatibilityPlan?: OrderRelayCompatibilityPlan
-  relayDelivery: OrderRelayDelivery[]
-  deliveryAttemptCount: number
-  /** Monotonic batch fence for late timeout and rejection outcomes. */
-  deliveryAttemptGeneration?: number
-  retryCount: number
-  nextRetryAt?: number
-  deliveryLeaseOwner?: string
-  deliveryLeaseExpiresAt?: number
-  createdAt: number
-  updatedAt: number
-  expiresAt: number
-}
-
-export type OrderInvoiceStatus =
-  "not_requested" | "requesting" | "received" | "manual_required" | "failed"
-
-export type OrderPaymentStatus =
-  "not_started" | "paying" | "paid" | "manual_required" | "failed" | "ambiguous"
-
-export type OrderProofDeliveryStatus =
-  "not_started" | "pending" | "sent" | "retry_needed" | "failed"
-
-export type OrderZapReceiptStatus =
-  | "not_applicable"
-  | "waiting"
-  | "observed"
-  | "receipt_not_observed"
-  | "timed_out"
-
-/** Coarse bucket used for Orders list filtering (All/Pending/In progress/...). */
-export type OrderLifecyclePhase =
-  "pending" | "in_progress" | "completed" | "failed" | "cancelled"
 
 /**
  * The buyer-selected local payment target for this order.
@@ -1164,54 +553,6 @@ export interface OrderLifecycle {
   createdAt: number
   updatedAt: number
   completedAt?: number
-}
-
-/** Durable merchant inventory, separate from the relay-scoped product cache. */
-export interface MerchantInventoryPublicationJob {
-  id: string
-  state: "awaiting_signature" | "signed" | "delivered" | "superseded"
-  /** Immutable accepted local revision; signing must follow this sequence. */
-  revision: number
-  createdAt: number
-  productStock?: number
-  draft?: {
-    pubkey: string
-    kind: number
-    created_at: number
-    tags: string[][]
-    content: string
-  }
-  signedEvent?: SignedPublicNostrEvent
-}
-
-export interface MerchantInventoryProduct {
-  coordinate: string
-  merchantPubkey: string
-  /** Undefined means genuinely untracked, never zero or infinity. */
-  stock?: number
-  revision: number
-  sourceProductEvent: SignedPublicNostrEvent
-  signedProductEvent: SignedPublicNostrEvent
-  publicationJobs: MerchantInventoryPublicationJob[]
-}
-
-export interface MerchantInventoryAcceptedOrder {
-  orderId: string
-  merchantPubkey: string
-  identityBinding: string
-  termsBinding: string
-  /** Exact validated order snapshot encrypted by the account-owned device store. */
-  evidence: string
-  /** Absent only on legacy preview records awaiting account-owned repair. */
-  evidenceFormat?: "device-encrypted-v1"
-  evidenceBinding?: string
-  items: Array<{
-    productCoordinate: string
-    method: "ordinary"
-    quantity: number
-    remainingStock?: number
-  }>
-  acceptedAt: number
 }
 
 export class ConduitDB extends Dexie {

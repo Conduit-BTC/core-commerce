@@ -21,7 +21,7 @@ import {
   type ProfileMap,
   type SelectedProfileContext,
 } from "../legacy/profile-cache"
-import type { Profile } from "../types"
+import type { Profile } from "../protocol/identity"
 
 const PROFILE_STALE_TIME_MS = 30 * 60_000
 const EMPTY_PROFILE_MAP: ProfileMap = {}

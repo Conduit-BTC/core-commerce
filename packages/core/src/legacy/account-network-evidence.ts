@@ -8,34 +8,21 @@ import type {
   PublicRelayReadDiagnosticsResult,
   PublicRelayReadResult,
 } from "../platform-web/relay/relay-reader"
+import type {
+  AccountNetworkCoverage,
+  AccountNetworkReadAvailability,
+  AccountNetworkReadEvidence,
+} from "../protocol/network"
 import { getEventSourceRelayUrls } from "../protocol/kernel"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import { isVerifiedNostrEvent } from "./verified-public-event"
 
-/** Account Network meaning, independent of transport, persistence and UI. */
-export type AccountNetworkCoverage = "complete" | "partial" | "unavailable"
-export type AccountNetworkReadAvailability =
-  | "complete"
-  | "partial"
-  | "auth_required"
-  | "timed_out"
-  | "verification_unavailable"
-  | "unavailable"
-  | "policy_blocked"
-  | "cancelled"
-
-export interface AccountNetworkReadEvidence {
-  coverage: AccountNetworkCoverage
-  sources: Array<{
-    relayUrl: string
-    availability: AccountNetworkReadAvailability
-  }>
-  attemptedRelayUrls: string[]
-  successfulRelayUrls: string[]
-  failedRelayUrls: string[]
-  cappedRelayUrls: string[]
-  /** Coverage is scoped to admitted targets; policy-blocked targets remain explicit. */
-  scopeRelayUrls: string[]
+// These three read-evidence types are part of the stored network records, so
+// they are declared with them in protocol/network and re-exported here.
+export type {
+  AccountNetworkCoverage,
+  AccountNetworkReadAvailability,
+  AccountNetworkReadEvidence,
 }
 
 type ReadObservation = Partial<PublicRelayReadDiagnosticsResult> &

@@ -1,4 +1,5 @@
-import type { ConduitDB, MerchantInventoryProduct } from "../../db"
+import type { ConduitDB } from "../../db"
+import type { MerchantInventoryProduct } from "../../protocol/catalog"
 import { parseProductEvent } from "../../legacy/products"
 import { verifySignedEventBatches } from "../../platform-web/relay/relay-reader"
 import {

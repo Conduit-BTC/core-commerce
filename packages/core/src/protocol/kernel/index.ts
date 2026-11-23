@@ -1,5 +1,6 @@
 export * from "./client-error"
 export * from "./kinds"
+export * from "./model"
 export * from "./relay-read-provenance"
 export * from "./relay-wire-limits"
 export * from "./replaceable-safety"

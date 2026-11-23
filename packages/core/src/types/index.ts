@@ -1,3 +1,8 @@
+import type { ProductImage, ProductSpecification } from "../protocol/catalog"
+import type { Profile } from "../protocol/identity"
+import type { EventId, Pubkey, Signature } from "../protocol/kernel"
+import type { RelayConfig } from "../protocol/network"
+import type { ShippingAddress, ShippingOption } from "../protocol/shipping"
 import type { VerifiedNostrEvent } from "../legacy/verified-public-event"
 import type { ShippingPolicyQuote } from "../legacy/shipping-policy"
 import type {
@@ -7,16 +12,23 @@ import type {
   ProductZapMessagePolicy,
 } from "../schemas"
 
-// Nostr primitives
-export type Pubkey = string
-export type EventId = string
-export type Signature = string
+// Plain shared types live in the owning protocol module's model.ts and are
+// re-exported here so existing imports of "../types" keep working. The types
+// still declared below reference zod-inferred or legacy types and move when
+// those do (restructure map, step 4).
+export type {
+  EventId,
+  ProductImage,
+  ProductSpecification,
+  Profile,
+  Pubkey,
+  RelayConfig,
+  ShippingAddress,
+  ShippingOption,
+  Signature,
+}
 
 // Product types
-export interface ProductSpecification {
-  key: string
-  value: string
-}
 
 export interface Product {
   id: string
@@ -94,24 +106,6 @@ export interface Product {
   updatedAt: number
 }
 
-export interface ProductImage {
-  url: string
-  alt?: string
-}
-
-// Profile types
-export interface Profile {
-  pubkey: Pubkey
-  name?: string
-  displayName?: string
-  about?: string
-  picture?: string
-  banner?: string
-  nip05?: string
-  lud16?: string
-  website?: string
-}
-
 // Order types
 export type OrderStatus = KnownOrderStatus
 
@@ -159,30 +153,4 @@ export interface OrderItem {
     currency: string
     normalizedCurrency: string
   }
-}
-
-export interface ShippingAddress {
-  name: string
-  street: string
-  city: string
-  state?: string
-  postalCode: string
-  country: string
-}
-
-// Relay types
-export interface RelayConfig {
-  url: string
-  read: boolean
-  write: boolean
-}
-
-// Shipping types
-export interface ShippingOption {
-  id: string
-  name: string
-  price: number
-  currency: string
-  estimatedDays?: string
-  regions: string[]
 }

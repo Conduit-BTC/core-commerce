@@ -1,4 +1,4 @@
-import type { StoredMessage } from "../../db"
+import type { StoredMessage } from "./model"
 import type { ParsedDirectMessage } from "../../legacy/private-message-primitives"
 
 export function cachedDirectMessageRow(

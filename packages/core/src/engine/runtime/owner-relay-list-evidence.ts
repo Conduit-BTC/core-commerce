@@ -6,7 +6,7 @@ import {
   interpretAccountNetworkRead,
   reconcileAccountNetworkReadDiagnostics,
 } from "../../legacy/account-network-evidence"
-import { type OwnerRelayListEvidenceRecord } from "../../db"
+import { type OwnerRelayListEvidenceRecord } from "../../protocol/network"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   fetchPublicEventsWithDiagnostics,
