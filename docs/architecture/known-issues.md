@@ -173,6 +173,29 @@ Small:
 - `db` is still exported by `src/internal.ts` and `src/db/index.ts` for the
   ten test files that use it.
 
+## From the payment evidence change (2026-11-23)
+
+- A buyer's valid payment secret does not make the merchant's side show the
+  order as paid; only the merchant's wallet check or manual confirmation
+  does. Letting a matching payment secret count on the merchant's side would
+  also accept the order and consume stock, so it was left for a decision.
+- In mock mode the buyer's timeline says "Payment sent … COMPLETE" and
+  "Sending receipt to merchant: IN PROGRESS" although the buyer never paid,
+  which now sits next to "Paid: confirmed by the merchant".
+- An order that is paid only because of a shipping update or a shipped or
+  delivered status shows no evidence line; neither does one paid from the
+  buyer's proof with no local record.
+- The screens cannot tell an explicit merchant confirmation from an older
+  paid message without the field.
+- A recovery write for a receipt-only payment attempt sets the evidence to
+  empty, which would replace a payment-secret value recorded earlier for the
+  same order.
+- A saved wallet-confirmation checkpoint from before this change no longer
+  matches on replay and stops that automation run (development profiles on
+  this branch only).
+- The rule that a wallet confirmation must carry evidence
+  "merchant_wallet" has no unit test of its own.
+
 ## From the automatic inbox work
 
 - Two tabs checking out at once can each sign an inbox list.
