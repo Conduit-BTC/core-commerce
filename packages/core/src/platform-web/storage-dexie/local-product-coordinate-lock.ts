@@ -1,4 +1,4 @@
-import { db } from "../../db"
+import { db } from "./database"
 
 /**
  * Serialize device-local product mutations. Never hold this lock across signer

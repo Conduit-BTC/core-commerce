@@ -1,10 +1,7 @@
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js"
-import {
-  db,
-  type ConduitDB,
-  type MerchantInventoryAcceptedOrder,
-} from "../../db"
+import { db, type ConduitDB } from "./database"
+import type { MerchantInventoryAcceptedOrder } from "../../protocol/orders"
 import {
   CommerceInboxStore,
   type InboxCipher,

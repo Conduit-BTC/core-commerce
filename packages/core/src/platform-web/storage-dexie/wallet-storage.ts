@@ -1,4 +1,4 @@
-import { db } from "../../db/index"
+import { db } from "./database"
 import { getAccountSigner } from "../../engine/account/session-signer"
 import { getNwcUriFingerprint } from "../../wallets/nwc/nwc"
 import {
