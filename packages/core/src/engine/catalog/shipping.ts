@@ -33,7 +33,7 @@ import {
   type PublicRelayReadOptions,
   type PublicRelayReadResult,
 } from "../../platform-web/relay/relay-reader"
-import { filterEligibleAccountRelayTargets } from "../../legacy/account-network-local-state"
+import { filterEligibleAccountRelayTargets } from "../account/account-network-local-state"
 import type { RelayTarget } from "../../protocol/network/relay-authority"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../account/network-preferences"
 import { getRelayLists } from "../runtime/relay-list"

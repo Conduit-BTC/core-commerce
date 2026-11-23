@@ -46,7 +46,7 @@ import {
 import { getAccountSigner } from "../engine/account/session-signer"
 import type { CachedOrderMessage, CachedProfile, StoredMessage } from "../db"
 import { config } from "../config"
-import { configuredRelayTargets } from "./account-network-local-state"
+import { configuredRelayTargets } from "../engine/account/account-network-local-state"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,

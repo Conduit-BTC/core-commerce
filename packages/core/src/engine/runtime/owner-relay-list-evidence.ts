@@ -15,41 +15,49 @@ import {
 import { type SignedPublicNostrEvent } from "../../protocol/kernel"
 import {
   OWNER_RELAY_LIST_FETCH_LIMIT,
-  type OwnerRelayListEventObservation,
   type OwnerRelayListObservation,
   type OwnerRelayListResolution,
-  type ResolveOwnerRelayListOptions,
-  processEvidence,
   normalizeOwnerRelayListPubkey,
   OwnerRelayListEvidenceUnavailableError,
+  toSignedOwnerRelayListEvent,
+  newestEvent,
+  resolutionFromRecord,
+} from "../../protocol/network/owner-relay-list-evidence-record"
+import type { OwnerRelayListEventObservation } from "../ports/owner-relay-list-evidence-repository"
+import {
+  type ResolveOwnerRelayListOptions,
+  processEvidence,
   reconcileOwnerRelayListEvidence,
   accountNetworkDiscoveryRelayUrls,
   ownerAuthorizedLookupRelayPlan,
-  toSignedOwnerRelayListEvent,
-  newestEvent,
   eventSourceRelayUrls,
-  resolutionFromRecord,
-} from "../../legacy/owner-relay-list-evidence-store"
+} from "./owner-relay-list-evidence-store"
+export type {
+  NormalizedOwnerRelayListPubkey,
+  NetworkPreferenceRelayOutcome,
+  OwnerRelayListEvidenceRecord,
+  OwnerRelayListEventEvidence,
+  OwnerRelayListEvidenceState,
+  OwnerRelayListLookupCoverage,
+  OwnerRelayListLookupEvidence,
+  PendingOwnerRelayListDistribution,
+} from "../../protocol/network/model"
+export type {
+  OwnerRelayListEventObservation,
+  ReconcileOwnerRelayListEvidenceInput,
+  OwnerRelayListEvidenceRepository,
+} from "../ports/owner-relay-list-evidence-repository"
 export {
-  type NormalizedOwnerRelayListPubkey,
-  type NetworkPreferenceRelayOutcome,
-  type OwnerRelayListEvidenceRecord,
-  type OwnerRelayListEventEvidence,
-  type OwnerRelayListEvidenceState,
-  type OwnerRelayListLookupCoverage,
-  type OwnerRelayListLookupEvidence,
-  type PendingOwnerRelayListDistribution,
-  type OwnerRelayListEventObservation,
-  type ReconcileOwnerRelayListEvidenceInput,
   type StageOwnerRelayListDistributionInput,
   OwnerRelayListDistributionConflictError,
-  type OwnerRelayListEvidenceRepository,
   type OwnerRelayListResolutionState,
   type OwnerRelayListObservation,
   type OwnerRelayListResolution,
+  normalizeOwnerRelayListPubkey,
+} from "../../protocol/network/owner-relay-list-evidence-record"
+export {
   type ResolveOwnerRelayListOptions,
   type ReadRetainedOwnerRelayListOptions,
-  normalizeOwnerRelayListPubkey,
   applyOwnerRelayListEvidenceReconciliation,
   applyOwnerRelayListDistributionStage,
   applyOwnerRelayListDistributionOutcomes,
@@ -60,7 +68,7 @@ export {
   accountNetworkDiscoveryRelayUrls,
   readRetainedOwnerRelayList,
   __resetOwnerRelayListEvidenceForTests,
-} from "../../legacy/owner-relay-list-evidence-store"
+} from "./owner-relay-list-evidence-store"
 
 export async function resolveOwnerRelayList(
   pubkey: string,

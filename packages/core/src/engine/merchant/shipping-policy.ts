@@ -5,7 +5,7 @@ import type {
   UnsignedNostrEvent,
 } from "../ports/nostr-event-signer"
 import type { ConduitAppId } from "../../protocol/kernel"
-import { publishWithPlanner } from "../../legacy/relay-publish"
+import { publishWithPlanner } from "../runtime/relay-publish"
 import {
   buildShippingOptionDeletionEventDraft,
   getShippingOptionsByCoordinatesDetailed,

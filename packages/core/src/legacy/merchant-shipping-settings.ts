@@ -4,7 +4,7 @@ import type {
 } from "../engine/ports/nostr-event-signer"
 import { getAccountSigner } from "../engine/account/session-signer"
 import { config } from "../config"
-import { configuredRelayTargets } from "./account-network-local-state"
+import { configuredRelayTargets } from "../engine/account/account-network-local-state"
 import type { ConduitDB } from "../db"
 import { SHIPPING_COUNTRIES } from "../protocol/shipping"
 import { InvalidMerchantShippingEvidenceError } from "../protocol/shipping/merchant-shipping-settings-evidence"
@@ -21,7 +21,7 @@ import {
   type RelayTarget,
 } from "../protocol/network/relay-authority"
 import { fetchSignedEventsFanoutDetailed } from "../platform-web/relay/relay-reader"
-import { publishWithPlanner } from "./relay-publish"
+import { publishWithPlanner } from "../engine/runtime/relay-publish"
 import {
   compareReplaceableEventFrontiers,
   type SignedPublicNostrEvent,

@@ -1,5 +1,5 @@
 import { config } from "../../config"
-import { configuredRelayTargets } from "../../legacy/account-network-local-state"
+import { configuredRelayTargets } from "../account/account-network-local-state"
 
 /** Public catalog/display reads; never purchase or mutation authority. */
 export type PublicReadScope = "public_feed"

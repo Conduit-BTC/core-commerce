@@ -13,14 +13,20 @@ import {
   cloneInboxDeclarationEvidenceRecord,
   getActiveInboxCutoverRecoveryRelayUrls,
   getInboxDeclarationEvidence,
-  InboxDeclarationEvidenceUnavailableError,
   mergeInboxDeclarationEvidenceBatch as mergeInboxDeclarationEvidenceBatchDurably,
+} from "../engine/messaging/inbox-declaration-evidence"
+import {
+  InboxDeclarationEvidenceUnavailableError,
   normalizeInboxDeclarationEvidencePubkey,
-  type InboxDeclarationEvidenceRecord,
-  type InboxDeclarationEvidenceRepository,
-  type MergeInboxDeclarationEvidenceInput,
-  type NetworkPreferenceRelayOutcome,
-} from "./inbox-declaration-evidence"
+} from "../protocol/network/inbox-declaration-evidence-record"
+import type {
+  InboxDeclarationEvidenceRecord,
+  NetworkPreferenceRelayOutcome,
+} from "../protocol/network/model"
+import type {
+  InboxDeclarationEvidenceRepository,
+  MergeInboxDeclarationEvidenceInput,
+} from "../engine/ports/inbox-declaration-evidence-repository"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
   type fetchPublicEventsWithDiagnostics,
@@ -31,10 +37,8 @@ import {
   normalizePublicOrIsolatedE2eRelayHints,
   normalizeSecureOrIsolatedE2eRelayUrls,
 } from "../engine/runtime/relay-settings"
-import {
-  readRetainedOwnerRelayList,
-  type OwnerRelayListEvidenceRepository,
-} from "./owner-relay-list-evidence-store"
+import { readRetainedOwnerRelayList } from "../engine/runtime/owner-relay-list-evidence-store"
+import type { OwnerRelayListEvidenceRepository } from "../engine/ports/owner-relay-list-evidence-repository"
 import type { SignedPublicNostrEvent } from "../protocol/kernel"
 import {
   isVerifiedNostrEvent,

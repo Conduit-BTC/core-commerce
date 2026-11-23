@@ -24,10 +24,8 @@ import {
   recordRelayFailure,
   recordRelaySuccess,
 } from "./relay-health"
-import {
-  filterEligibleAccountRelayTargets,
-  type AccountNetworkLocalStateRepository,
-} from "../../legacy/account-network-local-state"
+import { filterEligibleAccountRelayTargets } from "../../engine/account/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../../engine/ports/account-network-local-state-repository"
 import {
   mergeRelayTargets,
   selectRelayTargets,

@@ -1,5 +1,6 @@
 // Account network local state: the account pubkey rule and the clone, timestamp and empty-state helpers.
 
+import type { SignedPublicNostrEvent } from "../kernel"
 import { createDefaultAccountNetworkRoutingPolicy } from "./account-network-routing-policy"
 import type { AccountNetworkLocalState } from "./model"
 
@@ -58,4 +59,16 @@ export function emptyAccountNetworkLocalState(
     relayScans: [],
     updatedAt: assertTimestamp(now(), "Account network local state updatedAt"),
   }
+}
+
+export interface AccountNetworkAuthoritativeReadds {
+  relayList?: SignedPublicNostrEvent
+  inboxDeclaration?: SignedPublicNostrEvent
+  updatedAt?: number
+}
+
+export interface AccountNetworkRelayOperation<T> {
+  relayUrl: string
+  equivalenceKey: string
+  value: T
 }

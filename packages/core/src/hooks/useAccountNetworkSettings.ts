@@ -19,11 +19,11 @@ import { useConduitSession } from "../react/ConduitSessionContext"
 import {
   configuredRelayTargets,
   dexieAccountNetworkLocalStateRepository,
-  emptyAccountNetworkLocalState,
   filterEligibleAccountRelayTargets,
   subscribeAccountNetworkLocalState,
-  type AccountNetworkLocalState,
-} from "../legacy/account-network-local-state"
+} from "../engine/account/account-network-local-state"
+import { emptyAccountNetworkLocalState } from "../protocol/network/account-network-local-state"
+import type { AccountNetworkLocalState } from "../protocol/network/model"
 import {
   markAccountNetworkSetupPrompt,
   setAccountNetworkRoutingSourceEnabled,
@@ -36,11 +36,11 @@ import {
   reorderAccountNetworkRelays,
   retryAccountNetworkMutation,
   reviewAccountNetworkMutation,
-  type AccountNetworkMutationAction,
   type AccountNetworkMutationResult,
-  type AccountNetworkSignedKind,
   type ReviewedAccountNetworkMutation,
-} from "../legacy/account-network-mutation"
+} from "../engine/account/account-network-mutation"
+import type { AccountNetworkMutationAction } from "../protocol/network/account-network-mutation"
+import type { AccountNetworkSignedKind } from "../engine/ports/account-network-mutation-repository"
 
 import { EVENT_KINDS } from "../protocol/kernel"
 import {

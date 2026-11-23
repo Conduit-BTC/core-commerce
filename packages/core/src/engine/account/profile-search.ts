@@ -14,7 +14,7 @@ import {
 import {
   filterEligibleAccountRelayTargets,
   configuredRelayTargets,
-} from "../../legacy/account-network-local-state"
+} from "./account-network-local-state"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,

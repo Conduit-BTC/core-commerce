@@ -6,7 +6,7 @@ import {
   type AccountNetworkPreferenceFacts,
 } from "../../protocol/network/account-network-evidence"
 import { config } from "../../config"
-import type { AccountNetworkLocalState } from "../../legacy/account-network-local-state"
+import type { AccountNetworkLocalState } from "../../protocol/network/model"
 import type { AccountNetworkPreferencesReconciliation } from "./network-preferences"
 import type { RelayAuthEvidenceState } from "../../platform-web/relay/relay-executor"
 import {

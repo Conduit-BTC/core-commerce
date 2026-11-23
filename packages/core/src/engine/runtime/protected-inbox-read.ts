@@ -4,10 +4,8 @@ import {
   type RelayAuthOutcome,
   type RelayQueryResult,
 } from "../../platform-web/relay/relay-executor"
-import {
-  filterEligibleAccountRelayTargets,
-  type AccountNetworkLocalStateRepository,
-} from "../../legacy/account-network-local-state"
+import { filterEligibleAccountRelayTargets } from "../account/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import {
   mergeRelayTargets,
   selectRelayTargets,

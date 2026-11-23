@@ -1,36 +1,36 @@
-import { config } from "../config"
+import { config } from "../../config"
 import type {
   AccountNetworkFrontierReference,
   AccountNetworkLocalState,
   AccountNetworkRelayExclusion,
-} from "../db"
+} from "../../protocol/network/model"
 import {
   createDefaultAccountNetworkRoutingPolicy,
   isAccountNetworkRoutingSourceEnabled,
   migrateLegacyAccountNetworkRoutingPolicy,
   normalizeAccountNetworkRoutingPolicy,
   type AccountNetworkRoutingPolicy,
-} from "../protocol/network/account-network-routing-policy"
-import { EVENT_KINDS } from "../protocol/kernel"
+} from "../../protocol/network/account-network-routing-policy"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-} from "../engine/runtime/relay-settings"
+} from "../runtime/relay-settings"
 import {
   normalizeRelaySettingsState,
   RELAY_SETTINGS_STORAGE_VERSION,
   type RelayScanResult,
   type RelaySettingsState,
-} from "../protocol/network"
-import type { SignedPublicNostrEvent } from "../protocol/kernel"
-import { isVerifiedNostrEvent } from "../protocol/kernel"
+} from "../../protocol/network"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel"
+import { isVerifiedNostrEvent } from "../../protocol/kernel"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayGrant,
   type RelayOperation,
   type RelayTarget,
-} from "../protocol/network/relay-authority"
+} from "../../protocol/network/relay-authority"
 import {
   ACCOUNT_NETWORK_LOCAL_STATE_VERSION,
   HEX_64,
@@ -39,41 +39,16 @@ import {
   emptyAccountNetworkLocalState,
   normalizeAccountNetworkPubkey,
   requireAccountPubkey,
-} from "../protocol/network/account-network-local-state"
-import type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
+  type AccountNetworkAuthoritativeReadds,
+  type AccountNetworkRelayOperation,
+} from "../../protocol/network/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import {
   createDexieAccountNetworkLocalStateRepository,
   observeAccountNetworkLocalStateRow,
-} from "../platform-web/storage-dexie/account-network-local-state-repository"
-
-export type {
-  AccountNetworkFrontierReference,
-  AccountNetworkLocalState,
-  AccountNetworkRelayExclusion,
-} from "../db"
-
-export {
-  ACCOUNT_NETWORK_LOCAL_STATE_VERSION,
-  emptyAccountNetworkLocalState,
-  normalizeAccountNetworkPubkey,
-  type NormalizedAccountNetworkPubkey,
-} from "../protocol/network/account-network-local-state"
+} from "../../platform-web/storage-dexie/account-network-local-state-repository"
 
 const LEGACY_ACCOUNT_NETWORK_LOCAL_STATE_VERSION = 1
-
-export type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
-
-export interface AccountNetworkAuthoritativeReadds {
-  relayList?: SignedPublicNostrEvent
-  inboxDeclaration?: SignedPublicNostrEvent
-  updatedAt?: number
-}
-
-export interface AccountNetworkRelayOperation<T> {
-  relayUrl: string
-  equivalenceKey: string
-  value: T
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -725,11 +700,11 @@ async function currentOwnerGrantSelection(
   relayUrl: string,
   repositories?: {
     owner?: Pick<
-      import("../engine/runtime/owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
+      import("../runtime/owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
       "get"
     >
     inbox?: Pick<
-      import("./inbox-declaration-evidence").InboxDeclarationEvidenceRepository,
+      import("../ports/inbox-declaration-evidence-repository").InboxDeclarationEvidenceRepository,
       "get"
     >
   }
@@ -740,7 +715,7 @@ async function currentOwnerGrantSelection(
     (grant.kind === "owner_selection" && grant.eventKind === 10002)
   ) {
     const { readRetainedOwnerRelayList } =
-      await import("./owner-relay-list-evidence-store")
+      await import("../runtime/owner-relay-list-evidence-store")
     const retained = await readRetainedOwnerRelayList(pubkey, {
       durableOnly: true,
       durableEvidenceRepository: repositories?.owner,
@@ -778,8 +753,8 @@ async function currentOwnerGrantSelection(
     { readRetainedInboxDeclarationEvidence },
     { getActiveInboxCutoverRecoveryRelayUrls },
   ] = await Promise.all([
-    import("./private-message-retained-evidence"),
-    import("./inbox-declaration-evidence"),
+    import("../../legacy/private-message-retained-evidence"),
+    import("../messaging/inbox-declaration-evidence"),
   ])
   const retained = await readRetainedInboxDeclarationEvidence(pubkey, {
     durableEvidenceRepository: repositories?.inbox,
@@ -819,11 +794,11 @@ export async function filterEligibleAccountRelayTargets(input: {
   operation: RelayOperation
   repository?: Pick<AccountNetworkLocalStateRepository, "get">
   ownerRelayListEvidenceRepository?: Pick<
-    import("../engine/runtime/owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
+    import("../runtime/owner-relay-list-evidence").OwnerRelayListEvidenceRepository,
     "get"
   >
   inboxDeclarationEvidenceRepository?: Pick<
-    import("./inbox-declaration-evidence").InboxDeclarationEvidenceRepository,
+    import("../ports/inbox-declaration-evidence-repository").InboxDeclarationEvidenceRepository,
     "get"
   >
   propagatePolicyReadErrors?: boolean
@@ -939,7 +914,7 @@ export async function filterEligibleAccountRelayTargets(input: {
         ) {
           try {
             const { readRetainedInboxDeclaration } =
-              await import("./private-message-retained-evidence")
+              await import("../../legacy/private-message-retained-evidence")
             const declaration = await readRetainedInboxDeclaration(
               grant.recipientPubkey,
               {

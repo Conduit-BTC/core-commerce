@@ -29,8 +29,8 @@ import { config } from "../config"
 import {
   configuredRelayTargets,
   filterEligibleAccountRelayTargets,
-  type AccountNetworkLocalStateRepository,
-} from "./account-network-local-state"
+} from "../engine/account/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,

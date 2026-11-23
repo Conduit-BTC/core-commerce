@@ -15,18 +15,16 @@ import {
   type OwnerRelayListEvidenceRecord,
   type ResolveOwnerRelayListOptions,
 } from "../runtime/owner-relay-list-evidence"
-import {
-  dexieInboxDeclarationEvidenceRepository,
-  normalizeInboxDeclarationEvidencePubkey,
-  type InboxDeclarationEvidenceRecord,
-} from "../../legacy/inbox-declaration-evidence"
+import { dexieInboxDeclarationEvidenceRepository } from "../messaging/inbox-declaration-evidence"
+import { normalizeInboxDeclarationEvidencePubkey } from "../../protocol/network/inbox-declaration-evidence-record"
+import type { InboxDeclarationEvidenceRecord } from "../../protocol/network/model"
 import {
   applyAuthoritativeAccountNetworkReadds,
   configuredRelayTargets,
   dexieAccountNetworkLocalStateRepository,
   normalizeAccountNetworkLocalState,
-  type AccountNetworkLocalStateRepository,
-} from "../../legacy/account-network-local-state"
+} from "./account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import {
   readRetainedInboxDeclaration,
   resolveInboxDeclaration,

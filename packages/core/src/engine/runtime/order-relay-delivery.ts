@@ -6,7 +6,7 @@ import {
 } from "../../config"
 import { normalizePublicWebSocketUrl } from "../../protocol/network"
 import { relayTargetsFromUrls } from "../../protocol/network/relay-authority"
-import { type AccountNetworkLocalStateRepository } from "../../legacy/account-network-local-state"
+import { type AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   deriveOrderLifecyclePhase,
@@ -109,7 +109,7 @@ export interface RetryOrderRelayDeliveryOptions {
     "get"
   >
   inboxDeclarationEvidenceRepository?: Pick<
-    import("../../legacy/inbox-declaration-evidence").InboxDeclarationEvidenceRepository,
+    import("../ports/inbox-declaration-evidence-repository").InboxDeclarationEvidenceRepository,
     "get"
   >
   /** Explicit foreground recovery may replay a same-session guest wrap. */

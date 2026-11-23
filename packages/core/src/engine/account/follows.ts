@@ -17,7 +17,7 @@ import {
   persistOwnContactListSnapshotTransaction,
 } from "../../platform-web/storage-dexie/own-contact-list-repository"
 import { normalizePublicWebSocketUrl } from "../../protocol/network"
-import type { AccountNetworkLocalStateRepository } from "../../legacy/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import { appendConduitClientTag } from "../runtime/nip89-app-identity"
 import type { ConduitAppId } from "../../protocol/kernel"
@@ -35,7 +35,7 @@ import {
 import { type RelayListResolutionState } from "../../protocol/network/relay-list-events"
 import { planRelayReads } from "../runtime/relay-planner"
 import { mergeRelayTargets } from "../../protocol/network/relay-authority"
-import { publishWithPlanner } from "../../legacy/relay-publish"
+import { publishWithPlanner } from "../runtime/relay-publish"
 import { normalizeOwnerSelectedRelayUrls } from "../runtime/relay-settings"
 import {
   fetchSignedEventsFanoutDetailed,

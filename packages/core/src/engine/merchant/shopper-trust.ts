@@ -12,7 +12,7 @@ import type {
 } from "../../db"
 import type { ShopperTrustEvidenceCache } from "../ports/shopper-trust-evidence-cache"
 import { dexieShopperTrustEvidenceCache as defaultCache } from "../../platform-web/storage-dexie/shopper-trust-snapshot-repository"
-import { filterEligibleAccountRelayTargets } from "../../legacy/account-network-local-state"
+import { filterEligibleAccountRelayTargets } from "../account/account-network-local-state"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,

@@ -321,12 +321,115 @@ export {
 } from "../engine/wallet/lightning-network"
 export * from "../engine/shop/project-tip"
 export * from "./commerce"
-export * from "./inbox-declaration-evidence"
+export {
+  cloneInboxDeclarationEvidenceRecord,
+  applyInboxDeclarationEvidenceMerge,
+  applyInboxDeclarationDistributionStage,
+  applyInboxDeclarationDistributionRestage,
+  applyInboxDeclarationDistributionOutcomes,
+  applyInboxDeclarationCutoverExclusions,
+  applyInboxDeclarationCutoverRecoveryReadback,
+  getActiveInboxCutoverRecoveryRelayUrls,
+  createInMemoryInboxDeclarationEvidenceRepository,
+  getInboxDeclarationEvidence,
+  mergeInboxDeclarationEvidence,
+  mergeInboxDeclarationEvidenceBatch,
+  recordInboxDeclarationCutoverRecoveryReadback,
+  dexieInboxDeclarationEvidenceRepository,
+} from "../engine/messaging/inbox-declaration-evidence"
+export type {
+  DeclaredInboxDeclarationEventEvidence,
+  InboxDeclarationEventEvidence,
+  InboxDeclarationEvidenceRecord,
+  InboxDeclarationEvidenceState,
+  InboxDeclarationCutoverConfirmationAttempt,
+  InboxDeclarationCutoverRecovery,
+  InboxDeclarationLookupCoverage,
+  InboxDeclarationLookupEvidence,
+  NormalizedInboxDeclarationPubkey,
+  NetworkPreferenceRelayOutcome,
+  PendingInboxDeclarationDistribution,
+} from "../protocol/network/model"
+export {
+  cloneInboxDeclarationEventEvidence,
+  areSameSignedInboxDeclarationEvent,
+  InboxDeclarationEvidenceUnavailableError,
+  normalizeInboxDeclarationEvidencePubkey,
+  type RestageInboxDeclarationDistributionInput,
+  INBOX_DECLARATION_CUTOVER_POLICY_VERSION,
+  INBOX_DECLARATION_CUTOVER_GRACE_MS,
+  type StageInboxDeclarationDistributionInput,
+  InboxDeclarationDistributionConflictError,
+} from "../protocol/network/inbox-declaration-evidence-record"
+export type {
+  InboxDeclarationEvidenceRepository,
+  MergeInboxDeclarationEvidenceInput,
+  RecordInboxDeclarationCutoverRecoveryReadbackInput,
+} from "../engine/ports/inbox-declaration-evidence-repository"
 export * from "../engine/runtime/owner-relay-list-evidence"
 export * from "../engine/account/network-preferences"
 export * from "../protocol/network/account-network-routing-policy"
-export * from "./account-network-local-state"
-export * from "./account-network-mutation"
+export {
+  normalizeAccountNetworkLocalState,
+  subscribeAccountNetworkLocalState,
+  createInMemoryAccountNetworkLocalStateRepository,
+  replaceAccountNetworkRoutingPolicy,
+  applyAccountNetworkRelayExclusion,
+  applyAuthoritativeAccountNetworkReadds,
+  replaceAccountNetworkPreferredRelayOrder,
+  replaceAccountNetworkRelayScans,
+  configuredRelayTargets,
+  filterEligibleAccountRelayTargets,
+  orderEquivalentAccountRelayOperations,
+  dexieAccountNetworkLocalStateRepository,
+} from "../engine/account/account-network-local-state"
+export type {
+  AccountNetworkFrontierReference,
+  AccountNetworkLocalState,
+  AccountNetworkRelayExclusion,
+} from "../protocol/network/model"
+export {
+  ACCOUNT_NETWORK_LOCAL_STATE_VERSION,
+  emptyAccountNetworkLocalState,
+  normalizeAccountNetworkPubkey,
+  type NormalizedAccountNetworkPubkey,
+  type AccountNetworkAuthoritativeReadds,
+  type AccountNetworkRelayOperation,
+} from "../protocol/network/account-network-local-state"
+export type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
+export {
+  reviewAccountNetworkMutation,
+  createInMemoryAccountNetworkMutationRepository,
+  publishAccountNetworkMutation,
+  retryAccountNetworkMutation,
+  reorderAccountNetworkRelays,
+  recordAccountNetworkRelayScans,
+  redistributeAccountNetworkInboxDeclaration,
+  __resetAccountNetworkMutationLocksForTests,
+  type ReviewedAccountNetworkMutation,
+  type AccountNetworkCheckpointResult,
+  type AccountNetworkMutationResult,
+  type AccountNetworkMutationDependencies,
+  type AccountNetworkLocalMutationDependencies,
+  dexieAccountNetworkMutationRepository,
+} from "../engine/account/account-network-mutation"
+export {
+  MAX_ACCOUNT_NETWORK_DISTRIBUTION_RELAYS,
+  AccountNetworkMutationError,
+  type AccountNetworkMutationErrorCode,
+  type AccountNetworkRelayRoles,
+  type AccountNetworkSetRolesAction,
+  type AccountNetworkMutationAction,
+  type AccountNetworkReviewFrontier,
+  type AccountNetworkReviewWarning,
+} from "../protocol/network/account-network-mutation"
+export type {
+  AccountNetworkMutationRepository,
+  AccountNetworkMutationSnapshot,
+  AccountNetworkSignedKind,
+  AccountNetworkStagedCheckpoint,
+  StageAccountNetworkMutationInput,
+} from "../engine/ports/account-network-mutation-repository"
 export * from "../engine/account/network-settings-view"
 export * from "../platform-web/signers/interactive-signer"
 export {
@@ -467,7 +570,26 @@ export {
 } from "../engine/runtime/relay-planner"
 export * from "../protocol/network/relay-authority"
 export * from "../platform-web/relay/relay-reader"
-export * from "./relay-publish"
+export {
+  getRelayPublishTargetStatus,
+  __setRelayPublishTestOverrides,
+  __resetRelayPublishTestOverrides,
+  getAuthorEventFallbackRelayUrls,
+  publishSignedEventPlan,
+  publishWithPlannerProgressive,
+  publishSignedEventToRelay,
+  planPublishRelays,
+  publishWithPlanner,
+  type PublishWithPlannerInput,
+  type PublishWithPlannerResult,
+  type ProgressiveRelayPublishStatus,
+  type ProgressiveRelayPublishAttempt,
+  type ProgressivePublishSnapshot,
+  type ProgressivePublishMilestones,
+  RelayPublishDiagnosticsError,
+  type ExclusiveRelayPublishStatus,
+  type ExactRelayPublishInput,
+} from "../engine/runtime/relay-publish"
 export * from "../protocol/catalog/product-deletion"
 export * from "./product-deletion-delivery"
 export * from "./product-listing-delivery"

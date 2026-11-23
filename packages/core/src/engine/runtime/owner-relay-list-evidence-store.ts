@@ -1,133 +1,61 @@
 // Retained kind-10002 authority is shared by transport and final grant checks.
 // Keep relay I/O in owner-relay-list-evidence so reading authority cannot start it.
-import { getEventSourceRelayUrls } from "../protocol/kernel"
-import { type RelayTarget } from "../protocol/network/relay-authority"
+import { getEventSourceRelayUrls } from "../../protocol/kernel"
+import { type RelayTarget } from "../../protocol/network/relay-authority"
 import {
   compareAccountNetworkRevisions,
   mergeAccountNetworkLookup,
   NETWORK_PREFERENCE_READBACK_STATUSES,
-  interpretAccountNetworkPreference,
-} from "../protocol/network/account-network-evidence"
-import { config } from "../config"
+} from "../../protocol/network/account-network-evidence"
+import { config } from "../../config"
 import type {
   NormalizedOwnerRelayListPubkey,
   NetworkPreferenceRelayOutcome,
   OwnerRelayListEvidenceRecord,
   OwnerRelayListEventEvidence,
-  OwnerRelayListLookupCoverage,
   OwnerRelayListLookupEvidence,
   PendingOwnerRelayListDistribution,
-} from "../db"
-import { EVENT_KINDS } from "../protocol/kernel"
+} from "../../protocol/network/model"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   type fetchPublicEventsWithDiagnostics,
   type PublicRelayReadOptions,
-} from "../platform-web/relay/relay-reader"
+} from "../../platform-web/relay/relay-reader"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,
-} from "../engine/runtime/relay-settings"
-import { tryNormalizeRelayUrl, type RelayPreference } from "../protocol/network"
+} from "./relay-settings"
+import {
+  tryNormalizeRelayUrl,
+  type RelayPreference,
+} from "../../protocol/network"
 import {
   applyNetworkPreferenceDistributionOutcomes,
   hasCompletedExactNetworkPreferenceReadback,
   type NetworkPreferenceDistributionOutcomeUpdate,
-} from "../protocol/network/network-preference-delivery"
-import { type SignedPublicNostrEvent } from "../protocol/kernel"
-import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
-import {
-  isVerifiedNostrEvent,
-  type VerifiedNostrEvent,
-} from "../protocol/kernel"
+} from "../../protocol/network/network-preference-delivery"
+import { type SignedPublicNostrEvent } from "../../protocol/kernel"
+import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
+import { isVerifiedNostrEvent } from "../../protocol/kernel"
 import {
   OwnerRelayListEvidenceUnavailableError,
   cloneRecord,
   normalizeOwnerRelayListPubkey,
-} from "../protocol/network/owner-relay-list-evidence-record"
+  OwnerRelayListDistributionConflictError,
+  cloneOwnerEventEvidence,
+  cloneOwnerPendingDistribution,
+  resolutionFromRecord,
+  type StageOwnerRelayListDistributionInput,
+  type OwnerRelayListResolution,
+} from "../../protocol/network/owner-relay-list-evidence-record"
 import type {
   OwnerRelayListEventObservation,
   OwnerRelayListEvidenceRepository,
   ReconcileOwnerRelayListEvidenceInput,
-} from "../engine/ports/owner-relay-list-evidence-repository"
-import { createDexieOwnerRelayListEvidenceRepository } from "../platform-web/storage-dexie/owner-relay-list-evidence-repository"
-
-export type {
-  NormalizedOwnerRelayListPubkey,
-  NetworkPreferenceRelayOutcome,
-  OwnerRelayListEvidenceRecord,
-  OwnerRelayListEventEvidence,
-  OwnerRelayListEvidenceState,
-  OwnerRelayListLookupCoverage,
-  OwnerRelayListLookupEvidence,
-  PendingOwnerRelayListDistribution,
-} from "../db"
-
-export {
-  OwnerRelayListEvidenceUnavailableError,
-  normalizeOwnerRelayListPubkey,
-} from "../protocol/network/owner-relay-list-evidence-record"
-export type {
-  OwnerRelayListEventObservation,
-  OwnerRelayListEvidenceRepository,
-  ReconcileOwnerRelayListEvidenceInput,
-} from "../engine/ports/owner-relay-list-evidence-repository"
+} from "../ports/owner-relay-list-evidence-repository"
+import { createDexieOwnerRelayListEvidenceRepository } from "../../platform-web/storage-dexie/owner-relay-list-evidence-repository"
 
 const MAX_OWNER_NETWORK_DISCOVERY_RELAYS = 8
-export const OWNER_RELAY_LIST_FETCH_LIMIT = 10
-
-export interface StageOwnerRelayListDistributionInput {
-  pubkey: string
-  signedEvent: SignedPublicNostrEvent
-  publishRelayUrls: readonly string[]
-  relayOutcomes: readonly NetworkPreferenceRelayOutcome[]
-  expectedCurrentEventId: string | null
-  stagedAt?: number
-  cachedAt?: number
-}
-
-export class OwnerRelayListDistributionConflictError extends Error {
-  readonly code = "staged_event_lost_frontier" as const
-
-  constructor() {
-    super(
-      "A newer owner relay list was retained before this signed event could be staged"
-    )
-    this.name = "OwnerRelayListDistributionConflictError"
-  }
-}
-
-export type OwnerRelayListResolutionState =
-  | "declared"
-  | "signed_empty"
-  | "malformed"
-  | "not_observed"
-  | "lookup_partial"
-  | "lookup_unavailable"
-
-export interface OwnerRelayListObservation {
-  sources?: import("../protocol/network/account-network-evidence").AccountNetworkReadEvidence["sources"]
-  coverage: OwnerRelayListLookupCoverage
-  attemptedRelayUrls: string[]
-  successfulRelayUrls: string[]
-  failedRelayUrls: string[]
-  cappedRelayUrls: string[]
-  eventId?: string
-  eventSourceRelayUrls: string[]
-}
-
-export interface OwnerRelayListResolution {
-  pubkey: NormalizedOwnerRelayListPubkey
-  state: OwnerRelayListResolutionState
-  /** Current preferences, or the retained non-malformed projection when malformed. */
-  preferences: RelayPreference[]
-  stale: boolean
-  current?: OwnerRelayListEventEvidence
-  lastUsable?: OwnerRelayListEventEvidence
-  /** Exact staged kind-10002 work retained for independent retry/readback. */
-  pendingDistribution?: PendingOwnerRelayListDistribution
-  lookup: OwnerRelayListLookupEvidence
-  observation: OwnerRelayListObservation
-}
 
 export interface ResolveOwnerRelayListOptions {
   relayUrls?: readonly string[]
@@ -167,18 +95,6 @@ export const processEvidence = new Map<
   OwnerRelayListEvidenceRecord
 >()
 const reconciliationTails = new Map<string, Promise<void>>()
-
-function cloneOwnerEventEvidence(
-  evidence: OwnerRelayListEventEvidence
-): OwnerRelayListEventEvidence {
-  return { ...structuredClone(evidence), signedEvent: evidence.signedEvent }
-}
-
-function cloneOwnerPendingDistribution(
-  pending: PendingOwnerRelayListDistribution
-): PendingOwnerRelayListDistribution {
-  return { ...structuredClone(pending), signedEvent: pending.signedEvent }
-}
 
 function assertTimestamp(value: number, label: string): number {
   if (!Number.isSafeInteger(value) || value < 0) {
@@ -1042,33 +958,6 @@ export function ownerAuthorizedLookupRelayPlan(input: {
   }
 }
 
-export function toSignedOwnerRelayListEvent(
-  event: VerifiedNostrEvent,
-  pubkey: NormalizedOwnerRelayListPubkey
-): VerifiedNostrEvent | null {
-  try {
-    const signed = event
-    return signed.pubkey === pubkey &&
-      signed.kind === EVENT_KINDS.RELAY_LIST &&
-      signed.id === signed.id.toLowerCase() &&
-      signed.pubkey === signed.pubkey.toLowerCase() &&
-      signed.sig === signed.sig.toLowerCase() &&
-      isVerifiedNostrEvent(signed)
-      ? signed
-      : null
-  } catch {
-    return null
-  }
-}
-
-export function newestEvent(
-  events: readonly SignedPublicNostrEvent[]
-): SignedPublicNostrEvent | undefined {
-  return [...events].sort(
-    (left, right) => -compareAccountNetworkRevisions(left, right)
-  )[0]
-}
-
 export function eventSourceRelayUrls(
   event: SignedPublicNostrEvent,
   successfulRelayUrls: readonly string[]
@@ -1077,44 +966,6 @@ export function eventSourceRelayUrls(
   return normalizeSourceRelayUrls(getEventSourceRelayUrls(event)).filter(
     (url) => successful.has(url)
   )
-}
-
-export function resolutionFromRecord(
-  record: OwnerRelayListEvidenceRecord,
-  observation: OwnerRelayListObservation
-): OwnerRelayListResolution {
-  const current = record.current
-  const facts = interpretAccountNetworkPreference({
-    current: current && {
-      eventId: current.signedEvent.id,
-      state: current.state,
-      completeObservedAt: current.completeObservedAt,
-    },
-    lastUsableEventId: record.lastUsable?.signedEvent.id,
-    pendingEventId: record.pendingDistribution?.signedEvent.id,
-    lookup: record.latestLookup,
-  })
-  const usable =
-    current?.state === "declared"
-      ? current
-      : current?.state === "malformed"
-        ? record.lastUsable
-        : undefined
-  return {
-    pubkey: record.pubkey,
-    state: facts.state,
-    preferences: usable ? structuredClone(usable.preferences) : [],
-    stale: facts.stale,
-    current: current ? cloneOwnerEventEvidence(current) : undefined,
-    lastUsable: record.lastUsable
-      ? cloneOwnerEventEvidence(record.lastUsable)
-      : undefined,
-    pendingDistribution: record.pendingDistribution
-      ? cloneOwnerPendingDistribution(record.pendingDistribution)
-      : undefined,
-    lookup: { ...record.latestLookup },
-    observation,
-  }
 }
 
 /** Read and validate retained owner evidence without performing relay I/O. */

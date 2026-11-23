@@ -1,11 +1,11 @@
 import { config } from "../../config"
 import { EVENT_KINDS } from "../../protocol/kernel"
+import { AccountNetworkMutationError } from "../../protocol/network/account-network-mutation"
 import {
-  AccountNetworkMutationError,
   publishAccountNetworkMutation,
   type AccountNetworkMutationDependencies,
   type ReviewedAccountNetworkMutation,
-} from "../../legacy/account-network-mutation"
+} from "./account-network-mutation"
 import {
   invalidateInboxDeclaration,
   resolveInboxDeclaration,

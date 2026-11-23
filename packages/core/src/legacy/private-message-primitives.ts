@@ -4,12 +4,12 @@ import { getEventHash } from "nostr-tools"
 import { v2 as nip44 } from "nostr-tools/nip44"
 import { createWrap } from "nostr-tools/nip59"
 import { buildMerchantOrderReviewUrl } from "../app-links"
-import { type AccountNetworkLocalStateRepository } from "./account-network-local-state"
+import { type AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
 import {
   decodeCommerceMessageRumor,
   type DecodedCommerceMessage,
 } from "../protocol/messaging/commerce-message-codec"
-import type { InboxDeclarationEvidenceRepository } from "./inbox-declaration-evidence"
+import type { InboxDeclarationEvidenceRepository } from "../engine/ports/inbox-declaration-evidence-repository"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { appendConduitClientTag } from "../engine/runtime/nip89-app-identity"
 import type { ConduitAppId } from "../protocol/kernel"

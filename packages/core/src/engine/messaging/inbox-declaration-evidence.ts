@@ -3,7 +3,7 @@ import {
   NETWORK_PREFERENCE_READBACK_STATUSES,
   mergeAccountNetworkLookup,
   interpretAccountNetworkInboxRecovery,
-} from "../protocol/network/account-network-evidence"
+} from "../../protocol/network/account-network-evidence"
 import type {
   DeclaredInboxDeclarationEventEvidence,
   InboxDeclarationEventEvidence,
@@ -15,98 +15,41 @@ import type {
   NetworkPreferenceRelayOutcome,
   NormalizedInboxDeclarationPubkey,
   PendingInboxDeclarationDistribution,
-} from "../db"
-import { EVENT_KINDS } from "../protocol/kernel"
+} from "../../protocol/network/model"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   applyNetworkPreferenceDistributionOutcomes,
   hasCompletedExactNetworkPreferenceReadback,
   type NetworkPreferenceDistributionOutcomeUpdate,
   type NetworkPreferenceReadbackObservation,
-} from "../protocol/network/network-preference-delivery"
-import { type SignedPublicNostrEvent } from "../protocol/kernel"
-import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
-import { isVerifiedNostrEvent } from "../protocol/kernel"
+} from "../../protocol/network/network-preference-delivery"
+import { type SignedPublicNostrEvent } from "../../protocol/kernel"
+import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
+import { isVerifiedNostrEvent } from "../../protocol/kernel"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-} from "../engine/runtime/relay-settings"
-import { tryNormalizeRelayUrl } from "../protocol/network"
+} from "../runtime/relay-settings"
+import { tryNormalizeRelayUrl } from "../../protocol/network"
 import {
   InboxDeclarationEvidenceUnavailableError,
   normalizeInboxDeclarationEvidencePubkey,
   type InboxDeclarationEvidenceCandidate,
   type RestageInboxDeclarationDistributionInput,
-} from "../protocol/network/inbox-declaration-evidence-record"
+  INBOX_DECLARATION_CUTOVER_POLICY_VERSION,
+  INBOX_DECLARATION_CUTOVER_GRACE_MS,
+  InboxDeclarationDistributionConflictError,
+  cloneSignedEvent,
+  cloneInboxDeclarationEventEvidence,
+  areSameSignedInboxDeclarationEvent,
+  type StageInboxDeclarationDistributionInput,
+} from "../../protocol/network/inbox-declaration-evidence-record"
 import type {
   InboxDeclarationEvidenceRepository,
   MergeInboxDeclarationEvidenceInput,
   RecordInboxDeclarationCutoverRecoveryReadbackInput,
-} from "../engine/ports/inbox-declaration-evidence-repository"
-import { createDexieInboxDeclarationEvidenceRepository } from "../platform-web/storage-dexie/inbox-declaration-evidence-repository"
-
-export type {
-  DeclaredInboxDeclarationEventEvidence,
-  InboxDeclarationEventEvidence,
-  InboxDeclarationEvidenceRecord,
-  InboxDeclarationEvidenceState,
-  InboxDeclarationCutoverConfirmationAttempt,
-  InboxDeclarationCutoverRecovery,
-  InboxDeclarationLookupCoverage,
-  InboxDeclarationLookupEvidence,
-  NormalizedInboxDeclarationPubkey,
-  NetworkPreferenceRelayOutcome,
-  PendingInboxDeclarationDistribution,
-} from "../db"
-
-export {
-  InboxDeclarationEvidenceUnavailableError,
-  normalizeInboxDeclarationEvidencePubkey,
-  type RestageInboxDeclarationDistributionInput,
-} from "../protocol/network/inbox-declaration-evidence-record"
-export type {
-  InboxDeclarationEvidenceRepository,
-  MergeInboxDeclarationEvidenceInput,
-  RecordInboxDeclarationCutoverRecoveryReadbackInput,
-} from "../engine/ports/inbox-declaration-evidence-repository"
-
-export const INBOX_DECLARATION_CUTOVER_POLICY_VERSION = 1
-export const INBOX_DECLARATION_CUTOVER_GRACE_MS = 7 * 24 * 60 * 60 * 1_000
-
-export interface StageInboxDeclarationDistributionInput {
-  pubkey: string
-  signedEvent: SignedPublicNostrEvent
-  publishRelayUrls: readonly string[]
-  /** Canonical shared subset whose exact readback starts this cutover's grace. */
-  confirmationRelayUrls?: readonly string[]
-  relayOutcomes?: readonly NetworkPreferenceRelayOutcome[]
-  /** Prior usable inboxes retained read-only until exact shared readback + grace. */
-  previousRelayUrls?: readonly string[]
-  /** Whole-relay exclusions terminate matching recovery at the local commit. */
-  excludedRelayUrls?: readonly string[]
-  cutoverPolicyVersion?: number
-  cutoverGraceMs?: number
-  /** Durable frontier observed before signing; null means no retained row. */
-  expectedCurrentEventId: string | null
-  /** Local wall-clock time when the exact event became restart-durable. */
-  stagedAt?: number
-  /** Local persistence time in milliseconds. */
-  cachedAt?: number
-}
-
-export class InboxDeclarationDistributionConflictError extends Error {
-  readonly code = "staged_event_lost_frontier" as const
-
-  constructor() {
-    super(
-      "A newer inbox declaration was retained before this signed event could be staged"
-    )
-    this.name = "InboxDeclarationDistributionConflictError"
-  }
-}
-
-function cloneSignedEvent<T extends SignedPublicNostrEvent>(event: T): T {
-  return isVerifiedNostrEvent(event) ? event : structuredClone(event)
-}
+} from "../ports/inbox-declaration-evidence-repository"
+import { createDexieInboxDeclarationEvidenceRepository } from "../../platform-web/storage-dexie/inbox-declaration-evidence-repository"
 
 /**
  * Canonicalize durable evidence without granting relay-I/O authority. Every
@@ -114,16 +57,6 @@ function cloneSignedEvent<T extends SignedPublicNostrEvent>(event: T): T {
  */
 function normalizeRetainedRelayUrls(relayUrls: readonly string[]): string[] {
   return normalizeOwnerSelectedRelayUrls(relayUrls)
-}
-
-/** Return a mutation-safe copy suitable for route/read-state projection. */
-export function cloneInboxDeclarationEventEvidence<
-  T extends InboxDeclarationEventEvidence,
->(evidence: T): T {
-  return {
-    ...structuredClone(evidence),
-    signedEvent: cloneSignedEvent(evidence.signedEvent),
-  }
 }
 
 function assertCanonicalStoredEventEvidence(
@@ -1746,23 +1679,6 @@ export function getActiveInboxCutoverRecoveryRelayUrls(
     interpretAccountNetworkInboxRecovery(recoveries, now).map(
       (route) => route.relayUrl
     )
-  )
-}
-
-export function areSameSignedInboxDeclarationEvent(
-  left: SignedPublicNostrEvent | undefined,
-  right: SignedPublicNostrEvent | undefined
-): boolean {
-  return Boolean(
-    left &&
-    right &&
-    left.id === right.id &&
-    left.pubkey === right.pubkey &&
-    left.created_at === right.created_at &&
-    left.kind === right.kind &&
-    left.content === right.content &&
-    left.sig === right.sig &&
-    JSON.stringify(left.tags) === JSON.stringify(right.tags)
   )
 }
 

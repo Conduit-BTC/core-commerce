@@ -19,7 +19,7 @@ import {
 } from "@conduit/core"
 import { admitPublicEvent } from "@conduit/core"
 import { filterEligibleAccountRelayTargets } from "@conduit/core"
-import * as ownerStore from "../packages/core/src/legacy/owner-relay-list-evidence-store"
+import * as ownerStore from "../packages/core/src/engine/runtime/owner-relay-list-evidence-store"
 import * as inboxStore from "../packages/core/src/legacy/private-message-retained-evidence"
 
 const firstRelay = "wss://first.retained-evidence.test"

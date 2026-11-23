@@ -1,59 +1,56 @@
-import { isAccountAuthMethod } from "./auth-session"
+import { isAccountAuthMethod } from "../../legacy/auth-session"
 /** Plain signed-event publication with explicit relay policy and exact wire writes. */
-import { getRelayLists } from "../engine/runtime/relay-list"
+import { getRelayLists } from "./relay-list"
 import {
   recordRelayFailure,
   recordRelaySuccess,
-} from "../platform-web/relay/relay-health"
-import {
-  planRelayReads,
-  planRelayWrites,
-} from "../engine/runtime/relay-planner"
+} from "../../platform-web/relay/relay-health"
+import { planRelayReads, planRelayWrites } from "./relay-planner"
 import {
   type RelayWriteIntent,
   type RelayWritePlan,
-} from "../protocol/network/relay-plan"
-import { EVENT_KINDS } from "../protocol/kernel"
+} from "../../protocol/network/relay-plan"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   assertSafeNip65RelayTags,
   normalizeUntrustedRelayHintsForContext,
   tryNormalizeRelayUrl,
-} from "../protocol/network"
+} from "../../protocol/network"
 import {
   getConfiguredIsolatedE2eRelayUrl,
   loadRelaySettingsPlanningSnapshot,
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
-} from "../engine/runtime/relay-settings"
-import { config } from "../config"
+} from "./relay-settings"
+import { config } from "../../config"
 import {
   assertSafeReplaceablePublish,
   type ReplaceablePublishSafetyOptions,
-} from "../protocol/kernel"
+} from "../../protocol/kernel"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel"
-import { readDurableAccountRelaySettingsPlanningSnapshot } from "../engine/account/network-preferences"
-import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
+} from "../../protocol/kernel"
+import { readDurableAccountRelaySettingsPlanningSnapshot } from "../account/network-preferences"
+import type { OwnerRelayListEvidenceRepository } from "./owner-relay-list-evidence"
 import {
   publishSignedEventFrameToRelay,
   type ExactRelayWriteStatus,
-} from "../platform-web/relay/relay-writer"
-import type { NostrEventSigner } from "../engine/ports/nostr-event-signer"
-import { normalizePublicWebSocketUrl } from "../protocol/network"
+} from "../../platform-web/relay/relay-writer"
+import type { NostrEventSigner } from "../ports/nostr-event-signer"
+import { normalizePublicWebSocketUrl } from "../../protocol/network"
 import {
   dexieAccountNetworkLocalStateRepository,
   filterEligibleAccountRelayTargets,
-  type AccountNetworkLocalStateRepository,
-} from "./account-network-local-state"
+} from "../account/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   selectRelayTargets,
   type RelayTarget,
-} from "../protocol/network/relay-authority"
-import { createDefaultAccountNetworkRoutingPolicy } from "../protocol/network/account-network-routing-policy"
+} from "../../protocol/network/relay-authority"
+import { createDefaultAccountNetworkRoutingPolicy } from "../../protocol/network/account-network-routing-policy"
 
 const STANDARD_PUBLISH_TIMEOUT_MS = 5_000
 const CRITICAL_PUBLISH_TIMEOUT_MS = 10_000

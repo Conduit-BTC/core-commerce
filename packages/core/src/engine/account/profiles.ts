@@ -13,7 +13,7 @@ import {
   createSelectedProfileContext,
   retainSelectedProfileRows,
 } from "./profile-cache"
-import { publishWithPlanner } from "../../legacy/relay-publish"
+import { publishWithPlanner } from "../runtime/relay-publish"
 import { assertSafeReplaceablePublish } from "../../protocol/kernel"
 import {
   hasOwnProfileField,

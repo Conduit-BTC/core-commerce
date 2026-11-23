@@ -21,8 +21,8 @@ import { normalizePublicHttpsUrl } from "../protocol/network"
 import {
   filterEligibleAccountRelayTargets,
   orderEquivalentAccountRelayOperations,
-  type AccountNetworkLocalStateRepository,
-} from "./account-network-local-state"
+} from "../engine/account/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
 import { getRelayLists } from "../engine/runtime/relay-list"
 import {
   fetchSignedEventsFanoutDetailed,
@@ -45,7 +45,7 @@ import {
   publishSignedEventToRelay,
   type ExclusiveRelayPublishStatus,
   type PublishWithPlannerInput,
-} from "./relay-publish"
+} from "../engine/runtime/relay-publish"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,

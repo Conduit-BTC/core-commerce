@@ -1,144 +1,109 @@
-import { isAccountAuthMethod } from "./auth-session"
+import { isAccountAuthMethod } from "../../legacy/auth-session"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   type RelayTarget,
   type RelayOperation,
-} from "../protocol/network/relay-authority"
+} from "../../protocol/network/relay-authority"
 import {
   classifyAccountNetworkReadback,
   ownerRelayListEvidenceFacts,
   inboxDeclarationEvidenceFacts,
-} from "../protocol/network/account-network-evidence"
-import type { NetworkPreferenceReadbackObservation } from "../protocol/network/network-preference-delivery"
+} from "../../protocol/network/account-network-evidence"
+import type { NetworkPreferenceReadbackObservation } from "../../protocol/network/network-preference-delivery"
 import type {
   AccountNetworkFrontierReference,
   AccountNetworkLocalState,
   NetworkPreferenceRelayOutcome,
-} from "../db"
+} from "../../protocol/network/model"
 import {
   applyAccountNetworkRelayExclusion,
   applyAuthoritativeAccountNetworkReadds,
-  type AccountNetworkLocalStateRepository,
   dexieAccountNetworkLocalStateRepository,
-  emptyAccountNetworkLocalState,
   filterEligibleAccountRelayTargets,
   normalizeAccountNetworkLocalState,
   replaceAccountNetworkPreferredRelayOrder,
   replaceAccountNetworkRelayScans,
 } from "./account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
+import { emptyAccountNetworkLocalState } from "../../protocol/network/account-network-local-state"
 import {
   applyInboxDeclarationCutoverExclusions,
   applyInboxDeclarationDistributionOutcomes,
   applyInboxDeclarationDistributionRestage,
   applyInboxDeclarationDistributionStage,
+} from "../messaging/inbox-declaration-evidence"
+import {
   INBOX_DECLARATION_CUTOVER_GRACE_MS,
   INBOX_DECLARATION_CUTOVER_POLICY_VERSION,
-} from "./inbox-declaration-evidence"
-import { EVENT_KINDS } from "../protocol/kernel"
+} from "../../protocol/network/inbox-declaration-evidence-record"
+import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   unresolvedNetworkPreferencePublishRelayUrls,
   unresolvedNetworkPreferenceReadbackRelayUrls,
-} from "../protocol/network/network-preference-delivery"
+} from "../../protocol/network/network-preference-delivery"
 import {
   reconcileAccountNetworkPreferences,
   type AccountNetworkPreferencesReconciliation,
   type ReconcileAccountNetworkPreferencesOptions,
-} from "../engine/account/network-preferences"
+} from "./network-preferences"
 import {
   NostrSignerError,
   type NostrEventSigner,
   type UnsignedNostrEvent,
-} from "../engine/ports/nostr-event-signer"
+} from "../ports/nostr-event-signer"
 import {
   accountNetworkDiscoveryRelayUrls,
   applyOwnerRelayListDistributionOutcomes,
   applyOwnerRelayListDistributionStage,
   normalizeOwnerRelayListPubkey,
-} from "../engine/runtime/owner-relay-list-evidence"
+} from "../runtime/owner-relay-list-evidence"
 import {
   sharedInboxDiscoveryRelayUrls,
   type InboxDeclarationResolution,
-} from "./private-message-routing"
+} from "../../legacy/private-message-routing"
 import {
   publishSignedEventToRelay,
   type ExclusiveRelayPublishStatus,
-} from "./relay-publish"
-import { fetchSignedEventsFanoutDetailed } from "../platform-web/relay/relay-reader"
+} from "../runtime/relay-publish"
+import { fetchSignedEventsFanoutDetailed } from "../../platform-web/relay/relay-reader"
 import {
   assertSafeNip65RelayList,
   parseNip65RelayTags,
   serializeNip65RelayTags,
   type RelayPreference,
   type RelayScanResult,
-} from "../protocol/network"
+} from "../../protocol/network"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,
   normalizeSecureOrIsolatedE2eRelayUrls,
-} from "../engine/runtime/relay-settings"
+} from "../runtime/relay-settings"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
-} from "../protocol/kernel"
-import { admitPublicEvent } from "../platform-web/relay/public-event-verification"
-import { sameSignedPublicEvent } from "../protocol/kernel"
+} from "../../protocol/kernel"
+import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
+import { sameSignedPublicEvent } from "../../protocol/kernel"
 import {
   AccountNetworkMutationError,
   initialRelayOutcomes,
-} from "../protocol/network/account-network-mutation"
+  MAX_ACCOUNT_NETWORK_DISTRIBUTION_RELAYS,
+  type AccountNetworkRelayRoles,
+  type AccountNetworkMutationAction,
+  type AccountNetworkReviewFrontier,
+  type AccountNetworkReviewWarning,
+} from "../../protocol/network/account-network-mutation"
 import type {
   AccountNetworkMutationRepository,
   AccountNetworkMutationSnapshot,
   AccountNetworkSignedKind,
   AccountNetworkStagedCheckpoint,
   StageAccountNetworkMutationInput,
-} from "../engine/ports/account-network-mutation-repository"
-import { createDexieAccountNetworkMutationRepository } from "../platform-web/storage-dexie/account-network-mutation-repository"
+} from "../ports/account-network-mutation-repository"
+import { createDexieAccountNetworkMutationRepository } from "../../platform-web/storage-dexie/account-network-mutation-repository"
 
 const MAX_NETWORK_PREFERENCE_FUTURE_SKEW_SECONDS = 5 * 60
-export const MAX_ACCOUNT_NETWORK_DISTRIBUTION_RELAYS = 8
-
-export {
-  AccountNetworkMutationError,
-  type AccountNetworkMutationErrorCode,
-} from "../protocol/network/account-network-mutation"
-export type {
-  AccountNetworkMutationRepository,
-  AccountNetworkMutationSnapshot,
-  AccountNetworkSignedKind,
-  AccountNetworkStagedCheckpoint,
-  StageAccountNetworkMutationInput,
-} from "../engine/ports/account-network-mutation-repository"
-
-export interface AccountNetworkRelayRoles {
-  url: string
-  read: boolean
-  publish: boolean
-  privateInbox: boolean
-}
-
-/**
- * One reviewed role update. `removedRelayUrls` are whole-relay cutoffs, not
- * another desired-role representation; every removed URL must be absent from
- * all desired roles.
- */
-export interface AccountNetworkSetRolesAction {
-  type: "set_roles"
-  relays: readonly AccountNetworkRelayRoles[]
-  removedRelayUrls?: readonly string[]
-}
-
-export type AccountNetworkMutationAction = AccountNetworkSetRolesAction
-
-export interface AccountNetworkReviewFrontier {
-  eventId: string | null
-  createdAt: number | null
-  state: string
-}
-
-export type AccountNetworkReviewWarning =
-  "single_relay_no_redundancy" | "scoped_absence_may_hide_signed_state"
 
 export interface ReviewedAccountNetworkMutation {
   pubkey: string

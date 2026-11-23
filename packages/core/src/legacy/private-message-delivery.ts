@@ -13,10 +13,10 @@ import type {
 
 import {
   filterEligibleAccountRelayTargets,
-  normalizeAccountNetworkPubkey,
   orderEquivalentAccountRelayOperations,
-  type AccountNetworkLocalStateRepository,
-} from "./account-network-local-state"
+} from "../engine/account/account-network-local-state"
+import { normalizeAccountNetworkPubkey } from "../protocol/network/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
 import {
   CommerceInboxStore,
   assertInboxTransportDeliveryRow,
@@ -79,7 +79,7 @@ import {
   RelayPublishDiagnosticsError,
   type ProgressivePublishSnapshot,
   type PublishWithPlannerResult,
-} from "./relay-publish"
+} from "../engine/runtime/relay-publish"
 import { type PublicRelayReadOptions } from "../platform-web/relay/relay-reader"
 import { normalizeOwnerSelectedRelayUrls } from "../engine/runtime/relay-settings"
 import {

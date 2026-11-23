@@ -1,9 +1,7 @@
 import { config } from "../config"
 import type { LocalProductShippingJob, ProductListingRelayTarget } from "../db"
-import {
-  filterEligibleAccountRelayTargets,
-  type AccountNetworkLocalStateRepository,
-} from "./account-network-local-state"
+import { filterEligibleAccountRelayTargets } from "../engine/account/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../engine/ports/account-network-local-state-repository"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { withLocalProductCoordinateLocks } from "../platform-web/storage-dexie/local-product-coordinate-lock"
 import { getConfiguredIsolatedE2eRelayUrl } from "../engine/runtime/relay-settings"
@@ -17,7 +15,7 @@ import {
   getProductListingDeliveryRelayTarget,
   isProductListingEventReplayEligible,
 } from "./product-listing-delivery"
-import { publishSignedEventToRelay } from "./relay-publish"
+import { publishSignedEventToRelay } from "../engine/runtime/relay-publish"
 import type { RelayTarget } from "../protocol/network/relay-authority"
 import type { OwnerRelayListEvidenceRepository } from "../engine/runtime/owner-relay-list-evidence"
 import {

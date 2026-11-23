@@ -13,12 +13,14 @@ import { config } from "../config"
 import {
   cloneInboxDeclarationEvidenceRecord,
   getInboxDeclarationEvidence,
+  recordInboxDeclarationCutoverRecoveryReadback,
+} from "../engine/messaging/inbox-declaration-evidence"
+import {
   InboxDeclarationEvidenceUnavailableError,
   normalizeInboxDeclarationEvidencePubkey,
-  recordInboxDeclarationCutoverRecoveryReadback,
-  type InboxDeclarationEvidenceRecord,
-  type InboxDeclarationEvidenceRepository,
-} from "./inbox-declaration-evidence"
+} from "../protocol/network/inbox-declaration-evidence-record"
+import type { InboxDeclarationEvidenceRecord } from "../protocol/network/model"
+import type { InboxDeclarationEvidenceRepository } from "../engine/ports/inbox-declaration-evidence-repository"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
   fetchPublicEventsWithDiagnostics,

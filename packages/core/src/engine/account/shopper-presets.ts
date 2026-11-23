@@ -6,10 +6,8 @@ import type {
 } from "../ports/nostr-event-signer"
 import { getAccountSigner } from "./session-signer"
 import { config } from "../../config"
-import {
-  configuredRelayTargets,
-  type AccountNetworkLocalStateRepository,
-} from "../../legacy/account-network-local-state"
+import { configuredRelayTargets } from "./account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   fetchSignedEventsFanoutDetailed,
@@ -30,7 +28,7 @@ import {
 import {
   publishWithPlanner,
   type PublishWithPlannerResult,
-} from "../../legacy/relay-publish"
+} from "../runtime/relay-publish"
 import {
   getCommerceWriteRelayUrls,
   normalizeOwnerSelectedRelayUrls,

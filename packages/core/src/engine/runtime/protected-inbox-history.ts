@@ -1,4 +1,4 @@
-import type { AccountNetworkLocalStateRepository } from "../../legacy/account-network-local-state"
+import type { AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
 import type { SignedNostrEvent } from "../ports/nostr-event-signer"
 import {
   readProtectedInbox,
