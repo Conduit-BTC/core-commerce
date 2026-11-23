@@ -311,7 +311,8 @@ export function getOrderFilterPhase(
     isMerchantInvoicedOrder(vm) ||
     vm.merchantStatus === "accepted" ||
     vm.merchantStatus === "processing" ||
-    vm.merchantStatus === "shipped"
+    vm.merchantStatus === "shipped" ||
+    vm.merchantStatus === "refund_requested"
   ) {
     return "in_progress"
   }

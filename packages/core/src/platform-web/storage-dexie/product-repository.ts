@@ -1,6 +1,6 @@
 import { liveQuery } from "dexie"
 import type { CachedProduct } from "../../protocol/catalog"
-import { uniqueRelayUrls } from "../../protocol/catalog/merchant-listing-delivery-rules"
+import { uniqueRelayUrls } from "../../protocol/network/relay-url"
 import { db } from "./database"
 
 export async function loadCachedSellerPubkeys(

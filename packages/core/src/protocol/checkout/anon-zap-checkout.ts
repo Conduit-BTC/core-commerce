@@ -14,7 +14,7 @@ import {
   resolveProductFulfillment,
   selectLatestShippingOptions,
 } from "../shipping/shipping-option"
-import type { AnonZapRequestDraft } from "./anon-zap"
+import { isAllowedRelayUrl, type AnonZapRequestDraft } from "./anon-zap"
 import { type SignedPublicNostrEvent } from "../kernel"
 
 export type AnonZapCheckoutItem = {
@@ -240,22 +240,6 @@ function isDeleted(
         (tag[0] === "a" && tag[1] === productAddress)
     )
   })
-}
-
-function isAllowedRelayUrl(raw: string): boolean {
-  try {
-    const url = new URL(raw)
-    const local = url.hostname === "localhost" || url.hostname === "127.0.0.1"
-    return (
-      (url.protocol === "wss:" || (url.protocol === "ws:" && local)) &&
-      !url.username &&
-      !url.password &&
-      !url.search &&
-      !url.hash
-    )
-  } catch {
-    return false
-  }
 }
 
 function getProfileLud16(event: SignedPublicNostrEvent): string | null {

@@ -16,7 +16,7 @@ import {
 import { normalizePublicWebSocketUrl } from "../../protocol/network/network-target-safety"
 import type { ProductDeletionDeliveryJob } from "../../protocol/catalog/model"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
-import { uniqueRelayUrls } from "../../protocol/catalog/merchant-listing-delivery-rules"
+import { uniqueRelayUrls } from "../../protocol/network/relay-url"
 import { WORKER_INTERVAL_MS } from "./merchant-listing-delivery"
 
 async function publishProductDeletionRelay(

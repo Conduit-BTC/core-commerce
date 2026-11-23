@@ -361,4 +361,13 @@ describe("an invoiced order is in progress in both apps (owner ruling of 2026-11
       )
     ).toBe("pending")
   })
+
+  it("a refund request is in progress in both apps (owner ruling of 2026-11-23; the buyer said pending)", () => {
+    const messages = [orderMessage(), status("refund_requested")]
+    expect(buyerPhase(lifecycle({ checkoutMode: "pay_later" }), messages)).toBe(
+      "in_progress"
+    )
+    expect(buyerPhase(null, messages)).toBe("in_progress")
+    expect(merchantPhase(messages)).toBe("in_progress")
+  })
 })

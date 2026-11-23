@@ -6,11 +6,15 @@
 import { describe, expect, it } from "bun:test"
 import {
   createShippingPolicyDraft,
+  getMerchantNwcAddressStatus,
+  getProductPaymentSetupState,
   getProductShippingMeasurements,
   profileFormSchema,
   validateProductPublishForm,
   type ProductPublishFormValues,
 } from "../src/internal"
+import { isAllowedRelayUrl } from "../src/protocol/checkout/anon-zap"
+import { uniqueRelayUrls } from "../src/protocol/network/relay-url"
 
 function productForm(
   overrides: Partial<ProductPublishFormValues> = {}
@@ -81,5 +85,85 @@ describe("profile field lengths come from core", () => {
         profileFormSchema.safeParse({ [field]: "x".repeat(max + 1) }).success
       ).toBe(false)
     }
+  })
+})
+
+describe("rulings of 2026-11-23 on the remaining payment-adjacent copies", () => {
+  const settled = {
+    isLoading: false,
+    isFetching: false,
+    lookupSettled: true,
+    evidenceIncomplete: false,
+    positiveAddressEvidence: false,
+  }
+
+  it("product payment setup uses the checkout's profile rule: refreshing is checking (it said ready or missing)", () => {
+    expect(
+      getProductPaymentSetupState({
+        ...settled,
+        isFetching: true,
+        lud16: "shop@example.com",
+      })
+    ).toBe("checking")
+    expect(
+      getProductPaymentSetupState({ ...settled, isFetching: true, lud16: "" })
+    ).toBe("checking")
+  })
+
+  it("product payment setup: a fresh address counts even when other profile evidence is incomplete (it said unavailable)", () => {
+    expect(
+      getProductPaymentSetupState({
+        ...settled,
+        evidenceIncomplete: true,
+        positiveAddressEvidence: true,
+        lud16: "shop@example.com",
+      })
+    ).toBe("ready")
+    expect(
+      getProductPaymentSetupState({
+        ...settled,
+        evidenceIncomplete: true,
+        lud16: "",
+      })
+    ).toBe("unavailable")
+    expect(getProductPaymentSetupState({ ...settled, lud16: "" })).toBe(
+      "missing"
+    )
+  })
+
+  it("the wallet address check validates the address as invoicing does (an invalid profile address said match)", () => {
+    expect(
+      getMerchantNwcAddressStatus({
+        profileLud16: "not-an-address",
+        connectionLud16: "not-an-address",
+        walletLud16: null,
+      })
+    ).toBe("missing_profile")
+    expect(
+      getMerchantNwcAddressStatus({
+        profileLud16: " Shop@Example.com ",
+        connectionLud16: "shop@example.com",
+        walletLud16: null,
+      })
+    ).toBe("match")
+  })
+
+  it("zap relay URLs with credentials, a query string or a fragment are refused (the request builder accepted them)", () => {
+    expect(isAllowedRelayUrl("wss://relay.example.com")).toBe(true)
+    expect(isAllowedRelayUrl("ws://127.0.0.1:7777")).toBe(true)
+    expect(isAllowedRelayUrl("wss://user:pw@relay.example.com")).toBe(false)
+    expect(isAllowedRelayUrl("wss://relay.example.com/?x=1")).toBe(false)
+    expect(isAllowedRelayUrl("wss://relay.example.com/#a")).toBe(false)
+    expect(isAllowedRelayUrl("ws://relay.example.com")).toBe(false)
+  })
+
+  it("listing and deletion relay lists are normalised (they only removed exact duplicates)", () => {
+    expect(
+      uniqueRelayUrls([
+        "wss://relay.example.com/",
+        "wss://relay.example.com",
+        "ftp://nope",
+      ])
+    ).toEqual(["wss://relay.example.com"])
   })
 })

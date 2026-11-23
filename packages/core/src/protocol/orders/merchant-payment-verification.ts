@@ -1,6 +1,7 @@
 import {
   decodeLightningInvoiceAmount,
   decodeLightningInvoicePaymentHash,
+  isValidLud16Address,
 } from "../checkout/lightning-invoice"
 import type { MerchantConversationSummary } from "./order-conversation-summary"
 import {
@@ -28,9 +29,12 @@ export type MerchantPaymentVerificationResult = {
   lookupFailures: number
 }
 
-function normalizeLud16(value: string | null | undefined): string | null {
-  const normalized = value?.trim().toLowerCase()
-  return normalized || null
+/** A Lightning address trimmed and lower-cased, or null when it is not valid. */
+export function normalizeLud16(
+  value: string | null | undefined
+): string | null {
+  const normalized = value?.trim().toLowerCase() ?? ""
+  return normalized && isValidLud16Address(normalized) ? normalized : null
 }
 
 export function getMerchantNwcAddressStatus({

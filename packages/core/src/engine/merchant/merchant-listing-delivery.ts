@@ -46,7 +46,7 @@ import type {
 } from "../../protocol/catalog/model"
 import type { RelayWritePlan } from "../../protocol/network/relay-plan"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
-import { uniqueRelayUrls } from "../../protocol/catalog/merchant-listing-delivery-rules"
+import { uniqueRelayUrls } from "../../protocol/network/relay-url"
 
 export const WORKER_INTERVAL_MS = 15_000
 const MAX_JOB_DELIVERY_CONCURRENCY = 3

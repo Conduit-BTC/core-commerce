@@ -12,11 +12,11 @@ import {
 } from "../../wallets/lightning-address/lnurl"
 import { getCommerceInbox } from "../messaging/commerce-inbox"
 import {
-  isValidLud16Address,
   normalizeLightningInvoice,
   type LnurlPayMetadata,
 } from "../../protocol/checkout/lightning-invoice"
 import { normalizePubkey } from "../../protocol/kernel/pubkey"
+import { normalizeLud16 } from "../../protocol/orders/merchant-payment-verification"
 import {
   nwcGetInfo,
   nwcMakeInvoice,
@@ -180,11 +180,6 @@ function assertLnurlRange(
       "The configured Lightning address does not accept this invoice amount."
     )
   }
-}
-
-function normalizeLud16(value: string | null | undefined): string | null {
-  const normalized = value?.trim().toLowerCase() ?? ""
-  return normalized && isValidLud16Address(normalized) ? normalized : null
 }
 
 function validateGeneratedInvoice(
