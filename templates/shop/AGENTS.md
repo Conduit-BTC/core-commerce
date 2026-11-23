@@ -43,8 +43,16 @@ bun run check                 # route tree, typecheck, production build
 - `VITE_DEFAULT_RELAY_URL` (required): one `wss://` relay URL.
   `vite.config.ts` refuses to start or build without it. The app reads and
   publishes public data on it in addition to the relays built into core
-  (the Conduit relays). Orders and private messages go through the relays
-  built into core, not through this one.
+  (the Conduit relays). A shopper who has no private inbox gets one on this
+  relay, so the seller's order updates and messages reach them here; it
+  must accept NIP-17 private messages. An inbox a shopper declared before
+  is never changed.
+- `VITE_SECOND_INBOX_RELAY_URL` (optional): one more `wss://` relay URL
+  that new private inboxes list beside the default relay.
+- Orders go to the seller's own inbox relays. The relays built into core
+  still carry product listings, profiles, the inbox lists themselves (so
+  each side can find the other's inbox) and messages for inboxes on those
+  relays.
 - `VITE_LIGHTNING_NETWORK`: `mainnet` (default), `signet`, `testnet` or
   `mock`. `.env.mock` sets `mock` for `--mode mock`.
 - `VITE_E2E_RELAY_URL`: mock mode only. When set to a loopback `ws://`

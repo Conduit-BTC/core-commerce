@@ -34,8 +34,10 @@ lives, recipes and rules.
   handlers must not be (`AGENTS.md` names them). Moving that logic into core
   is planned.
 - Sellers use the Conduit seller app; it is not part of this project.
-- The app uses the Conduit relays built into core for orders and private
-  messages, in addition to your default relay.
+- New private inboxes are on your default relay (`VITE_SECOND_INBOX_RELAY_URL`
+  adds a second). The Conduit relays built into core still carry product
+  listings, profiles, the inbox lists themselves and messages for inboxes
+  on those relays.
 - Some text keeps the Conduit name whatever `app.name` says: the About page,
   the legal pages, the tip entry (tips go to the Conduit project) and
   messages that come from core. The legal pages are Conduit's own terms and

@@ -6,7 +6,7 @@
 blocked    ./protocol/kernel/verified-event-table
 
 # @conduit/core/config
-# 43 names: 33 value, 10 type, 0 value+type
+# 42 names: 32 value, 10 type, 0 value+type
 value      APP_RELAY_REGISTRY_VERSION
 type       AppRelayDefinition
 type       AppRelayNip65Mode
@@ -20,7 +20,6 @@ value      CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS
 value      CANONICAL_DEFAULT_RELAYS
 value      CANONICAL_DM_COMPATIBILITY_ORDER_RELAYS
 value      CANONICAL_DM_DECLARATION_DISCOVERY_RELAYS
-value      CANONICAL_DM_INBOX_DEFAULT_RELAYS
 value      CANONICAL_SEARCH_INDEX_RELAYS
 value      CANONICAL_ZAP_PUBLIC_RELAYS
 value      CLAVE_PUSH_RELAY

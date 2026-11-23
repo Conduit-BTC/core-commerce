@@ -159,8 +159,8 @@ function harness(
 }
 
 describe("ensurePrivateInbox", () => {
-  it("lists the configured NIP-17 preset relays as the default inbox", () => {
-    expect(defaultPrivateInboxRelayUrls()).toEqual([relayA, relayB])
+  it("lists the app's default relay as the default inbox", () => {
+    expect(defaultPrivateInboxRelayUrls()).toEqual([relayA])
   })
 
   it("declared: reports ready and publishes nothing", async () => {
@@ -175,6 +175,24 @@ describe("ensurePrivateInbox", () => {
     expect(test.published).toHaveLength(0)
   })
 
+  it("declared on two relays: keeps both and publishes nothing", async () => {
+    // A declaration made before the one-relay default is never rewritten.
+    const test = harness({
+      stored: [
+        await signedDeclaration([
+          ["relay", relayA],
+          ["relay", relayB],
+        ]),
+      ],
+    })
+    expect(await test.ensure()).toEqual({
+      status: "already_ready",
+      relayUrls: [relayA, relayB],
+    })
+    expect(test.signed).toHaveLength(0)
+    expect(test.published).toHaveLength(0)
+  })
+
   it("not_observed: signs and publishes exactly one kind-10050 for the default relays", async () => {
     const test = harness()
     const outcome = await test.ensure()
@@ -182,10 +200,7 @@ describe("ensurePrivateInbox", () => {
     expect(outcome.status).toBe("created")
     expect(test.signed).toHaveLength(1)
     expect(test.signed[0]!.kind).toBe(10050)
-    expect(test.signed[0]!.tags).toEqual([
-      ["relay", relayA],
-      ["relay", relayB],
-    ])
+    expect(test.signed[0]!.tags).toEqual([["relay", relayA]])
     // The same signed event goes to each shared discovery relay; an account
     // without a relay list is not asked to sign a kind 10002.
     expect(new Set(test.published.map((entry) => entry.event.id))).toEqual(
@@ -197,7 +212,7 @@ describe("ensurePrivateInbox", () => {
     ])
     expect(outcome).toEqual({
       status: "created",
-      relayUrls: [relayA, relayB],
+      relayUrls: [relayA],
       eventId: test.signed[0]!.id,
       delivered: true,
     })
@@ -210,7 +225,7 @@ describe("ensurePrivateInbox", () => {
 
     expect(await test.ensure()).toEqual({
       status: "already_ready",
-      relayUrls: [relayA, relayB],
+      relayUrls: [relayA],
     })
     expect(test.signed).toHaveLength(1)
     expect(test.published).toHaveLength(publishedAfterFirst)

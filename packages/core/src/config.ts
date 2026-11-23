@@ -102,15 +102,14 @@ export const CANONICAL_DM_DECLARATION_DISCOVERY_RELAYS =
   CANONICAL_APP_READ_RELAYS
 /**
  * Bounded compatibility reads for encrypted commerce messages, limited to the
- * protected default inboxes and aligned with the validated-order registry.
+ * protected app inbox relays (where new inboxes were declared before they
+ * moved to the default relay) and aligned with the validated-order registry.
  * Do not use this set when creating a kind-10050 inbox declaration.
  */
 export const CANONICAL_COMMERCE_DM_FALLBACK_RELAYS =
   CANONICAL_APP_RELAY_DEFINITIONS.filter((relay) => relay.privateInbox).map(
     (relay) => relay.url
   )
-export const CANONICAL_DM_INBOX_DEFAULT_RELAYS =
-  CANONICAL_COMMERCE_DM_FALLBACK_RELAYS
 /**
  * Validated-order compatibility routing (CND-208): explicit operator-approved
  * registry for temporary compatibility writes of validated kind-16 order
@@ -421,9 +420,15 @@ export interface ConduitNetworkConfigInput {
    */
   defaultRelay: string
   /**
-   * The app's relay registry. Every role list (read, write, commerce, private
-   * inbox, search) is derived from it. Default: the default relay in every
-   * role.
+   * Optional. A second relay (one wss:// URL) listed beside the default relay
+   * in the private inboxes core sets up. Ignored when it is the default relay.
+   */
+  secondInboxRelay?: string
+  /**
+   * The app's relay registry. The read, write, commerce and search lists and
+   * the relays searched for older private messages are derived from it; new
+   * private inboxes are not (see `defaultRelay`). Default: the default relay
+   * in every role.
    */
   appRelays?: readonly AppRelayDefinition[]
   /** Relays the app operator runs. Default: the default relay. */
@@ -533,6 +538,23 @@ const DEFAULT_RELAY_REQUIRED_MESSAGE =
   "Conduit config: network.defaultRelay is required and must be one relay URL (wss://...). " +
   "An app reads it from its environment (VITE_DEFAULT_RELAY_URL) and passes it to defineConduitConfig; " +
   "core has no built-in fallback relay."
+
+function resolveSecondInboxRelay(value: unknown): string | null {
+  if (value === undefined || value === null) return null
+  if (typeof value === "string" && !value.trim()) return null
+  // One URL: a list ("a,b" or "a b") would otherwise parse as one odd host.
+  const relay =
+    typeof value === "string" && !/[\s,]/.test(value.trim())
+      ? normalizeConfiguredRelayUrl(value)
+      : null
+  if (!relay) {
+    throw new Error(
+      `Conduit config: network.secondInboxRelay must be one relay URL (wss://...), not ${JSON.stringify(value)}. ` +
+        "An app reads it from its environment (VITE_SECOND_INBOX_RELAY_URL); leave it unset for one inbox relay."
+    )
+  }
+  return relay
+}
 
 // The values each store setting accepts. The `satisfies` makes a missing or
 // extra value a compile error.
@@ -654,6 +676,7 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
       ? normalizeConfiguredRelayUrl(network.defaultRelay)
       : null
   if (!network || !defaultRelay) throw new Error(DEFAULT_RELAY_REQUIRED_MESSAGE)
+  const secondInboxRelay = resolveSecondInboxRelay(network.secondInboxRelay)
 
   const registry: readonly AppRelayDefinition[] = network.appRelays ?? [
     {
@@ -775,9 +798,13 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
       registryUrls((relay) => relay.read)
     ),
     commerceDmFallbackRelayUrls,
-    dmInboxDefaultRelayUrls: uniqueConfiguredRelayUrls(
-      registryUrls((relay) => relay.privateInbox)
-    ),
+    // The relays a new private inbox lists: the default relay, and the second
+    // inbox relay when one is set. Not the registry: messages sent to inboxes
+    // declared on its relays are still read through the fallback lists.
+    dmInboxDefaultRelayUrls: uniqueConfiguredRelayUrls([
+      defaultRelay,
+      secondInboxRelay ?? "",
+    ]),
     dmCompatibilityOrderRelayUrls,
     dmCompatibilityOrderRoutingEnabled,
     zapRelayUrls: uniqueConfiguredRelayUrls(zapPublicRelays),
@@ -923,6 +950,8 @@ export interface ConduitAppEnv {
   relayUrl: string
   /** VITE_DEFAULT_RELAY_URL */
   defaultRelayUrl: string
+  /** VITE_SECOND_INBOX_RELAY_URL */
+  secondInboxRelayUrl: string
   /** VITE_DEFAULT_RELAYS */
   defaultRelays: string
   /** VITE_APP_WRITE_RELAY_URLS */
@@ -964,7 +993,8 @@ export interface ConduitAppEnv {
  * The first-party Conduit apps' settings: the canonical relay set above plus
  * the overrides their environment may carry. `VITE_DEFAULT_RELAY_URL`
  * overrides the default relay; unset (or unusable) it is the first Conduit
- * backplane relay.
+ * backplane relay. `VITE_SECOND_INBOX_RELAY_URL` adds a second relay to new
+ * private inboxes; a malformed value throws.
  */
 export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
   return {
@@ -972,6 +1002,7 @@ export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
       defaultRelay:
         uniqueConfiguredRelayUrls([env.defaultRelayUrl])[0] ??
         FALLBACK_RELAY_URL,
+      secondInboxRelay: env.secondInboxRelayUrl,
       appRelays: CANONICAL_APP_RELAY_DEFINITIONS,
       backplaneRelays: CANONICAL_APP_BACKPLANE_RELAYS,
       zapRelays: CANONICAL_ZAP_PUBLIC_RELAYS,
@@ -1037,6 +1068,11 @@ export function configureConduitApp(env: ConduitAppEnv): ConduitConfig {
         label: "VITE_DEFAULT_RELAY_URL",
         raw: env.defaultRelayUrl,
         relays: uniqueConfiguredRelayUrls([env.defaultRelayUrl]),
+      },
+      {
+        label: "VITE_SECOND_INBOX_RELAY_URL",
+        raw: env.secondInboxRelayUrl,
+        relays: uniqueConfiguredRelayUrls([env.secondInboxRelayUrl]),
       },
       {
         label: "VITE_DEFAULT_RELAYS",

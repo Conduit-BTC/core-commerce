@@ -15,6 +15,7 @@ const emptyEnv: ConduitAppEnv = {
   e2ePublicZapReceiptHints: "",
   relayUrl: "",
   defaultRelayUrl: "",
+  secondInboxRelayUrl: "",
   defaultRelays: "",
   appWriteRelayUrls: "",
   publicRelayUrls: "",
@@ -283,7 +284,7 @@ describe("first-party app configuration", () => {
     expect(resolved.commerceRelayUrls).toEqual(app)
     expect(resolved.appBackplaneRelayUrls).toEqual([app[0]])
     expect(resolved.corePublicFallbackRelayUrls).toEqual(app)
-    expect(resolved.dmInboxDefaultRelayUrls).toEqual(app)
+    expect(resolved.dmInboxDefaultRelayUrls).toEqual([app[0]])
     expect(resolved.dmCompatibilityOrderRelayUrls).toEqual(app)
     expect(resolved.zapRelayUrls).toEqual(CANONICAL_ZAP_PUBLIC_RELAYS)
     expect(resolved.appRelayDefinitions.map((relay) => relay.url)).toEqual([
@@ -307,9 +308,9 @@ describe("first-party app configuration", () => {
       "wss://relay.example.com",
     ])
     expect(resolved.defaultRelays).toEqual(resolved.corePublicFallbackRelayUrls)
-    expect(resolved.dmInboxDefaultRelayUrls).toEqual(
-      firstParty().dmInboxDefaultRelayUrls
-    )
+    expect(resolved.dmInboxDefaultRelayUrls).toEqual([
+      "wss://relay.example.com",
+    ])
     expect(resolved.appWriteRelayUrls).toEqual(firstParty().appWriteRelayUrls)
     // An unusable value is ignored, as before.
     expect(firstParty({ defaultRelayUrl: "ftp://nope" })).toEqual(firstParty())
@@ -374,6 +375,126 @@ describe("first-party app configuration", () => {
     expect(lane("preview", "shop.conduit.market")).toBe(false)
     expect(lane("preview", "localhost")).toBe(true)
     expect(firstParty().dmCompatibilityOrderRoutingEnabled).toBe(false)
+  })
+})
+
+describe("private inbox relays", () => {
+  const defaultRelay = "wss://relay.shop.example"
+  const registry = ["wss://relay.one.example", "wss://relay.two.example"].map(
+    (url) => ({
+      url,
+      fallbackName: url,
+      read: true,
+      write: true,
+      commerce: true,
+      privateInbox: true,
+      nip65Preset: "read_write" as const,
+      nip17Preset: true,
+    })
+  )
+  // `unknown` so the malformed cases can pass what the type would refuse.
+  const inboxOf = (network: { secondInboxRelay?: unknown }) =>
+    defineConduitConfig({
+      network: {
+        defaultRelay,
+        appRelays: registry,
+        ...(network as { secondInboxRelay?: string }),
+      },
+    })
+
+  test("new inboxes list the default relay only", () => {
+    const resolved = inboxOf({})
+    expect(resolved.dmInboxDefaultRelayUrls).toEqual([defaultRelay])
+    // Reads of messages sent to inboxes on the registry relays stay.
+    expect(resolved.commerceDmFallbackRelayUrls).toEqual(
+      registry.map((relay) => relay.url)
+    )
+    expect(resolved.dmCompatibilityOrderRelayUrls).toEqual(
+      registry.map((relay) => relay.url)
+    )
+    for (const unset of [undefined, "", "   "]) {
+      expect(
+        inboxOf({ secondInboxRelay: unset }).dmInboxDefaultRelayUrls
+      ).toEqual([defaultRelay])
+    }
+  })
+
+  test("a second inbox relay is listed after the default relay", () => {
+    expect(
+      inboxOf({ secondInboxRelay: " relay.second.example/ " })
+        .dmInboxDefaultRelayUrls
+    ).toEqual([defaultRelay, "wss://relay.second.example"])
+  })
+
+  test("a second inbox relay equal to the default relay is ignored", () => {
+    for (const same of [
+      defaultRelay,
+      "WSS://Relay.Shop.Example/",
+      "relay.shop.example",
+    ]) {
+      expect(
+        inboxOf({ secondInboxRelay: same }).dmInboxDefaultRelayUrls
+      ).toEqual([defaultRelay])
+    }
+  })
+
+  test("rejects a malformed second inbox relay and names the setting", () => {
+    for (const malformed of [
+      "ftp://relay.example",
+      "wss://",
+      "wss://relay.one.example,wss://relay.two.example",
+      "wss://relay.one.example wss://relay.two.example",
+      42,
+    ]) {
+      expect(() => inboxOf({ secondInboxRelay: malformed })).toThrow(
+        `Conduit config: network.secondInboxRelay must be one relay URL (wss://...), not ${JSON.stringify(malformed)}.`
+      )
+      expect(() => inboxOf({ secondInboxRelay: malformed })).toThrow(
+        /VITE_SECOND_INBOX_RELAY_URL/
+      )
+    }
+    expect(() =>
+      firstParty({ secondInboxRelayUrl: "ftp://relay.example" })
+    ).toThrow(/network\.secondInboxRelay must be one relay URL/)
+  })
+
+  test("end-to-end isolation keeps everything on the local relay", () => {
+    const only = ["ws://127.0.0.1:7791"]
+    for (const secondInboxRelayUrl of ["", "wss://relay.ditto.pub"]) {
+      const isolated = firstParty({
+        mode: "mock",
+        e2eRelayUrl: only[0],
+        secondInboxRelayUrl,
+      })
+      expect(isolated.dmInboxDefaultRelayUrls).toEqual(only)
+      expect(isolated.commerceDmFallbackRelayUrls).toEqual(only)
+      expect(isolated.dmCompatibilityOrderRelayUrls).toEqual(only)
+      expect(isolated.dmDeclarationDiscoveryRelayUrls).toEqual(only)
+    }
+  })
+
+  test("first-party apps and the template, from their environment", () => {
+    const conduit = "wss://relay.conduit.market"
+    const ditto = "wss://relay.ditto.pub"
+    // The first-party apps: no VITE_DEFAULT_RELAY_URL, no isolation.
+    expect(firstParty().dmInboxDefaultRelayUrls).toEqual([conduit])
+    expect(
+      firstParty({ secondInboxRelayUrl: ditto }).dmInboxDefaultRelayUrls
+    ).toEqual([conduit, ditto])
+    // The template: the buyer app's env.ts with its required default relay.
+    expect(
+      firstParty({ defaultRelayUrl: "wss://relay.example.com" })
+        .dmInboxDefaultRelayUrls
+    ).toEqual(["wss://relay.example.com"])
+    // Every one of them still reads older inboxes on the Conduit relays.
+    for (const resolved of [
+      firstParty(),
+      firstParty({ secondInboxRelayUrl: ditto }),
+      firstParty({ defaultRelayUrl: "wss://relay.example.com" }),
+    ]) {
+      expect(resolved.commerceDmFallbackRelayUrls).toEqual([conduit, ditto])
+      expect(resolved.dmCompatibilityOrderRelayUrls).toEqual([conduit, ditto])
+    }
   })
 })
 

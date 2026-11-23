@@ -4,6 +4,7 @@ interface ImportMetaEnv {
   readonly VITE_E2E_RELAY_URL?: string
   readonly VITE_RELAY_URL?: string
   readonly VITE_DEFAULT_RELAY_URL?: string
+  readonly VITE_SECOND_INBOX_RELAY_URL?: string
   readonly VITE_DEFAULT_RELAYS?: string
   readonly VITE_APP_WRITE_RELAY_URLS?: string
   readonly VITE_PUBLIC_RELAY_URLS?: string

@@ -6,6 +6,7 @@ import {
   type AccountNetworkPreferenceFacts,
 } from "../../protocol/network/account-network-evidence"
 import { config } from "../../config"
+import type { AppRelayNip65Mode } from "../../protocol/network/app-relay-registry"
 import type { AccountNetworkLocalState } from "../../protocol/network/model"
 import type { AccountNetworkPreferencesReconciliation } from "./network-preferences"
 import type { RelayAuthEvidenceState } from "../../platform-web/relay/relay-executor"
@@ -580,18 +581,34 @@ export function buildAccountNetworkSettingsView(input: {
       } satisfies AccountNetworkRelayRowView,
     ]
   })
-  const recommendationRows = config.appRelayDefinitions.flatMap(
-    (definition) => {
-      const url = normalizedRelayUrl(definition.url)
-      if (!url || excluded.has(url)) return []
+  // The recommended private inbox is the one automatic setup declares
+  // (config.dmInboxDefaultRelayUrls), which may name a relay that is not an
+  // app relay row; such a relay is recommended for Private inbox only.
+  const inboxDefaultUrls = new Set(
+    config.dmInboxDefaultRelayUrls.flatMap(
+      (relayUrl) => normalizedRelayUrl(relayUrl) ?? []
+    )
+  )
+  const recommendedNip65Presets = new Map<string, AppRelayNip65Mode>()
+  for (const definition of config.appRelayDefinitions) {
+    const url = normalizedRelayUrl(definition.url)
+    if (url && !recommendedNip65Presets.has(url))
+      recommendedNip65Presets.set(url, definition.nip65Preset)
+  }
+  for (const url of inboxDefaultUrls) {
+    if (!recommendedNip65Presets.has(url))
+      recommendedNip65Presets.set(url, null)
+  }
+  const recommendationRows = [...recommendedNip65Presets].flatMap(
+    ([url, nip65Preset]) => {
+      if (excluded.has(url)) return []
       const existing = rowsByUrl.get(url)
       const readEnabled =
-        Boolean(existing?.readEnabled) ||
-        definition.nip65Preset === "read_write"
+        Boolean(existing?.readEnabled) || nip65Preset === "read_write"
       const publishEnabled =
-        Boolean(existing?.publishEnabled) || definition.nip65Preset !== null
+        Boolean(existing?.publishEnabled) || nip65Preset !== null
       const privateInboxEnabled =
-        Boolean(existing?.privateInboxEnabled) || definition.nip17Preset
+        Boolean(existing?.privateInboxEnabled) || inboxDefaultUrls.has(url)
       if (!readEnabled && !publishEnabled && !privateInboxEnabled) return []
       const scan = scans.get(url)
       return [

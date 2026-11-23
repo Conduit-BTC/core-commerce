@@ -18,6 +18,7 @@ export const conduitConfig = configureConduitApp({
   relayUrl: import.meta.env.VITE_RELAY_URL ?? "",
   // The default relay. Unset, the first-party apps use relay.conduit.market.
   defaultRelayUrl: import.meta.env.VITE_DEFAULT_RELAY_URL ?? "",
+  secondInboxRelayUrl: import.meta.env.VITE_SECOND_INBOX_RELAY_URL ?? "",
   defaultRelays: import.meta.env.VITE_DEFAULT_RELAYS ?? "",
   appWriteRelayUrls: import.meta.env.VITE_APP_WRITE_RELAY_URLS ?? "",
   publicRelayUrls: import.meta.env.VITE_PUBLIC_RELAY_URLS ?? "",

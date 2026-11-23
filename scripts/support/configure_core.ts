@@ -14,6 +14,7 @@ configureConduitApp({
   e2ePublicZapReceiptHints: env("VITE_E2E_PUBLIC_ZAP_RECEIPT_HINTS"),
   relayUrl: env("VITE_RELAY_URL"),
   defaultRelayUrl: env("VITE_DEFAULT_RELAY_URL"),
+  secondInboxRelayUrl: env("VITE_SECOND_INBOX_RELAY_URL"),
   defaultRelays: env("VITE_DEFAULT_RELAYS"),
   appWriteRelayUrls: env("VITE_APP_WRITE_RELAY_URLS"),
   publicRelayUrls: env("VITE_PUBLIC_RELAY_URLS"),

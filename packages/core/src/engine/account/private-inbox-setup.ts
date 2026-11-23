@@ -49,7 +49,7 @@ export type EnsurePrivateInboxOutcome =
 export type EnsurePrivateInboxStatus = EnsurePrivateInboxOutcome["status"]
 
 export interface EnsurePrivateInboxDependencies {
-  /** Defaults to the configured app relays flagged for the NIP-17 preset. */
+  /** Defaults to `defaultPrivateInboxRelayUrls()`. */
   inboxRelayUrls?: readonly string[]
   resolveInbox?: typeof resolveInboxDeclaration
   resolveOptions?: ResolveInboxDeclarationOptions
@@ -70,13 +70,16 @@ export interface EnsurePrivateInboxInput {
   dependencies?: EnsurePrivateInboxDependencies
 }
 
-/** App relays the Network screen offers as the default private inbox. */
+/**
+ * The relays a new private inbox lists: `config.dmInboxDefaultRelayUrls` (the
+ * app's default relay, and its second inbox relay when set). The Network
+ * screen recommends the same list.
+ */
 export function defaultPrivateInboxRelayUrls(): string[] {
-  return normalizeOwnerSelectedRelayUrls(
-    config.appRelayDefinitions.flatMap((definition) =>
-      definition.privateInbox && definition.nip17Preset ? [definition.url] : []
-    )
-  ).slice(0, MAX_DEFAULT_PRIVATE_INBOX_RELAYS)
+  return normalizeOwnerSelectedRelayUrls(config.dmInboxDefaultRelayUrls).slice(
+    0,
+    MAX_DEFAULT_PRIVATE_INBOX_RELAYS
+  )
 }
 
 /** Outcome for every declaration state that must not be published over. */
