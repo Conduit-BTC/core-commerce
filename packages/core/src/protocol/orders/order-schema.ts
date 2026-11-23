@@ -397,6 +397,15 @@ export const statusUpdateMessageSchema = z.object({
   note: z.string().max(2000).optional(),
   /** Event id of the merchant cancellation this correction reopens. */
   reopens: hex64Schema.optional(),
+  /**
+   * What a paid status rests on; a merchant never claims a payment secret.
+   * As with unknown statuses, an unknown value does not reject the message:
+   * it is dropped, and the message reads as one sent before this field.
+   */
+  evidence: z
+    .enum(["merchant_wallet", "merchant_confirmation"])
+    .optional()
+    .catch(undefined),
 })
 
 export type StatusUpdateMessageSchema = z.infer<

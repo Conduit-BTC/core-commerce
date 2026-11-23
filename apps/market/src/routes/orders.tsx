@@ -88,6 +88,7 @@ import {
   deriveManualInvoiceAccess,
   deriveOrderHeaderStatus,
   getOrderFilterPhase,
+  getPaymentEvidenceLabel,
   isBuyerOrderPaid,
   type OrderHeaderStatus,
   type OrderViewModel,
@@ -638,6 +639,11 @@ function OrderTimeline({
       <div className="mt-5">
         <StatusStepper rows={rows} ariaLabel="Order progress" />
       </div>
+      {vm.paymentEvidence ? (
+        <p className="mt-3 text-sm text-[var(--text-secondary)]">
+          {getPaymentEvidenceLabel(vm.paymentEvidence)}
+        </p>
+      ) : null}
     </section>
   )
 }

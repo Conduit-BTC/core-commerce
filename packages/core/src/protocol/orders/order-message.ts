@@ -401,6 +401,7 @@ export function parseOrderMessageRumorEvent(
         getTagValue(event.tags ?? [], "status") ?? getString(json?.status),
       note: getString(json?.note),
       reopens: reopensTag ?? reopensJson,
+      evidence: getString(json?.evidence),
     })
     return { ...messageBase(event, type, orderId), payload }
   }

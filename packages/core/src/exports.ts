@@ -197,6 +197,7 @@ export {
   getMerchantOrderReopenTransition,
   getMerchantOrderFulfillmentMode,
   isMerchantOrderPaid,
+  getPaymentEvidenceLabel,
   isMerchantOrderAccepted,
   getOrderStatusDisplay,
   deriveOrderFlow,

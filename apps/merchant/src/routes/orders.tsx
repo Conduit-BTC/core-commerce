@@ -29,6 +29,7 @@ import {
   getLightningNetworkMismatchMessage,
   getMerchantOrderActions,
   getMerchantOrderReopenTransition,
+  getPaymentEvidenceLabel,
   getProductImageCandidates,
   getProductsByIds,
   hasWebLN,
@@ -3055,6 +3056,13 @@ function OrdersWorkspace() {
                           ariaLabel="Order progress"
                         />
                       </div>
+                      {merchantOrderState.paymentEvidence ? (
+                        <p className="mt-3 text-sm text-[var(--text-secondary)]">
+                          {getPaymentEvidenceLabel(
+                            merchantOrderState.paymentEvidence
+                          )}
+                        </p>
+                      ) : null}
                     </section>
 
                     {config.tips.enabled &&

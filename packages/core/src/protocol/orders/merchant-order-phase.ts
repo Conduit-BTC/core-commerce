@@ -6,6 +6,7 @@ import {
 } from "./order-summary"
 import {
   getEffectiveMerchantOrderStatus,
+  getMerchantPaymentEvidence,
   isMerchantOrderPaid,
   type MerchantOrderState,
 } from "./order-status"
@@ -171,18 +172,24 @@ export function getMerchantConversationState(
   conversation: MerchantConversationSummary
 ): MerchantOrderState {
   const summary = getMerchantOrderSummary(conversation)
+  const participants = {
+    buyerPubkey: conversation.buyerPubkey,
+    merchantPubkey: conversation.merchantPubkey,
+  }
   const effectiveStatus = getEffectiveMerchantOrderStatus(
     conversation.messages ?? [],
-    {
-      buyerPubkey: conversation.buyerPubkey,
-      merchantPubkey: conversation.merchantPubkey,
-    },
+    participants,
     conversation.status
+  )
+  const paymentEvidence = getMerchantPaymentEvidence(
+    conversation.messages ?? [],
+    participants
   )
   return {
     status: effectiveStatus.status,
     cancellation: effectiveStatus.cancellation,
     paid: summary.paymentConfirmed,
+    ...(paymentEvidence ? { paymentEvidence } : {}),
     paymentObserved:
       summary.paymentProofReceived || summary.paymentReportReceived,
     paymentReported: summary.externalPaymentReportReceived,

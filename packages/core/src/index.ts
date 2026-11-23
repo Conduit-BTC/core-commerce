@@ -511,6 +511,7 @@ export {
   getMerchantOrderActions,
   getMerchantOrderReopenTransition,
   getOrderStatusDisplay,
+  getPaymentEvidenceLabel,
   isMerchantOrderAccepted,
   isMerchantOrderPaid,
 } from "./protocol/orders/order-status"

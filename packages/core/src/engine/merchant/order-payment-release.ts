@@ -9,21 +9,28 @@ interface PaymentConfirmationDependencies {
     input: MerchantPaymentConfirmationInput
   ): Promise<PublishMerchantOrderMessageResult | void>
 }
+
+/** The paid status the merchant's confirmation by hand publishes. */
+export async function publishMerchantPaymentConfirmation(
+  input: MerchantPaymentConfirmationInput,
+  publish: typeof publishMerchantOrderMessage = publishMerchantOrderMessage
+): Promise<PublishMerchantOrderMessageResult> {
+  return await publish({
+    merchantPubkey: input.merchantPubkey,
+    buyerPubkey: input.buyerPubkey,
+    orderId: input.orderId,
+    type: "status_update",
+    tags: [["status", "paid"]],
+    payload: { status: "paid", evidence: "merchant_confirmation" },
+    delivery: input.delivery,
+    signerInteraction: "external",
+    authenticatedPubkey: input.authenticatedPubkey,
+    shouldContinue: input.shouldContinue,
+  })
+}
+
 const defaults: PaymentConfirmationDependencies = {
-  async publishPaid(input) {
-    return await publishMerchantOrderMessage({
-      merchantPubkey: input.merchantPubkey,
-      buyerPubkey: input.buyerPubkey,
-      orderId: input.orderId,
-      type: "status_update",
-      tags: [["status", "paid"]],
-      payload: { status: "paid" },
-      delivery: input.delivery,
-      signerInteraction: "external",
-      authenticatedPubkey: input.authenticatedPubkey,
-      shouldContinue: input.shouldContinue,
-    })
-  },
+  publishPaid: (input) => publishMerchantPaymentConfirmation(input),
 }
 /** Settlement confirmation and physical release are separate explicit actions. */
 export async function confirmMerchantPayment(

@@ -99,6 +99,7 @@ import {
   buildProofContentJson,
   buildLifecyclePaymentProofContentJson,
   buildLifecycleResendProofContentJson,
+  getPaymentSecretEvidence,
   type OrderPaymentRuntimeState,
   type OrderReceiptObservationOptions,
   canSubmitExternalPaymentReport,
@@ -1761,6 +1762,10 @@ async function runOrderPaymentInternal(
           invoice,
           paymentHash: payResult.paymentHash,
           preimage: payResult.preimage,
+          paymentEvidence: getPaymentSecretEvidence(
+            invoice,
+            payResult.preimage
+          ),
           feeMsats: payResult.feeMsats,
           zapRequestId,
         },

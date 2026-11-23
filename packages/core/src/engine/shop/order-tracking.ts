@@ -5,6 +5,7 @@ import {
 import {
   deriveOrderFlow,
   getEffectiveMerchantOrderStatus,
+  getMerchantPaymentEvidence,
   isMerchantOrderPaid,
   orderFlowFromCheckoutMode,
   type OrderFlow,
@@ -312,6 +313,13 @@ export function buildOrderViewModel(
     conversation?.status ?? null
   )
   const merchantStatus = merchantStatusProjection.status
+  const paymentEvidence =
+    lifecycle?.paymentStatus === "paid" &&
+    lifecycle.paymentEvidence === "payment_secret"
+      ? "payment_secret"
+      : messages && merchantPubkey && buyerPubkey
+        ? getMerchantPaymentEvidence(messages, { merchantPubkey, buyerPubkey })
+        : undefined
   const basePaymentPaid = isBuyerOrderPaid({
     paymentStatus: basePaymentStatus,
     merchantStatus,
@@ -416,6 +424,7 @@ export function buildOrderViewModel(
     proofDeliveryStatus,
     zapReceiptStatus,
     addressValidity: lifecycle?.addressValidity ?? "not_required",
+    ...(paymentEvidence ? { paymentEvidence } : {}),
     merchantStatus,
     ...(merchantStatusProjection.reopenedCancellationId
       ? {

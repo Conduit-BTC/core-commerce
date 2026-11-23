@@ -44,6 +44,15 @@ export type OrderShippingZoneEligibility =
 export type OrderDeliveryStatus = "not_started" | "pending" | "sent" | "failed"
 
 /**
+ * What an order's "paid" rests on (owner's rulings of 2026-11-22 and
+ * 2026-11-23): a payment secret that hashes to the invoice's payment hash,
+ * the merchant's own wallet reporting the merchant's invoice settled, or the
+ * merchant's confirmation by hand.
+ */
+export type PaymentEvidenceKind =
+  "payment_secret" | "merchant_wallet" | "merchant_confirmation"
+
+/**
  * Which write lane delivered the kind-16 order message (CND-208):
  * the recipient's declared NIP-17 inbox, or the temporary bounded
  * compatibility route used only while no usable declaration exists.

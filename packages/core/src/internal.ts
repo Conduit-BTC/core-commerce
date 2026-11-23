@@ -805,10 +805,17 @@ export {
   getMerchantNwcAddressStatus,
   getMerchantPaymentVerificationCandidates,
   type MerchantNwcAddressStatus,
+  type MerchantPaymentVerificationCandidate,
 } from "./protocol/orders/merchant-payment-verification"
-export { verifyMerchantPaymentCandidates } from "./engine/merchant/merchant-payment-verification"
+export {
+  publishMerchantWalletPaymentConfirmation,
+  verifyMerchantPaymentCandidates,
+} from "./engine/merchant/merchant-payment-verification"
 export type { MerchantPaymentConfirmationInput } from "./protocol/orders/order-payment-release"
-export { confirmMerchantPayment } from "./engine/merchant/order-payment-release"
+export {
+  confirmMerchantPayment,
+  publishMerchantPaymentConfirmation,
+} from "./engine/merchant/order-payment-release"
 export { prepareShippingUpdate } from "./protocol/orders/shipping-update"
 export {
   buildMerchantOrderActionView,

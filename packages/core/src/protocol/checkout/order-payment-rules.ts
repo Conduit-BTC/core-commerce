@@ -6,6 +6,22 @@ import type { OrderLifecycle } from "./model"
 import { isLightningPaymentPreimageForInvoice } from "./lightning-invoice"
 import type { CheckoutPaymentStage } from "./checkout-payment"
 
+/**
+ * The buyer record's evidence for a wallet's value, recorded in the same
+ * write as the value: a payment secret only when it hashes to the invoice's
+ * payment hash, otherwise none.
+ */
+export function getPaymentSecretEvidence(
+  invoice: string | undefined,
+  preimage: string | undefined
+): "payment_secret" | undefined {
+  return invoice &&
+    preimage &&
+    isLightningPaymentPreimageForInvoice(invoice, preimage)
+    ? "payment_secret"
+    : undefined
+}
+
 export function getLifecyclePaymentProofAction(
   lifecycle: Pick<OrderLifecycle, "checkoutMode" | "publicZapSigner">
 ): "zap" | "private_checkout" {

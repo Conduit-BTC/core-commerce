@@ -144,6 +144,8 @@ async function getPaidInvoiceConfirmationRumor(
   if (
     input.type !== "status_update" ||
     input.payload.status !== "paid" ||
+    // Only the merchant's own wallet settles an invoice confirmation.
+    input.payload.evidence !== "merchant_wallet" ||
     !input.tags?.some((tag) => tag[0] === "status" && tag[1] === "paid") ||
     !/^[0-9a-f]{64}$/.test(input.buyerPubkey) ||
     !input.orderId.trim() ||

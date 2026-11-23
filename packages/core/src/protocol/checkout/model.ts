@@ -10,6 +10,7 @@ import type {
   OrderGuestContact,
   OrderRelayDeliveryRecord,
   OrderShippingZoneEligibility,
+  PaymentEvidenceKind,
 } from "../orders/model"
 import type { OrderItemFulfillmentSchema } from "../orders/order-schema"
 import type { ShippingPolicyQuote } from "../shipping/shipping-policy-quote"
@@ -250,6 +251,12 @@ export interface OrderLifecycle {
   proofDeliveryClaimLeaseExpiresAt?: number
   invoiceStatus: OrderInvoiceStatus
   paymentStatus: OrderPaymentStatus
+  /**
+   * What the buyer's own "paid" rests on. Set to `payment_secret` in the same
+   * write that records a preimage hashing to the invoice's payment hash;
+   * unset when paid rests on the buyer's word or a public zap receipt.
+   */
+  paymentEvidence?: PaymentEvidenceKind
   proofDeliveryStatus: OrderProofDeliveryStatus
   zapReceiptStatus: OrderZapReceiptStatus
 

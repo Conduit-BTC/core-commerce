@@ -24,7 +24,6 @@ import { getAccountSigner } from "../engine/account/session-signer"
 import { clearProtectedReadAuthenticationSuppression } from "../engine/account/protected-read-authorization"
 import { getMerchantConversationList } from "../engine/catalog/commerce"
 import { nwcGetInfo, type NwcGetInfoResult } from "../wallets/nwc/nwc"
-import { publishMerchantOrderMessage } from "../engine/merchant/merchant-order-publish"
 import { useAuth } from "./AuthContext"
 import { useProfile } from "./useProfile"
 import {
@@ -32,7 +31,10 @@ import {
   getMerchantPaymentVerificationCandidates,
   type MerchantNwcAddressStatus,
 } from "../protocol/orders/merchant-payment-verification"
-import { verifyMerchantPaymentCandidates } from "../engine/merchant/merchant-payment-verification"
+import {
+  publishMerchantWalletPaymentConfirmation,
+  verifyMerchantPaymentCandidates,
+} from "../engine/merchant/merchant-payment-verification"
 import { loadMerchantInvoiceReceivingAuthority } from "../engine/merchant/merchant-invoice"
 import { getNwcConnectionCacheKey } from "../engine/merchant/merchant-readiness"
 import { getNwcUriStorageKey } from "../protocol/checkout/merchant-readiness"
@@ -284,19 +286,9 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
         },
         publishConfirmation: async (candidate) => {
           assertCurrentAuthority()
-          const delivery = await publishMerchantOrderMessage({
+          const delivery = await publishMerchantWalletPaymentConfirmation({
             merchantPubkey: pubkey,
-            buyerPubkey: candidate.buyerPubkey,
-            orderId: candidate.orderId,
-            type: "status_update",
-            tags: [["status", "paid"]],
-            payload: { status: "paid" },
-            paidInvoiceConfirmation: {
-              invoice: candidate.invoice,
-              amountMsats: candidate.expectedAmountMsats,
-            },
-            delivery: candidate.delivery,
-            signerInteraction: "background_external",
+            candidate,
             authenticatedPubkey: signerConnected ? pubkey : null,
             shouldContinue: () =>
               authGenerationRef.current === authGeneration &&

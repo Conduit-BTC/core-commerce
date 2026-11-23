@@ -46,6 +46,7 @@ import {
   type ReplaceOrderPaymentTargetResult,
   type ClaimedOrderLifecyclePaymentAuthorityFenceResult,
 } from "../../protocol/checkout/order-lifecycle-rules"
+import { getPaymentSecretEvidence } from "../../protocol/checkout/order-payment-rules"
 import { validateLightningInvoiceForPayment } from "../../engine/wallet/lightning-network"
 import { createRetainedSelectedProfileContext } from "../../engine/account/profile-cache"
 
@@ -1222,6 +1223,10 @@ export async function recordOrderPaymentWalletSuccessRecovery(
         invoice: input.invoice,
         paymentHash: input.paymentHash,
         preimage: input.preimage,
+        paymentEvidence: getPaymentSecretEvidence(
+          input.invoice,
+          input.preimage
+        ),
         feeMsats: input.feeMsats,
         zapRequestId: input.zapRequestId,
         lastError: undefined,
@@ -1336,6 +1341,10 @@ export async function reconcileInterruptedOrderPayment(
             invoice: attempt.invoice,
             paymentHash: attempt.paymentHash,
             preimage: attempt.preimage,
+            paymentEvidence: getPaymentSecretEvidence(
+              attempt.invoice,
+              attempt.preimage
+            ),
             feeMsats: attempt.feeMsats,
             zapRequestId: attempt.zapRequestId,
             ...(attempt.zapReceiptId
@@ -1536,6 +1545,10 @@ export async function reconcileLegacyInterruptedOrderPayment(
             invoice: attempt.invoice,
             paymentHash: attempt.paymentHash,
             preimage: attempt.preimage,
+            paymentEvidence: getPaymentSecretEvidence(
+              attempt.invoice,
+              attempt.preimage
+            ),
             feeMsats: attempt.feeMsats,
             zapRequestId: attempt.zapRequestId,
             lastError: undefined,

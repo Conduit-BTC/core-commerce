@@ -1,0 +1,814 @@
+/**
+ * Payment evidence: what an order's "paid" rests on, and where it is recorded.
+ *
+ * The owner's rulings (2026-11-22, 2026-11-23): an order counts as paid on a
+ * payment secret that matches the invoice, the merchant's own wallet reporting
+ * the invoice settled, or the merchant's confirmation by hand, and the order
+ * records which.
+ *
+ * - The merchant's paid status message says which of its two kinds it is.
+ * - The buyer's record says `payment_secret` when its own payment was recorded
+ *   with a value that hashes to the invoice's payment hash.
+ * - Both order views expose the kind; neither changes when an order is paid.
+ *
+ * Storage is the real Dexie schema over in-memory IndexedDB. Publishing goes
+ * through the existing seams with a fake transport; no relay, wallet or browser.
+ */
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
+import { indexedDB, IDBKeyRange } from "fake-indexeddb"
+import { createHash } from "node:crypto"
+import {
+  LEGACY_ORDER_PAYMENT_RECOVERY_GRACE_MS,
+  buildOrderViewModel,
+  claimExternalOrderPaymentProof,
+  claimOrderLifecyclePayment,
+  confirmMerchantPayment,
+  createSelectedProfileContext,
+  db,
+  getMerchantConversationQueue,
+  getMerchantConversationState,
+  getPaymentEvidenceLabel,
+  isBuyerOrderPaid,
+  isMerchantOrderPaid,
+  parseOrderMessageRumorEvent,
+  patchClaimedOrderLifecyclePayment,
+  publishMerchantPaymentConfirmation,
+  publishMerchantWalletPaymentConfirmation,
+  reconcileInterruptedOrderPayment,
+  reconcileLegacyInterruptedOrderPayment,
+  recordObservedOrderPaymentReceipt,
+  recordOrderPaymentWalletSuccessRecovery,
+  runOrderPayment,
+  statusUpdateMessageSchema,
+  verifyMerchantPaymentCandidates,
+  type MerchantConversationSummary,
+  type MerchantPaymentVerificationCandidate,
+  type OrderLifecycle,
+  type OrderPaymentContext,
+  type OrderPaymentDependencies,
+  type ParsedOrderMessage,
+  type PublishMerchantOrderMessageInput,
+  type StoredPaymentAttempt,
+} from "../packages/core/src/internal"
+import { ConduitDB } from "../packages/core/src/db"
+import {
+  bolt11PaymentHashField,
+  bolt11PlainDescriptionField,
+} from "./support/bolt11-fixture"
+import {
+  bolt11PaymentSecretField,
+  makeSignedBolt11Fixture,
+} from "./support/signed-bolt11-fixture"
+
+const testDb = new ConduitDB(`payment-evidence-${crypto.randomUUID()}`, {
+  indexedDB,
+  IDBKeyRange,
+})
+const swappedTables = [
+  "orderLifecycles",
+  "paymentAttempts",
+  "profiles",
+] as const
+const originalTables = Object.fromEntries(
+  swappedTables.map((name) => [name, db[name]])
+)
+let restoreTransaction: () => void
+
+beforeAll(async () => {
+  await testDb.open()
+  for (const name of swappedTables) {
+    ;(db as unknown as Record<string, unknown>)[name] = testDb[name]
+  }
+  const transaction = spyOn(db, "transaction").mockImplementation(
+    testDb.transaction.bind(testDb)
+  )
+  restoreTransaction = () => transaction.mockRestore()
+})
+
+afterAll(async () => {
+  restoreTransaction()
+  for (const name of swappedTables) {
+    ;(db as unknown as Record<string, unknown>)[name] = originalTables[name]
+  }
+  await testDb.delete()
+})
+
+const buyer = "a".repeat(64)
+const merchant = "b".repeat(64)
+
+/** A 100-sat invoice whose payment hash is the hash of a known test value. */
+function paidInvoice(fill: number) {
+  const secret = new Uint8Array(32).fill(fill)
+  const paymentHash = createHash("sha256").update(secret).digest()
+  return {
+    invoice: makeSignedBolt11Fixture({
+      hrp: "lnbc1000n",
+      createdAt: Math.floor(Date.now() / 1000),
+      fields: [
+        bolt11PaymentHashField(new Uint8Array(paymentHash)),
+        bolt11PaymentSecretField(),
+        bolt11PlainDescriptionField(),
+      ],
+    }),
+    paymentHash: paymentHash.toString("hex"),
+    preimage: Buffer.from(secret).toString("hex"),
+  }
+}
+
+/** Well-formed, but not the value behind any test invoice. */
+const WRONG_VALUE = "c".repeat(64)
+
+// --- Order messages, as the parser builds them -------------------------------
+
+let sequence = 0
+function message(
+  from: string,
+  to: string,
+  type: string,
+  content: Record<string, unknown>,
+  tags: string[][] = []
+): ParsedOrderMessage {
+  sequence += 1
+  return parseOrderMessageRumorEvent({
+    id: sequence.toString(16).padStart(64, "0"),
+    pubkey: from,
+    created_at: 1_700_000_000 + sequence,
+    content: JSON.stringify(content),
+    tags: [["p", to], ["type", type], ["order", "order-1"], ...tags],
+  } as never)
+}
+const orderMessage = () =>
+  message(buyer, merchant, "order", {
+    id: "order-1",
+    merchantPubkey: merchant,
+    buyerPubkey: buyer,
+    items: [
+      {
+        productId: `30402:${merchant}:widget`,
+        quantity: 1,
+        priceAtPurchase: 100,
+        currency: "SATS",
+      },
+    ],
+    subtotal: 100,
+    currency: "SATS",
+    createdAt: 1,
+  })
+const status = (value: string, extra: Record<string, unknown> = {}) =>
+  message(merchant, buyer, "status_update", { status: value, ...extra }, [
+    ["status", value],
+    ...(typeof extra.reopens === "string" ? [["reopens", extra.reopens]] : []),
+  ])
+const paid = (evidence?: unknown) =>
+  status("paid", evidence === undefined ? {} : { evidence })
+const shipping = () =>
+  message(merchant, buyer, "shipping_update", { carrier: "UPS" })
+const walletProof = () =>
+  message(buyer, merchant, "payment_proof", {
+    invoice: "lnbc1invoice",
+    preimage: "anything",
+  })
+
+describe("the merchant's status message schema", () => {
+  const statusOf = (content: Record<string, unknown>) => {
+    const parsed = paidWith(content)
+    if (parsed.type !== "status_update") throw new Error("not a status")
+    return parsed.payload
+  }
+  const paidWith = (content: Record<string, unknown>) =>
+    message(merchant, buyer, "status_update", content, [["status", "paid"]])
+
+  it("an older paid message without the field still parses, with no evidence", () => {
+    expect(statusUpdateMessageSchema.parse({ status: "paid" })).toEqual({
+      status: "paid",
+    })
+    const payload = statusOf({ status: "paid" })
+    expect(payload.status).toBe("paid")
+    expect(payload.evidence).toBeUndefined()
+  })
+
+  it("keeps each kind a merchant may state", () => {
+    for (const evidence of ["merchant_wallet", "merchant_confirmation"]) {
+      expect(
+        statusUpdateMessageSchema.parse({ status: "paid", evidence }).evidence
+      ).toBe(evidence)
+      expect(statusOf({ status: "paid", evidence }).evidence).toBe(evidence)
+    }
+  })
+
+  it("ignores a value it does not know, as it ignores no other part of the message: the paid status still parses", () => {
+    // Unknown status values are kept for forward compatibility; an unknown
+    // evidence value is dropped and the message reads as an older one.
+    for (const evidence of [
+      "payment_secret", // a merchant's message never claims a payment secret
+      "bank_transfer",
+      "",
+      42,
+      { kind: "merchant_wallet" },
+    ]) {
+      const payload = statusOf({ status: "paid", evidence })
+      expect(payload.status).toBe("paid")
+      expect(payload.evidence).toBeUndefined()
+      expect(
+        statusUpdateMessageSchema.parse({ status: "paid", evidence }).evidence
+      ).toBeUndefined()
+    }
+  })
+})
+
+// --- Merchant publishing ------------------------------------------------------
+
+function fakeTransport() {
+  const published: PublishMerchantOrderMessageInput[] = []
+  const publish = async (input: PublishMerchantOrderMessageInput) => {
+    published.push(input)
+    return { deliveryRoute: "declared_inbox" } as never
+  }
+  return { published, publish }
+}
+
+describe("the merchant's automatic check publishes merchant_wallet", () => {
+  it("a settled invoice in the merchant's own wallet publishes paid with evidence merchant_wallet; nothing else about the message changes", async () => {
+    const { invoice, paymentHash } = paidInvoice(3)
+    const candidate: MerchantPaymentVerificationCandidate = {
+      orderId: "order-1",
+      buyerPubkey: buyer,
+      evidenceMessageId: "e".repeat(64),
+      invoice,
+      expectedAmountMsats: 100_000,
+      orderCreatedAt: Date.now() - 60_000,
+      delivery: "buyer_and_self",
+    }
+    const shouldContinue = () => true
+    const transport = fakeTransport()
+    const result = await verifyMerchantPaymentCandidates({
+      candidates: [candidate],
+      confirmedEvidence: new Set(),
+      lookupInvoice: async () => ({
+        type: "incoming",
+        state: "settled",
+        invoice,
+        paymentHash,
+        amountMsats: 100_000,
+        settledAt: Math.floor(Date.now() / 1000),
+      }),
+      publishConfirmation: async (match) => {
+        await publishMerchantWalletPaymentConfirmation(
+          {
+            merchantPubkey: merchant,
+            candidate: match,
+            authenticatedPubkey: merchant,
+            shouldContinue,
+          },
+          transport.publish
+        )
+      },
+    })
+    expect(result).toEqual({ checked: 1, verified: 1, lookupFailures: 0 })
+    expect(transport.published).toEqual([
+      {
+        merchantPubkey: merchant,
+        buyerPubkey: buyer,
+        orderId: "order-1",
+        type: "status_update",
+        tags: [["status", "paid"]],
+        payload: { status: "paid", evidence: "merchant_wallet" },
+        paidInvoiceConfirmation: { invoice, amountMsats: 100_000 },
+        delivery: "buyer_and_self",
+        signerInteraction: "background_external",
+        authenticatedPubkey: merchant,
+        shouldContinue,
+      },
+    ])
+  })
+
+  it("an unsettled invoice publishes nothing", async () => {
+    const { invoice, paymentHash } = paidInvoice(4)
+    const transport = fakeTransport()
+    await verifyMerchantPaymentCandidates({
+      candidates: [
+        {
+          orderId: "order-1",
+          buyerPubkey: buyer,
+          evidenceMessageId: "e".repeat(64),
+          invoice,
+          expectedAmountMsats: 100_000,
+          orderCreatedAt: Date.now() - 60_000,
+          delivery: "buyer_and_self",
+        },
+      ],
+      confirmedEvidence: new Set(),
+      lookupInvoice: async () => ({
+        type: "incoming",
+        state: "pending",
+        invoice,
+        paymentHash,
+        amountMsats: 100_000,
+      }),
+      publishConfirmation: async (match) => {
+        await publishMerchantWalletPaymentConfirmation(
+          {
+            merchantPubkey: merchant,
+            candidate: match,
+            authenticatedPubkey: merchant,
+            shouldContinue: () => true,
+          },
+          transport.publish
+        )
+      },
+    })
+    expect(transport.published).toEqual([])
+  })
+})
+
+describe("the merchant's confirmation by hand publishes merchant_confirmation", () => {
+  it("publishes paid with evidence merchant_confirmation; nothing else about the message changes", async () => {
+    const shouldContinue = () => true
+    const transport = fakeTransport()
+    const result = await confirmMerchantPayment(
+      {
+        merchantPubkey: merchant,
+        buyerPubkey: buyer,
+        orderId: "order-1",
+        delivery: "self_only",
+        order: null,
+        authenticatedPubkey: merchant,
+        shouldContinue,
+      },
+      {
+        publishPaid: (input) =>
+          publishMerchantPaymentConfirmation(input, transport.publish),
+      }
+    )
+    expect(result.payment).toBe("confirmed")
+    expect(transport.published).toEqual([
+      {
+        merchantPubkey: merchant,
+        buyerPubkey: buyer,
+        orderId: "order-1",
+        type: "status_update",
+        tags: [["status", "paid"]],
+        payload: { status: "paid", evidence: "merchant_confirmation" },
+        delivery: "self_only",
+        signerInteraction: "external",
+        authenticatedPubkey: merchant,
+        shouldContinue,
+      },
+    ])
+    expect(transport.published[0]).not.toHaveProperty("paidInvoiceConfirmation")
+  })
+})
+
+// --- Views --------------------------------------------------------------------
+
+describe("the merchant's order state exposes its own latest paid message's evidence", () => {
+  const conversation = (messages: ParsedOrderMessage[]) =>
+    ({
+      orderId: "order-1",
+      buyerPubkey: buyer,
+      merchantPubkey: merchant,
+      messages,
+      status: null,
+    }) as unknown as MerchantConversationSummary
+  const state = (messages: ParsedOrderMessage[]) =>
+    getMerchantConversationState(conversation(messages))
+
+  it("each kind the merchant states", () => {
+    expect(state([orderMessage(), paid("merchant_wallet")])).toMatchObject({
+      paid: true,
+      paymentEvidence: "merchant_wallet",
+    })
+    expect(
+      state([orderMessage(), paid("merchant_confirmation")])
+    ).toMatchObject({ paid: true, paymentEvidence: "merchant_confirmation" })
+  })
+
+  it("an older paid message without the field, or with a value this client does not know, is the merchant's word", () => {
+    expect(state([orderMessage(), paid()]).paymentEvidence).toBe(
+      "merchant_confirmation"
+    )
+    expect(state([orderMessage(), paid("bank_transfer")]).paymentEvidence).toBe(
+      "merchant_confirmation"
+    )
+  })
+
+  it("the latest paid message wins", () => {
+    expect(
+      state([orderMessage(), paid("merchant_wallet"), paid()]).paymentEvidence
+    ).toBe("merchant_confirmation")
+    expect(
+      state([orderMessage(), paid(), paid("merchant_wallet")]).paymentEvidence
+    ).toBe("merchant_wallet")
+  })
+
+  it("a correction that reopens a cancellation is not a new confirmation", () => {
+    const confirmed = paid("merchant_wallet")
+    const cancelled = status("cancelled")
+    const reopened = status("paid", { reopens: cancelled.id })
+    const s = state([orderMessage(), confirmed, cancelled, reopened])
+    expect(s.status).toBe("paid")
+    expect(s.paymentEvidence).toBe("merchant_wallet")
+  })
+
+  it("no evidence without a paid message: unpaid, the buyer's proof alone, or paid only by a shipping update (unchanged)", () => {
+    expect(state([orderMessage()]).paymentEvidence).toBeUndefined()
+    const proof = state([orderMessage(), walletProof()])
+    expect(proof.paid).toBe(false)
+    expect(proof.paymentEvidence).toBeUndefined()
+    // A shipping update still counts as paid (a known issue); it names no evidence.
+    const shipped = state([orderMessage(), shipping()])
+    expect(isMerchantOrderPaid(shipped)).toBe(true)
+    expect(shipped.paymentEvidence).toBeUndefined()
+    const statusShipped = state([orderMessage(), status("shipped")])
+    expect(isMerchantOrderPaid(statusShipped)).toBe(true)
+    expect(statusShipped.paymentEvidence).toBeUndefined()
+  })
+
+  it("only the merchant's own message counts", () => {
+    const fromBuyer = message(
+      buyer,
+      merchant,
+      "status_update",
+      { status: "paid", evidence: "merchant_wallet" },
+      [["status", "paid"]]
+    )
+    expect(state([orderMessage(), fromBuyer]).paymentEvidence).toBeUndefined()
+  })
+
+  it("paid and the queue are unchanged by the evidence", () => {
+    for (const evidence of [undefined, "merchant_wallet"]) {
+      const messages = [orderMessage(), paid(evidence)]
+      expect(isMerchantOrderPaid(state(messages))).toBe(true)
+      expect(getMerchantConversationQueue(conversation(messages))).toBe(
+        "paid_fulfill"
+      )
+    }
+  })
+})
+
+function lifecycle(overrides: Partial<OrderLifecycle> = {}): OrderLifecycle {
+  return {
+    orderId: "order-1",
+    buyerPubkey: buyer,
+    merchantPubkey: merchant,
+    checkoutMode: "private_checkout",
+    items: [],
+    itemSubtotalSats: 100,
+    shippingCostSats: 0,
+    totalSats: 100,
+    totalMsats: 100_000,
+    currency: "SATS",
+    addressValidity: "not_required",
+    shippingZoneEligibility: "not_required",
+    orderDeliveryStatus: "sent",
+    invoiceStatus: "not_requested",
+    paymentStatus: "not_started",
+    proofDeliveryStatus: "not_started",
+    zapReceiptStatus: "not_applicable",
+    phase: "in_progress",
+    createdAt: 1_700_000_000_000,
+    updatedAt: 1_700_000_000_000,
+    ...overrides,
+  }
+}
+
+describe("the buyer's view model exposes the evidence", () => {
+  const view = (
+    row: OrderLifecycle | null,
+    messages: ParsedOrderMessage[] = []
+  ) =>
+    buildOrderViewModel({
+      orderId: "order-1",
+      merchantPubkey: merchant,
+      lifecycle: row,
+      messages,
+      nowSeconds: 1_700_000_500,
+    })
+
+  it("payment_secret when its own record has it, over the merchant's message", () => {
+    const row = lifecycle({
+      paymentStatus: "paid",
+      paymentEvidence: "payment_secret",
+    })
+    expect(view(row).paymentEvidence).toBe("payment_secret")
+    expect(
+      view(row, [orderMessage(), paid("merchant_wallet")]).paymentEvidence
+    ).toBe("payment_secret")
+  })
+
+  it("otherwise the merchant's latest paid message; one without the field is the merchant's word", () => {
+    expect(
+      view(lifecycle(), [orderMessage(), paid("merchant_wallet")])
+        .paymentEvidence
+    ).toBe("merchant_wallet")
+    expect(view(lifecycle(), [orderMessage(), paid()]).paymentEvidence).toBe(
+      "merchant_confirmation"
+    )
+    expect(
+      view(lifecycle({ paymentStatus: "failed" }), [
+        orderMessage(),
+        paid("merchant_confirmation"),
+      ]).paymentEvidence
+    ).toBe("merchant_confirmation")
+    expect(view(null, [orderMessage(), paid()]).paymentEvidence).toBe(
+      "merchant_confirmation"
+    )
+  })
+
+  it("none when paid rests on something else: the buyer's own record without a checked secret, the buyer's proof in relay history, or a shipping update (all still paid, unchanged)", () => {
+    const own = view(lifecycle({ paymentStatus: "paid" }), [orderMessage()])
+    expect(isBuyerOrderPaid(own)).toBe(true)
+    expect(own.paymentEvidence).toBeUndefined()
+
+    const relayOnly = view(null, [orderMessage(), walletProof()])
+    expect(isBuyerOrderPaid(relayOnly)).toBe(true)
+    expect(relayOnly.paymentEvidence).toBeUndefined()
+
+    const shipped = view(lifecycle(), [orderMessage(), shipping()])
+    expect(isBuyerOrderPaid(shipped)).toBe(true)
+    expect(shipped.paymentEvidence).toBeUndefined()
+
+    const unpaid = view(lifecycle(), [orderMessage()])
+    expect(isBuyerOrderPaid(unpaid)).toBe(false)
+    expect(unpaid.paymentEvidence).toBeUndefined()
+  })
+
+  it("a record that is no longer paid does not show its old secret", () => {
+    const row = lifecycle({
+      paymentStatus: "failed",
+      paymentEvidence: "payment_secret",
+    })
+    expect(view(row).paymentEvidence).toBeUndefined()
+  })
+})
+
+describe("the line both orders screens show", () => {
+  it("one short line per kind", () => {
+    expect(getPaymentEvidenceLabel("payment_secret")).toBe(
+      "Paid: the payment secret matches the invoice"
+    )
+    expect(getPaymentEvidenceLabel("merchant_wallet")).toBe(
+      "Paid: confirmed by the merchant's wallet"
+    )
+    expect(getPaymentEvidenceLabel("merchant_confirmation")).toBe(
+      "Paid: confirmed by the merchant"
+    )
+  })
+})
+
+// --- The buyer's record -------------------------------------------------------
+
+async function seed(
+  overrides: Partial<OrderLifecycle> = {}
+): Promise<OrderLifecycle> {
+  const record = lifecycle({
+    orderId: crypto.randomUUID(),
+    merchantLightningAddress: "merchant@wallet.example",
+    zapContent: "",
+    paymentTarget: { type: "manual" },
+    items: [
+      {
+        productId: `30402:${merchant}:widget`,
+        quantity: 1,
+        priceAtPurchase: 100,
+        currency: "SATS",
+      },
+    ],
+    ...overrides,
+  })
+  await testDb.orderLifecycles.put(record)
+  return record
+}
+
+const stored = (orderId: string) => testDb.orderLifecycles.get(orderId)
+
+async function claimedWithInvoice(invoice: string): Promise<OrderLifecycle> {
+  const record = await seed()
+  await claimOrderLifecyclePayment({
+    orderId: record.orderId,
+    paymentClaimId: "claim-1",
+    buyerPubkey: record.buyerPubkey,
+    merchantPubkey: record.merchantPubkey,
+    merchantLightningAddress: record.merchantLightningAddress ?? null,
+    checkoutMode: "private_checkout",
+    zapContent: "",
+    totalSats: record.totalSats,
+    totalMsats: record.totalMsats,
+    items: record.items.map((item) => ({
+      productAddress: item.productId,
+      quantity: item.quantity,
+    })),
+    paymentTarget: { type: "manual" },
+  })
+  await patchClaimedOrderLifecyclePayment(record.orderId, "claim-1", {
+    invoiceStatus: "received",
+    paymentStatus: "paying",
+    invoice,
+  })
+  await testDb.orderLifecycles.update(record.orderId, {
+    paymentClaimLeaseExpiresAt: Date.now() - 1,
+  })
+  return record
+}
+
+function attemptFor(
+  record: OrderLifecycle,
+  overrides: Partial<StoredPaymentAttempt>
+): StoredPaymentAttempt {
+  return {
+    id: record.orderId,
+    orderId: record.orderId,
+    buyerPubkey: record.buyerPubkey,
+    merchantPubkey: record.merchantPubkey,
+    amountMsats: record.totalMsats,
+    currency: "SATS",
+    proofDeliveryStatus: "pending",
+    createdAt: 1,
+    updatedAt: 1,
+    ...overrides,
+  }
+}
+
+type PayResult = Awaited<
+  ReturnType<OrderPaymentDependencies["payCheckoutInvoice"]>
+>
+
+async function paymentFixture(pay: (secretFor: string) => PayResult) {
+  const record = await seed({
+    items: [],
+    paymentTarget: { type: "wallet", walletId: "wallet-1", providerId: "nwc" },
+  })
+  const secrets = new Map<string, string>()
+  const context: OrderPaymentContext = {
+    orderId: record.orderId,
+    buyerPubkey: buyer,
+    merchantPubkey: merchant,
+    merchantLud16: "merchant@wallet.example",
+    zapMode: "private_checkout",
+    zapContent: "",
+    totalSats: 100,
+    totalMsats: 100_000,
+    items: [],
+    paymentTarget: record.paymentTarget!,
+    shouldContinueBeforePaymentClaim: () => true,
+  }
+  const dependencies: Partial<OrderPaymentDependencies> = {
+    rememberOrderPaymentClaim: () => true,
+    clearOrderPaymentClaim: () => true,
+    checkOrderPaymentAddressUpdate: async () => ({ status: "unchanged" }),
+    loadSelectedProfileContext: async (pubkey) =>
+      createSelectedProfileContext({ pubkey }),
+    fetchLnurlPayMetadata: async () => ({
+      payRequestUrl: "https://wallet.example/.well-known/lnurlp/merchant",
+      lnurl: "lnurl1test",
+      callback: "https://wallet.example/callback",
+      tag: "payRequest",
+      minSendable: 1000,
+      maxSendable: 1_000_000,
+      metadata: "[]",
+      allowsNostr: false,
+    }),
+    requestCheckoutLnurlInvoice: async () => {
+      const { invoice, preimage } = paidInvoice(secrets.size + 11)
+      secrets.set(invoice, preimage)
+      return { invoice, zapRelayUrls: [], shouldWaitForZapReceipt: false }
+    },
+    payCheckoutInvoice: async (params) => pay(secrets.get(params.invoice)!),
+    publishBuyerOrderMessage: (async () => ({
+      buyerSelfCopyError: null,
+      localCacheError: null,
+      deliveryRoute: "declared_inbox",
+      companionNotification: Promise.resolve("not_required"),
+    })) as unknown as OrderPaymentDependencies["publishBuyerOrderMessage"],
+  }
+  return { context, dependencies, saved: () => stored(record.orderId) }
+}
+
+describe("the buyer's record: payment_secret where its own payment is recorded with a checked value", () => {
+  it("the wallet path: a value that hashes to the invoice's payment hash records payment_secret", async () => {
+    const f = await paymentFixture((secret) => ({
+      status: "paid",
+      rail: "wallet",
+      preimage: secret,
+    }))
+    await runOrderPayment(f.context, f.dependencies)
+    const saved = await f.saved()
+    expect(saved?.paymentStatus).toBe("paid")
+    expect(saved?.paymentEvidence).toBe("payment_secret")
+  })
+
+  it("the wallet path: any other value leaves the order paid with no evidence (unchanged)", async () => {
+    for (const value of [WRONG_VALUE, "88e037df-c985-4870-8c06-218bd785de42"]) {
+      const f = await paymentFixture(() => ({
+        status: "paid",
+        rail: "wallet",
+        preimage: value,
+      }))
+      await runOrderPayment(f.context, f.dependencies)
+      const saved = await f.saved()
+      expect(saved?.paymentStatus).toBe("paid")
+      expect(saved?.preimage).toBe(value)
+      expect(saved?.paymentEvidence).toBeUndefined()
+    }
+  })
+
+  it("recovery after the wallet reported success: the same check", async () => {
+    const { invoice, paymentHash, preimage } = paidInvoice(21)
+    const good = await seed()
+    await recordOrderPaymentWalletSuccessRecovery(good.orderId, {
+      proofDeliveryStatus: "pending",
+      invoice,
+      paymentHash,
+      preimage,
+    })
+    expect((await stored(good.orderId))?.paymentStatus).toBe("paid")
+    expect((await stored(good.orderId))?.paymentEvidence).toBe("payment_secret")
+
+    const wrong = await seed()
+    await recordOrderPaymentWalletSuccessRecovery(wrong.orderId, {
+      proofDeliveryStatus: "pending",
+      invoice,
+      paymentHash,
+      preimage: WRONG_VALUE,
+    })
+    expect((await stored(wrong.orderId))?.paymentStatus).toBe("paid")
+    expect((await stored(wrong.orderId))?.paymentEvidence).toBeUndefined()
+  })
+
+  it("reconciling an interrupted payment from its saved attempt: the same check", async () => {
+    const { invoice, paymentHash, preimage } = paidInvoice(22)
+    const good = await claimedWithInvoice(invoice)
+    await testDb.paymentAttempts.put(
+      attemptFor(good, { invoice, paymentHash, preimage })
+    )
+    expect(
+      (await reconcileInterruptedOrderPayment(good.orderId, "claim-1")).status
+    ).toBe("restored_paid")
+    expect((await stored(good.orderId))?.paymentEvidence).toBe("payment_secret")
+
+    const wrong = await claimedWithInvoice(invoice)
+    await testDb.paymentAttempts.put(
+      attemptFor(wrong, { invoice, paymentHash, preimage: WRONG_VALUE })
+    )
+    expect(
+      (await reconcileInterruptedOrderPayment(wrong.orderId, "claim-1")).status
+    ).toBe("restored_paid")
+    expect((await stored(wrong.orderId))?.paymentEvidence).toBeUndefined()
+  })
+
+  it("reconciling a legacy interrupted payment from its saved attempt: the same check", async () => {
+    const { invoice, paymentHash, preimage } = paidInvoice(23)
+    const stale = Date.now() - LEGACY_ORDER_PAYMENT_RECOVERY_GRACE_MS - 1
+    for (const [value, expected] of [
+      [preimage, "payment_secret"],
+      [WRONG_VALUE, undefined],
+    ] as const) {
+      const record = await seed({
+        paymentStatus: "paying",
+        invoiceStatus: "received",
+        invoice,
+        updatedAt: stale,
+      })
+      await testDb.paymentAttempts.put(
+        attemptFor(record, { invoice, paymentHash, preimage: value })
+      )
+      expect(
+        (await reconcileLegacyInterruptedOrderPayment(record.orderId)).status
+      ).toBe("restored_paid")
+      expect((await stored(record.orderId))?.paymentStatus).toBe("paid")
+      expect((await stored(record.orderId))?.paymentEvidence).toBe(expected)
+    }
+  })
+
+  it("left unset where paid rests on the buyer's word or a public zap receipt", async () => {
+    const { invoice } = paidInvoice(24)
+    const reported = await seed({
+      invoiceStatus: "manual_required",
+      paymentStatus: "manual_required",
+      invoice,
+    })
+    expect(
+      (await claimExternalOrderPaymentProof(reported.orderId, "proof-1")).status
+    ).toBe("claimed")
+    expect((await stored(reported.orderId))?.paymentStatus).toBe("paid")
+    expect((await stored(reported.orderId))?.paymentEvidence).toBeUndefined()
+
+    const zapped = await seed({
+      invoiceStatus: "received",
+      paymentStatus: "paying",
+      invoice,
+      zapRequestId: "f".repeat(64),
+    })
+    expect(
+      (
+        await recordObservedOrderPaymentReceipt(zapped.orderId, {
+          zapRequestId: "f".repeat(64),
+          zapReceiptId: "d".repeat(64),
+          proofDeliveryStatus: "sent",
+        })
+      ).status
+    ).toBe("recorded")
+    expect((await stored(zapped.orderId))?.paymentStatus).toBe("paid")
+    expect((await stored(zapped.orderId))?.paymentEvidence).toBeUndefined()
+  })
+})

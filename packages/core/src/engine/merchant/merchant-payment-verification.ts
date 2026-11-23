@@ -4,6 +4,42 @@ import type {
   MerchantPaymentVerificationCandidate,
   MerchantPaymentVerificationResult,
 } from "../../protocol/orders/merchant-payment-verification"
+import {
+  publishMerchantOrderMessage,
+  type PublishMerchantOrderMessageResult,
+} from "./merchant-order-publish"
+
+/**
+ * The paid status the automatic check publishes once the merchant's own
+ * wallet reports the merchant's invoice settled.
+ */
+export async function publishMerchantWalletPaymentConfirmation(
+  input: {
+    merchantPubkey: string
+    candidate: MerchantPaymentVerificationCandidate
+    authenticatedPubkey: string | null
+    shouldContinue: () => boolean
+  },
+  publish: typeof publishMerchantOrderMessage = publishMerchantOrderMessage
+): Promise<PublishMerchantOrderMessageResult> {
+  const { candidate } = input
+  return await publish({
+    merchantPubkey: input.merchantPubkey,
+    buyerPubkey: candidate.buyerPubkey,
+    orderId: candidate.orderId,
+    type: "status_update",
+    tags: [["status", "paid"]],
+    payload: { status: "paid", evidence: "merchant_wallet" },
+    paidInvoiceConfirmation: {
+      invoice: candidate.invoice,
+      amountMsats: candidate.expectedAmountMsats,
+    },
+    delivery: candidate.delivery,
+    signerInteraction: "background_external",
+    authenticatedPubkey: input.authenticatedPubkey,
+    shouldContinue: input.shouldContinue,
+  })
+}
 
 function getMerchantPaymentEvidenceKey(
   candidate: MerchantPaymentVerificationCandidate

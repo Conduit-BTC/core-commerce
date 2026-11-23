@@ -1,5 +1,5 @@
 # @conduit/core
-# 764 names: 582 value, 176 type, 6 value+type
+# 765 names: 583 value, 176 type, 6 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AccountInboxSendResult
@@ -443,6 +443,7 @@ value      getOrderStockAdjustmentForDisplay
 value      getOwnMerchantInventoryAcceptedOrderRow
 value      getPagedMerchantPubkeys
 value      getPaymentAttemptRow
+value      getPaymentEvidenceLabel
 value      getPendingProductDeletionJobs
 value      getProductAddAvailability
 value      getProductAmountInputMode
