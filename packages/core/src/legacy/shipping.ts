@@ -67,7 +67,7 @@ import {
   shippingMinorUnitsToAmount,
   type ShippingPolicy,
 } from "../protocol/shipping/shipping-policy-model"
-import type { ShippingPolicyQuote } from "./shipping-policy"
+import type { ShippingPolicyQuote } from "../protocol/shipping/shipping-policy-quote"
 
 export const CONDUIT_DEFAULT_SHIPPING_OPTION_D_TAG = "conduit-default"
 export const FIXED_PRODUCT_SHIPPING_D_TAG_SUFFIX = "-shipping-standard"

@@ -4,7 +4,7 @@ import { z } from "zod"
 import {
   hasSameShippingPolicyQuote,
   type ShippingPolicyQuote,
-} from "./shipping-policy"
+} from "../protocol/shipping/shipping-policy-quote"
 import {
   conversationMessageSchema,
   orderMessageTypeSchema,

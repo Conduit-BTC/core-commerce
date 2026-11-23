@@ -4,7 +4,7 @@ import type { EventId, Pubkey, Signature } from "../protocol/kernel"
 import type { RelayConfig } from "../protocol/network"
 import type { ShippingAddress, ShippingOption } from "../protocol/shipping"
 import type { VerifiedNostrEvent } from "../protocol/kernel"
-import type { ShippingPolicyQuote } from "../legacy/shipping-policy"
+import type { ShippingPolicyQuote } from "../protocol/shipping/shipping-policy-quote"
 import type {
   KnownOrderStatus,
   OrderItemFulfillmentSchema,

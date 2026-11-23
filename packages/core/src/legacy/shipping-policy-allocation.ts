@@ -1,7 +1,7 @@
 import {
   convertShippingMinor,
   type ShippingPolicyQuote,
-} from "./shipping-policy"
+} from "../protocol/shipping/shipping-policy-quote"
 
 /** One canonical whole-line allocation rule used by pricing. */
 export function allocateShippingPolicySats(

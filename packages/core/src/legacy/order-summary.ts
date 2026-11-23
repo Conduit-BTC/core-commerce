@@ -5,7 +5,7 @@ import {
   type ParsedOrderMessage,
 } from "./orders"
 import type { OrderItemFulfillmentSchema } from "../schemas"
-import type { ShippingPolicyQuote } from "./shipping-policy"
+import type { ShippingPolicyQuote } from "../protocol/shipping/shipping-policy-quote"
 
 export type OrderSummary = {
   buyerIdentityKind: "signed_in" | "guest_ephemeral" | null

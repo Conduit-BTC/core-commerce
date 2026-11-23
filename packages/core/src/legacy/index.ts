@@ -172,13 +172,17 @@ export {
   shippingMoneyToMinorUnits,
   shippingMinorUnitsToAmount,
   getMerchantShippingPolicyCoordinate,
-  buildShippingPolicyEventDraft,
   parseShippingPolicyEventTags,
+} from "../protocol/shipping/shipping-policy-model"
+export { buildShippingPolicyEventDraft } from "./shipping-policy-model"
+export {
   type ShippingPolicyRevision,
   type MerchantShippingPolicyReadResult,
   fetchMerchantShippingPolicy,
   publishMerchantShippingPolicy,
   withdrawMerchantShippingPolicy,
+} from "../engine/merchant/shipping-policy"
+export {
   hasSameShippingPolicyQuote,
   shippingPolicyQuoteSchema,
   type ShippingPolicyQuote,
@@ -194,7 +198,7 @@ export {
   previewShippingPolicy,
   quoteShippingPolicy,
   getShippingDimensionWarnings,
-} from "./shipping-policy"
+} from "../protocol/shipping/shipping-policy-quote"
 export * from "../protocol/kernel/signed-event"
 export * from "./shopper-presets"
 export * from "./merchant-shipping-settings"

@@ -2,15 +2,17 @@ import { z } from "zod"
 import { normalizeCurrencyIdentity } from "../protocol/pricing"
 import {
   shippingPolicyQuoteSchema,
-  shippingMoneyToMinorUnits,
   convertShippingMinor,
+  hasSameShippingPolicyQuote,
+} from "../protocol/shipping/shipping-policy-quote"
+import {
+  shippingMoneyToMinorUnits,
   normalizeShippingPolicyRegion,
   normalizeShippingPolicySubdivision,
-  hasSameShippingPolicyQuote,
   MERCHANT_SHIPPING_POLICY_D_TAG,
-} from "../legacy/shipping-policy"
+} from "../protocol/shipping/shipping-policy-model"
 import { EVENT_KINDS } from "../protocol/kernel"
-export { shippingPolicyQuoteSchema } from "../legacy/shipping-policy"
+export { shippingPolicyQuoteSchema } from "../protocol/shipping/shipping-policy-quote"
 import { normalizePublicMediaUrl } from "../protocol/network"
 
 export {

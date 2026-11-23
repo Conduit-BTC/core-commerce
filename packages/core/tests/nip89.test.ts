@@ -8,7 +8,7 @@ import {
   getConduitNip89AppDefinition,
   getConduitNip89HandlerAddress,
 } from "../src/legacy/nip89"
-import { buildShippingPolicyEventDraft as buildShippingPolicyEventDraftById } from "../src/legacy/shipping-policy"
+import { buildShippingPolicyEventDraft as buildShippingPolicyEventDraftById } from "../src/legacy/shipping-policy-model"
 import {
   buildShippingPolicyEventDraft,
   parseShippingPolicy,
