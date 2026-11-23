@@ -12,7 +12,6 @@
     "./protocol/*": "./src/protocol/*.ts",
     "./protocol/kernel/verified-event-table": null,
     "./protocol/commerce-inbox": "./src/legacy/commerce-inbox.ts",
-    "./protocol/products": "./src/legacy/products.ts",
     "./protocol/project-tip": "./src/engine/shop/project-tip.ts",
     "./protocol/verified-public-event": "./src/legacy/verified-public-event.ts",
     "./legacy/*": "./src/legacy/*.ts",

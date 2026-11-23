@@ -9,7 +9,7 @@ import type { MerchantInventoryAcceptedOrder } from "../db"
 import { normalizeCurrencyIdentity } from "../protocol/pricing"
 import { recoverMerchantInventoryProduct } from "../engine/merchant/merchant-inventory-recovery"
 import { orderSchema, type OrderSchema, type ProductSchema } from "../schemas"
-import { parseProductEvent } from "./products"
+import { parseProductEvent } from "../protocol/catalog/product-event"
 import { getAccountSigner } from "../engine/account/session-signer"
 import { waitForVisibleDocument } from "../platform-web/signers/interactive-signer"
 import {

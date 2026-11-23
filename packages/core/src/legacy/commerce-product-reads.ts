@@ -2,7 +2,7 @@ import { compareCommercePrices } from "../protocol/pricing"
 import type { Product } from "../types"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { NostrSignerError } from "../engine/ports/nostr-event-signer"
-import { canonicalizeProductTags } from "./products"
+import { canonicalizeProductTags } from "../protocol/catalog/product-event"
 import type { PublicReadScope } from "../engine/shop/public-feed-read-scope"
 import {
   filterProductRecordsForRead,

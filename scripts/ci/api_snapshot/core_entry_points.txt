@@ -1581,31 +1581,6 @@ value      exportCommerceInboxDiagnostics
 value      getCommerceInbox
 value      readRetainedCommerceInbox
 
-# @conduit/core/protocol/products
-# 22 names: 16 value, 6 type, 0 value+type
-type       BuildProductDeletionEventDraftInput
-type       BuildProductListingEventDraftInput
-value      MAX_PRODUCT_IMAGE_CANDIDATES
-value      PRODUCT_PUBLIC_ZAPS_TAG
-value      PRODUCT_SHIPPING_ADJUSTMENTS_TAG
-value      PRODUCT_ZAP_MESSAGE_POLICY_TAG
-type       ProductDeletionEventDraft
-type       ProductDeletionEventTarget
-type       ProductJsonDisplayProjection
-type       ProductListingEventDraft
-value      buildProductDeletionEventDraft
-value      buildProductListingEventDraft
-value      canonicalizeProductSpecifications
-value      canonicalizeProductTags
-value      getProductImageCandidates
-value      getProductProtocolImages
-value      hasMarketVisibleProductImage
-value      normalizeProductJsonDisplaySummary
-value      normalizeProductSummaryForDisplay
-value      parsePrivateOrderProductFields
-value      parseProductEvent
-value      projectProductJsonDisplayFields
-
 # @conduit/core/protocol/project-tip
 # 15 names: 13 value, 2 type, 0 value+type
 value      PROJECT_TIP_AMOUNTS_SATS

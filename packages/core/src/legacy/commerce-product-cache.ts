@@ -25,7 +25,7 @@ import {
   getProductProtocolImages,
   normalizeProductSummaryForDisplay,
   parseProductEvent,
-} from "./products"
+} from "../protocol/catalog/product-event"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { evaluateListingAvailability } from "../protocol/catalog"
 import {

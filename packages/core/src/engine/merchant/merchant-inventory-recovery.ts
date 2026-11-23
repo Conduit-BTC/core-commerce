@@ -1,6 +1,6 @@
 import type { ConduitDB } from "../../db"
 import type { MerchantInventoryProduct } from "../../protocol/catalog"
-import { parseProductEvent } from "../../legacy/products"
+import { parseProductEvent } from "../../protocol/catalog/product-event"
 import { verifySignedEventBatches } from "../../platform-web/relay/relay-reader"
 import {
   isValidSignedPublicNostrEvent,

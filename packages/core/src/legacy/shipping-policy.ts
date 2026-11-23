@@ -13,7 +13,10 @@ import {
   type PricingRateInput,
   type SourcePriceQuote,
 } from "../protocol/pricing"
-import { parsePrivateOrderProductFields, parseProductEvent } from "./products"
+import {
+  parsePrivateOrderProductFields,
+  parseProductEvent,
+} from "../protocol/catalog/product-event"
 import { EVENT_KINDS } from "../protocol/kernel"
 import { getAccountSigner } from "../engine/account/session-signer"
 import type {

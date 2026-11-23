@@ -11,7 +11,7 @@ import {
   isTerminalRecoverableProductListingJob,
 } from "../../protocol/catalog/product-listing-delivery-family"
 import { isProductListingEventReplayEligible } from "../../protocol/catalog/product-listing-delivery-job"
-import { parsePrivateOrderProductFields } from "../../legacy/products"
+import { parsePrivateOrderProductFields } from "../../protocol/catalog/product-event"
 import { readCurrentProductWriteRevision } from "./local-product-write"
 import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"

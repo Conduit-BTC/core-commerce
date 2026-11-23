@@ -11,7 +11,7 @@ import {
 import { EVENT_KINDS } from "../protocol/kernel"
 import { encodeLnurl, isValidLud16Address } from "../protocol/checkout"
 import { evaluateListingAvailability } from "../protocol/catalog"
-import { parseProductEvent } from "./products"
+import { parseProductEvent } from "../protocol/catalog/product-event"
 import {
   applyPreparedProductFulfillment,
   resolveProductFulfillment,

@@ -11,8 +11,6 @@ export {
   type BuildProductDeletionEventDraftInput,
   canonicalizeProductTags,
   canonicalizeProductSpecifications,
-  buildProductDeletionEventDraft,
-  buildProductListingEventDraft,
   getProductImageCandidates,
   getProductProtocolImages,
   hasMarketVisibleProductImage,
@@ -21,7 +19,11 @@ export {
   normalizeProductJsonDisplaySummary,
   normalizeProductSummaryForDisplay,
   parseProductEvent,
-} from "./products"
+} from "../protocol/catalog/product-event"
+export {
+  buildProductDeletionEventDraft,
+  buildProductListingEventDraft,
+} from "../engine/merchant/product-event-drafts"
 export * from "./product-reference"
 export * from "../protocol/catalog/catalog-perspective-authors"
 export * from "./shipping-policy-allocation"
