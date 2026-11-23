@@ -24,6 +24,7 @@ import {
 } from "../../protocol/network"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import { isVerifiedNostrEvent } from "../../protocol/kernel"
+import { isRecord } from "../../protocol/kernel/replaceable-safety"
 import {
   mergeRelayTargets,
   relayTargetsFromUrls,
@@ -49,10 +50,6 @@ import {
 } from "../../platform-web/storage-dexie/account-network-local-state-repository"
 
 const LEGACY_ACCOUNT_NETWORK_LOCAL_STATE_VERSION = 1
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
 
 function assertVersion(value: unknown, label: string): number {
   if (!Number.isSafeInteger(value) || (value as number) < 0) {

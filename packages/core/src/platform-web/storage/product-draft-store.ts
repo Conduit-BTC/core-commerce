@@ -14,16 +14,9 @@ import {
   getProductVariationAuthoringStorageKey,
   parseStoredProductVariationAuthoringState,
 } from "../../protocol/catalog/product-draft"
+import { getBrowserStorage } from "./browser-storage"
 
 const CLEARED_PRODUCT_DRAFT_MARKER = "conduit:product-draft-cleared:v1"
-
-function getBrowserStorage(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage
-  } catch {
-    return null
-  }
-}
 
 export function loadProductDraft(
   target: ProductDraftTarget,

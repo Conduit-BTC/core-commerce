@@ -5,6 +5,7 @@ import {
   type AuthSessionMetadata,
 } from "./auth-session-model"
 import {
+  isHexKey,
   parseNip46AuthSession,
   type Nip46AuthSession,
 } from "./nip46-auth-session"
@@ -24,10 +25,6 @@ export class AuthSessionError extends Error {
     this.name = "AuthSessionError"
     this.operation = options?.operation
   }
-}
-
-function isHexKey(value: unknown): value is string {
-  return typeof value === "string" && /^[0-9a-f]{64}$/.test(value)
 }
 
 export interface Nip07AuthSession extends AuthSessionMetadata {

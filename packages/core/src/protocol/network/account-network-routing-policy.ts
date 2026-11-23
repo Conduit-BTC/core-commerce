@@ -1,5 +1,6 @@
 import { ownerRelayListEvidenceFacts } from "./account-network-evidence"
 import type { OwnerRelayListResolution } from "./owner-relay-list-evidence-record"
+import { isRecord } from "../kernel/replaceable-safety"
 
 export const ACCOUNT_NETWORK_ROUTING_POLICY_VERSION = 1
 
@@ -45,10 +46,6 @@ export type AccountNetworkOwnerRelayListPolicyEvidence = Pick<
   | "pendingDistribution"
   | "lookup"
 >
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
 
 function requireBoolean(value: unknown, label: string): boolean {
   if (typeof value !== "boolean") {

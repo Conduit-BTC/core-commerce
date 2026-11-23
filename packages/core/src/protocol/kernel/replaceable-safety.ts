@@ -29,7 +29,7 @@ export interface ReplaceablePublishSafetyOptions {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
@@ -37,7 +37,7 @@ function hasText(value: unknown): boolean {
   return typeof value === "string" && value.trim().length > 0
 }
 
-function normalizeHexPubkey(value: string | undefined): string | null {
+export function normalizeHexPubkey(value: string | undefined): string | null {
   const trimmed = value?.trim().toLowerCase()
   if (!trimmed || !/^[0-9a-f]{64}$/.test(trimmed)) return null
   return trimmed

@@ -15,6 +15,7 @@ import {
   prepareProductDeletionResolver,
   type ProductDeletionEvidence,
 } from "./product-deletion"
+import { uniqueStrings } from "./cached-product-tombstone"
 import { compareReplaceableEventFrontiers } from "../kernel"
 import { isVerifiedNostrEvent } from "../kernel"
 
@@ -538,14 +539,6 @@ export function mergeProductRecordSources(
       ...(loser.sourceRelayUrls ?? []),
     ]),
   }
-}
-
-function uniqueStrings(
-  values: readonly (string | undefined | null)[]
-): string[] {
-  return Array.from(
-    new Set(values.map((value) => value?.trim()).filter(Boolean) as string[])
-  )
 }
 
 export function getVariationParentAddress(

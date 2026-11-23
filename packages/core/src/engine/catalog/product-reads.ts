@@ -45,6 +45,7 @@ import {
   getProductRawEventLimit,
   sortProducts,
 } from "../../protocol/catalog/product-query"
+import { uniqueStrings } from "../../protocol/catalog/cached-product-tombstone"
 
 /** Existing transport and facade metadata remain composed by commerce.ts. */
 export interface StorefrontReadDependencies {
@@ -343,14 +344,6 @@ export async function getCachedMerchantStorefront(
     degraded: cached.length > 0,
   })
   return { data: withProductFamilyReadEvidence(cached, meta), meta }
-}
-
-function uniqueStrings(
-  values: readonly (string | undefined | null)[]
-): string[] {
-  return Array.from(
-    new Set(values.map((value) => value?.trim()).filter(Boolean) as string[])
-  )
 }
 
 function findProductDetailRecord(

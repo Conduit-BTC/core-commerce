@@ -61,12 +61,12 @@ import {
   FollowListEvidenceUnavailableError,
   getFollowListPubkeySet,
   isPlausibleFollowListEventTimestamp,
-  normalizeHexPubkey,
   selectLatestFollowListEvent,
   type FollowListCoverageState,
   type MerchantTrustSocialSummary,
   type RetainedOwnFollowListSnapshot,
 } from "../../protocol/identity/follow-list"
+import { normalizeHexPubkey } from "../../protocol/kernel/replaceable-safety"
 
 export interface FollowListAuthorRead {
   pubkey: string

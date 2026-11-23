@@ -1,5 +1,6 @@
 import { normalizePublicMediaUrl } from "./network-target-safety"
 import type { RelayPreference } from "./relay-list-codec"
+import { isRecord } from "../kernel/replaceable-safety"
 import {
   normalizeRelayUrl,
   tryNormalizeRelayUrl,
@@ -192,12 +193,8 @@ export const EMPTY_WARNINGS: RelayWarnings = {
   commercePartialSupport: false,
 }
 
-function now(): number {
+export function now(): number {
   return Date.now()
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 function createUnknownObservation(): RelayCapabilityObservation {

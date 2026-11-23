@@ -47,7 +47,7 @@ export interface MediaServerPreferencesSectionProps {
   className?: string
 }
 
-const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
+export const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 })
@@ -93,7 +93,7 @@ function publishedPreferenceMessage(
   }
 }
 
-function observedSourceLabel(sourceRelayCount: number): string {
+export function observedSourceLabel(sourceRelayCount: number): string {
   if (sourceRelayCount === 0) return "Source not recorded"
   return `Seen on ${sourceRelayCount} relay${sourceRelayCount === 1 ? "" : "s"}`
 }

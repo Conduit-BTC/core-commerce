@@ -10,6 +10,7 @@ import {
   isVerifiedNostrEvent,
   type VerifiedNostrEvent,
 } from "../kernel/verified-event"
+import { isRecord } from "../kernel/replaceable-safety"
 import { orderItemFulfillmentSchema } from "../orders/order-schema"
 import {
   getPriceSats,
@@ -367,10 +368,6 @@ export function getCartItemStockEvidenceForAvailability(
 const ZAP_MESSAGE_POLICY_RANK: Record<ProductZapMessagePolicy, number> = {
   generic_only: 0,
   custom: 1,
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 function nonemptyString(value: unknown): string | undefined {

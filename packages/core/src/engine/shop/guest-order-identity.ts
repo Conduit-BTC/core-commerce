@@ -5,13 +5,15 @@ import { GUEST_ORDER_SESSION_TTL_MS } from "../../protocol/checkout/guest-order-
 import { EVENT_KINDS } from "../../protocol/kernel/kinds"
 import {
   clearSessionGuestOrderSigningIdentity,
-  getSessionStorage,
   pruneExpiredGuestOrderSigners,
   pruneExpiredSessionGuestOrderSigningIdentities,
   readGuestOrderSignerRegistry,
   writeGuestOrderSignerRegistry,
-  type SessionStorageLike,
 } from "../../platform-web/storage/guest-order-identity-store"
+import {
+  getSessionStorage,
+  type SessionStorageLike,
+} from "../../platform-web/storage/browser-storage"
 import type { NostrKeySigner } from "../ports/nostr-event-signer"
 
 export interface GuestOrderSigningIdentity {

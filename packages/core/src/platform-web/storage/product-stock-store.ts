@@ -12,6 +12,7 @@ import {
   type OrderStockAdjustment,
   getOrderStockDecisionKey,
 } from "../../protocol/catalog/product-stock"
+import { getBrowserStorage } from "./browser-storage"
 
 const STOCK_DECISION_STORAGE_PREFIX =
   "conduit:merchant:order-stock-decisions:v1"
@@ -28,14 +29,6 @@ interface StoredProductStockDecisions {
 interface StoredProductStockDeliveries {
   version: 1
   deliveries: Record<string, PendingProductStockDelivery>
-}
-
-function getBrowserStorage(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage
-  } catch {
-    return null
-  }
 }
 
 function getDecisionStorageKey(merchantPubkey: string): string | null {

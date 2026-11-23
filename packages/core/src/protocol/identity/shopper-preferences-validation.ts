@@ -1,5 +1,5 @@
-import { SHIPPING_COUNTRIES } from "../shipping/countries"
 import {
+  countryCodes,
   getShopperPresetPasswordError,
   type ShopperShippingPreset,
 } from "./shopper-presets"
@@ -11,8 +11,6 @@ export type ShopperPreferencesSaveBlocker = {
   id: string
   message: string
 }
-
-const countryCodes = new Set(SHIPPING_COUNTRIES.map(({ code }) => code))
 
 export function getShopperPreferencesSaveBlockers(input: {
   shipping: ShopperShippingPreset

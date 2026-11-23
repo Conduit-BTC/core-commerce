@@ -7,6 +7,7 @@ import type {
   ProductListingRelayDeliveryStatus,
   ProductListingRelayTarget,
 } from "./model"
+import { signedEventMatches } from "./product-deletion-delivery-job"
 
 export function cloneSignedEvent(
   event: SignedPublicNostrEvent
@@ -49,28 +50,6 @@ export function cloneJob(
       ? { prerequisiteShippingEventIds: [...job.prerequisiteShippingEventIds] }
       : {}),
   }
-}
-
-function signedEventMatches(
-  left: SignedPublicNostrEvent,
-  right: SignedPublicNostrEvent
-): boolean {
-  return (
-    left.id === right.id &&
-    left.pubkey === right.pubkey &&
-    left.created_at === right.created_at &&
-    left.kind === right.kind &&
-    left.content === right.content &&
-    left.sig === right.sig &&
-    left.tags.length === right.tags.length &&
-    left.tags.every(
-      (tag, index) =>
-        tag.length === right.tags[index]?.length &&
-        tag.every(
-          (value, valueIndex) => value === right.tags[index]?.[valueIndex]
-        )
-    )
-  )
 }
 
 export function signedEventsMatch(

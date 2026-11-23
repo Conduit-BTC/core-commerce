@@ -1,13 +1,9 @@
 import type { CheckoutShippingDraftOwnership } from "../../protocol/checkout/checkout-session"
 import type { ShippingFormState } from "../../protocol/checkout/checkout-validation"
 import { GUEST_ORDER_LOCAL_RETENTION_MS } from "../../protocol/checkout/order-lifecycle-rules"
+import { getSessionStorage, type SessionStorageLike } from "./browser-storage"
 
 const CHECKOUT_SHIPPING_STORAGE_KEY = "conduit:checkout-shipping"
-
-export type SessionStorageLike = Pick<
-  Storage,
-  "getItem" | "setItem" | "removeItem"
->
 
 type StoredCheckoutShipping = {
   value: Partial<ShippingFormState>
@@ -16,15 +12,6 @@ type StoredCheckoutShipping = {
 }
 
 let checkoutShippingExpiryTimer: number | null = null
-
-export function getSessionStorage(): SessionStorageLike | null {
-  if (typeof window === "undefined") return null
-  try {
-    return window.sessionStorage
-  } catch {
-    return null
-  }
-}
 
 function isActiveSessionStorage(storage: SessionStorageLike | null): boolean {
   return typeof window !== "undefined" && storage === getSessionStorage()

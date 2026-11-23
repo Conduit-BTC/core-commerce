@@ -1,6 +1,7 @@
 import {
   attachEventSourceRelayUrl,
   getEventSourceRelayUrls,
+  MAX_RELAY_MESSAGE_CHARS,
 } from "../../protocol/kernel"
 export {
   attachEventSourceRelayUrl,
@@ -404,7 +405,6 @@ let relayReadSubCounter = 0
 
 const MAX_RAW_RELAY_EVENT_FRAMES = 5000
 const MIN_RAW_RELAY_EVENT_FRAMES = 256
-export const MAX_RELAY_MESSAGE_CHARS = 512 * 1024
 const MAX_RELAY_SUBSCRIPTION_CHARS = 8 * 1024 * 1024
 const MAX_RELAY_CONNECTION_FRAMES = 10_000
 const MAX_RELAY_CONNECTION_CHARS = 16 * 1024 * 1024

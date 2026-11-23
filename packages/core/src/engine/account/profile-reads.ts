@@ -28,6 +28,7 @@ import {
   retainSelectedProfileRows as storeCachedProfiles,
 } from "./profile-cache"
 import type { RelayTarget } from "../../protocol/network/relay-authority"
+import { uniqueStrings } from "../../protocol/catalog/cached-product-tombstone"
 import {
   fetchPublicEventsProgressive,
   getEventSourceRelayUrls,
@@ -92,14 +93,6 @@ export interface ProfileReadDependencies {
 }
 
 const PROFILE_CACHE_TTL_MS = 5 * 60_000
-
-function uniqueStrings(
-  values: readonly (string | undefined | null)[]
-): string[] {
-  return Array.from(
-    new Set(values.map((value) => value?.trim()).filter(Boolean) as string[])
-  )
-}
 
 function mergeContextualRelayHints(
   ...hints: readonly ContextualRelayHints[]

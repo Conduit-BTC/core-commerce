@@ -31,12 +31,12 @@ import {
   REMOTE_SIGNER_CLEANUP_MESSAGE,
   hasNip07,
   getNip07Capabilities,
-  sleep,
   getMissingSignerMessage,
   normalizeSignerConnectError,
   connectNip07SignerForAuth,
   resolveFailedAuthAttempt,
 } from "../platform-web/signers/auth-connect"
+import { sleep } from "../platform-web/signers/signing-retry"
 import {
   SessionSigner,
   SessionSignerError,

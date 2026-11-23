@@ -86,6 +86,7 @@ import {
   hasCompleteLiveVariationGroupCoverage,
   type CommerceProductRecord,
 } from "../../protocol/catalog/product-selection"
+import { uniqueStrings } from "../../protocol/catalog/cached-product-tombstone"
 import { parseAddress, getProductLookupIds } from "../shop/product-lookup-ids"
 import {
   __setProductCacheTestOverrides,
@@ -96,6 +97,7 @@ import {
   cacheProductRecords,
   dedupeProductEvents,
   retainObservedProductDeletions,
+  getTagValue,
   type ProductCacheTestOverrides,
 } from "./product-cache"
 import {
@@ -867,25 +869,6 @@ function createMeta(
     legacyDecryptFailures,
     inbox: options.inbox,
   }
-}
-
-function getTagValue(
-  tags: readonly (readonly string[])[] | undefined,
-  name: string
-): string | null {
-  if (!tags) return null
-  for (const tag of tags) {
-    if (tag[0] === name && typeof tag[1] === "string") return tag[1]
-  }
-  return null
-}
-
-function uniqueStrings(
-  values: readonly (string | undefined | null)[]
-): string[] {
-  return Array.from(
-    new Set(values.map((value) => value?.trim()).filter(Boolean) as string[])
-  )
 }
 
 function chunkStrings(values: readonly string[], size: number): string[][] {

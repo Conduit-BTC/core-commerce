@@ -10,6 +10,7 @@ import {
   type CheckoutPaymentRail,
   type CheckoutPaymentTarget,
 } from "../../protocol/checkout/payment-rails"
+import { getErrorMessage } from "../../protocol/kernel/client-error"
 import {
   marketWalletPaymentCoordinator,
   type WalletPaymentCoordinator,
@@ -46,10 +47,6 @@ const defaultDependencies: PaymentRailDependencies = {
   walletPaymentCoordinator: marketWalletPaymentCoordinator,
   hasWebLN,
   weblnSendPayment,
-}
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback
 }
 
 export async function payCheckoutInvoice(

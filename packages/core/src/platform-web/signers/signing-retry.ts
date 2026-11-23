@@ -4,7 +4,7 @@ export interface TransientNip07ReadinessRetryOptions {
   retryDelaysMs?: readonly number[]
 }
 
-function sleep(ms: number): Promise<void> {
+export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 

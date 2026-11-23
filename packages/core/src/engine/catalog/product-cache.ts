@@ -106,7 +106,7 @@ function now(): number {
   return productCacheTestOverrides.now?.() ?? Date.now()
 }
 
-function getTagValue(
+export function getTagValue(
   tags: readonly (readonly string[])[] | undefined,
   name: string
 ): string | null {

@@ -17,6 +17,7 @@ import type {
 } from "@getalby/sdk/nwc"
 import { decodeLightningInvoiceAmount } from "../../protocol/checkout"
 import type { ConduitAppId } from "../../protocol/kernel"
+import { getErrorMessage } from "../../protocol/kernel/client-error"
 import { type NwcConnection, type NwcGetInfoResult } from "./nwc"
 
 export type NwcSessionStatus =
@@ -904,10 +905,6 @@ function getConnectionKey(connection: NwcConnection): string {
     relays: connection.relays,
     secret: connection.secret,
   })
-}
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback
 }
 
 function getErrorConstructorName(error: unknown): string | null {

@@ -661,7 +661,9 @@ export function reviewAccountNetworkMutation(
   }
 }
 
-function assertContinue(shouldContinue: (() => boolean) | undefined): void {
+export function assertContinue(
+  shouldContinue: (() => boolean) | undefined
+): void {
   if (shouldContinue?.() === false) {
     throw new NostrSignerError("authority_changed")
   }

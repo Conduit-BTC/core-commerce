@@ -9,10 +9,10 @@ export interface Nip46AuthSession extends AuthSessionMetadata {
   updatedAt: number
 }
 
-function isHexKey(value: unknown): value is string {
+export function isHexKey(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{64}$/.test(value)
 }
-function isRelayUrl(value: unknown): value is string {
+export function isRelayUrl(value: unknown): value is string {
   if (typeof value !== "string") return false
   try {
     return new URL(value).protocol === "wss:"

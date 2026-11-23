@@ -48,6 +48,7 @@ import {
   type RelaySettingsPlanningSnapshot,
 } from "../../protocol/network"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "./network-preferences"
+import { assertContinue } from "./account-network-mutation"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
@@ -1270,12 +1271,6 @@ async function resolvePublishTargets(
   return {
     relayUrls,
     relayTargets: targets.filter((target) => relayUrls.includes(target.url)),
-  }
-}
-
-function assertContinue(shouldContinue: (() => boolean) | undefined): void {
-  if (shouldContinue?.() === false) {
-    throw new NostrSignerError("authority_changed")
   }
 }
 

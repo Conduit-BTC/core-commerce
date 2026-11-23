@@ -8,11 +8,13 @@ import type { ShopperShippingPreset } from "../../protocol/identity/shopper-pres
 import {
   claimGuestCheckoutShippingSession,
   clearCheckoutShippingSession,
-  getSessionStorage,
   inspectCheckoutShippingDraftOwnership,
   readStoredCheckoutShipping,
-  type SessionStorageLike,
 } from "../../platform-web/storage/checkout-session-store"
+import {
+  getSessionStorage,
+  type SessionStorageLike,
+} from "../../platform-web/storage/browser-storage"
 
 export function initializeCheckoutShippingSession(
   preset: ShopperShippingPreset | null,

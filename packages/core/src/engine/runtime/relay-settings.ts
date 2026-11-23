@@ -12,6 +12,7 @@ import {
   normalizeRelaySettingsState,
   normalizeSecureRelayUrls,
   normalizeUntrustedRelayHintsForContext,
+  now,
   RELAY_SETTINGS_STORAGE_VERSION,
   sortByCommercePriority,
   tryNormalizeRelayUrl,
@@ -114,10 +115,6 @@ export {
 } from "../../platform-web/storage/relay-settings-store"
 export { type RelayScanOptions } from "../../platform-web/relay/relay-info-scan"
 export { readNip07RelayPreferences } from "../../platform-web/signers/nip07-relay-preferences"
-
-function now(): number {
-  return Date.now()
-}
 
 function withRelayFallback(
   urls: readonly string[],

@@ -1,15 +1,6 @@
+import { getSessionStorage, type SessionStorageLike } from "./browser-storage"
+
 const ORDER_PAYMENT_CLAIM_STORAGE_PREFIX = "conduit:order-payment-claim:"
-
-type SessionStorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">
-
-function getSessionStorage(): SessionStorageLike | null {
-  if (typeof window === "undefined") return null
-  try {
-    return window.sessionStorage
-  } catch {
-    return null
-  }
-}
 
 function getOrderPaymentClaimStorageKey(orderId: string): string {
   return `${ORDER_PAYMENT_CLAIM_STORAGE_PREFIX}${orderId}`

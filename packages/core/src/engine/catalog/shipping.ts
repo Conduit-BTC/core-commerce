@@ -43,6 +43,7 @@ import type { ConduitAppId } from "../../protocol/kernel"
 import { appendConduitClientTag } from "../runtime/nip89-app-identity"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
+import { cloneSignedEvent } from "../../protocol/catalog/product-listing-delivery-job"
 import {
   isVerifiedNostrEvent,
   sameSignedPublicEvent,
@@ -231,20 +232,6 @@ function shippingTombstoneIdForAddress(addressId: string): string {
 
 function shippingTombstoneIdForEvent(pubkey: string, eventId: string): string {
   return `${SHIPPING_TOMBSTONE_PREFIX}e:${pubkey}:${eventId}`
-}
-
-function cloneSignedEvent(
-  event: SignedPublicNostrEvent
-): SignedPublicNostrEvent {
-  return {
-    id: event.id,
-    pubkey: event.pubkey,
-    created_at: event.created_at,
-    kind: event.kind,
-    tags: event.tags.map((tag) => [...tag]),
-    content: event.content,
-    sig: event.sig,
-  }
 }
 
 function getShippingEventCoordinate(

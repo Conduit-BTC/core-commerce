@@ -11,7 +11,7 @@ import {
   rollbackAndAbandonRemoteSignerConnection,
   type RemoteSignerConnection,
 } from "./remote-signer"
-import { isTransientNip07BridgeError } from "./signing-retry"
+import { isTransientNip07BridgeError, sleep } from "./signing-retry"
 import type {
   AuthConnectMode,
   FailedAuthAttemptResolution,
@@ -48,10 +48,6 @@ export function getNip07Capabilities(): AuthSignerCapabilities {
       typeof window !== "undefined" &&
       typeof window.nostr?.nip04?.decrypt === "function",
   }
-}
-
-export function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 export function getMissingSignerMessage(mode: AuthConnectMode): string {

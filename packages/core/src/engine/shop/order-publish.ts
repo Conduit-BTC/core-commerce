@@ -40,6 +40,7 @@ import type { OrderRelayDeliveryRepository } from "../ports/order-relay-delivery
 import type { SignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
 import { rememberCheckoutOrderAttempt } from "../../platform-web/storage/checkout-order-attempt-store"
 import { inferMerchantOrigin } from "../catalog/merchant-links"
+import { getErrorMessage } from "../../protocol/kernel/client-error"
 import {
   BuyerOrderPublishError,
   getDeliveryNotice,
@@ -86,10 +87,6 @@ type BuyerOrderPublishDependencies = {
   beginOrderRelayDeliveryAttemptFn?: typeof beginOrderRelayDeliveryAttempt
   recordOrderRelayDeliveryOutcomesFn?: typeof recordOrderRelayDeliveryOutcomes
   patchOrderLifecycleFn?: typeof patchOrderLifecycle
-}
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback
 }
 
 function canonicalizeOrderSnapshot(value: unknown): unknown {

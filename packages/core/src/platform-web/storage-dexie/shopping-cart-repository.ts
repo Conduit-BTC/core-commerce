@@ -28,6 +28,7 @@ import {
   type RecordMutation,
 } from "../../protocol/cart/cart-repository-rules"
 import type { StoredShoppingCart } from "../../protocol/cart/model"
+import { isRecord } from "../../protocol/kernel/replaceable-safety"
 import { admitPublicEvent } from "../relay/public-event-verification"
 import { markLegacyCutover } from "../storage/cart-store"
 import { db, subscribeToShoppingCartChanges } from "./database"
@@ -51,10 +52,6 @@ let resumeListenersInstalled = false
 let memoryRecord: CanonicalCartRecord | null = null
 let publishedRecord: CanonicalCartRecord | null = null
 let operationQueue: Promise<void> = Promise.resolve()
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
 
 function createEmptyRecord(migratedAt = Date.now()): CanonicalCartRecord {
   return {

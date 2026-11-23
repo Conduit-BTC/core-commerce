@@ -1,5 +1,6 @@
 // NIP-02 follow-list rules: p-tag extraction, latest-list selection, timestamp plausibility, social summary and update tags.
 import type { VerifiedNostrEvent } from "../kernel"
+import { normalizeHexPubkey } from "../kernel/replaceable-safety"
 
 export type FollowListEventLike = {
   id?: string
@@ -53,12 +54,6 @@ export class FollowListEvidenceUnavailableError extends Error {
     super("Retained follow-list verification is unavailable. Retry the read.")
     this.name = "FollowListEvidenceUnavailableError"
   }
-}
-
-export function normalizeHexPubkey(value: string | undefined): string | null {
-  const trimmed = value?.trim().toLowerCase()
-  if (!trimmed || !/^[0-9a-f]{64}$/.test(trimmed)) return null
-  return trimmed
 }
 
 export function extractFollowPubkeys(

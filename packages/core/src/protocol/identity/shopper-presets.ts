@@ -36,7 +36,7 @@ export const SHOPPER_PAYMENT_RAILS = [
 
 export type ShopperPaymentRail = (typeof SHOPPER_PAYMENT_RAILS)[number]
 
-const countryCodes = new Set(SHIPPING_COUNTRIES.map(({ code }) => code))
+export const countryCodes = new Set(SHIPPING_COUNTRIES.map(({ code }) => code))
 const optionalText = (max: number) => z.string().trim().max(max).optional()
 
 export const shopperShippingPresetSchema = z

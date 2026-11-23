@@ -33,6 +33,7 @@ import {
   BROAD_AUTHOR_HINT_LIMIT,
   type CommerceReadRelayPlan,
 } from "../../protocol/network/commerce-read-relay-plan"
+import { uniqueStrings } from "../../protocol/catalog/cached-product-tombstone"
 
 interface CommerceRelayPlanningTestOverrides {
   getRelayLists?: typeof getRelayLists
@@ -52,14 +53,6 @@ export function __setCommerceRelayPlanningTestOverrides(
 
 export function __resetCommerceRelayPlanningTestOverrides(): void {
   testOverrides = {}
-}
-
-function uniqueStrings(
-  values: readonly (string | undefined | null)[]
-): string[] {
-  return Array.from(
-    new Set(values.map((value) => value?.trim()).filter(Boolean) as string[])
-  )
 }
 
 function publicReadRelayUrls(): string[] {

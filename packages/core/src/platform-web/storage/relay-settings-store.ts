@@ -1,22 +1,19 @@
 import {
   createEmptyRelaySettingsState,
   getRelaySettingsStorageKey,
-  isRecord,
   normalizeUserManagedRelaySettingsState,
+  now,
   RELAY_SETTINGS_STORAGE_VERSION,
   type RelaySettingsEntry,
   type RelaySettingsState,
 } from "../../protocol/network"
+import { isRecord } from "../../protocol/kernel/replaceable-safety"
 
 // Relay settings in localStorage, the scope they are read for, and the
 // listeners told when they change.
 
 let activeRelaySettingsScope: string | null = null
 const relaySettingsListeners = new Set<(scope: string | null) => void>()
-function now(): number {
-  return Date.now()
-}
-
 export function getActiveRelaySettingsScope(): string | null {
   return activeRelaySettingsScope
 }

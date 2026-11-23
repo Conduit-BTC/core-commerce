@@ -61,7 +61,11 @@ import {
   AlertDialogTitle,
 } from "./Dialog"
 import { Input } from "./Input"
-import { MediaServerPreferencesSection } from "./MediaServerPreferencesSection"
+import {
+  dateTimeFormatter,
+  MediaServerPreferencesSection,
+  observedSourceLabel,
+} from "./MediaServerPreferencesSection"
 import {
   PreferenceSectionBody,
   PreferenceSectionCard,
@@ -120,11 +124,6 @@ export async function persistRelayOrderPreference(input: {
       : "Unable to save this relay order preference."
   }
 }
-
-const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-})
 
 function formatEventTime(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds)) return "Not observed"
@@ -751,11 +750,6 @@ function frontierExceptionMessage(
     return "No published preference found on the relays checked."
   }
   return "Not checked yet."
-}
-
-function observedSourceLabel(sourceRelayCount: number): string {
-  if (sourceRelayCount === 0) return "Source not recorded"
-  return `Seen on ${sourceRelayCount} relay${sourceRelayCount === 1 ? "" : "s"}`
 }
 
 function PublishedRelayPreference({

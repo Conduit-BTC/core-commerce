@@ -1,4 +1,5 @@
 import { GUEST_ORDER_SESSION_TTL_MS } from "../../protocol/checkout/guest-order-identity"
+import { getSessionStorage, type SessionStorageLike } from "./browser-storage"
 
 const GUEST_ORDER_SIGNER_STORAGE_KEY = "conduit:guest-order-signers:v1"
 
@@ -10,11 +11,6 @@ type StoredGuestOrderSigner = {
 }
 
 type GuestOrderSignerRegistry = Record<string, StoredGuestOrderSigner>
-
-export type SessionStorageLike = Pick<
-  Storage,
-  "getItem" | "setItem" | "removeItem"
->
 
 let inMemoryGuestOrderSignerRegistry: GuestOrderSignerRegistry = {}
 
@@ -33,15 +29,6 @@ function isStoredGuestOrderSigner(
     Number.isFinite(stored.createdAt) &&
     (stored.createdAt ?? 0) > 0
   )
-}
-
-export function getSessionStorage(): SessionStorageLike | null {
-  if (typeof window === "undefined") return null
-  try {
-    return window.sessionStorage
-  } catch {
-    return null
-  }
 }
 
 export function readGuestOrderSignerRegistry(
