@@ -1,8 +1,9 @@
 import type { ConduitConfig } from "../../config"
+import type { WalletProviderId } from "../../protocol/checkout/wallet-model"
+
+export type { WalletProviderId } from "../../protocol/checkout/wallet-model"
 
 export type WalletKind = "connected"
-
-export type WalletProviderId = "nwc" | (string & {})
 
 export type WalletNetwork = "mainnet" | "testnet" | "signet" | "regtest"
 

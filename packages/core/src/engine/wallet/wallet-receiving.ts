@@ -7,7 +7,7 @@ import {
 } from "../../wallets/nwc/nwc"
 import { getAccountSigner } from "../account/session-signer"
 import { getMarketWalletStore } from "../../platform-web/storage-dexie/wallet-storage"
-import { type ReceivingWalletBinding } from "./receiving"
+import { type ReceivingWalletBinding } from "../../protocol/checkout/receiving-wallet-binding"
 
 async function ownedReceivingWallet(
   owner: string,

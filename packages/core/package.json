@@ -47,7 +47,7 @@
     "./hooks/useWalletAddress": "./src/react/useWalletAddress.ts",
     "./wallets/*": "./src/wallets/*.ts",
     "./wallets/provider": "./src/engine/ports/provider.ts",
-    "./wallets/receiving": "./src/engine/wallet/receiving.ts",
+    "./wallets/receiving": "./src/protocol/checkout/receiving-wallet-binding.ts",
     "./wallets/wallet-initialization": "./src/engine/wallet/wallet-initialization.ts",
     "./wallets/wallet-receiving": "./src/engine/wallet/wallet-receiving.ts",
     "./wallets/wallet-runtime": "./src/engine/wallet/wallet-runtime.ts",

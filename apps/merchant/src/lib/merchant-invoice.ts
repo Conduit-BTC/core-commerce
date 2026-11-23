@@ -2,7 +2,7 @@ import { createWalletReceivingInvoice } from "@conduit/core/engine/wallet/wallet
 import {
   receivingWalletBindingSchema,
   type ReceivingWalletBinding,
-} from "@conduit/core/engine/wallet/receiving"
+} from "@conduit/core/protocol/checkout/receiving-wallet-binding"
 import {
   getProfilePaymentAddress,
   loadSelectedProfileContext,

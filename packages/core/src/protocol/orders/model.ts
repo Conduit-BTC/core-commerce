@@ -2,7 +2,14 @@
 // acceptance decisions. Types only; db/ stores the record shapes declared
 // here.
 
-import type { SignedPublicNostrEvent } from "../kernel"
+import type { Pubkey, SignedPublicNostrEvent } from "../kernel"
+import type { ProductSpecification } from "../catalog/model"
+import type { ShippingAddress } from "../shipping/model"
+import type { ShippingPolicyQuote } from "../shipping/shipping-policy-quote"
+import type {
+  KnownOrderStatus,
+  OrderItemFulfillmentSchema,
+} from "./order-schema"
 
 export interface CachedOrderMessage {
   id: string
@@ -125,4 +132,104 @@ export interface MerchantInventoryAcceptedOrder {
     remainingStock?: number
   }>
   acceptedAt: number
+}
+
+// Order types
+export type OrderStatus = KnownOrderStatus
+
+export interface Order {
+  id: string
+  buyerPubkey: Pubkey
+  merchantPubkey: Pubkey
+  items: OrderItem[]
+  status: OrderStatus
+  shippingAddress?: ShippingAddress
+  invoice?: string
+  paidAt?: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface OrderItem {
+  productId: string
+  familyProductId?: string
+  selectedSpecifications?: ProductSpecification[]
+  format: "physical" | "digital"
+  fulfillment?: OrderItemFulfillmentSchema
+  quantity: number
+  priceAtPurchase: number
+  currency: string
+  shippingPolicyQuote?: ShippingPolicyQuote
+  shippingAllocatedCostSats?: number
+  shippingCostSats?: number
+  sourceShippingCost?: {
+    amount: number
+    currency: string
+    normalizedCurrency: string
+  }
+  shippingOptionId?: string
+  shippingOptionDTag?: string
+  shippingCountries?: string[]
+  shippingCountryRules?: Array<{
+    code: string
+    name: string
+    restrictTo: string[]
+    exclude: string[]
+  }>
+  sourcePrice?: {
+    amount: number
+    currency: string
+    normalizedCurrency: string
+  }
+}
+
+export interface StoredOrder {
+  id: string
+  buyerPubkey: string
+  merchantPubkey: string
+  items: Array<{
+    productId: string
+    familyProductId?: string
+    selectedSpecifications?: ProductSpecification[]
+    format?: "physical" | "digital"
+    fulfillment?: OrderItemFulfillmentSchema
+    quantity: number
+    priceAtPurchase: number
+    currency: string
+    shippingPolicyQuote?: ShippingPolicyQuote
+    shippingAllocatedCostSats?: number
+    shippingCostSats?: number
+    sourceShippingCost?: {
+      amount: number
+      currency: string
+      normalizedCurrency: string
+    }
+    shippingOptionId?: string
+    shippingOptionDTag?: string
+    shippingCountries?: string[]
+    shippingCountryRules?: Array<{
+      code: string
+      name: string
+      restrictTo: string[]
+      exclude: string[]
+    }>
+    sourcePrice?: {
+      amount: number
+      currency: string
+      normalizedCurrency: string
+    }
+  }>
+  status: string
+  shippingAddress?: {
+    name: string
+    street: string
+    city: string
+    state?: string
+    postalCode: string
+    country: string
+  }
+  invoice?: string
+  paidAt?: number
+  createdAt: number
+  updatedAt: number
 }

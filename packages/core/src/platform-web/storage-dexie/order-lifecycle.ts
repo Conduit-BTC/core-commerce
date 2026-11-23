@@ -1,5 +1,4 @@
 import { db } from "./database"
-import type { OrderLifecycle, OrderPaymentTarget } from "../../db"
 import {
   decodeLightningInvoicePaymentHash,
   isValidLud16Address,
@@ -8,6 +7,8 @@ import {
   type OrderLifecyclePhase,
   type OrderPublicZapSigner,
   type StoredPaymentAttempt,
+  type OrderLifecycle,
+  type OrderPaymentTarget,
 } from "../../protocol/checkout"
 import { validateLightningInvoiceForPayment } from "../../legacy/lightning"
 import { getEffectiveMerchantOrderStatus } from "../../legacy/order-status"

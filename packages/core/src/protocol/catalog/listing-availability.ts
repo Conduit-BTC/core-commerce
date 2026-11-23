@@ -1,4 +1,4 @@
-import type { Product } from "../../types"
+import type { Product } from "./model"
 import { normalizePublicMediaUrl } from "../network/network-target-safety"
 
 export type ListingAvailabilityState = "active" | "hidden" | "unsupported"

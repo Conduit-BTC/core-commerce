@@ -2,7 +2,12 @@
 // publication outboxes, local write state, social summaries and merchant
 // inventory. Types only; db/ stores the record shapes declared here.
 
-import type { SignedPublicNostrEvent } from "../kernel"
+import type {
+  EventId,
+  Pubkey,
+  SignedPublicNostrEvent,
+  VerifiedNostrEvent,
+} from "../kernel"
 import type {
   ProductShippingOptionReference,
   ProductZapMessagePolicy,
@@ -329,4 +334,82 @@ export interface CachedProduct {
   updatedAt?: number
   sourceRelayUrls?: string[]
   cachedAt: number
+}
+
+// Product types
+
+export interface Product {
+  id: string
+  /** Signed kind-30402 event id behind this exact product projection. */
+  sourceEventId?: EventId
+  signedProductEvent?: VerifiedNostrEvent
+  pubkey: Pubkey
+  title: string
+  summary?: string
+  price: number
+  currency: string
+  priceSats?: number
+  sourcePrice?: {
+    amount: number
+    currency: string
+    normalizedCurrency: string
+  }
+  /** Signed kind-30402 price-tag evidence was missing or malformed. */
+  priceEvidenceMalformed?: true
+  type: "simple" | "variable" | "variation"
+  /** Full kind-30402 coordinate of this variation's variable parent. */
+  parentProductId?: string
+  /** Open Markets `spec` tags preserved in signed-event order. */
+  specifications: ProductSpecification[]
+  /** Whether the product requires physical shipping. Defaults to "physical". */
+  format: "physical" | "digital"
+  /** Per-item shipping cost in sats. Omitted means shipping is coordinated manually. */
+  shippingWeightGrams?: number
+  shippingWeightAllowanceGrams?: number
+  shippingHandling?: {
+    amount: number
+    currency: string
+    normalizedCurrency: string
+  }
+  shippingAdjustmentsMalformed?: true
+  shippingDimensionsCm?: { length: number; width: number; height: number }
+  shippingCostSats?: number
+  sourceShippingCost?: {
+    amount: number
+    currency: string
+    normalizedCurrency: string
+  }
+  /** Addressable kind-30406 shipping option reference attached by the merchant. */
+  shippingOptionId?: string
+  shippingOptionDTag?: string
+  /** True when the product reference uses a launch-unsupported Gamma shape. */
+  shippingOptionLaunchUnsupported?: boolean
+  /** Repeated Gamma shipping_option references in signed tag order. */
+  shippingOptionRefs?: ProductShippingOptionReference[]
+  /** Repeated kind-30405 collection references in signed tag order. */
+  collectionRefs?: string[]
+  /** Read-side shipping details. Canonical checkout requires explicit resolution. */
+  shippingCountries?: string[]
+  shippingCountryRules?: Array<{
+    code: string
+    name: string
+    restrictTo: string[]
+    exclude: string[]
+  }>
+  /** True only after exact kind-30406 resolution prepared this product. */
+  canonicalShippingResolved?: boolean
+  /** Timestamp of the exact resolved kind-30406 revision. */
+  shippingOptionCreatedAt?: number
+  visibility: "public" | "private"
+  stock?: number
+  images: ProductImage[]
+  tags: string[]
+  publicZapEnabled: boolean
+  zapMessagePolicy: ProductZapMessagePolicy
+  publicZapPolicyKnown: boolean
+  location?: string
+  /** Signed listing-area geohash. Four characters for newly authored areas. */
+  geohash?: string
+  createdAt: number
+  updatedAt: number
 }

@@ -1,12 +1,4 @@
 import Dexie, { liveQuery, type DexieOptions, type EntityTable } from "dexie"
-import type {
-  AccountNetworkLocalState,
-  CachedProduct,
-  OrderLifecycle,
-  StoredMerchantPendingInvoice,
-  StoredOrder,
-  StoredWalletCredential,
-} from "../../db"
 import type { WalletDescriptor } from "../../engine/wallet"
 import type {
   InboxDeletionRow,
@@ -17,6 +9,7 @@ import type {
   InboxDeliveryRow,
 } from "./commerce-inbox-store"
 import type {
+  CachedProduct,
   CachedProductTombstone,
   ProductDeletionDeliveryJob,
   ProductListingDeliveryJob,
@@ -42,12 +35,19 @@ import type {
   CachedRelayList,
   OwnerRelayListEvidenceRecord,
   InboxDeclarationEvidenceRecord,
+  AccountNetworkLocalState,
 } from "../../protocol/network"
 import type {
   CachedOrderMessage,
   MerchantInventoryAcceptedOrder,
+  StoredOrder,
 } from "../../protocol/orders"
-import type { StoredPaymentAttempt } from "../../protocol/checkout"
+import type {
+  StoredPaymentAttempt,
+  OrderLifecycle,
+  StoredMerchantPendingInvoice,
+  StoredWalletCredential,
+} from "../../protocol/checkout"
 import type { StoredShoppingCart } from "../../protocol/cart"
 
 export class ConduitDB extends Dexie {
