@@ -33,6 +33,7 @@ import {
   useAuth,
   useConduitSession,
   useInboxDeclaration,
+  usePrivateInboxSetup,
   useProductImageUpload,
 } from "@conduit/core"
 import {
@@ -151,7 +152,10 @@ import {
   saveShippingConfig,
   type ShippingConfig,
 } from "../lib/readiness"
-import { needsProductInboxPublishGuidance } from "../lib/productInboxReadiness"
+import {
+  getProductInboxPublishStep,
+  privateInboxSetupAllowsPublish,
+} from "../lib/productInboxReadiness"
 import {
   deliverQueuedProductDeletion,
   getPendingProductDeletionJobs,
@@ -1160,8 +1164,9 @@ function ProductsPage() {
     setPendingProductPublish(null)
   }, [authGeneration, signerReady])
 
-  // Product publishing stays permissive. This readiness check only provides
-  // guidance before a new listing; it never changes order delivery routing.
+  // Product publishing stays permissive. Before a new listing this check sets
+  // up a missing private inbox or gives guidance; it never blocks publishing
+  // and never changes order delivery routing.
   const inboxReadinessEnabled =
     !!accountPubkey &&
     productDialogOpen &&
@@ -1171,6 +1176,8 @@ function ProductsPage() {
     enabled: inboxReadinessEnabled,
     relayScope: session.relayScope,
   })
+  const privateInboxSetup = usePrivateInboxSetup()
+  const [inboxSetupRunning, setInboxSetupRunning] = useState(false)
 
   const productsQuery = useQuery({
     queryKey: ["merchant-products-live", accountPubkey ?? "none"],
@@ -2381,18 +2388,29 @@ function ProductsPage() {
       return
     }
     setSignerRestoredForDraft(false)
-    if (
-      !needsProductInboxPublishGuidance(
-        inboxReadiness.status,
-        !!payload.existing,
-        inboxReadinessEnabled
-      )
-    ) {
+    const inboxStep = getProductInboxPublishStep(
+      inboxReadiness.status,
+      !!payload.existing,
+      inboxReadinessEnabled
+    )
+    if (inboxStep === "publish") {
       startProductSave(payload)
       return
     }
 
     setPendingProductPublish(payload)
+    if (inboxStep !== "setup_inbox" || inboxSetupRunning) return
+    // No private inbox exists anywhere: set it up, then publish. Any other
+    // outcome leaves the guidance open, where publishing stays available.
+    setInboxSetupRunning(true)
+    void privateInboxSetup
+      .ensure()
+      .then((outcome) => {
+        if (privateInboxSetupAllowsPublish(outcome)) {
+          publishPendingProductRef.current()
+        }
+      })
+      .finally(() => setInboxSetupRunning(false))
   }
 
   function publishPendingProduct(): void {
@@ -2410,6 +2428,11 @@ function ProductsPage() {
     setPendingProductPublish(null)
     startProductSave(payload)
   }
+
+  const publishPendingProductRef = useRef(publishPendingProduct)
+  useLayoutEffect(() => {
+    publishPendingProductRef.current = publishPendingProduct
+  })
 
   function openPrivateInboxSetup(): void {
     if (!persistCurrentProductDraft()) {
@@ -4708,6 +4731,7 @@ function ProductsPage() {
       <ProductInboxReadinessDialog
         open={pendingProductPublish !== null}
         status={inboxReadiness.status}
+        settingUp={inboxSetupRunning}
         checking={inboxReadiness.isLoading || inboxReadiness.isRefetching}
         error={inboxReadiness.error}
         onKeepEditing={() => setPendingProductPublish(null)}

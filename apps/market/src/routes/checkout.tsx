@@ -47,6 +47,7 @@ import {
   validateAddressConsistency,
   useAuth,
   useConduitSession,
+  usePrivateInboxSetup,
   useProfile,
   type AddressValidityResult,
   type CommercePriceLike,
@@ -948,6 +949,8 @@ function CheckoutPage() {
   useLayoutEffect(() => {
     authGenerationRef.current = authGeneration
   }, [authGeneration])
+  const privateInboxSetup = usePrivateInboxSetup()
+  const [privateInboxSigning, setPrivateInboxSigning] = useState(false)
   const cart = useCart()
   const search = Route.useSearch()
   const navigate = useNavigate()
@@ -2206,6 +2209,22 @@ function CheckoutPage() {
 
   // ─── Order-first path (existing flow) ───────────────────────────────────
 
+  // Merchant replies are private messages to the buyer's declared inbox. A
+  // signed-in buyer without one gets it set up here (one signer request).
+  // Checkout never waits on the result: Orders shows a notice when the inbox
+  // is still not ready.
+  async function ensureBuyerPrivateInbox(): Promise<void> {
+    try {
+      await privateInboxSetup.ensure({
+        onSignatureRequest: () => setPrivateInboxSigning(true),
+      })
+    } catch {
+      // Inbox setup is best effort and must not stop the order.
+    } finally {
+      setPrivateInboxSigning(false)
+    }
+  }
+
   async function placeOrder(): Promise<void> {
     if (!selectedMerchant || !selectedPurchase || checkoutItems.length === 0) {
       return
@@ -2240,6 +2259,7 @@ function CheckoutPage() {
     setStep("signing")
 
     try {
+      await ensureBuyerPrivateInbox()
       const freshPricingRate = await getFreshPricingRateInput(checkoutItems)
       const checkoutAuthorization = await assertCheckoutItemsAvailable(
         "order_first",
@@ -2665,6 +2685,8 @@ function CheckoutPage() {
           "The merchant's current profile does not include a Lightning address. You can still send the order first."
         )
       }
+      // Guest orders use a one-time key and are answered out of band.
+      if (connectedBuyerIdentity) await ensureBuyerPrivateInbox()
       const currentLnurlMetadata =
         await getFreshLnurlMetadata(currentMerchantLud16)
       const freshPricingRate = await getFreshPricingRateInput(checkoutItems)
@@ -3324,9 +3346,11 @@ function CheckoutPage() {
           className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[var(--text-primary)]"
         >
           <SpinnerIcon className="h-5 w-5 animate-spin" />
-          {step === "signing"
-            ? "Confirm the order in your signer. Checkout will continue after approval."
-            : "Sending your order to the merchant…"}
+          {privateInboxSigning
+            ? "Setting up private messaging so the merchant can reply to you. Approve the relay list in your signer."
+            : step === "signing"
+              ? "Confirm the order in your signer. Checkout will continue after approval."
+              : "Sending your order to the merchant…"}
         </div>
       )}
 

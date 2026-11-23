@@ -1,6 +1,9 @@
-import type { InboxDeclarationStatus } from "@conduit/core"
+import type {
+  EnsurePrivateInboxOutcome,
+  InboxDeclarationStatus,
+} from "@conduit/core"
 
-export type ProductInboxGuidanceAction = "continue" | "retry" | "setup"
+export type ProductInboxGuidanceAction = "continue" | "retry" | "setup" | "wait"
 
 export interface ProductInboxPublishGuidance {
   action: ProductInboxGuidanceAction
@@ -15,6 +18,43 @@ export function needsProductInboxPublishGuidance(
   readinessCheckEnabled: boolean
 ): boolean {
   return readinessCheckEnabled && !existingProduct && status !== "ready"
+}
+
+export type ProductInboxPublishStep = "publish" | "setup_inbox" | "guidance"
+
+/**
+ * A first listing with no private inbox anywhere sets one up automatically.
+ * Incomplete lookups and declarations needing repair keep the guidance.
+ */
+export function getProductInboxPublishStep(
+  status: InboxDeclarationStatus,
+  existingProduct: boolean,
+  readinessCheckEnabled: boolean
+): ProductInboxPublishStep {
+  if (
+    !needsProductInboxPublishGuidance(
+      status,
+      existingProduct,
+      readinessCheckEnabled
+    )
+  ) {
+    return "publish"
+  }
+  return status === "not_observed" ? "setup_inbox" : "guidance"
+}
+
+/** Anything else falls back to the guidance, which still allows publishing. */
+export function privateInboxSetupAllowsPublish(
+  outcome: EnsurePrivateInboxOutcome
+): boolean {
+  return outcome.status === "created" || outcome.status === "already_ready"
+}
+
+export const PRODUCT_INBOX_SETUP_PROGRESS: ProductInboxPublishGuidance = {
+  action: "wait",
+  actionLabel: "Setting up...",
+  title: "Setting up your private inbox",
+  body: "Buyers send orders as encrypted private messages. Your account has no private inbox yet, so Conduit is adding one on its default relays. Your signer may ask you to approve one relay list. The product is published next.",
 }
 
 export function getProductInboxPublishGuidance(

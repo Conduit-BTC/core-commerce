@@ -37,6 +37,8 @@ import {
   resolveWalletPaymentInstance,
   useAuth,
   useCommerceInbox,
+  useConduitSession,
+  useInboxDeclaration,
   type PrivateMessageEvent,
   useProfile,
   useProfiles,
@@ -101,6 +103,7 @@ import {
   type BuyerConversation,
 } from "../lib/orderConversations"
 import { fetchStoreProducts } from "../lib/storeProducts"
+import { getOrderReplyInboxNotice } from "../lib/order-reply-inbox-notice"
 import { useShopperPricing } from "../hooks/useShopperPricing"
 import { useWallets } from "../hooks/useWallets"
 import {
@@ -2408,6 +2411,16 @@ function OrdersPage() {
     refetchInterval: 30_000,
   })
   const inbox = useCommerceInbox(activeBuyerPubkey, signerConnected)
+  // Checkout sets up a missing private inbox when it can. This notice covers
+  // the cases it leaves alone: incomplete lookups, repairs, a declined signer.
+  const session = useConduitSession()
+  const replyInboxReadiness = useInboxDeclaration(accountPubkey, {
+    enabled: signerConnected && session.relaySettingsReady,
+    relayScope: session.relayScope,
+  })
+  const replyInboxNotice = signerConnected
+    ? getOrderReplyInboxNotice(replyInboxReadiness.status)
+    : null
   const messagesQuery = inbox.buyer
   const { syncRecent } = inbox
 
@@ -2814,6 +2827,18 @@ function OrdersPage() {
           restoreFailureDescription="That saved signer connection could not be restored. No message, receipt, or payment retry was sent."
           onReconnect={reconnectSigner}
         />
+      ) : null}
+
+      {replyInboxNotice && hasOrders ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-3 text-sm text-[var(--text-primary)]"
+        >
+          <p className="min-w-0 text-pretty">{replyInboxNotice}</p>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/network">Open Network settings</Link>
+          </Button>
+        </div>
       ) : null}
 
       {!activeBuyerPubkey && (
