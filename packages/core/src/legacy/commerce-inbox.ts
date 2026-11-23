@@ -6,7 +6,6 @@ import { sendPrivateAttachment } from "../engine/messaging/private-file-upload"
 import { sendAccountInboxRumor } from "../engine/messaging/inbox-send"
 import type { AccountInboxSendResult } from "../engine/messaging/inbox-send"
 import { retryPrivateDeliveries } from "./private-message-delivery"
-import { liveQuery } from "dexie"
 import {
   decodeCommerceMessageRumor,
   commerceMessageSearchText,
@@ -23,7 +22,15 @@ import {
   type InboxDecodeState,
   type InboxProjection,
   type InboxRangeRow,
-} from "./commerce-inbox-store"
+} from "../platform-web/storage-dexie/commerce-inbox-store"
+import {
+  getCommerceInboxRangeRow,
+  loadCommerceInboxDeliveryRows,
+  loadCommerceInboxRangeRows,
+  loadOlderPageTransaction,
+  observeCommerceInboxTables,
+  reconcileRecentHistoryTransaction,
+} from "../platform-web/storage-dexie/commerce-inbox-repository"
 import {
   unwrapPrivateMessageEnvelope,
   type ParsedDirectMessage,
@@ -307,26 +314,7 @@ export class CommerceInbox {
     store?: CommerceInboxStore
   ) {
     this.store = store ?? new CommerceInboxStore(authorization)
-    const subscription = liveQuery(() =>
-      Promise.all([
-        this.store.database.commerceInboxRecords
-          .where("accountPubkey")
-          .equals(this.store.principal)
-          .toArray(),
-        this.store.database.commerceInboxWrappers
-          .where("accountPubkey")
-          .equals(this.store.principal)
-          .toArray(),
-        this.store.database.commerceInboxDeliveries
-          .where("accountPubkey")
-          .equals(this.store.principal)
-          .toArray(),
-        this.store.database.commerceInboxRanges
-          .where("accountPubkey")
-          .equals(this.store.principal)
-          .toArray(),
-      ])
-    ).subscribe({
+    const subscription = observeCommerceInboxTables(this.store).subscribe({
       next: () => {
         if (this.initialized && !this.stopped)
           void this.refresh().catch(() => this.storageFailed())
@@ -397,14 +385,8 @@ export class CommerceInbox {
     const [projections, wrappers, ranges, deliveries] = await Promise.all([
       this.store.projections(),
       this.store.wrappers(),
-      this.store.database.commerceInboxRanges
-        .where("accountPubkey")
-        .equals(this.store.principal)
-        .toArray(),
-      this.store.database.commerceInboxDeliveries
-        .where("accountPubkey")
-        .equals(this.store.principal)
-        .toArray(),
+      loadCommerceInboxRangeRows(this.store),
+      loadCommerceInboxDeliveryRows(this.store),
     ])
     this.assertCurrent()
     const decryptFailures: DecryptFailure[] = []
@@ -698,39 +680,15 @@ export class CommerceInbox {
         )
       )
     )
-    const ranges = this.store.database.commerceInboxRanges
     const id = this.store.key(`${relayUrl}:${transport}`)
-    await this.store.database.transaction("rw", ranges, async () => {
-      this.assertCurrent()
-      const stored = await ranges.get(id)
-      if (stored?.recentReadKey === recentReadKey || (!stored && !restart))
-        return
-      // A changed capped/incomplete window may conceal a gap above the saved
-      // cursor. Revisit from the top; unchanged windows preserve paging progress.
-      await ranges.put({
-        ...(stored ?? {
-          id,
-          accountPubkey: this.store.principal,
-          relayUrl,
-          status: "partial" as const,
-          observedAt: Date.now(),
-          observedCount: 0,
-          historyAttempted: false,
-        }),
-        ...(restart
-          ? {
-              until: undefined,
-              status: "partial" as const,
-              pageCount: 0,
-              observedAt: Date.now(),
-              observedCount: result.events.length,
-            }
-          : {}),
-        recentReadKey,
-        revision: (stored?.revision ?? 0) + 1,
-      })
-      this.assertCurrent()
-    })
+    await reconcileRecentHistoryTransaction.call(
+      this,
+      id,
+      recentReadKey,
+      restart,
+      relayUrl,
+      result
+    )
   }
   async syncRecent(
     options: {
@@ -957,7 +915,7 @@ export class CommerceInbox {
         const { transport } = plan
         this.assertCurrent()
         const id = this.store.key(`${relayUrl}:${transport}`)
-        const stored = await this.store.database.commerceInboxRanges.get(id)
+        const stored = await getCommerceInboxRangeRow(this.store, id)
         let rejected = false
         const page = await visitProtectedInboxHistoryPage({
           principalPubkey: this.store.principal,
@@ -997,35 +955,16 @@ export class CommerceInbox {
         const admissionRejected = stored?.admissionRejected || rejected
         const pageStatus =
           admissionRejected && completedPage ? "partial" : page.status
-        const ranges = this.store.database.commerceInboxRanges
-        await this.store.database.transaction("rw", ranges, async () => {
-          this.assertCurrent()
-          const current = await ranges.get(id)
-          // Another tab or a recent sync may have replaced this frontier while
-          // the page was in flight. Keep its observations, but not its cursor.
-          if ((current?.revision ?? 0) !== (stored?.revision ?? 0)) return
-          await ranges.put({
-            ...stored,
-            id,
-            accountPubkey: this.store.principal,
-            relayUrl,
-            until:
-              page.status === "source_eose"
-                ? undefined
-                : (page.nextCursor?.until ?? stored?.until),
-            pageCount:
-              stored?.status === "source_eose"
-                ? 1
-                : (stored?.pageCount ?? 0) + (completedPage ? 1 : 0),
-            status: pageStatus,
-            admissionRejected: admissionRejected ? true : undefined,
-            historyAttempted: true,
-            observedAt: Date.now(),
-            observedCount: page.range.observedCount,
-            revision: (stored?.revision ?? 0) + 1,
-          })
-          this.assertCurrent()
-        })
+        await loadOlderPageTransaction.call(
+          this,
+          id,
+          stored,
+          relayUrl,
+          page,
+          completedPage,
+          pageStatus,
+          admissionRejected
+        )
       }
     await this.refresh()
     return this.snapshot

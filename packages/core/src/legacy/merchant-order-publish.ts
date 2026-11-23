@@ -2,7 +2,11 @@ import { getEventHash } from "nostr-tools"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 import { type PrivateMessageEvent } from "./messaging"
-import type { CommerceInboxStore } from "./commerce-inbox-store"
+import type { CommerceInboxStore } from "../platform-web/storage-dexie/commerce-inbox-store"
+import {
+  getCommerceInboxDeliveryRow,
+  getPaidInvoiceConfirmationRumorTransaction,
+} from "../platform-web/storage-dexie/commerce-inbox-delivery-repository"
 import { cacheParsedOrderMessage } from "./commerce"
 import { getCommerceInbox, type CommerceInbox } from "./commerce-inbox"
 import { EVENT_KINDS } from "../protocol/kernel"
@@ -193,9 +197,7 @@ async function getPaidInvoiceConfirmationRumor(
     sha256(new TextEncoder().encode(JSON.stringify(intent)))
   )}`
   assertCurrent()
-  let row = await store.database.commerceInboxDeliveries.get(
-    store.key(logicalId)
-  )
+  let row = await getCommerceInboxDeliveryRow(store, logicalId)
   assertCurrent()
   if (!row) {
     const value = await store.seal(
@@ -208,25 +210,11 @@ async function getPaidInvoiceConfirmationRumor(
       logicalId
     )
     assertCurrent()
-    row = await store.database.transaction(
-      "rw",
-      store.database.commerceInboxDeliveries,
-      async () => {
-        assertCurrent()
-        const id = store.key(logicalId)
-        const current = await store.database.commerceInboxDeliveries.get(id)
-        if (current) return current
-        const selected = {
-          id,
-          accountPubkey: store.principal,
-          kind: "merchant_paid_confirmation" as const,
-          value,
-          updatedAt: Date.now(),
-        }
-        await store.database.commerceInboxDeliveries.add(selected)
-        assertCurrent()
-        return selected
-      }
+    row = await getPaidInvoiceConfirmationRumorTransaction(
+      store,
+      assertCurrent,
+      logicalId,
+      value
     )
   }
   assertCurrent()

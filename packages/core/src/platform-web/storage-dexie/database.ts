@@ -15,7 +15,7 @@ import type {
   InboxProjectionRow,
   InboxRangeRow,
   InboxDeliveryRow,
-} from "../../legacy/commerce-inbox-store"
+} from "./commerce-inbox-store"
 import type {
   CachedProductTombstone,
   ProductDeletionDeliveryJob,

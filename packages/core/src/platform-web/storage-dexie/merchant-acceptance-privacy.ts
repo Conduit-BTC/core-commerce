@@ -2,10 +2,7 @@ import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js"
 import { db, type ConduitDB } from "./database"
 import type { MerchantInventoryAcceptedOrder } from "../../protocol/orders"
-import {
-  CommerceInboxStore,
-  type InboxCipher,
-} from "../../legacy/commerce-inbox-store"
+import { CommerceInboxStore, type InboxCipher } from "./commerce-inbox-store"
 import { getProtectedReadAuthorization } from "../../engine/account/protected-read-authorization"
 
 const FORMAT = "device-encrypted-v1" as const

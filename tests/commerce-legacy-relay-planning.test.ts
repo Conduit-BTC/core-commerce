@@ -9,7 +9,7 @@ import {
   planLegacyDirectMessageRead,
 } from "@conduit/core"
 import { CommerceInbox } from "@conduit/core"
-import { CommerceInboxStore } from "../packages/core/src/legacy/commerce-inbox-store"
+import { CommerceInboxStore } from "../packages/core/src/platform-web/storage-dexie/commerce-inbox-store"
 import {
   createInMemoryOwnerRelayListEvidenceRepository,
   __resetOwnerRelayListEvidenceForTests,

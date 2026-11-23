@@ -20,8 +20,18 @@ import {
 import {
   CommerceInboxStore,
   assertInboxTransportDeliveryRow,
-  isInboxTransportDeliveryRow,
-} from "./commerce-inbox-store"
+} from "../platform-web/storage-dexie/commerce-inbox-store"
+import {
+  getCommerceInboxDeliveryRow,
+  getCommerceInboxDeliveryRowByRowId,
+  holdPrivateDeliveryClaimHeartbeatTransaction,
+  holdPrivateDeliveryClaimReleaseTransaction,
+  loadRetryablePrivateDeliveryRows,
+  recordPrivateDeliveryTransaction,
+  retryPrivateDeliveriesClaimTransaction,
+  stagePrivateDeliveryTransaction,
+} from "../platform-web/storage-dexie/commerce-inbox-delivery-repository"
+import { assertPrivateMessageSignerSessionCurrent } from "../protocol/messaging/private-message-signer-session"
 import { waitForVisibleDocument } from "../platform-web/signers/interactive-signer"
 import { EVENT_KINDS } from "../protocol/kernel"
 import {
@@ -119,27 +129,7 @@ export async function stagePrivateDelivery(
     throw new Error("Invalid private delivery stage")
   const logicalId = `delivery:${job.rumorId}${selfCopy ? ":self" : ""}`
   const value = await store.seal(structuredClone(job), logicalId)
-  await store.database.transaction(
-    "rw",
-    store.database.commerceInboxDeliveries,
-    async () => {
-      store.assertCurrent()
-      const id = store.key(logicalId)
-      if (await store.database.commerceInboxDeliveries.get(id))
-        throw new Error(
-          "Private message is already staged; retry the saved delivery"
-        )
-      await store.database.commerceInboxDeliveries.put({
-        id,
-        accountPubkey: store.principal,
-        value,
-        state: "queued",
-        updatedAt: Date.now(),
-        claim: { owner: crypto.randomUUID(), expiresAt: Date.now() + 60_000 },
-      })
-      store.assertCurrent()
-    }
-  )
+  await stagePrivateDeliveryTransaction(store, logicalId, value)
   return logicalId
 }
 
@@ -153,7 +143,7 @@ export async function recordPrivateDelivery(
   // Encryption stays outside the IndexedDB transaction. Compare the cipher
   // revision inside it so parallel leg outcomes merge with the latest job.
   for (let attempt = 0; attempt < 32; attempt++) {
-    const row = await store.database.commerceInboxDeliveries.get(store.key(id))
+    const row = await getCommerceInboxDeliveryRow(store, id)
     store.assertCurrent()
     assertInboxTransportDeliveryRow(row)
     if (!row) throw new Error("Private delivery stage is missing")
@@ -173,40 +163,14 @@ export async function recordPrivateDelivery(
       (relay) => !leg.acknowledged.includes(relay)
     )
     const value = await store.seal(job, id)
-    const committed = await store.database.transaction(
-      "rw",
-      store.database.commerceInboxDeliveries,
-      async () => {
-        store.assertCurrent()
-        const current = await store.database.commerceInboxDeliveries.get(row.id)
-        assertInboxTransportDeliveryRow(current)
-        if (!current) throw new Error("Private delivery stage is missing")
-        if (
-          current.value.nonce.some(
-            (byte, index) => byte !== row.value.nonce[index]
-          )
-        )
-          return false
-        await store.database.commerceInboxDeliveries.update(row.id, {
-          value,
-          claim:
-            !options.holdClaim &&
-            (job.legs.at(-1)?.event.id === eventId ||
-              !delivery?.successfulRelayUrls.length)
-              ? undefined
-              : current.claim,
-          state: job.legs.every((l) =>
-            l.relayUrls.every((relay) => l.acknowledged.includes(relay))
-          )
-            ? "accepted"
-            : job.legs.some((l) => l.acknowledged.length)
-              ? "partial"
-              : "failed",
-          updatedAt: Date.now(),
-        })
-        store.assertCurrent()
-        return true
-      }
+    const committed = await recordPrivateDeliveryTransaction(
+      store,
+      row,
+      value,
+      options,
+      job,
+      eventId,
+      delivery
     )
     if (committed) return
   }
@@ -220,7 +184,7 @@ export async function holdPrivateDeliveryClaim(
   store: CommerceInboxStore,
   id: string
 ) {
-  const row = await store.database.commerceInboxDeliveries.get(store.key(id))
+  const row = await getCommerceInboxDeliveryRow(store, id)
   store.assertCurrent()
   assertInboxTransportDeliveryRow(row)
   const owner = row?.claim?.owner
@@ -234,43 +198,26 @@ export async function holdPrivateDeliveryClaim(
       )
   }
   const heartbeat = setInterval(() => {
-    void store.database
-      .transaction("rw", store.database.commerceInboxDeliveries, async () => {
-        assertCurrent()
-        const current = await store.database.commerceInboxDeliveries.get(
-          store.key(id)
-        )
-        assertInboxTransportDeliveryRow(current)
-        if (current?.claim?.owner !== owner)
-          throw new Error("Private delivery ownership changed")
-        await store.database.commerceInboxDeliveries.update(current.id, {
-          claim: { owner, expiresAt: Date.now() + 60_000 },
-        })
-      })
-      .catch(() => {
-        lost = true
-        clearInterval(heartbeat)
-      })
+    void holdPrivateDeliveryClaimHeartbeatTransaction(
+      store,
+      assertCurrent,
+      id,
+      owner
+    ).catch(() => {
+      lost = true
+      clearInterval(heartbeat)
+    })
   }, 10_000)
   return {
     assertCurrent,
     release: async () => {
       clearInterval(heartbeat)
       assertCurrent()
-      await store.database.transaction(
-        "rw",
-        store.database.commerceInboxDeliveries,
-        async () => {
-          assertCurrent()
-          const current = await store.database.commerceInboxDeliveries.get(
-            store.key(id)
-          )
-          assertInboxTransportDeliveryRow(current)
-          if (current?.claim?.owner === owner)
-            await store.database.commerceInboxDeliveries.update(current.id, {
-              claim: undefined,
-            })
-        }
+      await holdPrivateDeliveryClaimReleaseTransaction(
+        store,
+        assertCurrent,
+        id,
+        owner
       )
     },
   }
@@ -371,42 +318,23 @@ export async function retryPrivateDeliveries(
       options.shouldContinue
     )
   const store = options.store ?? new CommerceInboxStore(authorization)
-  const rows = await store.database.commerceInboxDeliveries
-    .where("accountPubkey")
-    .equals(principal)
-    .filter(
-      (row) =>
-        isInboxTransportDeliveryRow(row) &&
-        (options.replayAcknowledged || row.state !== "accepted") &&
-        (!onlyId || row.id === store.key(onlyId))
-    )
-    .toArray()
+  const rows = await loadRetryablePrivateDeliveryRows(
+    store,
+    principal,
+    options,
+    onlyId
+  )
   assertPrivateMessageSignerSessionCurrent(options.shouldContinue)
   for (const row of rows) {
     assertPrivateMessageSignerSessionCurrent(options.shouldContinue)
     store.assertCurrent()
     const id = row.id.slice(principal.length + 1)
     const claimant = crypto.randomUUID()
-    const claimed = await store.database.transaction(
-      "rw",
-      store.database.commerceInboxDeliveries,
-      async () => {
-        store.assertCurrent()
-        const current = await store.database.commerceInboxDeliveries.get(row.id)
-        assertPrivateMessageSignerSessionCurrent(options.shouldContinue)
-        store.assertCurrent()
-        assertInboxTransportDeliveryRow(current)
-        if (
-          !current ||
-          (!options.replayAcknowledged && current.state === "accepted") ||
-          (current.claim && current.claim.expiresAt > Date.now())
-        )
-          return null
-        await store.database.commerceInboxDeliveries.update(row.id, {
-          claim: { owner: claimant, expiresAt: Date.now() + 60_000 },
-        })
-        return current
-      }
+    const claimed = await retryPrivateDeliveriesClaimTransaction(
+      store,
+      row,
+      options,
+      claimant
     )
     if (!claimed) continue
     const claim = await holdPrivateDeliveryClaim(store, id)
@@ -479,7 +407,7 @@ export async function resumePrivateDelivery(
 ) {
   assertPrivateMessageSignerSessionCurrent(options.shouldContinue)
   const id = `delivery:${rumorId}`
-  let row = await store.database.commerceInboxDeliveries.get(store.key(id))
+  let row = await getCommerceInboxDeliveryRow(store, id)
   assertPrivateMessageSignerSessionCurrent(options.shouldContinue)
   store.assertCurrent()
   assertInboxTransportDeliveryRow(row)
@@ -495,7 +423,7 @@ export async function resumePrivateDelivery(
       onlyId: id,
       store,
     })
-    row = await store.database.commerceInboxDeliveries.get(store.key(id))
+    row = await getCommerceInboxDeliveryRow(store, id)
     store.assertCurrent()
     assertInboxTransportDeliveryRow(row)
   }
@@ -512,9 +440,7 @@ export async function resumePrivateDelivery(
   const selfId = `${id}:self`
   try {
     // Retain the saved history status even when cancellation prevents its retry.
-    const retainedSelf = await store.database.commerceInboxDeliveries.get(
-      store.key(selfId)
-    )
+    const retainedSelf = await getCommerceInboxDeliveryRow(store, selfId)
     assertInboxTransportDeliveryRow(retainedSelf)
     if (retainedSelf)
       self = (await store.open<PrivateDeliveryJob>(retainedSelf.value, selfId))
@@ -524,9 +450,7 @@ export async function resumePrivateDelivery(
       onlyId: selfId,
       store,
     })
-    const row = await store.database.commerceInboxDeliveries.get(
-      store.key(selfId)
-    )
+    const row = await getCommerceInboxDeliveryRow(store, selfId)
     assertInboxTransportDeliveryRow(row)
     if (row)
       self = (await store.open<PrivateDeliveryJob>(row.value, selfId)).legs[0]
@@ -699,14 +623,6 @@ export interface PublishPrivateMessageInput {
   ) => Promise<readonly string[]>
   /** Content-free test/adapter seam; exceptions are ignored. */
   onNip17CompatibilityOutcome?: (outcome: Nip17CompatibilityOutcome) => void
-}
-
-function assertPrivateMessageSignerSessionCurrent(
-  shouldContinue: (() => boolean) | undefined
-): void {
-  if (shouldContinue?.() === false) {
-    throw new Error("Private message signer session changed.")
-  }
 }
 
 /** Bind one attempt to its caller and captured account lease across recovery. */
@@ -2010,8 +1926,7 @@ export async function retryPrivateMessageWraps(
   ) => {
     assertPrivateMessageSignerSessionCurrent(input.shouldContinue)
     const id = `delivery:${input.rumorId}${self ? ":self" : ""}`
-    const row =
-      store && (await store.database.commerceInboxDeliveries.get(store.key(id)))
+    const row = store && (await getCommerceInboxDeliveryRow(store, id))
     if (store && row) {
       assertInboxTransportDeliveryRow(row)
       const saved = await store.open<PrivateDeliveryJob>(row.value, id)
@@ -2049,7 +1964,7 @@ export async function retryPrivateMessageWraps(
           throw new Error("Exact message replay did not obtain a relay ACK")
         return delivery
       }
-      const current = await store.database.commerceInboxDeliveries.get(row.id)
+      const current = await getCommerceInboxDeliveryRowByRowId(store, row)
       store.assertCurrent()
       assertInboxTransportDeliveryRow(current)
       const job =

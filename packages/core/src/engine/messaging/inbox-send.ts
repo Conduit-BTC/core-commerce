@@ -9,7 +9,7 @@ import {
 import {
   CommerceInboxStore,
   projectDirectOrFileRumor,
-} from "../../legacy/commerce-inbox-store"
+} from "../../platform-web/storage-dexie/commerce-inbox-store"
 import {
   getProtectedReadAuthorization,
   assertProtectedReadAuthorization,

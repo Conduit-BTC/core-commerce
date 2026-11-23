@@ -1,30 +1,32 @@
-import { parseCachedDirectMessage } from "../protocol/messaging"
 import {
-  db,
-  type ConduitDB,
-  type CachedOrderMessage,
+  parseCachedDirectMessage,
   type StoredMessage,
-} from "../db"
+} from "../../protocol/messaging"
+import type { CachedOrderMessage } from "../../protocol/orders"
+import { db, type ConduitDB } from "./database"
 import {
   decodeCommerceMessageRumor,
   type DecodedCommerceMessage,
-} from "./commerce-message-codec"
-import type { ParsedDirectMessage } from "./messaging"
+} from "../../legacy/commerce-message-codec"
 import {
   getOrderCompanionNotificationIdentity,
+  type ParsedDirectMessage,
   type PrivateMessageEvent,
-} from "./private-message-primitives"
-import { parseOrderMessageRumorEvent, type ParsedOrderMessage } from "./orders"
+} from "../../legacy/private-message-primitives"
+import {
+  parseOrderMessageRumorEvent,
+  type ParsedOrderMessage,
+} from "../../legacy/orders"
 import {
   NostrSignerError,
   type SignedNostrEvent,
-} from "../engine/ports/nostr-event-signer"
+} from "../../engine/ports/nostr-event-signer"
 import {
   assertProtectedReadAuthorization,
   type ProtectedReadAuthorization,
-} from "../engine/account/protected-read-authorization"
-import { isValidSignedPublicNostrEvent } from "../protocol/kernel"
-import { MAX_RELAY_MESSAGE_CHARS } from "../protocol/kernel"
+} from "../../engine/account/protected-read-authorization"
+import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"
+import { MAX_RELAY_MESSAGE_CHARS } from "../../protocol/kernel"
 
 export type InboxDecodeState =
   | "queued"
