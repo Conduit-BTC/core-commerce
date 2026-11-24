@@ -1024,6 +1024,64 @@ export async function bindMerchantInvoiceForPayment(
   })
 }
 
+/**
+ * Atomically claim the bound merchant invoice for one connected-wallet
+ * payment. The invoice, its hash and expiry stay exactly as bound; the claim
+ * fences it against a second attempt in this or another tab.
+ */
+export async function claimMerchantInvoiceWalletPayment(
+  orderId: string,
+  paymentClaimId: string,
+  paymentTarget: OrderPaymentTarget,
+  merchantInvoice: ProjectedMerchantInvoiceClaim,
+  shouldContinue?: () => boolean
+): Promise<OrderPaymentClaimResult> {
+  if (!paymentClaimId.trim()) throw new Error("Payment claim ID is required.")
+  return db.transaction("rw", db.orderLifecycles, async () => {
+    const lifecycle = await db.orderLifecycles.get(orderId)
+    if (!lifecycle) return { status: "missing", lifecycle: null }
+    const now = Date.now()
+    const admitted = admitProjectedMerchantInvoice(
+      lifecycle,
+      merchantInvoice,
+      now,
+      false
+    )
+    if (
+      !admitted?.alreadyBound ||
+      paymentTarget.type === "manual" ||
+      (shouldContinue && !shouldContinue())
+    ) {
+      return { status: "unsafe_state", lifecycle }
+    }
+    const claimed = mergeOrderLifecyclePatch(
+      lifecycle,
+      {
+        paymentClaimId,
+        paymentClaimedAt: now,
+        paymentClaimLeaseExpiresAt: now + ORDER_PAYMENT_CLAIM_LEASE_MS,
+        paymentTarget,
+        walletPaymentAttemptId:
+          paymentTarget.type !== "wallet"
+            ? undefined
+            : paymentTargetsEqual(lifecycle.paymentTarget, paymentTarget)
+              ? getWalletPaymentAttemptId(lifecycle)
+              : createWalletPaymentAttemptId(),
+        invoiceStatus: "received",
+        paymentStatus: "paying",
+        lastError: undefined,
+      },
+      now
+    )
+    await db.orderLifecycles.put(claimed)
+    return {
+      status: "claimed",
+      lifecycle: claimed,
+      preclaimLifecycle: lifecycle,
+    }
+  })
+}
+
 /** Atomically turn one manual external-payment attestation into proof work. */
 export async function claimExternalOrderPaymentProof(
   orderId: string,

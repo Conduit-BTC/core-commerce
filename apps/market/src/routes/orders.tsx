@@ -603,7 +603,9 @@ function OrderDetail({
     recoveredBeforeWallet,
     showAnonPaymentRecovery,
     showAmbiguousPayment,
+    showUnclearInvoice,
     showExternalWallet,
+    showMerchantInvoiceWalletPay,
     priorInvoiceChoices,
     showPriorExpiredInvoiceReport,
     autoDetectPublicReceipt,
@@ -864,6 +866,60 @@ function OrderDetail({
         <div className="space-y-3">
           <ExternalWalletPanel
             vm={vm}
+            walletPayment={
+              showMerchantInvoiceWalletPay &&
+              payment.walletOptions.length > 0 && (
+                <div className="mt-4 flex flex-wrap items-end gap-3">
+                  <div className="grid min-w-[15rem] flex-1 gap-1">
+                    <label
+                      htmlFor={`invoice-wallet-${vm.orderId}`}
+                      className="text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Pay with a connected wallet
+                    </label>
+                    <Select
+                      value={payment.value}
+                      onValueChange={payment.choose}
+                      disabled={busy || payment.walletsLoading}
+                    >
+                      <SelectTrigger
+                        id={`invoice-wallet-${vm.orderId}`}
+                        className={PAYMENT_TARGET_SELECT_TRIGGER_CLASS_NAME}
+                      >
+                        <PaymentTargetSelectValue
+                          target={payment.target}
+                          eligibleWallets={payment.eligibleWallets}
+                          walletDisplayLabels={payment.walletDisplayLabels}
+                          weblnAvailable={payment.weblnAvailable}
+                          placeholder="Choose a wallet"
+                        />
+                      </SelectTrigger>
+                      <PaymentTargetSelectContent
+                        options={payment.walletOptions}
+                        eligibleWallets={payment.eligibleWallets}
+                        walletDisplayLabels={payment.walletDisplayLabels}
+                        staleWalletValue={
+                          payment.staleWallet ? payment.value : null
+                        }
+                        weblnAvailable={payment.weblnAvailable}
+                      />
+                    </Select>
+                  </div>
+                  <Button
+                    className="h-11 px-4 text-sm"
+                    disabled={
+                      busy ||
+                      !actionsReady ||
+                      payment.walletsLoading ||
+                      !payment.walletReady
+                    }
+                    onClick={() => void run.payMerchantInvoice()}
+                  >
+                    Pay with wallet
+                  </Button>
+                </div>
+              )
+            }
             pricing={shopperPricing}
             busy={busy || !actionsReady}
             guestSession={!!guestIdentity}
@@ -874,7 +930,11 @@ function OrderDetail({
             preparationScope={preparationScope}
             merchantInvoicePrepared={merchantInvoicePrepared}
             boundMerchantInvoiceExpiresAt={boundMerchantInvoiceExpiresAt}
-            onMarkPaid={() => void run.reportExternalPayment()}
+            onMarkPaid={
+              showUnclearInvoice
+                ? undefined
+                : () => void run.reportExternalPayment()
+            }
           />
           {recoveryError && (
             <p
@@ -1013,7 +1073,9 @@ function OrderDetail({
                 : publicReceiptNotObserved
                   ? `${config.app.name} did not observe the matching public receipt. If your wallet shows payment, do not pay again. The receipt can still reconcile if it reaches the configured relays while this order remains available on this device.`
                   : showAmbiguousPayment
-                    ? `Your wallet may have received the payment request, but ${config.app.name} couldn't confirm whether funds moved. Check your wallet and merchant messages before trying again.`
+                    ? showUnclearInvoice
+                      ? `Your wallet may have received the payment request, but ${config.app.name} couldn't confirm whether funds moved. Check your wallet first. If it did not pay, you can pay the same invoice above; an invoice can only be paid once.`
+                      : `Your wallet may have received the payment request, but ${config.app.name} couldn't confirm whether funds moved. Check your wallet and merchant messages before trying again.`
                     : showPaymentRecoveryAction && payment.staleWallet
                       ? "The previously selected saved wallet is unavailable. Explicitly choose another wallet, browser wallet, or manual payment."
                       : showPaymentRecoveryAction && !payment.hasStoredTarget

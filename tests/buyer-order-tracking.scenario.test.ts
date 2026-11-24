@@ -24,7 +24,9 @@ import {
   db,
   deriveBuyerOrderActions,
   parseOrderMessageRumorEvent,
+  payBuyerMerchantInvoice,
   payCheckoutInvoice,
+  prepareBuyerMerchantInvoice,
   renewExpiredBuyerInvoice,
   reportBuyerExternalPayment,
   reportPriorExpiredBuyerInvoice,
@@ -51,6 +53,7 @@ import {
   installOrderPaymentTestDb,
   invoiceFixture,
   realPreimages,
+  type PayResult,
 } from "./support/order-payment-fixture"
 import {
   bolt11PaymentHashField,
@@ -862,5 +865,282 @@ describe("T8 report payment for an earlier expired invoice", () => {
       invoice: expired,
       proofDeliveryStatus: "retry_needed",
     })
+  })
+})
+
+// --- T9 --------------------------------------------------------------------
+
+/** A wallet throw the payment rail cannot classify leaves the outcome unclear. */
+const unrecognisedWalletAnswer = async (): Promise<PayResult> => {
+  throw new Error("Unrecognised wallet response.")
+}
+
+describe("T9 pay an unclear order's invoice externally", () => {
+  it("offers the invoice the unclear attempt used, never a new one, and no wallet retry", async () => {
+    const f = await fixture({ pay: unrecognisedWalletAnswer })
+    await runOrderPayment(f.context, f.dependencies)
+    const unclear = await f.saved()
+    expect(unclear?.paymentStatus).toBe("ambiguous")
+    expect(unclear?.invoice).toBe(f.calls.invoicesRequested[0])
+
+    const { scope, flags, view } = await renderOrder(f.context.orderId, {
+      deps: f.dependencies,
+    })
+    expect(flags.showAmbiguousPayment).toBe(true)
+    expect(flags.showExternalWallet).toBe(true)
+    expect(flags.showUnclearInvoice).toBe(true)
+    expect(view.invoice).toBe(unclear!.invoice!)
+    expect(flags.showRetryPayment).toBe(false)
+    expect(flags.showPaymentRecoveryAction).toBe(false)
+    expect(flags.showMerchantInvoiceWalletPay).toBe(false)
+
+    // Copying or opening the invoice is allowed; a wallet retry is not.
+    expect(checkMerchantInvoiceUse(scope)).toEqual({
+      ok: true,
+      clearError: false,
+    })
+    await expect(
+      retryBuyerOrderPayment(scope, choose(WALLET))
+    ).rejects.toThrow()
+    expect(f.calls.invoicesRequested).toHaveLength(1)
+    expect(f.calls.invoicesPaid).toHaveLength(1)
+    expect(await f.saved()).toEqual(unclear)
+  })
+
+  it("does not offer the invoice once it has expired", async () => {
+    const f = await fixture({
+      lifecycle: {
+        invoiceStatus: "received",
+        paymentStatus: "ambiguous",
+        invoice: expiredInvoice(44),
+        lastError: "Unrecognised wallet response.",
+      },
+    })
+    const { flags } = await renderOrder(f.context.orderId)
+    expect(flags.showAmbiguousPayment).toBe(true)
+    expect(flags.showUnclearInvoice).toBe(false)
+    expect(flags.showExternalWallet).toBe(false)
+    expect(flags.showRetryPayment).toBe(false)
+  })
+
+  it("a pay-now zap order offers the zap invoice it used, by the same rule", async () => {
+    const zapInvoice = invoiceFixture(45)
+    const f = await fixture({
+      lifecycle: {
+        checkoutMode: "public_zap_as_shopper",
+        publicZapSigner: "shopper",
+        invoiceStatus: "received",
+        paymentStatus: "ambiguous",
+        zapReceiptStatus: "waiting",
+        invoice: zapInvoice,
+      },
+    })
+    const { flags, view } = await renderOrder(f.context.orderId)
+    expect(flags.showExternalWallet).toBe(true)
+    expect(flags.showUnclearInvoice).toBe(true)
+    expect(view.invoice).toBe(zapInvoice)
+    expect(flags.showRetryPayment).toBe(false)
+  })
+})
+
+// --- T10 -------------------------------------------------------------------
+
+/** The merchant's invoice for one order, as the buyer's inbox parses it. */
+function merchantInvoice(orderId: string, invoice: string): ParsedOrderMessage {
+  sequence += 1
+  return parseOrderMessageRumorEvent({
+    id: sequence.toString(16).padStart(64, "0"),
+    pubkey: MERCHANT,
+    created_at: 1_700_000_000 + sequence,
+    content: JSON.stringify({ invoice, amount: 100, currency: "SATS" }),
+    tags: [
+      ["p", BUYER],
+      ["type", "payment_request"],
+      ["order", orderId],
+      ["amount", "100"],
+      ["currency", "SATS"],
+      ["payment_method", "lightning"],
+    ],
+  } as never)
+}
+
+let invoiceFill = 60
+/**
+ * A "Send order" (pay later) order with no Lightning address saved, and the
+ * merchant's invoice for it, bound as the panel does before showing it.
+ */
+async function invoicedPayLaterOrder(
+  pay?: (invoice: string) => Promise<PayResult>
+) {
+  const f = await fixture({
+    pay,
+    lifecycle: {
+      checkoutMode: "pay_later",
+      paymentTarget: undefined,
+      merchantLightningAddress: undefined,
+    },
+  })
+  invoiceFill += 1
+  const invoice = invoiceFixture(invoiceFill)
+  const messages = [merchantInvoice(f.context.orderId, invoice)]
+  const render = () =>
+    renderOrder(f.context.orderId, { deps: f.dependencies, messages })
+  const shown = await render()
+  expect(shown.view.merchantInvoiceAction?.status).toBe("payable")
+  await prepareBuyerMerchantInvoice(shown.scope)
+  return { f, invoice, render, ...(await render()) }
+}
+
+describe("T10 pay a merchant invoice with a connected wallet", () => {
+  it("is offered beside the external options; paying it pays that invoice and sends its proof", async () => {
+    const { f, invoice, render, flags, scope } = await invoicedPayLaterOrder()
+    expect(flags.showExternalWallet).toBe(true)
+    expect(flags.showMerchantInvoiceWalletPay).toBe(true)
+
+    await payBuyerMerchantInvoice(scope, choose(WALLET))
+
+    expect(f.calls.invoicesRequested).toEqual([])
+    expect(f.calls.invoicesPaid).toEqual([invoice])
+    expect(f.calls.idempotencyKeys[0]).toBeDefined()
+    const saved = await f.saved()
+    expect(saved).toMatchObject({
+      paymentStatus: "paid",
+      proofDeliveryStatus: "sent",
+      invoice,
+      preimage: realPreimages.get(invoice),
+      paymentTarget: WALLET,
+    })
+    expect(saved?.paymentClaimId).toBeUndefined()
+    expect(f.calls.proofs).toHaveLength(1)
+    expect(JSON.parse(f.calls.proofs[0]!.content)).toMatchObject({
+      orderId: f.context.orderId,
+      invoice,
+      preimage: realPreimages.get(invoice),
+    })
+    const after = await render()
+    expect(after.flags.showExternalWallet).toBe(false)
+    expect(after.flags.showMerchantInvoiceWalletPay).toBe(false)
+  })
+
+  it("a wallet refusal is shown and the same invoice is offered again, by wallet or externally", async () => {
+    let attempts = 0
+    const { f, invoice, render, scope } = await invoicedPayLaterOrder(
+      async (paid) => {
+        attempts += 1
+        return attempts === 1
+          ? {
+              status: "retryable_failure",
+              phase: "before_publish",
+              reason: "Insufficient balance.",
+            }
+          : {
+              status: "paid",
+              rail: "wallet",
+              preimage: realPreimages.get(paid)!,
+            }
+      }
+    )
+
+    await expect(
+      payBuyerMerchantInvoice(scope, choose(WALLET))
+    ).rejects.toThrow("Insufficient balance.")
+    const refused = await f.saved()
+    expect(refused).toMatchObject({
+      invoiceStatus: "manual_required",
+      paymentStatus: "manual_required",
+      invoice,
+      lastError: "Insufficient balance.",
+    })
+    expect(refused?.paymentClaimId).toBeUndefined()
+
+    const retry = await render()
+    expect(retry.view.merchantInvoiceAction?.status).toBe("payable")
+    expect(retry.flags.showExternalWallet).toBe(true)
+    expect(retry.flags.showMerchantInvoiceWalletPay).toBe(true)
+    await payBuyerMerchantInvoice(retry.scope, choose(WALLET))
+
+    expect(f.calls.invoicesRequested).toEqual([])
+    expect(f.calls.invoicesPaid).toEqual([invoice, invoice])
+    expect(f.calls.idempotencyKeys[1]).toBe(f.calls.idempotencyKeys[0])
+    expect((await f.saved())?.paymentStatus).toBe("paid")
+  })
+
+  it("an unknown wallet error leaves the order unclear, and then only the same invoice is offered", async () => {
+    const { f, invoice, render, scope } = await invoicedPayLaterOrder(
+      unrecognisedWalletAnswer
+    )
+
+    await expect(
+      payBuyerMerchantInvoice(scope, choose(WALLET))
+    ).rejects.toThrow("Unrecognised wallet response.")
+    const unclear = await f.saved()
+    expect(unclear?.paymentStatus).toBe("ambiguous")
+    expect(unclear?.invoice).toBe(invoice)
+
+    const next = await render()
+    expect(next.flags.showAmbiguousPayment).toBe(true)
+    expect(next.flags.showUnclearInvoice).toBe(true)
+    expect(next.flags.showExternalWallet).toBe(true)
+    expect(next.view.invoice).toBe(invoice)
+    expect(next.flags.showMerchantInvoiceWalletPay).toBe(false)
+    expect(next.flags.showRetryPayment).toBe(false)
+    await expect(
+      payBuyerMerchantInvoice(next.scope, choose(WALLET))
+    ).rejects.toThrow("This merchant invoice is no longer payable.")
+    expect(f.calls.invoicesPaid).toEqual([invoice])
+  })
+
+  it("is blocked while a payment for the order is in progress", async () => {
+    let release!: (result: PayResult) => void
+    let entered!: () => void
+    const walletReached = new Promise<void>((resolve) => (entered = resolve))
+    const { f, invoice, render, scope } = await invoicedPayLaterOrder(() => {
+      entered()
+      return new Promise<PayResult>((resolve) => (release = resolve))
+    })
+
+    const first = payBuyerMerchantInvoice(scope, choose(WALLET))
+    await walletReached
+    const paying = await f.saved()
+    expect(paying?.paymentStatus).toBe("paying")
+    expect(paying?.paymentClaimId).toBeDefined()
+    const during = await render()
+    expect(during.flags.showMerchantInvoiceWalletPay).toBe(false)
+    expect(during.flags.showExternalWallet).toBe(false)
+
+    // A button still on screen from before the payment started.
+    await expect(
+      payBuyerMerchantInvoice(scope, choose(WALLET))
+    ).rejects.toThrow("Payment is already in progress for this order.")
+    expect(f.calls.invoicesPaid).toEqual([invoice])
+
+    release({
+      status: "paid",
+      rail: "wallet",
+      preimage: realPreimages.get(invoice)!,
+    })
+    await first
+    expect((await f.saved())?.paymentStatus).toBe("paid")
+    expect(f.calls.invoicesPaid).toEqual([invoice])
+  })
+
+  it("is blocked while another tab holds the order's payment", async () => {
+    const { f, scope } = await invoicedPayLaterOrder()
+    const bound = (await f.saved())!
+    await db.orderLifecycles.put({
+      ...bound,
+      paymentClaimId: "other-tab",
+      paymentClaimLeaseExpiresAt: Date.now() + 15_000,
+      invoiceStatus: "received",
+      paymentStatus: "paying",
+    })
+
+    await expect(
+      payBuyerMerchantInvoice(scope, choose(WALLET))
+    ).rejects.toThrow(
+      "The order payment state changed. Review it before paying."
+    )
+    expect(f.calls.invoicesPaid).toEqual([])
+    expect((await f.saved())?.paymentClaimId).toBe("other-tab")
   })
 })

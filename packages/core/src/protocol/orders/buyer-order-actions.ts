@@ -2,6 +2,7 @@
 // buyer, and the guards those actions re-check before they touch storage.
 import type { CheckoutZapMode } from "../checkout/checkout-payment"
 import { requiresAcceptedOrderPaymentContinuation } from "../checkout/checkout-order-attempt"
+import { decodeLightningInvoiceMetadata } from "../checkout/lightning-invoice"
 import type { OrderLifecycle, OrderPaymentTarget } from "../checkout/model"
 import {
   getOrderPublicZapSigner,
@@ -89,7 +90,11 @@ export interface BuyerOrderActionFlags {
   recoveredBeforeWallet: boolean
   showAnonPaymentRecovery: boolean
   showAmbiguousPayment: boolean
+  /** The unclear attempt's own invoice, still unexpired, is offered for external payment. */
+  showUnclearInvoice: boolean
   showExternalWallet: boolean
+  /** The merchant's invoice may also be paid with a connected wallet. */
+  showMerchantInvoiceWalletPay: boolean
   priorInvoiceChoices: Array<{
     entry: OrderViewModel["priorExpiredManualInvoices"][number]
     index: number
@@ -110,10 +115,12 @@ export function deriveBuyerOrderActions({
   vm,
   lifecycle,
   conversationMessages,
+  nowSeconds = Math.floor(Date.now() / 1_000),
 }: {
   vm: OrderViewModel
   lifecycle: OrderLifecycle | undefined
   conversationMessages: ParsedOrderMessage[] | undefined
+  nowSeconds?: number
 }): BuyerOrderActionFlags {
   const manualInvoiceAccess = deriveManualInvoiceAccess(
     lifecycle,
@@ -150,11 +157,29 @@ export function deriveBuyerOrderActions({
     vm.publicZapSigner === "anon" &&
     lifecycle?.invoiceStatus === "failed"
   const showAmbiguousPayment = vm.paymentStatus === "ambiguous"
+  // Only the invoice the unclear attempt used: it settles once, so paying it
+  // again cannot double-charge. No new invoice is fetched from this state.
+  const unclearInvoiceExpiresAt =
+    showAmbiguousPayment &&
+    lifecycle?.paymentStatus === "ambiguous" &&
+    !!lifecycle.invoice &&
+    vm.invoice === lifecycle.invoice
+      ? decodeLightningInvoiceMetadata(lifecycle.invoice).expiresAt
+      : null
+  const showUnclearInvoice =
+    generalPaymentRetryEligible &&
+    unclearInvoiceExpiresAt !== null &&
+    unclearInvoiceExpiresAt > nowSeconds
   const showExternalWallet =
-    manualInvoiceAccess !== "closed" &&
-    manualInvoiceAccess !== "report_only" &&
-    manualInvoiceAccess !== "receipt_only" &&
-    (vm.paymentStatus === "manual_required" || !!vm.merchantInvoiceAction)
+    showUnclearInvoice ||
+    (manualInvoiceAccess !== "closed" &&
+      manualInvoiceAccess !== "report_only" &&
+      manualInvoiceAccess !== "receipt_only" &&
+      (vm.paymentStatus === "manual_required" || !!vm.merchantInvoiceAction))
+  const showMerchantInvoiceWalletPay =
+    showExternalWallet &&
+    vm.merchantInvoiceAction?.status === "payable" &&
+    vm.buyerIdentityKind !== "guest_ephemeral"
   const priorInvoiceChoices = vm.priorExpiredManualInvoices
     .map((entry, index) => ({ entry, index }))
     .filter(
@@ -211,7 +236,9 @@ export function deriveBuyerOrderActions({
     recoveredBeforeWallet,
     showAnonPaymentRecovery,
     showAmbiguousPayment,
+    showUnclearInvoice,
     showExternalWallet,
+    showMerchantInvoiceWalletPay,
     priorInvoiceChoices,
     showPriorExpiredInvoiceReport,
     autoDetectPublicReceipt,

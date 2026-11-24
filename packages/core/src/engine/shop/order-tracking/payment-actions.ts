@@ -1,8 +1,8 @@
 // Buyer order payment actions: retry, renew, address update, private
-// fallback, merchant invoice use, external and earlier-invoice reports, and
-// receipt resend. The caller passes the order as rendered (`BuyerOrderScope`)
-// and the payment choice (`BuyerPaymentChoice`); fences and screen updates
-// arrive as callbacks.
+// fallback, merchant invoice use and wallet payment, external and
+// earlier-invoice reports, and receipt resend. The caller passes the order as
+// rendered (`BuyerOrderScope`) and the payment choice (`BuyerPaymentChoice`);
+// fences and screen updates arrive as callbacks.
 import {
   getOrderLifecycle,
   replaceOrderPaymentTarget,
@@ -31,6 +31,7 @@ import { runOrderRetryPayment } from "../order-payment-retry"
 import {
   prepareMerchantInvoicePaymentAction,
   resendOrderProof,
+  runOrderMerchantInvoicePayment,
   runOrderPaymentWithRenewedInvoice,
   runOrderPrivateFallback,
   submitExternalPaymentProof,
@@ -80,14 +81,16 @@ export interface BuyerPaymentChoice {
 export type MerchantInvoiceUseCheck =
   { ok: true; clearError: boolean } | { ok: false; reason: string }
 
+/** `merchantInvoice`: only a ready wallet will do, and no Lightning address is needed. */
 export function buildBuyerOrderPaymentContext(
   scope: BuyerOrderScope,
-  choice: BuyerPaymentChoice
+  choice: BuyerPaymentChoice,
+  merchantInvoice = false
 ): OrderPaymentContext | null {
   if (!scope.actionsReady) return null
   const lc = scope.lifecycle
   if (!lc) return null
-  if (!lc.merchantLightningAddress) return null
+  if (!lc.merchantLightningAddress && !merchantInvoice) return null
   const paymentTarget =
     choice.retryTarget?.type === "wallet" &&
     choice.hasPaymentWallet &&
@@ -95,7 +98,7 @@ export function buildBuyerOrderPaymentContext(
       ? choice.retryTarget
       : choice.retryTarget?.type === "webln" && choice.weblnAvailable
         ? choice.retryTarget
-        : choice.retryTarget?.type === "manual"
+        : choice.retryTarget?.type === "manual" && !merchantInvoice
           ? choice.retryTarget
           : null
   if (!paymentTarget) return null
@@ -341,6 +344,32 @@ export function checkMerchantInvoiceUse(
   }
 
   return { ok: true, clearError: true }
+}
+
+/** Pay the merchant's invoice with the chosen connected wallet, beside the external options. */
+export async function payBuyerMerchantInvoice(
+  scope: BuyerOrderScope,
+  choice: BuyerPaymentChoice
+): Promise<void> {
+  const action = scope.view.merchantInvoiceAction
+  if (!scope.flags.showMerchantInvoiceWalletPay || action?.status !== "payable")
+    throw new Error("This merchant invoice is no longer payable.")
+  const check = checkMerchantInvoiceUse(scope)
+  if (!check.ok) throw new Error(check.reason)
+  assertGeneralPaymentRetryEligible(scope)
+  const ctx = buildBuyerOrderPaymentContext(scope, choice, true)
+  if (!ctx) throw new Error("Choose a connected wallet that is ready to pay.")
+  const state = await runOrderMerchantInvoicePayment(
+    {
+      ...ctx,
+      shouldContinueBeforePaymentClaim: () =>
+        isGeneralPaymentRetryEligible(scope.getCurrentView(), scope.orderId),
+    },
+    action,
+    scope.flags.merchantInvoiceReopenEvidence,
+    scope.deps
+  )
+  if (state.error) throw new Error(state.error)
 }
 
 export async function prepareBuyerMerchantInvoice(

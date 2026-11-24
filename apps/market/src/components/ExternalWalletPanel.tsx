@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import {
   config,
   decodeLightningInvoiceMetadata,
@@ -10,9 +16,14 @@ import {
 import { Button } from "@conduit/ui"
 import { InvoicePayment } from "./InvoicePayment"
 
-/** External-wallet QR fallback (CND-120): shown when payment is manual_required. */
+/**
+ * External-wallet QR fallback (CND-120): shown when payment is manual_required,
+ * or with the unclear attempt's own invoice. `walletPayment` is the connected
+ * wallet option for a merchant invoice; without `onMarkPaid` no report is offered.
+ */
 export function ExternalWalletPanel({
   vm,
+  walletPayment,
   onMarkPaid,
   onBeforeInvoiceUse,
   onPrepareMerchantInvoice,
@@ -26,7 +37,8 @@ export function ExternalWalletPanel({
   pricing,
 }: {
   vm: OrderViewModel
-  onMarkPaid: () => void
+  walletPayment?: ReactNode
+  onMarkPaid?: () => void
   onBeforeInvoiceUse: () => boolean
   onPrepareMerchantInvoice: () => Promise<void>
   onRenewExpiredInvoice?: () => Promise<void>
@@ -191,8 +203,10 @@ export function ExternalWalletPanel({
             Get a new invoice
           </Button>
         )}
-        {publicReceiptInvoice && <div className="mt-4">{receiptNotice}</div>}
-        {invoiceCanReport && (
+        {publicReceiptInvoice && onMarkPaid && (
+          <div className="mt-4">{receiptNotice}</div>
+        )}
+        {invoiceCanReport && onMarkPaid && (
           <div className="mt-4 space-y-2">
             <Button
               variant="outline"
@@ -237,6 +251,7 @@ export function ExternalWalletPanel({
             Return to this tab after paying.
           </p>
         )}
+        {walletPayment}
         <InvoicePayment
           key={invoice}
           invoice={invoice}
@@ -247,21 +262,23 @@ export function ExternalWalletPanel({
           onBeforeInvoiceUse={canUseInvoice}
         />
       </section>
-      <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
-        {publicReceiptInvoice && receiptNotice}
-        <Button
-          variant="outline"
-          className={`${publicReceiptInvoice ? "mt-3" : ""} h-10 w-full px-4 text-sm`}
-          disabled={busy}
-          onClick={onMarkPaid}
-        >
-          Report payment to merchant
-        </Button>
-        <p className="mt-2 text-xs text-[var(--text-secondary)]">
-          Report only after your wallet confirms this payment. The merchant
-          still verifies settlement.
-        </p>
-      </section>
+      {onMarkPaid && (
+        <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
+          {publicReceiptInvoice && receiptNotice}
+          <Button
+            variant="outline"
+            className={`${publicReceiptInvoice ? "mt-3" : ""} h-10 w-full px-4 text-sm`}
+            disabled={busy}
+            onClick={onMarkPaid}
+          >
+            Report payment to merchant
+          </Button>
+          <p className="mt-2 text-xs text-[var(--text-secondary)]">
+            Report only after your wallet confirms this payment. The merchant
+            still verifies settlement.
+          </p>
+        </section>
+      )}
     </div>
   )
 }

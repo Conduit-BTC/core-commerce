@@ -6,6 +6,7 @@ import {
   claimOrderLifecycleUpdatedAddressPayment,
   claimOrderLifecyclePrivateFallbackPayment,
   claimOrderPaymentProofDelivery,
+  claimMerchantInvoiceWalletPayment,
   fenceClaimedOrderLifecyclePaymentAuthority,
   getOrderLifecycle,
   patchClaimedOrderLifecyclePayment,
@@ -217,6 +218,7 @@ export interface OrderPaymentDependencies {
   claimOrderLifecyclePrivateFallbackPayment: typeof claimOrderLifecyclePrivateFallbackPayment
   claimOrderPaymentProofDelivery: typeof claimOrderPaymentProofDelivery
   claimExternalOrderPaymentProof: typeof claimExternalOrderPaymentProof
+  claimMerchantInvoiceWalletPayment: typeof claimMerchantInvoiceWalletPayment
   patchClaimedOrderLifecyclePayment: typeof patchClaimedOrderLifecyclePayment
   fenceClaimedOrderLifecyclePaymentAuthority: typeof fenceClaimedOrderLifecyclePaymentAuthority
   recordOrderPaymentPreparationFailure: typeof recordOrderPaymentPreparationFailure
@@ -252,6 +254,7 @@ const defaultOrderPaymentDependencies: OrderPaymentDependencies = {
   claimOrderLifecyclePrivateFallbackPayment,
   claimOrderPaymentProofDelivery,
   claimExternalOrderPaymentProof,
+  claimMerchantInvoiceWalletPayment,
   patchClaimedOrderLifecyclePayment,
   fenceClaimedOrderLifecyclePaymentAuthority,
   recordOrderPaymentPreparationFailure,
@@ -1157,11 +1160,104 @@ export async function runOrderPaymentWithRenewedInvoice(
   })
 }
 
+/**
+ * Pay the merchant's bound invoice with a connected wallet. The invoice is the
+ * merchant's exactly; no LNURL invoice is requested. A definite failure gives
+ * the invoice back to the buyer, payable again by wallet or externally.
+ */
+export async function runOrderMerchantInvoicePayment(
+  ctx: OrderPaymentContext,
+  action: MerchantInvoicePaymentAction,
+  reopenEvidence?: MerchantInvoiceReopenEvidence,
+  dependencyOverrides: Partial<OrderPaymentDependencies> = {}
+): Promise<OrderPaymentRuntimeState> {
+  const dependencies = {
+    ...defaultOrderPaymentDependencies,
+    ...dependencyOverrides,
+  }
+  assertOrderPaymentSession(ctx)
+  if (isOrderPaymentRunning(ctx.orderId)) {
+    throw new Error("Payment is already in progress for this order.")
+  }
+  if (ctx.paymentTarget.type === "manual") {
+    throw new Error("Choose a connected wallet to pay this invoice.")
+  }
+  paymentRecoveryTransitions.add(ctx.orderId)
+  const paymentClaimId = generateId()
+  let remembered = false
+  let claim: OrderPaymentClaimResult
+  let preclaimLifecycle: OrderLifecycle
+  let invoice: string
+  try {
+    const lifecycle = await dependencies.getOrderLifecycle(ctx.orderId)
+    assertOrderPaymentSession(ctx)
+    const validation = validateMerchantInvoicePaymentAction(lifecycle, action, {
+      reopenEvidence,
+    })
+    if (!validation.ok) throw new Error(validation.reason)
+    if (
+      !lifecycle ||
+      lifecycle.buyerPubkey !== ctx.buyerPubkey ||
+      isGuestOrderDataExpired(lifecycle) ||
+      !isMerchantInvoicePaymentActionBound(lifecycle, action, reopenEvidence) ||
+      ctx.shouldContinueBeforePaymentClaim?.() === false
+    ) {
+      throw new Error("Order payment details changed. Refresh before paying.")
+    }
+    preclaimLifecycle = lifecycle
+    invoice = validation.invoice
+    remembered = dependencies.rememberOrderPaymentClaim(
+      ctx.orderId,
+      paymentClaimId
+    )
+    if (!remembered)
+      throw new Error("Recoverable payment storage is unavailable.")
+    claim = await dependencies.claimMerchantInvoiceWalletPayment(
+      ctx.orderId,
+      paymentClaimId,
+      ctx.paymentTarget,
+      {
+        buyerPubkey: action.recipientPubkey,
+        merchantPubkey: action.senderPubkey,
+        totalMsats: lifecycle.totalMsats,
+        invoice,
+        paymentHash: validation.paymentHash,
+        expiresAt: validation.expiresAt,
+        ...(reopenEvidence ? { reopenEvidence } : {}),
+      },
+      () =>
+        ctx.shouldContinue?.() !== false &&
+        ctx.shouldContinueBeforePaymentClaim?.() !== false
+    )
+    if (claim.status !== "claimed") {
+      throw new Error(
+        claim.status === "missing"
+          ? "Order payment state is unavailable."
+          : "Payment state changed in another tab. Refresh before trying again."
+      )
+    }
+  } catch (error) {
+    if (remembered)
+      dependencies.clearOrderPaymentClaim(ctx.orderId, paymentClaimId)
+    throw error
+  } finally {
+    paymentRecoveryTransitions.delete(ctx.orderId)
+  }
+  return runOrderPaymentInternal(ctx, dependencyOverrides, {
+    paymentClaimId,
+    lifecycle: claim.lifecycle,
+    preclaimLifecycle: claim.preclaimLifecycle ?? preclaimLifecycle,
+    merchantInvoice: invoice,
+  })
+}
+
 type PreparedOrderPaymentClaim = {
   paymentClaimId: string
   lifecycle: OrderLifecycle
   preclaimLifecycle: OrderLifecycle
   assertSession?: () => void
+  /** The bound merchant invoice to pay instead of requesting one by LNURL. */
+  merchantInvoice?: string
 }
 
 async function runOrderPaymentInternal(
@@ -1171,6 +1267,7 @@ async function runOrderPaymentInternal(
 ): Promise<OrderPaymentRuntimeState> {
   const { orderId } = ctx
   const paymentClaimId = preparedClaim?.paymentClaimId ?? generateId()
+  const merchantInvoice = preparedClaim?.merchantInvoice
   const dependencies = {
     ...defaultOrderPaymentDependencies,
     ...dependencyOverrides,
@@ -1355,7 +1452,7 @@ async function runOrderPaymentInternal(
       lifecycle,
     })
 
-    if (!ctx.merchantLud16) {
+    if (!ctx.merchantLud16 && !merchantInvoice) {
       await patchClaim(
         {
           paymentClaimId: undefined,
@@ -1391,6 +1488,14 @@ async function runOrderPaymentInternal(
         lifecycle: OrderLifecycle
       } | null
     } = { current: null }
+    // A merchant invoice the wallet did not pay goes back to the buyer as
+    // bound: payable again with a wallet or externally.
+    const merchantInvoiceReturned = (lastError: string) => ({
+      paymentClaimId: undefined,
+      invoiceStatus: "manual_required" as const,
+      paymentStatus: "manual_required" as const,
+      lastError,
+    })
     const restorePreclaimPaymentContract = async (
       error: OrderPaymentAuthorityError
     ): Promise<never> => {
@@ -1433,13 +1538,15 @@ async function runOrderPaymentInternal(
           if (!validation.ok)
             throw new OrderPaymentAuthorityError(validation.reason)
         }
-        assertAdmittedPaymentAddress(
-          assessOrderPaymentAddress(
-            fence.selectedProfileContext,
-            ctx.merchantPubkey,
-            ctx.merchantLud16!
+        // A merchant invoice is bound to the order, not to the Lightning address.
+        if (!merchantInvoice)
+          assertAdmittedPaymentAddress(
+            assessOrderPaymentAddress(
+              fence.selectedProfileContext,
+              ctx.merchantPubkey,
+              ctx.merchantLud16!
+            )
           )
-        )
       } catch (error) {
         if (error instanceof PaymentClaimSupersededError) throw error
         const authorityError =
@@ -1461,144 +1568,169 @@ async function runOrderPaymentInternal(
 
     try {
       await assertPaymentAuthority()
-      const lnurlMeta = await dependencies.fetchLnurlPayMetadata(
-        ctx.merchantLud16
-      )
-      await assertPaymentAuthority()
       let visibility = getCheckoutZapVisibility(ctx.zapMode)
-      const publicZapSigner = getOrderPublicZapSigner(ctx.zapMode)
-      if (
-        ctx.totalMsats < lnurlMeta.minSendable ||
-        ctx.totalMsats > lnurlMeta.maxSendable
-      ) {
-        const formatMsats = (msats: number) =>
-          ctx.formatSatsAmount && msats % 1_000 === 0
-            ? ctx.formatSatsAmount(msats / 1_000)
-            : `${msats} msats`
-        throw new Error(
-          `Order amount (${formatMsats(ctx.totalMsats)}) is outside merchant's accepted range ` +
-            `(${formatMsats(lnurlMeta.minSendable)}-${formatMsats(lnurlMeta.maxSendable)}).`
-        )
-      }
-      if (
-        visibility === "public_zap" &&
-        publicZapSigner !== "anon" &&
-        !lnurlMeta.allowsNostr
-      ) {
-        throw new Error(
-          "Merchant's Lightning address does not support public zaps."
-        )
-      }
-      const providerReceiptPubkey = normalizePubkey(lnurlMeta.nostrPubkey)
-
-      const requestInvoice = async (requestedVisibility: typeof visibility) => {
-        await patchClaim({}, { stage: "requesting_invoice" })
-        await assertPaymentAuthority()
-        const zapTargetAddress =
-          requestedVisibility === "public_zap"
-            ? recoverCheckoutZapTargetAddress({
-                productAddresses: ctx.items.map((item) => item.productAddress),
-                recipientPubkey: ctx.merchantPubkey,
-                mode: ctx.zapMode,
-                content: ctx.zapContent,
-              })
-            : undefined
-        return dependencies.requestCheckoutLnurlInvoice(
-          {
-            visibility: requestedVisibility,
-            lnurlCallback: lnurlMeta.callback,
-            amountMsats: ctx.totalMsats,
-            lnurl: lnurlMeta.lnurl,
-            lnurlNostrPubkey: providerReceiptPubkey ?? undefined,
-            recipientPubkey: ctx.merchantPubkey,
-            zapContent: ctx.zapContent,
-            zapTargetAddress,
-            // Receipt relays are an explicit public payment policy. The shared
-            // There is intentionally no ambient relay pool.
-            explicitRelayUrls: [],
-            zapRelayUrls: config.zapRelayUrls,
-          },
-          {
-            fetchLnurlInvoice: async (...args) => {
-              await assertPaymentAuthority()
-              return fetchLnurlInvoice(...args)
-            },
-            fetchZapInvoice: async (...args) => {
-              await assertPaymentAuthority()
-              return fetchZapInvoice(...args)
-            },
-            signZapRequest: async (
-              draft: CheckoutZapRequestDraft
-            ): Promise<SignedCheckoutZapRequest> => {
-              await assertPaymentAuthority()
-              if (publicZapSigner !== "shopper") {
-                throw new Error("Public zap signer was not selected.")
-              }
-              const signer = getAccountSigner()
-              if (!signer) throw new Error("Signer not connected")
-              const signed = await signShopperCheckoutZapRequest(
-                draft,
-                ctx.buyerPubkey,
-                signer
-              )
-              await assertPaymentAuthority()
-              return signed
-            },
-          }
-        )
-      }
-      const requestValidatedInvoice = async (
-        requestedVisibility: typeof visibility
-      ) => {
-        const request = await requestInvoice(requestedVisibility)
+      let validatedInvoice: {
+        request: Awaited<
+          ReturnType<OrderPaymentDependencies["requestCheckoutLnurlInvoice"]>
+        >
+        validation: ReturnType<typeof validateLightningInvoiceForPayment>
+      } | null = null
+      if (merchantInvoice) {
+        // The merchant's bound invoice is paid as is; it is never re-requested.
         const validation = validateLightningInvoiceForPayment({
-          invoice: request.invoice,
+          invoice: merchantInvoice,
           expectedAmountMsats: ctx.totalMsats,
         })
         if (!validation.ok) throw new Error(validation.reason)
-        return { request, validation }
-      }
-
-      // Persisted anonymous attempts can only create a private invoice now.
-      // Existing signed receipts remain readable by the historical proof path.
-      let publicZapFallback =
-        visibility === "public_zap" && publicZapSigner === "anon"
-      let validatedInvoice: Awaited<
-        ReturnType<typeof requestValidatedInvoice>
-      > | null = null
-
-      if (publicZapFallback) {
         visibility = "private_checkout"
-      } else {
-        try {
-          validatedInvoice = await requestValidatedInvoice(visibility)
-        } catch (error) {
-          if (error instanceof OrderPaymentAuthorityError) throw error
-          if (visibility !== "public_zap" || publicZapSigner !== "anon") {
-            throw error
-          }
-          visibility = "private_checkout"
-          publicZapFallback = true
+        validatedInvoice = {
+          request: {
+            invoice: merchantInvoice,
+            zapRelayUrls: [],
+            shouldWaitForZapReceipt: false,
+          },
+          validation,
         }
-      }
+      } else {
+        const lnurlMeta = await dependencies.fetchLnurlPayMetadata(
+          ctx.merchantLud16!
+        )
+        await assertPaymentAuthority()
+        const publicZapSigner = getOrderPublicZapSigner(ctx.zapMode)
+        if (
+          ctx.totalMsats < lnurlMeta.minSendable ||
+          ctx.totalMsats > lnurlMeta.maxSendable
+        ) {
+          const formatMsats = (msats: number) =>
+            ctx.formatSatsAmount && msats % 1_000 === 0
+              ? ctx.formatSatsAmount(msats / 1_000)
+              : `${msats} msats`
+          throw new Error(
+            `Order amount (${formatMsats(ctx.totalMsats)}) is outside merchant's accepted range ` +
+              `(${formatMsats(lnurlMeta.minSendable)}-${formatMsats(lnurlMeta.maxSendable)}).`
+          )
+        }
+        if (
+          visibility === "public_zap" &&
+          publicZapSigner !== "anon" &&
+          !lnurlMeta.allowsNostr
+        ) {
+          throw new Error(
+            "Merchant's Lightning address does not support public zaps."
+          )
+        }
+        const providerReceiptPubkey = normalizePubkey(lnurlMeta.nostrPubkey)
 
-      if (publicZapFallback) {
-        await patchClaim({
-          checkoutMode: "private_checkout",
-          publicZapSigner: undefined,
-          publicZapFallback: true,
-          zapContent: "",
-          zapReceiptStatus: "not_applicable",
-          zapRequestId: undefined,
-          zapRequestCreatedAt: undefined,
-          zapReceiptId: undefined,
-          zapReceiptRelayUrls: undefined,
-          zapLnurl: undefined,
-          zapReceiptPubkey: undefined,
-          invoiceExpiresAt: undefined,
-          zapReceiptObservationDeadline: undefined,
-        })
-        validatedInvoice = await requestValidatedInvoice("private_checkout")
+        const requestInvoice = async (
+          requestedVisibility: typeof visibility
+        ) => {
+          await patchClaim({}, { stage: "requesting_invoice" })
+          await assertPaymentAuthority()
+          const zapTargetAddress =
+            requestedVisibility === "public_zap"
+              ? recoverCheckoutZapTargetAddress({
+                  productAddresses: ctx.items.map(
+                    (item) => item.productAddress
+                  ),
+                  recipientPubkey: ctx.merchantPubkey,
+                  mode: ctx.zapMode,
+                  content: ctx.zapContent,
+                })
+              : undefined
+          return dependencies.requestCheckoutLnurlInvoice(
+            {
+              visibility: requestedVisibility,
+              lnurlCallback: lnurlMeta.callback,
+              amountMsats: ctx.totalMsats,
+              lnurl: lnurlMeta.lnurl,
+              lnurlNostrPubkey: providerReceiptPubkey ?? undefined,
+              recipientPubkey: ctx.merchantPubkey,
+              zapContent: ctx.zapContent,
+              zapTargetAddress,
+              // Receipt relays are an explicit public payment policy. The shared
+              // There is intentionally no ambient relay pool.
+              explicitRelayUrls: [],
+              zapRelayUrls: config.zapRelayUrls,
+            },
+            {
+              fetchLnurlInvoice: async (...args) => {
+                await assertPaymentAuthority()
+                return fetchLnurlInvoice(...args)
+              },
+              fetchZapInvoice: async (...args) => {
+                await assertPaymentAuthority()
+                return fetchZapInvoice(...args)
+              },
+              signZapRequest: async (
+                draft: CheckoutZapRequestDraft
+              ): Promise<SignedCheckoutZapRequest> => {
+                await assertPaymentAuthority()
+                if (publicZapSigner !== "shopper") {
+                  throw new Error("Public zap signer was not selected.")
+                }
+                const signer = getAccountSigner()
+                if (!signer) throw new Error("Signer not connected")
+                const signed = await signShopperCheckoutZapRequest(
+                  draft,
+                  ctx.buyerPubkey,
+                  signer
+                )
+                await assertPaymentAuthority()
+                return signed
+              },
+            }
+          )
+        }
+        const requestValidatedInvoice = async (
+          requestedVisibility: typeof visibility
+        ) => {
+          const request = await requestInvoice(requestedVisibility)
+          const validation = validateLightningInvoiceForPayment({
+            invoice: request.invoice,
+            expectedAmountMsats: ctx.totalMsats,
+          })
+          if (!validation.ok) throw new Error(validation.reason)
+          return { request, validation }
+        }
+
+        // Persisted anonymous attempts can only create a private invoice now.
+        // Existing signed receipts remain readable by the historical proof path.
+        let publicZapFallback =
+          visibility === "public_zap" && publicZapSigner === "anon"
+
+        if (publicZapFallback) {
+          visibility = "private_checkout"
+        } else {
+          try {
+            validatedInvoice = await requestValidatedInvoice(visibility)
+          } catch (error) {
+            if (error instanceof OrderPaymentAuthorityError) throw error
+            if (visibility !== "public_zap" || publicZapSigner !== "anon") {
+              throw error
+            }
+            visibility = "private_checkout"
+            publicZapFallback = true
+          }
+        }
+
+        if (publicZapFallback) {
+          await patchClaim({
+            checkoutMode: "private_checkout",
+            publicZapSigner: undefined,
+            publicZapFallback: true,
+            zapContent: "",
+            zapReceiptStatus: "not_applicable",
+            zapRequestId: undefined,
+            zapRequestCreatedAt: undefined,
+            zapReceiptId: undefined,
+            zapReceiptRelayUrls: undefined,
+            zapLnurl: undefined,
+            zapReceiptPubkey: undefined,
+            invoiceExpiresAt: undefined,
+            zapReceiptObservationDeadline: undefined,
+          })
+          validatedInvoice = await requestValidatedInvoice("private_checkout")
+        }
       }
       if (!validatedInvoice) {
         throw new Error("Lightning invoice request did not complete.")
@@ -1671,14 +1803,16 @@ async function runOrderPaymentInternal(
 
       if (payResult.status === "retryable_failure") {
         await patchClaim(
-          {
-            paymentClaimId: undefined,
-            invoiceStatus: "failed",
-            paymentStatus: "failed",
-            invoice,
-            zapReceiptStatus: "not_applicable",
-            lastError: payResult.reason,
-          },
+          merchantInvoice
+            ? merchantInvoiceReturned(payResult.reason)
+            : {
+                paymentClaimId: undefined,
+                invoiceStatus: "failed",
+                paymentStatus: "failed",
+                invoice,
+                zapReceiptStatus: "not_applicable",
+                lastError: payResult.reason,
+              },
           {
             running: false,
             stage: null,
@@ -1952,12 +2086,16 @@ async function runOrderPaymentInternal(
           )
         } else {
           await patchClaim(
-            {
-              paymentClaimId: undefined,
-              ...(invoiceReceived ? {} : { invoiceStatus: "failed" as const }),
-              paymentStatus: "failed",
-              lastError: message,
-            },
+            merchantInvoice
+              ? merchantInvoiceReturned(message)
+              : {
+                  paymentClaimId: undefined,
+                  ...(invoiceReceived
+                    ? {}
+                    : { invoiceStatus: "failed" as const }),
+                  paymentStatus: "failed",
+                  lastError: message,
+                },
             { running: false, stage: null, error: message }
           )
         }

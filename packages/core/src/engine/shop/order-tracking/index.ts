@@ -16,6 +16,7 @@ export {
   checkMerchantInvoiceUse,
   confirmBuyerPaymentAddressUpdate,
   continueBuyerPrivateFallback,
+  payBuyerMerchantInvoice,
   prepareBuyerMerchantInvoice,
   renewExpiredBuyerInvoice,
   reportBuyerExternalPayment,

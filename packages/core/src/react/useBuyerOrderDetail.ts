@@ -28,6 +28,7 @@ import {
   continueAcceptedBuyerCheckout,
   continueBuyerPrivateFallback,
   finishAcceptedOrderRecovery,
+  payBuyerMerchantInvoice,
   prepareBuyerMerchantInvoice,
   renewExpiredBuyerInvoice,
   reportBuyerExternalPayment,
@@ -401,6 +402,11 @@ export function useBuyerOrderDetail(
       staleWallet: retryWalletTargetIsStale,
       hasStoredTarget: !!selectedStoredPaymentTarget,
       contextReady: !!buildBuyerOrderPaymentContext(scope, choice),
+      /** Connected wallets for the merchant invoice: the options without manual payment. */
+      walletOptions: retryTargetOptions.filter(
+        (option) => option.target.type !== "manual"
+      ),
+      walletReady: !!buildBuyerOrderPaymentContext(scope, choice, true),
       choose: (value: string) => {
         const option = retryTargetOptions.find(
           (candidate) => candidate.value === value
@@ -438,6 +444,8 @@ export function useBuyerOrderDetail(
         withBusy(() => reportBuyerExternalPayment(scope)),
       reportPriorInvoice: () => withBusy(reportPriorExpiredInvoice),
       resendProof: () => withBusy(() => resendBuyerOrderProof(scope)),
+      payMerchantInvoice: () =>
+        withBusy(() => payBuyerMerchantInvoice(scope, choice)),
     },
     beginMerchantInvoicePayment,
     prepareMerchantInvoice: () => prepareBuyerMerchantInvoice(scope),
