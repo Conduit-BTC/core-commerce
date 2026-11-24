@@ -29,11 +29,6 @@ export function subscribeRelaySettingsChanges(
   return () => relaySettingsListeners.delete(listener)
 }
 
-function notifyRelaySettingsChanged(scope: string | null | undefined): void {
-  const normalizedScope = scope?.trim() || null
-  relaySettingsListeners.forEach((listener) => listener(normalizedScope))
-}
-
 export function loadRelaySettings(scope?: string | null): RelaySettingsState {
   // Only guest/default preferences are local settings. Signed-in membership
   // is reconstructed from validated Nostr evidence, never old scoped bytes.
@@ -67,31 +62,4 @@ export function loadRelaySettings(scope?: string | null): RelaySettingsState {
   } catch {
     return createEmptyRelaySettingsState()
   }
-}
-
-export function saveRelaySettings(
-  state: RelaySettingsState,
-  scope?: string | null
-): RelaySettingsState {
-  const normalized = normalizeUserManagedRelaySettingsState({
-    ...state,
-    updatedAt: now(),
-  })
-
-  const normalizedScope = scope?.trim()
-  if (
-    typeof window !== "undefined" &&
-    (!normalizedScope ||
-      normalizedScope === "default" ||
-      normalizedScope === "market:guest")
-  ) {
-    window.localStorage.setItem(
-      getRelaySettingsStorageKey(scope),
-      JSON.stringify(normalized)
-    )
-  }
-
-  notifyRelaySettingsChanged(scope)
-
-  return normalized
 }

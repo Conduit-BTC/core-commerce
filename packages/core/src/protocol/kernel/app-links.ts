@@ -62,7 +62,7 @@ export function isConduitMarketOrigin(origin: string | URL): boolean {
   return isConduitAppOrigin(origin, "market")
 }
 
-export function isConduitMerchantOrigin(origin: string | URL): boolean {
+function isConduitMerchantOrigin(origin: string | URL): boolean {
   return isConduitAppOrigin(origin, "merchant")
 }
 
@@ -88,5 +88,3 @@ export function buildMerchantOrderReviewUrl(
   url.searchParams.set("order", trimmedOrderId)
   return url.toString()
 }
-
-export type MarketCheckoutLinkItem = { product: string; quantity: number }

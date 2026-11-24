@@ -22,7 +22,7 @@ export function getPaymentSecretEvidence(
     : undefined
 }
 
-export function getLifecyclePaymentProofAction(
+function getLifecyclePaymentProofAction(
   lifecycle: Pick<OrderLifecycle, "checkoutMode" | "publicZapSigner">
 ): "zap" | "private_checkout" {
   const publicZapSigner =

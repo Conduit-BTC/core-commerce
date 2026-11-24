@@ -17,19 +17,19 @@ const BOUNDARY_LIMIT = 512
 const VISIT_BUDGET_MS = 15_000
 
 /** Persist only relayUrl/until; a session scope is bound again on resume. */
-export interface StoredProtectedInboxHistoryCursor {
+interface StoredProtectedInboxHistoryCursor {
   relayUrl: string
   until: number
 }
 
-export interface ProtectedInboxHistoryCursor extends StoredProtectedInboxHistoryCursor {
+interface ProtectedInboxHistoryCursor extends StoredProtectedInboxHistoryCursor {
   sessionScope: string
 }
 
-export type ProtectedInboxHistoryPageStatus =
+type ProtectedInboxHistoryPageStatus =
   "advanced" | "source_eose" | "partial" | "unavailable" | "capped"
 
-export interface ProtectedInboxHistoryRangeEvidence {
+interface ProtectedInboxHistoryRangeEvidence {
   relayUrl: string
   /** Inclusive NIP-01 range. Null means no bound was requested. */
   since: number | null
@@ -40,7 +40,7 @@ export interface ProtectedInboxHistoryRangeEvidence {
   observedCount: number
 }
 
-export interface ProtectedInboxHistoryPageResult {
+interface ProtectedInboxHistoryPageResult {
   status: ProtectedInboxHistoryPageStatus
   visitedCount: number
   /** Cursor advances only after every selected wrapper has been visited. */
@@ -48,7 +48,7 @@ export interface ProtectedInboxHistoryPageResult {
   range: ProtectedInboxHistoryRangeEvidence
 }
 
-export interface VisitProtectedInboxHistoryPageOptions {
+interface VisitProtectedInboxHistoryPageOptions {
   principalPubkey: string
   transport?: ReadProtectedInboxOptions["transport"]
   relayUrl: string

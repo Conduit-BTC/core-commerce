@@ -21,7 +21,7 @@
 
 import { tryNormalizeRelayUrl } from "../../protocol/network"
 
-export interface RelayHealthRecord {
+interface RelayHealthRecord {
   url: string
   consecutiveFailures: number
   lastSuccessAt: number | null
@@ -30,12 +30,6 @@ export interface RelayHealthRecord {
   cooldownUntil: number | null
   /** Explicit relay throttling cannot be bypassed by last-resort reads. */
   rateLimitUntil?: number
-}
-
-export interface RelayHealthSnapshot {
-  records: ReadonlyMap<string, RelayHealthRecord>
-  /** Fixed comparison time so cooldown expiry cannot change a bounded read. */
-  capturedAt: number
 }
 
 const BASE_COOLDOWN_MS = 30_000
@@ -111,7 +105,7 @@ export function isRelayRateLimited(
   return (getRelayHealth(url)?.rateLimitUntil ?? 0) > now
 }
 
-export function getRelayHealth(url: string): RelayHealthRecord | undefined {
+function getRelayHealth(url: string): RelayHealthRecord | undefined {
   const normalized = tryNormalize(url)
   if (!normalized) return undefined
   return records.get(normalized)
@@ -122,7 +116,7 @@ export function getRelayHealth(url: string): RelayHealthRecord | undefined {
  * to use a parked relay (e.g. last-resort fallback) but the planner skips
  * them by default.
  */
-export function isRelayInCooldown(url: string, now: number = nowMs()): boolean {
+function isRelayInCooldown(url: string, now: number = nowMs()): boolean {
   const record = getRelayHealth(url)
   if (!record) return false
   return (record.cooldownUntil ?? 0) > now || (record.rateLimitUntil ?? 0) > now
@@ -141,40 +135,6 @@ export function partitionByHealth(
     else healthy.push(normalized)
   }
   return { healthy, parked }
-}
-
-/** Apply one immutable health view throughout a bounded multi-step read. */
-export function partitionByHealthSnapshot(
-  urls: readonly string[],
-  snapshot: RelayHealthSnapshot
-): { healthy: string[]; parked: string[] } {
-  const healthy: string[] = []
-  const parked: string[] = []
-  for (const url of urls) {
-    const normalized = tryNormalize(url)
-    if (!normalized) continue
-    const record = snapshot.records.get(normalized)
-    if (
-      (record?.cooldownUntil ?? 0) > snapshot.capturedAt ||
-      (record?.rateLimitUntil ?? 0) > snapshot.capturedAt
-    ) {
-      parked.push(normalized)
-    } else {
-      healthy.push(normalized)
-    }
-  }
-  return { healthy, parked }
-}
-
-export function snapshotRelayHealth(
-  now: number = nowMs()
-): RelayHealthSnapshot {
-  return {
-    records: new Map(
-      Array.from(records, ([url, record]) => [url, { ...record }])
-    ),
-    capturedAt: now,
-  }
 }
 
 /** Test seam: clear all health state. */

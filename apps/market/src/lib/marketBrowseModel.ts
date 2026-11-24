@@ -29,7 +29,7 @@ function getBrowsePriceProduct(
   )
 }
 
-export function getPendingMerchantName(pubkey: string): string {
+function getPendingMerchantName(pubkey: string): string {
   return `Merchant ${formatNpub(pubkey, 6)}`
 }
 

@@ -25,12 +25,9 @@ import {
   type PublishProfileOptions,
 } from "../../protocol/identity/profile-payload"
 
-export type ProfileFetchOptions = Omit<
-  ProfileBatchQuery,
-  "pubkeys" | "onProgress"
->
+type ProfileFetchOptions = Omit<ProfileBatchQuery, "pubkeys" | "onProgress">
 
-export async function fetchProfileContext(
+async function fetchProfileContext(
   pubkey: string,
   opts: ProfileFetchOptions = {}
 ): Promise<SelectedProfileContext> {
@@ -39,24 +36,6 @@ export async function fetchProfileContext(
   return (
     result.profileContexts[key] ?? createSelectedProfileContext({ pubkey: key })
   )
-}
-
-/** Display-only compatibility wrapper. Actions should consume the selected context. */
-export async function fetchProfile(
-  pubkey: string,
-  opts: ProfileFetchOptions = {}
-): Promise<Profile> {
-  const key = pubkey.trim()
-  const result = await getProfiles({ ...opts, pubkeys: [key] })
-  return result.data[key] ?? { pubkey: key }
-}
-
-export async function publishProfile(
-  profile: Omit<Profile, "pubkey">,
-  appId: ConduitAppId,
-  options: PublishProfileOptions = {}
-): Promise<Profile> {
-  return (await publishProfileContext(profile, appId, options)).profile
 }
 
 let profileWriteTail: Promise<unknown> = Promise.resolve()

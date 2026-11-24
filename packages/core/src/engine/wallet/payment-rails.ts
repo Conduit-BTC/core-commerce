@@ -16,7 +16,7 @@ import {
   type WalletPaymentCoordinator,
 } from "./wallet-payment-coordinator"
 
-export type CheckoutInvoicePaymentResult =
+type CheckoutInvoicePaymentResult =
   | {
       status: "paid"
       rail: CheckoutPaymentRail

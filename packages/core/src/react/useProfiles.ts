@@ -90,7 +90,7 @@ function uniquePubkeys(
   ).sort()
 }
 
-export function getProfileRelayHintKey(
+function getProfileRelayHintKey(
   pubkeys: readonly string[],
   relayHintsByPubkey: Record<string, string[] | undefined> | undefined
 ): string {

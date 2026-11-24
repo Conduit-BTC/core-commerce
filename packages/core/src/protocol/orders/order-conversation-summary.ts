@@ -9,13 +9,6 @@ export interface ConversationListQuery {
   counterpartyPubkey?: string
 }
 
-export interface ConversationDetailQuery {
-  principalPubkey: string
-  counterpartyPubkey?: string
-  orderId: string
-  role: "buyer" | "merchant"
-}
-
 interface ConversationSummaryBase {
   /** Opaque local participant-bound identity; never use as the wire order ID. */
   id: string
@@ -37,12 +30,4 @@ export interface BuyerConversationSummary extends ConversationSummaryBase {
 export interface MerchantConversationSummary extends ConversationSummaryBase {
   buyerPubkey: string
   merchantPubkey: string
-}
-
-export type ConversationSummary =
-  BuyerConversationSummary | MerchantConversationSummary
-
-export interface ConversationDetail {
-  orderId: string
-  messages: ParsedOrderMessage[]
 }

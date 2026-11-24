@@ -11,7 +11,7 @@ import {
 } from "./nip46-auth-session"
 
 export type AuthMethod = AuthSession["type"]
-export type AuthSessionDisposition = "retain_for_restore" | "discard"
+type AuthSessionDisposition = "retain_for_restore" | "discard"
 
 /** Content-free metadata/authority failure, independent of signer transport. */
 export class AuthSessionError extends Error {
@@ -27,7 +27,7 @@ export class AuthSessionError extends Error {
   }
 }
 
-export interface Nip07AuthSession extends AuthSessionMetadata {
+interface Nip07AuthSession extends AuthSessionMetadata {
   type: "nip07"
 }
 

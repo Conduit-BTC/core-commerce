@@ -17,7 +17,7 @@ import { EVENT_KINDS } from "../kernel"
 /**
  * Shipping address schema
  */
-export const shippingAddressSchema = z.object({
+const shippingAddressSchema = z.object({
   name: z.string().min(1),
   street: z.string().min(1),
   city: z.string().min(1),
@@ -28,16 +28,9 @@ export const shippingAddressSchema = z.object({
 
 export type ShippingAddressSchema = z.infer<typeof shippingAddressSchema>
 
-export const orderBuyerIdentityKindSchema = z.enum([
-  "signed_in",
-  "guest_ephemeral",
-])
+const orderBuyerIdentityKindSchema = z.enum(["signed_in", "guest_ephemeral"])
 
-export type OrderBuyerIdentityKindSchema = z.infer<
-  typeof orderBuyerIdentityKindSchema
->
-
-export const orderGuestContactSchema = z
+const orderGuestContactSchema = z
   .object({
     email: z.string().min(1).max(320).optional(),
     phone: z.string().min(1).max(80).optional(),
@@ -45,8 +38,6 @@ export const orderGuestContactSchema = z
   .refine((contact) => Boolean(contact.email || contact.phone), {
     message: "Guest contact requires email or phone.",
   })
-
-export type OrderGuestContactSchema = z.infer<typeof orderGuestContactSchema>
 
 /**
  * Order item schema
@@ -61,7 +52,7 @@ export type OrderItemFulfillmentSchema = z.infer<
   typeof orderItemFulfillmentSchema
 >
 
-export const orderItemSchema = z
+const orderItemSchema = z
   .object({
     productId: z.string(),
     familyProductId: z.string().optional(),
@@ -156,8 +147,6 @@ export const orderItemSchema = z
       })
     }
   })
-
-export type OrderItemSchema = z.infer<typeof orderItemSchema>
 
 /**
  * Conduit MVP order payload (sent as JSON in a NIP-17 wrapped kind-16 rumor).
@@ -353,7 +342,7 @@ export type OrderMessageTypeSchema = z.infer<typeof orderMessageTypeSchema>
  * MVP order status updates sent over NIP-17.
  */
 /** Canonical status values for Conduit emitters and presentation. */
-export const KNOWN_ORDER_STATUSES = [
+const KNOWN_ORDER_STATUSES = [
   "pending",
   "invoiced",
   "paid",
@@ -366,7 +355,7 @@ export const KNOWN_ORDER_STATUSES = [
   "refund_requested",
 ] as const
 
-export const orderStatusEnum = z.enum(KNOWN_ORDER_STATUSES)
+const orderStatusEnum = z.enum(KNOWN_ORDER_STATUSES)
 
 export type KnownOrderStatus = z.infer<typeof orderStatusEnum>
 
@@ -377,9 +366,7 @@ export function isKnownOrderStatus(value: string): value is KnownOrderStatus {
 }
 
 /** Accepts known statuses and any unknown string for forward-compatibility. */
-export const orderStatusSchema = z.union([orderStatusEnum, z.string().min(1)])
-
-export type OrderStatusSchema = z.infer<typeof orderStatusSchema>
+const orderStatusSchema = z.union([orderStatusEnum, z.string().min(1)])
 
 export const paymentRequestMessageSchema = z.object({
   invoice: z.string().min(1),
@@ -458,7 +445,7 @@ export const paymentProofSourceSchema = z.enum([
   "buyer",
 ])
 
-export const paymentProofVerificationStateSchema = z.enum([
+const paymentProofVerificationStateSchema = z.enum([
   "buyer_evidence_received",
   "verified",
   "needs_merchant_verification",
@@ -466,7 +453,7 @@ export const paymentProofVerificationStateSchema = z.enum([
   "disputed",
 ])
 
-export const paymentProofVerificationSchema = z
+const paymentProofVerificationSchema = z
   .object({
     state: z
       .union([paymentProofVerificationStateSchema, z.string().min(1)])
@@ -521,7 +508,3 @@ export type PaymentProofDeliveryStatusSchema = z.infer<
 >
 
 export type PaymentProofSourceSchema = z.infer<typeof paymentProofSourceSchema>
-
-export type PaymentProofVerificationStateSchema = z.infer<
-  typeof paymentProofVerificationStateSchema
->

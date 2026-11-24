@@ -30,7 +30,7 @@ import { getConfiguredIsolatedE2eRelayUrl } from "../../engine/runtime/relay-set
 import { normalizeRelayUrl } from "../../protocol/network"
 import { serializeSignerOperation } from "../signers/interactive-signer"
 
-export interface PlainNostrFilter {
+interface PlainNostrFilter {
   ids?: string[]
   authors?: string[]
   kinds?: number[]
@@ -41,15 +41,15 @@ export interface PlainNostrFilter {
   [tag: `#${string}`]: string[] | undefined
 }
 
-export interface RelayRequest {
+interface RelayRequest {
   relayUrls: string[]
   filters: PlainNostrFilter[]
   operation: "public_read" | "private_inbox_read" | "legacy_inbox_read"
 }
 
-export type RelayQuery = RelayRequest
+type RelayQuery = RelayRequest
 
-export interface RelayExecutionOptions {
+interface RelayExecutionOptions {
   signal?: AbortSignal
   /** Recheck account relay authority immediately before obtaining a socket. */
   admitRelay?: (relayUrl: string) => Promise<boolean>
@@ -125,7 +125,7 @@ export type RelayObservation =
   | { type: "malformed"; relayIndex: number }
   | { type: "unusable"; relayIndex: number }
 
-export interface RelaySourceResult {
+interface RelaySourceResult {
   relayIndex: number
   status: "success" | "partial" | "failed" | "aborted"
   auth: RelayAuthOutcome
@@ -161,7 +161,7 @@ export interface CommerceRelayExecutor {
   ): Promise<RelayQueryResult>
 }
 
-export interface RelayWebSocket {
+interface RelayWebSocket {
   readyState: number
   onopen: ((event: Event) => void) | null
   onmessage: ((event: MessageEvent<string>) => void) | null
@@ -173,7 +173,7 @@ export interface RelayWebSocket {
 
 type RelayWebSocketFactory = (url: string) => RelayWebSocket
 
-export interface WebSocketRelayExecutorOptions {
+interface WebSocketRelayExecutorOptions {
   createWebSocket?: RelayWebSocketFactory
   now?: () => number
   createSubscriptionId?: () => string
@@ -2194,17 +2194,8 @@ export class WebSocketCommerceRelayExecutor implements CommerceRelayExecutor {
 
 export const commerceRelayExecutor = new WebSocketCommerceRelayExecutor()
 
-export function closeProtectedRelayConnectionsForRelay(relayUrl: string): void {
-  commerceRelayExecutor.closeAuthenticatedRelay(relayUrl)
-}
-
 export function closeAllProtectedRelayConnections(): void {
   commerceRelayExecutor.closeAllAuthenticated()
-}
-
-/** Retire authenticated pools after their active bounded reads settle. */
-export function closeProtectedRelayConnectionsWhenIdle(): void {
-  commerceRelayExecutor.closeAuthenticatedWhenIdle()
 }
 
 export function getRelayAuthenticationEvidence(

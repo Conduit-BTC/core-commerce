@@ -2,14 +2,10 @@
 // acceptance decisions. Types only; db/ stores the record shapes declared
 // here.
 
-import type { Pubkey, SignedPublicNostrEvent } from "../kernel"
+import type { SignedPublicNostrEvent } from "../kernel"
 import type { ProductSpecification } from "../catalog/model"
-import type { ShippingAddress } from "../shipping/model"
 import type { ShippingPolicyQuote } from "../shipping/shipping-policy-quote"
-import type {
-  KnownOrderStatus,
-  OrderItemFulfillmentSchema,
-} from "./order-schema"
+import type { OrderItemFulfillmentSchema } from "./order-schema"
 
 export interface CachedOrderMessage {
   id: string
@@ -69,7 +65,7 @@ export type OrderRelayDeliveryStatus =
   | "policy_blocked"
   | "error"
 
-export interface OrderRelayDelivery {
+interface OrderRelayDelivery {
   relayUrl: string
   source: "declared" | "recipient_nip65" | "compatibility_registry"
   status: OrderRelayDeliveryStatus
@@ -146,55 +142,6 @@ export interface MerchantInventoryAcceptedOrder {
    * it again, oldest first. The stock is released while the last is "released".
    */
   stockMoves?: Array<{ kind: "released" | "reserved"; at: number }>
-}
-
-// Order types
-export type OrderStatus = KnownOrderStatus
-
-export interface Order {
-  id: string
-  buyerPubkey: Pubkey
-  merchantPubkey: Pubkey
-  items: OrderItem[]
-  status: OrderStatus
-  shippingAddress?: ShippingAddress
-  invoice?: string
-  paidAt?: number
-  createdAt: number
-  updatedAt: number
-}
-
-export interface OrderItem {
-  productId: string
-  familyProductId?: string
-  selectedSpecifications?: ProductSpecification[]
-  format: "physical" | "digital"
-  fulfillment?: OrderItemFulfillmentSchema
-  quantity: number
-  priceAtPurchase: number
-  currency: string
-  shippingPolicyQuote?: ShippingPolicyQuote
-  shippingAllocatedCostSats?: number
-  shippingCostSats?: number
-  sourceShippingCost?: {
-    amount: number
-    currency: string
-    normalizedCurrency: string
-  }
-  shippingOptionId?: string
-  shippingOptionDTag?: string
-  shippingCountries?: string[]
-  shippingCountryRules?: Array<{
-    code: string
-    name: string
-    restrictTo: string[]
-    exclude: string[]
-  }>
-  sourcePrice?: {
-    amount: number
-    currency: string
-    normalizedCurrency: string
-  }
 }
 
 export interface StoredOrder {

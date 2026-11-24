@@ -34,7 +34,7 @@ const COUNTRY_NAME_OVERRIDES: Record<string, string> = {
   VE: "Venezuela",
 }
 
-export const UNAVAILABLE_SHIPPING_COUNTRY_CODES = [
+const UNAVAILABLE_SHIPPING_COUNTRY_CODES = [
   "AF",
   "BY",
   "CU",

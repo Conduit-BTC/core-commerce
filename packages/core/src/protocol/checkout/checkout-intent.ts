@@ -22,7 +22,7 @@ export type CheckoutIntent = {
   source?: CheckoutSource
 }
 
-export type CheckoutIntentError = "invalid_intent" | "unsupported_version"
+type CheckoutIntentError = "invalid_intent" | "unsupported_version"
 export type CheckoutIntentParseResult =
   | { status: "valid"; intent: CheckoutIntent }
   | { status: "invalid"; error: CheckoutIntentError }

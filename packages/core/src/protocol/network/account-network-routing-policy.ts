@@ -2,11 +2,11 @@ import { ownerRelayListEvidenceFacts } from "./account-network-evidence"
 import type { OwnerRelayListResolution } from "./owner-relay-list-evidence-record"
 import { isRecord } from "../kernel/replaceable-safety"
 
-export const ACCOUNT_NETWORK_ROUTING_POLICY_VERSION = 1
+const ACCOUNT_NETWORK_ROUTING_POLICY_VERSION = 1
 
 export type AccountNetworkRoutingSource = "app" | "personal"
 
-export type AccountNetworkSetupPromptState = "untouched" | "dismissed" | "acted"
+type AccountNetworkSetupPromptState = "untouched" | "dismissed" | "acted"
 
 /**
  * Account-scoped, device-local routing policy.
@@ -25,7 +25,7 @@ export interface AccountNetworkRoutingPolicy {
   setupPromptUpdatedAt?: number
 }
 
-export type AccountNetworkPersonalRelayEvidence =
+type AccountNetworkPersonalRelayEvidence =
   | {
       state: "positive"
       source: "published" | "pending" | "retained"
@@ -37,7 +37,7 @@ export type AccountNetworkPersonalRelayEvidence =
       reason: "partial" | "unavailable" | "signed_empty" | "malformed"
     }
 
-export type AccountNetworkOwnerRelayListPolicyEvidence = Pick<
+type AccountNetworkOwnerRelayListPolicyEvidence = Pick<
   OwnerRelayListResolution,
   | "state"
   | "stale"

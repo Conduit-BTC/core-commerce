@@ -17,12 +17,12 @@ const acceptedCountries = new Map(
   SHIPPING_COUNTRIES.map((country) => [country.code, country.name])
 )
 
-export interface MerchantShippingArea {
+interface MerchantShippingArea {
   location: string
   geohash: string
 }
 
-export interface MerchantShippingCountry {
+interface MerchantShippingCountry {
   code: string
   name: string
   restrictTo: string[]

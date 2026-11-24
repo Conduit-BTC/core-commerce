@@ -44,7 +44,7 @@ export interface DashboardChartData {
   totalOrders: number
 }
 
-export interface DashboardDateRange {
+interface DashboardDateRange {
   /** Inclusive start timestamp. */
   start: number
   /** Inclusive end timestamp. */
@@ -55,12 +55,12 @@ export interface DashboardDateRange {
 
 export type DashboardRangePreset = "week" | "30d" | "90d" | "year"
 
-export type DashboardTimeBucketUnit = "day" | "week"
+type DashboardTimeBucketUnit = "day" | "week"
 
-export type DashboardAxisLabelCadence =
+type DashboardAxisLabelCadence =
   { kind: "day"; every: number } | { kind: "month" }
 
-export interface DashboardTimeBucketLayout {
+interface DashboardTimeBucketLayout {
   unit: DashboardTimeBucketUnit
   axisLabels: DashboardAxisLabelCadence
 }

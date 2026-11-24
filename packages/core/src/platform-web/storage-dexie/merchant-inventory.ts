@@ -167,7 +167,7 @@ export async function readMerchantInventoryAvailability(
   return { product, ordinaryAvailable: product.stock }
 }
 
-export type ValidatedOrderAdmission = {
+type ValidatedOrderAdmission = {
   /** Ordinary edits change this baseline; this writer's stock projections do not. */
   productTermsEventId?: string
 } & { kind: "validated-ordinary-product"; productEventId: string }

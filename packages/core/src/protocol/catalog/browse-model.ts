@@ -33,8 +33,7 @@ export interface MarketProductCardView {
   merchant: MerchantIdentityView
 }
 
-export type ProductShippingPresetEligibility =
-  "eligible" | "unknown" | "ineligible"
+type ProductShippingPresetEligibility = "eligible" | "unknown" | "ineligible"
 
 export function getProductShippingPresetEligibility(
   product: Product,
@@ -89,9 +88,7 @@ export function isPriceSort(sort: MarketBrowseSortOption | undefined): boolean {
   return sort === "price_asc" || sort === "price_desc"
 }
 
-export function getRecentPublisherIndexes(
-  products: Product[]
-): Map<string, number> {
+function getRecentPublisherIndexes(products: Product[]): Map<string, number> {
   const indexes = new Map<string, number>()
   for (const product of products) {
     if (!indexes.has(product.pubkey)) {

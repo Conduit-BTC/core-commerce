@@ -10,7 +10,7 @@ export type ProductCatalogSourceMode = "following" | "conduit" | "combined"
 export type PerspectiveAuthorSource =
   "refreshed" | "seed" | "cached" | "fallback" | "combined" | "none"
 
-export interface PerspectiveAuthorResolution {
+interface PerspectiveAuthorResolution {
   authorPubkeys: string[] | undefined
   source: PerspectiveAuthorSource
 }

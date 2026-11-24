@@ -115,7 +115,7 @@ export async function protectMerchantAcceptanceHistory(
 }
 
 /** Prepare before an inventory transaction; never run WebCrypto in an idle transaction. */
-export async function protectMerchantAcceptanceRecord(
+async function protectMerchantAcceptanceRecord(
   store: CommerceInboxStore,
   original: MerchantInventoryAcceptedOrder
 ): Promise<MerchantInventoryAcceptedOrder> {

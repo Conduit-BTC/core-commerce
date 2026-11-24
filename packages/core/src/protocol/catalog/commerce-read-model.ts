@@ -25,7 +25,7 @@ export interface CommerceReadPolicy {
   fetchTimeoutMs?: number
 }
 
-export interface CommerceReadPlan {
+interface CommerceReadPlan {
   name: CommerceReadPlanName
   sources: CommerceReadSource[]
 }

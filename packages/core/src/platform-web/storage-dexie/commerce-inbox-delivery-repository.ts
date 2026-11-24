@@ -15,13 +15,6 @@ export function getCommerceInboxDeliveryRow(
   return store.database.commerceInboxDeliveries.get(store.key(id))
 }
 
-export function getCommerceInboxDeliveryRowByRowId(
-  store: CommerceInboxStore,
-  row: { id: string }
-) {
-  return store.database.commerceInboxDeliveries.get(row.id)
-}
-
 export function loadRetryablePrivateDeliveryRows(
   store: CommerceInboxStore,
   principal: string,

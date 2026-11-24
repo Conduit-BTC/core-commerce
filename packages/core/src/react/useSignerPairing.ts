@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
 
-export interface UseSignerPairingOptions {
+interface UseSignerPairingOptions {
   autoPrepare: boolean
   connectPending?: boolean
   connectDisabled?: boolean

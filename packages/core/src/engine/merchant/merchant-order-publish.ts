@@ -48,7 +48,7 @@ export function buildMerchantOrderRumorTags(
   )
 }
 
-export async function cachePublishedMerchantOrderMessage(
+async function cachePublishedMerchantOrderMessage(
   message: ParsedOrderMessage,
   owner: CommerceInbox,
   cacheMessage: typeof cacheParsedOrderMessage = cacheParsedOrderMessage
@@ -80,7 +80,7 @@ export interface PublishMerchantOrderMessageResult extends AccountInboxSendResul
   deliveryRoute: Exclude<PrivateMessageDeliveryRoute, "blocked">
 }
 
-export function getMerchantOrderPublishTarget(
+function getMerchantOrderPublishTarget(
   input: Pick<
     PublishMerchantOrderMessageInput,
     "merchantPubkey" | "buyerPubkey" | "orderId" | "delivery"

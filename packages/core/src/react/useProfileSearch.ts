@@ -17,9 +17,9 @@ import {
   type ProfileSearchResult,
 } from "../engine/account/profile-search"
 
-export const PROFILE_SEARCH_SETTLE_MS = 350
+const PROFILE_SEARCH_SETTLE_MS = 350
 
-export interface UseProfileSearchOptions {
+interface UseProfileSearchOptions {
   readScope?: PublicReadScope
   enabled?: boolean
   limit?: number
@@ -54,7 +54,7 @@ export interface UseProfileSearchResult {
   refetch: () => void
 }
 
-export function getProfileSearchQueryKey(
+function getProfileSearchQueryKey(
   query: string,
   limit: number,
   phase: "cached" | "network" = "network",
@@ -86,7 +86,7 @@ export function getProfileSearchQueryKey(
 }
 
 /** Stable identity for one cached-phase query, used to scope repair reads. */
-export function getProfileSearchRepairKey(
+function getProfileSearchRepairKey(
   queryKey: readonly (string | number)[]
 ): string {
   return queryKey.join("\u0000")
@@ -96,7 +96,7 @@ export function getProfileSearchRepairKey(
  * True when this exact query already ran its one repair read. Scoping by key
  * keeps a late lookup for an abandoned query from silencing the current one.
  */
-export function isRepairedProfileSearchQuery(
+function isRepairedProfileSearchQuery(
   repairedKey: string | null,
   queryKey: string
 ): boolean {
@@ -108,7 +108,7 @@ export function isRepairedProfileSearchQuery(
  * Query keys change per keystroke, so a result for the previous query must
  * never render or become selectable while the current read is pending.
  */
-export function selectProfileSearchPhaseResult(
+function selectProfileSearchPhaseResult(
   result: ProfileSearchResult | undefined,
   normalizedQuery: string
 ): ProfileSearchResult | undefined {

@@ -74,7 +74,7 @@ export class OwnerRelayListDistributionConflictError extends Error {
   }
 }
 
-export type OwnerRelayListResolutionState =
+type OwnerRelayListResolutionState =
   | "declared"
   | "signed_empty"
   | "malformed"

@@ -50,10 +50,6 @@ export function getOrderPublicZapSigner(
   return null
 }
 
-export function isOrderPublicZapMode(mode: OrderCheckoutMode): boolean {
-  return getOrderPublicZapSigner(mode) !== null
-}
-
 /**
  * Derive the coarse list-filtering bucket from the granular status fields.
  *
@@ -394,7 +390,7 @@ export function getOrderPaymentAddressReplacementAdmission(
   return "replaceable"
 }
 
-export type OrderPaymentTargetReplacementAdmission =
+type OrderPaymentTargetReplacementAdmission =
   "replaceable" | "missing" | "unsafe_state"
 
 export function getOrderPaymentTargetReplacementAdmission(

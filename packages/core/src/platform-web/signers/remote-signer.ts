@@ -49,11 +49,9 @@ import {
   type Nip46RpcRequestOptions,
 } from "./nip46-rpc"
 
-export type { RemoteSignerKeyVault } from "./remote-signer-vault"
-
-export const DEFAULT_REMOTE_SIGNER_TIMEOUT_MS = 30_000
-export const DEFAULT_REMOTE_SIGNER_PAIR_TIMEOUT_MS = 120_000
-export const CONDUIT_NIP46_PERMISSIONS = [
+const DEFAULT_REMOTE_SIGNER_TIMEOUT_MS = 30_000
+const DEFAULT_REMOTE_SIGNER_PAIR_TIMEOUT_MS = 120_000
+const CONDUIT_NIP46_PERMISSIONS = [
   "sign_event",
   "get_public_key",
   "nip44_encrypt",
@@ -61,7 +59,7 @@ export const CONDUIT_NIP46_PERMISSIONS = [
   "nip04_decrypt",
 ] as const
 
-export type RemoteSignerErrorCode =
+type RemoteSignerErrorCode =
   | "invalid_uri"
   | "timeout"
   | "rejected"
@@ -72,7 +70,7 @@ export type RemoteSignerErrorCode =
   | "invalid_ciphertext"
   | "session_identity_mismatch"
 
-export class RemoteSignerError extends Error {
+class RemoteSignerError extends Error {
   readonly code: RemoteSignerErrorCode
   readonly operation?: string
 
@@ -97,7 +95,7 @@ export function requiresRemoteSignerSessionCleanup(error: unknown): boolean {
   )
 }
 
-export interface RemoteBunkerSigner {
+interface RemoteBunkerSigner {
   bp: BunkerPointer
   sendRequest(
     method: string,
@@ -140,25 +138,25 @@ export interface RemoteBunkerSigner {
   ) => () => void
 }
 
-export type BunkerSignerFactory = (
+type BunkerSignerFactory = (
   clientPrivateKey: Uint8Array,
   pointer: BunkerPointer,
   params: BunkerSignerParams
 ) => RemoteBunkerSigner
 
-export type NostrConnectSignerFactory = (
+type NostrConnectSignerFactory = (
   clientPrivateKey: Uint8Array,
   uri: string,
   params: BunkerSignerParams,
   signal: AbortSignal
 ) => Promise<RemoteBunkerSigner>
 
-export interface RemoteSignerTimers {
+interface RemoteSignerTimers {
   setTimeout(callback: () => void, delayMs: number): unknown
   clearTimeout(handle: unknown): void
 }
 
-export interface RemoteSignerDependencies {
+interface RemoteSignerDependencies {
   createBunkerSigner?: BunkerSignerFactory
   generateClientPrivateKey?: () => Uint8Array
   timers?: RemoteSignerTimers
@@ -188,7 +186,7 @@ export type RemoteSignerAdapterInvalidation =
       error: RemoteSignerError
     }>
 
-export interface RemoteSignerOptions extends RemoteSignerDependencies {
+interface RemoteSignerOptions extends RemoteSignerDependencies {
   timeoutMs?: number
   onAuthUrl?: (url: string) => void
   onAdapterInvalidated?: (transition: RemoteSignerAdapterInvalidation) => void
@@ -197,11 +195,11 @@ export interface RemoteSignerOptions extends RemoteSignerDependencies {
   signal?: AbortSignal
 }
 
-export interface PairRemoteSignerOptions extends RemoteSignerOptions {
+interface PairRemoteSignerOptions extends RemoteSignerOptions {
   clientMetadata?: ClientMetadata
 }
 
-export interface PairNostrConnectSignerOptions extends PairRemoteSignerOptions {
+interface PairNostrConnectSignerOptions extends PairRemoteSignerOptions {
   generatePairingSecret?: () => string
   createNostrConnectSigner?: NostrConnectSignerFactory
   onNostrConnectUri?: (uri: string) => void
@@ -244,7 +242,7 @@ const defaultTimers: RemoteSignerTimers = {
     globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
 }
 
-export function parseBunkerUri(uri: string): BunkerPointer {
+function parseBunkerUri(uri: string): BunkerPointer {
   let parsed: URL
   try {
     parsed = new URL(uri)
@@ -286,7 +284,7 @@ function getDefaultKeyVault(): RemoteSignerKeyVault {
   return createBrowserRemoteSignerKeyVault()
 }
 
-export async function prepareRemoteSignerSessionStorage(
+async function prepareRemoteSignerSessionStorage(
   keyVault: RemoteSignerKeyVault = getDefaultKeyVault()
 ): Promise<void> {
   try {
@@ -388,7 +386,7 @@ export async function persistRemoteSignerSession(
   return false
 }
 
-export async function rollbackNewRemoteSignerSession(
+async function rollbackNewRemoteSignerSession(
   connection: Pick<
     RemoteSignerConnection,
     "session" | "clientKeyAlreadyPersisted"
@@ -453,7 +451,7 @@ export async function rollbackAndAbandonRemoteSignerConnection(
   }
 }
 
-export async function forgetRemoteSignerKey(
+async function forgetRemoteSignerKey(
   session: Nip46AuthSession,
   keyVault: RemoteSignerKeyVault = getDefaultKeyVault()
 ): Promise<void> {
@@ -1299,7 +1297,7 @@ export async function logoutRemoteSigner(
   }
 }
 
-export class RemoteSessionSigner implements NostrKeySigner {
+class RemoteSessionSigner implements NostrKeySigner {
   readonly pubkey: string
   private removeTransportFailureListener: (() => void) | null = null
   private verificationGeneration = 0

@@ -33,7 +33,7 @@ import {
 } from "@conduit/core/react/useWallets"
 import { getMerchantCapabilityFallbackMessage } from "../lib/cart-readiness"
 
-export type MerchantCheckoutCapabilityView = {
+type MerchantCheckoutCapabilityView = {
   capability: MerchantCheckoutCapability
   fallbackMessage: string
   pricingIntent: ReturnType<typeof buildCheckoutPricingIntent> | null

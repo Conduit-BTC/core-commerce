@@ -50,7 +50,7 @@ const SORT_OPTIONS: Array<{
   { value: "price_desc", label: "Price: High to Low" },
 ]
 
-export type ProductSearch = MarketBrowseSearch
+type ProductSearch = MarketBrowseSearch
 
 export const Route = createFileRoute("/products/")({
   component: ProductsPage,

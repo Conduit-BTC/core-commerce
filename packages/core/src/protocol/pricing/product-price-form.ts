@@ -13,10 +13,6 @@ export type ProductShippingPricingMode =
 const PLAIN_DECIMAL_INPUT_PATTERN = /^\d*(?:\.\d*)?$/
 const COMPLETE_PLAIN_DECIMAL_PATTERN = /^\d+(?:\.\d+)?$/
 
-export function getProductPriceInputStep(currency: string): string {
-  return getCurrencyAmountStep(currency)
-}
-
 export function getProductAmountInputMode(
   currency: string
 ): "numeric" | "decimal" {
@@ -123,13 +119,6 @@ export function normalizePublishableProductShippingCost(
   }
 
   return normalized.amount
-}
-
-export function assertPublishableProductShippingCost(
-  amount: number,
-  currency: string
-): void {
-  normalizePublishableProductShippingCost(amount, currency)
 }
 
 export function canonicalizeProductShippingCost(

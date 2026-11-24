@@ -29,7 +29,6 @@ import {
   getCommerceWriteRelayUrls,
   getGeneralReadRelayUrls,
   getGeneralWriteRelayUrls,
-  loadRelaySettingsPlanningSnapshot,
   normalizeOwnerSelectedRelayUrls,
   normalizePublicOrIsolatedE2eRelayHints,
   normalizeSecureOrIsolatedE2eRelayUrls,
@@ -969,40 +968,5 @@ export function planRelayWrites(input: RelayWritePlanInput): RelayWritePlan {
     independentRelayUrls: executableRelayUrls.filter((relayUrl) =>
       remoteRecipientHints.includes(relayUrl)
     ),
-  }
-}
-
-/**
- * Convenience: load relay settings once and return both plan helpers
- * bound to that snapshot. Useful for callers that need consistent reads
- * and writes within a single user action.
- */
-export function planRelaysWithSnapshot(scope?: string | null): {
-  settings: RelaySettingsState
-  planReads: (
-    input: Omit<RelayReadPlanInput, "settings" | "signedRelayListAuthoritative">
-  ) => RelayReadPlan
-  planWrites: (
-    input: Omit<
-      RelayWritePlanInput,
-      "settings" | "signedRelayListAuthoritative"
-    >
-  ) => RelayWritePlan
-} {
-  const snapshot = loadRelaySettingsPlanningSnapshot(scope)
-  return {
-    settings: snapshot.settings,
-    planReads: (input) =>
-      planRelayReads({
-        ...input,
-        settings: snapshot.settings,
-        signedRelayListAuthoritative: snapshot.signedRelayListAuthoritative,
-      }),
-    planWrites: (input) =>
-      planRelayWrites({
-        ...input,
-        settings: snapshot.settings,
-        signedRelayListAuthoritative: snapshot.signedRelayListAuthoritative,
-      }),
   }
 }

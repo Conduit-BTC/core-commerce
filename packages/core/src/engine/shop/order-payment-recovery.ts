@@ -11,7 +11,7 @@ import {
 } from "../../platform-web/storage/order-payment-session-store"
 import { isOrderPaymentRunning } from "./order-payment-service"
 
-export interface OrderPaymentRecoveryDependencies {
+interface OrderPaymentRecoveryDependencies {
   readOrderPaymentClaim: typeof readOrderPaymentClaim
   clearOrderPaymentClaim: typeof clearOrderPaymentClaim
   isOrderPaymentRunning: typeof isOrderPaymentRunning

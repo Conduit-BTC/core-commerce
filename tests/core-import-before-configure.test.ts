@@ -10,7 +10,7 @@ const root = resolve(import.meta.dir, "..")
 
 for (const entry of [
   "packages/core/src/index.ts",
-  "packages/core/src/exports.ts",
+  "packages/core/src/internal.ts",
   "packages/ui/src/index.ts",
 ]) {
   test(`${entry} can be imported before configure()`, () => {

@@ -20,7 +20,6 @@ import { CommerceInboxStore } from "../../platform-web/storage-dexie/commerce-in
 import { assertInboxTransportDeliveryRow } from "../../protocol/messaging/inbox-store-model"
 import {
   getCommerceInboxDeliveryRow,
-  getCommerceInboxDeliveryRowByRowId,
   holdPrivateDeliveryClaimHeartbeatTransaction,
   holdPrivateDeliveryClaimReleaseTransaction,
   loadRetryablePrivateDeliveryRows,
@@ -51,7 +50,6 @@ import {
   type ValidatedOrderRouteScope,
 } from "../../protocol/messaging/private-message"
 import { type PrivateMessageEvent } from "../../protocol/messaging/model"
-import type { ResolveInboxDeclarationOptions } from "./private-message-retained-evidence"
 import {
   isApprovedCompatibilityOrderRelayPlan,
   resolveInboxDeclaration,
@@ -96,7 +94,7 @@ import {
   PrivateMessageRelayReadinessError,
 } from "../../protocol/messaging/private-message-delivery"
 
-export interface PrivateDeliveryLeg {
+interface PrivateDeliveryLeg {
   recipientPubkey: string
   event: SignedPublicNostrEvent
   relayUrls: string[]
@@ -109,14 +107,14 @@ export interface PrivateDeliveryLeg {
   failed: string[]
   delivery?: PublishWithPlannerResult
 }
-export interface PrivateDeliveryJob {
+interface PrivateDeliveryJob {
   rumorId: string
   senderPubkey: string
   legs: PrivateDeliveryLeg[]
   createdAt: number
 }
 
-export async function stagePrivateDelivery(
+async function stagePrivateDelivery(
   store: CommerceInboxStore,
   job: PrivateDeliveryJob,
   selfCopy = false
@@ -142,7 +140,7 @@ export async function stagePrivateDelivery(
   return logicalId
 }
 
-export async function recordPrivateDelivery(
+async function recordPrivateDelivery(
   store: CommerceInboxStore,
   id: string,
   eventId: string,
@@ -189,10 +187,7 @@ export async function recordPrivateDelivery(
 }
 
 /** Keep a staged multi-leg send owned until its entire publish attempt exits. */
-export async function holdPrivateDeliveryClaim(
-  store: CommerceInboxStore,
-  id: string
-) {
+async function holdPrivateDeliveryClaim(store: CommerceInboxStore, id: string) {
   const row = await getCommerceInboxDeliveryRow(store, id)
   store.assertCurrent()
   assertInboxTransportDeliveryRow(row)
@@ -408,7 +403,7 @@ interface PrivateDeliveryResumeOptions {
   onDeliveryStarting?: () => void | Promise<void>
 }
 
-export async function resumePrivateDelivery(
+async function resumePrivateDelivery(
   store: CommerceInboxStore,
   rumorId: string,
   recipient: string,
@@ -502,7 +497,7 @@ export async function resumePrivateDelivery(
     deliveryPlanTruncated: leg.truncated ?? false,
   }
 }
-export interface PublishPrivateMessageInput {
+interface PublishPrivateMessageInput {
   /** Caller-built rumor (pubkey stamped); its kind must equal rumorKind. */
   rumor: PrivateMessageEvent
   senderPubkey: string
@@ -693,7 +688,7 @@ function createInteractionGatedSigner(
   })
 }
 
-export interface PublishPrivateMessageResult {
+interface PublishPrivateMessageResult {
   wrappedToRecipient: SignedPublicNostrEvent
   wrappedToSelf: SignedPublicNostrEvent | null
   /** Exact content-free planner result for the self-copy leg, when attempted. */
@@ -727,7 +722,7 @@ export interface PrivateMessagePostAcceptanceResult {
   selfCopyError: string | null
 }
 
-export function summarizePrivateMessageSelfDelivery(
+function summarizePrivateMessageSelfDelivery(
   delivery: PublishWithPlannerResult
 ): {
   status: PrivateMessageSelfDeliveryStatus
@@ -1812,185 +1807,6 @@ async function privateDeliveryRetryTargets(
   if (!leg.compatibility && declaration.state === "declared")
     return targets.filter((url) => declaration.relayUrls.includes(url))
   return targets
-}
-
-/** Exact ciphertext replay for domain records. New account sends prefer their
- * staged plan; legacy records without a saved plan use the current declared inbox.
- * Domain validation and persistence must already have succeeded before this call.
- */
-export async function retryPrivateMessageWraps(
-  input: PrivateDeliveryContext & {
-    rumorId: string
-    senderPubkey: string
-    recipientPubkey: string
-    wrappedToRecipient: SignedPublicNostrEvent
-    wrappedToSelf?: SignedPublicNostrEvent
-    recipientInboxRelays?: readonly string[]
-    resolveInboxRelays?: (pubkey: string) => Promise<string[]>
-    inboxDeclarationOptions?: ResolveInboxDeclarationOptions
-    acknowledged?: (url: string) => boolean
-    deliveryStore?: CommerceInboxStore
-    foregroundRelayAuthentication?: ForegroundPrivateDeliveryAuthentication
-  }
-): Promise<{
-  recipientDelivery: PublishWithPlannerResult | null
-  selfDelivery: PublishWithPlannerResult | null
-  selfCopyError: string | null
-}> {
-  const authorization =
-    input.accountPubkey === input.senderPubkey &&
-    input.authenticatedPubkey === input.senderPubkey
-      ? getProtectedReadAuthorization(input.senderPubkey)
-      : null
-  const { assertForegroundAuthority, relayAuthentication } =
-    prepareForegroundPrivateDeliveryAuthentication(
-      input.senderPubkey,
-      authorization,
-      input.foregroundRelayAuthentication,
-      input.shouldContinue
-    )
-  const continueCaller = bindPrivateDeliveryContinuation(
-    input.shouldContinue,
-    authorization
-  )
-  const shouldContinue = () => {
-    if (!continueCaller()) return false
-    assertForegroundAuthority()
-    return true
-  }
-  input = {
-    ...input,
-    shouldContinue,
-  }
-  const store =
-    input.deliveryStore ??
-    (authorization ? new CommerceInboxStore(authorization) : null)
-  if (store && store.principal !== input.senderPubkey)
-    throw new Error("Private delivery belongs to another account")
-  const replay = async (
-    recipient: string,
-    event: SignedPublicNostrEvent,
-    self: boolean
-  ) => {
-    assertPrivateMessageSignerSessionCurrent(input.shouldContinue)
-    const id = `delivery:${input.rumorId}${self ? ":self" : ""}`
-    const row = store && (await getCommerceInboxDeliveryRow(store, id))
-    if (store && row) {
-      assertInboxTransportDeliveryRow(row)
-      const saved = await store.open<PrivateDeliveryJob>(row.value, id)
-      const leg = saved.legs.find(
-        (leg) => leg.event.id === event.id && leg.recipientPubkey === recipient
-      )
-      if (!leg) throw new Error("Saved private delivery bytes changed")
-      // A user-requested domain replay resends the same receipt even after an
-      // earlier ACK. Generic resume still sends only unfinished targets.
-      const replayAcknowledged = !input.acknowledged
-      const attempts = await retryPrivateDeliveries(store.principal, {
-        publishFn: input.publishFn,
-        onlyId: id,
-        store,
-        resolveDeclaration: (pubkey, options) =>
-          input.resolveInboxRelays
-            ? resolveDeclarationViaSeam(
-                pubkey,
-                input.resolveInboxRelays,
-                pubkey === input.senderPubkey
-              )
-            : resolveInboxDeclaration(pubkey, {
-                ...input.inboxDeclarationOptions,
-                ...options,
-              }),
-        replayAcknowledged,
-        shouldContinue,
-        inboxDeclarationEvidenceRepository:
-          input.inboxDeclarationEvidenceRepository,
-        foregroundRelayAuthentication: input.foregroundRelayAuthentication,
-      })
-      if (replayAcknowledged) {
-        const delivery = attempts.get(event.id)
-        if (!delivery?.successfulRelayUrls.length)
-          throw new Error("Exact message replay did not obtain a relay ACK")
-        return delivery
-      }
-      const current = await getCommerceInboxDeliveryRowByRowId(store, row)
-      store.assertCurrent()
-      assertInboxTransportDeliveryRow(current)
-      const job =
-        current && (await store.open<PrivateDeliveryJob>(current.value, id))
-      const result = job?.legs.find((leg) => leg.event.id === event.id)
-      if (!result?.delivery || !result.acknowledged.length)
-        throw new Error(
-          "Saved message is still waiting for recipient relay acceptance"
-        )
-      return accumulatedDelivery(result)
-    }
-    const declaration =
-      input.resolveInboxRelays || (!self && input.recipientInboxRelays)
-        ? await resolveDeclarationForSend(
-            recipient,
-            self ? undefined : input.recipientInboxRelays,
-            input.resolveInboxRelays,
-            self,
-            input.accountPubkey ?? null,
-            input.authenticatedPubkey ?? null,
-            input.accountNetworkLocalStateRepository,
-            input.shouldContinue,
-            input.inboxDeclarationEvidenceRepository
-          )
-        : ((input.inboxDeclarationEvidenceRepository
-            ? await readRetainedInboxDeclaration(recipient, {
-                durableEvidenceRepository:
-                  input.inboxDeclarationEvidenceRepository,
-              })
-            : null) ??
-          (await resolveInboxDeclaration(recipient, {
-            ...input.inboxDeclarationOptions,
-            requestingAccountPubkey: input.accountPubkey,
-            authenticatedPubkey: input.authenticatedPubkey,
-            allowLocalRelayUrlsForPubkey: self
-              ? input.authenticatedPubkey
-              : null,
-            shouldContinue:
-              input.shouldContinue ??
-              input.inboxDeclarationOptions?.shouldContinue,
-          })))
-    assertPrivateMessageSignerSessionCurrent(input.shouldContinue)
-    const route = selectPrivateMessageDeliveryRoute({
-      rumorKind: 14,
-      declaration,
-      validatedOrder: false,
-      authenticatedOwnerPubkey: input.authenticatedPubkey,
-      ownerSelectedRelayUrls: self ? declaration.relayUrls : [],
-    })
-    if (route.route === "blocked")
-      throw new Error("Private-message inbox is not currently usable.")
-    const leg = deliveryLeg(recipient, event, route)
-    leg.relayUrls = leg.relayUrls.filter((url) => !input.acknowledged?.(url))
-    if (!leg.relayUrls.length) return null
-    return await stageAndPublishPrivateLeg({
-      ...input,
-      store,
-      leg,
-      relayAuthentication,
-      selfCopy: self,
-    })
-  }
-  const recipientDelivery = await replay(
-    input.recipientPubkey,
-    input.wrappedToRecipient,
-    false
-  )
-  let selfDelivery: PublishWithPlannerResult | null = null
-  let selfCopyError: string | null = null
-  if (input.wrappedToSelf) {
-    try {
-      selfDelivery = await replay(input.senderPubkey, input.wrappedToSelf, true)
-    } catch (error) {
-      selfCopyError =
-        error instanceof Error ? error.message : "Self-copy retry failed"
-    }
-  }
-  return { recipientDelivery, selfDelivery, selfCopyError }
 }
 
 function accumulatedDelivery(

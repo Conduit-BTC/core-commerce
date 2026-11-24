@@ -18,7 +18,7 @@ import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-set
 
 export const INBOX_DECLARATION_QUERY_KEY = "inbox-declaration"
 
-export interface UseInboxDeclarationOptions {
+interface UseInboxDeclarationOptions {
   enabled?: boolean
   /** Account relay-settings scope used to refresh after a signed projection. */
   relayScope?: string | null
@@ -74,7 +74,7 @@ function sameAccountReadAuthority(
 }
 
 /** A disabled lookup cannot present cached readiness from an earlier session. */
-export function selectInboxDeclarationReadiness(input: {
+function selectInboxDeclarationReadiness(input: {
   enabled: boolean
   readiness: OwnPrivateMessageRelayReadiness | undefined
   isLoading: boolean

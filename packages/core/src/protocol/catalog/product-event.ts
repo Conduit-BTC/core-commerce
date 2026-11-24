@@ -234,12 +234,6 @@ export function getProductProtocolImages(
   return images
 }
 
-export function hasMarketVisibleProductImage(
-  product: Pick<ProductSchema, "images">
-): boolean {
-  return getProductImageCandidates(product).length > 0
-}
-
 export function getTagValue(
   tags: readonly (readonly string[])[] | undefined,
   name: string
@@ -630,7 +624,7 @@ function parseProductZapPolicy(
   }
 }
 
-export type ProductJsonDisplayProjection = {
+type ProductJsonDisplayProjection = {
   isJson: boolean
   title?: string
   summary?: string
@@ -658,7 +652,7 @@ function getStringField(
   return undefined
 }
 
-export function projectProductJsonDisplayFields(
+function projectProductJsonDisplayFields(
   content: string
 ): ProductJsonDisplayProjection | null {
   const trimmed = content.trim()

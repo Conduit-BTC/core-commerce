@@ -40,15 +40,15 @@ function removeStorageItem(storage: StorageWrite, key: string): void {
   }
 }
 
-export function getLegacyShopperPresetsStorageKey(pubkey: string): string {
+function getLegacyShopperPresetsStorageKey(pubkey: string): string {
   return `${LEGACY_PRESETS_STORAGE_KEY_PREFIX}:${pubkey}`
 }
 
-export function getShopperPresetsUnlockStorageKey(pubkey: string): string {
+function getShopperPresetsUnlockStorageKey(pubkey: string): string {
   return `${UNLOCK_STORAGE_KEY_PREFIX}:${pubkey}`
 }
 
-export function getShopperPresetsPolicyStorageKey(pubkey: string): string {
+function getShopperPresetsPolicyStorageKey(pubkey: string): string {
   return `${POLICY_STORAGE_KEY_PREFIX}:${pubkey}`
 }
 

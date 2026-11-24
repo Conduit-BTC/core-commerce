@@ -1,22 +1,5 @@
-import type { StoredMessage } from "../../protocol/messaging"
 import { getCommerceInbox } from "./commerce-inbox"
 
-/** Legacy migration predicate; unread authority comes from encrypted projections. */
-export function isUnreadInboundDirectMessage(row: StoredMessage): boolean {
-  return row.read === 0 && (row.kind === 14 || row.kind === 4)
-}
-export async function countUnreadDirectMessages(
-  principalPubkey: string
-): Promise<number> {
-  const owner = getCommerceInbox(principalPubkey)
-  await owner.initialize()
-  const snapshot = owner.getSnapshot()
-  return snapshot.directMessages.filter(
-    (message) =>
-      message.senderPubkey !== principalPubkey &&
-      snapshot.unreadIds.has(message.id)
-  ).length
-}
 export function subscribeUnreadDirectMessageCount(
   principalPubkey: string,
   observer: { onChange(count: number): void; onError(error: unknown): void }

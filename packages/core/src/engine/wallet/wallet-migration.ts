@@ -28,12 +28,12 @@ export interface NwcCredentialStore {
   transaction<T>(operation: () => Promise<T>): Promise<T>
 }
 
-export interface LegacyWalletStorage {
+interface LegacyWalletStorage {
   getItem(key: string): string | null
   removeItem(key: string): void
 }
 
-export interface NwcWalletRegistrationStore extends Pick<
+interface NwcWalletRegistrationStore extends Pick<
   WalletRegistryStore,
   "list" | "put" | "setDefault"
 > {
@@ -41,7 +41,7 @@ export interface NwcWalletRegistrationStore extends Pick<
   transaction<T>(operation: () => Promise<T>): Promise<T>
 }
 
-export type LegacyNwcMigrationResult =
+type LegacyNwcMigrationResult =
   | { status: "not_found" }
   | { status: "invalid" }
   | { status: "already_migrated"; wallet: WalletDescriptor }
@@ -224,9 +224,7 @@ function parseLegacyCapability(
   }
 }
 
-export function getNwcWalletCapabilities(
-  methods: string[]
-): WalletCapability[] {
+function getNwcWalletCapabilities(methods: string[]): WalletCapability[] {
   const capabilities: WalletCapability[] = []
   if (methods.includes("pay_invoice")) {
     capabilities.push("pay_invoice")

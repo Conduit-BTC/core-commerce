@@ -7,7 +7,7 @@ import { db } from "./database"
  * A missing Web Locks implementation is not permission to send using a stale
  * frontier. Callers fail closed until a durable alternative is available.
  */
-export interface LocalProductCoordinateLockOptions {
+interface LocalProductCoordinateLockOptions {
   /** Test seam; production always uses the browser's cross-tab Web Locks. */
   requestLock?: <T>(name: string, operation: () => Promise<T>) => Promise<T>
 }

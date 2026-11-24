@@ -1,11 +1,11 @@
-export interface ShippingUpdateInput {
+interface ShippingUpdateInput {
   trackingNumber: string
   carrier: string
   trackingUrl: string
   note: string
 }
 
-export interface PreparedShippingUpdate {
+interface PreparedShippingUpdate {
   trackingNumber: string
   carrier: string
   trackingUrl: string | undefined

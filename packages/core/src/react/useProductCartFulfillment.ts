@@ -7,7 +7,7 @@ import {
 } from "../protocol/catalog/product-cart-fulfillment"
 
 /** Ordinary shop fulfillment. */
-export function useProductCartFulfillmentBatch(
+function useProductCartFulfillmentBatch(
   products: readonly Product[],
   _rateInput: PricingRateInput = null
 ) {

@@ -73,7 +73,7 @@ const DEVICE_READ_RANK: Record<ProfileSearchDeviceReadState, number> = {
   unavailable: 3,
 }
 
-export function mergeProfileSearchDeviceReadStates(
+function mergeProfileSearchDeviceReadStates(
   left: ProfileSearchDeviceReadState,
   right: ProfileSearchDeviceReadState
 ): ProfileSearchDeviceReadState {

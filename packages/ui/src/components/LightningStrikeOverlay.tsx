@@ -1,7 +1,7 @@
 import { Zap } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 
-export interface LightningStrikeOverlayProps {
+interface LightningStrikeOverlayProps {
   /** Render a decorative payment effect without blocking the current action. */
   open: boolean
   /**

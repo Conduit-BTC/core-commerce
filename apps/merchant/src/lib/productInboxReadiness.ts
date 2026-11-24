@@ -1,8 +1,8 @@
 import { config, type InboxDeclarationStatus } from "@conduit/core"
 
-export type ProductInboxGuidanceAction = "continue" | "retry" | "setup" | "wait"
+type ProductInboxGuidanceAction = "continue" | "retry" | "setup" | "wait"
 
-export interface ProductInboxPublishGuidance {
+interface ProductInboxPublishGuidance {
   action: ProductInboxGuidanceAction
   actionLabel: string
   body: string

@@ -11,7 +11,7 @@ export type HudZapAuthorization = {
   createdAt: number
 }
 
-export type HudZapAuthorizationInput = {
+type HudZapAuthorizationInput = {
   merchantPubkey: string | undefined
   purchaseId: string | undefined
   buyerPubkey: string | null
@@ -20,7 +20,7 @@ export type HudZapAuthorizationInput = {
   nowMs?: number
 }
 
-export type HudZapAuthorizationRejection = "expired" | "changed"
+type HudZapAuthorizationRejection = "expired" | "changed"
 
 /**
  * Checks that an authorization is still bound to the same buyer, merchant,

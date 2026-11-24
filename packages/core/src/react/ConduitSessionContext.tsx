@@ -41,7 +41,7 @@ export interface ConduitSessionContextValue extends ConduitSession {
   accountNetworkPreferences: UseAccountNetworkPreferencesResult
 }
 
-export interface ConduitSessionProviderProps {
+interface ConduitSessionProviderProps {
   appId: ConduitAppId
   allowGuest?: boolean
   children: ReactNode

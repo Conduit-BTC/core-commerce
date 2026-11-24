@@ -4,7 +4,6 @@ import {
   type CartItemInput,
   type CartItemStockEvidence,
 } from "../protocol/cart/cart-model"
-import { LEGACY_CART_STORAGE_KEY } from "../protocol/cart/cart-repository-rules"
 import {
   addCartRepositoryItem,
   clearCartRepository,
@@ -22,9 +21,6 @@ import {
   subscribeToCartRepository,
 } from "../platform-web/storage-dexie/shopping-cart-repository"
 import { useCallback, useMemo, useSyncExternalStore } from "react"
-
-/** @deprecated Read only as the one-time version-2 migration source. */
-export const CART_STORAGE_KEY = LEGACY_CART_STORAGE_KEY
 
 export function useCart() {
   const snap = useSyncExternalStore(

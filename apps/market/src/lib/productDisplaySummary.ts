@@ -4,7 +4,7 @@ import {
   type ProductImage,
 } from "@conduit/core"
 
-export const PRODUCT_SUMMARY_FALLBACK =
+const PRODUCT_SUMMARY_FALLBACK =
   "This listing does not include a merchant-written summary yet. Product pricing, identity, and the order flow are still available."
 
 type ProductSummarySource = Pick<Product, "summary" | "images">

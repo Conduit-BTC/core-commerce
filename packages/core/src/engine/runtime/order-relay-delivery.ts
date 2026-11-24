@@ -36,7 +36,7 @@ import { createOrderRelayDeliveryRepository } from "../../platform-web/storage-d
 
 const RETRY_DELAY_MS = 60_000
 const FOREGROUND_RETRY_DELAY_MS = 15_000
-export const ORDER_RELAY_DELIVERY_LEASE_MS = 30_000
+const ORDER_RELAY_DELIVERY_LEASE_MS = 30_000
 // Historical compatibility registries. This is only used to
 // validate already-staged exact wraps; new plans use the current registry.
 const PRE_CUTOVER_COMPATIBILITY_ORDER_RELAYS = new Set(
@@ -47,7 +47,7 @@ const HISTORICAL_CONDUIT_RELAYS = new Set([
   RETIRED_CONDUIT_RELAY_URL,
 ])
 
-export type PreparedOrderRelayDelivery = {
+type PreparedOrderRelayDelivery = {
   rumorId: string
   signedRecipientWrap: SignedPublicNostrEvent
   route: "declared_inbox" | "compatibility_order"
@@ -92,14 +92,9 @@ export type StagedOrderLifecycleInput = Pick<
   | "createdAt"
 >
 
-export type {
-  OrderRelayDeliveryRepository,
-  OrderRelayDeliveryStageResult,
-} from "../ports/order-relay-delivery-repository"
+type OrderRelayDeliveryPublisher = PrivateDeliveryTargetPublisher
 
-export type OrderRelayDeliveryPublisher = PrivateDeliveryTargetPublisher
-
-export interface RetryOrderRelayDeliveryOptions {
+interface RetryOrderRelayDeliveryOptions {
   repository?: OrderRelayDeliveryRepository
   publisher?: OrderRelayDeliveryPublisher
   now?: () => number
@@ -118,7 +113,6 @@ export interface RetryOrderRelayDeliveryOptions {
   shouldContinue?: () => boolean
 }
 
-export { createOrderRelayDeliveryRepository }
 const dexieRepository = createOrderRelayDeliveryRepository()
 
 function nextLeaseOwner(): string {
@@ -302,7 +296,7 @@ function hasValidOrderRelayRoutingAuthority(
   )
 }
 
-export class OrderRelayDeliveryStageConflictError extends Error {
+class OrderRelayDeliveryStageConflictError extends Error {
   constructor() {
     super("Order delivery staging conflicts with an existing order snapshot.")
     this.name = "OrderRelayDeliveryStageConflictError"
@@ -473,7 +467,7 @@ export async function stageOrderRelayDelivery(
   })
 }
 
-export type BegunOrderRelayDeliveryAttempt = {
+type BegunOrderRelayDeliveryAttempt = {
   lifecycle: OrderLifecycle
   generationsByRelay: Readonly<Record<string, number>>
   wrapId: string

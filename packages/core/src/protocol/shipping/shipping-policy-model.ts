@@ -9,7 +9,6 @@ import { normalizeAddressRegion } from "./address-validation"
 import { HEX_64 } from "../kernel/hex"
 import { EVENT_KINDS } from "../kernel"
 import { appendNip89ClientTag, type ConduitNip89AppDefinition } from "../kernel"
-import { isVerifiedNostrEvent, type VerifiedNostrEvent } from "../kernel"
 import type { ShippingOptionEventDraft } from "./model"
 
 export const MERCHANT_SHIPPING_POLICY_D_TAG = "conduit-shipping-policy"
@@ -22,13 +21,13 @@ export const integer = z
   .max(Number.MAX_SAFE_INTEGER)
 export const positiveInteger = integer.min(1)
 
-export const shippingPolicyBandSchema = z
+const shippingPolicyBandSchema = z
   .object({
     maxWeightGrams: positiveInteger,
     priceMinor: integer,
   })
   .strict()
-export const shippingPolicyRuleSchema = z
+const shippingPolicyRuleSchema = z
   .object({
     country: z.string().regex(/^[A-Z]{2}$/),
     subdivision: z
@@ -42,7 +41,7 @@ export const shippingPolicyRuleSchema = z
     bands: z.array(shippingPolicyBandSchema).min(1).max(100),
   })
   .strict()
-export const shippingPolicyTableSchema = z
+const shippingPolicyTableSchema = z
   .object({
     rules: z.array(shippingPolicyRuleSchema).min(1).max(500),
     freeShippingThresholdMinor: integer.optional(),
@@ -58,15 +57,15 @@ const shippingPolicyFields = z
     international: shippingPolicyTableSchema.nullable(),
   })
   .strict()
-export const shippingPolicyV1Schema = shippingPolicyFields.extend({
+const shippingPolicyV1Schema = shippingPolicyFields.extend({
   version: z.literal(1),
   weightAllowanceGrams: integer,
   handlingMinor: integer,
 })
-export const shippingPolicyV2Schema = shippingPolicyFields.extend({
+const shippingPolicyV2Schema = shippingPolicyFields.extend({
   version: z.literal(2),
 })
-export const shippingPolicySchema = z
+const shippingPolicySchema = z
   .discriminatedUnion("version", [
     shippingPolicyV1Schema,
     shippingPolicyV2Schema,
@@ -134,12 +133,9 @@ export const shippingPolicySchema = z
       }
     }
   })
-export type ShippingPolicyV1 = z.infer<typeof shippingPolicyV1Schema>
-export type ShippingPolicyV2 = z.infer<typeof shippingPolicyV2Schema>
 export type ShippingPolicy = z.infer<typeof shippingPolicySchema>
 export type ShippingPolicyTable = z.infer<typeof shippingPolicyTableSchema>
 export type ShippingPolicyRule = z.infer<typeof shippingPolicyRuleSchema>
-export type ShippingPolicyBand = z.infer<typeof shippingPolicyBandSchema>
 
 export function normalizeShippingPolicyRegion(value: string): string {
   return value.trim().toUpperCase().replace(/[\s-]/g, "")
@@ -380,16 +376,4 @@ export function parsePrivateOrderShippingPolicyTags(
   } catch {
     return null
   }
-}
-
-/** Public policy parsing requires the exact admitted kind-30406 event. */
-export function parseShippingPolicyEventTags(
-  event: VerifiedNostrEvent
-): ShippingPolicy | null {
-  if (
-    !isVerifiedNostrEvent(event) ||
-    event.kind !== EVENT_KINDS.SHIPPING_OPTION
-  )
-    return null
-  return parsePrivateOrderShippingPolicyTags(event.tags)
 }

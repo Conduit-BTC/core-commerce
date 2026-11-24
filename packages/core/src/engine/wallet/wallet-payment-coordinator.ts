@@ -27,7 +27,7 @@ import {
 } from "../../wallets/nwc/buyer-nwc-session"
 import { getMarketWalletRegistry } from "../../platform-web/storage-dexie/wallet-storage"
 
-export class WalletProviderRegistry {
+class WalletProviderRegistry {
   readonly #providers = new Map<WalletProviderId, RegisteredWalletProvider>()
 
   constructor(providers: readonly RegisteredWalletProvider[] = []) {

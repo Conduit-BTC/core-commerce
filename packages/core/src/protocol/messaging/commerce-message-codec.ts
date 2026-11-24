@@ -4,7 +4,7 @@ import {
 } from "../orders/order-message"
 
 /** An already authenticated inner NIP-17 rumor. Authentication belongs to unwrap. */
-export interface CommerceRumor {
+interface CommerceRumor {
   id: string
   kind: number
   pubkey: string
@@ -13,7 +13,7 @@ export interface CommerceRumor {
   content: string
 }
 
-export interface CommerceProvenance {
+interface CommerceProvenance {
   rumorId: string
   rumorKind: number
   authorPubkey: string
@@ -22,7 +22,7 @@ export interface CommerceProvenance {
   tags: string[][]
 }
 
-export interface CommerceFields {
+interface CommerceFields {
   orderId?: string
   messageType?: string
   subject?: string

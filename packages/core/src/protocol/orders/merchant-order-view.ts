@@ -91,7 +91,7 @@ export function normalizeInvoiceCurrencyChoice(
 }
 
 /** The selected order as the Orders screen renders it. */
-export interface MerchantOrderViewInput {
+interface MerchantOrderViewInput {
   merchantPubkey: string | null
   selected: MerchantConversationSummary | null
   orderSummary: OrderSummary | null
@@ -240,7 +240,7 @@ export function deriveMerchantOrderView(
 }
 
 /** The device's saved stock decisions, read on every call. */
-export interface MerchantStockDecisionReader {
+interface MerchantStockDecisionReader {
   get(
     merchantPubkey: string,
     orderId: string,
@@ -248,7 +248,7 @@ export interface MerchantStockDecisionReader {
   ): ProductStockDecision | null
 }
 
-export interface MerchantOrderStockViewInput {
+interface MerchantOrderStockViewInput {
   merchantPubkey: string | null
   selected: MerchantConversationSummary | null
   orderSummary: OrderSummary | null

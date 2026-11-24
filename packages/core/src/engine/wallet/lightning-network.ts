@@ -1,20 +1,12 @@
 import { config } from "../../config"
 import {
   getCashAppLightningUrl as getCashAppLightningUrlOn,
-  getExpectedLightningNetworks as getExpectedLightningNetworksOn,
   getLightningNetworkMismatchMessage as getLightningNetworkMismatchMessageOn,
   isInvoiceCompatibleWithCurrentNetwork as isInvoiceCompatibleWithNetwork,
-  parseOmfZapoutReceipt as parseOmfZapoutReceiptOn,
-  parseVerifiedOmfZapoutReceipt as parseVerifiedOmfZapoutReceiptOn,
   validateLightningInvoiceForPayment as validateLightningInvoiceForPaymentOn,
   validateZapReceiptEvent,
-  verifyOmfZapoutReceiptAuthority as verifyOmfZapoutReceiptAuthorityOn,
   type LightningInvoiceNetwork,
   type LightningInvoiceValidation,
-  type OmfZapoutReceipt,
-  type OmfZapoutReceiptAuthorityVerificationResult,
-  type OmfZapoutReceiptEvent,
-  type ParseVerifiedOmfZapoutReceiptOptions,
 } from "../../protocol/checkout"
 import { EVENT_KINDS, type SignedPublicNostrEvent } from "../../protocol/kernel"
 import {
@@ -45,10 +37,6 @@ export function getCashAppLightningUrl(
   )
 }
 
-export function getExpectedLightningNetworks(): LightningInvoiceNetwork[] {
-  return getExpectedLightningNetworksOn(config.lightningNetwork)
-}
-
 export function isInvoiceCompatibleWithCurrentNetwork(
   invoice: string
 ): boolean {
@@ -74,34 +62,6 @@ export function validateLightningInvoiceForPayment(input: {
     ...input,
     lightningNetwork: config.lightningNetwork,
   })
-}
-
-export function parseOmfZapoutReceipt(
-  event: OmfZapoutReceiptEvent
-): OmfZapoutReceipt | null {
-  return parseOmfZapoutReceiptOn(event, config.lightningNetwork)
-}
-
-export async function verifyOmfZapoutReceiptAuthority(
-  event: OmfZapoutReceiptEvent,
-  options: ParseVerifiedOmfZapoutReceiptOptions = {}
-): Promise<OmfZapoutReceiptAuthorityVerificationResult> {
-  return verifyOmfZapoutReceiptAuthorityOn(
-    event,
-    config.lightningNetwork,
-    options
-  )
-}
-
-export async function parseVerifiedOmfZapoutReceipt(
-  event: OmfZapoutReceiptEvent,
-  options: ParseVerifiedOmfZapoutReceiptOptions = {}
-): Promise<OmfZapoutReceipt | null> {
-  return parseVerifiedOmfZapoutReceiptOn(
-    event,
-    config.lightningNetwork,
-    options
-  )
 }
 
 export async function waitForZapReceipt({

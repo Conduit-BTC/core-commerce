@@ -5,9 +5,9 @@ import {
   type ConduitBuildInfo,
 } from "./build-info"
 
-export type BugReportAppId = "market" | "merchant"
+type BugReportAppId = "market" | "merchant"
 
-export interface BugReportUrlInput {
+interface BugReportUrlInput {
   app: BugReportAppId
   route?: string | null
   buildInfo?: ConduitBuildInfo
@@ -16,10 +16,6 @@ export interface BugReportUrlInput {
 const appLabels: Record<BugReportAppId, string> = {
   market: "Conduit Market",
   merchant: "Conduit Merchant Portal",
-}
-
-export function getBugReportAppLabel(app: BugReportAppId): string {
-  return appLabels[app]
 }
 
 export function buildBugReportUrl({

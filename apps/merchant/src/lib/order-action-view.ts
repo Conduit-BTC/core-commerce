@@ -1,4 +1,4 @@
-export interface MerchantOrderCancellationCopy {
+interface MerchantOrderCancellationCopy {
   title: string
   description: string
   confirmLabel: string

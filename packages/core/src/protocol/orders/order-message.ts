@@ -36,7 +36,7 @@ import {
 /**
  * Parse a Conduit MVP order rumor event (kind 16) from its JSON content.
  */
-export function parseOrderRumorEvent(
+function parseOrderRumorEvent(
   event: Pick<PrivateMessageEvent, "content">
 ): OrderSchema {
   const parsed = JSON.parse(event.content || "{}") as unknown
@@ -209,7 +209,7 @@ const lightningPaymentProofInputSchema = z
     }
   })
 
-export type BuildLightningPaymentProofMessageInput = z.input<
+type BuildLightningPaymentProofMessageInput = z.input<
   typeof lightningPaymentProofInputSchema
 >
 

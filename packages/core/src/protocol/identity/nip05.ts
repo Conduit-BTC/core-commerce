@@ -3,7 +3,7 @@ import { isPublicNetworkHostname } from "../network"
 
 export type Nip05VerificationStatus = "valid" | "invalid" | "unknown"
 
-export interface ParsedNip05Identifier {
+interface ParsedNip05Identifier {
   name: string
   domain: string
   normalizedIdentifier: string

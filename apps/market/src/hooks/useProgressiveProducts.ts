@@ -94,7 +94,7 @@ type ProgressiveListQuery =
       enabled?: boolean
     }
 
-export interface ProgressiveProductsResult {
+interface ProgressiveProductsResult {
   products: Product[]
   /** Retained cache records preserve signed metadata for local reconciliation. */
   cachedProductRecords: CommerceProductRecord[]
@@ -828,7 +828,7 @@ export function useProgressiveProductDetail(
   }
 }
 
-export function isProductDetailInitialLoading({
+function isProductDetailInitialLoading({
   product,
   cachePending,
   networkPending,

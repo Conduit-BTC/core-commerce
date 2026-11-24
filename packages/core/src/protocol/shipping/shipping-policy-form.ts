@@ -14,13 +14,13 @@ import {
 } from "../pricing"
 import { parsePlainDecimalAmount } from "../pricing/product-price-form"
 
-export interface ShippingBandDraft {
+interface ShippingBandDraft {
   id: string
   maxWeight: string
   price: string
 }
 
-export interface ShippingRuleDraft {
+interface ShippingRuleDraft {
   id: string
   country: string
   subdivision: string

@@ -1,6 +1,6 @@
-import type { NwcConnection, NwcGetInfoResult } from "./nwc"
+import type { NwcConnection } from "./nwc"
 
-export type NwcDiagnosticCode =
+type NwcDiagnosticCode =
   | "invalid_uri"
   | "private_relay"
   | "non_wss_relay"
@@ -12,9 +12,9 @@ export type NwcDiagnosticCode =
   | "ambiguous_timeout"
   | "unknown"
 
-export type NwcDiagnosticSeverity = "info" | "warning" | "error"
+type NwcDiagnosticSeverity = "info" | "warning" | "error"
 
-export interface NwcDiagnostic {
+interface NwcDiagnostic {
   code: NwcDiagnosticCode
   severity: NwcDiagnosticSeverity
   title: string
@@ -24,7 +24,7 @@ export interface NwcDiagnostic {
   safeManualFallback: boolean
 }
 
-export function sanitizeNwcRelayHosts(
+function sanitizeNwcRelayHosts(
   relays: readonly string[] | undefined
 ): string[] {
   return Array.from(
@@ -42,109 +42,6 @@ export function sanitizeNwcRelayHosts(
   )
 }
 
-function isPrivateHostname(hostname: string): boolean {
-  const normalized = hostname.toLowerCase()
-  if (
-    normalized === "localhost" ||
-    normalized.endsWith(".localhost") ||
-    normalized.endsWith(".local")
-  ) {
-    return true
-  }
-  if (normalized === "::1" || normalized === "[::1]") return true
-
-  const ipv4 = normalized.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
-  if (!ipv4) return false
-
-  const first = Number(ipv4[1])
-  const second = Number(ipv4[2])
-  if (first === 10 || first === 127) return true
-  if (first === 169 && second === 254) return true
-  if (first === 192 && second === 168) return true
-  if (first === 172 && second >= 16 && second <= 31) return true
-
-  return false
-}
-
-export function getNwcRelayDiagnostics(
-  connection: Pick<NwcConnection, "relays"> | null | undefined
-): NwcDiagnostic[] {
-  const diagnostics: NwcDiagnostic[] = []
-
-  for (const relay of connection?.relays ?? []) {
-    try {
-      const url = new URL(relay)
-      const relayHost = url.host
-      if (url.protocol !== "wss:") {
-        diagnostics.push({
-          code: "non_wss_relay",
-          severity: "warning",
-          title: "NWC relay is not a secure websocket",
-          detail:
-            "Browser checkout should use a public wss:// NWC relay. Non-secure or unsupported relay URLs often fail from deployed previews.",
-          action:
-            "Create a new wallet app connection that uses a public wss:// NWC relay.",
-          relayHosts: [relayHost],
-          safeManualFallback: true,
-        })
-      }
-      if (isPrivateHostname(url.hostname)) {
-        diagnostics.push({
-          code: "private_relay",
-          severity: "warning",
-          title: "NWC relay is local or private",
-          detail:
-            "This wallet connection points at a localhost or private-network relay. It may work only on the machine running the wallet, not from a deployed Market preview.",
-          action:
-            "For Alby Hub or local wallets, create a fresh app connection that uses a public NWC relay.",
-          relayHosts: [relayHost],
-          safeManualFallback: true,
-        })
-      }
-    } catch {
-      diagnostics.push({
-        code: "invalid_uri",
-        severity: "error",
-        title: "NWC relay URL is invalid",
-        detail:
-          "The saved wallet connection includes a relay URL Conduit cannot parse.",
-        action: "Replace this wallet connection with a new NWC app connection.",
-        safeManualFallback: true,
-      })
-    }
-  }
-
-  return dedupeDiagnostics(diagnostics)
-}
-
-export function getInvalidNwcUriDiagnostic(): NwcDiagnostic {
-  return {
-    code: "invalid_uri",
-    severity: "error",
-    title: "Invalid NWC connection string",
-    detail:
-      "Conduit could not parse this nostr+walletconnect:// connection string.",
-    action: "Copy a fresh NWC app connection from your Lightning wallet.",
-    safeManualFallback: true,
-  }
-}
-
-function getNwcRelayUnreachableDiagnostic(
-  connection: Pick<NwcConnection, "relays">
-): NwcDiagnostic {
-  return {
-    code: "relay_unreachable",
-    severity: "warning",
-    title: "NWC relay unreachable",
-    detail:
-      "Conduit could not confirm this wallet connection through its NWC relay.",
-    action:
-      "Retry after the wallet relay is online or replace this wallet connection.",
-    relayHosts: sanitizeNwcRelayHosts(connection.relays),
-    safeManualFallback: true,
-  }
-}
-
 /**
  * NIP-47 error codes whose documented meaning is that the wallet service
  * refused the request instead of attempting the payment.
@@ -155,7 +52,7 @@ function getNwcRelayUnreachableDiagnostic(
  * `PAYMENT_FAILED` as also covering a timeout, so the payment may still be in
  * flight. Any other or missing code is treated the same way.
  */
-export const NWC_WALLET_REFUSAL_ERROR_CODES = [
+const NWC_WALLET_REFUSAL_ERROR_CODES = [
   "INSUFFICIENT_BALANCE",
   "NOT_IMPLEMENTED",
   "QUOTA_EXCEEDED",
@@ -165,8 +62,7 @@ export const NWC_WALLET_REFUSAL_ERROR_CODES = [
   "UNSUPPORTED_ENCRYPTION",
 ] as const
 
-export type NwcWalletRefusalErrorCode =
-  (typeof NWC_WALLET_REFUSAL_ERROR_CODES)[number]
+type NwcWalletRefusalErrorCode = (typeof NWC_WALLET_REFUSAL_ERROR_CODES)[number]
 
 /**
  * Diagnostic codes that only occur before Conduit asks the wallet to pay, so
@@ -323,49 +219,4 @@ export function classifyNwcPaymentError(
     relayHosts,
     safeManualFallback: false,
   }
-}
-
-export function getNwcConnectionDiagnostics({
-  connection,
-  info,
-  status,
-  error,
-}: {
-  connection: NwcConnection | null
-  info: NwcGetInfoResult | null
-  status?: string
-  error?: string | null
-}): NwcDiagnostic[] {
-  const diagnostics = [...getNwcRelayDiagnostics(connection)]
-
-  if (connection && info && !info.methods.includes("pay_invoice")) {
-    diagnostics.push({
-      code: "unsupported_pay_invoice",
-      severity: "warning",
-      title: "Wallet cannot pay invoices through NWC",
-      detail:
-        "This app connection does not advertise pay_invoice support, so fast checkout cannot use it for outgoing payments.",
-      action:
-        "Create a wallet app connection with outgoing payment permission enabled.",
-      safeManualFallback: true,
-    })
-  }
-
-  if (connection && status === "unreachable") {
-    diagnostics.push(getNwcRelayUnreachableDiagnostic(connection))
-  } else if (connection && error) {
-    diagnostics.push(classifyNwcPaymentError(error ?? "", connection))
-  }
-
-  return dedupeDiagnostics(diagnostics)
-}
-
-function dedupeDiagnostics(diagnostics: NwcDiagnostic[]): NwcDiagnostic[] {
-  const seen = new Set<string>()
-  return diagnostics.filter((diagnostic) => {
-    const key = `${diagnostic.code}:${diagnostic.relayHosts?.join(",") ?? ""}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
 }

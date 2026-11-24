@@ -241,9 +241,7 @@ export const shippingPolicyQuoteSchema = z
       })
   })
 export type ShippingPolicyQuote = z.infer<typeof shippingPolicyQuoteSchema>
-export type ShippingPolicyQuoteV1 = z.infer<typeof shippingPolicyQuoteV1Schema>
-export type ShippingPolicyQuoteV2 = z.infer<typeof shippingPolicyQuoteV2Schema>
-export interface ShippingPolicyQuoteItem {
+interface ShippingPolicyQuoteItem {
   productId: string
   productEventId: string
   productCreatedAt: number
@@ -257,12 +255,12 @@ export interface ShippingPolicyQuoteItem {
   format?: "physical" | "digital"
   fulfillmentType?: "shipping" | "digital"
 }
-export interface ShippingPolicyDestination {
+interface ShippingPolicyDestination {
   country: string
   subdivision?: string
   postalCode?: string
 }
-export type ShippingPolicyQuoteResult =
+type ShippingPolicyQuoteResult =
   | { status: "quoted"; quote: ShippingPolicyQuote }
   | {
       status:
@@ -276,7 +274,7 @@ export type ShippingPolicyQuoteResult =
         | "rate_required"
     }
 
-export interface ShippingPolicyPreviewItem {
+interface ShippingPolicyPreviewItem {
   weightGrams?: number
   shippingWeightAllowanceGrams?: number
   shippingHandling?: SourcePriceQuote
@@ -286,7 +284,7 @@ export interface ShippingPolicyPreviewItem {
   format?: "physical" | "digital"
   fulfillmentType?: "shipping" | "digital"
 }
-export type ShippingPolicyCalculation = Pick<
+type ShippingPolicyCalculation = Pick<
   ShippingPolicyQuote,
   | "currency"
   | "combinedWeightGrams"
@@ -299,7 +297,7 @@ export type ShippingPolicyCalculation = Pick<
   | "destination"
   | "rule"
 >
-export type ShippingPolicyPreviewResult =
+type ShippingPolicyPreviewResult =
   | ({ status: "quoted"; amountSats?: number } & ShippingPolicyCalculation)
   | Exclude<ShippingPolicyQuoteResult, { status: "quoted" }>
 

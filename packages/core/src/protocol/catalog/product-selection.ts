@@ -48,9 +48,7 @@ function isValidProductImageUrl(url: string | undefined): boolean {
   return normalizePublicMediaUrl(url) !== null
 }
 
-export function hasMarketProductImage(
-  product: Pick<Product, "images">
-): boolean {
+function hasMarketProductImage(product: Pick<Product, "images">): boolean {
   return product.images.some((image) => isValidProductImageUrl(image.url))
 }
 

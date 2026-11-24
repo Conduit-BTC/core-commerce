@@ -18,18 +18,17 @@ import { isKnownOrderStatus, type KnownOrderStatus } from "./order-schema"
 import type { ParsedOrderMessage } from "./order-message"
 import type { PaymentEvidenceKind } from "./model"
 
-export type OrderStatusTone =
-  "success" | "info" | "warning" | "error" | "neutral"
+type OrderStatusTone = "success" | "info" | "warning" | "error" | "neutral"
 
 export interface OrderStatusDisplay {
   tone: OrderStatusTone
   label: string
 }
 
-export type OrderTimelineStepStatus =
+type OrderTimelineStepStatus =
   "waiting" | "in_progress" | "complete" | "failed" | "retry_needed"
 
-export interface OrderTimelineStep {
+interface OrderTimelineStep {
   key: string
   title: string
   subtitle?: string
@@ -37,7 +36,7 @@ export interface OrderTimelineStep {
   label?: string
 }
 
-export interface MerchantOrderCancellation {
+interface MerchantOrderCancellation {
   /** Immutable id of the currently observed cancellation event. */
   eventId: string
   /** Non-terminal status restored by an explicit correction. */
@@ -96,7 +95,7 @@ type MerchantStatusMessage = Extract<
   { type: "status_update" }
 >
 
-export interface EffectiveMerchantOrderStatus {
+interface EffectiveMerchantOrderStatus {
   /** Latest effective status, including forward-compatible values. */
   status: string | null
   /** Latest effective status understood by this client. */
@@ -106,7 +105,7 @@ export interface EffectiveMerchantOrderStatus {
   reopenedCancellationId?: string
 }
 
-export interface MerchantOrderParticipants {
+interface MerchantOrderParticipants {
   buyerPubkey: string
   merchantPubkey: string
 }
@@ -330,7 +329,7 @@ function toState(
   return input
 }
 
-export function getMerchantOrderFulfillmentMode(
+function getMerchantOrderFulfillmentMode(
   state: Pick<MerchantOrderState, "fulfillmentMode" | "requiresShipping">
 ): "shipping" | "digital" | "unknown" {
   if (state.fulfillmentMode) return state.fulfillmentMode
@@ -644,7 +643,7 @@ export function buildOrderStatusTimeline(
   return rows
 }
 
-export type MerchantOrderActionKind = "primary" | "destructive"
+type MerchantOrderActionKind = "primary" | "destructive"
 
 export interface MerchantOrderAction {
   action:

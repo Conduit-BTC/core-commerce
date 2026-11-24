@@ -13,7 +13,7 @@ import {
 
 type Coverage = "complete" | "partial" | "unavailable"
 
-export type MerchantInventoryRecoveryResult =
+type MerchantInventoryRecoveryResult =
   | {
       state: "ready"
       coverage: Coverage

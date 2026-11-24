@@ -96,7 +96,7 @@ export interface InboxTransportDeliveryRow {
 }
 
 /** Encrypted domain replay metadata, never a relay job or payment observation. */
-export interface InboxDeliveryCheckpointRow {
+interface InboxDeliveryCheckpointRow {
   id: string
   accountPubkey: string
   value: InboxCipher

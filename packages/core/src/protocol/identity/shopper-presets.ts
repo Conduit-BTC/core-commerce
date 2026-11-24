@@ -24,8 +24,8 @@ export const SHOPPER_PRESETS_KDF = {
 } as const
 export const SHOPPER_PRESETS_NONCE_LENGTH = 24
 export const MAX_SHOPPER_PRESETS_PLAINTEXT_BYTES = 8_192
-export const MAX_SHOPPER_PRESETS_ENVELOPE_BYTES = 16_384
-export const SHOPPER_PRESET_PASSWORD_MIN_CHARACTERS = 16
+const MAX_SHOPPER_PRESETS_ENVELOPE_BYTES = 16_384
+const SHOPPER_PRESET_PASSWORD_MIN_CHARACTERS = 16
 export const SHOPPER_PRESET_PASSWORD_MAX_BYTES = 1_024
 
 export const SHOPPER_PAYMENT_RAILS = [
@@ -119,7 +119,7 @@ const base64UrlSchema = z
   .string()
   .regex(/^[A-Za-z0-9_-]+$/, "Invalid base64url value")
 
-export const shopperPresetsEnvelopeSchema = z
+const shopperPresetsEnvelopeSchema = z
   .object({
     format: z.literal(SHOPPER_PRESETS_FORMAT),
     version: z.literal(SHOPPER_PRESETS_VERSION),
@@ -263,7 +263,7 @@ export function serializeShopperPresetsEnvelope(
   return JSON.stringify(parsed)
 }
 
-export function parseShopperPresetsPlaintext(
+function parseShopperPresetsPlaintext(
   plaintext: string
 ): ShopperPresetsDocument {
   if (

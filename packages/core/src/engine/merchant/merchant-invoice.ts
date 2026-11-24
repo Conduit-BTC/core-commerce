@@ -61,7 +61,7 @@ export type CreateMerchantInvoiceInput = MerchantInvoiceScope & {
   shouldContinue?: () => boolean
 }
 
-export interface MerchantInvoiceLockManager {
+interface MerchantInvoiceLockManager {
   request<T>(
     name: string,
     options: { mode: "exclusive"; ifAvailable: true },

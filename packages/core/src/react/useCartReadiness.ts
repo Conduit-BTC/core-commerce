@@ -51,7 +51,7 @@ export type MerchantCartReadiness = {
   refresh: () => Promise<MerchantCartRefreshResult>
 }
 
-export type CartReadiness = {
+type CartReadiness = {
   byPurchase: ReadonlyMap<string, MerchantCartReadiness>
   hasUnavailableItems: boolean
   hasInsufficientStockItems: boolean
@@ -82,13 +82,13 @@ export function merchantCartAvailabilityQueryKey(
   ]
 }
 
-export type CartAvailabilityReadScope = {
+type CartAvailabilityReadScope = {
   purchaseId: string
   merchantPubkey: string
   productIds: string[]
 }
 
-export function getCartAvailabilityReadScopes(
+function getCartAvailabilityReadScopes(
   items: CartItem[]
 ): CartAvailabilityReadScope[] {
   return groupCartPurchases(items).map((group) => ({
@@ -273,7 +273,7 @@ export function useCartReadiness(
   }, [purchaseGroups, queries])
 }
 
-export function merchantLnurlPreflightQueryKey(
+function merchantLnurlPreflightQueryKey(
   normalizedLud16: string | null
 ): readonly unknown[] {
   return ["merchant-lnurl-pay-metadata", normalizedLud16]

@@ -2,8 +2,8 @@ import type { NostrEventSigner } from "../ports/nostr-event-signer"
 import { isAccountAuthMethod } from "../../protocol/identity/auth-session"
 import { normalizeHexPubkey } from "../../protocol/kernel/pubkey"
 
-export type ProtectedReadOperation = "private_inbox_read"
-export type ProtectedReadAuthPolicy = "required" | "when_challenged"
+type ProtectedReadOperation = "private_inbox_read"
+type ProtectedReadAuthPolicy = "required" | "when_challenged"
 type ProtectedReadSessionAuthenticationSuppression =
   | "signer_authorization_denied"
   | "authentication_timed_out"
@@ -23,7 +23,7 @@ export type ProtectedReadRelayAuthenticationSuppression =
   | "protocol_invalid"
   | "protocol_limit_exceeded"
 
-export type ProtectedReadAuthenticationSuppression =
+type ProtectedReadAuthenticationSuppression =
   | ProtectedReadSessionAuthenticationSuppression
   | ProtectedReadRelayAuthenticationSuppression
 

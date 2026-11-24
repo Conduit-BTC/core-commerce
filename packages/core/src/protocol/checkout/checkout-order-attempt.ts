@@ -42,17 +42,6 @@ export function doesCartMatchOrderAttempt(
   )
 }
 
-export function requiresCheckoutOrderRecovery(input: {
-  checkoutRecoveryPending?: boolean
-  hasAttemptLocator: boolean
-  hasGuestKey: boolean
-}): boolean {
-  return (
-    input.checkoutRecoveryPending === true &&
-    (input.hasAttemptLocator || input.hasGuestKey)
-  )
-}
-
 export function hasCheckoutPaymentProgress(input: {
   paymentStatus: string
   invoiceStatus: string

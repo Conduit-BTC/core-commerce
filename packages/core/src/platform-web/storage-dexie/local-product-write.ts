@@ -19,10 +19,7 @@ import {
   withLocalProductCoordinateLocks,
   readCurrentProductWriteRevision,
 } from "./local-product-coordinate-lock"
-export {
-  readCurrentProductWriteRevision,
-  withLocalProductCoordinateLocks,
-} from "./local-product-coordinate-lock"
+export { readCurrentProductWriteRevision } from "./local-product-coordinate-lock"
 import {
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,
@@ -117,101 +114,6 @@ function isExactRejectedRecoveryAncestor(
       (successor) => successor.id === successorId
     )
   )
-}
-
-/** A read-side guard only; the signed stage rechecks these facts atomically. */
-async function isCurrentExactListingRecovery(
-  previous: ProductListingDeliveryJob,
-  listings: readonly ProductListingDeliveryJob[]
-): Promise<boolean> {
-  const byId = new Map(listings.map((job) => [job.id, job]))
-  const lineage = [
-    previous,
-    ...listings.filter(
-      (job) =>
-        job.id !== previous.id &&
-        getExactRejectedListingSuccessors(job, byId).some(
-          (successor) => successor.id === previous.id
-        )
-    ),
-  ]
-  try {
-    const addresses = new Set<string>()
-    for (const event of previous.signedEvents) {
-      const addressId = productAddressId(event)
-      if (
-        event.pubkey !== previous.merchantPubkey ||
-        addresses.has(addressId)
-      ) {
-        return false
-      }
-      addresses.add(addressId)
-      const [current, exactTombstone, pendingStock] = await Promise.all([
-        readCurrentProductWriteRevision(addressId),
-        db.productTombstones.get(`e:${previous.merchantPubkey}:${event.id}`),
-        db.localProductStockCheckpoints
-          .where("productAddressId")
-          .equals(addressId)
-          .filter((checkpoint) => checkpoint.state === "pending")
-          .first(),
-      ])
-      if (
-        current.eventId !== event.id ||
-        event.created_at <= current.deletionCreatedAt ||
-        exactTombstone ||
-        pendingStock
-      ) {
-        return false
-      }
-    }
-    for (const job of lineage) {
-      if (
-        job.companionDeletionJobId !== undefined ||
-        (job.prerequisiteShippingEventIds?.length ?? 0) > 0
-      ) {
-        return false
-      }
-      for (const event of job.signedEvents) {
-        const checkpoint = await db.localProductStockCheckpoints
-          .where("productAddressId")
-          .equals(productAddressId(event))
-          .filter((item) => item.signedEventId === event.id)
-          .first()
-        if (checkpoint) return false
-      }
-    }
-    const deletions = await db.productDeletionOutbox.toArray()
-    return !deletions.some(
-      (job) =>
-        job.signedEvent.pubkey === previous.merchantPubkey &&
-        job.state !== "delivered" &&
-        job.state !== "superseded_unpublished" &&
-        job.signedEvent.tags.some(
-          ([name, value]) => name === "a" && addresses.has(value)
-        )
-    )
-  } catch {
-    return false
-  }
-}
-
-export async function getRequiredProductListingRecoveryRelayUrls(
-  previousId: string
-): Promise<string[]> {
-  const previous = await db.productListingOutbox.get(previousId)
-  if (!previous) throw new Error("Rejected product recovery is not exact")
-  const listings = await db.productListingOutbox
-    .where("merchantPubkey")
-    .equals(previous.merchantPubkey)
-    .toArray()
-  const required = requiredProductListingRecoveryRelayUrls(previousId, listings)
-  if (
-    required === null ||
-    !(await isCurrentExactListingRecovery(previous, listings))
-  ) {
-    throw new Error("Rejected product recovery is not exact")
-  }
-  return required
 }
 
 /**
@@ -492,7 +394,7 @@ async function assertNoConflictingProductDeliveryJobs(input: {
  * retain their original delivery and source-relay authority for manual repair.
  * No signer or relay I/O is allowed.
  */
-export async function retireSupersededStagedProductWrite(input: {
+async function retireSupersededStagedProductWrite(input: {
   listingJobId: string
   winningSignedEvents: readonly SignedPublicNostrEvent[]
   now?: () => number

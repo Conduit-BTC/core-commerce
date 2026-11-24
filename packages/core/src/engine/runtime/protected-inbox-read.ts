@@ -14,7 +14,7 @@ import {
 import type { SignedNostrEvent } from "../ports/nostr-event-signer"
 import type { ProtectedReadAuthorization } from "../account/protected-read-authorization"
 
-export type ProtectedInboxCoverage = "complete" | "partial" | "unavailable"
+type ProtectedInboxCoverage = "complete" | "partial" | "unavailable"
 
 export interface ProtectedInboxAuthSummary {
   state: "not_challenged" | "authenticated" | "partial" | "unavailable"

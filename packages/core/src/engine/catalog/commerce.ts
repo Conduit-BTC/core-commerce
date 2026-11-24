@@ -29,14 +29,10 @@ import {
   type ProductAvailabilityIssue,
 } from "../../protocol/catalog/commerce-read-model"
 import type {
-  BuyerConversationSummary,
-  ConversationDetail,
-  ConversationDetailQuery,
   ConversationListQuery,
   MerchantConversationSummary,
 } from "../../protocol/orders/order-conversation-summary"
 import type {
-  DirectConversationSummary,
   DirectMessageThread,
   DirectMessageThreadQuery,
 } from "../../protocol/messaging/direct-conversation"
@@ -54,18 +50,12 @@ import {
   getCachedMarketplaceProducts as readCachedMarketplaceProducts,
   type MarketplaceReadDependencies,
 } from "./product-reads"
-import { groupOrderConversationMessages } from "../../protocol/orders"
-import {
-  cachedDirectMessageRow,
-  parseCachedDirectMessage,
-} from "../../protocol/messaging"
 import type { Filter } from "nostr-tools"
 import {
   getCommerceInbox as getDefaultCommerceInbox,
   type CommerceInbox,
   type CommerceInboxSnapshot,
 } from "../messaging/commerce-inbox"
-import { getAccountSigner } from "../account/session-signer"
 import type { CachedOrderMessage, CachedProfile, StoredMessage } from "../../db"
 import { config } from "../../config"
 import { configuredRelayTargets } from "../account/account-network-local-state"
@@ -74,10 +64,9 @@ import {
   relayTargetsFromUrls,
   type RelayTarget,
 } from "../../protocol/network/relay-authority"
-import type { Profile } from "../../types"
+import type { Profile } from "../../protocol/identity"
 import {
   filterExactProductRecordsForRead as selectExactProductRecordsForRead,
-  reconcileProductRecordsWithRevisions as reconcileSelectedProductRevisions,
   reconcileProductRecordsWithDeletions as reconcileSelectedProductDeletions,
   withProductFamilyReadEvidence,
   mergeProductRecordSources,
@@ -195,7 +184,7 @@ const PRODUCT_VARIATION_EVENT_LIMIT = 200
  * Distinguishes "no declaration exists" from "the lookup or read degraded" so
  * surfaces never render a false "not declared" or a false empty inbox.
  */
-export interface PrivateInboxReadStatus {
+interface PrivateInboxReadStatus {
   declarationState: InboxDeclarationState
   coverage: InboxReadCoverage
   readSource: InboxReadSource
@@ -261,7 +250,7 @@ export interface CommerceResult<T> {
   meta: CommerceQueryMeta
 }
 
-export interface FollowListQueryMeta extends CommerceQueryMeta {
+interface FollowListQueryMeta extends CommerceQueryMeta {
   /**
    * True when a verified signed kind-3 snapshot is available. This
    * distinguishes an intentional empty contact list from a bounded read that
@@ -395,7 +384,7 @@ export interface ProfileBatchQuery {
   onProgress?: (result: ProfileBatchResult) => void
 }
 
-export interface FollowListQuery {
+interface FollowListQuery {
   readScope?: PublicReadScope
   pubkey: string
   accountPubkey?: string | null
@@ -1259,14 +1248,6 @@ function contextualRelayHints(
     publicRelayUrls: uniqueStrings(publicRelayUrls),
     authenticatedAuthorRelayUrls: uniqueStrings(authenticatedAuthorRelayUrls),
   }
-}
-
-/** Re-project only existing targets after merging stronger local dependencies. */
-export function reconcileProductRecordsWithRevisions(
-  records: CommerceProductRecord[],
-  revisions: readonly CommerceProductRecord[]
-): CommerceProductRecord[] {
-  return reconcileSelectedProductRevisions(records, revisions, now)
 }
 
 /** Remove only records contradicted by observed NIP-09 evidence. */
@@ -3779,34 +3760,6 @@ async function resolvePrincipalInboxDeclaration(
   })
 }
 
-async function loadCachedDirectMessages(
-  principalPubkey: string
-): Promise<StoredMessage[]> {
-  if (testOverrides.getCachedDirectMessages)
-    return await testOverrides.getCachedDirectMessages(principalPubkey)
-  const owner = getCommerceInbox(principalPubkey)
-  await owner.initialize()
-  const snapshot = owner.getSnapshot()
-  return snapshot.directMessages.map((message) =>
-    cachedDirectMessageRow(message, snapshot.unreadIds.has(message.id) ? 0 : 1)
-  )
-}
-
-async function storeCachedDirectMessages(rows: StoredMessage[]): Promise<void> {
-  if (testOverrides.putCachedDirectMessages)
-    return await testOverrides.putCachedDirectMessages(rows)
-  const signer = getAccountSigner()
-  if (!signer) return
-  const owner = getCommerceInbox(signer.pubkey)
-  await owner.initialize()
-  for (const row of rows)
-    await owner.store.putProjection(
-      { kind: "direct", message: parseCachedDirectMessage(row) },
-      row.read
-    )
-  await owner.refresh()
-}
-
 async function fetchParsedDirectMessages(
   principalPubkey: string
 ): Promise<RawDirectMessageFetchResult> {
@@ -3822,69 +3775,6 @@ async function fetchParsedDirectMessages(
     decryptFailures: snapshot.decryptFailures,
     legacyDecryptFailures: snapshot.legacyDecryptFailures,
     inbox: ownerInboxStatus(snapshot),
-  }
-}
-
-export async function getBuyerConversationList(
-  query: ConversationListQuery
-): Promise<CommerceResult<BuyerConversationSummary[]>> {
-  const result = await fetchParsedOrderMessages(query.principalPubkey)
-  return {
-    data: buildBuyerConversationSummaries(
-      result.messages,
-      query.principalPubkey
-    )
-      .filter(
-        (conversation) =>
-          !query.counterpartyPubkey ||
-          conversation.merchantPubkey === query.counterpartyPubkey
-      )
-      .slice(0, query.limit),
-    meta: createMeta(
-      "protected_conversation_list",
-      result.source,
-      CONVERSATION_CAPABILITIES,
-      {
-        stale: result.stale,
-        decryptFailures: result.decryptFailures,
-        inbox: result.inbox,
-      }
-    ),
-  }
-}
-
-export async function getCachedBuyerConversationList(
-  query: ConversationListQuery
-): Promise<CommerceResult<BuyerConversationSummary[]>> {
-  const cached = await loadCachedOrderMessages(query.principalPubkey)
-  const messages = cached
-    .flatMap((row) => {
-      try {
-        return [JSON.parse(row.rawContent) as ParsedOrderMessage]
-      } catch {
-        return []
-      }
-    })
-    .sort((a, b) => a.createdAt - b.createdAt)
-  const conversations = buildBuyerConversationSummaries(
-    messages,
-    query.principalPubkey
-  )
-    .filter(
-      (conversation) =>
-        !query.counterpartyPubkey ||
-        conversation.merchantPubkey === query.counterpartyPubkey
-    )
-    .slice(0, query.limit)
-
-  return {
-    data: conversations,
-    meta: createMeta(
-      "protected_conversation_list",
-      "local_cache",
-      CONVERSATION_CAPABILITIES,
-      { stale: true, degraded: conversations.length > 0 }
-    ),
   }
 }
 
@@ -3951,115 +3841,7 @@ export async function getCachedMerchantConversationList(
   }
 }
 
-export async function getConversationDetail(
-  query: ConversationDetailQuery
-): Promise<CommerceResult<ConversationDetail | null>> {
-  const result = await fetchParsedOrderMessages(query.principalPubkey)
-  const orderGroups = groupOrderConversationMessages(
-    result.messages,
-    query.principalPubkey
-  ).filter((group) => group.orderId === query.orderId)
-  const groups = orderGroups.filter(
-    (group) =>
-      (query.role === "buyer" ? group.buyerPubkey : group.merchantPubkey) ===
-        query.principalPubkey &&
-      (!query.counterpartyPubkey ||
-        (query.role === "buyer" ? group.merchantPubkey : group.buyerPubkey) ===
-          query.counterpartyPubkey)
-  )
-  // An explicit participant can inspect plain replies before the original
-  // order arrives. A role-conflicting order never falls back to these notes.
-  const messages =
-    groups.length === 1
-      ? groups[0]!.messages
-      : orderGroups.length === 0 &&
-          query.counterpartyPubkey &&
-          !result.messages.some(
-            (message) =>
-              message.orderId === query.orderId &&
-              message.type !== "message" &&
-              ((message.senderPubkey === query.principalPubkey &&
-                message.recipientPubkey === query.counterpartyPubkey) ||
-                (message.recipientPubkey === query.principalPubkey &&
-                  message.senderPubkey === query.counterpartyPubkey))
-          )
-        ? result.messages.filter(
-            (message) =>
-              message.orderId === query.orderId &&
-              message.type === "message" &&
-              ((message.senderPubkey === query.principalPubkey &&
-                message.recipientPubkey === query.counterpartyPubkey) ||
-                (message.recipientPubkey === query.principalPubkey &&
-                  message.senderPubkey === query.counterpartyPubkey))
-          )
-        : []
-  return {
-    data: messages.length > 0 ? { orderId: query.orderId, messages } : null,
-    meta: createMeta(
-      "conversation_detail",
-      result.source,
-      CONVERSATION_CAPABILITIES,
-      {
-        stale: result.stale,
-        decryptFailures: result.decryptFailures,
-        inbox: result.inbox,
-      }
-    ),
-  }
-}
-
 // --- General direct messages (kind 14), threaded by counterparty pubkey ---
-
-export async function getDirectMessageConversationList(
-  query: ConversationListQuery
-): Promise<CommerceResult<DirectConversationSummary[]>> {
-  const result = await fetchParsedDirectMessages(query.principalPubkey)
-  return {
-    data: buildDirectConversationSummaries(
-      result.messages,
-      query.principalPubkey,
-      result.unreadMessageIds
-    ),
-    meta: createMeta(
-      "protected_conversation_list",
-      result.source,
-      CONVERSATION_CAPABILITIES,
-      {
-        stale: result.stale,
-        decryptFailures: result.decryptFailures,
-        legacyDecryptFailures: result.legacyDecryptFailures,
-        inbox: result.inbox,
-      }
-    ),
-  }
-}
-
-export async function getCachedDirectMessageConversationList(
-  query: ConversationListQuery
-): Promise<CommerceResult<DirectConversationSummary[]>> {
-  const cached = await loadCachedDirectMessages(query.principalPubkey)
-  const messages = cached
-    .map(parseCachedDirectMessage)
-    .sort((a, b) => a.createdAt - b.createdAt)
-  const unreadMessageIds = new Set(
-    cached.filter((row) => row.read === 0).map((row) => row.id)
-  )
-  const limited =
-    query.limit && query.limit > 0 ? messages.slice(-query.limit) : messages
-  return {
-    data: buildDirectConversationSummaries(
-      limited,
-      query.principalPubkey,
-      unreadMessageIds
-    ),
-    meta: createMeta(
-      "protected_conversation_list",
-      "local_cache",
-      CONVERSATION_CAPABILITIES,
-      { stale: true, degraded: limited.length > 0 }
-    ),
-  }
-}
 
 export async function getDirectMessageThread(
   query: DirectMessageThreadQuery
@@ -4091,13 +3873,6 @@ export async function getDirectMessageThread(
       }
     ),
   }
-}
-
-/** Cache a sent/echoed general direct message locally (used by the send path). */
-export async function cacheParsedDirectMessage(
-  message: ParsedDirectMessage
-): Promise<void> {
-  await storeCachedDirectMessages([cachedDirectMessageRow(message)])
 }
 
 export async function markDirectMessageConversationRead(input: {

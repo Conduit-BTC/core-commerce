@@ -1,20 +1,20 @@
 import type { MarketProductFamily, Product } from "@conduit/core"
 
-export interface ProductVariationAxisOption {
+interface ProductVariationAxisOption {
   value: string
   label: string
   soldOut: boolean
   disabled: boolean
 }
 
-export interface ProductVariationAxisModel {
+interface ProductVariationAxisModel {
   key: string
   label: string
   selectedValue: string
   options: ProductVariationAxisOption[]
 }
 
-export interface ProductVariationSelectorModel {
+interface ProductVariationSelectorModel {
   axes: ProductVariationAxisModel[]
 }
 

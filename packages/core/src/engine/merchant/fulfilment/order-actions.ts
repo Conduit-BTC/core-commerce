@@ -29,7 +29,7 @@ import { resumeMerchantOrderAcceptancePublication as resumeAcceptedOrderPublicat
 import type { MerchantOrderAuthority, MerchantOrderScope } from "./scope"
 
 /** The shipping form as the merchant filled it in. */
-export interface MerchantShippingDraft {
+interface MerchantShippingDraft {
   trackingNumber: string
   carrier: string
   trackingUrl: string
@@ -47,7 +47,7 @@ export function assertBuyerHasNostrInbox(scope: MerchantOrderScope): void {
 }
 
 /** Shipping and completion need a confirmed payment and a consistent acceptance. */
-export async function assertPaidForFulfillment(
+async function assertPaidForFulfillment(
   scope: MerchantOrderScope
 ): Promise<void> {
   const { merchantPubkey: pubkey, selected, selectedOrder } = scope

@@ -201,7 +201,7 @@ interface RangeControlledChartProps {
   onRangeChange: (range: DashboardRangePreset) => void
 }
 
-export function OrdersOverTimeChart({
+function OrdersOverTimeChart({
   points,
   range,
   onRangeChange,
@@ -238,7 +238,7 @@ export function OrdersOverTimeChart({
   )
 }
 
-export function RevenueOverTimeChart({
+function RevenueOverTimeChart({
   points,
   hasRevenue,
   range,
@@ -277,7 +277,7 @@ export function RevenueOverTimeChart({
   )
 }
 
-export function StatusBreakdownChart({
+function StatusBreakdownChart({
   slices,
   range,
   onRangeChange,
@@ -376,7 +376,7 @@ export function StatusBreakdownChart({
   )
 }
 
-export function TopProductsChart({
+function TopProductsChart({
   items,
   range,
   onRangeChange,

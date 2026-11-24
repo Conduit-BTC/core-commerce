@@ -9,23 +9,6 @@ const publicMediaUrlSchema = z
     "URL must use a public http or https destination"
   )
 
-/**
- * Profile schema
- */
-export const profileSchema = z.object({
-  pubkey: z.string(),
-  name: z.string().optional(),
-  displayName: z.string().optional(),
-  about: z.string().optional(),
-  picture: publicMediaUrlSchema.optional(),
-  banner: publicMediaUrlSchema.optional(),
-  nip05: z.string().optional(),
-  lud16: z.string().optional(),
-  website: z.string().url().optional(),
-})
-
-export type ProfileSchema = z.infer<typeof profileSchema>
-
 /** Longest value, in UTF-16 code units, the profile form accepts per field. */
 export const PROFILE_FIELD_MAX_LENGTHS = {
   name: 50,

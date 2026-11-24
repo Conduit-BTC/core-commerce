@@ -74,7 +74,7 @@ export function isAuthSessionRevoked(
   }
 }
 
-export function markAuthSessionRevoked(
+function markAuthSessionRevoked(
   session: AuthSession,
   storage: AuthStorage | undefined = getDefaultAuthStorage()
 ): boolean {
@@ -466,19 +466,6 @@ export function revokeAuthSessionAuthority(
       authorityRevoked: false,
       sessionRetained: false,
     }
-  }
-}
-
-export function bumpAuthRevision(
-  storage: AuthStorage | undefined = getDefaultAuthStorage()
-): string {
-  if (!storage) return ""
-  const revision = generateId()
-  try {
-    storage.setItem(AUTH_REVISION_STORAGE_KEY, String(revision))
-    return revision
-  } catch {
-    return readAuthRevision(storage)
   }
 }
 

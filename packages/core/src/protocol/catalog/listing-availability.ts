@@ -1,9 +1,9 @@
 import type { Product } from "./model"
 import { normalizePublicMediaUrl } from "../network/network-target-safety"
 
-export type ListingAvailabilityState = "active" | "hidden" | "unsupported"
+type ListingAvailabilityState = "active" | "hidden" | "unsupported"
 
-export interface ListingAvailabilityReason {
+interface ListingAvailabilityReason {
   code:
     | "merchant_hidden"
     | "missing_market_image"
@@ -21,14 +21,14 @@ export interface ListingAvailabilityEvaluation {
   purchasable: boolean
 }
 
-export interface ListingAvailabilityContext {
+interface ListingAvailabilityContext {
   /** Commerce must establish a reachable parent/child group first. */
   variationGroupRole?: "parent" | "variation"
   /** Another member of the prepared group can supply the card image. */
   hasGroupImage?: boolean
 }
 
-export function hasMarketVisibleListingImage(
+function hasMarketVisibleListingImage(
   product: Pick<Product, "images">
 ): boolean {
   return product.images.some(
@@ -101,12 +101,6 @@ export function isListingMarketVisible(
   evaluation: Pick<ListingAvailabilityEvaluation, "marketVisible">
 ): boolean {
   return evaluation.marketVisible
-}
-
-export function isListingPurchasable(
-  evaluation: Pick<ListingAvailabilityEvaluation, "purchasable">
-): boolean {
-  return evaluation.purchasable
 }
 
 export function getListingAvailabilityDisplay(

@@ -17,7 +17,7 @@ import {
  * - Local consistency checks never claim full deliverability verification.
  */
 
-export interface AddressForValidation {
+interface AddressForValidation {
   name?: string
   street?: string
   city?: string
@@ -28,10 +28,10 @@ export interface AddressForValidation {
   phone?: string
 }
 
-export type AddressValidityStatus =
+type AddressValidityStatus =
   "not_required" | "valid" | "missing" | "inconsistent" | "unknown"
 
-export type AddressConfidenceLevel =
+type AddressConfidenceLevel =
   | "not_required"
   | "missing_required"
   | "syntax_valid"
@@ -41,7 +41,7 @@ export type AddressConfidenceLevel =
   | "unsupported_country"
   | "invalid"
 
-export type AddressValidationField =
+type AddressValidationField =
   | "name"
   | "street"
   | "city"
@@ -51,7 +51,7 @@ export type AddressValidationField =
   | "email"
   | "phone"
 
-export type AddressValidationIssueCode =
+type AddressValidationIssueCode =
   | "required"
   | "postal_format"
   | "region_required"
@@ -71,7 +71,7 @@ export interface AddressValidationIssue {
   message: string
 }
 
-export interface NormalizedAddressForValidation {
+interface NormalizedAddressForValidation {
   name: string
   street: string
   city: string
@@ -98,15 +98,7 @@ export type AddressRegionRequirement = {
   label: string
 }
 
-export const ADDRESS_VALIDATION_V1_COUNTRIES = [
-  "US",
-  "CA",
-  "GB",
-  "AU",
-  "NZ",
-] as const
-
-type ProfiledCountryCode = (typeof ADDRESS_VALIDATION_V1_COUNTRIES)[number]
+type ProfiledCountryCode = "US" | "CA" | "GB" | "AU" | "NZ"
 
 type RegionPrefixRule = {
   prefix: string | RegExp | ((postalCode: string) => boolean)
@@ -137,22 +129,6 @@ const PHONE_FORMAT_MESSAGE =
   "Enter a valid phone number. Use + country code if it differs from the delivery country."
 const STREET_ALLOWED_RE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}\s.,'‘’#/&()-]*$/u
 const CITY_ALLOWED_RE = /^[\p{L}][\p{L}\p{M}\s.'‘’-]*$/u
-
-/**
- * Whether a legacy coarse validity status should block a checkout step. Newer
- * callers should prefer `result.canSubmitOrder` / `result.canDirectPay`.
- */
-export function isAddressValidityBlocking(
-  status: AddressValidityStatus
-): boolean {
-  return status === "missing" || status === "inconsistent"
-}
-
-export function isAddressDirectPaymentBlocking(
-  result: Pick<AddressValidityResult, "canDirectPay">
-): boolean {
-  return !result.canDirectPay
-}
 
 export function sanitizePhoneInput(value: string): string {
   let result = ""
@@ -270,45 +246,44 @@ const DEFAULT_REGION_REQUIREMENT: AddressRegionRequirement = {
   label: "State / Province / Region",
 }
 
-export const REQUIRED_ADDRESS_REGION_LABELS: Readonly<Record<string, string>> =
-  {
-    AE: "Emirate",
-    AS: "State",
-    AU: "State / Territory",
-    BR: "State",
-    CA: "Province / Territory",
-    CN: "Province / Municipality / Region",
-    CO: "Department",
-    CR: "Province",
-    ES: "Province",
-    FM: "State",
-    HK: "Area",
-    HN: "Department",
-    ID: "Province",
-    IN: "State / Union Territory",
-    IQ: "Province",
-    IT: "Province",
-    JM: "Parish",
-    JP: "Prefecture",
-    KN: "Island",
-    KR: "Province / Metropolitan City",
-    KY: "Island",
-    MH: "State",
-    MP: "State",
-    MX: "State",
-    NR: "District",
-    PF: "Island",
-    PG: "Province",
-    PW: "State",
-    RU: "Oblast / Region",
-    SO: "Province",
-    SV: "Province",
-    TW: "County / City",
-    UM: "State",
-    US: "State",
-    VE: "State",
-    VI: "State",
-  }
+const REQUIRED_ADDRESS_REGION_LABELS: Readonly<Record<string, string>> = {
+  AE: "Emirate",
+  AS: "State",
+  AU: "State / Territory",
+  BR: "State",
+  CA: "Province / Territory",
+  CN: "Province / Municipality / Region",
+  CO: "Department",
+  CR: "Province",
+  ES: "Province",
+  FM: "State",
+  HK: "Area",
+  HN: "Department",
+  ID: "Province",
+  IN: "State / Union Territory",
+  IQ: "Province",
+  IT: "Province",
+  JM: "Parish",
+  JP: "Prefecture",
+  KN: "Island",
+  KR: "Province / Metropolitan City",
+  KY: "Island",
+  MH: "State",
+  MP: "State",
+  MX: "State",
+  NR: "District",
+  PF: "Island",
+  PG: "Province",
+  PW: "State",
+  RU: "Oblast / Region",
+  SO: "Province",
+  SV: "Province",
+  TW: "County / City",
+  UM: "State",
+  US: "State",
+  VE: "State",
+  VI: "State",
+}
 
 const US_STATE_NAME_TO_CODE: Record<string, string> = {
   alabama: "AL",
@@ -403,11 +378,6 @@ const US_STATE_CODES = new Set(Object.values(US_STATE_NAME_TO_CODE))
 const CA_PROVINCE_CODES = new Set(Object.values(CA_PROVINCE_NAME_TO_CODE))
 const AU_STATE_CODES = new Set(Object.values(AU_STATE_NAME_TO_CODE))
 const NZ_REGION_CODES = new Set(Object.values(NZ_REGION_NAME_TO_CODE))
-
-/** Normalize a free-text US state into its 2-letter code, or `null`. */
-export function normalizeUsState(input: string | undefined): string | null {
-  return normalizeRegion(input, US_STATE_NAME_TO_CODE, US_STATE_CODES)
-}
 
 function normalizeRegion(
   input: string | undefined,
@@ -646,10 +616,6 @@ export function normalizeAddressRegion(
   return normalizeRegion(input, profile.regionAliases, profile.regionCodes)
 }
 
-export function isAddressRegionRequired(country: string): boolean {
-  return getAddressRegionRequirement(country).required
-}
-
 export function getAddressRegionRequirement(
   country: string
 ): AddressRegionRequirement {
@@ -657,10 +623,6 @@ export function getAddressRegionRequirement(
   const label = REQUIRED_ADDRESS_REGION_LABELS[code]
   if (!label) return { ...DEFAULT_REGION_REQUIREMENT }
   return { required: true, label }
-}
-
-export function getAddressRegionLabel(country: string): string {
-  return getAddressRegionRequirement(country).label
 }
 
 function regionLabelForMessage(label: string): string {

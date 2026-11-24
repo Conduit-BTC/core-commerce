@@ -26,7 +26,7 @@ export interface LocalKeyReference {
   readonly localKeyRevision: string
 }
 
-export interface LocalKeySignerOptions extends LocalKeyStorageOptions {
+interface LocalKeySignerOptions extends LocalKeyStorageOptions {
   onInvalidated?: (
     reference: LocalKeyReference,
     failure: NostrSignerError

@@ -23,20 +23,9 @@ import {
   type SignedPublicNostrEvent,
 } from "../../protocol/kernel"
 
-export {
-  PROJECT_TIP_AMOUNTS_SATS,
-  PROJECT_TIP_LIGHTNING_ADDRESS,
-  PROJECT_TIP_LNURL,
-  PROJECT_TIP_MESSAGE,
-  PROJECT_TIP_MIN_SATS,
-  PROJECT_TIP_PAY_REQUEST_URL,
-  PROJECT_TIP_RECIPIENT_PUBKEY,
-  isAuthorizedProjectTipDraft,
-  validateProjectTipAmount,
-  type ProjectTipSigningAuthorization,
-} from "../../protocol/checkout"
+export { PROJECT_TIP_RECIPIENT_PUBKEY } from "../../protocol/checkout"
 
-export function validateProjectTipMetadata(
+function validateProjectTipMetadata(
   metadata: LnurlPayMetadata,
   amountMsats: number
 ): void {
@@ -62,7 +51,7 @@ export function validateProjectTipMetadata(
   }
 }
 
-export function buildProjectTipRequest(input: {
+function buildProjectTipRequest(input: {
   senderPubkey: string
   amountMsats: number
   lnurl: string
@@ -95,7 +84,7 @@ export function buildProjectTipRequest(input: {
   }
 }
 
-export function assertProjectTipSignature(
+function assertProjectTipSignature(
   signed: SignedPublicNostrEvent,
   draft: UnsignedNostrEvent
 ): void {

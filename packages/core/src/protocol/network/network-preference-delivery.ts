@@ -5,7 +5,7 @@ import type {
 } from "./model"
 import { summarizeAccountNetworkReadback } from "./account-network-evidence"
 
-export interface NetworkPreferencePublishObservation {
+interface NetworkPreferencePublishObservation {
   relayUrl: string
   status: Exclude<NetworkPreferencePublishStatus, "pending">
 }

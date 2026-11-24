@@ -3,7 +3,6 @@ import type { SignedPublicNostrEvent } from "../kernel"
 import type { CachedProfile, Profile } from "./model"
 import type { ProfileFormValues } from "./profile-schema"
 import { normalizePublicMediaUrl } from "../network"
-import { countMeaningfulProfileFields } from "../kernel"
 
 const PROFILE_CONTENT_FIELDS = [
   ["name", "name"],
@@ -120,7 +119,7 @@ function parseProfilePublishContent(content: string | null | undefined): {
   }
 }
 
-export function buildNip01ProfileContent(
+function buildNip01ProfileContent(
   profile: Omit<Profile, "pubkey">
 ): Record<string, string> {
   const content: Record<string, string> = {}
@@ -130,7 +129,7 @@ export function buildNip01ProfileContent(
   return content
 }
 
-export function buildProfileUpdatePayload(
+function buildProfileUpdatePayload(
   profile: Omit<Profile, "pubkey">,
   latestProfile?: Profile | null
 ): Omit<Profile, "pubkey"> {
@@ -154,7 +153,7 @@ export function buildProfileDetailsUpdatePayload(
   return buildProfileUpdatePayload(details, latestProfile)
 }
 
-export class ProfileAddressChangedError extends Error {
+class ProfileAddressChangedError extends Error {
   constructor() {
     super(
       "Your public Lightning address changed. Review the current address before replacing it."
@@ -254,15 +253,6 @@ export function buildNip01ProfilePublishContent({
   }
 
   return content
-}
-
-export function shouldEnforceNip01ProfileMinimumFields({
-  content,
-}: {
-  content: Record<string, unknown>
-  latestContent?: Record<string, unknown>
-}): boolean {
-  return countMeaningfulProfileFields(JSON.stringify(content)) <= 1
 }
 
 export function getNextProfileEventCreatedAt(

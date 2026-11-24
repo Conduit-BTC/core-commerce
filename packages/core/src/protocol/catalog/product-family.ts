@@ -2,7 +2,7 @@ import type { Product } from "./model"
 import { compareCommercePrices } from "../pricing"
 import { getProductImageCandidates } from "./product-event"
 
-export interface ProductFamilyRecord {
+interface ProductFamilyRecord {
   product: Product
   eventId: string
   addressId: string
@@ -18,13 +18,13 @@ export interface ProductFamilyReadEvidence {
   capped: boolean
 }
 
-export interface ProductFamilyAxis {
+interface ProductFamilyAxis {
   key: string
   label: string
   values: string[]
 }
 
-export interface ProductFamilyDiagnostic {
+interface ProductFamilyDiagnostic {
   code:
     | "duplicate_specification_key"
     | "missing_specification_key"
@@ -33,7 +33,7 @@ export interface ProductFamilyDiagnostic {
   keys?: string[]
 }
 
-export interface ProductFamilyPriceSummary<
+interface ProductFamilyPriceSummary<
   TRecord extends ProductFamilyRecord = ProductFamilyRecord,
 > {
   minimum: TRecord | null
@@ -60,7 +60,7 @@ export interface PreparedProductFamily<
   inventorySummary: ProductFamilyInventorySummary
 }
 
-export type ProductCatalogItem<
+type ProductCatalogItem<
   TRecord extends ProductFamilyRecord = ProductFamilyRecord,
 > =
   | {
@@ -72,7 +72,7 @@ export type ProductCatalogItem<
       family: PreparedProductFamily<TRecord>
     }
 
-export interface UnresolvedProductFamilyRecord<
+interface UnresolvedProductFamilyRecord<
   TRecord extends ProductFamilyRecord = ProductFamilyRecord,
 > {
   kind: "orphan"
@@ -80,25 +80,25 @@ export interface UnresolvedProductFamilyRecord<
   parentProductId?: string
 }
 
-export interface PreparedProductCatalog<
+interface PreparedProductCatalog<
   TRecord extends ProductFamilyRecord = ProductFamilyRecord,
 > {
   items: ProductCatalogItem<TRecord>[]
   unresolved: UnresolvedProductFamilyRecord<TRecord>[]
 }
 
-export interface ProductFamilySelectionInput {
+interface ProductFamilySelectionInput {
   productId?: string
   specifications?: readonly Product["specifications"][number][]
 }
 
-export interface ProductSelectionImageProjection {
+interface ProductSelectionImageProjection {
   images: Product["images"]
   source: "selected" | "parent" | "none"
   sourceProductId?: string
 }
 
-export type PurchasableSelectionResult<
+type PurchasableSelectionResult<
   TRecord extends ProductFamilyRecord = ProductFamilyRecord,
 > =
   | {

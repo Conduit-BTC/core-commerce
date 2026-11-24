@@ -13,7 +13,7 @@ import {
   type AccountSuggestionTarget,
 } from "./accountSearch"
 
-export type MarketHeaderSuggestionTarget =
+type MarketHeaderSuggestionTarget =
   | { kind: "category"; tag: string }
   | { kind: "account"; target: AccountSuggestionTarget }
 

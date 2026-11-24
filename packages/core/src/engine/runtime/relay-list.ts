@@ -54,7 +54,7 @@ import {
 
 export type { RelayList } from "../../protocol/network/cached-relay-list"
 
-export interface RelayListLookupOptions {
+interface RelayListLookupOptions {
   /** Skip cache check and fetch from network. */
   skipCache?: boolean
   /** Require every requested relay, not only the admitted subset, to complete. */
@@ -104,19 +104,8 @@ interface RelayListTestOverrides {
   now?: () => number
 }
 
-let testOverrides: RelayListTestOverrides = {}
+const testOverrides: RelayListTestOverrides = {}
 const testCacheWriteLocks = new Map<string, Promise<void>>()
-
-export function __setRelayListTestOverrides(
-  overrides: Partial<RelayListTestOverrides>
-): void {
-  testOverrides = { ...testOverrides, ...overrides }
-}
-
-export function __resetRelayListTestOverrides(): void {
-  testOverrides = {}
-  testCacheWriteLocks.clear()
-}
 
 function now(opts?: RelayListLookupOptions): number {
   return opts?.now?.() ?? testOverrides.now?.() ?? Date.now()
@@ -179,13 +168,6 @@ async function loadCached(pubkey: string): Promise<RelayList | undefined> {
   }
 }
 
-function filterLookupRelayList(
-  list: RelayList | undefined,
-  opts: RelayListLookupOptions
-): RelayList | undefined {
-  return list ? filterRelayListForContext(list, opts) : undefined
-}
-
 function withLookupState(
   list: RelayList | undefined,
   lookupState: NonNullable<RelayList["lookupState"]>
@@ -245,41 +227,6 @@ async function retainStrongestRelayList(
     // verified network candidate remains usable in this execution.
     return fetched
   }
-}
-
-async function runFetch(
-  filter: Filter,
-  relayUrls: readonly string[],
-  options: Pick<
-    RelayListLookupOptions,
-    | "accountPubkey"
-    | "relayTargets"
-    | "authenticatedPubkey"
-    | "ownerSelectedRelayUrls"
-    | "appRelayUrls"
-    | "personalRelayUrls"
-    | "independentRelayUrls"
-    | "maxRelayAttempts"
-    | "accountNetworkLocalStateRepository"
-    | "shouldContinue"
-    | "signal"
-  >
-): Promise<SignedPublicNostrEvent[]> {
-  if (relayUrls.length === 0) return []
-  const impl = testOverrides.fetchPublicEvents ?? fetchPublicEvents
-  return (await impl(filter, {
-    relayUrls: [...relayUrls],
-    relayTargets: options.relayTargets,
-    accountPubkey: options.accountPubkey,
-    authenticatedPubkey: options.authenticatedPubkey,
-    maxRelayAttempts: options.maxRelayAttempts,
-    accountNetworkLocalStateRepository:
-      options.accountNetworkLocalStateRepository,
-    shouldContinue: options.shouldContinue,
-    connectTimeoutMs: RELAY_LIST_CONNECT_TIMEOUT_MS,
-    fetchTimeoutMs: RELAY_LIST_FETCH_TIMEOUT_MS,
-    signal: options.signal,
-  })) as SignedPublicNostrEvent[]
 }
 
 async function runFetchDetailed(
@@ -364,64 +311,6 @@ function throwIfLookupAborted(signal?: AbortSignal): void {
   const error = new Error("The operation was aborted.")
   error.name = "AbortError"
   throw error
-}
-
-/**
- * Resolve a single relay list. Cache-first; refreshes when expired or when
- * `skipCache` is set. Returns `undefined` only if no kind-10002 event is
- * found and there is no cache row.
- */
-export async function getRelayList(
-  pubkey: string,
-  opts: RelayListLookupOptions = {}
-): Promise<RelayList | undefined> {
-  if (!pubkey) return undefined
-  throwIfLookupAborted(opts.signal)
-
-  const retained = await loadCached(pubkey)
-  const cached = opts.skipCache ? undefined : retained
-  throwIfLookupAborted(opts.signal)
-  if (cached && now(opts) - cached.cachedAt < RELAY_LIST_CACHE_TTL_MS) {
-    return filterLookupRelayList(withLookupState(cached, "fresh-cache"), opts)
-  }
-  if (opts.cacheOnly) {
-    return filterLookupRelayList(withLookupState(cached, "stale-cache"), opts)
-  }
-
-  const relayUrls =
-    opts.relayUrls ??
-    getGeneralReadRelayUrls({ fallbackRelayUrls: config.defaultRelays })
-
-  try {
-    const events = await runFetch(
-      { kinds: [EVENT_KINDS.RELAY_LIST], authors: [pubkey], limit: 5 },
-      relayUrls,
-      opts
-    )
-    throwIfLookupAborted(opts.signal)
-    const verification = await verifySignedEvents(events, {
-      signal: opts.signal,
-      maxEvents: events.length,
-    })
-    throwIfLookupAborted(opts.signal)
-    const latest = pickLatestRelayListEvent(verification.events, pubkey)
-    if (!latest) {
-      return filterLookupRelayList(
-        withLookupState(retained, "stale-cache"),
-        opts
-      )
-    }
-    const fetched = parseRelayListEvent(latest, { cachedAt: now(opts) })
-    const list = await retainStrongestRelayList(fetched)
-    throwIfLookupAborted(opts.signal)
-    return filterLookupRelayList(
-      withLookupState(list, list === fetched ? "network" : "stale-cache"),
-      opts
-    )
-  } catch (error) {
-    if (opts.signal?.aborted || opts.shouldContinue?.() === false) throw error
-    return filterLookupRelayList(withLookupState(retained, "stale-cache"), opts)
-  }
 }
 
 /**

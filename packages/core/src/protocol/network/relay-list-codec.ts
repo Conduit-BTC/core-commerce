@@ -8,12 +8,6 @@ export interface RelayPreference {
   writeEnabled: boolean
 }
 
-export interface Nip65RelayUrls {
-  readRelayUrls?: readonly string[]
-  writeRelayUrls?: readonly string[]
-  bothRelayUrls?: readonly string[]
-}
-
 export function parseNip65RelayTags(
   tags: readonly (readonly string[])[]
 ): RelayPreference[] {
@@ -64,28 +58,12 @@ export function serializeNip65RelayTags(
   return tags
 }
 
-export function countActiveNip65RelayTags(
-  relays: readonly RelayPreference[]
-): number {
-  return serializeNip65RelayTags(relays).length
-}
-
-export function countActiveNip65RelayTagsFromTags(
-  tags: readonly (readonly string[])[]
-): number {
-  return parseNip65RelayTags(tags).filter(
-    (preference) => preference.readEnabled || preference.writeEnabled
-  ).length
-}
-
-export function countWriteNip65Relays(
-  relays: readonly RelayPreference[]
-): number {
+function countWriteNip65Relays(relays: readonly RelayPreference[]): number {
   return serializeNip65RelayTags(relays).filter((tag) => tag[2] !== "read")
     .length
 }
 
-export function countWriteNip65RelayTags(
+function countWriteNip65RelayTags(
   tags: readonly (readonly string[])[]
 ): number {
   return parseNip65RelayTags(tags).filter(
@@ -113,12 +91,4 @@ export function assertSafeNip65RelayTags(
       "Refusing to publish a NIP-65 relay list without a Publish relay. Enable Publish on at least one relay before publishing."
     )
   }
-}
-
-export function mergeNip65RelayUrls(list: Nip65RelayUrls): RelayPreference[] {
-  return parseNip65RelayTags([
-    ...(list.readRelayUrls ?? []).map((url) => ["r", url, "read"]),
-    ...(list.writeRelayUrls ?? []).map((url) => ["r", url, "write"]),
-    ...(list.bothRelayUrls ?? []).map((url) => ["r", url]),
-  ])
 }

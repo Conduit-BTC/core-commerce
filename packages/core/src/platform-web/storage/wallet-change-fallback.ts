@@ -3,7 +3,7 @@ const WALLET_CHANGE_BROADCAST_PROBE = "conduit:wallets-change-fallback-probe"
 const DEXIE_BROADCAST_TOKEN_PREFIX = "dexie-broadcast:"
 const STORAGE_FALLBACK_TOKEN_PREFIX = "storage-fallback:"
 
-export interface WalletChangeFallbackRuntime {
+interface WalletChangeFallbackRuntime {
   createBroadcastChannel?: () => Pick<BroadcastChannel, "close">
   eventTarget: {
     addEventListener(type: "storage", listener: (event: unknown) => void): void

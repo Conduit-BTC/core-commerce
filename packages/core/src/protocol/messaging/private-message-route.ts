@@ -1,9 +1,7 @@
 // Private message route shapes: the inbox read plan, the delivery route selection and the read-coverage rule.
 
 import { type RelayTarget } from "../network/relay-authority"
-import { interpretAccountNetworkRead } from "../network/account-network-evidence"
 import {
-  type InboxReadCoverage,
   type InboxReadSource,
   type PrivateMessageDeliveryRoute,
   type CompatibilityOrderRelaySource,
@@ -41,27 +39,6 @@ export interface PlanInboxReadRelaysInput {
    * never truncated to satisfy this target.
    */
   maxRelays?: number
-}
-
-/** Derive read coverage from fanout diagnostics. */
-export function deriveInboxReadCoverage(diagnostics: {
-  successfulRelayUrls: readonly string[]
-  failedRelayUrls: readonly string[]
-  cappedRelayUrls?: readonly string[]
-}): InboxReadCoverage {
-  return interpretAccountNetworkRead(
-    [
-      ...diagnostics.successfulRelayUrls,
-      ...diagnostics.failedRelayUrls,
-      ...(diagnostics.cappedRelayUrls ?? []),
-    ],
-    {
-      events: [],
-      successfulRelayUrls: [...diagnostics.successfulRelayUrls],
-      failedRelayUrls: [...diagnostics.failedRelayUrls],
-      cappedRelayUrls: [...(diagnostics.cappedRelayUrls ?? [])],
-    }
-  ).coverage
 }
 
 export interface DeliveryRouteSelection {

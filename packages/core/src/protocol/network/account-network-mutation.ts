@@ -2,7 +2,7 @@
 
 import type { NetworkPreferenceRelayOutcome } from "./model"
 
-export type AccountNetworkMutationErrorCode =
+type AccountNetworkMutationErrorCode =
   | "invalid_account"
   | "invalid_preferences"
   | "evidence_unavailable"
@@ -48,7 +48,7 @@ export interface AccountNetworkRelayRoles {
  * another desired-role representation; every removed URL must be absent from
  * all desired roles.
  */
-export interface AccountNetworkSetRolesAction {
+interface AccountNetworkSetRolesAction {
   type: "set_roles"
   relays: readonly AccountNetworkRelayRoles[]
   removedRelayUrls?: readonly string[]

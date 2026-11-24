@@ -77,7 +77,7 @@ const SHIPPING_TOMBSTONE_FALLBACK_EVENT_PREFIX = `${SHIPPING_TOMBSTONE_FALLBACK_
 const SHIPPING_TOMBSTONE_FALLBACK_PENDING_PREFIX = `${SHIPPING_TOMBSTONE_FALLBACK_BASE}pending:`
 let shippingFallbackBatchSequence = 0
 
-export interface ShippingTestOverrides {
+interface ShippingTestOverrides {
   fetchPublicEvents?: typeof fetchPublicEvents
   fetchSignedEventsFanoutDetailed?: typeof fetchSignedEventsFanoutDetailed
   getRelayLists?: typeof getRelayLists
@@ -98,7 +98,7 @@ export interface ShippingTestOverrides {
   now?: () => number
 }
 
-let shippingTestOverrides: ShippingTestOverrides = {}
+const shippingTestOverrides: ShippingTestOverrides = {}
 const volatileShippingDeletionTombstones = new Map<
   string,
   CachedProductTombstone
@@ -107,18 +107,6 @@ const volatileShippingOptionFrontiers = new Map<
   string,
   CachedShippingOptionFrontier
 >()
-
-export function __setShippingTestOverrides(
-  overrides: Partial<ShippingTestOverrides>
-): void {
-  shippingTestOverrides = { ...shippingTestOverrides, ...overrides }
-}
-
-export function __resetShippingTestOverrides(): void {
-  shippingTestOverrides = {}
-  volatileShippingDeletionTombstones.clear()
-  volatileShippingOptionFrontiers.clear()
-}
 
 function serializePlainDecimalAmount(amount: number): string {
   const value = String(amount)
@@ -1079,15 +1067,6 @@ async function runShippingFetchEventsFanoutDetailed(
   return { ...result, events: admitted }
 }
 
-async function runShippingFetchEventsFanout(
-  filter: Filter,
-  options: Parameters<typeof fetchPublicEvents>[1]
-): Promise<SignedPublicNostrEvent[]> {
-  const impl = shippingTestOverrides.fetchPublicEvents ?? fetchPublicEvents
-  const raw = await impl(filter, options)
-  return await admitShippingEvents(raw, options?.signal)
-}
-
 export interface ShippingOptionReadOptions {
   /** Explicit account whose durable whole-relay exclusions govern final I/O. */
   accountPubkey?: string | null
@@ -1186,91 +1165,6 @@ async function getEligibleShippingReadRelayUrls(
 // ---------------------------------------------------------------------------
 // Fetch
 // ---------------------------------------------------------------------------
-
-export async function getShippingOptions(
-  merchantPubkey: string,
-  options: ShippingOptionReadOptions = {}
-): Promise<ParsedShippingOption[]> {
-  const ownerRelayAuthority = await readShippingOwnerRelayAuthority(options)
-  const ownerSelectedRelayUrls = shippingOwnerSelectedRelayUrls(
-    merchantPubkey,
-    ownerRelayAuthority
-  )
-  const relayListReadPlan = ownerRelayAuthority
-    ? planRelayReads({
-        intent: "relay_lists",
-        authenticatedPubkey: ownerRelayAuthority.authenticatedPubkey,
-        ownerSelectedRelayUrls: ownerRelayAuthority.readRelayUrls,
-        maxRelays: 12,
-        settings: ownerRelayAuthority.settings,
-        signedRelayListAuthoritative:
-          ownerRelayAuthority.signedRelayListAuthoritative,
-      })
-    : null
-  const resolveRelayLists = shippingTestOverrides.getRelayLists ?? getRelayLists
-  const relayLists = await resolveRelayLists([merchantPubkey], {
-    cacheOnly: false,
-    ...(relayListReadPlan
-      ? {
-          relayUrls: relayListReadPlan.candidateRelayUrls,
-          relayTargets: relayListReadPlan.relayTargets,
-          maxRelayAttempts: relayListReadPlan.maxRelayAttempts,
-          appRelayUrls: relayListReadPlan.appRelayUrls,
-          personalRelayUrls: relayListReadPlan.personalRelayUrls,
-          independentRelayUrls: relayListReadPlan.independentRelayUrls,
-        }
-      : {}),
-    accountPubkey: options.accountPubkey ?? options.authenticatedPubkey,
-    authenticatedPubkey: ownerRelayAuthority?.authenticatedPubkey,
-    ownerSelectedRelayUrls: ownerRelayAuthority?.readRelayUrls,
-    accountNetworkLocalStateRepository:
-      options.accountNetworkLocalStateRepository,
-    shouldContinue: options.shouldContinue,
-    signal: options.signal,
-  })
-  const readPlan = planRelayReads({
-    intent: "author_products",
-    authors: [merchantPubkey],
-    relayLists,
-    authenticatedPubkey: ownerRelayAuthority?.authenticatedPubkey,
-    ownerSelectedRelayUrls,
-    maxRelays: 12,
-    settings: ownerRelayAuthority?.settings,
-    signedRelayListAuthoritative:
-      ownerRelayAuthority?.signedRelayListAuthoritative,
-  })
-  const relayUrls = await getEligibleShippingReadRelayUrls(
-    readPlan.relayTargets,
-    options
-  )
-  const executableRelayUrls = new Set(relayUrls)
-  const executableRelayTargets = readPlan.relayTargets.filter((target) =>
-    executableRelayUrls.has(target.url)
-  )
-  const filter: Filter = {
-    kinds: [EVENT_KINDS.SHIPPING_OPTION as number],
-    authors: [merchantPubkey],
-  }
-
-  const events = await runShippingFetchEventsFanout(filter, {
-    relayUrls,
-    maxRelayAttempts: readPlan.maxRelayAttempts,
-    relayTargets: executableRelayTargets,
-    accountPubkey: options.accountPubkey ?? options.authenticatedPubkey,
-    authenticatedPubkey: ownerRelayAuthority?.authenticatedPubkey,
-    accountNetworkLocalStateRepository:
-      options.accountNetworkLocalStateRepository,
-    shouldContinue: options.shouldContinue,
-    signal: options.signal,
-  })
-  const coordinates = events.flatMap((event) => {
-    const dTag = event.tags.find((tag) => tag[0] === "d")?.[1]?.trim()
-    return event.pubkey && dTag
-      ? [getShippingOptionAddress(event.pubkey, dTag)]
-      : []
-  })
-  return await getShippingOptionsByCoordinates(coordinates, options)
-}
 
 function requireCompleteShippingRead(
   result: PublicRelayReadResult,

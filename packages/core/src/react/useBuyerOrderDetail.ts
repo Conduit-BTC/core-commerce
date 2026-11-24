@@ -62,8 +62,6 @@ import { useProfile } from "./useProfile"
 import { useShopperPricing } from "./useShopperPricing"
 import { useWallets } from "./useWallets"
 
-export type BuyerOrderDetail = ReturnType<typeof useBuyerOrderDetail>
-
 export function useBuyerOrderDetail(
   row: BuyerOrderRow,
   {

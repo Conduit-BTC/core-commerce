@@ -23,7 +23,7 @@ export interface UseAccountNetworkPreferencesResult {
   refetch: () => Promise<AccountNetworkPreferencesReconciliation | null>
 }
 
-export interface AccountNetworkPreferencesState {
+interface AccountNetworkPreferencesState {
   contextKey: string | null
   status: AccountNetworkPreferencesStatus
   localReady: boolean
@@ -31,7 +31,7 @@ export interface AccountNetworkPreferencesState {
   error: string | null
 }
 
-export function prepareAccountNetworkPreferencesPresentation(
+function prepareAccountNetworkPreferencesPresentation(
   currentContextKey: string | null,
   state: AccountNetworkPreferencesState
 ): Omit<UseAccountNetworkPreferencesResult, "refetch"> {

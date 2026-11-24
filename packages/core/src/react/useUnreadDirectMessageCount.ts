@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { subscribeUnreadDirectMessageCount } from "../engine/messaging/direct-message-unread"
 
-export interface UnreadDirectMessageCountState {
+interface UnreadDirectMessageCountState {
   /** Unread cached direct messages; 0 without a pubkey or while unavailable. */
   count: number
   /** Set when the local observation failed; the count is then not trusted. */

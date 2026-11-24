@@ -1,5 +1,5 @@
 /** Content-free local observations; no analytics transport or persistence. */
-export type Nip17DeclarationClass =
+type Nip17DeclarationClass =
   | "declared"
   | "distribution_pending"
   | "signed_empty"
@@ -8,13 +8,13 @@ export type Nip17DeclarationClass =
   | "lookup_unavailable"
   | "malformed"
   | "unknown"
-export type Nip17DeliveryRoute =
+type Nip17DeliveryRoute =
   "declared_inbox" | "compatibility_order" | "blocked" | "not_applicable"
-export type Nip17AckOutcome =
+type Nip17AckOutcome =
   "unavailable" | "zero" | "partial" | "positive" | "not_applicable"
-export type Nip17RepairOutcome =
+type Nip17RepairOutcome =
   "discoverable" | "confirmation_pending" | "failed" | "not_applicable"
-export type Nip17BlockReason =
+type Nip17BlockReason =
   | "sender_not_ready"
   | "recipient_not_ready"
   | "recipient_relays_excluded"

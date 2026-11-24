@@ -10,90 +10,23 @@ import type {
   ProductListingRelayDeliveryStatus,
   ProductListingDeliveryState,
   ProductListingRelayTarget,
-  ProductListingRelayDelivery,
   ProductListingDeliveryJob,
-  LocalProductWriteIntent,
-  LocalProductWriteFrontier,
-  LocalProductStockCheckpoint,
-  CachedProductSocialSummary,
-  MerchantInventoryPublicationJob,
-  MerchantInventoryProduct,
 } from "../protocol/catalog"
-import type {
-  CachedShippingOptionFrontier,
-  StoredMerchantShippingSettingsEvidence,
-  LocalProductShippingJob,
-} from "../protocol/shipping"
+import type { LocalProductShippingJob } from "../protocol/shipping"
 import type {
   CachedProfile,
   CachedOwnContactListSnapshot,
-  CachedNip05Verification,
-  CachedShopperTrustSignalState,
-  CachedShopperTrustCoverage,
   CachedShopperTrustSignal,
   CachedShopperTrustSnapshot,
 } from "../protocol/identity"
 import type { StoredMessage } from "../protocol/messaging"
-import type {
-  CachedRelayList,
-  NormalizedOwnerRelayListPubkey,
-  OwnerRelayListEvidenceState,
-  OwnerRelayListLookupCoverage,
-  OwnerRelayListLookupEvidence,
-  OwnerRelayListEventEvidence,
-  NetworkPreferencePublishStatus,
-  NetworkPreferenceReadbackStatus,
-  NetworkPreferenceRelayOutcome,
-  PendingOwnerRelayListDistribution,
-  OwnerRelayListEvidenceRecord,
-  NormalizedInboxDeclarationPubkey,
-  InboxDeclarationEvidenceState,
-  InboxDeclarationLookupCoverage,
-  InboxDeclarationLookupEvidence,
-  DeclaredInboxDeclarationEventEvidence,
-  SignedEmptyInboxDeclarationEventEvidence,
-  MalformedInboxDeclarationEventEvidence,
-  InboxDeclarationEventEvidence,
-  PendingInboxDeclarationDistribution,
-  InboxDeclarationCutoverConfirmationAttempt,
-  InboxDeclarationCutoverRecovery,
-  InboxDeclarationEvidenceRecord,
-  AccountNetworkFrontierReference,
-  AccountNetworkRelayExclusion,
-  AccountNetworkLocalState,
-} from "../protocol/network"
+import type { CachedRelayList } from "../protocol/network"
 import type {
   CachedOrderMessage,
-  OrderBuyerIdentityKind,
-  OrderGuestContact,
-  OrderAddressValidity,
-  OrderShippingZoneEligibility,
-  OrderDeliveryStatus,
-  OrderDeliveryRoute,
   OrderRelayDeliveryStatus,
-  OrderRelayDelivery,
-  OrderRelayRoutingAuthority,
-  OrderRelayCompatibilityPlan,
-  OrderRelayDeliveryRecord,
   MerchantInventoryAcceptedOrder,
-  StoredOrder,
 } from "../protocol/orders"
-import type {
-  StoredPaymentAttempt,
-  OrderCheckoutMode,
-  OrderPublicZapSigner,
-  OrderInvoiceStatus,
-  OrderPaymentStatus,
-  OrderProofDeliveryStatus,
-  OrderZapReceiptStatus,
-  OrderLifecyclePhase,
-  StoredMerchantPendingInvoice,
-  StoredWalletCredential,
-  OrderPaymentTarget,
-  OrderLifecycleItem,
-  OrderLifecycle,
-} from "../protocol/checkout"
-import type { StoredShoppingCart } from "../protocol/cart"
+import type { OrderLifecycle } from "../protocol/checkout"
 
 // Record types owned by a protocol module live in that module's model.ts and
 // are re-exported here so existing imports of "../db" keep working.
@@ -109,103 +42,25 @@ export type {
   ProductListingRelayDeliveryStatus,
   ProductListingDeliveryState,
   ProductListingRelayTarget,
-  ProductListingRelayDelivery,
   ProductListingDeliveryJob,
-  LocalProductWriteIntent,
-  LocalProductWriteFrontier,
-  LocalProductStockCheckpoint,
-  CachedProductSocialSummary,
-  MerchantInventoryPublicationJob,
-  MerchantInventoryProduct,
 }
-export type {
-  CachedShippingOptionFrontier,
-  StoredMerchantShippingSettingsEvidence,
-  LocalProductShippingJob,
-}
+export type { LocalProductShippingJob }
 export type {
   CachedProfile,
   CachedOwnContactListSnapshot,
-  CachedNip05Verification,
-  CachedShopperTrustSignalState,
-  CachedShopperTrustCoverage,
   CachedShopperTrustSignal,
   CachedShopperTrustSnapshot,
 }
 export type { StoredMessage }
-export type {
-  CachedRelayList,
-  NormalizedOwnerRelayListPubkey,
-  OwnerRelayListEvidenceState,
-  OwnerRelayListLookupCoverage,
-  OwnerRelayListLookupEvidence,
-  OwnerRelayListEventEvidence,
-  NetworkPreferencePublishStatus,
-  NetworkPreferenceReadbackStatus,
-  NetworkPreferenceRelayOutcome,
-  PendingOwnerRelayListDistribution,
-  OwnerRelayListEvidenceRecord,
-  NormalizedInboxDeclarationPubkey,
-  InboxDeclarationEvidenceState,
-  InboxDeclarationLookupCoverage,
-  InboxDeclarationLookupEvidence,
-  DeclaredInboxDeclarationEventEvidence,
-  SignedEmptyInboxDeclarationEventEvidence,
-  MalformedInboxDeclarationEventEvidence,
-  InboxDeclarationEventEvidence,
-  PendingInboxDeclarationDistribution,
-  InboxDeclarationCutoverConfirmationAttempt,
-  InboxDeclarationCutoverRecovery,
-  InboxDeclarationEvidenceRecord,
-  AccountNetworkFrontierReference,
-  AccountNetworkRelayExclusion,
-  AccountNetworkLocalState,
-}
+export type { CachedRelayList }
 export type {
   CachedOrderMessage,
-  OrderBuyerIdentityKind,
-  OrderGuestContact,
-  OrderAddressValidity,
-  OrderShippingZoneEligibility,
-  OrderDeliveryStatus,
-  OrderDeliveryRoute,
   OrderRelayDeliveryStatus,
-  OrderRelayDelivery,
-  OrderRelayRoutingAuthority,
-  OrderRelayCompatibilityPlan,
-  OrderRelayDeliveryRecord,
   MerchantInventoryAcceptedOrder,
-  StoredOrder,
 }
-export type {
-  StoredPaymentAttempt,
-  OrderCheckoutMode,
-  OrderPublicZapSigner,
-  OrderInvoiceStatus,
-  OrderPaymentStatus,
-  OrderProofDeliveryStatus,
-  OrderZapReceiptStatus,
-  OrderLifecyclePhase,
-  StoredMerchantPendingInvoice,
-  StoredWalletCredential,
-  OrderPaymentTarget,
-  OrderLifecycleItem,
-  OrderLifecycle,
-}
-export type { StoredShoppingCart }
+export type { OrderLifecycle }
 
 export {
   ConduitDB,
-  db,
   subscribeToWalletDescriptorChanges,
-  subscribeToShoppingCartChanges,
-  subscribeToProductCacheChanges,
 } from "../platform-web/storage-dexie/database"
-export {
-  SHOPPER_TRUST_SNAPSHOT_RETENTION_MS,
-  SHOPPER_TRUST_SNAPSHOT_MAX_ROWS,
-  ensureCommerceCacheScope,
-  shopperTrustSnapshotIsExpired,
-  pruneShopperTrustSnapshots,
-  pruneCommerceCaches,
-} from "../platform-web/storage-dexie/cache-maintenance"

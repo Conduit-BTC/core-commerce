@@ -54,7 +54,6 @@ import {
   type AccountNetworkFrontierView,
   type AccountNetworkPendingExactDeliveryView,
   type AccountNetworkRelayRowView,
-  type AccountNetworkRole,
   type AccountNetworkSettingsView,
 } from "../engine/account/network-settings-view"
 import { invalidateInboxDeclaration } from "../engine/messaging/private-message-retained-evidence"
@@ -82,7 +81,7 @@ import type {
   PreparedAccountNetworkSettingsChange,
 } from "../protocol/network/account-network-settings-view"
 
-export interface AccountNetworkMediaServerController {
+interface AccountNetworkMediaServerController {
   view: ReturnType<typeof useMediaServerPreferences>["view"]
   onAddServer: ReturnType<typeof useMediaServerPreferences>["addServer"]
   onRemoveServer: ReturnType<typeof useMediaServerPreferences>["removeServer"]
@@ -92,7 +91,7 @@ export interface AccountNetworkMediaServerController {
   onRetryLookup: ReturnType<typeof useMediaServerPreferences>["refetch"]
 }
 
-export type PrepareAccountNetworkSettingsChangeInput =
+type PrepareAccountNetworkSettingsChangeInput =
   | {
       type: "set_roles"
       rows: readonly AccountNetworkDesiredRelayRoles[]
@@ -1245,5 +1244,3 @@ export function useAccountNetworkSettings(): AccountNetworkSettingsController {
     clearOperation: () => setOperation(EMPTY_OPERATION),
   }
 }
-
-export type { AccountNetworkRole }

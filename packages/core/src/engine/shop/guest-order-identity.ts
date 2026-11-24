@@ -134,19 +134,6 @@ function createGuestOrderSigningIdentityFromPrivateSigner(
   }
 }
 
-export function createGuestOrderSigningIdentity(
-  orderId: string,
-  merchantPubkey: string,
-  generateSigner: () => Uint8Array = generateSecretKey
-): GuestOrderSigningIdentity {
-  return createGuestOrderSigningIdentityFromPrivateSigner(
-    generateSigner(),
-    orderId,
-    merchantPubkey,
-    Date.now()
-  )
-}
-
 export function createSessionGuestOrderSigningIdentity(
   orderId: string,
   merchantPubkey: string,

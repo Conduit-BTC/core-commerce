@@ -59,22 +59,18 @@ const protocolHttpUrlSchema = z
 /**
  * Product schema for validation
  */
-export const productZapMessagePolicySchema = z.enum(["generic_only", "custom"])
+const productZapMessagePolicySchema = z.enum(["generic_only", "custom"])
 
 export type ProductZapMessagePolicy = z.infer<
   typeof productZapMessagePolicySchema
 >
 
-export const productSpecificationSchema = z.object({
+const productSpecificationSchema = z.object({
   key: z.string().min(1),
   value: z.string().min(1),
 })
 
-export type ProductSpecificationSchema = z.infer<
-  typeof productSpecificationSchema
->
-
-export const productShippingOptionReferenceSchema = z.object({
+const productShippingOptionReferenceSchema = z.object({
   coordinate: z.string(),
   dTag: z.string().optional(),
   /** A present Gamma extra-cost field that could not be parsed safely. */

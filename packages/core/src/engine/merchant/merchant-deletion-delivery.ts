@@ -236,12 +236,12 @@ export async function getPendingProductDeletionJobs(
     : jobs
 }
 
-export interface ResumeProductDeletionDeliveriesOptions extends ProductDeletionDeliveryOptions {
+interface ResumeProductDeletionDeliveriesOptions extends ProductDeletionDeliveryOptions {
   publisher?: ProductDeletionRelayPublisher
   restoreLocalEvidence?: (job: ProductDeletionDeliveryJob) => Promise<void>
 }
 
-export async function resumePendingProductDeletionDeliveries(
+async function resumePendingProductDeletionDeliveries(
   options: ResumeProductDeletionDeliveriesOptions = {}
 ): Promise<void> {
   const {

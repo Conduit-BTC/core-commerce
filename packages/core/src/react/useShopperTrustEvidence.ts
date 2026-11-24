@@ -4,7 +4,7 @@ import { getShopperTrustEvidence } from "../engine/merchant/shopper-trust"
 import type { ShopperTrustEvidence } from "../protocol/identity/shopper-trust"
 import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-settings-store"
 
-export interface UseShopperTrustEvidenceOptions {
+interface UseShopperTrustEvidenceOptions {
   enabled?: boolean
   relayScope?: string | null
   /** Explicit signed-in account for durable final-I/O relay exclusions. */
@@ -13,7 +13,7 @@ export interface UseShopperTrustEvidenceOptions {
   shouldContinue?: () => boolean
 }
 
-export interface UseShopperTrustEvidenceResult {
+interface UseShopperTrustEvidenceResult {
   data: ShopperTrustEvidence | undefined
   evidence: ShopperTrustEvidence | undefined
   isLoading: boolean

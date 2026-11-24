@@ -16,7 +16,7 @@ export const NIP56_REPORT_TYPES = [
 export type Nip56ReportType = (typeof NIP56_REPORT_TYPES)[number]
 export type ShopperTrustSignalState =
   "available" | "partial" | "stale" | "unavailable"
-export type ShopperTrustSignalSource = "cache" | "network" | "none"
+type ShopperTrustSignalSource = "cache" | "network" | "none"
 
 export interface ShopperTrustCoverage {
   attemptedRelays: number

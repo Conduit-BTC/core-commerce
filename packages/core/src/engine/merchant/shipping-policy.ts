@@ -31,7 +31,7 @@ export interface ShippingPolicyRevision {
   eventId: string
   createdAt: number
 }
-export type MerchantShippingPolicyReadResult =
+type MerchantShippingPolicyReadResult =
   | {
       state: "found"
       policy: ShippingPolicy

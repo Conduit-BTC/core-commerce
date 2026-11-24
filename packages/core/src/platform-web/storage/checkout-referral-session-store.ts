@@ -10,7 +10,7 @@ type AuthState = {
 }
 
 /** Local purchase fence only. Never emitted as telemetry or used for account authority. */
-export function createCheckoutReferralSessionFence() {
+function createCheckoutReferralSessionFence() {
   let current: (Fence & { generation: number; pending: boolean }) | null = null
 
   const read = (): Fence | null => {

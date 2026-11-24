@@ -10,7 +10,7 @@ import {
 import { projectCommerceInbox } from "../engine/catalog/commerce"
 
 /** Own browser wakeups and subscription cleanup independently of React renders. */
-export function observeInbox(
+function observeInbox(
   owner: CommerceInbox,
   sync: boolean,
   changed: (snapshot: CommerceInboxSnapshot) => void,

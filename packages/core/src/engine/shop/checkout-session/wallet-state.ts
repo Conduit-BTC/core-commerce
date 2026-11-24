@@ -10,7 +10,7 @@ import type {
 import type { WalletDescriptor, WalletNetwork } from "../../wallet/index"
 import { getNwcPaymentReadiness } from "../../wallet/wallet-payment-coordinator"
 
-export type WalletConnectionStatus =
+type WalletConnectionStatus =
   | "disconnected"
   | "connecting"
   | "connected"
@@ -62,7 +62,7 @@ export function getCheckoutWalletState(input: {
   }
 }
 
-export function getCheckoutNwcStatus(
+function getCheckoutNwcStatus(
   snapshot: NwcSessionSnapshot,
   walletNetwork: WalletNetwork,
   configuredNetwork: WalletNetwork

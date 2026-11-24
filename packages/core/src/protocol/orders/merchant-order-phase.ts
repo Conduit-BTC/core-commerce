@@ -91,31 +91,7 @@ export function isMerchantGuestOrder(
   )
 }
 
-export function getMerchantOrderRequiresShipping(
-  items: Array<{
-    productId: string
-    format?: "physical" | "digital"
-  }>,
-  productLookup: Map<
-    string,
-    { format: "physical" | "digital" | null | undefined }
-  >
-): boolean | undefined {
-  if (items.length === 0) return undefined
-
-  let hasUnresolvedItem = false
-  for (const item of items) {
-    if (item.format === "physical") return true
-
-    const format = productLookup.get(item.productId)?.format
-    if (format === "physical") return true
-    if (format !== "digital") hasUnresolvedItem = true
-  }
-
-  return hasUnresolvedItem ? undefined : false
-}
-
-export type MerchantOrderFulfillmentMode = "digital" | "shipping" | "unknown"
+type MerchantOrderFulfillmentMode = "digital" | "shipping" | "unknown"
 
 export interface MerchantOrderFulfillment {
   mode: MerchantOrderFulfillmentMode

@@ -71,7 +71,7 @@ export function getNwcUriStorageKey(
 // Shipping
 // ---------------------------------------------------------------------------
 
-export const SHIPPING_STORAGE_KEY = "conduit:merchant:shipping_config"
+const SHIPPING_STORAGE_KEY = "conduit:merchant:shipping_config"
 
 export function getShippingStorageKey(
   pubkey: string | null | undefined

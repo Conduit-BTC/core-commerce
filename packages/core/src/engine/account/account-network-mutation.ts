@@ -120,7 +120,7 @@ export interface ReviewedAccountNetworkMutation {
   warnings: AccountNetworkReviewWarning[]
 }
 
-export interface AccountNetworkCheckpointResult {
+interface AccountNetworkCheckpointResult {
   kind: AccountNetworkSignedKind
   signedEvent: SignedPublicNostrEvent
   pending: boolean
@@ -157,7 +157,7 @@ export interface AccountNetworkMutationDependencies {
   refreshRuntime?: (pubkey: string) => Promise<void> | void
 }
 
-export interface AccountNetworkLocalMutationDependencies {
+interface AccountNetworkLocalMutationDependencies {
   repository?: AccountNetworkLocalStateRepository
   now?: () => number
 }
@@ -865,7 +865,7 @@ function applyStageToSnapshot(
   }
 }
 
-export const dexieAccountNetworkMutationRepository =
+const dexieAccountNetworkMutationRepository =
   createDexieAccountNetworkMutationRepository({
     admitCurrentMutationSnapshot,
     admitMutationSnapshot,

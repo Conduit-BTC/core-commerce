@@ -37,7 +37,6 @@ import {
   abortError,
   verifySignedEvents as admitSignedEvents,
   __resetPublicEventVerificationForTests,
-  __setPublicEventVerifyTimeoutMsForTests,
   PublicEventVerificationUnavailableError,
   type VerifySignedPublicNostrEventsOptions,
 } from "./public-event-verification"
@@ -107,11 +106,6 @@ export async function verifySignedEventBatches(
   }
   return verified
 }
-
-export type {
-  VerifySignedPublicNostrEventsOptions,
-  VerifySignedPublicNostrEventsResult,
-} from "./public-event-verification"
 
 export interface PublicRelayReadSocket {
   readyState: number
@@ -187,7 +181,7 @@ export interface PublicRelayReadOptions {
   onRelayProgress?: (progress: PublicRelayReadProgress) => void | Promise<void>
 }
 
-export interface PublicRelayReadProgress {
+interface PublicRelayReadProgress {
   relayUrl: string
   events: VerifiedNostrEvent[]
   mergedEvents: VerifiedNostrEvent[]
@@ -195,7 +189,7 @@ export interface PublicRelayReadProgress {
   result?: PublicRelayReadResult
 }
 
-export type PublicRelayReadOutcome =
+type PublicRelayReadOutcome =
   | "eose"
   | "closed"
   | "auth_required"
@@ -405,8 +399,6 @@ const MAX_RELAY_CONNECTION_FRAMES = 10_000
 const MAX_RELAY_CONNECTION_CHARS = 16 * 1024 * 1024
 const MAX_SIGNATURES_PER_RELAY_READ = 512
 
-export const __setPublicReaderVerifyTimeoutMsForTests =
-  __setPublicEventVerifyTimeoutMsForTests
 export function __resetPublicReaderTestState(): void {
   closePublicRelayConnections()
   __resetPublicEventVerificationForTests()
@@ -1632,9 +1624,7 @@ export function refreshPublicRelayConnectionsWhenIdle(): void {
   refreshRelayConnectionsWhenIdle()
 }
 
-export type RelayReadOptions = PublicRelayReadOptions & { relayUrls: string[] }
 export type RelayReadSourceStatus = PublicRelayReadSourceStatus
 export interface SignedEventRelayReadResult extends PublicRelayReadResult {
   eventSourceRelayUrls: Record<string, string[]>
 }
-export type VerifySignedEventsOptions = VerifySignedPublicNostrEventsOptions

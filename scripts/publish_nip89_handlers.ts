@@ -3,12 +3,12 @@ import "./support/configure_core"
 import { SimplePool, finalizeEvent, getPublicKey, nip19 } from "nostr-tools"
 import { hexToBytes } from "nostr-tools/utils"
 import {
-  EVENT_KINDS,
   buildConduitHandlerEventContent,
   buildConduitHandlerEventTags,
   getConduitNip89AppDefinition,
-  type ConduitAppId,
-} from "../packages/core/src/exports"
+} from "../packages/core/src/engine/runtime/nip89-app-identity"
+import { EVENT_KINDS } from "../packages/core/src/protocol/kernel/kinds"
+import type { ConduitAppId } from "../packages/core/src/protocol/kernel/nip89"
 
 type CliOptions = {
   appId: ConduitAppId

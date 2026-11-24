@@ -2,7 +2,7 @@
 import type { VerifiedNostrEvent } from "../kernel"
 import { normalizeHexPubkey } from "../kernel/replaceable-safety"
 
-export type FollowListEventLike = {
+type FollowListEventLike = {
   id?: string
   pubkey?: string
   created_at?: number
@@ -18,7 +18,7 @@ export interface MerchantTrustSocialSummary {
 }
 
 export const CONTACT_LIST_WRITES_AVAILABLE: boolean = true
-export const CONTACT_LIST_WRITE_UNAVAILABLE_MESSAGE =
+const CONTACT_LIST_WRITE_UNAVAILABLE_MESSAGE =
   "Follow updates are temporarily paused while contact-list safety is upgraded."
 
 export class ContactListWriteUnavailableError extends Error {

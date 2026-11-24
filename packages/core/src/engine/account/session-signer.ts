@@ -13,7 +13,7 @@ import {
 } from "../ports/nostr-event-signer"
 import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"
 
-export type SessionSignerErrorCode =
+type SessionSignerErrorCode =
   | "authority_changed"
   | "identity_changed"
   | "timeout"
@@ -36,14 +36,6 @@ export class SessionSignerError extends Error {
 // provider installs and retires this exact owner, never a relay-client signer.
 let activeAccountSigner: SessionSigner | null = null
 const accountSignerListeners = new Set<() => void>()
-export function subscribeToAccountSignerChanges(
-  listener: () => void
-): () => void {
-  accountSignerListeners.add(listener)
-  return () => {
-    accountSignerListeners.delete(listener)
-  }
-}
 function notifyAccountSignerChanges(): void {
   for (const listener of accountSignerListeners) listener()
 }

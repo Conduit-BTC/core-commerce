@@ -62,7 +62,7 @@ export function getOrderPaymentMethodLabel(
 
 // --- Timeline -------------------------------------------------------------
 
-export type OrderTimelineRowKey =
+type OrderTimelineRowKey =
   | "order_sent"
   | "invoice"
   | "payment"
@@ -204,7 +204,7 @@ function copyFor(
  * Map the merged view-model into the seven timeline row statuses. Pure so it can
  * be unit-tested against each lifecycle/merchant combination.
  */
-export function computeOrderTimelineStatuses(
+function computeOrderTimelineStatuses(
   vm: OrderViewModel
 ): Record<OrderTimelineRowKey, StatusStepperRowStatus> {
   const paid = isBuyerOrderPaid(vm)

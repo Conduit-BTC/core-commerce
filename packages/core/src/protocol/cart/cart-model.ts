@@ -24,7 +24,7 @@ import {
   type ShippingPolicyQuote,
 } from "../shipping/shipping-policy-quote"
 
-export const CART_STORAGE_VERSION = 2
+const CART_STORAGE_VERSION = 2
 
 export type CartItem = {
   /** Local line incarnation. Present on canonical carts, never sent in orders. */
@@ -95,9 +95,9 @@ export type CartItem = {
 
 export type CartItemFulfillment = { type: "digital" } | { type: "shipping" }
 
-export type CartFulfillmentLane = "empty" | "digital" | "shipping"
+type CartFulfillmentLane = "empty" | "digital" | "shipping"
 
-export type CartState = {
+type CartState = {
   items: CartItem[]
 }
 
@@ -113,32 +113,32 @@ export type CartItemInput = Omit<
   "cartLineId" | "merchantAddedAt" | "quantity"
 >
 
-export type ParsedPersistedCart = {
+type ParsedPersistedCart = {
   state: CartState
   shouldPersist: boolean
   writable: boolean
 }
 
-export type MerchantCartGroup = {
+type MerchantCartGroup = {
   merchantPubkey: string
   items: CartItem[]
   totalItems: number
   merchantAddedAt: number
 }
 
-export type CartPurchaseItem = CartItem
+type CartPurchaseItem = CartItem
 
 export type CartPurchaseGroup = Omit<MerchantCartGroup, "items"> & {
   id: string
   items: CartPurchaseItem[]
 }
 
-export type CartTotals = {
+type CartTotals = {
   count: number
   subtotal: number
 }
 
-export type CartCostSummary = {
+type CartCostSummary = {
   count: number
   itemSubtotalSats: number
   shippingTotalSats: number
@@ -180,7 +180,7 @@ export type CartAvailabilityReadDecision =
       diagnostics: readonly ProductAvailabilityDiagnostic[]
     }
 
-export type ProductAddAvailability = {
+type ProductAddAvailability = {
   remainingStock?: number
   canAdd: boolean
   canIncrement: boolean
@@ -563,7 +563,7 @@ export function getCartItemKey(identity: CartItemIdentity): string {
   return JSON.stringify([identity.merchantPubkey, identity.productId])
 }
 
-export function isSameCartItem(
+function isSameCartItem(
   item: CartItemIdentity,
   identity: CartItemIdentity
 ): boolean {
@@ -572,13 +572,6 @@ export function isSameCartItem(
     item.productId === identity.productId &&
     (!identity.cartLineId || item.cartLineId === identity.cartLineId)
   )
-}
-
-export function selectCartItem(
-  items: readonly CartItem[],
-  identity: CartItemIdentity
-): CartItem | undefined {
-  return items.find((item) => isSameCartItem(item, identity))
 }
 
 function shippingQuoteTermsFingerprint(
@@ -840,7 +833,7 @@ export function getCartPublicZapPolicy(items: CartItem[]): CartPublicZapPolicy {
   }
 }
 
-export function groupCartItems(items: CartItem[]): MerchantCartGroup[] {
+function groupCartItems(items: CartItem[]): MerchantCartGroup[] {
   const byMerchant = new Map<
     string,
     {
@@ -911,7 +904,7 @@ export function selectCartLine(
   )
 }
 
-export function getCartPurchaseGroupId(
+function getCartPurchaseGroupId(
   item: Pick<CartItem, "merchantPubkey" | "format" | "fulfillment">
 ): string {
   return JSON.stringify([item.merchantPubkey, "delivery"])

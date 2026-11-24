@@ -8,7 +8,7 @@ import {
 export type Nip05TrustStatus =
   "absent" | "checking" | "valid" | "invalid" | "unknown"
 
-export interface UseNip05VerificationResult {
+interface UseNip05VerificationResult {
   status: Nip05TrustStatus
   verification: Nip05VerificationResult | null
   isChecking: boolean

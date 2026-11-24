@@ -74,7 +74,7 @@ function getSignerBridgeReadyMessage(mode: AuthConnectMode): string {
   return "Your signer extension was not ready yet. Unlock or reopen your signer, then try again."
 }
 
-export function isTransientNip07ConnectError(error: unknown): boolean {
+function isTransientNip07ConnectError(error: unknown): boolean {
   return isTransientNip07BridgeError(error)
 }
 
