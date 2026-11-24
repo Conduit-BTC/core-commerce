@@ -11,7 +11,6 @@ import {
 import {
   getOrderConversationId,
   getProfilePaymentAddress,
-  acceptMerchantOrder,
   readMerchantAcceptedOrder,
   matchesMerchantOrderAcceptance,
   buildOrderStatusTimeline,
@@ -21,10 +20,7 @@ import {
   decodeLightningInvoiceAmount,
   deriveProtectedReadPresentationState,
   formatNpub,
-  getCachedMerchantStorefront,
   getLocalProductStockRecoveryForOrder,
-  confirmLocalProductStockRecovery,
-  settleLocalProductStockRecovery,
   getCurrencyAmountStep,
   getLightningNetworkMismatchMessage,
   getPaymentEvidenceLabel,
@@ -35,7 +31,6 @@ import {
   isValidLud16Address,
   normalizeCurrencyAmount,
   normalizeSafeHttpUrl,
-  publishMerchantOrderMessage,
   pubkeyToNpub,
   prepareProtectedReadRefreshState,
   type MerchantConversationSummary,
@@ -43,9 +38,6 @@ import {
   type PublishMerchantOrderMessageResult,
   type KnownOrderStatus,
   type Profile,
-  type OrderSummary,
-  type SignedPublicNostrEvent,
-  type LocalProductStockRecovery,
   useAuth,
   useCommerceInbox,
   useConduitSession,
@@ -56,7 +48,6 @@ import {
   useShopperTrustEvidence,
   getMerchantConversationQueue,
   getMerchantConversationCommunication,
-  getMerchantConversationState,
   getMerchantOrderSummary,
   getMerchantOrderSelection,
   isMerchantGuestOrder,
@@ -66,46 +57,39 @@ import {
   type OrderQueueTab,
   captureMerchantPaymentConfirmationTarget,
   isMerchantOrderActionSurfacePending,
-  runExclusiveOrderAction,
   type MerchantPaymentConfirmationTarget,
-  prepareShippingUpdate,
-  confirmMerchantPayment,
   type MerchantPaymentConfirmationInput,
   createDefaultMerchantInvoiceModule,
   type MerchantInvoiceActionSource,
-  type MerchantInvoiceSelection,
   applyOrderStockTarget,
-  checkpointSignedOrderStockDeliveryWithHeldLock,
-  confirmExactPendingStockDelivery,
-  getUnpublishedOrderStockRepublishAdjustment,
-  isOrderStockAdjustmentMutationDisabled,
   PendingProductStockDeliveryStore,
   ProductStockDecisionStore,
-  settleSignedOrderStockDelivery,
-  withMerchantStockLock,
-  type PendingProductStockDelivery,
   type OrderStockAdjustment,
   type OrderStockTargetMode,
-  getRelayPublishDiagnosticsError,
-  signAndPublishProductWriteBundle,
   SignedProductDeliveryError,
-  deliverQueuedProductListings,
-  ensureSignedProductListingsQueued,
-  assertOrderStockRevisionCurrent,
-  captureOrderStockRevision,
-  prepareOrderStockUpdate,
   useBtcUsdRate,
   useMerchantPaymentAutomation,
-  bulkGetMerchantInventoryProductRows,
-  getOwnMerchantInventoryAcceptedOrderRow,
   INVOICE_CURRENCY_OPTIONS,
   deriveMerchantOrderStockView,
   deriveMerchantOrderView,
   isReopenConfirmationCurrent,
-  journalStockDecision,
   normalizeInvoiceCurrencyChoice,
   type MerchantReopenInput,
   type StockDeliveryState,
+  advanceMerchantOrderStatus,
+  confirmMerchantOrderPayment,
+  createMerchantOrderInvoice,
+  recoverMerchantOrderStockUpdate,
+  reopenMerchantOrder,
+  resendMerchantOrderInvoice,
+  retryMerchantAcceptancePublication,
+  runMerchantOrderStockUpdate,
+  sendMerchantOrderNote,
+  sendMerchantShippingUpdate,
+  settleMerchantOrderStockUpdate,
+  type MerchantOrderAuthority,
+  type MerchantOrderScope,
+  type MerchantStockUpdatePayload,
 } from "@conduit/core"
 
 import {
@@ -139,7 +123,6 @@ import {
   StatusStepper,
   cn,
 } from "@conduit/ui"
-import { resumeAcceptedOrderPublication as resumeMerchantOrderAcceptancePublication } from "@conduit/core"
 import { requireAuth } from "../lib/auth"
 import { OrderCardScroller } from "../components/OrderCardScroller"
 import { BuyerAvatar, OrderListItem } from "../components/OrderListItem"
@@ -159,12 +142,7 @@ import {
 import { parseMerchantOrderSearch } from "../lib/order-search"
 import { getMerchantOrderCancellationCopy } from "../lib/order-action-view"
 import { formatMerchantOrderAmount } from "../lib/order-summary-display"
-import {
-  buildLocalProductDeliveryNotice,
-  buildLocalProductRetryNotice,
-  buildProductDeliveryNotice,
-  type ProductDeliveryNotice,
-} from "@conduit/core"
+import { buildLocalProductRetryNotice } from "@conduit/core"
 import { Check, ChevronRight, Copy, MessageCircle, Search } from "lucide-react"
 import { OrderStockPanel } from "../components/OrderStockPanel"
 
@@ -210,31 +188,6 @@ function MerchantOrderSendNotice({ notice }: { notice: AcceptedOrderNotice }) {
   )
 }
 
-type OrderActionAuthority = {
-  accountPubkey: string
-  authGeneration: number
-}
-
-type StockUpdateMutationPayload =
-  | {
-      action: "update"
-      orderId: string
-      adjustment: OrderStockAdjustment
-      orderItems: OrderSummary["items"]
-    }
-  | {
-      action: "republish"
-      orderId: string
-      adjustment: OrderStockAdjustment
-    }
-  | {
-      action: "retry"
-      orderId: string
-      adjustment: OrderStockAdjustment
-      signedEvent: SignedPublicNostrEvent
-      previousNotice: ProductDeliveryNotice
-    }
-
 export const Route = createFileRoute("/orders")({
   validateSearch: parseMerchantOrderSearch,
   beforeLoad: () => {
@@ -242,24 +195,6 @@ export const Route = createFileRoute("/orders")({
   },
   component: OrdersPage,
 })
-
-const INVOICE_ACTION_ERROR_MESSAGES: Record<
-  MerchantInvoiceActionSource,
-  string
-> = {
-  wallet: "Open the selected receiving wallet in Wallets and try again.",
-  profile_lud16:
-    "Could not create an invoice from the profile Lightning address. Try again or choose another source.",
-  webln:
-    "Could not create an invoice with the browser wallet. Try again or choose another source.",
-  nwc: "Could not create an invoice with the connected wallet. Check the wallet connection or choose another source.",
-  manual:
-    "Could not validate and send the pasted invoice. Check it and try again.",
-}
-
-function safeInvoiceActionError(source: MerchantInvoiceActionSource): Error {
-  return new Error(INVOICE_ACTION_ERROR_MESSAGES[source])
-}
 
 const pendingInvoiceQueryTokens = new WeakMap<
   MerchantConversationSummary,
@@ -548,7 +483,7 @@ function OrdersWorkspace() {
       current.signerReadiness === "ready"
     )
   }
-  const captureFreshOrderAuthority = (): OrderActionAuthority => {
+  const captureFreshOrderAuthority = (): MerchantOrderAuthority => {
     const current = orderAuthorityRef.current
     if (
       !current.accountPubkey ||
@@ -563,7 +498,7 @@ function OrdersWorkspace() {
       authGeneration: current.authGeneration,
     }
   }
-  const isCurrentOrderAction = (authority: OrderActionAuthority) =>
+  const isCurrentOrderAction = (authority: MerchantOrderAuthority) =>
     isCurrentOrderSigner(authority.accountPubkey, authority.authGeneration)
   const session = useConduitSession()
   const signerConnected =
@@ -1170,6 +1105,15 @@ function OrdersWorkspace() {
     [selected]
   )
   const isGuestOrder = selected ? isMerchantGuestOrder(selected) : false
+  const orderView = deriveMerchantOrderView({
+    merchantPubkey: pubkey,
+    selected,
+    orderSummary,
+    acceptedInventory,
+    inventoryAcceptanceConflict,
+    inventoryAcceptanceReady,
+    paymentConfirmationTarget,
+  })
   const {
     buyerInboxKnown,
     operationalDelivery,
@@ -1183,22 +1127,7 @@ function OrdersWorkspace() {
     canRequestPaymentOutOfBand,
     actionView,
     paymentConfirmationSelection,
-  } = deriveMerchantOrderView({
-    merchantPubkey: pubkey,
-    selected,
-    orderSummary,
-    acceptedInventory,
-    inventoryAcceptanceConflict,
-    inventoryAcceptanceReady,
-    paymentConfirmationTarget,
-  })
-  const assertBuyerHasNostrInbox = useCallback(() => {
-    if (!buyerInboxKnown) {
-      throw new Error(
-        "This order has no confirmed Nostr reply inbox. Follow up using the contact details on the order."
-      )
-    }
-  }, [buyerInboxKnown])
+  } = orderView
 
   const {
     stockAdjustments,
@@ -1223,19 +1152,6 @@ function OrdersWorkspace() {
     stockDecisionStore: stockDecisionStoreRef.current,
   })
   const safeTrackingUrl = normalizeSafeHttpUrl(orderSummary?.trackingUrl)
-  const assertPaidForFulfillment = useCallback(async () => {
-    if (!pubkey || !selected) throw new Error("No order selected.")
-    await readMerchantAcceptedOrder({
-      merchantPubkey: pubkey,
-      orderId: selected.orderId,
-      order: selectedOrder,
-    })
-    if (!merchantPaid) {
-      throw new Error(
-        "Confirm payment before sending shipping updates or fulfilling a nonzero order."
-      )
-    }
-  }, [merchantPaid, pubkey, selected, selectedOrder])
   const pendingInvoiceQuery = useQuery({
     queryKey: ["merchant-pending-invoice", pendingInvoiceQueryToken],
     enabled: canSendInvoice && !!selectedInvoiceScope,
@@ -1358,607 +1274,64 @@ function OrdersWorkspace() {
     ])
   }, [pubkey, queryClient])
 
-  const stockUpdateMutation = useMutation({
-    mutationFn: async (payload: StockUpdateMutationPayload) => {
-      if (!pubkey) throw new Error("Merchant signer is not connected")
-
-      if (payload.action === "retry") {
-        if (
-          payload.signedEvent.pubkey !== pubkey ||
-          !isCurrentOrderAccount(pubkey)
-        ) {
-          throw new Error(
-            "This signed stock update belongs to another account."
-          )
-        }
-        const journalRows = await getLocalProductStockRecoveryForOrder(
-          pubkey,
-          payload.orderId
-        )
-        const journalRow = journalRows.find(
-          (row) =>
-            row.checkpoint.productAddressId === payload.adjustment.addressId &&
-            row.checkpoint.signedEventId === payload.signedEvent.id
-        )
-        if (
-          !journalRow &&
-          journalRows.some(
-            (row) =>
-              row.checkpoint.productAddressId === payload.adjustment.addressId
-          )
-        ) {
-          throw new Error("A newer signed stock revision replaced this retry")
-        }
-        const queued = journalRow
-          ? (
-              await confirmLocalProductStockRecovery({
-                merchantPubkey: pubkey,
-                orderId: payload.orderId,
-                addressId: payload.adjustment.addressId,
-                signedEventId: payload.signedEvent.id,
-              })
-            ).listingJob
-          : await (async () => {
-              await confirmExactPendingStockDelivery({
-                merchantPubkey: pubkey,
-                orderId: payload.orderId,
-                adjustment: payload.adjustment,
-                signedEventId: payload.signedEvent.id,
-                pendingStore: pendingStockDeliveryStoreRef.current,
-                decisionStore: stockDecisionStoreRef.current,
-              })
-              return ensureSignedProductListingsQueued({
-                merchantPubkey: pubkey,
-                signedEvents: [payload.signedEvent],
-                authenticatedPubkey,
-                shouldContinue: () => isCurrentOrderAccount(pubkey),
-              })
-            })()
-        const delivery = await deliverQueuedProductListings(queued.id, {
-          authenticatedPubkey,
-          shouldContinue: () => isCurrentOrderAccount(pubkey),
-          expectedSignedEvents: [payload.signedEvent],
-        })
-        return {
-          authority: null,
-          retryOwner: pubkey,
-          journal: !!journalRow,
-          delivery,
-          signedEvent: payload.signedEvent,
-          adjustment: payload.adjustment,
-        }
-      }
-
-      const authority = captureFreshOrderAuthority()
-
-      const latestLocal = await getCachedMerchantStorefront({
-        merchantPubkey: pubkey,
-        includeMarketHidden: true,
-      })
-      const record = latestLocal.data.find(
-        (candidate) => candidate.addressId === payload.adjustment.addressId
-      )
-      if (!record || record.product.pubkey !== pubkey || !record.dTag) {
-        throw new Error(
-          "The merchant listing is not available on this device. Refresh orders and try again."
-        )
-      }
-      const journalRows = await getLocalProductStockRecoveryForOrder(
-        pubkey,
-        payload.orderId
-      )
-      const journalDecision = journalStockDecision(
-        journalRows,
-        record.addressId
-      )
-      const legacyDecision = stockDecisionStoreRef.current.get(
-        pubkey,
-        payload.orderId,
-        record.addressId
-      )
-      if (journalDecision && legacyDecision) {
-        throw new Error(
-          "Conflicting stock recovery records need reconciliation"
-        )
-      }
-      const persistedDecision = journalDecision ?? legacyDecision
-      const legacyRepublish =
-        payload.action === "republish" &&
-        !journalDecision &&
-        legacyDecision?.kind === "unpublished"
-      const { adjustment: effectiveAdjustment, fulfillmentIntent } =
-        payload.action === "republish"
-          ? {
-              adjustment: getUnpublishedOrderStockRepublishAdjustment({
-                adjustment: payload.adjustment,
-                persistedDecision,
-                record,
-              }),
-              fulfillmentIntent: {
-                kind: "preserve_existing" as const,
-                baseline: record.product,
-              },
-            }
-          : prepareOrderStockUpdate({
-              merchantPubkey: pubkey,
-              orderId: payload.orderId,
-              items: payload.orderItems,
-              adjustment: payload.adjustment,
-              record,
-              persistedDecision,
-            })
-      const hasPendingDelivery =
-        pendingStockDeliveryStoreRef.current
-          .getForOrder(pubkey, payload.orderId)
-          .some(
-            (pending) => pending.adjustment.key === effectiveAdjustment.key
-          ) ||
-        journalRows.some(
-          (row) =>
-            row.checkpoint.productAddressId === record.addressId &&
-            row.checkpoint.state === "pending"
-        )
-      if (
-        payload.action === "republish"
-          ? hasPendingDelivery ||
-            sessionStockDecisionKeys.has(`${pubkey}:${effectiveAdjustment.key}`)
-          : isOrderStockAdjustmentMutationDisabled({
-              adjustment: effectiveAdjustment,
-              persistedDecision,
-              hasPendingDelivery,
-              hasSessionDecision: sessionStockDecisionKeys.has(
-                `${pubkey}:${effectiveAdjustment.key}`
-              ),
-            })
-      ) {
-        throw new Error(
-          "This stock update is already applied or awaiting delivery."
-        )
-      }
-      if (
-        await getOwnMerchantInventoryAcceptedOrderRow(pubkey, payload.orderId)
-      )
-        throw new Error("This order already consumed inventory at acceptance.")
-      const expectedRevision = captureOrderStockRevision(record)
-      const assertCurrentWriteBaseline = async () => {
-        if (!isCurrentOrderAccount(pubkey)) {
-          throw new Error("Stock update belongs to another account.")
-        }
-        const currentLocal = await getCachedMerchantStorefront({
-          merchantPubkey: pubkey,
-          includeMarketHidden: true,
-        })
-        assertOrderStockRevisionCurrent({
-          merchantPubkey: pubkey,
-          expected: expectedRevision,
-          current: currentLocal.data.find(
-            (candidate) => candidate.addressId === expectedRevision.addressId
-          ),
-        })
-      }
-      let signedEvent: SignedPublicNostrEvent | null = null
-      const delivery = await signAndPublishProductWriteBundle({
-        merchantPubkey: pubkey,
-        authenticatedPubkey,
-        shouldContinue: () => isCurrentOrderAction(authority),
-        assertCurrentWriteBaseline,
-        listings: [
-          {
-            product: {
-              ...record.product,
-              stock: effectiveAdjustment.nextStock,
-              updatedAt: Date.now(),
-            },
-            dTag: record.dTag,
-            previousEventId: record.eventId,
-            previousEventCreatedAt: record.eventCreatedAt,
-            fulfillmentIntent,
-          },
-        ],
-        ...(!legacyRepublish
-          ? {
-              durableCommit: {
-                stock: {
-                  orderId: payload.orderId,
-                  adjustment: effectiveAdjustment,
-                  ...(payload.action === "republish" &&
-                  journalDecision?.kind === "unpublished"
-                    ? {
-                        replacesSignedEventId: journalDecision.localEventId,
-                      }
-                    : {}),
-                },
-              },
-            }
-          : {}),
-        ...(legacyRepublish
-          ? {
-              legacyCommit: {
-                recovery: {
-                  kind: "stock_republish" as const,
-                  previousStockEventId: persistedDecision?.localEventId ?? "",
-                },
-                reserveSignedUnderLock: async (bundle) => {
-                  if (!isCurrentOrderAccount(pubkey)) {
-                    throw new Error(
-                      "Signed stock update belongs to another account."
-                    )
-                  }
-                  const event = bundle.events[0]
-                  if (!event)
-                    throw new Error("No signed stock update was prepared.")
-                  return checkpointSignedOrderStockDeliveryWithHeldLock({
-                    merchantPubkey: pubkey,
-                    orderId: payload.orderId,
-                    adjustment: effectiveAdjustment,
-                    signedEvent: event,
-                    expectedUnpublishedEventId:
-                      payload.action === "republish"
-                        ? (persistedDecision?.localEventId ?? "")
-                        : null,
-                    assertCurrentWriteBaseline,
-                    decisionStore: stockDecisionStoreRef.current,
-                    pendingStore: pendingStockDeliveryStoreRef.current,
-                  })
-                },
-              },
-            }
-          : {}),
-        onSignedLocal: async (bundle) => {
-          if (!isCurrentOrderAccount(pubkey)) {
-            throw new Error("Signed stock update belongs to another account.")
-          }
-          const rawEvent = bundle.events[0]
-          if (!rawEvent) throw new Error("No signed stock update was prepared.")
-          signedEvent = rawEvent
-          setSessionStockDecisionKeys((current) => {
-            const next = new Set(current)
-            next.add(`${pubkey}:${effectiveAdjustment.key}`)
-            return next
-          })
-          setStockDelivery({
-            orderId: payload.orderId,
-            adjustment: effectiveAdjustment,
-            notice: buildLocalProductDeliveryNotice("publish"),
-            signedEvent: rawEvent,
-            ...(!legacyRepublish ? { authority: "journal" as const } : {}),
-          })
-        },
-      })
-
-      if (!signedEvent) {
-        throw new Error("The signed stock update was not saved locally")
-      }
-      return {
-        authority,
-        retryOwner: null,
-        journal: !legacyRepublish,
-        delivery,
-        signedEvent,
-        adjustment: effectiveAdjustment,
-      }
+  // Built every render: React Query runs a mutation's mutationFn and
+  // onSuccess from the render before the click.
+  const orderScope: MerchantOrderScope = {
+    merchantPubkey: pubkey,
+    authenticatedPubkey,
+    captureFreshOrderAuthority,
+    isCurrentOrderAction,
+    isCurrentOrderAccount,
+    isCurrentSelectedOrder,
+    selected,
+    selectedOrder,
+    view: orderView,
+    orderProducts: orderProductsQuery.data?.data ?? [],
+    sessionStockDecisionKeys,
+    lock: orderActionLockRef,
+    stores: {
+      decisions: stockDecisionStoreRef.current,
+      pending: pendingStockDeliveryStoreRef.current,
+      invoices: merchantInvoiceModule,
     },
+    setInventoryNotice,
+    setStockDelivery,
+    updateSessionStockDecisionKeys: setSessionStockDecisionKeys,
+    flash,
+    refreshAcceptedInventory: (merchantPubkey, orderId) =>
+      queryClient.invalidateQueries({
+        queryKey: ["merchant-accepted-inventory", merchantPubkey, orderId],
+      }),
+    refreshStockJournal: (merchantPubkey, orderId) =>
+      queryClient.invalidateQueries({
+        queryKey: ["merchant-order-stock-journal", merchantPubkey, orderId],
+      }),
+    refreshProducts: invalidateProductQueries,
+    refreshOrderHistory: invalidateOrderQueries,
+  }
+
+  const stockUpdateMutation = useMutation({
+    mutationFn: (payload: MerchantStockUpdatePayload) =>
+      runMerchantOrderStockUpdate(orderScope, payload),
     onMutate: (payload) => {
       if (payload.action !== "retry") setStockDelivery(null)
     },
-    onSuccess: async (result, payload) => {
-      const previousNotice =
-        payload.action === "retry" ? payload.previousNotice : undefined
-      const notice = buildProductDeliveryNotice(
-        "publish",
-        result.delivery,
-        previousNotice
-      )
-      const merchantPubkey = result.signedEvent.pubkey
-      if (
-        !isCurrentOrderAccount(merchantPubkey) ||
-        (result.authority && !isCurrentOrderAction(result.authority)) ||
-        (result.retryOwner && !isCurrentOrderAccount(result.retryOwner))
-      ) {
-        return
-      }
-      setStockDelivery({
-        orderId: payload.orderId,
-        adjustment: result.adjustment,
-        notice,
-        signedEvent: result.signedEvent,
-        ...(result.journal ? { authority: "journal" } : {}),
-      })
-      if (notice.state === "delivered" || notice.state === "rejected") {
-        let settlement: "saved" | "retry" | "stale" = "retry"
-        try {
-          settlement = result.journal
-            ? await settleLocalProductStockRecovery({
-                merchantPubkey,
-                orderId: payload.orderId,
-                addressId: result.adjustment.addressId,
-                signedEventId: result.signedEvent.id,
-                kind: notice.state === "rejected" ? "unpublished" : "applied",
-              })
-            : await settleSignedOrderStockDelivery({
-                merchantPubkey,
-                orderId: payload.orderId,
-                adjustment: result.adjustment,
-                signedEventId: result.signedEvent.id,
-                kind: notice.state === "rejected" ? "unpublished" : "applied",
-                decisionStore: stockDecisionStoreRef.current,
-                pendingStore: pendingStockDeliveryStoreRef.current,
-              })
-        } catch {
-          // Keep the exact pending checkpoint if this tab lost storage or its
-          // cross-tab lock after publishing. The next retry must recheck it.
-        }
-        if (settlement === "stale") {
-          setStockDelivery(null)
-          flash(
-            "This stock update changed in another tab. Refresh orders before continuing."
-          )
-          await invalidateProductQueries()
-          return
-        }
-        const decisionPersisted = settlement === "saved"
-        if (decisionPersisted) {
-          setSessionStockDecisionKeys((current) => {
-            const next = new Set(current)
-            next.delete(`${merchantPubkey}:${result.adjustment.key}`)
-            return next
-          })
-        }
-        const nextPendingDelivery = result.journal
-          ? (
-              await getLocalProductStockRecoveryForOrder(
-                merchantPubkey,
-                payload.orderId
-              )
-            ).find((row) => row.checkpoint.state === "pending")
-          : pendingStockDeliveryStoreRef.current
-              .getForOrder(merchantPubkey, payload.orderId)
-              .find((pending) => {
-                const decision = stockDecisionStoreRef.current.get(
-                  merchantPubkey,
-                  pending.orderId,
-                  pending.adjustment.addressId
-                )
-                return (
-                  decision?.kind !== "applied" &&
-                  !(
-                    decision?.kind === "unpublished" &&
-                    decision.localEventId === pending.signedEvent.id
-                  )
-                )
-              })
-        if (nextPendingDelivery) {
-          setStockDelivery({
-            orderId: result.journal
-              ? (nextPendingDelivery as LocalProductStockRecovery).checkpoint
-                  .orderId
-              : (nextPendingDelivery as PendingProductStockDelivery).orderId,
-            adjustment: result.journal
-              ? (nextPendingDelivery as LocalProductStockRecovery).checkpoint
-                  .adjustment
-              : (nextPendingDelivery as PendingProductStockDelivery).adjustment,
-            notice: buildLocalProductRetryNotice("publish"),
-            signedEvent: nextPendingDelivery.signedEvent,
-            ...(result.journal ? { authority: "journal" } : {}),
-          })
-        } else if (!decisionPersisted) {
-          setStockDelivery({
-            orderId: payload.orderId,
-            adjustment: result.adjustment,
-            notice: buildLocalProductRetryNotice("publish"),
-            signedEvent: result.signedEvent,
-            ...(result.journal ? { authority: "journal" } : {}),
-          })
-        }
-        flash(
-          notice.state === "rejected"
-            ? decisionPersisted
-              ? `Stock updated locally for ${result.adjustment.title}, but the target relays rejected the signed update.`
-              : `Stock updated locally for ${result.adjustment.title}, the target relays rejected the signed update, and this device could not remember the order decision after reload.`
-            : decisionPersisted
-              ? `Stock updated for ${result.adjustment.title}`
-              : `Stock updated for ${result.adjustment.title}, but this device could not remember the order decision after reload.`
-        )
-      } else {
-        let retryPersisted = false
-        try {
-          retryPersisted = result.journal
-            ? !!(await confirmLocalProductStockRecovery({
-                merchantPubkey,
-                orderId: payload.orderId,
-                addressId: result.adjustment.addressId,
-                signedEventId: result.signedEvent.id,
-              }))
-            : (await confirmExactPendingStockDelivery({
-                merchantPubkey,
-                orderId: payload.orderId,
-                adjustment: result.adjustment,
-                signedEventId: result.signedEvent.id,
-                pendingStore: pendingStockDeliveryStoreRef.current,
-                decisionStore: stockDecisionStoreRef.current,
-              })) === true
-        } catch {
-          // Never replace another tab's checkpoint with this result.
-        }
-        flash(
-          retryPersisted
-            ? `Stock update saved locally for ${result.adjustment.title}; relay delivery still needs attention.`
-            : `Stock update saved locally for ${result.adjustment.title}, but this device could not remember the relay retry after reload.`
-        )
-      }
-      await invalidateProductQueries()
-      await queryClient.invalidateQueries({
-        queryKey: [
-          "merchant-order-stock-journal",
-          merchantPubkey,
-          payload.orderId,
-        ],
-      })
-    },
-    onError: async (error, payload) => {
-      if (!pubkey || !isCurrentOrderAccount(pubkey)) return
-      let recoveredPending: PendingProductStockDelivery | null = null
-      let journalPending: LocalProductStockRecovery | null = null
-      try {
-        journalPending =
-          (
-            await getLocalProductStockRecoveryForOrder(pubkey, payload.orderId)
-          ).find(
-            (row) =>
-              row.checkpoint.adjustment.key === payload.adjustment.key &&
-              row.checkpoint.state === "pending"
-          ) ?? null
-      } catch {
-        // Missing exact journal evidence is not permission to recreate a job.
-      }
-      try {
-        recoveredPending =
-          pendingStockDeliveryStoreRef.current
-            .getPersistedForMerchant(pubkey)
-            .find((pending) => {
-              if (
-                pending.orderId !== payload.orderId ||
-                pending.adjustment.key !== payload.adjustment.key
-              ) {
-                return false
-              }
-              const decision = stockDecisionStoreRef.current.getPersisted(
-                pubkey,
-                pending.orderId,
-                pending.adjustment.addressId
-              )
-              return (
-                decision?.kind !== "applied" &&
-                !(
-                  decision?.kind === "unpublished" &&
-                  decision.localEventId === pending.signedEvent.id
-                )
-              )
-            }) ?? null
-      } catch {
-        // Browser storage may be unavailable; keep any current-session UI.
-      }
-      setStockDelivery((current) => {
-        const recovery: StockDeliveryState | null = journalPending
-          ? {
-              orderId: journalPending.checkpoint.orderId,
-              adjustment: journalPending.checkpoint.adjustment,
-              signedEvent: journalPending.signedEvent,
-              notice: buildLocalProductRetryNotice("publish"),
-              authority: "journal",
-            }
-          : recoveredPending
-            ? {
-                orderId: recoveredPending.orderId,
-                adjustment: recoveredPending.adjustment,
-                signedEvent: recoveredPending.signedEvent,
-                notice: buildLocalProductRetryNotice("publish"),
-              }
-            : null
-        const active = recovery ?? current
-        if (
-          !active ||
-          active.orderId !== payload.orderId ||
-          active.adjustment.key !== payload.adjustment.key
-        ) {
-          return current
-        }
-
-        const diagnosticsError = getRelayPublishDiagnosticsError(error)
-        if (diagnosticsError) {
-          return {
-            ...active,
-            notice: buildProductDeliveryNotice(
-              "publish",
-              diagnosticsError.diagnostics,
-              payload.action === "retry"
-                ? payload.previousNotice
-                : active.notice
-            ),
-          }
-        }
-        if (error instanceof SignedProductDeliveryError) {
-          return {
-            ...active,
-            notice:
-              payload.action === "retry"
-                ? payload.previousNotice
-                : buildLocalProductRetryNotice("publish"),
-          }
-        }
-        return active
-      })
-      await invalidateProductQueries()
-    },
+    onSuccess: (result, payload) =>
+      settleMerchantOrderStockUpdate(orderScope, result, payload),
+    onError: (error, payload) =>
+      recoverMerchantOrderStockUpdate(orderScope, error, payload),
   })
-
-  function resolveInvoiceSelection(
-    source: MerchantInvoiceActionSource
-  ): MerchantInvoiceSelection {
-    switch (source) {
-      case "wallet":
-        if (!nwc.receivingWalletId)
-          throw new Error("Choose a receiving wallet in Wallets.")
-        return { type: "wallet", walletId: nwc.receivingWalletId }
-      case "profile_lud16":
-        if (!profileInvoiceAvailable) {
-          throw new Error("A valid profile Lightning address is required.")
-        }
-        return { type: source }
-      case "webln":
-        if (!weblnAvailable) {
-          throw new Error("A browser wallet is not available.")
-        }
-        return { type: source }
-      case "nwc":
-        if (!nwc.connection || !nwcInvoiceAvailable) {
-          throw new Error(
-            "The connected wallet must match the profile Lightning address."
-          )
-        }
-        return {
-          type: source,
-          connection: nwc.connection,
-        }
-      case "manual":
-        if (!invoice.trim()) throw new Error("Invoice is required.")
-        return { type: source, invoice: invoice.trim() }
-    }
-  }
 
   const createInvoiceMutation = useMutation({
     mutationFn: (source: MerchantInvoiceActionSource) =>
-      runExclusiveOrderAction(orderActionLockRef, async () => {
-        try {
-          const authority = captureFreshOrderAuthority()
-          if (!selectedInvoiceScope) {
-            throw new Error("No conversation selected")
-          }
-          assertBuyerHasNostrInbox()
-          if (!canSendInvoice) {
-            throw new Error("This order is not eligible for another invoice.")
-          }
-          const amountSats = invoiceAmountSats ?? 0
-          if (amountSats <= 0) {
-            throw new Error("Amount must be greater than 0")
-          }
-          const invoiceScope = selectedInvoiceScope
-          const delivery = await merchantInvoiceModule.createAndDeliver({
-            ...selectedInvoiceScope,
-            amountSats,
-            note: invoiceNote.trim() || undefined,
-            delivery: operationalDelivery,
-            source: resolveInvoiceSelection(source),
-            authenticatedPubkey,
-            shouldContinue: () => isCurrentOrderAction(authority),
-          })
-          return { authority, invoiceScope, delivery }
-        } catch {
-          // Provider errors can contain invoices, addresses, relay responses,
-          // or wallet credentials. React Query retains errors, so only expose
-          // an allowlisted content-free message at this boundary.
-          throw safeInvoiceActionError(source)
-        }
+      createMerchantOrderInvoice(orderScope, source, {
+        invoice,
+        invoiceNote,
+        invoiceAmountSats,
+        nwc,
+        profileInvoiceAvailable,
+        weblnAvailable,
+        nwcInvoiceAvailable,
       }),
     onSuccess: ({ authority, invoiceScope, delivery }) => {
       if (delivery)
@@ -1997,26 +1370,7 @@ function OrdersWorkspace() {
   })
 
   const retryInvoiceMutation = useMutation({
-    mutationFn: () =>
-      runExclusiveOrderAction(orderActionLockRef, async () => {
-        try {
-          const authority = captureFreshOrderAuthority()
-          if (!selectedInvoiceScope) {
-            throw new Error("No conversation selected")
-          }
-          const invoiceScope = selectedInvoiceScope
-          const delivery = await merchantInvoiceModule.retryDelivery({
-            ...selectedInvoiceScope,
-            authenticatedPubkey,
-            shouldContinue: () => isCurrentOrderAction(authority),
-          })
-          return { authority, invoiceScope, delivery }
-        } catch {
-          throw new Error(
-            "Could not redeliver the saved invoice. Refresh and try again."
-          )
-        }
-      }),
+    mutationFn: () => resendMerchantOrderInvoice(orderScope),
     onSuccess: ({ authority, invoiceScope, delivery }) => {
       if (delivery)
         setAcceptedOrderNotice({
@@ -2053,30 +1407,7 @@ function OrdersWorkspace() {
 
   const confirmPaymentMutation = useMutation({
     mutationFn: (input: MerchantPaymentConfirmationInput) =>
-      runExclusiveOrderAction(orderActionLockRef, async () => {
-        const authority = captureFreshOrderAuthority()
-        if (authority.accountPubkey !== input.merchantPubkey) {
-          throw new Error("Payment confirmation belongs to another account")
-        }
-        if (
-          input.order &&
-          selected &&
-          !getMerchantConversationState(selected).accepted
-        ) {
-          await commitSelectedInventory(input.order)
-        }
-        await readMerchantAcceptedOrder({
-          merchantPubkey: input.merchantPubkey,
-          orderId: input.orderId,
-          order: input.order,
-        })
-        const result = await confirmMerchantPayment({
-          ...input,
-          authenticatedPubkey,
-          shouldContinue: () => isCurrentOrderAction(authority),
-        })
-        return { authority, result }
-      }),
+      confirmMerchantOrderPayment(orderScope, input),
     onSuccess: ({ authority, result }, input) => {
       if (result.delivery)
         setAcceptedOrderNotice({
@@ -2103,180 +1434,15 @@ function OrdersWorkspace() {
     },
   })
 
-  async function commitSelectedInventory(order = selectedOrder) {
-    if (!pubkey || !order) throw new Error("No order selected.")
-    const authority = captureFreshOrderAuthority()
-    const productIds = [...new Set(order.items.map((item) => item.productId))]
-    const inventory = await bulkGetMerchantInventoryProductRows(productIds)
-    const unresolved = productIds.filter((_, index) => !inventory[index])
-    const resolved = unresolved.length
-      ? await getProductsByIds(unresolved, {
-          includeMarketHidden: true,
-          accountPubkey: pubkey,
-          authenticatedPubkey,
-          shouldContinue: () => isCurrentOrderAction(authority),
-        })
-      : null
-    const result = await withMerchantStockLock(pubkey, () => {
-      const priorStockAdjustments = productIds.flatMap((productCoordinate) => {
-        const decision = stockDecisionStoreRef.current.getPersisted(
-          pubkey,
-          order.id,
-          productCoordinate
-        )
-        if (!decision || decision.kind === "declined") return []
-        if (!decision.adjustment)
-          throw new Error("The saved order stock decision needs review.")
-        return [
-          {
-            productCoordinate,
-            quantity: decision.adjustment.quantity,
-            shortfall: decision.adjustment.shortfall,
-            targetMode: decision.adjustment.targetMode,
-          },
-        ]
-      })
-      return acceptMerchantOrder({
-        merchantPubkey: pubkey,
-        authenticatedPubkey,
-        shouldContinue: () => isCurrentOrderAction(authority),
-        order,
-        products: [
-          ...(orderProductsQuery.data?.data ?? []),
-          ...(resolved?.data ?? []),
-        ].map((record) => record.product),
-        priorStockAdjustments,
-      })
-    })
-    await queryClient.invalidateQueries({
-      queryKey: ["merchant-accepted-inventory", pubkey, order.id],
-    })
-    setInventoryNotice(
-      "Accepted and inventory saved on this device. Signing and delivery may still be pending."
-    )
-    return result
-  }
   const retryInventoryMutation = useMutation({
-    mutationFn: async () => {
-      if (!pubkey || !selectedOrder) throw new Error("No order selected.")
-      const authority = captureFreshOrderAuthority()
-      const acceptance = await getOwnMerchantInventoryAcceptedOrderRow(
-        pubkey,
-        selectedOrder.id
-      )
-      if (!acceptance) throw new Error("The saved acceptance is unavailable.")
-      // The existing-order fast path verifies the original buyer and terms;
-      // retry must not retarget a saved decision to a conflicting order ID.
-      await acceptMerchantOrder({
-        merchantPubkey: pubkey,
-        authenticatedPubkey,
-        shouldContinue: () => isCurrentOrderAction(authority),
-        order: selectedOrder,
-        products: [],
-      })
-      const result = await resumeMerchantOrderAcceptancePublication({
-        merchantPubkey: pubkey,
-        authenticatedPubkey,
-        shouldContinue: () => isCurrentOrderAction(authority),
-      })
-      // A later milestone already communicates acceptance to the buyer.
-      if (
-        !merchantPaid &&
-        (!merchantOrderState.status ||
-          ["pending", "accepted"].includes(merchantOrderState.status))
-      ) {
-        await publishMerchantOrderMessage({
-          merchantPubkey: pubkey,
-          buyerPubkey: selectedOrder.buyerPubkey,
-          orderId: selectedOrder.id,
-          type: "status_update",
-          tags: [["status", "accepted"]],
-          payload: { status: "accepted" },
-          inventoryAcceptanceAt: acceptance.acceptedAt,
-          delivery: operationalDelivery,
-          signerInteraction: "external",
-          authenticatedPubkey,
-          shouldContinue: () => isCurrentOrderAction(authority),
-        })
-      }
-      setInventoryNotice(
-        result.pending
-          ? "Accepted. Some inventory publication is still pending."
-          : "Accepted inventory updates published."
-      )
-      await invalidateOrderQueries()
-    },
+    mutationFn: () => retryMerchantAcceptancePublication(orderScope),
   })
 
   const advanceStatusMutation = useMutation({
-    mutationFn: ({
-      nextStatus,
-      conversation,
-    }: {
+    mutationFn: (input: {
       nextStatus: KnownOrderStatus
       conversation?: MerchantConversationSummary
-    }) =>
-      runExclusiveOrderAction(orderActionLockRef, async () => {
-        const authority = captureFreshOrderAuthority()
-        const actionConversation = conversation ?? selected
-        if (
-          !pubkey ||
-          !actionConversation ||
-          authority.accountPubkey !== pubkey
-        ) {
-          throw new Error("No conversation selected")
-        }
-        if (nextStatus === "shipped" || nextStatus === "complete") {
-          await assertPaidForFulfillment()
-        }
-        let inventoryAcceptanceAt: number | undefined
-        if (nextStatus === "accepted") {
-          const orderMessage = actionConversation.messages?.find(
-            (message) => message.type === "order"
-          )
-          if (orderMessage?.type !== "order")
-            throw new Error("The original order is unavailable.")
-          const acceptance = await commitSelectedInventory(orderMessage.payload)
-          inventoryAcceptanceAt = acceptance.order.acceptedAt
-          try {
-            await resumeMerchantOrderAcceptancePublication({
-              merchantPubkey: pubkey,
-              authenticatedPubkey,
-              shouldContinue: () => isCurrentOrderAction(authority),
-            })
-          } catch {
-            setInventoryNotice(
-              "Accepted locally. Inventory publication needs retry."
-            )
-          }
-        }
-        let delivery:
-          Awaited<ReturnType<typeof publishMerchantOrderMessage>> | undefined
-        try {
-          delivery = await publishMerchantOrderMessage({
-            merchantPubkey: pubkey,
-            buyerPubkey: actionConversation.buyerPubkey,
-            orderId: actionConversation.orderId,
-            type: "status_update",
-            tags: [["status", nextStatus]],
-            payload: { status: nextStatus },
-            inventoryAcceptanceAt,
-            delivery: operationalDelivery,
-            signerInteraction: "external",
-            authenticatedPubkey,
-            shouldContinue: () => isCurrentOrderAction(authority),
-          })
-        } catch (error) {
-          if (nextStatus !== "accepted") throw error
-          setInventoryNotice(
-            "Accepted locally. The buyer notification and inventory publication can be retried."
-          )
-        }
-        if (!isCurrentOrderAction(authority)) {
-          throw new Error("Merchant signer session changed")
-        }
-        return { authority, actionConversation, delivery }
-      }),
+    }) => advanceMerchantOrderStatus(orderScope, input),
     onSuccess: ({ authority, actionConversation, delivery }) => {
       if (delivery)
         setAcceptedOrderNotice({
@@ -2308,25 +1474,7 @@ function OrdersWorkspace() {
 
   const reopenOrderMutation = useMutation({
     mutationFn: (input: MerchantReopenInput) =>
-      runExclusiveOrderAction(orderActionLockRef, async () => {
-        const authority = captureFreshOrderAuthority()
-        if (authority.accountPubkey !== input.merchantPubkey) {
-          throw new Error("Merchant signer is not connected")
-        }
-        const delivery = await publishMerchantOrderMessage({
-          merchantPubkey: input.merchantPubkey,
-          buyerPubkey: input.buyerPubkey,
-          orderId: input.orderId,
-          type: "status_update",
-          tags: input.transition.tags,
-          payload: input.transition.payload,
-          delivery: input.delivery,
-          signerInteraction: "external",
-          authenticatedPubkey,
-          shouldContinue: () => isCurrentOrderAction(authority),
-        })
-        return { authority, delivery }
-      }),
+      reopenMerchantOrder(orderScope, input),
     onSuccess: ({ authority, delivery }, input) => {
       setAcceptedOrderNotice({
         merchantPubkey: input.merchantPubkey,
@@ -2359,55 +1507,11 @@ function OrdersWorkspace() {
 
   const shippingMutation = useMutation({
     mutationFn: () =>
-      runExclusiveOrderAction(orderActionLockRef, async () => {
-        const authority = captureFreshOrderAuthority()
-        const actionConversation = selected
-        if (
-          !pubkey ||
-          !actionConversation ||
-          authority.accountPubkey !== pubkey
-        ) {
-          throw new Error("No ready merchant signer for this order")
-        }
-        await assertPaidForFulfillment()
-        const prepared = prepareShippingUpdate({
-          trackingNumber,
-          carrier,
-          trackingUrl,
-          note: shippingNote,
-        })
-        const delivery = await publishMerchantOrderMessage({
-          merchantPubkey: pubkey,
-          buyerPubkey: actionConversation.buyerPubkey,
-          orderId: actionConversation.orderId,
-          type: "shipping_update",
-          tags: [
-            ["tracking", prepared.trackingNumber],
-            ["carrier", prepared.carrier],
-          ],
-          payload: {
-            carrier: prepared.carrier,
-            trackingNumber: prepared.trackingNumber,
-            trackingUrl: prepared.trackingUrl,
-            note: prepared.note,
-          },
-          delivery: operationalDelivery,
-          signerInteraction: "external",
-          authenticatedPubkey,
-          shouldContinue: () => isCurrentOrderAction(authority),
-        })
-        return {
-          authority,
-          actionConversation,
-          delivery,
-          buyerInboxKnown,
-          draft: {
-            trackingNumber,
-            carrier,
-            trackingUrl,
-            shippingNote,
-          },
-        }
+      sendMerchantShippingUpdate(orderScope, {
+        trackingNumber,
+        carrier,
+        trackingUrl,
+        shippingNote,
       }),
     onSuccess: ({
       authority,
@@ -2455,34 +1559,7 @@ function OrdersWorkspace() {
   })
 
   const noteMutation = useMutation({
-    mutationFn: async (content: string) => {
-      const authority = captureFreshOrderAuthority()
-      const actionConversation = selected
-      if (
-        !pubkey ||
-        !actionConversation ||
-        authority.accountPubkey !== pubkey
-      ) {
-        throw new Error("No ready merchant signer for this order")
-      }
-      assertBuyerHasNostrInbox()
-      const preparedContent = content.trim()
-      if (!preparedContent) throw new Error("Message is required")
-      const delivery = await publishMerchantOrderMessage({
-        merchantPubkey: pubkey,
-        buyerPubkey: actionConversation.buyerPubkey,
-        orderId: actionConversation.orderId,
-        type: "message",
-        payload: {
-          note: preparedContent,
-        },
-        delivery: operationalDelivery,
-        signerInteraction: "external",
-        authenticatedPubkey,
-        shouldContinue: () => isCurrentOrderAction(authority),
-      })
-      return { authority, actionConversation, content, delivery }
-    },
+    mutationFn: (content: string) => sendMerchantOrderNote(orderScope, content),
     onSuccess: ({ authority, actionConversation, content, delivery }) => {
       if (delivery)
         setAcceptedOrderNotice({

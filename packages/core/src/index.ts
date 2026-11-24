@@ -714,6 +714,22 @@ export {
   resumeMerchantOrderAcceptancePublication,
 } from "./engine/merchant/merchant-order-acceptance"
 export { resumeMerchantOrderAcceptancePublication as resumeAcceptedOrderPublication } from "./engine/merchant/fulfilment/acceptance-publication"
+export {
+  advanceMerchantOrderStatus,
+  confirmMerchantOrderPayment,
+  createMerchantOrderInvoice,
+  recoverMerchantOrderStockUpdate,
+  reopenMerchantOrder,
+  resendMerchantOrderInvoice,
+  retryMerchantAcceptancePublication,
+  runMerchantOrderStockUpdate,
+  sendMerchantOrderNote,
+  sendMerchantShippingUpdate,
+  settleMerchantOrderStockUpdate,
+  type MerchantOrderAuthority,
+  type MerchantOrderScope,
+  type MerchantStockUpdatePayload,
+} from "./engine/merchant/fulfilment/index"
 export { runExclusiveOrderAction } from "./engine/merchant/merchant-order-action"
 export {
   type PublishMerchantOrderMessageResult,

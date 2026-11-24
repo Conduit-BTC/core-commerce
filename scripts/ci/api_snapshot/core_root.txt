@@ -1,5 +1,5 @@
 # @conduit/core
-# 758 names: 572 value, 180 type, 6 value+type
+# 772 names: 583 value, 183 type, 6 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AccountInboxSendResult
@@ -84,9 +84,11 @@ type       MerchantInvoiceActionSource
 type       MerchantInvoiceSelection
 type       MerchantLnurlPreflight
 type       MerchantOrderAction
+type       MerchantOrderAuthority
 type       MerchantOrderCommunication
 type       MerchantOrderDelivery
 type       MerchantOrderReopenTransition
+type       MerchantOrderScope
 type       MerchantOrderSort
 type       MerchantOrderState
 value      MerchantPaymentAutomationProvider
@@ -101,6 +103,7 @@ type       MerchantSetupReadiness
 type       MerchantShippingReadResult
 type       MerchantShippingRevision
 type       MerchantShippingSettings
+type       MerchantStockUpdatePayload
 type       MerchantTrustContext
 type       Nip05TrustStatus
 type       NwcConnection
@@ -232,6 +235,7 @@ value      __setCommerceTestOverrides
 value      acceptMerchantOrder
 value      addProductTags
 value      addProductVariationAxis
+value      advanceMerchantOrderStatus
 value      androidSignerConnectUrl
 value      appendConduitClientTag
 value      applyOrderStockTarget
@@ -292,6 +296,7 @@ value      conduitBuildInfo
 value      config
 value      confirmExactPendingStockDelivery
 value      confirmLocalProductStockRecovery
+value      confirmMerchantOrderPayment
 value      confirmMerchantPayment
 value      consumeHudZapIntent
 value      convertCommerceAmountToSats
@@ -299,6 +304,7 @@ value      createAcceptedInboxSendCheckpoint
 value      createBoundedLimiter
 value      createDefaultMerchantInvoiceModule
 value      createEmptyProductVariationForm
+value      createMerchantOrderInvoice
 value      createParticipantMessageRumor
 value      createPrivateMessageRumor
 value      createProgressiveCatalogQuery
@@ -657,12 +663,15 @@ value      reconcileProductVariationDraftResolution
 value      reconcileProductVariationForm
 value      reconcileProfileFormDraft
 value      reconcileRelaySettingsDraftRows
+value      recoverMerchantOrderStockUpdate
 value      refreshMarketBrowseData
 value      refreshProductCatalogSources
 value      refreshRelaySessionSettings
 value      removeProductTagAtIndex
 value      removeProductVariationAxis
+value      reopenMerchantOrder
 value      repairSupersededStagedProductWrite
+value      resendMerchantOrderInvoice
 value      resolveCheckoutPaymentTarget
 value      resolveListingArea
 value      resolveMerchantPaymentConfirmationSelection
@@ -674,7 +683,9 @@ value      resumeAcceptedOrderPublication
 value      resumeMerchantOrderAcceptancePublication
 value      resumePendingOrderRelayDeliveries
 value      retainedFollowSnapshotSupersedesLive
+value      retryMerchantAcceptancePublication
 value      runExclusiveOrderAction
+value      runMerchantOrderStockUpdate
 value      runOrderPayment
 value      sanitizeProfileMedia
 value      sanitizeShippingPhoneInput
@@ -687,10 +698,13 @@ value      selectConduitShippingOption
 value      selectProgressiveProductFrontier
 value      selectProtectedReadRows
 value      sendAccountInboxRumor
+value      sendMerchantOrderNote
+value      sendMerchantShippingUpdate
 value      serializeOrderRumorContent
 value      serializeShippingConfig
 value      setProductVariationCombinationIncluded
 value      settleLocalProductStockRecovery
+value      settleMerchantOrderStockUpdate
 value      settleSignedOrderStockDelivery
 value      shippingMinorUnitsToAmount
 value      shippingMoneyToMinorUnits
