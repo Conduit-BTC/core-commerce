@@ -1,5 +1,5 @@
 # @conduit/core
-# 750 names: 566 value, 178 type, 6 value+type
+# 758 names: 572 value, 180 type, 6 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AccountInboxSendResult
@@ -55,6 +55,7 @@ value      EVENT_KINDS
 type       FacetOption
 type       FollowListResult
 type       HudZapAuthorization
+value      INVOICE_CURRENCY_OPTIONS
 type       InboxDeclarationStatus
 type       KnownOrderStatus
 value      LNURL_METADATA_LEASE_MS
@@ -95,6 +96,7 @@ type       MerchantPaymentReadiness
 type       MerchantProduct
 type       MerchantProductFormValues
 value      MerchantReadinessProvider
+type       MerchantReopenInput
 type       MerchantSetupReadiness
 type       MerchantShippingReadResult
 type       MerchantShippingRevision
@@ -220,6 +222,7 @@ type       SignedPublicNostrEvent
 type       SignerEnvironmentInput
 type       SignerPlatform
 type       StagedOrderLifecycleInput
+type       StockDeliveryState
 type       StorefrontFollowSaveState
 value      US_LISTING_AREA_STATES
 type       WalletDescriptor
@@ -312,6 +315,8 @@ value      deliverQueuedProductListings
 value      deliverSignedProductWriteBundle
 value      deriveMerchantCartReadinessState
 value      deriveMerchantCheckoutCapability
+value      deriveMerchantOrderStockView
+value      deriveMerchantOrderView
 value      deriveProtectedReadPresentationState
 value      deriveStorefrontFollowControl
 value      desiredRolesFromRows
@@ -557,6 +562,7 @@ value      isProductUsingPresetShippingZone
 value      isProfileComplete
 value      isPublicZapContentEditable
 value      isRemoteMarketSearchEligible
+value      isReopenConfirmationCurrent
 value      isSatsLikeCurrency
 value      isSellerCatalogEvidenceIncomplete
 value      isSellerDirectoryUnavailable
@@ -564,6 +570,7 @@ value      isShippingComplete
 value      isStorefrontFollowScopeEqual
 value      isUsdCurrencyCode
 value      isValidLud16Address
+value      journalStockDecision
 value      limitAccountMatches
 value      listCheckoutOrderAttemptIds
 value      listOrderLifecycles
@@ -587,6 +594,7 @@ value      normalizeCommercePrice
 value      normalizeCurrencyAmount
 value      normalizeCurrencyCode
 value      normalizeFacetValues
+value      normalizeInvoiceCurrencyChoice
 value      normalizeLightningInvoice
 value      normalizeProductJsonDisplaySummary
 value      normalizePubkey

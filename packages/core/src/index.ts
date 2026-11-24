@@ -473,6 +473,16 @@ export {
   sortMerchantConversations,
 } from "./protocol/orders/merchant-order-phase"
 export {
+  INVOICE_CURRENCY_OPTIONS,
+  deriveMerchantOrderStockView,
+  deriveMerchantOrderView,
+  isReopenConfirmationCurrent,
+  journalStockDecision,
+  normalizeInvoiceCurrencyChoice,
+  type MerchantReopenInput,
+  type StockDeliveryState,
+} from "./protocol/orders/merchant-order-view"
+export {
   type OrderAddressValidity,
   type OrderGuestContact,
   type OrderShippingZoneEligibility,
