@@ -34,7 +34,8 @@ and rules.
   order logic is in core. Their text and layout can be changed; the hook
   calls, their order and the send, pay and recovery actions must not be
   (`AGENTS.md` says which).
-- Sellers use a separate seller app; it is not part of this project. Set
+- Sellers use a separate seller app, not part of this project; the seller
+  template is its counterpart. Set
   `app.sellerAppUrl` so the order notification a seller receives links to
   it.
 - New private inboxes are on your default relay (`VITE_SECOND_INBOX_RELAY_URL`

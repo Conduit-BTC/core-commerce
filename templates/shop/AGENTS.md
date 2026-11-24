@@ -9,7 +9,8 @@ A Nostr storefront: shoppers browse signed product listings from independent
 sellers, keep a cart per seller, and send orders as encrypted Nostr messages;
 payment is over Lightning (pay at checkout, or pay the seller's invoice after
 ordering). It is a buyer app as a standalone project. Sellers use a separate
-seller app, which is not part of this project.
+seller app, which is not part of this project: the seller template is its
+counterpart (see "Pairing with a shop" in its `AGENTS.md`).
 
 - React 19, TanStack Router (file-based routes) and TanStack Query, Vite,
   Tailwind CSS 4, TypeScript. Package manager and script runner: `bun`.

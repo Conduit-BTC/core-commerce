@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import marketSettings from "../apps/market/shop.config"
+import merchantSettings, { sellerApp } from "../apps/merchant/sell.config"
 import { parseMarketSource } from "../apps/market/src/components/MarketBrowseNavigation"
 import {
+  conduitAppConfigInput,
   config,
   defineConduitConfig,
+  type ConduitAppEnv,
   type ConduitSettingsInput,
 } from "../packages/core/src/config"
 import { inferConduitAppOrigin } from "../packages/core/src/engine/catalog/app-links"
@@ -75,21 +78,67 @@ describe("store identity settings", () => {
 
   test("the first-party apps write Conduit's identity out in full", () => {
     expect(marketSettings.app).toEqual(conduitApp)
-    // The seller app writes the same values (apps/merchant/src/env.ts).
+    // The seller app writes the same values (apps/merchant/sell.config.ts),
+    // and the same tip setting as core's default.
+    expect(merchantSettings).toEqual({
+      app: conduitApp,
+      tips: { enabled: true },
+    })
+    expect(sellerApp).toEqual({
+      nip89HandlerDTag: "conduit-merchant",
+      menuLink: { href: "https://conduit.market/", label: "conduit.market" },
+    })
+  })
+
+  test("the seller app resolves as it did before sell.config.ts", () => {
+    // apps/merchant/src/env.ts with no environment set, before and after the
+    // settings moved to sell.config.ts.
+    const env: ConduitAppEnv = {
+      mode: "",
+      e2eRelayUrl: "",
+      e2ePublicZapReceiptHints: "",
+      relayUrl: "",
+      defaultRelayUrl: "",
+      secondInboxRelayUrl: "",
+      defaultRelays: "",
+      appWriteRelayUrls: "",
+      publicRelayUrls: "",
+      commerceRelayUrls: "",
+      cacheApiUrl: "",
+      lightningNetwork: "",
+      deploymentProfile: "",
+      dmCompatibilityOrderRouting: "",
+      nip89RelayHint: "",
+      nip89MarketPubkey: "",
+      nip89MerchantPubkey: "",
+      nip89MarketDTag: "",
+      nip89MerchantDTag: "",
+      checkoutPricingPolicy: "",
+      runtimeHostname: null,
+    }
+    const before = defineConduitConfig(
+      conduitAppConfigInput({
+        ...env,
+        nip89MerchantDTag: "conduit-merchant",
+        settings: { app: conduitApp },
+      })
+    )
+    const after = defineConduitConfig(
+      conduitAppConfigInput({
+        ...env,
+        nip89MerchantDTag: sellerApp.nip89HandlerDTag || "",
+        settings: merchantSettings,
+      })
+    )
+    expect(after).toEqual(before)
+    expect(after.nip89MerchantDTag).toBe("conduit-merchant")
+    // env.ts passes both.
     const merchantEnv = readFileSync(
       new URL("../apps/merchant/src/env.ts", import.meta.url),
       "utf8"
     )
-    for (const value of [
-      conduitApp.name,
-      conduitApp.shopUrl,
-      conduitApp.sellerAppUrl,
-      conduitApp.clientTag,
-      ...conduitApp.previewHostPairs.flat(),
-      ...conduitApp.stagingHosts,
-      "conduit-merchant",
-    ])
-      expect(merchantEnv).toContain(JSON.stringify(value))
+    expect(merchantEnv).toContain("settings: sellSettings,")
+    expect(merchantEnv).toContain("sellerApp.nip89HandlerDTag ||")
   })
 
   test("under Conduit's settings the apps read as before", () => {

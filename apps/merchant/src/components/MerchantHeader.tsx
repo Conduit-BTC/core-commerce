@@ -57,6 +57,7 @@ import {
   cn,
 } from "@conduit/ui"
 
+import { sellerApp } from "../../sell.config"
 import { SignerSwitch } from "./SignerSwitch"
 import { MerchantProjectTip } from "./MerchantProjectTip"
 
@@ -201,17 +202,20 @@ function InformationNavLinks({
         <ShieldCheck className="size-4 shrink-0" />
         <span>Privacy</span>
       </a>
-      <a
-        href="https://conduit.market/"
-        target="_blank"
-        rel="noopener noreferrer"
-        referrerPolicy="no-referrer"
-        onClick={onExternalNavigate}
-        className={navItemClassName}
-      >
-        <ExternalLink className="size-4 shrink-0" />
-        <span>conduit.market</span>
-      </a>
+      {/* The extra menu link: sellerApp.menuLink in sell.config.ts. */}
+      {sellerApp.menuLink ? (
+        <a
+          href={sellerApp.menuLink.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          referrerPolicy="no-referrer"
+          onClick={onExternalNavigate}
+          className={navItemClassName}
+        >
+          <ExternalLink className="size-4 shrink-0" />
+          <span>{sellerApp.menuLink.label}</span>
+        </a>
+      ) : null}
     </div>
   )
 }
@@ -401,6 +405,8 @@ function ReportBugLink({ onNavigate }: { onNavigate?: () => void }) {
     select: (state) => state.location.pathname,
   })
   const bugReportUrl = buildBugReportUrl({ app: "merchant", route: pathname })
+  // No source repository (VITE_SOURCE_URL) known: no link.
+  if (!bugReportUrl) return null
 
   return (
     <a

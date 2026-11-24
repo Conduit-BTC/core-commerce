@@ -274,7 +274,12 @@ function MerchantPublicRootError() {
     <div className="min-h-dvh bg-[var(--background)] px-4 py-12 text-[var(--text-primary)]">
       <ErrorPage
         title="Something went wrong"
-        message="Reload the page. If the problem continues, use the public Conduit repository for support."
+        message={
+          // With a known source repository (VITE_SOURCE_URL), point there.
+          buildBugReportUrl({ app: "merchant", route: "/" })
+            ? `Reload the page. If the problem continues, use the public ${config.app.name} repository for support.`
+            : "Reload the page. If the problem continues, contact the store owner."
+        }
         showReload
       />
     </div>
@@ -306,6 +311,8 @@ function RootNotFound() {
 
 function ReportBugAction() {
   const bugReportUrl = useMerchantBugReportUrl()
+  // No source repository (VITE_SOURCE_URL) known: no link.
+  if (!bugReportUrl) return null
 
   return (
     <div className="space-y-2 text-sm">
