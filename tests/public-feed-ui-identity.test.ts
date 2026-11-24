@@ -46,7 +46,7 @@ test("pure marketplace and ranked-search keys use their effective feed purpose w
   const input = {
     query: "coffee",
     pubkey: null,
-    catalogSource: "conduit" as const,
+    catalogSource: "curated" as const,
     anonymous: true,
     authorPubkeys: ["merchant"],
   }
