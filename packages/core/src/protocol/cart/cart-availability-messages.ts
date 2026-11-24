@@ -1,10 +1,10 @@
+import type { ProductAvailabilityIssue } from "../catalog/commerce-read-model"
 import {
   isCartProductAvailabilityBlocking,
   type CartAvailabilityReadDecision,
   type CartItem,
   type CartProductAvailability,
-  type ProductAvailabilityIssue,
-} from "@conduit/core"
+} from "./cart-model"
 
 export function getCartAvailabilityBlockingMessage(
   items: CartItem[],

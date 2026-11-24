@@ -64,6 +64,8 @@ import {
   useProductCartFulfillment,
   useShopperPricing,
   useShopperPresets,
+  useCartReadiness,
+  type MerchantCartReadiness,
 } from "@conduit/core"
 import {
   Avatar,
@@ -99,10 +101,6 @@ import {
   getProfileNip05,
 } from "../components/MerchantIdentity"
 import { ProductVariationSelector } from "../components/ProductVariationSelector"
-import {
-  useCartReadiness,
-  type MerchantCartReadiness,
-} from "../hooks/useCartReadiness"
 import { useMerchantCheckoutCapability } from "../hooks/useMerchantCheckoutCapability"
 import {
   useWallets,

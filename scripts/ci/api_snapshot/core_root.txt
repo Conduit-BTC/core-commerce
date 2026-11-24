@@ -1,5 +1,5 @@
 # @conduit/core
-# 685 names: 515 value, 166 type, 4 value+type
+# 681 names: 511 value, 166 type, 4 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AcceptedOrderNotice
@@ -19,8 +19,6 @@ type       BuyerOrderRow
 type       BuyerOrderSigningIdentity
 type       BuyerOrders
 value      CANONICAL_APP_RELAY_DEFINITIONS
-value      CART_READINESS_LEASE_MS
-value      CART_READINESS_MAX_CONCURRENT_READS
 value      CONTACT_LIST_WRITES_AVAILABLE
 type       CardPriceLabel
 type       CartAvailabilityReadDecision
@@ -58,8 +56,6 @@ type       FollowListResult
 type       HudZapAuthorization
 value      INVOICE_CURRENCY_OPTIONS
 type       InboxDeclarationStatus
-value      LNURL_METADATA_LEASE_MS
-value      LNURL_PREFLIGHT_TIMEOUT_MS
 type       ListingAvailabilityEvaluation
 value      MARKET_SEARCH_QUERY_POLICY
 value      MARKET_SEARCH_SETTLE_MS
@@ -75,7 +71,8 @@ type       MarketProductCardView
 type       MarketProductFamily
 type       MediaServerDraftActionResult
 type       MediaServerPreferencesView
-type       MerchantCartReadinessState
+type       MerchantCartReadiness
+type       MerchantCartRefreshResult
 type       MerchantCheckoutCapability
 type       MerchantConversationSummary
 type       MerchantIdentityView
@@ -129,7 +126,6 @@ type       PricingRateInput
 type       PrivateMessageEvent
 value+type PrivateMessageRelayReadinessError
 type       Product
-type       ProductAvailabilityIssue
 type       ProductCatalogReadInput
 type       ProductCatalogSourceMode
 type       ProductDeletionDeliveryJob
@@ -265,7 +261,6 @@ value      conduitBuildInfo
 value      config
 value      consumeHudZapIntent
 value      createAcceptedInboxSendCheckpoint
-value      createBoundedLimiter
 value      createEmptyProductVariationForm
 value      createParticipantMessageRumor
 value      createPrivateMessageRumor
@@ -280,7 +275,6 @@ value      decodeLightningInvoiceMetadata
 value      deleteRetiredBrowserDatabases
 value      deliverQueuedProductDeletion
 value      deliverSignedProductWriteBundle
-value      deriveMerchantCartReadinessState
 value      deriveMerchantCheckoutCapability
 value      deriveProtectedReadPresentationState
 value      deriveStorefrontFollowControl
@@ -321,7 +315,8 @@ value      getCachedMarketplaceProducts
 value      getCachedMerchantConversationList
 value      getCachedMerchantStorefront
 value      getCachedProductDetail
-value      getCartAvailabilityReadDecision
+value      getCartAvailabilityBlockingMessage
+value      getCartAvailabilityVerificationMessage
 value      getCartCommerceFingerprint
 value      getCartCostSummary
 value      getCartFulfillmentLane
@@ -329,7 +324,6 @@ value      getCartItemFulfillmentType
 value      getCartItemKey
 value      getCartItemStockEvidenceForAvailability
 value      getCartItemStockForAvailability
-value      getCartProductAvailability
 value      getCartPublicZapPolicy
 value      getCartPurchaseReference
 value      getCartRepositorySnapshot
@@ -431,7 +425,6 @@ value      getProductVariationCombinations
 value      getProductVariationFormState
 value      getProductVariationMatrix
 value      getProductVariationRemovalCount
-value      getProductsByIds
 value      getProfileDisplayLabel
 value      getProfileName
 value      getProfilePaymentAddress
@@ -478,7 +471,6 @@ value      initializeCheckoutShippingSession
 value      isAccountNetworkRelayCommerceRelevant
 value      isAccountNetworkRelayRowOrderEligible
 value      isBuyerOrderPaid
-value      isCartAvailabilityReadComplete
 value      isCartHudPreparationEnabled
 value      isCartProductAvailabilityBlocking
 value      isCheckoutPublicZapMode
@@ -513,7 +505,6 @@ value      isSellerDirectoryUnavailable
 value      isShippingComplete
 value      isStorefrontFollowScopeEqual
 value      isUsdCurrencyCode
-value      isValidLud16Address
 value      limitAccountMatches
 value      listCheckoutOrderAttemptIds
 value      listOrderLifecycles
@@ -526,6 +517,7 @@ value      loadShippingConfig
 value      markDirectMessageConversationRead
 value      marketWalletPaymentCoordinator
 value      matchesConversationSearch
+value      merchantLnurlPreflightQueryOptions
 value      mergeProductSearchResults
 value      mergeProductVariationAuthoringState
 value      mergeRelayHintsByPubkey
@@ -535,6 +527,7 @@ value      normalizeCommercePrice
 value      normalizeCurrencyCode
 value      normalizeFacetValues
 value      normalizeLightningInvoice
+value      normalizeMerchantLnurlAddress
 value      normalizeProductJsonDisplaySummary
 value      normalizePubkey
 value      normalizePublicMediaUrl
@@ -646,10 +639,13 @@ value      useBtcUsdRate
 value      useBuyerOrderDetail
 value      useBuyerOrders
 value      useCart
+value      useCartLnurlPreflights
+value      useCartReadiness
 value      useCommerceInbox
 value      useConduitSession
 value      useDisplayBtcUsdRate
 value      useInboxDeclaration
+value      useMerchantLnurlPreflight
 value      useMerchantOrder
 value      useMerchantOrderActions
 value      useMerchantOrderStock

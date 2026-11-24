@@ -4,7 +4,7 @@ import { isCartHudPreparationEnabled } from "@conduit/core"
 import {
   merchantLnurlPreflightQueryOptions,
   merchantCartAvailabilityQueryKey,
-} from "../apps/market/src/hooks/useCartReadiness"
+} from "../packages/core/src/react/useCartReadiness"
 
 const { QueryClient, QueryObserver } = createRequire(
   new URL("../apps/market/package.json", import.meta.url)

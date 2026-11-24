@@ -601,7 +601,7 @@ export {
 export {
   initializeCheckoutShippingSession,
   readCheckoutShippingCapabilityInitialization,
-} from "./engine/shop/checkout-session"
+} from "./engine/shop/checkout-session/index"
 export {
   clearCheckoutShippingSession,
   pruneExpiredCheckoutShippingSession,

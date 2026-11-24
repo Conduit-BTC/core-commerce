@@ -151,6 +151,13 @@ import {
   useMerchantTrustContext,
   useShopperPricing,
   useShopperPresets,
+  merchantLnurlPreflightQueryOptions,
+  normalizeMerchantLnurlAddress,
+  useCartReadiness,
+  useMerchantLnurlPreflight,
+  type MerchantCartRefreshResult,
+  getCartAvailabilityBlockingMessage,
+  getCartAvailabilityVerificationMessage,
 } from "@conduit/core"
 import {
   Avatar,
@@ -180,23 +187,12 @@ import {
 } from "../components/PaymentTargetSelectContent"
 import { CheckoutMerchantPaymentNotice } from "../components/CheckoutMerchantPaymentNotice"
 import { SignerSwitch } from "../components/SignerSwitch"
-import {
-  merchantLnurlPreflightQueryOptions,
-  normalizeMerchantLnurlAddress,
-  useCartReadiness,
-  useMerchantLnurlPreflight,
-  type MerchantCartRefreshResult,
-} from "../hooks/useCartReadiness"
 import { useWallets } from "@conduit/core/react/useWallets"
 import {
   type NwcSessionBalanceState,
   type NwcSessionBudgetState,
   type NwcSessionSnapshot,
 } from "@conduit/core/wallets/nwc/buyer-nwc-session"
-import {
-  getCartAvailabilityBlockingMessage,
-  getCartAvailabilityVerificationMessage,
-} from "../lib/cart-model"
 import {
   getCheckoutEvidenceCheckingLabel,
   SHIPPING_EMAIL_ERROR_ID,

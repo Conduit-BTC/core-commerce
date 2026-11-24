@@ -24,11 +24,9 @@ import {
   resolveCheckoutPaymentTarget,
   useShopperPricing,
   useShopperPresets,
-} from "@conduit/core"
-import {
   useMerchantLnurlPreflight,
   type MerchantCartReadiness,
-} from "./useCartReadiness"
+} from "@conduit/core"
 import {
   useWallets,
   type UseWalletsReturn,

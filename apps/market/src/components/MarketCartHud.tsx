@@ -30,6 +30,8 @@ import {
   config,
   useCart,
   useShopperPricing,
+  useCartLnurlPreflights,
+  useCartReadiness,
 } from "@conduit/core"
 import {
   Avatar,
@@ -49,10 +51,6 @@ import {
   useRef,
   useState,
 } from "react"
-import {
-  useCartLnurlPreflights,
-  useCartReadiness,
-} from "../hooks/useCartReadiness"
 import { useMerchantCheckoutCapability } from "../hooks/useMerchantCheckoutCapability"
 import { getCartHudRouteMode } from "../lib/cart-hud"
 import { MerchantAvatarFallback } from "./MerchantIdentity"

@@ -2,19 +2,19 @@ import {
   DEFAULT_CHECKOUT_SHIPPING,
   getCheckoutShippingDraftOwnershipAction,
   getShippingFormFromPreset,
-} from "../../protocol/checkout/checkout-session"
-import type { ShippingFormState } from "../../protocol/checkout/checkout-validation"
-import type { ShopperShippingPreset } from "../../protocol/identity/shopper-presets"
+} from "../../../protocol/checkout/checkout-session"
+import type { ShippingFormState } from "../../../protocol/checkout/checkout-validation"
+import type { ShopperShippingPreset } from "../../../protocol/identity/shopper-presets"
 import {
   claimGuestCheckoutShippingSession,
   clearCheckoutShippingSession,
   inspectCheckoutShippingDraftOwnership,
   readStoredCheckoutShipping,
-} from "../../platform-web/storage/checkout-session-store"
+} from "../../../platform-web/storage/checkout-session-store"
 import {
   getSessionStorage,
   type SessionStorageLike,
-} from "../../platform-web/storage/browser-storage"
+} from "../../../platform-web/storage/browser-storage"
 
 export function initializeCheckoutShippingSession(
   preset: ShopperShippingPreset | null,

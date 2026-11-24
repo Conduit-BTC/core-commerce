@@ -1,28 +1,30 @@
 import { useLayoutEffect, useMemo, useRef } from "react"
 import { useQueries, useQuery } from "@tanstack/react-query"
+import { fetchLnurlPayMetadata } from "../wallets/lightning-address/lnurl"
+import { getProductsByIds } from "../engine/catalog/commerce"
+import { isValidLud16Address } from "../protocol/checkout/lightning-invoice"
+import { useAuth } from "./AuthContext"
+import { useConduitSession } from "./ConduitSessionContext"
+import { getCartAvailabilityReadDecision } from "../engine/shop/cart-availability-read"
 import {
-  fetchLnurlPayMetadata,
-  getProductsByIds,
-  isValidLud16Address,
-  useAuth,
-  useConduitSession,
-  getCartAvailabilityReadDecision,
   getCartProductAvailability,
   groupCartPurchases,
   isCartAvailabilityReadComplete,
   type CartItem,
   type CartAvailabilityReadDecision,
   type CartProductAvailability,
+} from "../protocol/cart/cart-model"
+import {
   CART_READINESS_LEASE_MS,
   CART_READINESS_MAX_CONCURRENT_READS,
   LNURL_METADATA_LEASE_MS,
   LNURL_PREFLIGHT_TIMEOUT_MS,
-  createBoundedLimiter,
   deriveMerchantCartReadinessState,
   type MerchantCartReadinessState,
   type MerchantLnurlPreflight,
-} from "@conduit/core"
-import { getCartAvailabilityBlockingMessage } from "../lib/cart-model"
+} from "../protocol/cart/cart-readiness"
+import { createBoundedLimiter } from "../engine/shop/cart-readiness"
+import { getCartAvailabilityBlockingMessage } from "../protocol/cart/cart-availability-messages"
 
 type CommerceReadResult = Awaited<ReturnType<typeof getProductsByIds>>
 type PreparedProduct = CommerceReadResult["data"][number]["product"]

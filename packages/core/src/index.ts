@@ -4,6 +4,10 @@
 
 // protocol: pure rules and types
 export {
+  getCartAvailabilityBlockingMessage,
+  getCartAvailabilityVerificationMessage,
+} from "./protocol/cart/cart-availability-messages"
+export {
   type CartHudCheckoutCapability,
   isCartHudPreparationEnabled,
   reconcileCartHudMerchant,
@@ -21,24 +25,16 @@ export {
   getCartItemKey,
   getCartItemStockEvidenceForAvailability,
   getCartItemStockForAvailability,
-  getCartProductAvailability,
   getCartPublicZapPolicy,
   getCartPurchaseReference,
   getProductAddAvailability,
   groupCartPurchases,
-  isCartAvailabilityReadComplete,
   isCartProductAvailabilityBlocking,
   selectCartLine,
 } from "./protocol/cart/cart-model"
 export {
-  CART_READINESS_LEASE_MS,
-  CART_READINESS_MAX_CONCURRENT_READS,
-  LNURL_METADATA_LEASE_MS,
-  LNURL_PREFLIGHT_TIMEOUT_MS,
-  type MerchantCartReadinessState,
   type MerchantCheckoutCapability,
   type MerchantLnurlPreflight,
-  deriveMerchantCartReadinessState,
   deriveMerchantCheckoutCapability,
 } from "./protocol/cart/cart-readiness"
 export { type CartPurchaseClaim } from "./protocol/cart/cart-repository-rules"
@@ -64,10 +60,7 @@ export {
   getPagedMerchantPubkeys,
   splitMerchantHydrationTargets,
 } from "./protocol/catalog/client-hydration"
-export {
-  type CommerceReadPolicy,
-  type ProductAvailabilityIssue,
-} from "./protocol/catalog/commerce-read-model"
+export { type CommerceReadPolicy } from "./protocol/catalog/commerce-read-model"
 export {
   type PlaceRow,
   formatListingPlace,
@@ -298,7 +291,6 @@ export {
   decodeLightningInvoiceMetadata,
   getLightningInvoiceNetwork,
   isLightningPaymentPreimageForInvoice,
-  isValidLud16Address,
   normalizeLightningInvoice,
 } from "./protocol/checkout/lightning-invoice"
 export {
@@ -618,7 +610,6 @@ export {
   getMerchantConversationList,
   getMerchantStorefront,
   getProductDetail,
-  getProductsByIds,
   getProfiles,
   isCommerceReadIncomplete,
   markDirectMessageConversationRead,
@@ -717,8 +708,6 @@ export {
   isMarketBrowseRefreshStale,
   refreshMarketBrowseData,
 } from "./engine/shop/browse-model"
-export { getCartAvailabilityReadDecision } from "./engine/shop/cart-availability-read"
-export { createBoundedLimiter } from "./engine/shop/cart-readiness"
 export { authorizeCurrentCheckoutItems } from "./engine/shop/checkout-authorization"
 export { prepareCheckoutIntent } from "./engine/shop/checkout-intent-import"
 export { captureCheckoutIntentFragment } from "./engine/shop/checkout-intent-stage"
@@ -738,7 +727,7 @@ export {
 export {
   initializeCheckoutShippingSession,
   readCheckoutShippingCapabilityInitialization,
-} from "./engine/shop/checkout-session"
+} from "./engine/shop/checkout-session/index"
 export { getProductSourceRelayHintsByPubkey } from "./engine/shop/client-hydration"
 export {
   createSessionGuestOrderSigningIdentity,
@@ -903,6 +892,15 @@ export { useBtcUsdRate, useDisplayBtcUsdRate } from "./react/useBtcUsdRate"
 export { useBuyerOrderDetail } from "./react/useBuyerOrderDetail"
 export { type BuyerOrders, useBuyerOrders } from "./react/useBuyerOrders"
 export { useCart } from "./react/useCart"
+export {
+  type MerchantCartReadiness,
+  type MerchantCartRefreshResult,
+  merchantLnurlPreflightQueryOptions,
+  normalizeMerchantLnurlAddress,
+  useCartLnurlPreflights,
+  useCartReadiness,
+  useMerchantLnurlPreflight,
+} from "./react/useCartReadiness"
 export { useCommerceInbox } from "./react/useCommerceInbox"
 export {
   type InboxDeclarationStatus,
