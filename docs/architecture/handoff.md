@@ -228,6 +228,33 @@ local relay, and `BUILT=1` runs it against built apps).
   coinos fix; a buyer-side proof resend was not reachable (every proof
   arrived). Rulings and fixes from it are in `decisions-log.md`.
 
+## Where the repo is heading (agreed 2026-11-24)
+
+- `@conduit/core` is the published package: protocol rules, workflows,
+  storage, relays, signers, wallets, React hooks and the config it takes.
+  Screens, components, styling, `shop.config.ts`, logo, legal pages and the
+  curated seller list belong to each shop, not the package.
+- Templates are the starters people vibe-code from (like mkstack). Today
+  the shop template is generated from `apps/market` with a built core copied
+  in as `vendor/conduit-core`; once core is on npm that folder becomes one
+  dependency line.
+- End state: this repo holds core (also published to npm) and the shop and
+  seller templates with their checks. Conduit's own shop and seller app are
+  template instances with Conduit's settings; `apps/` is archived on a
+  branch.
+
+### Owner's to-do list, in order
+
+1. **Seller template** (required, owner 2026-11-24): a `templates/sell`
+   starter with `AGENTS.md`, the counterpart of the shop template, generated
+   from `apps/merchant` the same way and passing the same checks.
+2. Testing, fixes and security updates (including a repeat of the
+   real-payment run and the Dependabot updates once PR #19 is merged).
+3. **Invert the template source**, only once the owner confirms everything
+   above is correct: make `templates/shop` and `templates/sell` the source,
+   rebuild Conduit's deployments as template instances with Conduit
+   settings, then archive `apps/market` and `apps/merchant` on a branch.
+
 ## Open questions for the owner
 
 - Sign-in: decided 2026-11-24, option (a): a thin facade with mkstack's
