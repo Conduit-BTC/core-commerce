@@ -43,7 +43,7 @@ import {
   reconcileAccountNetworkRoutingPolicy,
 } from "../../protocol/network/account-network-routing-policy"
 
-export type NetworkRoleMembership = "published" | "pending" | null
+type NetworkRoleMembership = "published" | "pending" | null
 
 export interface NetworkPreferenceRow {
   url: string
@@ -53,7 +53,7 @@ export interface NetworkPreferenceRow {
   privateInbox: NetworkRoleMembership
 }
 
-export interface AccountNetworkPreferencesProjection {
+interface AccountNetworkPreferencesProjection {
   pubkey: string
   relayScope: string
   rows: NetworkPreferenceRow[]
@@ -89,7 +89,7 @@ export interface ReconcileAccountNetworkPreferencesOptions {
   shouldContinue?: ResolveOwnerRelayListOptions["shouldContinue"]
 }
 
-export interface HydrateAccountNetworkPreferencesOptions {
+interface HydrateAccountNetworkPreferencesOptions {
   ownerRelayList?: Pick<
     ResolveOwnerRelayListOptions,
     "evidenceRepository" | "now"
@@ -180,7 +180,7 @@ function inboxMembership(resolution: InboxDeclarationResolution): {
     : { membership: null, relayUrls: [] }
 }
 
-export function projectAccountNetworkPreferences(input: {
+function projectAccountNetworkPreferences(input: {
   pubkey: string
   relayScope: string
   ownerRelayList: OwnerRelayListResolution

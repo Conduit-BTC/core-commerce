@@ -1,6 +1,5 @@
 import { setActiveRelaySettingsScope } from "../storage/relay-settings-store"
 import {
-  __resetPublicReaderTestState,
   closePublicRelayConnections,
   refreshPublicRelayConnectionsWhenIdle,
 } from "./relay-reader"
@@ -31,9 +30,4 @@ export function refreshRelaySessionSettingsWhenIdle(
   // could interrupt active signer or relay work. Identity transitions still
   // close them through disconnectRelaySession().
   refreshPublicRelayConnectionsWhenIdle()
-}
-
-export function __resetRelaySessionTestState(): void {
-  disconnectRelaySession()
-  __resetPublicReaderTestState()
 }

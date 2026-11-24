@@ -13,8 +13,7 @@ import {
   type ShopperPricePreference,
   type OrderViewModel,
 } from "@conduit/core"
-import { Button } from "@conduit/ui"
-import { InvoicePayment } from "./InvoicePayment"
+import { Button, InvoicePayment } from "@conduit/ui"
 
 /**
  * External-wallet QR fallback (CND-120): shown when payment is manual_required,

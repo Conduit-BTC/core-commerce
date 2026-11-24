@@ -3,20 +3,11 @@ import type { SignedPublicNostrEvent } from "../kernel"
 import { isVerifiedNostrEvent, type VerifiedNostrEvent } from "../kernel"
 import { HEX_64 } from "../kernel/hex"
 
-export type ProductAddressCoordinate = Readonly<{
+type ProductAddressCoordinate = Readonly<{
   kind: typeof EVENT_KINDS.PRODUCT
   authorPubkey: string
   dTag: string
   addressId: string
-}>
-
-export type ProductDeletionTarget = Readonly<{
-  authorPubkey: string
-  eventId: string | null
-  addressId: string | null
-  eventKey: string | null
-  addressKey: string | null
-  tags: readonly (readonly string[])[]
 }>
 
 export type ProductDeletionEvidence =
@@ -35,14 +26,14 @@ export type ProductDeletionEvidence =
       addressId: string
     }>
 
-export type ProductDeletionCandidate = Readonly<{
+type ProductDeletionCandidate = Readonly<{
   authorPubkey: string
   eventId?: string | null
   addressId?: string | null
   createdAt?: number | null
 }>
 
-export type ProductDeletionResolution =
+type ProductDeletionResolution =
   | Readonly<{
       deleted: false
       matchedBy: null
@@ -54,7 +45,7 @@ export type ProductDeletionResolution =
       evidence: ProductDeletionEvidence
     }>
 
-export type ValidatedProductDeletion = Readonly<{
+type ValidatedProductDeletion = Readonly<{
   signedEvent: VerifiedNostrEvent
   evidence: readonly ProductDeletionEvidence[]
 }>
@@ -129,44 +120,6 @@ export function productDeletionEventKey(
 export function productDeletionAddressKey(addressId: string): string | null {
   const address = parseProductAddressCoordinate(addressId)
   return address ? `a:${address.addressId}` : null
-}
-
-export function buildProductDeletionTarget(input: {
-  authorPubkey: string
-  eventId?: string | null
-  addressId?: string | null
-}): ProductDeletionTarget {
-  const authorPubkey = normalizeHex64(input.authorPubkey)
-  if (!authorPubkey) {
-    throw new Error("Product deletion author pubkey is invalid.")
-  }
-
-  const eventId = normalizeHex64(input.eventId)
-  const parsedAddress = parseProductAddressCoordinate(input.addressId)
-  const addressId =
-    parsedAddress?.authorPubkey === authorPubkey
-      ? parsedAddress.addressId
-      : null
-
-  if (!eventId && !addressId) {
-    throw new Error(
-      "Product deletion requires a valid event id or same-author product address."
-    )
-  }
-
-  const tags: (readonly string[])[] = []
-  if (eventId) tags.push(["e", eventId])
-  if (addressId) tags.push(["a", addressId])
-  tags.push(["k", String(EVENT_KINDS.PRODUCT)])
-
-  return {
-    authorPubkey,
-    eventId,
-    addressId,
-    eventKey: eventId ? productDeletionEventKey(authorPubkey, eventId) : null,
-    addressKey: addressId ? productDeletionAddressKey(addressId) : null,
-    tags,
-  }
 }
 
 function extractProductDeletionEvidence(
@@ -309,7 +262,7 @@ export function prepareProductDeletionResolver(
   }
 }
 
-export function resolveProductDeletion(
+function resolveProductDeletion(
   candidate: ProductDeletionCandidate,
   evidence: readonly ProductDeletionEvidence[]
 ): ProductDeletionResolution {

@@ -83,7 +83,7 @@ export function readCheckoutShippingCapabilityInitialization(
   }
 }
 
-export function readCheckoutShippingInitialization(
+function readCheckoutShippingInitialization(
   preset: ShopperShippingPreset | null,
   storage: SessionStorageLike | null = getSessionStorage(),
   nowMs = Date.now(),

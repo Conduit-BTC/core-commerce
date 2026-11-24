@@ -1,10 +1,6 @@
 // The first-party apps' legal versions and hosts. The paths are in
 // legal-paths.ts and re-exported here for the archived legal versions.
-export {
-  PRODUCT_PRIVACY_PATH,
-  PRODUCT_TERMS_PATH,
-  isProductLegalPath,
-} from "./legal-paths"
+export { PRODUCT_PRIVACY_PATH, PRODUCT_TERMS_PATH } from "./legal-paths"
 
 export const PRODUCT_PRIVACY_CANONICAL_URL =
   "https://shop.conduit.market/privacy-policy" as const

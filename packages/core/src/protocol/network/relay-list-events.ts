@@ -24,15 +24,6 @@ export interface RelayListsDetailedResult {
   resolutionStates: Map<string, RelayListResolutionState>
 }
 
-export function isInsecureRelayUrl(url: string): boolean {
-  try {
-    const protocol = new URL(url).protocol
-    return protocol === "ws:" || protocol === "http:"
-  } catch {
-    return false
-  }
-}
-
 function preferencesToReadWrite(preferences: RelayPreference[]): {
   readRelayUrls: string[]
   writeRelayUrls: string[]

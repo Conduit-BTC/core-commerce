@@ -1,6 +1,6 @@
 import type { ParsedOrderMessage } from "./order-message"
 
-export interface OrderConversationIdentity {
+interface OrderConversationIdentity {
   orderId: string
   buyerPubkey: string
   merchantPubkey: string

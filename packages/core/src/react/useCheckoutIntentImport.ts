@@ -30,13 +30,13 @@ import { useConduitSession } from "./ConduitSessionContext"
 import { useCart } from "./useCart"
 
 /** The router's navigate, as the link import calls it to open checkout. */
-export type CheckoutIntentNavigate = (options: {
+type CheckoutIntentNavigate = (options: {
   to: "/checkout"
   search: { merchant: string; purchase: string }
   replace: true
 }) => Promise<void>
 
-export type CheckoutIntentGateState =
+type CheckoutIntentGateState =
   | { status: "idle" }
   | { status: "loading" }
   | {

@@ -28,7 +28,7 @@ type Session = {
 }
 
 /** Retained acceptance bytes join the existing product writer and delivery owner. */
-export async function publishMerchantInventoryProduct(
+async function publishMerchantInventoryProduct(
   input: Session,
   event: SignedPublicNostrEvent,
   dependencies = {

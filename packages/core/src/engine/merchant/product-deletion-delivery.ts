@@ -70,7 +70,7 @@ const ROLE_ORDER: readonly ProductDeletionRelayRole[] = [
 /** Historical ACKs remain source hints even when a superseded cache row is pruned.
  * They never restore listing authority or confer owner-selected relay access.
  */
-export async function collectProductDeletionAcknowledgedSourceRelayUrls(
+async function collectProductDeletionAcknowledgedSourceRelayUrls(
   signedDeletion: SignedPublicNostrEvent,
   listingJobs: readonly ProductListingDeliveryJob[]
 ): Promise<string[]> {
@@ -326,7 +326,7 @@ function isApprovedPersistedRelayTarget(
  * mandatory and public-WSS-only except for the exact configured loopback relay
  * in explicit E2E isolation.
  */
-export function planProductDeletionRelays(
+function planProductDeletionRelays(
   input: ProductDeletionRelayPlanInput
 ): ProductDeletionRelayTarget[] {
   const appRelayUrls = new Set(
@@ -572,7 +572,7 @@ export async function persistProductDeletionDelivery(
  * relay acknowledged every exact, same-author signed listing in that family.
  * Reuse this proof before retrying a companion deletion's exact signed event.
  */
-export async function isDeliveredCompanionListingForDeletion(
+async function isDeliveredCompanionListingForDeletion(
   listing: ProductListingDeliveryJob | undefined,
   deletionJob: ProductDeletionDeliveryJob
 ): Promise<boolean> {
@@ -1192,33 +1192,4 @@ export async function getPendingProductDeletionDeliveries(
         left.createdAt - right.createdAt || left.id.localeCompare(right.id)
     )
     .map(cloneJob)
-}
-
-/**
- * Startup/background worker entry point. Jobs are independent, so one failure
- * does not prevent later durable jobs from being retried.
- */
-export async function deliverPendingProductDeletions(
-  publisher: ProductDeletionRelayPublisher,
-  options: ProductDeletionDeliveryOptions = {}
-): Promise<ProductDeletionDeliveryJob[]> {
-  const jobs = await getPendingProductDeletionDeliveries({
-    ...options,
-    dueOnly: true,
-  })
-  const completed: ProductDeletionDeliveryJob[] = []
-  for (const job of jobs) {
-    try {
-      completed.push(
-        await deliverProductDeletionJob(job.id, publisher, {
-          ...options,
-          respectRejectionBackoff: true,
-        })
-      )
-    } catch {
-      // Keep this job durable and continue. One corrupt/unavailable job must
-      // never starve later deletion work.
-    }
-  }
-  return completed
 }

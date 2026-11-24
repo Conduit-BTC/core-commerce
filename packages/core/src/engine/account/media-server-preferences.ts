@@ -88,12 +88,12 @@ import {
   selectMediaServerPreferenceCreatedAt,
 } from "../../protocol/identity/media-server-list"
 
-export interface MediaServerPreferencesStorage {
+interface MediaServerPreferencesStorage {
   getItem(key: string): string | null
   setItem(key: string, value: string): void
 }
 
-export interface ReadMediaServerPreferencesDependencies {
+interface ReadMediaServerPreferencesDependencies {
   /** Explicit authenticated account. The requested preference owner is not proof. */
   authenticatedPubkey?: string | null
   readRelayUrls?: readonly string[]
@@ -115,7 +115,7 @@ export interface ReadMediaServerPreferencesDependencies {
   now?: () => number
 }
 
-export interface PublishMediaServerPreferencesDependencies extends ReadMediaServerPreferencesDependencies {
+interface PublishMediaServerPreferencesDependencies extends ReadMediaServerPreferencesDependencies {
   publishRelayUrls?: readonly string[]
   planPublish?: typeof planPublishRelays
   publishToRelay?: typeof publishSignedEventToRelay
@@ -124,7 +124,7 @@ export interface PublishMediaServerPreferencesDependencies extends ReadMediaServ
   ) => void
 }
 
-export interface PublishMediaServerPreferencesInput {
+interface PublishMediaServerPreferencesInput {
   owner: string
   serverUrls: readonly string[]
   signer: NostrEventSigner
@@ -132,7 +132,7 @@ export interface PublishMediaServerPreferencesInput {
   dependencies?: PublishMediaServerPreferencesDependencies
 }
 
-export interface RetryMediaServerPreferencesInput {
+interface RetryMediaServerPreferencesInput {
   owner: string
   dependencies?: PublishMediaServerPreferencesDependencies
 }
@@ -1799,8 +1799,4 @@ export async function retryMediaServerPreferencesPublish(
     storage,
     dependencies,
   })
-}
-
-export function __resetMediaServerPreferencesForTests(): void {
-  inMemoryRecords.clear()
 }

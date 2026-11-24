@@ -64,14 +64,14 @@ const SHOPPER_PRESETS_FETCH_TIMEOUT_MS = 3_000
 const SHOPPER_PRESETS_CONVERGENCE_ATTEMPTS = 3
 const SHOPPER_PRESETS_CONVERGENCE_RETRY_MS = 100
 
-export type ShopperPresetsWriteResult = {
+type ShopperPresetsWriteResult = {
   document: ShopperPresetsDocument
   envelope: ShopperPresetsEnvelope
   revision: ShopperPresetsRevision
   publish: PublishWithPlannerResult
 }
 
-export type ShopperPresetsProtocolDependencies = {
+type ShopperPresetsProtocolDependencies = {
   signer?: AccountSigner
   fetchEvents?: typeof fetchSignedEventsFanoutDetailed
   getRelayLists?: typeof getRelayLists
@@ -168,7 +168,7 @@ function secureRandomBytes(length: number): Uint8Array {
   return globalThis.crypto.getRandomValues(new Uint8Array(length))
 }
 
-export async function encryptShopperPresetsDocument(
+async function encryptShopperPresetsDocument(
   document: ShopperPresetsDocument,
   password: string,
   randomBytes: (length: number) => Uint8Array = secureRandomBytes

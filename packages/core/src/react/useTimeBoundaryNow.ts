@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647
 
-export interface TimeBoundarySubscriptionOptions {
+interface TimeBoundarySubscriptionOptions {
   boundaries: readonly number[]
   currentNowMs: number
   onBoundary: (nowMs: number) => void
@@ -22,7 +22,7 @@ function normalizedTimeBoundaries(boundaries: readonly number[]): number[] {
  * boundaries. Long waits are re-armed below the browser timeout ceiling; this
  * is boundary-driven rather than interval polling.
  */
-export function subscribeToTimeBoundaries({
+function subscribeToTimeBoundaries({
   boundaries,
   currentNowMs,
   onBoundary,

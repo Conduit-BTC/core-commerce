@@ -36,7 +36,7 @@ export function getStoreName(cfg: Pick<ConduitConfig, "app"> = config): string {
 }
 
 /** An app's display name: the store name followed by the app's role. */
-export function getConduitAppName(
+function getConduitAppName(
   appId: ConduitAppId,
   cfg: Pick<ConduitConfig, "app"> = config
 ): string {
@@ -144,18 +144,4 @@ export function getOrderCompanionRules(
     marketDTag: cfg.nip89MarketDTag,
     appOrigins: getConfiguredAppOrigins(cfg),
   }
-}
-
-/**
- * The bare `client` tags an anonymous zap request from the buyer app may
- * carry: the configured client tag and the app's name. Pass them as
- * `allowedClientTags` to `validateAnonZapRequestDraft`.
- */
-export function getAnonZapClientTags(
-  cfg: Pick<ConduitConfig, "app"> = config
-): string[][] {
-  return [
-    ["client", cfg.app.clientTag],
-    ["client", getConduitAppName("market", cfg)],
-  ]
 }

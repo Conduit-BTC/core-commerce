@@ -12,7 +12,7 @@ const MAX_RESPONSE_BYTES = 128 * 1024
 
 type FiatUsdRates = Record<string, number>
 
-export type TrustedPricingRateOptions = {
+type TrustedPricingRateOptions = {
   requiredFiatCurrencies?: readonly string[]
   /** A common feed may request broad coverage without failing unrelated prices. */
   preferredFiatCurrencies?: readonly string[]

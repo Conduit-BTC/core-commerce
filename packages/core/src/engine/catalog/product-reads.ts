@@ -133,7 +133,7 @@ function normalizeText(value: string | undefined): string {
   return (value ?? "").trim().toLowerCase()
 }
 
-export function createProductQueryMatcher(
+function createProductQueryMatcher(
   query: MarketplaceProductsQuery
 ): (record: CommerceProductRecord) => boolean {
   const textQuery = normalizeText(query.textQuery)

@@ -1,7 +1,7 @@
 import { tryNormalizeRelayUrl } from "./relay-url"
 
 export type RelayOperation = "read" | "write"
-export type AppRelayGrantBucket =
+type AppRelayGrantBucket =
   | "general_read"
   | "commerce_read"
   | "general_write"
@@ -14,7 +14,7 @@ export type AppRelayGrantBucket =
   | "inbox_read"
   | "author_readback"
   | "diagnostic_read"
-export type PublicFallbackBucket =
+type PublicFallbackBucket =
   | "core_public"
   | "commerce_discovery"
   | "search_index"

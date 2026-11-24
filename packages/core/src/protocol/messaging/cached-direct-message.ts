@@ -1,21 +1,6 @@
 import type { StoredMessage } from "./model"
 import type { ParsedDirectMessage } from "./private-message"
 
-export function cachedDirectMessageRow(
-  message: ParsedDirectMessage,
-  read: 0 | 1 = 0
-): StoredMessage {
-  return {
-    id: message.id,
-    senderPubkey: message.senderPubkey,
-    recipientPubkey: message.recipientPubkey,
-    content: message.content,
-    kind: message.transport === "nip04" ? 4 : 14,
-    createdAt: message.createdAt,
-    read,
-    orderCompanion: message.orderCompanionIdentity,
-  }
-}
 export function parseCachedDirectMessage(
   row: StoredMessage
 ): ParsedDirectMessage {

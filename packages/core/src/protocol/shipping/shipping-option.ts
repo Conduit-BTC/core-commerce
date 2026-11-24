@@ -22,8 +22,8 @@ import {
 import type { ShippingPolicyQuote } from "./shipping-policy-quote"
 
 export const CONDUIT_DEFAULT_SHIPPING_OPTION_D_TAG = "conduit-default"
-export const FIXED_PRODUCT_SHIPPING_D_TAG_SUFFIX = "-shipping-standard"
-export const SHIPPING_OPTION_READ_BATCH_SIZE = 50
+const FIXED_PRODUCT_SHIPPING_D_TAG_SUFFIX = "-shipping-standard"
+const SHIPPING_OPTION_READ_BATCH_SIZE = 50
 
 export interface ShippingDeletionFallbackStorage {
   readonly length: number
@@ -137,7 +137,7 @@ export function compileProductFulfillmentIntent(input: {
   }
 }
 
-export type ShippingOptionAddress = {
+type ShippingOptionAddress = {
   pubkey: string
   dTag: string
   coordinate: string
@@ -237,7 +237,7 @@ export function hasCurrentShippingPolicyEvidence(
   )
 }
 
-export type ProductFulfillmentResolutionReason =
+type ProductFulfillmentResolutionReason =
   | "missing_reference"
   | "invalid_reference"
   | "provider_unsupported"
@@ -256,7 +256,7 @@ export type PreparedProductFulfillment = {
   option?: ParsedShippingOption
 }
 
-export type ResolvableProductFulfillment = Pick<
+type ResolvableProductFulfillment = Pick<
   ProductSchema,
   | "id"
   | "pubkey"
@@ -273,10 +273,10 @@ export type ResolvableProductFulfillment = Pick<
   | "updatedAt"
 >
 
-export type ResolvedCartShippingCostStatus =
+type ResolvedCartShippingCostStatus =
   "not_required" | "included" | "priced" | "manual"
 
-export interface CartShippingCostLine extends CommerceShippingCostLike {
+interface CartShippingCostLine extends CommerceShippingCostLike {
   productId: string
   quantity: number
   format?: "physical" | "digital"
@@ -361,7 +361,7 @@ export function parseShippingOptionEvent(
 }
 
 /** Internal historical terms only, after the private owner's signature check. */
-export function parseShippingOptionFieldsForPrivateOrder(
+function parseShippingOptionFieldsForPrivateOrder(
   event: SignedPublicNostrEvent
 ): ParsedShippingOption | null {
   if (event.kind !== EVENT_KINDS.SHIPPING_OPTION) return null
@@ -544,7 +544,7 @@ export function selectLatestShippingOptions(
   return latest
 }
 
-export interface ShippingOptionReadBatch {
+interface ShippingOptionReadBatch {
   pubkey: string
   coordinates: string[]
   dTags: string[]
@@ -772,23 +772,7 @@ export function applyPreparedProductFulfillment(
 // Eligibility helpers
 // ---------------------------------------------------------------------------
 
-/**
- * Returns true if the buyer's country is covered by at least one of the
- * merchant's shipping options.
- *
- * An empty option set is unresolved, so eligibility fails closed.
- */
-export function isBuyerCountryEligible(
-  buyerCountry: string,
-  shippingOptions: ParsedShippingOption[]
-): boolean {
-  if (shippingOptions.length === 0) return false
-  return shippingOptions.some((opt) =>
-    opt.countries.some((c) => c.toUpperCase() === buyerCountry.toUpperCase())
-  )
-}
-
-export function normalizeShippingPostalCode(postalCode: string): string {
+function normalizeShippingPostalCode(postalCode: string): string {
   return postalCode.trim().toUpperCase().replace(/\s+/g, "")
 }
 

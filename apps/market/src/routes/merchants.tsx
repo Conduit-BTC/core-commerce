@@ -30,7 +30,7 @@ import {
   getAccountSuggestionTarget,
 } from "../lib/accountSearch"
 
-export interface MerchantsSearch {
+interface MerchantsSearch {
   source?: ProductCatalogSourceMode
   q?: string
 }

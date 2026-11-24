@@ -21,7 +21,7 @@ export interface PendingProductStockDelivery {
   savedAt: number
 }
 
-export interface OrderStockItem {
+interface OrderStockItem {
   productId: string
   quantity: number
 }
@@ -107,7 +107,7 @@ export function applyOrderStockTarget(
   }
 }
 
-export function doesOrderStockDecisionCoverAdjustment(input: {
+function doesOrderStockDecisionCoverAdjustment(input: {
   adjustment: OrderStockAdjustment
   persistedDecision: ProductStockDecision | null
 }): boolean {
@@ -149,7 +149,7 @@ export function getUnpublishedOrderStockRepublishAdjustment(input: {
   return applied
 }
 
-export function getOrderStockDecisionFollowUpAdjustment(input: {
+function getOrderStockDecisionFollowUpAdjustment(input: {
   adjustment: OrderStockAdjustment
   persistedDecision: ProductStockDecision | null
 }): OrderStockAdjustment | null {

@@ -1,7 +1,7 @@
 // Links between the buyer app (Market) and the seller app (Merchant): where
-// each is deployed, which origins are safe link targets, the Merchant order
-// review URL and the checkout link item shape. The deployments come from the
-// store settings; callers pass them in.
+// each is deployed, which origins are safe link targets and the Merchant order
+// review URL. The deployments come from the store settings; callers pass them
+// in.
 
 export type ConduitBrowserLocation = Pick<
   Location,
@@ -73,7 +73,7 @@ export function isConduitMarketOrigin(
   return isConduitAppOrigin(origin, "market", origins)
 }
 
-export function isConduitMerchantOrigin(
+function isConduitMerchantOrigin(
   origin: string | URL,
   origins: ConduitAppOrigins
 ): boolean {
@@ -103,5 +103,3 @@ export function buildMerchantOrderReviewUrl(
   url.searchParams.set("order", trimmedOrderId)
   return url.toString()
 }
-
-export type MarketCheckoutLinkItem = { product: string; quantity: number }

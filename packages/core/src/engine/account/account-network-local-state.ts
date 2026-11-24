@@ -374,7 +374,7 @@ export function createInMemoryAccountNetworkLocalStateRepository(
   return repository
 }
 
-export function replaceAccountNetworkRoutingPolicy(
+function replaceAccountNetworkRoutingPolicy(
   state: AccountNetworkLocalState,
   routingPolicy: AccountNetworkRoutingPolicy,
   updatedAt: number = Date.now()

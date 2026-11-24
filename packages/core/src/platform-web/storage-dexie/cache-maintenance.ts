@@ -1,58 +1,12 @@
 import type { Table } from "dexie"
-import { config } from "../../config"
 import { db } from "./database"
 
-const CACHE_SCOPE_KEY = "conduit:commerce-cache-scope:v1"
 const FALLBACK_CACHE_PRUNE_HIGH_WATER_BYTES = 35 * 1024 * 1024
 const FALLBACK_CACHE_PRUNE_TARGET_BYTES = 24 * 1024 * 1024
 const CACHE_PRUNE_FRESH_MS = 24 * 60 * 60 * 1_000
 const STORAGE_PRESSURE_HIGH_WATER_RATIO = 0.7
-export const SHOPPER_TRUST_SNAPSHOT_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000
-export const SHOPPER_TRUST_SNAPSHOT_MAX_ROWS = 500
-
-function getCommerceCacheScope(): string {
-  return JSON.stringify({
-    lightningNetwork: config.lightningNetwork,
-    relayUrl: config.relayUrl,
-    defaultRelays: config.defaultRelays,
-    commerceRelayUrls: config.commerceRelayUrls,
-    publicRelayUrls: config.publicRelayUrls,
-    corePublicFallbackRelayUrls: config.corePublicFallbackRelayUrls,
-    commerceDiscoveryRelayUrls: config.commerceDiscoveryRelayUrls,
-    searchIndexRelayUrls: config.searchIndexRelayUrls,
-    dmDeclarationDiscoveryRelayUrls: config.dmDeclarationDiscoveryRelayUrls,
-    commerceDmFallbackRelayUrls: config.commerceDmFallbackRelayUrls,
-    dmInboxDefaultRelayUrls: config.dmInboxDefaultRelayUrls,
-    dmCompatibilityOrderRelayUrls: config.dmCompatibilityOrderRelayUrls,
-    zapRelayUrls: config.zapRelayUrls,
-  })
-}
-
-export async function ensureCommerceCacheScope(): Promise<void> {
-  if (typeof window === "undefined") return
-
-  const nextScope = getCommerceCacheScope()
-  const currentScope = window.localStorage.getItem(CACHE_SCOPE_KEY)
-
-  if (currentScope === nextScope) return
-
-  await Promise.all([
-    db.products.clear(),
-    // Signed tombstones are monotonic protocol evidence, not a relay-scoped
-    // cache. Keep them across relay/config scope changes so a later omission
-    // cannot resurrect a product that was already observed as deleted.
-    // Shipping option frontiers are likewise intentionally absent here: a
-    // relay/config change cannot erase a previously observed stronger price.
-    db.profiles.clear(),
-    // Private histories are durable account evidence, never relay-scope cache.
-    db.relayLists.clear(),
-    db.productSocialSummaries.clear(),
-    db.nip05Verifications.clear(),
-    db.shopperTrustSnapshots.clear(),
-  ])
-
-  window.localStorage.setItem(CACHE_SCOPE_KEY, nextScope)
-}
+const SHOPPER_TRUST_SNAPSHOT_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000
+const SHOPPER_TRUST_SNAPSHOT_MAX_ROWS = 500
 
 async function pruneTableByCachedAt(
   table: Table,
@@ -84,13 +38,6 @@ async function pruneTableByCachedAt(
     .primaryKeys()
   if (staleRows.length === 0) return
   await table.bulkDelete(staleRows)
-}
-
-export function shopperTrustSnapshotIsExpired(
-  cachedAt: number,
-  now = Date.now()
-): boolean {
-  return now - cachedAt > SHOPPER_TRUST_SNAPSHOT_RETENTION_MS
 }
 
 /**

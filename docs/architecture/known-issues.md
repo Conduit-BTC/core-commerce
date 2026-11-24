@@ -701,8 +701,5 @@ shipping and completion all worked with real money. Found:
   - Nostr wire names shared with seller apps (`conduit` protocol tag,
     shipping d-tags, `conduit-order-notification`) keep "conduit": changing
     them would break orders between apps.
-  - `validateAnonZapRequestDraft` (no caller here) accepts no client tag
-    unless given `allowedClientTags`; an outside signer built on this core
-    must pass `getAnonZapClientTags()`.
 - Reads still allow private `wss` hosts for foreign read grants; every
   production read source filters to public hosts first.

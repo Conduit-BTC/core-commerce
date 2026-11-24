@@ -63,8 +63,7 @@ export type NormalizedOwnerRelayListPubkey = string & {
   readonly [normalizedOwnerRelayListPubkeyBrand]: true
 }
 
-export type OwnerRelayListEvidenceState =
-  "declared" | "signed_empty" | "malformed"
+type OwnerRelayListEvidenceState = "declared" | "signed_empty" | "malformed"
 
 export type OwnerRelayListLookupCoverage =
   "complete" | "partial" | "unavailable"
@@ -205,12 +204,12 @@ export interface DeclaredInboxDeclarationEventEvidence extends InboxDeclarationE
   state: "declared"
 }
 
-export interface SignedEmptyInboxDeclarationEventEvidence extends InboxDeclarationEventEvidenceBase {
+interface SignedEmptyInboxDeclarationEventEvidence extends InboxDeclarationEventEvidenceBase {
   state: "signed_empty"
   secureRelayUrls: []
 }
 
-export interface MalformedInboxDeclarationEventEvidence extends InboxDeclarationEventEvidenceBase {
+interface MalformedInboxDeclarationEventEvidence extends InboxDeclarationEventEvidenceBase {
   state: "malformed"
   secureRelayUrls: []
 }
@@ -314,10 +313,4 @@ export interface AccountNetworkLocalState {
   /** Existing capability vocabulary; observations are never signed authority. */
   relayScans: RelayScanResult[]
   updatedAt: number
-}
-
-export interface RelayConfig {
-  url: string
-  read: boolean
-  write: boolean
 }

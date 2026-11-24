@@ -83,7 +83,7 @@ export type OrderSummary = {
   trackingUrl: string | null
 }
 
-export interface OrderSummaryParticipants {
+interface OrderSummaryParticipants {
   buyerPubkey: string
   merchantPubkey: string
 }

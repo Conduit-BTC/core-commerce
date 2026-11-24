@@ -17,8 +17,7 @@ import {
 import { MAX_DECLARED_INBOX_WRITE_RELAYS } from "../../protocol/messaging/inbox-declaration-resolution"
 
 export type AccountNetworkRole = "read" | "publish" | "private_inbox"
-export type AccountNetworkRelayReachability =
-  "responded" | "issue" | "not_checked"
+type AccountNetworkRelayReachability = "responded" | "issue" | "not_checked"
 export type AccountNetworkRelayConfiguredUse =
   | "app_publishing"
   | "product_discovery"
@@ -29,7 +28,7 @@ export type AccountNetworkRelayConfiguredUse =
   | "general_reads"
   | "public_activity"
 
-export interface AccountNetworkRelayCapabilityView {
+interface AccountNetworkRelayCapabilityView {
   /** Exact app configuration; never inferred from relay observations. */
   configuredUses: readonly AccountNetworkRelayConfiguredUse[]
   observedCommerce: boolean
@@ -127,9 +126,9 @@ export interface AccountNetworkDesiredRolesValidation {
   warnings: string[]
 }
 
-export const ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE =
+const ACCOUNT_NETWORK_LAST_INBOX_REPLACEMENT_MESSAGE =
   "Select a replacement before removing the last usable Private inbox."
-export const ACCOUNT_NETWORK_SINGLE_PUBLISH_WARNING =
+const ACCOUNT_NETWORK_SINGLE_PUBLISH_WARNING =
   "One Publish relay is valid, but adding another improves redundancy."
 
 // Read on each call: `config` may only be read once the app has called

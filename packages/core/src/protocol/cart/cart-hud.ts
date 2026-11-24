@@ -11,7 +11,7 @@ export function isCartHudPreparationEnabled(input: {
   )
 }
 
-export type CartHudCheckoutBlocker =
+type CartHudCheckoutBlocker =
   | "listing_freshness_unavailable"
   | "shopper_preset_unavailable"
   | "wallet_unavailable"
@@ -22,33 +22,6 @@ export type CartHudCheckoutBlocker =
 export type CartHudCheckoutCapability = {
   state: "zap_ready" | "route_to_checkout"
   blockers: CartHudCheckoutBlocker[]
-}
-
-export type CartHudCapabilityInput = {
-  listingFresh: boolean
-  shopperPresetReady: boolean
-  walletReady: boolean
-  itemPricesAvailable: boolean
-  shippingReady: boolean
-  merchantLightningReady: boolean
-}
-
-export function getCartHudCheckoutCapability(
-  input: CartHudCapabilityInput
-): CartHudCheckoutCapability {
-  const blockers: CartHudCheckoutBlocker[] = []
-  if (!input.listingFresh) blockers.push("listing_freshness_unavailable")
-  if (!input.shopperPresetReady) blockers.push("shopper_preset_unavailable")
-  if (!input.walletReady) blockers.push("wallet_unavailable")
-  if (!input.itemPricesAvailable) blockers.push("price_unavailable")
-  if (!input.shippingReady) blockers.push("shipping_unavailable")
-  if (!input.merchantLightningReady) {
-    blockers.push("merchant_lightning_unavailable")
-  }
-  return {
-    state: blockers.length === 0 ? "zap_ready" : "route_to_checkout",
-    blockers,
-  }
 }
 
 export function reconcileCartHudMerchant(

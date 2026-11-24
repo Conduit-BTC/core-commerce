@@ -43,16 +43,11 @@ import {
   type ValidatedGuestOrderCompanionScope,
   ORDER_COMPANION_NOTIFICATION_SUBJECT,
   buildOrderCompanionNotificationMarkerTag,
-  type DecryptFailureReason,
-  type UnwrapOutcome,
   acceptsAuthenticatedSealMetadata,
   type PrivateMessageWrappingOperation,
   type BuildDirectMessageRumorInput,
   type LegacyDmDecryptOutcome,
   type LegacyDmDecrypt,
-  type Nip44Version,
-  type Nip44Capabilities,
-  NIP44_V3_SEND_ENABLED,
   type OwnPrivateMessageRelayReadiness,
   getOrderCompanionCopy,
   isConduitMarketClientTag,
@@ -278,22 +273,6 @@ export function createValidatedGuestOrderCompanion(input: {
   return { companion, scope }
 }
 
-/** Injectable unwrap implementation (tests / capability overrides). */
-export type GiftUnwrapFn = (
-  event: PrivateMessageEvent,
-  signer: NostrKeySigner
-) => Promise<PrivateMessageEvent | null>
-
-export interface UnwrapGiftWrapOptions {
-  /** Visible wait threshold only; provider deadlines belong to SessionSigner. */
-  timeoutMs?: number
-  onWaiting?: () => void
-  /** Replace NIP-44 envelope verification and decryption (used by tests). */
-  giftUnwrap?: GiftUnwrapFn
-}
-
-const DEFAULT_UNWRAP_TIMEOUT_MS = 8_000
-
 /** Bound both NIP-44 layers before asking a signer to encrypt or sign. */
 export function assertPrivateMessageFitsTransport(
   rumor: UnsignedNostrEvent
@@ -448,112 +427,6 @@ export async function unwrapPrivateMessageEnvelope(
   return rumor
 }
 
-/**
- * Unwrap a single NIP-17 gift wrap into a classified outcome. Decrypt failures
- * are surfaced (id + coarse reason), never collapsed to silence. NIP-44 v2 is
- * the current path; NIP-04 stays in the separate read-only legacy lane.
- */
-export async function unwrapGiftWrap(
-  event: PrivateMessageEvent | SignedPublicNostrEvent,
-  signer: NostrKeySigner,
-  options: UnwrapGiftWrapOptions = {}
-): Promise<UnwrapOutcome> {
-  const wrapId = event.id
-  const timeoutMs = options.timeoutMs ?? DEFAULT_UNWRAP_TIMEOUT_MS
-
-  const runner = (async (): Promise<{
-    rumor: PrivateMessageEvent | null
-    reason: DecryptFailureReason | null
-  }> => {
-    if (options.giftUnwrap) {
-      try {
-        const rumor = await options.giftUnwrap(
-          { ...event, tags: event.tags.map((tag) => [...tag]) },
-          signer
-        )
-        return { rumor, reason: rumor ? null : "nip44_failed" }
-      } catch {
-        return { rumor: null, reason: "nip44_failed" }
-      }
-    }
-
-    try {
-      return {
-        rumor: await unwrapPrivateMessageEnvelope(event, signer),
-        reason: null,
-      }
-    } catch {
-      return { rumor: null, reason: "nip44_failed" }
-    }
-  })()
-
-  // This timer changes visible waiting state only. The real provider operation
-  // remains owned until it settles; a slow valid result is never discarded.
-  const waitTimer = setTimeout(() => options.onWaiting?.(), timeoutMs)
-  let decoded: Awaited<typeof runner>
-  try {
-    decoded = await runner
-  } finally {
-    clearTimeout(waitTimer)
-  }
-  const { rumor, reason } = decoded
-  if (!rumor) {
-    return {
-      status: "decrypt_failed",
-      wrapId,
-      reason: reason ?? "nip44_failed",
-    }
-  }
-
-  const decodedRecord = decodeCommerceMessageRumor(
-    completePrivateMessageEvent(rumor)
-  )
-  if (decodedRecord.category === "commerce") {
-    if (decodedRecord.parsedOrderMessage)
-      return { status: "ok", wrapId, rumor, category: "order" }
-    return {
-      status: "external",
-      wrapId,
-      rumor,
-      category: "order",
-      record: decodedRecord,
-    }
-  }
-  if (
-    decodedRecord.category === "direct" ||
-    decodedRecord.category === "file"
-  ) {
-    return { status: "ok", wrapId, rumor, category: "direct" }
-  }
-  return { status: "ignored", wrapId, kind: rumor.kind }
-}
-
-/** Build an unsigned kind-14 general direct-message rumor (NIP-17). */
-export function buildDirectMessageRumor(
-  input: BuildDirectMessageRumorInput
-): PrivateMessageEvent {
-  const rumor: PrivateMessageEvent = {
-    id: "",
-    kind: EVENT_KINDS.DIRECT_MESSAGE,
-    pubkey: input.senderPubkey,
-    tags: [],
-    content: "",
-  }
-  rumor.kind = EVENT_KINDS.DIRECT_MESSAGE
-  rumor.pubkey = input.senderPubkey
-  rumor.created_at = input.createdAt ?? Math.floor(Date.now() / 1000)
-  const tags: string[][] = [["p", input.recipientPubkey]]
-  if (input.subject) tags.push(["subject", input.subject])
-  rumor.tags = appendConduitClientTag(tags, input.appId)
-  rumor.content = input.content
-  try {
-    rumor.id = getEventHash(completePrivateMessageEvent(rumor))
-  } catch {
-    // id derivation is best-effort; caching path re-derives if needed
-  }
-  return rumor
-}
-
 export function createLegacyDmDecrypt(signer: NostrKeySigner): LegacyDmDecrypt {
   return async (counterpartyPubkey, ciphertext) =>
     await signer.decryptLegacy(counterpartyPubkey, ciphertext)
@@ -667,39 +540,6 @@ export function consumeValidatedGuestOrderCompanionScope(input: {
     rumorRecipients.length === 1 &&
     rumorRecipients[0] === input.recipientPubkey
   )
-}
-
-type Nip44SignerSurface = {
-  nip44?: unknown
-  nip44v3?: unknown
-}
-
-/**
- * Probe a signer (or `window.nostr`) for NIP-44 capabilities. Never assumes a
- * NIP-07 signer exposes v3.
- */
-export function detectNip44Capabilities(
-  signer?: Nip44SignerSurface | null
-): Nip44Capabilities {
-  const surface =
-    signer ??
-    (typeof window !== "undefined"
-      ? ((window as unknown as { nostr?: Nip44SignerSurface }).nostr ?? null)
-      : null)
-
-  const hasNip44 = Boolean(surface && surface.nip44)
-  const hasNip44V3 = Boolean(surface && surface.nip44v3)
-
-  const supportedVersions: Nip44Version[] = []
-  if (hasNip44) supportedVersions.push("v2")
-  if (hasNip44V3 && NIP44_V3_SEND_ENABLED) supportedVersions.push("v3")
-
-  return {
-    hasNip44,
-    hasNip44V3,
-    supportedVersions,
-    defaultVersion: "v2",
-  }
 }
 
 export interface FetchInboxRelayOptions {
@@ -831,34 +671,6 @@ function toDeclarationOptions(
       options.accountNetworkLocalStateRepository,
     signal: options.signal,
     shouldContinue: options.shouldContinue,
-  }
-}
-
-/**
- * Resolve a pubkey's kind-10050 private-message inbox relays. Positive results
- * are cached with bounded freshness; absent declarations and lookup errors
- * remain retryable. Legacy error-throwing wrapper over
- * resolveInboxDeclaration for the send path.
- */
-export async function fetchInboxRelayUrls(
-  pubkey: string,
-  options: FetchInboxRelayOptions = {}
-): Promise<string[]> {
-  const resolution = await resolveInboxDeclaration(
-    pubkey,
-    toDeclarationOptions(options)
-  )
-  switch (resolution.state) {
-    case "declared":
-      return resolution.relayUrls
-    case "signed_empty":
-    case "not_observed":
-    case "malformed":
-      return []
-    case "lookup_unavailable":
-      throw new Error("Private-message relay lookup unavailable")
-    case "lookup_partial":
-      throw new Error("Private-message relay lookup incomplete")
   }
 }
 

@@ -7,7 +7,7 @@ import { type WalletDescriptor, type WalletProviderId } from "./index"
 export const WALLET_STORAGE_INITIALIZATION_ERROR =
   "Wallet storage could not be initialized on this device."
 
-export const WALLET_STORAGE_SYNCHRONIZATION_ERROR =
+const WALLET_STORAGE_SYNCHRONIZATION_ERROR =
   "Wallet changes were saved, but wallet views could not be synchronized. Retry to refresh this device before making another change."
 
 export function reconcileWalletSynchronizationError(

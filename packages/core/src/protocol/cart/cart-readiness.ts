@@ -40,7 +40,7 @@ export type MerchantCartReadinessState =
   | "stale"
   | "blocked"
 
-export type MerchantCartReadinessStateInput = {
+type MerchantCartReadinessStateInput = {
   enabled: boolean
   hasEvidence: boolean
   initialLoading: boolean
@@ -74,7 +74,7 @@ export function deriveMerchantCartReadinessState(
 }
 
 /** Named reasons Zap Out is unavailable while ordinary checkout remains open. */
-export type MerchantZapBlocker =
+type MerchantZapBlocker =
   | "listing_freshness_unavailable"
   | "shopper_preset_unavailable"
   | "wallet_unavailable"
@@ -84,7 +84,7 @@ export type MerchantZapBlocker =
   | "lnurl_metadata_unavailable"
   | "amount_out_of_range"
 
-export type MerchantCheckoutCapabilityOutcome =
+type MerchantCheckoutCapabilityOutcome =
   "preparing" | "zap_candidate" | "checkout_required" | "blocked"
 
 export type MerchantLnurlPreflightStatus =
@@ -95,7 +95,7 @@ export type MerchantLnurlPreflight = {
   metadata: LnurlPayMetadata | null
 }
 
-export type MerchantCheckoutCapabilityInput = {
+type MerchantCheckoutCapabilityInput = {
   readiness: MerchantCartReadinessState
   /** Concrete stock/deletion message when availability blocks checkout. */
   blockingMessage: string | null

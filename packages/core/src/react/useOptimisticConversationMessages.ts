@@ -11,7 +11,7 @@ export interface OptimisticConversationMessage {
   deliveryState: OptimisticMessageDeliveryState
 }
 
-export type OptimisticConversationMessageAction =
+type OptimisticConversationMessageAction =
   | { type: "enqueue"; message: OptimisticConversationMessage }
   | { type: "mark_pending"; localId: string }
   | { type: "mark_published"; localId: string }
@@ -20,7 +20,7 @@ export type OptimisticConversationMessageAction =
   | { type: "remove"; localId: string }
   | { type: "clear" }
 
-export function optimisticConversationMessagesReducer(
+function optimisticConversationMessagesReducer(
   messages: OptimisticConversationMessage[],
   action: OptimisticConversationMessageAction
 ): OptimisticConversationMessage[] {
@@ -65,11 +65,11 @@ export interface OptimisticConversationScope {
   authorityKey: string
 }
 
-export interface ScopedOptimisticConversationState extends OptimisticConversationScope {
+interface ScopedOptimisticConversationState extends OptimisticConversationScope {
   messages: OptimisticConversationMessage[]
 }
 
-export type ScopedOptimisticConversationAction =
+type ScopedOptimisticConversationAction =
   | ({ type: "scope_changed" } & OptimisticConversationScope)
   | ({
       type: "message_action"
@@ -85,7 +85,7 @@ function scopesMatch(
   )
 }
 
-export function scopedOptimisticConversationReducer(
+function scopedOptimisticConversationReducer(
   state: ScopedOptimisticConversationState,
   action: ScopedOptimisticConversationAction
 ): ScopedOptimisticConversationState {
@@ -114,7 +114,7 @@ export function scopedOptimisticConversationReducer(
   }
 }
 
-export function projectOptimisticConversationMessages(
+function projectOptimisticConversationMessages(
   state: ScopedOptimisticConversationState,
   scope: OptimisticConversationScope
 ): OptimisticConversationMessage[] {

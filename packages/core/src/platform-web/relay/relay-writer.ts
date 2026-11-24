@@ -26,7 +26,7 @@ const NIP_01_REJECTION_REASON =
 const NIP_42_AUTH_REQUIRED_REASON = /^auth-required:/i
 const signerQueues = new WeakMap<object, Promise<void>>()
 
-export interface ExactRelayWriteAuthorization {
+interface ExactRelayWriteAuthorization {
   /** Active externally backed account identity authorizing this foreground write. */
   expectedPubkey: string
   signer: NostrEventSigner

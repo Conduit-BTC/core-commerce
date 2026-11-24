@@ -8,13 +8,13 @@ export interface FacetOption {
   selected: boolean
 }
 
-export interface ProductFacetFilters {
+interface ProductFacetFilters {
   q?: string
   merchants?: string[]
   tags?: string[]
 }
 
-export interface CategorySuggestionFilters {
+interface CategorySuggestionFilters {
   query: string
   merchants?: string[]
   limit?: number

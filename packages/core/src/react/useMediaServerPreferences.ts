@@ -37,7 +37,7 @@ import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-set
 
 const MEDIA_SERVER_PREFERENCES_QUERY_KEY = "media-server-preferences"
 
-export interface UseMediaServerPreferencesOptions {
+interface UseMediaServerPreferencesOptions {
   enabled?: boolean
   /** Explicit signed-in account; the requested preference owner is not proof. */
   authenticatedPubkey?: string | null

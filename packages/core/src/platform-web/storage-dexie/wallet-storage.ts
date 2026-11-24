@@ -13,7 +13,7 @@ import { readAuthSession } from "../storage/auth-session-store"
 
 import type { NwcCredentialStore } from "../../engine/wallet/wallet-migration"
 
-export function findMatchingNwcCredentialWalletIds(
+function findMatchingNwcCredentialWalletIds(
   credentials: readonly {
     walletId: string
     providerId: string
@@ -109,9 +109,7 @@ export async function registerNwcWalletAtomically(input: {
   })
 }
 
-export class MarketWalletStore
-  implements WalletRegistryStore, NwcCredentialStore
-{
+class MarketWalletStore implements WalletRegistryStore, NwcCredentialStore {
   constructor(private readonly database = db) {}
 
   async transaction<T>(operation: () => Promise<T>): Promise<T> {

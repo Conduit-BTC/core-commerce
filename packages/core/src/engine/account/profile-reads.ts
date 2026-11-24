@@ -47,7 +47,7 @@ type ContextualRelayHints = {
 }
 
 /** Existing parser, relay admission and metadata remain composed by commerce.ts. */
-export interface ProfileReadDependencies {
+interface ProfileReadDependencies {
   readonly parseProfileEvent: (event: VerifiedNostrEvent) => Profile
   readonly planProfileReadRelays: (input: {
     readScope?: PublicReadScope

@@ -1,6 +1,5 @@
 import {
   DEFAULT_PRICING_RATE_MAX_AGE_MS,
-  isPricingRateQuoteFresh,
   normalizeFiatRates,
   type BtcUsdRateQuote,
 } from "../../protocol/pricing/index"
@@ -152,12 +151,4 @@ export function getConfiguredBtcUsdRate(): number | null {
 export function getConfiguredPricingRateQuote(): BtcUsdRateQuote | null {
   if (config.checkoutPricingPolicy === "invoice-historical-1pct-v1") return null
   return parseEnvRate()
-}
-
-export function isBtcUsdRateQuoteFresh(
-  quote: BtcUsdRateQuote | null | undefined,
-  nowMs = Date.now(),
-  maxAgeMs = BTC_USD_RATE_STALE_MS
-): boolean {
-  return isPricingRateQuoteFresh(quote, nowMs, maxAgeMs)
 }

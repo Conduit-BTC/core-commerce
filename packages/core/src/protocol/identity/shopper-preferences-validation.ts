@@ -4,10 +4,10 @@ import {
   type ShopperShippingPreset,
 } from "./shopper-presets"
 
-export type ShopperPreferencesRelayState =
+type ShopperPreferencesRelayState =
   "disconnected" | "syncing" | "ready" | "synced" | "unavailable" | "error"
 
-export type ShopperPreferencesSaveBlocker = {
+type ShopperPreferencesSaveBlocker = {
   id: string
   message: string
 }

@@ -1,6 +1,6 @@
 import { tryNormalizeRelayUrl } from "./relay-url"
 
-export const MAX_PROFILE_RELAY_HINTS_PER_PUBKEY = 5
+const MAX_PROFILE_RELAY_HINTS_PER_PUBKEY = 5
 
 export function normalizeRelayHints(
   relayUrls: readonly (string | null | undefined)[],

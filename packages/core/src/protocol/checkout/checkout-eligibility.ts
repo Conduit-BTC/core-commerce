@@ -34,7 +34,7 @@ export type CheckoutPricingRefreshState =
   "ready" | "refreshing" | "stale_retryable" | "unavailable"
 
 /** What the checkout screen rendered that decides which flows it offers. */
-export interface CheckoutEligibilityInput {
+interface CheckoutEligibilityInput {
   form: CheckoutForm
   checkoutItems: CartItem[]
   shippingOptionsIsFetching: boolean
@@ -227,7 +227,7 @@ export function deriveCheckoutEligibility(input: CheckoutEligibilityInput) {
 }
 
 /** What the checkout screen rendered that decides whether an armed zap out waits. */
-export interface CheckoutAutoZapInput {
+interface CheckoutAutoZapInput {
   authPending: boolean
   wallets: { loading: boolean }
   wallet: { status: string }

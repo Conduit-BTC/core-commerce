@@ -91,7 +91,7 @@ export interface FollowListAuthorRead {
   snapshotState: "none" | "network" | "observed" | "pending"
 }
 
-export interface FollowListReadResult {
+interface FollowListReadResult {
   events: VerifiedNostrEvent[]
   authors: FollowListAuthorRead[]
   plannedRelayUrls: string[]
@@ -99,13 +99,13 @@ export interface FollowListReadResult {
   verificationComplete: boolean
 }
 
-export interface MerchantTrustSocialReadResult extends MerchantTrustSocialSummary {
+interface MerchantTrustSocialReadResult extends MerchantTrustSocialSummary {
   readState: "available" | "limited" | "unavailable"
   pendingViewerFollowsMerchant: boolean | null
   authors: FollowListAuthorRead[]
 }
 
-export interface FollowListReadOptions {
+interface FollowListReadOptions {
   readScope?: PublicReadScope
   signal?: AbortSignal
   maxRelays?: number
@@ -125,7 +125,7 @@ export interface FollowListReadOptions {
   readAccountRelaySettingsPlanningSnapshot?: typeof readDurableAccountRelaySettingsPlanningSnapshot
 }
 
-export interface MerchantTrustSocialReadOptions extends FollowListReadOptions {
+interface MerchantTrustSocialReadOptions extends FollowListReadOptions {
   /** Explicit signed-in account; never inferred from the viewed subjects. */
   authenticatedPubkey?: string | null
 }
@@ -159,18 +159,7 @@ interface FollowListTestOverrides {
   ) => Promise<void>
 }
 
-let followListTestOverrides: FollowListTestOverrides = {}
-
-export function __setFollowListTestOverrides(
-  overrides: Partial<FollowListTestOverrides>
-): void {
-  followListTestOverrides = { ...followListTestOverrides, ...overrides }
-}
-
-export function __resetFollowListTestState(): void {
-  observedOwnFollowLists.clear()
-  followListTestOverrides = {}
-}
+const followListTestOverrides: FollowListTestOverrides = {}
 
 function throwIfFollowReadAborted(signal?: AbortSignal): void {
   if (!signal?.aborted) return
@@ -1014,7 +1003,7 @@ export async function fetchMerchantTrustSocialSummary(
   }
 }
 
-export function requirePublishableContactListSnapshot(
+function requirePublishableContactListSnapshot(
   read: FollowListReadResult,
   ownerPubkey: string
 ): VerifiedNostrEvent | null {

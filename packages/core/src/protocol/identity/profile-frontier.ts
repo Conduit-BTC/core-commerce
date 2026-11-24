@@ -9,7 +9,6 @@ import type {
   CachedProfileRetentionResult,
   Profile,
 } from "./model"
-import { getProfileName } from "../kernel/format"
 import { normalizePublicMediaUrl } from "../network"
 import { isValidLud16Address } from "../checkout"
 import type { SignedPublicNostrEvent } from "../kernel"
@@ -277,22 +276,6 @@ export function hasProfileContent(profile: Profile | undefined): boolean {
     sanitized.lud16,
     sanitized.website,
   ].some((value) => typeof value === "string" && value.trim().length > 0)
-}
-
-export function getProfileRichness(profile: Profile | undefined): number {
-  const sanitized = sanitizeProfileMedia(profile)
-  if (!sanitized) return -1
-
-  const fields = [
-    sanitized.about,
-    sanitized.picture,
-    sanitized.banner,
-    sanitized.nip05,
-    sanitized.lud16,
-    sanitized.website,
-  ].filter((value) => typeof value === "string" && value.trim().length > 0)
-
-  return (getProfileName(sanitized) ? 100 : 0) + fields.length
 }
 
 function mergeTextField(

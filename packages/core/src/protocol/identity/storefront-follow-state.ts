@@ -1,12 +1,12 @@
 export type StorefrontFollowSaveState =
   "idle" | "saving_follow" | "saving_unfollow"
 
-export type StorefrontFollowScope = {
+type StorefrontFollowScope = {
   merchantPubkey: string
   viewerPubkey: string | null
 }
 
-export type StorefrontFollowState = {
+type StorefrontFollowState = {
   scope: StorefrontFollowScope
   saveState: StorefrontFollowSaveState
   override: boolean | null
@@ -15,7 +15,7 @@ export type StorefrontFollowState = {
   retryFollowing: boolean | null
 }
 
-export type StorefrontFollowAction =
+type StorefrontFollowAction =
   | { type: "scope_changed"; scope: StorefrontFollowScope }
   | {
       type: "operation_started"

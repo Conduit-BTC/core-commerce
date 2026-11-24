@@ -78,7 +78,7 @@ export interface BuyerPaymentChoice {
   formatSats: (sats: number) => string
 }
 
-export type MerchantInvoiceUseCheck =
+type MerchantInvoiceUseCheck =
   { ok: true; clearError: boolean } | { ok: false; reason: string }
 
 /** `merchantInvoice`: only a ready wallet will do, and no Lightning address is needed. */

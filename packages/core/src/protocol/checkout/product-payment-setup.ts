@@ -1,8 +1,7 @@
 import { isValidLud16Address } from "./lightning-invoice"
 import { getMerchantPaymentProfileState } from "./merchant-payment-readiness"
 
-export type ProductPaymentSetupState =
-  "checking" | "ready" | "missing" | "unavailable"
+type ProductPaymentSetupState = "checking" | "ready" | "missing" | "unavailable"
 
 /**
  * Whether the merchant's profile carries a usable Lightning address, judged

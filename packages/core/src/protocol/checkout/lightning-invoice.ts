@@ -4,19 +4,13 @@ import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js"
 
 import {
   EVENT_KINDS,
-  getEventSourceRelayUrls,
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "../kernel"
 import { normalizePubkey } from "../kernel/pubkey"
 import { normalizePublicHttpsUrl } from "../network"
 import type { ConduitConfig } from "../network"
-import {
-  isUsdCurrencyCode,
-  normalizeCommercePrice,
-  type PricingRateInput,
-} from "../pricing"
-import { ANON_ZAP_PROVIDER_ATTESTATION_TAG } from "./anon-zap"
+import { normalizeCommercePrice, type PricingRateInput } from "../pricing"
 
 // Lightning invoices, LNURL values and zap receipts as data: decoding,
 // validation and the checks that bind a receipt to a request. Pure; the HTTP
@@ -26,7 +20,7 @@ import { ANON_ZAP_PROVIDER_ATTESTATION_TAG } from "./anon-zap"
 // it as an argument (`lightningNetwork`).
 
 /** The Lightning network an app is deployed against. */
-export type LightningDeploymentNetwork = ConduitConfig["lightningNetwork"]
+type LightningDeploymentNetwork = ConduitConfig["lightningNetwork"]
 
 export interface LnurlPayMetadata {
   /** LNURL-pay endpoint URL resolved from lud16. */
@@ -94,85 +88,9 @@ export function isValidLud16Address(lud16: string): boolean {
   return true
 }
 
-export interface ZapRequestParams {
-  /** Recipient pubkey (merchant). */
-  recipientPubkey: string
-  /** Amount in millisatoshis. */
-  amountMsats: number
-  /** LNURL callback URL (from the LNURL-pay metadata). */
-  lnurlCallback: string
-  /** Optional order ID appended to the zap relays list. */
-  orderId?: string
-  /** Optional human-readable comment. */
-  comment?: string
-  /** Relays to include in the zap request (kind 9734). */
-  relays?: string[]
-}
+const OMF_ZAPOUT_MARKER_TAG = ["omf", "zapout"] as const
 
-export const OMF_ZAPOUT_MARKER_TAG = ["omf", "zapout"] as const
-export const OMF_ZAPOUT_PROVIDER_TAG = "omf_provider"
-
-export interface OmfZapoutReceipt {
-  id: string
-  createdAt: number | null
-  receiptPubkey: string
-  zapRequestId: string | null
-  zapRequestCreatedAt: number | null
-  senderPubkey: string | null
-  recipientPubkey: string | null
-  amountMsats: number | null
-  comment: string | null
-  sourceRelayUrls: string[]
-}
-
-const MAX_OMF_ZAP_EVENT_FUTURE_SKEW_SECONDS = 5 * 60
-const MAX_OMF_ZAP_RECEIPT_PRE_REQUEST_SKEW_SECONDS = 5
-
-export type OmfZapoutReceiptEvent = Pick<
-  SignedPublicNostrEvent,
-  "id" | "kind" | "pubkey" | "created_at" | "tags" | "content" | "sig"
-> & { rawEvent?: () => unknown }
-
-export type LnurlNostrPubkeyResolution =
-  | {
-      status: "resolved"
-      pubkey: string
-      mismatchStatus?: "invalid" | "unavailable"
-    }
-  | { status: "invalid" }
-  | { status: "unavailable" }
-
-export type ResolveLnurlNostrPubkeyResult =
-  string | null | LnurlNostrPubkeyResolution
-
-export type ResolveLnurlNostrPubkey = (
-  payRequestUrl: string,
-  recipientPubkey: string
-) => Promise<ResolveLnurlNostrPubkeyResult>
-
-export type VerifyProviderAttestation = (input: {
-  zapRequest: SignedPublicNostrEvent
-  providerPubkey: string
-}) => Promise<"verified" | "invalid" | "unavailable">
-
-export type ParseVerifiedOmfZapoutReceiptOptions = {
-  /**
-   * Resolve the authoritative receipt signer only after binding payRequestUrl
-   * to recipientPubkey through the recipient's signed profile metadata.
-   */
-  resolveLnurlNostrPubkey?: ResolveLnurlNostrPubkey
-  /** Verify a server-issued checkout-time provider attestation. */
-  verifyProviderAttestation?: VerifyProviderAttestation
-}
-
-export type OmfZapoutReceiptAuthorityVerificationResult =
-  | { status: "verified"; receipt: OmfZapoutReceipt }
-  | { status: "invalid"; receipt: null }
-  | { status: "authority_unavailable"; receipt: OmfZapoutReceipt }
-
-export function hasOmfZapoutMarker(
-  tags: readonly (readonly string[])[]
-): boolean {
+function hasOmfZapoutMarker(tags: readonly (readonly string[])[]): boolean {
   return tags.some(
     (tag) =>
       tag.length === OMF_ZAPOUT_MARKER_TAG.length &&
@@ -215,7 +133,7 @@ export function getCashAppLightningUrl(
 export type LightningInvoiceNetwork =
   "mainnet" | "testnet" | "signet" | "regtest" | "unknown"
 
-export type DecodedLightningInvoiceAmount = {
+type DecodedLightningInvoiceAmount = {
   msats: number | null
   sats: number | null
   currency: "SATS" | "MSATS" | null
@@ -249,10 +167,6 @@ type ParsedBolt11Invoice = {
   taggedFields: Bolt11TaggedField[]
 }
 
-export function isUsdCurrency(currency: string): boolean {
-  return isUsdCurrencyCode(currency)
-}
-
 export function convertCommerceAmountToSats(
   amount: number,
   currency: string,
@@ -264,13 +178,6 @@ export function convertCommerceAmountToSats(
 
 export function normalizeLightningInvoice(invoice: string): string {
   return invoice.trim().replace(/^lightning:/i, "")
-}
-
-export function isAmountlessLightningInvoice(invoice: string): boolean {
-  const normalized = normalizeLightningInvoice(invoice).toLowerCase()
-  if (!isValidBech32Invoice(normalized)) return false
-  const humanReadablePart = normalized.slice(0, normalized.lastIndexOf("1"))
-  return ["lnbc", "lnbcrt", "lntbs", "lntb", "lnsb"].includes(humanReadablePart)
 }
 
 function bech32Polymod(values: number[]): number {
@@ -526,45 +433,6 @@ export function encodeLnurl(url: string): string {
     .join("")}`
 }
 
-export function decodeLnurl(value: string): string | null {
-  if (!value || value !== value.trim()) return null
-  const hasLowercase = /[a-z]/.test(value)
-  const hasUppercase = /[A-Z]/.test(value)
-  if (hasLowercase && hasUppercase) return null
-
-  const normalized = value.toLowerCase()
-  const separatorIndex = normalized.lastIndexOf("1")
-  if (
-    separatorIndex !== "lnurl".length ||
-    normalized.slice(0, separatorIndex) !== "lnurl" ||
-    separatorIndex + 7 > normalized.length
-  ) {
-    return null
-  }
-
-  const values = Array.from(normalized.slice(separatorIndex + 1), (char) =>
-    BECH32_CHARSET.indexOf(char)
-  )
-  if (
-    values.some((word) => word < 0) ||
-    bech32Polymod([...bech32HrpExpand("lnurl"), ...values]) !== 1
-  ) {
-    return null
-  }
-
-  const bytes = fromWords(values.slice(0, -BECH32_CHECKSUM_WORD_COUNT))
-  if (!bytes) return null
-  try {
-    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
-    const url = new URL(decoded)
-    return url.protocol === "https:" || url.protocol === "http:"
-      ? decoded
-      : null
-  } catch {
-    return null
-  }
-}
-
 export function getLightningInvoiceNetwork(
   invoice: string
 ): LightningInvoiceNetwork {
@@ -579,7 +447,7 @@ export function getLightningInvoiceNetwork(
   return "unknown"
 }
 
-export function getExpectedLightningNetworks(
+function getExpectedLightningNetworks(
   lightningNetwork: LightningDeploymentNetwork
 ): LightningInvoiceNetwork[] {
   if (lightningNetwork === "mock") return ["regtest"]
@@ -688,7 +556,7 @@ export function decodeLightningInvoiceAmount(
   }
 }
 
-export type LightningInvoiceMetadata = DecodedLightningInvoiceAmount & {
+type LightningInvoiceMetadata = DecodedLightningInvoiceAmount & {
   createdAt: number | null
   expiresAt: number | null
 }
@@ -763,14 +631,14 @@ export function isLightningPaymentPreimageForInvoice(
   )
 }
 
-export type ZapInvoiceBindingErrorCode =
+type ZapInvoiceBindingErrorCode =
   | "invalid_bolt11"
   | "missing_description_hash"
   | "ambiguous_description"
   | "invalid_description_hash"
   | "description_hash_mismatch"
 
-export type ZapInvoiceBindingValidation =
+type ZapInvoiceBindingValidation =
   | { ok: true; descriptionHashHex: string }
   | {
       ok: false
@@ -988,252 +856,10 @@ export function parseZapReceiptDescription(
   }
 }
 
-function getStringField(
-  record: Record<string, unknown>,
-  name: string
-): string | null {
-  const value = record[name]
-  return typeof value === "string" && value.trim() ? value : null
-}
-
 function parseMsatsTag(value: string | null): number | null {
   if (!value || !/^(0|[1-9]\d*)$/.test(value)) return null
   const parsed = Number(value)
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null
-}
-
-function getPublicZapComment(
-  zapRequest: Record<string, unknown>
-): string | null {
-  const content = getStringField(zapRequest, "content")
-  if (!content) return null
-  const normalized = content.replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ")
-  const trimmed = normalized.trim()
-  return trimmed ? trimmed.slice(0, 280) : null
-}
-
-export function parseOmfZapoutReceipt(
-  event: OmfZapoutReceiptEvent,
-  lightningNetwork: LightningDeploymentNetwork
-): OmfZapoutReceipt | null {
-  const signedReceipt = toSignedPublicNostrEvent(event)
-  if (
-    !signedReceipt ||
-    !isValidSignedPublicNostrEvent(signedReceipt) ||
-    signedReceipt.kind !== EVENT_KINDS.ZAP_RECEIPT
-  ) {
-    return null
-  }
-
-  const receiptTags = signedReceipt.tags
-  const description = getSingleTagValue(receiptTags, "description")
-  if (!description) return null
-
-  const zapRequest = parseZapReceiptDescription(description)
-  const signedRequest = toSignedPublicNostrEvent(zapRequest)
-  if (
-    !signedRequest ||
-    !isValidSignedPublicNostrEvent(signedRequest) ||
-    signedRequest.kind !== EVENT_KINDS.ZAP_REQUEST
-  ) {
-    return null
-  }
-
-  const nowSeconds = Math.floor(Date.now() / 1_000)
-  if (
-    signedReceipt.created_at >
-      nowSeconds + MAX_OMF_ZAP_EVENT_FUTURE_SKEW_SECONDS ||
-    signedRequest.created_at >
-      nowSeconds + MAX_OMF_ZAP_EVENT_FUTURE_SKEW_SECONDS ||
-    signedReceipt.created_at <
-      signedRequest.created_at - MAX_OMF_ZAP_RECEIPT_PRE_REQUEST_SKEW_SECONDS
-  ) {
-    return null
-  }
-
-  const requestTags = signedRequest.tags
-  if (!hasOmfZapoutMarker(requestTags)) return null
-
-  const senderPubkey = normalizePubkey(signedRequest.pubkey)
-  const requestRecipientPubkey = normalizePubkey(
-    getSingleTagValue(requestTags, "p")
-  )
-  const receiptRecipientPubkey = normalizePubkey(
-    getSingleTagValue(receiptTags, "p")
-  )
-  const receiptSenderTags = receiptTags.filter((tag) => tag[0] === "P")
-  const receiptSenderPubkey =
-    receiptSenderTags.length === 1
-      ? normalizePubkey(receiptSenderTags[0]?.[1] ?? null)
-      : null
-  const requestAmountMsats = parseMsatsTag(
-    getSingleTagValue(requestTags, "amount")
-  )
-  const receiptAmountTags = receiptTags.filter((tag) => tag[0] === "amount")
-  const receiptAmountMsats =
-    receiptAmountTags.length === 1
-      ? parseMsatsTag(receiptAmountTags[0]?.[1] ?? null)
-      : null
-  const invoice = getSingleTagValue(receiptTags, "bolt11")
-  const receiptPubkey = normalizePubkey(signedReceipt.pubkey)
-  if (
-    !receiptPubkey ||
-    !senderPubkey ||
-    !requestRecipientPubkey ||
-    !receiptRecipientPubkey ||
-    requestRecipientPubkey !== receiptRecipientPubkey ||
-    receiptSenderTags.length > 1 ||
-    (receiptSenderTags.length === 1 && receiptSenderPubkey !== senderPubkey) ||
-    requestAmountMsats === null ||
-    requestAmountMsats <= 0 ||
-    receiptAmountTags.length > 1 ||
-    (receiptAmountTags.length === 1 &&
-      receiptAmountMsats !== requestAmountMsats) ||
-    !invoice ||
-    !validateZapInvoiceDescriptionBinding({
-      invoice,
-      zapRequestJson: description,
-    }).ok ||
-    !validateLightningInvoiceForPayment({
-      invoice,
-      expectedAmountMsats: requestAmountMsats,
-      lightningNetwork,
-      nowSeconds: signedRequest.created_at,
-    }).ok
-  ) {
-    return null
-  }
-
-  return {
-    id: signedReceipt.id,
-    createdAt: signedReceipt.created_at,
-    receiptPubkey,
-    zapRequestId: signedRequest.id,
-    zapRequestCreatedAt: signedRequest.created_at,
-    senderPubkey,
-    recipientPubkey: requestRecipientPubkey,
-    amountMsats: requestAmountMsats,
-    comment: getPublicZapComment(signedRequest),
-    sourceRelayUrls: getEventSourceRelayUrls(event as SignedPublicNostrEvent),
-  }
-}
-
-export async function verifyOmfZapoutReceiptAuthority(
-  event: OmfZapoutReceiptEvent,
-  lightningNetwork: LightningDeploymentNetwork,
-  options: ParseVerifiedOmfZapoutReceiptOptions = {}
-): Promise<OmfZapoutReceiptAuthorityVerificationResult> {
-  const parsedReceipt = parseOmfZapoutReceipt(event, lightningNetwork)
-  if (!parsedReceipt) return { status: "invalid", receipt: null }
-
-  const signedReceipt = toSignedPublicNostrEvent(event)
-  const description = signedReceipt
-    ? getSingleTagValue(signedReceipt.tags, "description")
-    : null
-  const zapRequest = description
-    ? toSignedPublicNostrEvent(parseZapReceiptDescription(description))
-    : null
-  const encodedLnurl = zapRequest
-    ? getSingleTagValue(zapRequest.tags, "lnurl")
-    : null
-  const decodedLnurl = encodedLnurl ? decodeLnurl(encodedLnurl) : null
-  const safePayRequestUrl = decodedLnurl
-    ? normalizeSafeLnurlPayRequestUrl(decodedLnurl)
-    : null
-  if (
-    !signedReceipt ||
-    !isValidSignedPublicNostrEvent(signedReceipt) ||
-    !zapRequest ||
-    !isValidSignedPublicNostrEvent(zapRequest) ||
-    !safePayRequestUrl ||
-    !parsedReceipt.recipientPubkey ||
-    normalizePubkey(getSingleTagValue(zapRequest.tags, "p")) !==
-      parsedReceipt.recipientPubkey
-  ) {
-    return { status: "invalid", receipt: null }
-  }
-  const providerTags = zapRequest.tags.filter(
-    (tag) => tag[0] === OMF_ZAPOUT_PROVIDER_TAG
-  )
-  const providerAttestationTags = zapRequest.tags.filter(
-    (tag) => tag[0] === ANON_ZAP_PROVIDER_ATTESTATION_TAG
-  )
-  const attestedProvider =
-    providerTags.length === 1
-      ? normalizePubkey(providerTags[0]?.[1] ?? null)
-      : null
-  if (
-    (providerTags.length > 0 && !attestedProvider) ||
-    providerAttestationTags.length > 1
-  ) {
-    return { status: "invalid", receipt: null }
-  }
-  if (attestedProvider && options.verifyProviderAttestation) {
-    try {
-      const attestation = await options.verifyProviderAttestation({
-        zapRequest,
-        providerPubkey: attestedProvider,
-      })
-      if (attestation === "verified") {
-        return attestedProvider === parsedReceipt.receiptPubkey
-          ? { status: "verified", receipt: parsedReceipt }
-          : { status: "invalid", receipt: null }
-      }
-      if (attestation === "invalid") {
-        return { status: "invalid", receipt: null }
-      }
-      return { status: "authority_unavailable", receipt: parsedReceipt }
-    } catch {
-      return { status: "authority_unavailable", receipt: parsedReceipt }
-    }
-  }
-
-  if (!options.resolveLnurlNostrPubkey) {
-    return { status: "authority_unavailable", receipt: parsedReceipt }
-  }
-
-  try {
-    const resolution = await options.resolveLnurlNostrPubkey(
-      safePayRequestUrl,
-      parsedReceipt.recipientPubkey
-    )
-    if (
-      resolution === null ||
-      (typeof resolution === "object" && resolution.status === "unavailable")
-    ) {
-      return { status: "authority_unavailable", receipt: parsedReceipt }
-    }
-    if (typeof resolution === "object" && resolution.status === "invalid") {
-      return { status: "invalid", receipt: null }
-    }
-
-    const providerPubkey = normalizePubkey(
-      typeof resolution === "string" ? resolution : resolution.pubkey
-    )
-    if (!providerPubkey) return { status: "invalid", receipt: null }
-    if (providerPubkey === parsedReceipt.receiptPubkey) {
-      return { status: "verified", receipt: parsedReceipt }
-    }
-    return typeof resolution === "object" &&
-      resolution.mismatchStatus === "unavailable"
-      ? { status: "authority_unavailable", receipt: parsedReceipt }
-      : { status: "invalid", receipt: null }
-  } catch {
-    return { status: "authority_unavailable", receipt: parsedReceipt }
-  }
-}
-
-export async function parseVerifiedOmfZapoutReceipt(
-  event: OmfZapoutReceiptEvent,
-  lightningNetwork: LightningDeploymentNetwork,
-  options: ParseVerifiedOmfZapoutReceiptOptions = {}
-): Promise<OmfZapoutReceipt | null> {
-  const result = await verifyOmfZapoutReceiptAuthority(
-    event,
-    lightningNetwork,
-    options
-  )
-  return result.status === "verified" ? result.receipt : null
 }
 
 function toSignedPublicNostrEvent(

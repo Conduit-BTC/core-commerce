@@ -6,7 +6,7 @@ const DATABASE = "conduit-local-key"
 const RECORD = "active"
 const CANDIDATE = "candidate"
 
-export interface LocalKeyRecord {
+interface LocalKeyRecord {
   version: 1
   revision: string
   secret: Uint8Array

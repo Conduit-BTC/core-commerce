@@ -1,4 +1,4 @@
-export type WalletPaymentConstraintCode =
+type WalletPaymentConstraintCode =
   | "insufficient_balance"
   | "budget_exhausted"
   | "budget_error"

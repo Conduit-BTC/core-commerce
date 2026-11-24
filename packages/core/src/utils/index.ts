@@ -1,24 +1,3 @@
-import {
-  formatSats,
-  getComparablePriceValue,
-  getProductPriceDisplay,
-} from "../protocol/pricing"
-
-export {
-  formatPrice,
-  pubkeyToNpub,
-  formatPubkey,
-  formatNpub,
-  getProfileName,
-  getProfileDisplayLabel,
-  formatRelativeTime,
-  normalizeSafeHttpUrl,
-} from "../protocol/kernel/format"
-
-export { formatSats, getComparablePriceValue, getProductPriceDisplay }
-
-export { normalizePubkey } from "../protocol/kernel/pubkey"
-
 /**
  * Generate a unique identifier
  */
@@ -38,18 +17,4 @@ export function generateId(): string {
     hex.slice(8, 10).join(""),
     hex.slice(10).join(""),
   ].join("-")
-}
-
-/**
- * Debounce function
- */
-export function debounce<T extends (...args: unknown[]) => unknown>(
-  fn: T,
-  ms: number
-): (...args: Parameters<T>) => void {
-  let timeoutId: ReturnType<typeof setTimeout>
-  return (...args: Parameters<T>) => {
-    clearTimeout(timeoutId)
-    timeoutId = setTimeout(() => fn(...args), ms)
-  }
 }

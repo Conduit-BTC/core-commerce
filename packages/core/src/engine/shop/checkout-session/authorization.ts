@@ -20,7 +20,7 @@ import { getShippingOptionsByCoordinates } from "../../catalog/shipping"
 import { authorizeCurrentCheckoutItems } from "../checkout-authorization"
 import type { CheckoutScope } from "./scope"
 
-export type CheckoutMode = "checkout" | "order_first" | CheckoutZapMode
+type CheckoutMode = "checkout" | "order_first" | CheckoutZapMode
 
 export const CHECKOUT_PRICE_REFRESH_TIMEOUT_MS = 5_000
 

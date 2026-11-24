@@ -47,7 +47,6 @@ import {
 import { isVerifiedNostrEvent } from "../../protocol/kernel/verified-event"
 import { normalizeCurrencyIdentity } from "../../protocol/pricing"
 import {
-  publishWithPlanner,
   RelayPublishDiagnosticsError,
   type PublishWithPlannerResult,
 } from "../runtime/relay-publish"
@@ -77,7 +76,6 @@ import { withMerchantStockLock } from "./product-stock"
 import {
   SignedProductDeliveryError,
   isDeliverableMerchantProductEvent,
-  type ProductPublicationFulfillmentIntent,
   type ProductListingPublishTarget,
   type ProductSignerRequestKind,
   type ProductSignerRequestProgress,
@@ -105,73 +103,8 @@ export function getRelayPublishDiagnosticsError(
   return cause instanceof RelayPublishDiagnosticsError ? cause : null
 }
 
-export async function deliverSignedProductEvent(
-  event: SignedPublicNostrEvent,
-  merchantPubkey: string,
-  options: {
-    extraRelayUrls?: readonly string[]
-    /** Active authenticated account; never inferred from merchantPubkey. */
-    authenticatedPubkey?: string | null
-    shouldContinue?: () => boolean
-  } = {}
-): Promise<PublishWithPlannerResult> {
-  try {
-    const rawEvent = event
-    if (!isDeliverableMerchantProductEvent(rawEvent, merchantPubkey)) {
-      throw new Error(
-        "Expected a valid signed merchant product or deletion event"
-      )
-    }
-    const authenticatedPubkey = options.authenticatedPubkey
-      ?.trim()
-      .toLowerCase()
-
-    const delivery = await publishWithPlanner(rawEvent, {
-      intent: "commerce_author_event",
-      authorPubkey: merchantPubkey,
-      authenticatedPubkey:
-        authenticatedPubkey === merchantPubkey.toLowerCase()
-          ? authenticatedPubkey
-          : null,
-      accountPubkey: merchantPubkey,
-      deliveryMode: "critical",
-      extraRelayUrls: options.extraRelayUrls,
-      shouldContinue: options.shouldContinue,
-    })
-    if (rawEvent.kind === EVENT_KINDS.PRODUCT) {
-      await cacheSignedProductListingEvent(event, {
-        sourceRelayUrls: delivery.successfulRelayUrls,
-        persistence: "best_effort",
-      })
-    }
-    return delivery
-  } catch (error) {
-    throw asSignedProductDeliveryError(error)
-  }
-}
-
 function mergeRelayUrls(...groups: readonly (readonly string[])[]): string[] {
   return Array.from(new Set(groups.flat()))
-}
-
-export async function deliverSignedProductEventBundle(
-  events: readonly SignedPublicNostrEvent[],
-  merchantPubkey: string,
-  options: {
-    authenticatedPubkey?: string | null
-    shouldContinue?: () => boolean
-  } = {}
-): Promise<PublishWithPlannerResult> {
-  if (events.length === 0) {
-    throw new Error("At least one signed product event is required")
-  }
-
-  const deliveries = await Promise.all(
-    events.map((event) =>
-      deliverSignedProductEvent(event, merchantPubkey, options)
-    )
-  )
-  return aggregateProductEventDeliveries(deliveries)
 }
 
 function aggregateProductEventDeliveries(
@@ -270,7 +203,7 @@ function expectedProductWriteRevisions(input: {
 
 type PreparedProductListingPublishTarget = ProductListingPublishTarget
 
-export interface ProductPublicationDependencies {
+interface ProductPublicationDependencies {
   getShippingOptions: (
     coordinates: readonly string[],
     options: {
@@ -285,18 +218,6 @@ export interface ProductPublicationDependencies {
 type SignedProductWrite = {
   productEvent: SignedPublicNostrEvent
   shippingEvent: SignedPublicNostrEvent | null
-}
-
-export interface CanonicalProductPublishDependencies {
-  publishShippingEvent: (
-    event: SignedPublicNostrEvent,
-    merchantPubkey: string
-  ) => Promise<PublishWithPlannerResult>
-  cacheEvent: (event: SignedPublicNostrEvent) => Promise<void>
-  deliverEvents: (
-    events: readonly SignedPublicNostrEvent[],
-    merchantPubkey: string
-  ) => Promise<PublishWithPlannerResult>
 }
 
 function hasLegacyInlineShipping(
@@ -358,7 +279,7 @@ function getCanonicalPreservationError(
   )
 }
 
-export async function prepareProductPublicationListings(
+async function prepareProductPublicationListings(
   listings: readonly ProductListingPublishTarget[],
   input: {
     merchantPubkey: string
@@ -574,40 +495,6 @@ async function prepareFixedProductPublicationListings(
   })
 }
 
-export async function publishCanonicalProductEvents(
-  input: {
-    writes: readonly SignedProductWrite[]
-    events: readonly SignedPublicNostrEvent[]
-    merchantPubkey: string
-    onSignedLocal: (events: readonly SignedPublicNostrEvent[]) => Promise<void>
-  },
-  dependencies: CanonicalProductPublishDependencies
-): Promise<PublishWithPlannerResult> {
-  for (const write of input.writes) {
-    if (!write.shippingEvent) continue
-    const delivery = await dependencies.publishShippingEvent(
-      write.shippingEvent,
-      input.merchantPubkey
-    )
-    if (delivery.successfulRelayUrls.length === 0) {
-      throw new Error(
-        "Fixed shipping was not acknowledged by a relay. Product publication was stopped."
-      )
-    }
-  }
-
-  for (const event of input.events) {
-    await dependencies.cacheEvent(event)
-  }
-
-  try {
-    await input.onSignedLocal(input.events)
-    return await dependencies.deliverEvents(input.events, input.merchantPubkey)
-  } catch (error) {
-    throw asSignedProductDeliveryError(error)
-  }
-}
-
 export function getCanonicalProductWriteFingerprint(
   listing: Pick<
     ProductListingPublishTarget,
@@ -701,7 +588,7 @@ async function signProductWrite(
   return { productEvent, shippingEvent }
 }
 
-export interface ProductWriteDeliveryOptions extends DeliverQueuedProductDeletionOptions {
+interface ProductWriteDeliveryOptions extends DeliverQueuedProductDeletionOptions {
   productListingDeliveryOptions?: DeliverQueuedProductListingOptions
 }
 
@@ -1407,41 +1294,4 @@ export async function signAndPublishProductWriteBundle(
   } catch (error) {
     throw asSignedProductDeliveryError(error)
   }
-}
-
-export async function signAndPublishProductListing(input: {
-  merchantPubkey: string
-  authenticatedPubkey?: string | null
-  shouldContinue?: () => boolean
-  product: ProductSchema
-  dTag: string
-  previousEventId?: string | null
-  previousEventCreatedAt?: number
-  fulfillmentIntent: ProductPublicationFulfillmentIntent
-  onSignedLocal: (event: SignedPublicNostrEvent) => Promise<void>
-  onSignerRequest?: (progress: ProductSignerRequestProgress) => void
-}): Promise<PublishWithPlannerResult> {
-  return signAndPublishProductWriteBundle({
-    merchantPubkey: input.merchantPubkey,
-    authenticatedPubkey: input.authenticatedPubkey,
-    shouldContinue: input.shouldContinue,
-    listings: [
-      {
-        product: input.product,
-        dTag: input.dTag,
-        previousEventId: input.previousEventId,
-        previousEventCreatedAt: input.previousEventCreatedAt,
-        fulfillmentIntent: input.fulfillmentIntent,
-      },
-    ],
-    durableCommit: {},
-    onSignerRequest: input.onSignerRequest,
-    onSignedLocal: async (bundle) => {
-      const event = bundle.events.find(
-        (candidate) => candidate.kind === EVENT_KINDS.PRODUCT
-      )
-      if (!event) throw new Error("Signed product listing is missing")
-      await input.onSignedLocal(event)
-    },
-  })
 }

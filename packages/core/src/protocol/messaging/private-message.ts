@@ -9,8 +9,6 @@ import {
   type ConduitAppOrigins,
 } from "../kernel/app-links"
 
-export type PrivateMessageCategory = "order" | "direct"
-
 export interface ValidatedOrderRouteScope {
   readonly rumorId: string
   readonly orderId: string
@@ -28,8 +26,8 @@ export interface ValidatedGuestOrderCompanionScope {
 }
 
 export const ORDER_COMPANION_NOTIFICATION_SUBJECT = "conduit-order-notification"
-export const ORDER_COMPANION_NOTIFICATION_MARKER = "order-companion"
-export const ORDER_COMPANION_NOTIFICATION_VERSION = "1"
+const ORDER_COMPANION_NOTIFICATION_MARKER = "order-companion"
+const ORDER_COMPANION_NOTIFICATION_VERSION = "1"
 
 export function buildOrderCompanionNotificationMarkerTag(
   authoritativeOrderId: string
@@ -48,7 +46,7 @@ export function buildOrderCompanionNotificationMarkerTag(
   ]
 }
 
-export interface OrderCompanionNotificationIdentity {
+interface OrderCompanionNotificationIdentity {
   orderId: string
   orderRumorId: string
   senderPubkey: string
@@ -56,7 +54,7 @@ export interface OrderCompanionNotificationIdentity {
 }
 
 /** Coarse, content-free decrypt-failure reason. */
-export type DecryptFailureReason =
+type DecryptFailureReason =
   "nip44_failed" | "nip04_failed" | "timeout" | "malformed"
 
 /** Content-free record of a gift wrap that could not be turned into a message. */
@@ -65,22 +63,6 @@ export interface DecryptFailure {
   reason: DecryptFailureReason
 }
 
-export type UnwrapOutcome =
-  | {
-      status: "ok"
-      wrapId: string
-      rumor: PrivateMessageEvent
-      category: PrivateMessageCategory
-    }
-  | {
-      status: "external"
-      wrapId: string
-      rumor: PrivateMessageEvent
-      category: "order"
-      record: DecodedCommerceMessage
-    }
-  | { status: "ignored"; wrapId: string; kind: number | undefined }
-  | { status: "decrypt_failed"; wrapId: string; reason: DecryptFailureReason }
 /** Named read-only exception for authenticated client metadata on seals.
  * Canonical writes still emit empty tags. Routing/domain tags never qualify.
  */
@@ -104,14 +86,6 @@ export type PrivateMessageWrappingOperation =
   | "seal_signing"
   | "seal_validation"
   | "local_wrap"
-/** Map an inner rumor kind to its conversation type, or null when unrelated. */
-export function classifyPrivateMessageKind(
-  kind: number | undefined
-): PrivateMessageCategory | null {
-  if (kind === EVENT_KINDS.ORDER) return "order"
-  if (kind === EVENT_KINDS.DIRECT_MESSAGE) return "direct"
-  return null
-}
 
 export interface BuildDirectMessageRumorInput {
   senderPubkey: string
@@ -139,9 +113,9 @@ export interface ParsedDirectMessage {
   file?: Extract<DecodedCommerceMessage, { category: "file" }>
 }
 
-export type DirectMessageTransport = "nip17" | "nip04"
+type DirectMessageTransport = "nip17" | "nip04"
 
-export type LegacyDmFailureReason =
+type LegacyDmFailureReason =
   "nip04_unavailable" | "decrypt_failed" | "timeout" | "malformed"
 
 export interface LegacyDmDecryptFailure {
@@ -159,48 +133,6 @@ export type LegacyDmDecrypt = (
   counterpartyPubkey: string,
   ciphertext: string
 ) => Promise<string>
-
-/** Parse an unwrapped kind-14 rumor into a general direct message. */
-export function parseDirectMessageRumor(
-  rumor: PrivateMessageEvent
-): ParsedDirectMessage {
-  const recipientPubkey =
-    (rumor.tags ?? []).find((tag) => tag[0] === "p")?.[1] ?? ""
-  return {
-    id: rumor.id,
-    senderPubkey: rumor.pubkey,
-    recipientPubkey,
-    content: rumor.content ?? "",
-    createdAt: (rumor.created_at ?? 0) * 1000,
-    transport: "nip17",
-    participants: [
-      ...new Set([
-        rumor.pubkey,
-        ...rumor.tags.filter((tag) => tag[0] === "p").map((tag) => tag[1]!),
-      ]),
-    ].sort(),
-    conversationId: `nip17:${[...new Set([rumor.pubkey, ...rumor.tags.filter((tag) => tag[0] === "p").map((tag) => tag[1]!)])].sort().join(":")}`,
-    replyTo: rumor.tags.filter((tag) => tag[0] === "e").at(-1)?.[1],
-  }
-}
-
-export type Nip44Version = "v2" | "v3"
-
-export interface Nip44Capabilities {
-  hasNip44: boolean
-  hasNip44V3: boolean
-  /** Versions the app will actually use for sending, most-capable first. */
-  supportedVersions: Nip44Version[]
-  /** Current wire default. Stays v2 until v3 is source-gated on. */
-  defaultVersion: Nip44Version
-}
-
-/**
- * NIP-44 v3 stays OFF as a send default until public draft/client references,
- * library support, and recipient capability detection are in place (CND-119).
- * The seam parses/negotiates so v3 can be enabled later without a rewrite.
- */
-export const NIP44_V3_SEND_ENABLED = false
 
 export type OwnPrivateMessageRelayReadiness =
   | {
@@ -328,13 +260,6 @@ export function getOrderCompanionNotificationIdentity(
     senderPubkey: rumor.pubkey.trim().toLowerCase(),
     recipientPubkey: recipients[0]![1]!.trim().toLowerCase(),
   }
-}
-
-export function isOrderCompanionNotificationRumor(
-  rumor: PrivateMessageEvent,
-  rules: OrderCompanionRules
-): boolean {
-  return getOrderCompanionNotificationIdentity(rumor, rules) !== null
 }
 
 /** A `client` tag of the buyer app: its name, or its NIP-89 address. */

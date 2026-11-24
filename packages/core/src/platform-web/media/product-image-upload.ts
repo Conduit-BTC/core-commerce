@@ -48,7 +48,7 @@ const SUPPORTED_PRODUCT_IMAGE_TYPES = new Set([
 const HEX_SHA256 = /^[0-9a-f]{64}$/
 const MAX_DESCRIPTOR_BYTES = 64 * 1024
 
-export interface PrepareProductImageDependencies {
+interface PrepareProductImageDependencies {
   signal?: AbortSignal
   inspectMetadata?: (
     file: File,
@@ -61,7 +61,7 @@ export interface PrepareProductImageDependencies {
   ) => Promise<{ blob: Blob; width: number; height: number }>
 }
 
-export interface UploadPreparedProductImageDependencies {
+interface UploadPreparedProductImageDependencies {
   fetch?: typeof fetch
   now?: () => number
   signerTimeoutMs?: number
@@ -70,7 +70,7 @@ export interface UploadPreparedProductImageDependencies {
   verifyTimeoutMs?: number
 }
 
-export interface UploadPreparedProductImageInput {
+interface UploadPreparedProductImageInput {
   prepared: PreparedProductImage
   target: Extract<ProductImageUploadTarget, { kind: "configured" | "fallback" }>
   expectedPubkey: string

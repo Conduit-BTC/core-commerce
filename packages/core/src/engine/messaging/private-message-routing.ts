@@ -711,7 +711,7 @@ export function planInboxReadRelays(
  * recipient NIP-65 read evidence can only move matching entries to the front;
  * arbitrary NIP-65 relays never become private-message write targets.
  */
-export function planCompatibilityOrderRelays(input: {
+function planCompatibilityOrderRelays(input: {
   approvedRelayUrls: readonly string[]
   recipientReadRelayUrls?: readonly string[]
   maxRelays?: number

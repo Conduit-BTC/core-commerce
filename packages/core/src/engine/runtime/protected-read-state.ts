@@ -1,7 +1,7 @@
 export type ProtectedReadPresentationState =
   "pending" | "complete" | "cached" | "partial" | "unavailable"
 
-export interface ProtectedReadPresentationInput {
+interface ProtectedReadPresentationInput {
   visibleCount: number
   pending?: boolean
   error?: unknown

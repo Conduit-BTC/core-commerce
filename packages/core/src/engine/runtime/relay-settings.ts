@@ -1,26 +1,14 @@
 import "../../platform-web/signers/nip07-window"
+import { config } from "../../config"
 import {
-  config,
-  isRetiredDefaultRelayUrl,
-  type ConduitConfig,
-} from "../../config"
-import {
-  createDefaultRelaySettingsEntry,
   createEmptyRelaySettingsState,
   deriveRelayScanResult as deriveRelayScanResultFor,
   isAccountRelaySettingsScope,
-  normalizeRelaySettingsState,
   normalizeSecureRelayUrls,
   normalizeUntrustedRelayHintsForContext,
-  now,
-  RELAY_SETTINGS_STORAGE_VERSION,
   sortByCommercePriority,
   tryNormalizeRelayUrl,
   uniqueRelayUrls,
-  type InboxRelayCandidate,
-  type InboxRelayInfoProbeStatus,
-  type InboxRelayProtectedMessageCapabilityEvidence,
-  type InboxRelayProtectedMessageRuntimeEvidence,
   type RelayInfoDocument,
   type RelayPlanOptions,
   type RelayScanResult,
@@ -43,78 +31,6 @@ import {
 // relay-settings-model), storage in platform-web/storage/relay-settings-store
 // and the relay information scan in platform-web/relay/relay-info-scan. They
 // are re-exported here so existing importers keep working.
-
-export {
-  normalizeRelayUrl,
-  tryNormalizeRelayUrl,
-  normalizeSecureRelayUrls,
-  normalizeUntrustedRelayHintsForContext,
-  normalizePublicRelayHints,
-  getRelayInfoDocumentUrl,
-} from "../../protocol/network/relay-url"
-export {
-  parseNip65RelayTags,
-  serializeNip65RelayTags,
-  countActiveNip65RelayTags,
-  countActiveNip65RelayTagsFromTags,
-  countWriteNip65Relays,
-  countWriteNip65RelayTags,
-  assertSafeNip65RelayList,
-  assertSafeNip65RelayTags,
-  mergeNip65RelayUrls,
-  type Nip65RelayUrls,
-  type RelayPreference,
-} from "../../protocol/network/relay-list-codec"
-export {
-  RELAY_SETTINGS_STORAGE_VERSION,
-  RELAY_SETTINGS_STORAGE_KEY,
-  RELAY_SCAN_STALE_MS,
-  RELAY_SCAN_TIMEOUT_MS,
-  RELAY_COMMERCE_PROFILE_VERSION,
-  createRelaySettingsEntryFromScan,
-  createUnreachableRelaySettingsEntry,
-  createRelaySettingsFromPreferences,
-  getRelaySettingsStorageKey,
-  isAccountRelaySettingsScope,
-  normalizeRelaySettingsState,
-  upsertRelaySettingsEntry,
-  removeRelaySettingsEntry,
-  updateRelaySettingsEntry,
-  reorderCommerceRelay,
-  getPublishableRelaySettingsEntries,
-  includeDefaultRelaySettingsEntries,
-  mergeRelayPreferencesIntoSettings,
-  type RelaySettingsSection,
-  type RelaySettingsSource,
-  type RelayCapabilityKey,
-  type RelayWarningKey,
-  type RelayCapabilityObservationStatus,
-  type RelayCapabilityConfidence,
-  type RelayCapabilityEvidence,
-  type RelayCapabilities,
-  type RelayCapabilityObservation,
-  type RelayCapabilityObservations,
-  type RelayWarnings,
-  type RelaySettingsEntry,
-  type RelaySettingsState,
-  type RelayInfoDocument,
-  type RelayScanResult,
-  type RelayPlanOptions,
-  type RelaySettingsPlanningSnapshot,
-  type InboxRelayInfoProbeStatus,
-  type InboxRelayProtectedMessageCapabilityEvidence,
-  type InboxRelayProtectedMessageRuntimeEvidence,
-  type InboxRelayCandidate,
-} from "../../protocol/network/relay-settings-model"
-export {
-  getActiveRelaySettingsScope,
-  setActiveRelaySettingsScope,
-  subscribeRelaySettingsChanges,
-  loadRelaySettings,
-  saveRelaySettings,
-} from "../../platform-web/storage/relay-settings-store"
-export { type RelayScanOptions } from "../../platform-web/relay/relay-info-scan"
-export { readNip07RelayPreferences } from "../../platform-web/signers/nip07-relay-preferences"
 
 function withRelayFallback(
   urls: readonly string[],
@@ -276,31 +192,6 @@ export async function scanRelaySettingsEntry(
   )
 }
 
-export function createDefaultRelaySettings(
-  cfg: ConduitConfig = config
-): RelaySettingsState {
-  const entries: RelaySettingsEntry[] = uniqueRelayUrls(
-    cfg.defaultRelays.filter((url) => !isRetiredDefaultRelayUrl(url))
-  ).map(createDefaultRelaySettingsEntry)
-
-  return normalizeRelaySettingsState({
-    version: RELAY_SETTINGS_STORAGE_VERSION,
-    entries,
-    updatedAt: now(),
-  })
-}
-
-/**
- * Legacy non-account planning Adapter. Account scopes intentionally return an
- * empty, non-authoritative snapshot; account-aware callers bind durable signed
- * evidence directly.
- */
-export function loadRelaySettingsForPlan(
-  scope?: string | null
-): RelaySettingsState {
-  return getSettingsForPlan({ scope })
-}
-
 /** Preserve signed empty-vs-missing semantics when binding a planner snapshot. */
 export function loadRelaySettingsPlanningSnapshot(
   scope?: string | null
@@ -324,138 +215,6 @@ export function getGeneralReadRelayUrls(
     return uniqueRelayUrls(relayUrls)
   }
   return withRelayFallback(relayUrls, options.fallbackRelayUrls)
-}
-
-function getInboxRelayInfoProbeStatus(
-  entry: RelaySettingsEntry | undefined
-): InboxRelayInfoProbeStatus {
-  if (!entry) return "unknown"
-  if (entry.warnings.unreachable) return "failed"
-  if (entry.scannedAt !== undefined && entry.capabilities.nip11) {
-    return "succeeded"
-  }
-  return "unknown"
-}
-
-function getInboxProtectedMessageCapabilityEvidence(
-  entry: RelaySettingsEntry | undefined
-): InboxRelayProtectedMessageCapabilityEvidence {
-  if (!entry) return "unknown"
-
-  const observation = entry.observations?.protectedMessages
-  const hasSupport =
-    entry.capabilities.protectedMessages === true ||
-    observation?.supported === true
-  if (hasSupport && observation?.evidence.includes("nip11")) {
-    return "advertised"
-  }
-  if (
-    hasSupport &&
-    observation?.evidence.includes("conduit-commerce-profile")
-  ) {
-    return "known"
-  }
-  if (
-    entry.capabilities.protectedMessages === true &&
-    entry.commerceProfileVersion !== undefined
-  ) {
-    return "known"
-  }
-  return "unknown"
-}
-
-function getInboxProtectedMessageRuntimeEvidence(
-  entry: RelaySettingsEntry | undefined
-): InboxRelayProtectedMessageRuntimeEvidence {
-  const observation = entry?.observations?.protectedMessages
-  if (!observation?.evidence.includes("active-probe")) return "unknown"
-  if (observation.status === "failed") return "probe_failed"
-  if (
-    observation.supported === true &&
-    observation.status === "observed" &&
-    observation.confidence === "observed"
-  ) {
-    return "probe_passed"
-  }
-  return "unknown"
-}
-
-/**
- * Build the authenticated owner's inbox relay presentation model from local
- * settings and their current signed declaration. Owner-selected ws:// relays
- * remain visible/selectable; this presentation helper grants no network I/O.
- */
-export function getInboxRelayCandidates(
-  entries: readonly RelaySettingsEntry[],
-  declaredRelayUrls: readonly string[] = [],
-  retainedRelayUrls: readonly string[] = []
-): InboxRelayCandidate[] {
-  const byUrl = new Map<
-    string,
-    { entry?: RelaySettingsEntry; declared: boolean; retained: boolean }
-  >()
-
-  for (const relayUrl of declaredRelayUrls) {
-    const normalized = normalizeOwnerSelectedRelayUrls([relayUrl])[0]
-    if (!normalized) continue
-    byUrl.set(normalized, { declared: true, retained: false })
-  }
-
-  for (const relayUrl of retainedRelayUrls) {
-    const normalized = normalizeOwnerSelectedRelayUrls([relayUrl])[0]
-    if (!normalized) continue
-    const existing = byUrl.get(normalized)
-    byUrl.set(normalized, {
-      ...existing,
-      declared: existing?.declared ?? false,
-      retained: true,
-    })
-  }
-
-  for (const entry of entries) {
-    const normalized = normalizeOwnerSelectedRelayUrls([entry.url])[0]
-    if (!normalized) continue
-    const existing = byUrl.get(normalized)
-    byUrl.set(normalized, {
-      entry,
-      declared: existing?.declared ?? false,
-      retained: existing?.retained ?? false,
-    })
-  }
-
-  return Array.from(byUrl.entries()).map(([url, value]) => {
-    const configured = value.entry !== undefined
-    const enabled = value.entry?.readEnabled === true
-    const relayInfoProbe = getInboxRelayInfoProbeStatus(value.entry)
-    return {
-      url,
-      configured,
-      enabled,
-      declared: value.declared,
-      retained: value.retained,
-      selectable:
-        value.declared ||
-        value.retained ||
-        (configured && enabled && relayInfoProbe !== "failed"),
-      relayInfoProbe,
-      protectedMessageCapabilityEvidence:
-        getInboxProtectedMessageCapabilityEvidence(value.entry),
-      protectedMessageRuntimeEvidence: getInboxProtectedMessageRuntimeEvidence(
-        value.entry
-      ),
-    }
-  })
-}
-
-/**
- * Compatibility projection for callers that only need eligible relay URLs.
- */
-export function getInboxCandidateRelayUrls(
-  entries: readonly RelaySettingsEntry[]
-): string[] {
-  return getInboxRelayCandidates(entries)
-    .filter((candidate) => candidate.selectable)
-    .map((candidate) => candidate.url)
 }
 
 export function getGeneralWriteRelayUrls(
@@ -514,14 +273,4 @@ export function getCommerceWriteRelayUrls(
           .map((entry) => entry.url)
 
   return uniqueRelayUrls([...commerceUrls, ...publicUrls])
-}
-
-export function isRelaySetupIncomplete(
-  settings: RelaySettingsState = loadRelaySettings()
-): boolean {
-  return (
-    getCommerceReadRelayUrls({ settings, fallbackRelayUrls: [] }).length ===
-      0 &&
-    getGeneralReadRelayUrls({ settings, fallbackRelayUrls: [] }).length === 0
-  )
 }

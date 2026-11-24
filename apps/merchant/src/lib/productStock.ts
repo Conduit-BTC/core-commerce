@@ -1,8 +1,8 @@
 import type { ProductFamilyInventorySummary } from "@conduit/core"
 
-export const LOW_STOCK_THRESHOLD = 5
+const LOW_STOCK_THRESHOLD = 5
 
-export interface ProductStockDisplay {
+interface ProductStockDisplay {
   label: string
   variant: "success" | "warning" | "error" | "neutral"
 }

@@ -20,7 +20,7 @@ export type CheckoutShippingDraftOwnership = {
   ownerPubkey: string | null
 }
 
-export type CheckoutShippingDraftOwnershipAction =
+type CheckoutShippingDraftOwnershipAction =
   "claim" | "clear" | "defer" | "restore" | "seed"
 
 /**

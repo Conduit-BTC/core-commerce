@@ -34,14 +34,11 @@ export function useProfile(
   }
 }
 
-export type UseProfileOptions = Omit<
-  UseProfilesOptions,
-  "relayHintsByPubkey"
-> & {
+type UseProfileOptions = Omit<UseProfilesOptions, "relayHintsByPubkey"> & {
   relayHints?: string[]
 }
 
-export type UseProfileResult = Omit<
+type UseProfileResult = Omit<
   UseProfilesResult,
   "data" | "profiles" | "getProfile" | "hasProfile"
 > & {

@@ -13,27 +13,15 @@ import {
 // platform-web/storage/relay-settings-store.ts and
 // platform-web/relay/relay-info-scan.ts for those.
 
-export type RelaySettingsSection = "commerce" | "public"
-export type RelaySettingsSource = "default" | "manual" | "signer" | "published"
-export type RelayCapabilityKey =
-  | "nip11"
-  | "search"
-  | "dm"
-  | "auth"
-  | "commerce"
-  | "protectedMessages"
-  | "listings"
-  | "cleanup"
-export type RelayWarningKey =
-  "dmWithoutAuth" | "staleRelayInfo" | "unreachable" | "commercePartialSupport"
-export type RelayCapabilityObservationStatus =
+type RelaySettingsSection = "commerce" | "public"
+type RelaySettingsSource = "default" | "manual" | "signer" | "published"
+type RelayCapabilityObservationStatus =
   "unknown" | "advertised" | "known" | "observed" | "failed"
-export type RelayCapabilityConfidence =
-  "none" | "advertised" | "known" | "observed"
-export type RelayCapabilityEvidence =
+type RelayCapabilityConfidence = "none" | "advertised" | "known" | "observed"
+type RelayCapabilityEvidence =
   "nip11" | "relay-limitation" | "conduit-commerce-profile" | "active-probe"
 
-export interface RelayCapabilities {
+interface RelayCapabilities {
   nip11: boolean
   search: boolean
   /**
@@ -47,7 +35,7 @@ export interface RelayCapabilities {
   cleanup?: boolean
 }
 
-export interface RelayCapabilityObservation {
+interface RelayCapabilityObservation {
   supported: boolean
   status: RelayCapabilityObservationStatus
   confidence: RelayCapabilityConfidence
@@ -57,7 +45,7 @@ export interface RelayCapabilityObservation {
   failureMode?: string
 }
 
-export interface RelayCapabilityObservations {
+interface RelayCapabilityObservations {
   search: RelayCapabilityObservation
   auth: RelayCapabilityObservation
   protectedMessages: RelayCapabilityObservation
@@ -65,7 +53,7 @@ export interface RelayCapabilityObservations {
   cleanup: RelayCapabilityObservation
 }
 
-export interface RelayWarnings {
+interface RelayWarnings {
   dmWithoutAuth: boolean
   staleRelayInfo: boolean
   unreachable: boolean
@@ -118,7 +106,7 @@ export interface RelayScanResult {
 }
 
 /** Inputs to `deriveRelayScanResult` besides the document itself. */
-export interface RelayScanDerivationOptions {
+interface RelayScanDerivationOptions {
   now?: () => number
   /** Relays known to carry the commerce profile whatever they advertise. */
   commerceRelayUrls: readonly string[]
@@ -139,43 +127,12 @@ export interface RelaySettingsPlanningSnapshot {
   signedRelayListAuthoritative: boolean
 }
 
-export type InboxRelayInfoProbeStatus = "succeeded" | "failed" | "unknown"
-export type InboxRelayProtectedMessageCapabilityEvidence =
-  "advertised" | "known" | "unknown"
-export type InboxRelayProtectedMessageRuntimeEvidence =
-  "probe_passed" | "probe_failed" | "unknown"
-
-/**
- * Evidence presented when choosing relays for a signed kind-10050 inbox list.
- *
- * These fields intentionally stay independent. A successful relay-info fetch,
- * advertised NIP-59 support, and a protected-message observation are useful
- * evidence, but none proves that a recipient picked up a message.
- */
-export interface InboxRelayCandidate {
-  url: string
-  /** The relay exists in the local relay-settings list. */
-  configured: boolean
-  /** The local IN preference is enabled, independent of reachability. */
-  enabled: boolean
-  /** The relay is present in the currently resolved signed declaration. */
-  declared: boolean
-  /** The relay comes only from the retained last-usable declaration. */
-  retained: boolean
-  /** The checkbox may be selected for the next declaration publish. */
-  selectable: boolean
-  relayInfoProbe: InboxRelayInfoProbeStatus
-  protectedMessageCapabilityEvidence: InboxRelayProtectedMessageCapabilityEvidence
-  protectedMessageRuntimeEvidence: InboxRelayProtectedMessageRuntimeEvidence
-}
-
 export const RELAY_SETTINGS_STORAGE_VERSION = 1
-export const RELAY_SETTINGS_STORAGE_KEY = "conduit:relay-settings:v1"
-export const RELAY_SCAN_STALE_MS = 7 * 24 * 60 * 60 * 1_000
+const RELAY_SETTINGS_STORAGE_KEY = "conduit:relay-settings:v1"
 export const RELAY_SCAN_TIMEOUT_MS = 4_000
-export const RELAY_COMMERCE_PROFILE_VERSION = 1
+const RELAY_COMMERCE_PROFILE_VERSION = 1
 
-export const EMPTY_CAPABILITIES: RelayCapabilities = {
+const EMPTY_CAPABILITIES: RelayCapabilities = {
   nip11: false,
   search: false,
   dm: false,
@@ -186,7 +143,7 @@ export const EMPTY_CAPABILITIES: RelayCapabilities = {
   cleanup: false,
 }
 
-export const EMPTY_WARNINGS: RelayWarnings = {
+const EMPTY_WARNINGS: RelayWarnings = {
   dmWithoutAuth: false,
   staleRelayInfo: false,
   unreachable: false,
@@ -284,7 +241,7 @@ function normalizeRelayCapabilityObservation(
   }
 }
 
-export function normalizeRelayCapabilityObservations(
+function normalizeRelayCapabilityObservations(
   value: unknown
 ): RelayCapabilityObservations {
   const observations = isRecord(value) ? value : {}
@@ -300,7 +257,7 @@ export function normalizeRelayCapabilityObservations(
   }
 }
 
-export function normalizeRelayCapabilities(value: unknown): RelayCapabilities {
+function normalizeRelayCapabilities(value: unknown): RelayCapabilities {
   const capabilities = isRecord(value) ? value : {}
   const protectedMessages =
     capabilities.protectedMessages === true || capabilities.dm === true
@@ -326,7 +283,7 @@ export function normalizeRelayCapabilities(value: unknown): RelayCapabilities {
   }
 }
 
-export function normalizeRelayWarnings(value: unknown): RelayWarnings {
+function normalizeRelayWarnings(value: unknown): RelayWarnings {
   const warnings = isRecord(value) ? value : {}
 
   return {
@@ -383,23 +340,6 @@ function getRelayIconUrl(info: RelayInfoDocument | null): string | undefined {
 
 function getAuthRequired(info: RelayInfoDocument | null): boolean {
   return info?.limitation?.auth_required === true
-}
-
-export function createDefaultRelaySettingsEntry(
-  url: string
-): RelaySettingsEntry {
-  return {
-    url,
-    readEnabled: true,
-    writeEnabled: true,
-    section: "public",
-    capabilities: EMPTY_CAPABILITIES,
-    warnings: {
-      ...EMPTY_WARNINGS,
-      staleRelayInfo: true,
-    },
-    source: "default",
-  }
 }
 
 export function createEmptyRelaySettingsState(): RelaySettingsState {
@@ -720,7 +660,7 @@ export function normalizeRelaySettingsState(
   }
 }
 
-export function upsertRelaySettingsEntry(
+function upsertRelaySettingsEntry(
   state: RelaySettingsState,
   entry: RelaySettingsEntry
 ): RelaySettingsState {
@@ -739,91 +679,7 @@ export function upsertRelaySettingsEntry(
   })
 }
 
-export function removeRelaySettingsEntry(
-  state: RelaySettingsState,
-  relayUrl: string
-): RelaySettingsState {
-  const normalizedUrl = normalizeRelayUrl(relayUrl)
-  return normalizeRelaySettingsState({
-    ...state,
-    entries: state.entries.filter((entry) => entry.url !== normalizedUrl),
-  })
-}
-
-export function updateRelaySettingsEntry(
-  state: RelaySettingsState,
-  relayUrl: string,
-  updates: Partial<
-    Pick<RelaySettingsEntry, "readEnabled" | "writeEnabled" | "source">
-  >
-): RelaySettingsState {
-  const normalizedUrl = normalizeRelayUrl(relayUrl)
-  return normalizeRelaySettingsState({
-    ...state,
-    entries: state.entries.map((entry) =>
-      entry.url === normalizedUrl ? { ...entry, ...updates } : entry
-    ),
-  })
-}
-
-export function reorderCommerceRelay(
-  state: RelaySettingsState,
-  sourceUrl: string,
-  targetUrl: string
-): RelaySettingsState {
-  const normalizedSource = normalizeRelayUrl(sourceUrl)
-  const normalizedTarget = normalizeRelayUrl(targetUrl)
-  if (normalizedSource === normalizedTarget) return state
-
-  const commerceEntries = sortByCommercePriority(
-    state.entries.filter((entry) => entry.section === "commerce")
-  )
-  const sourceIndex = commerceEntries.findIndex(
-    (entry) => entry.url === normalizedSource
-  )
-  const targetIndex = commerceEntries.findIndex(
-    (entry) => entry.url === normalizedTarget
-  )
-  if (sourceIndex < 0 || targetIndex < 0) return state
-
-  const [moved] = commerceEntries.splice(sourceIndex, 1)
-  if (!moved) return state
-  commerceEntries.splice(targetIndex, 0, moved)
-
-  const priorityByUrl = new Map(
-    commerceEntries.map((entry, index) => [entry.url, index])
-  )
-
-  return normalizeRelaySettingsState({
-    ...state,
-    entries: state.entries.map((entry) =>
-      entry.section === "commerce"
-        ? {
-            ...entry,
-            commercePriority: priorityByUrl.get(entry.url) ?? 0,
-            source: "manual" as const,
-          }
-        : entry
-    ),
-  })
-}
-
-export function getPublishableRelaySettingsEntries(
-  entries: readonly RelaySettingsEntry[]
-): RelaySettingsEntry[] {
-  return entries.filter(
-    (entry) =>
-      entry.source !== "default" && (entry.readEnabled || entry.writeEnabled)
-  )
-}
-
-export function includeDefaultRelaySettingsEntries(
-  state: RelaySettingsState
-): RelaySettingsState {
-  return normalizeUserManagedRelaySettingsState(state)
-}
-
-export function mergeRelayPreferencesIntoSettings(
+function mergeRelayPreferencesIntoSettings(
   state: RelaySettingsState,
   preferences: readonly RelayPreference[],
   source: RelaySettingsSource = "signer"

@@ -3,7 +3,7 @@ import { normalizePublicHttpsUrl } from "../network/network-target-safety"
 /** NIP-17 kind-15 AES-GCM byte handling. Callers own upload and explicit download UI. */
 export const MAX_PRIVATE_FILE_BYTES = 8 * 1024 * 1024
 
-export interface PrivateFileEnvelope {
+interface PrivateFileEnvelope {
   algorithm: "aes-gcm"
   key: string
   nonce: string
@@ -13,7 +13,7 @@ export interface PrivateFileEnvelope {
 }
 
 /** NIP-17 allows peers to omit size and the original-file hash. */
-export type PrivateFileReadEnvelope = Omit<
+type PrivateFileReadEnvelope = Omit<
   PrivateFileEnvelope,
   "encryptedSize" | "originalSha256"
 > &
@@ -120,7 +120,7 @@ export async function encryptPrivateFileBytes(plaintext: Uint8Array): Promise<{
 }
 
 /** Verify ciphertext before decrypting and plaintext before returning it. */
-export async function decryptPrivateFileBytes(
+async function decryptPrivateFileBytes(
   ciphertext: Uint8Array,
   envelope: PrivateFileReadEnvelope
 ): Promise<Uint8Array> {

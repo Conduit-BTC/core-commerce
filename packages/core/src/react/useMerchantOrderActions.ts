@@ -38,8 +38,6 @@ import {
   type MerchantOrders,
 } from "./useMerchantOrders"
 
-export type MerchantOrderActions = ReturnType<typeof useMerchantOrderActions>
-
 export function useMerchantOrderActions(
   orders: MerchantOrders,
   order: MerchantOrder,

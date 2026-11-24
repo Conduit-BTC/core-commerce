@@ -90,7 +90,7 @@ export interface ProfileSearchResult {
   superseded: ProfileSearchSupersededProfile[]
 }
 
-export interface ProfileSearchQuery {
+interface ProfileSearchQuery {
   readScope?: PublicReadScope
   query: string
   limit?: number
@@ -116,7 +116,7 @@ export interface ProfileSearchQuery {
   authenticatedPubkey?: string | null
 }
 
-export interface ProfileSearchDependencies {
+interface ProfileSearchDependencies {
   /** Whole-query relay budget; overridden only by deterministic tests. */
   networkBudgetMs: number
   loadCachedProfiles: () => Promise<CachedProfile[]>
@@ -160,36 +160,6 @@ function pickLatestEventPerPubkey(
     }
   }
   return Array.from(latest.values())
-}
-
-/**
- * Classifies each relay observation. Only a `success` relay with no rejected
- * events and fewer events than the filter limit counts as complete; a capped
- * read may have dropped matches, and rejected events mean the relay returned
- * data this client could not trust.
- */
-export function summarizeProfileSearchRelays(
-  result: Pick<PublicRelayReadResult, "relays"> & {
-    events?: PublicRelayReadResult["events"]
-  },
-  fetchLimit: number = NETWORK_FETCH_LIMIT
-): Omit<ProfileSearchRelaySummary, "relaysPlanned"> {
-  let relaysCompleted = 0
-  let relaysDegraded = 0
-  for (const relay of result.relays) {
-    if (relay.status === "failed") continue
-    const complete =
-      relay.status === "success" &&
-      (relay.rejectedEventCount ?? 0) === 0 &&
-      relay.eventCount < fetchLimit
-    if (complete) relaysCompleted += 1
-    else relaysDegraded += 1
-  }
-  return {
-    relaysCompleted,
-    relaysDegraded,
-    verified: result.events?.every(isVerifiedNostrEvent) ?? true,
-  }
 }
 
 async function defaultPlanSearchRelayTargets(

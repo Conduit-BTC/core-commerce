@@ -19,11 +19,7 @@ import { isVerifiedNostrEvent } from "../kernel"
 
 // These three read-evidence types are part of the stored network records, so
 // they are declared with them in protocol/network and re-exported here.
-export type {
-  AccountNetworkCoverage,
-  AccountNetworkReadAvailability,
-  AccountNetworkReadEvidence,
-}
+export type { AccountNetworkReadEvidence }
 
 type ReadObservation = Partial<PublicRelayReadDiagnosticsResult> &
   Pick<PublicRelayReadResult, "events">
@@ -38,7 +34,7 @@ export function compareAccountNetworkRevisions(
   return candidate.id === current.id ? 0 : candidate.id < current.id ? 1 : -1
 }
 
-export interface AccountNetworkLookup {
+interface AccountNetworkLookup {
   observedAt: number
   coverage: AccountNetworkCoverage
   hadEvent: boolean

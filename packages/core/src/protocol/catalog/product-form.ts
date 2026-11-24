@@ -34,7 +34,7 @@ import {
   type ProductVariationFormState,
 } from "./product-variation-form"
 
-export const MIN_PRODUCT_TAG_COUNT = 3
+const MIN_PRODUCT_TAG_COUNT = 3
 export const RECOMMENDED_MIN_PRODUCT_TAG_COUNT = 5
 export const RECOMMENDED_MAX_PRODUCT_TAG_COUNT = 12
 export const MAX_PRODUCT_TAG_COUNT = 24
@@ -185,7 +185,7 @@ export function reconcileProductFormShippingPreset(
   return form
 }
 
-export type ProductPublishFormField =
+type ProductPublishFormField =
   | "title"
   | "price"
   | "stock"
@@ -196,7 +196,7 @@ export type ProductPublishFormField =
   | "shippingWeight"
   | "shippingZone"
 
-export interface ProductPublishFormValidation {
+interface ProductPublishFormValidation {
   canPublish: boolean
   errors: Partial<Record<ProductPublishFormField, string>>
   firstError: string | null

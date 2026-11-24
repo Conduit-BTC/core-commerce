@@ -22,13 +22,13 @@ import { type SignedPublicNostrEvent } from "../kernel"
 export const BLOSSOM_SERVER_LIST_KIND = kinds.BlossomServerList
 export const MAX_MEDIA_SERVER_READ_RELAYS = DEFAULT_READ_FANOUT
 export const MAX_MEDIA_SERVER_PUBLISH_RELAYS = 6
-export const MAX_MEDIA_SERVER_FUTURE_SKEW_SECONDS = 5 * 60
+const MAX_MEDIA_SERVER_FUTURE_SKEW_SECONDS = 5 * 60
 export const MEDIA_SERVER_PREFERENCES_STORAGE_VERSION = 1
 
 const MEDIA_SERVER_STORAGE_PREFIX = "conduit:media-server-preferences:v1"
 const HEX_PUBKEY = /^[0-9a-f]{64}$/
 
-export type MediaServerTagParseState = "valid" | "empty" | "malformed"
+type MediaServerTagParseState = "valid" | "empty" | "malformed"
 
 export interface ParsedMediaServerTags {
   state: MediaServerTagParseState
@@ -47,14 +47,14 @@ export interface MediaServerPreferenceEventLike {
   content: string
 }
 
-export interface SelectedMediaServerPreferenceEvent {
+interface SelectedMediaServerPreferenceEvent {
   event: VerifiedNostrEvent
   parsed: ParsedMediaServerTags & { state: "valid" }
 }
 
 export type MediaServerLookupCoverage = "complete" | "partial" | "unavailable"
 
-export type MediaServerPreferenceStatus =
+type MediaServerPreferenceStatus =
   | "published"
   | "not_observed"
   | "empty"
@@ -62,12 +62,12 @@ export type MediaServerPreferenceStatus =
   | "lookup_partial"
   | "lookup_unavailable"
 
-export interface MediaServerPreferenceRevision {
+interface MediaServerPreferenceRevision {
   eventId: string
   createdAt: number
 }
 
-export interface MediaServerPublishedEvidence {
+interface MediaServerPublishedEvidence {
   signedEvent: SignedPublicNostrEvent
   serverUrls: string[]
   sourceRelayUrls: string[]

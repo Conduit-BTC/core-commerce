@@ -1,6 +1,6 @@
 import type { MerchantOrderAction } from "./order-status"
 
-export type MerchantOrderNextStep =
+type MerchantOrderNextStep =
   "primary_action" | "invoice" | "shipping" | "out_of_band_payment" | null
 
 interface MerchantOrderActionViewInput {
@@ -18,7 +18,7 @@ export interface MerchantOrderActionView {
   hasNextStep: boolean
 }
 
-export interface MerchantPaymentConfirmationSelection {
+interface MerchantPaymentConfirmationSelection {
   id: string
   orderId: string
 }

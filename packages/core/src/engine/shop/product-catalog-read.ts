@@ -33,27 +33,6 @@ export interface ProductCatalogReadInput {
   limit?: number
 }
 
-export interface PendingProgressiveRefresh {
-  fromDiscoveryKey: string
-  resolve: () => void
-}
-
-/** A refresh waits for the pass after its starting key, unless canceled. */
-export function settlePendingProgressiveRefreshes(
-  pending: readonly PendingProgressiveRefresh[],
-  settledDiscoveryKey?: string
-): PendingProgressiveRefresh[] {
-  const remaining: PendingProgressiveRefresh[] = []
-  for (const refresh of pending) {
-    if (refresh.fromDiscoveryKey === settledDiscoveryKey) {
-      remaining.push(refresh)
-    } else {
-      refresh.resolve()
-    }
-  }
-  return remaining
-}
-
 export async function refreshProductCatalogSources(input: {
   queryEnabled: boolean
   networkEnabled: boolean

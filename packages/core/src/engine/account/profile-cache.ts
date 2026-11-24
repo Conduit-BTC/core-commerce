@@ -22,7 +22,7 @@ import {
  * Atomically retain the kind-0 winner against the row current at commit time.
  * IndexedDB serializes overlapping read/write transactions across tabs.
  */
-export async function retainStrongestCachedProfiles(
+async function retainStrongestCachedProfiles(
   candidates: readonly CachedProfile[]
 ): Promise<CachedProfileRetentionResult> {
   if (candidates.length === 0) {
@@ -178,7 +178,7 @@ export async function loadProfileCacheSnapshot(pubkeys: string[]): Promise<{
   return { rows: selected, storageAvailable }
 }
 
-export async function loadRetainedProfileRows(
+async function loadRetainedProfileRows(
   pubkeys: string[]
 ): Promise<Array<CachedProfile | undefined>> {
   return (await loadProfileCacheSnapshot(pubkeys)).rows

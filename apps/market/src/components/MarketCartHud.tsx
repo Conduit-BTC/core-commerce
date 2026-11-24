@@ -155,7 +155,7 @@ function PurchaseTab({
   )
 }
 
-export type MarketCartHudProps = {
+type MarketCartHudProps = {
   pathname: string
 }
 

@@ -1,6 +1,6 @@
 import type { ConduitAppId } from "../../protocol/kernel"
 
-export type ConduitSessionMode = "guest" | "signed_in"
+type ConduitSessionMode = "guest" | "signed_in"
 
 export interface ConduitSession {
   appId: ConduitAppId
@@ -9,13 +9,13 @@ export interface ConduitSession {
   relayScope: string | null
 }
 
-export interface ResolveConduitSessionInput {
+interface ResolveConduitSessionInput {
   appId: ConduitAppId
   pubkey?: string | null
   allowGuest?: boolean
 }
 
-export interface ConduitRelaySettingsReadinessInput {
+interface ConduitRelaySettingsReadinessInput {
   mode: ConduitSessionMode
   identityReady: boolean
   localAuthorityReady: boolean
@@ -50,14 +50,11 @@ export function shouldCloseProtectedConnectionsForScopeTransition(
   return activeScope !== null && activeScope !== nextScope
 }
 
-export function getSignedInRelayScope(
-  _appId: ConduitAppId,
-  pubkey: string
-): string {
+function getSignedInRelayScope(_appId: ConduitAppId, pubkey: string): string {
   return getAccountRelayScope(pubkey)
 }
 
-export function getGuestRelayScope(appId: ConduitAppId): string | null {
+function getGuestRelayScope(appId: ConduitAppId): string | null {
   return appId === "market" ? "market:guest" : null
 }
 

@@ -114,7 +114,7 @@ export async function verifyMerchantPaymentCandidates({
   return { checked, verified, lookupFailures }
 }
 
-export function isNwcSettlementMatch(
+function isNwcSettlementMatch(
   candidate: MerchantPaymentVerificationCandidate,
   settlement: NwcLookupInvoiceResult,
   now = Date.now()

@@ -32,42 +32,19 @@ import {
   ownerAuthorizedLookupRelayPlan,
   eventSourceRelayUrls,
 } from "./owner-relay-list-evidence-store"
-export type {
-  NormalizedOwnerRelayListPubkey,
-  NetworkPreferenceRelayOutcome,
-  OwnerRelayListEvidenceRecord,
-  OwnerRelayListEventEvidence,
-  OwnerRelayListEvidenceState,
-  OwnerRelayListLookupCoverage,
-  OwnerRelayListLookupEvidence,
-  PendingOwnerRelayListDistribution,
-} from "../../protocol/network/model"
-export type {
-  OwnerRelayListEventObservation,
-  ReconcileOwnerRelayListEvidenceInput,
-  OwnerRelayListEvidenceRepository,
-} from "../ports/owner-relay-list-evidence-repository"
+export type { OwnerRelayListEvidenceRecord } from "../../protocol/network/model"
+export type { OwnerRelayListEvidenceRepository } from "../ports/owner-relay-list-evidence-repository"
 export {
-  type StageOwnerRelayListDistributionInput,
-  OwnerRelayListDistributionConflictError,
-  type OwnerRelayListResolutionState,
-  type OwnerRelayListObservation,
   type OwnerRelayListResolution,
   normalizeOwnerRelayListPubkey,
 } from "../../protocol/network/owner-relay-list-evidence-record"
 export {
   type ResolveOwnerRelayListOptions,
-  type ReadRetainedOwnerRelayListOptions,
-  applyOwnerRelayListEvidenceReconciliation,
   applyOwnerRelayListDistributionStage,
   applyOwnerRelayListDistributionOutcomes,
   dexieOwnerRelayListEvidenceRepository,
-  createInMemoryOwnerRelayListEvidenceRepository,
-  getOwnerRelayListEvidence,
-  reconcileOwnerRelayListEvidence,
   accountNetworkDiscoveryRelayUrls,
   readRetainedOwnerRelayList,
-  __resetOwnerRelayListEvidenceForTests,
 } from "./owner-relay-list-evidence-store"
 
 export async function resolveOwnerRelayList(

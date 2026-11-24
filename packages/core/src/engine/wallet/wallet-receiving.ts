@@ -62,7 +62,7 @@ export async function createWalletReceivingInvoice(
   assertCurrent()
   return result
 }
-export async function lookupWalletReceivingInvoice(
+async function lookupWalletReceivingInvoice(
   owner: string,
   binding: ReceivingWalletBinding,
   invoice: string

@@ -21,7 +21,7 @@ import {
   type ShippingWeightUnit,
 } from "../shipping/shipping-weight-units"
 
-export type ProductVariationMeasurements = Omit<
+type ProductVariationMeasurements = Omit<
   Parameters<typeof getProductShippingMeasurements>[0],
   "currency"
 > & { shippingWeightUnit?: ShippingWeightUnit }
@@ -37,8 +37,8 @@ const MEASUREMENT_FIELDS = [
 
 export const MAX_PRODUCT_VARIATION_AXES = 3
 export const MAX_PRODUCT_VARIATION_COUNT = 64
-export const MAX_PRODUCT_VARIATION_AXIS_VALUES = MAX_PRODUCT_VARIATION_COUNT
-export const MAX_PRODUCT_VARIATION_VALUE_LENGTH = 40
+const MAX_PRODUCT_VARIATION_AXIS_VALUES = MAX_PRODUCT_VARIATION_COUNT
+const MAX_PRODUCT_VARIATION_VALUE_LENGTH = 40
 
 export interface ProductVariationAxis {
   id: string
@@ -62,9 +62,6 @@ export interface ProductVariationRow extends ProductVariationMeasurements {
   inheritShipping: boolean
   shippingResolution?: "unresolved" | "replacement"
 }
-
-/** Compatibility name retained for draft and call-site locality. */
-export type ProductVariationOverride = ProductVariationRow
 
 export interface ProductVariationFormState {
   /** Explicit authoring choice; sharing a rate table does not imply this. */
@@ -161,7 +158,7 @@ function axisId(key: string, index = 0): string {
   return `axis-${normalized || "option"}-${index}`
 }
 
-export function createProductVariationAxis(
+function createProductVariationAxis(
   key: string,
   values = "",
   index = 0

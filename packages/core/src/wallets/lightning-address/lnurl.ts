@@ -12,7 +12,7 @@ import {
 // and every check on the invoice that comes back, is in
 // protocol/checkout/lightning-invoice.ts.
 
-export type FetchLnurlPayMetadataOptions = {
+type FetchLnurlPayMetadataOptions = {
   fetchImpl?: typeof fetch
   timeoutMs?: number
 }
@@ -21,7 +21,7 @@ const DEFAULT_LNURL_METADATA_TIMEOUT_MS = 10_000
 const MAX_LNURL_METADATA_RESPONSE_BYTES = 64 * 1_024
 
 /** Metadata transport availability; malformed or unsafe data is not retryable. */
-export class LnurlMetadataTransportUnavailableError extends Error {
+class LnurlMetadataTransportUnavailableError extends Error {
   constructor(readonly reason: "network" | "timeout" | "server") {
     super("LNURL metadata transport is unavailable")
     this.name = "LnurlMetadataTransportUnavailableError"
@@ -219,7 +219,7 @@ export interface FetchZapInvoiceResult {
   verifyUrl?: string
 }
 
-export type FetchLnurlInvoiceOptions = {
+type FetchLnurlInvoiceOptions = {
   /** Optional zap request event JSON. When omitted, this is a plain LNURL-pay invoice request. */
   zapRequestJson?: string
   /** Optional LNURL value for NIP-57 zap callbacks. */

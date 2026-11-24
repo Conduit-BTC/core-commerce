@@ -1,10 +1,10 @@
-export interface VisibilityDocument {
+interface VisibilityDocument {
   readonly visibilityState: DocumentVisibilityState
   addEventListener(type: "visibilitychange", listener: () => void): void
   removeEventListener(type: "visibilitychange", listener: () => void): void
 }
 
-export interface SignerOperationQueue<SessionScope> {
+interface SignerOperationQueue<SessionScope> {
   get(sessionScope: SessionScope): Promise<void> | undefined
   set(sessionScope: SessionScope, queued: Promise<void>): unknown
   delete(sessionScope: SessionScope): boolean

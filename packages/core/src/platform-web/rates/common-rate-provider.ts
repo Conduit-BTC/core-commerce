@@ -12,8 +12,8 @@ export const PRICING_PROVIDER_URLS = {
   floatrates: "https://www.floatrates.com/daily/usd.json",
   ecb: "https://data-api.ecb.europa.eu/service/data/EXR/D..EUR.SP00.A?lastNObservations=1&format=jsondata",
 } as const
-export type PricingProvider = keyof typeof PRICING_PROVIDER_URLS
-export type PricingProviderAttempt = {
+type PricingProvider = keyof typeof PRICING_PROVIDER_URLS
+type PricingProviderAttempt = {
   provider: PricingProvider
   outcome: "ok" | "unavailable" | "timeout"
   durationMs: number
@@ -22,7 +22,7 @@ type FiatUsdRates = Record<string, number>
 const MAX_RESPONSE_BYTES = 128 * 1024
 const DAY_MS = 86_400_000
 
-export type CommonPricingRateOptions = {
+type CommonPricingRateOptions = {
   requiredFiatCurrencies?: readonly string[]
   /** Missing optional coverage does not make unrelated conversions unavailable. */
   preferredFiatCurrencies?: readonly string[]

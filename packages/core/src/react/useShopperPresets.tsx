@@ -46,7 +46,7 @@ import {
   type ShopperPresetsRelayLifecycle,
 } from "../protocol/identity/shopper-presets-relay-lifecycle"
 
-export type ShopperPresetsSyncState =
+type ShopperPresetsSyncState =
   "disconnected" | "syncing" | "ready" | "synced" | "unavailable" | "error"
 
 export type ShopperPresetsUnlockState =
@@ -108,7 +108,7 @@ const ShopperPresetsContext = createContext<ShopperPresetsContextValue | null>(
 const waitForColdStartRetry = () =>
   new Promise<void>((resolve) => globalThis.setTimeout(resolve, 500))
 
-export async function fetchShopperPresetsForSession(
+async function fetchShopperPresetsForSession(
   pubkey: string,
   isCurrentSession: () => boolean,
   fetchPreset: typeof fetchShopperPresets = fetchShopperPresets,

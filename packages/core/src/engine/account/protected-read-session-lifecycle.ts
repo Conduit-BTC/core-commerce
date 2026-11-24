@@ -15,7 +15,7 @@ export interface ProtectedReadSessionLifecycle {
   currentLease(): ProtectedReadSignerLease | null
 }
 
-export interface ProtectedReadSessionLifecycleDependencies {
+interface ProtectedReadSessionLifecycleDependencies {
   install: typeof installProtectedReadSigner
   remove: typeof removeProtectedReadSigner
 }

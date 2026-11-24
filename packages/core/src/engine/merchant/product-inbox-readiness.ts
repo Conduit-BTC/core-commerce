@@ -1,7 +1,7 @@
 import type { EnsurePrivateInboxOutcome } from "../account/private-inbox-setup"
 import type { InboxDeclarationStatus } from "../../react/useInboxDeclaration"
 
-export function needsProductInboxPublishGuidance(
+function needsProductInboxPublishGuidance(
   status: InboxDeclarationStatus,
   existingProduct: boolean,
   readinessCheckEnabled: boolean
@@ -9,7 +9,7 @@ export function needsProductInboxPublishGuidance(
   return readinessCheckEnabled && !existingProduct && status !== "ready"
 }
 
-export type ProductInboxPublishStep = "publish" | "setup_inbox" | "guidance"
+type ProductInboxPublishStep = "publish" | "setup_inbox" | "guidance"
 
 /**
  * A first listing with no private inbox anywhere sets one up automatically.

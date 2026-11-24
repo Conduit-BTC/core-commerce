@@ -17,7 +17,7 @@ import { isInvalidNip44CiphertextError } from "../../engine/ports/nostr-event-si
 const NIP46_EVENT_KIND = 24133
 const RESPONSE_REPLAY_WINDOW_SECONDS = 10
 
-export type Nip46TransportErrorCode =
+type Nip46TransportErrorCode =
   | "unavailable"
   | "invalid_response"
   | "rejected"
@@ -39,12 +39,12 @@ export interface Nip46RpcRequestOptions {
   signal?: AbortSignal
 }
 
-export interface Nip46RpcSubscription {
+interface Nip46RpcSubscription {
   onevent: (event: Event) => void
   onclose?: (reasons: { url: string; reason: string }[]) => void
 }
 
-export interface Nip46RpcPool {
+interface Nip46RpcPool {
   subscribe(
     relays: string[],
     filter: Filter,
@@ -54,7 +54,7 @@ export interface Nip46RpcPool {
   destroy(): void
 }
 
-export interface ConduitNip46SignerOptions {
+interface ConduitNip46SignerOptions {
   pool?: Nip46RpcPool
   now?: () => number
   onauth?: (url: string) => void

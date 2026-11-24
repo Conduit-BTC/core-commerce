@@ -59,7 +59,7 @@ import { useWallets } from "./useWallets"
  * The router's navigate, as the checkout calls it: to Orders after a send or
  * when a saved order is found, and back to checkout without the zap intent.
  */
-export type CheckoutRouterNavigate = CheckoutNavigate &
+type CheckoutRouterNavigate = CheckoutNavigate &
   ((options: {
     to: "/checkout"
     search: { merchant: string | undefined; purchase: string | undefined }

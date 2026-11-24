@@ -81,14 +81,14 @@ const ACCOUNT_ACTIVITY_KINDS = [
   30_023,
 ] as const
 
-export type ShopperTrustFetchEvents = (
+type ShopperTrustFetchEvents = (
   filter: Filter,
   options?: PublicRelayReadOptions
 ) => Promise<PublicRelayReadResult>
 
-export type ShopperTrustResolveRelayLists = typeof getRelayLists
+type ShopperTrustResolveRelayLists = typeof getRelayLists
 
-export interface GetShopperTrustEvidenceOptions {
+interface GetShopperTrustEvidenceOptions {
   cache?: ShopperTrustEvidenceCache | null
   fetchEvents?: ShopperTrustFetchEvents
   now?: () => number

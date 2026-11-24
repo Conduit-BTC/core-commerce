@@ -110,7 +110,7 @@ import {
   canObserveOrderPublicZapReceipt,
 } from "../../protocol/checkout/order-payment-rules"
 
-export async function signShopperCheckoutZapRequest(
+async function signShopperCheckoutZapRequest(
   draft: CheckoutZapRequestDraft,
   expectedBuyerPubkeyInput: string,
   signer: AccountSigner
@@ -277,7 +277,7 @@ const defaultOrderPaymentDependencies: OrderPaymentDependencies = {
   observeOrderPublicZapReceipt,
 }
 
-export interface OrderReceiptObservationDependencies {
+interface OrderReceiptObservationDependencies {
   getOrderLifecycle: typeof getOrderLifecycle
   waitForZapReceipt: typeof waitForZapReceipt
   recordObservedOrderPaymentReceipt: typeof recordObservedOrderPaymentReceipt

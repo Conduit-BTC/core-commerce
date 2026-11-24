@@ -19,7 +19,7 @@ import {
   observeCachedProductTombstones,
   storeCachedProductTombstonesTransaction,
 } from "../../platform-web/storage-dexie/product-tombstone-repository"
-import type { Product } from "../../types"
+import type { Product } from "../../protocol/catalog"
 import {
   canonicalizeProductTags,
   getProductProtocolImages,

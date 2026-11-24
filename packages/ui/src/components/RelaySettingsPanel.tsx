@@ -101,7 +101,7 @@ function usesUnencryptedRelayTransport(relayUrl: string): boolean {
   return relayUrl.trim().toLowerCase().startsWith("ws://")
 }
 
-export async function persistRelayOrderPreference(input: {
+async function persistRelayOrderPreference(input: {
   nextRows: readonly AccountNetworkRelayRowView[]
   persist: (relayUrls: readonly string[]) => Promise<void>
   latestPreferredOrder: () => readonly string[]
@@ -958,7 +958,7 @@ function operationIsBusy(phase: AccountNetworkSettingsOperationPhase): boolean {
   return !["idle", "complete", "error"].includes(phase)
 }
 
-export function getRelayRemovalReviewCopy(
+function getRelayRemovalReviewCopy(
   summary: PreparedAccountNetworkSettingsChange["summary"] | null
 ): {
   signerRequestCount: 0 | 1 | 2 | null
@@ -1004,7 +1004,7 @@ function PreparedReviewWarnings({ warnings }: { warnings: readonly string[] }) {
   )
 }
 
-export function RelayRemovalDialog({
+function RelayRemovalDialog({
   relayUrl,
   preparedChange,
   instruction,

@@ -4,7 +4,7 @@ import type { ConduitBrowserLocation } from "../../protocol/kernel/app-links"
 
 // Maps the current merchant host to its paired market origin so links open the
 // buyer/merchant profile on the market app (including preview + local dev).
-export function inferMarketOrigin(
+function inferMarketOrigin(
   location: ConduitBrowserLocation | undefined = typeof window === "undefined"
     ? undefined
     : window.location
@@ -32,7 +32,7 @@ export function getProductUrl(
   )
 }
 
-export interface MerchantAuthHandoffSearch {
+interface MerchantAuthHandoffSearch {
   authRequired?: true
 }
 

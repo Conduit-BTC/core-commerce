@@ -16,8 +16,7 @@ import {
   type TransientNip07ReadinessRetryOptions,
 } from "./signing-retry"
 
-export type Nip07SessionSignerErrorCode =
-  "identity_changed" | "invalid_response"
+type Nip07SessionSignerErrorCode = "identity_changed" | "invalid_response"
 
 export class Nip07SessionSignerError extends Error {
   readonly code: Nip07SessionSignerErrorCode
@@ -29,7 +28,7 @@ export class Nip07SessionSignerError extends Error {
   }
 }
 
-export interface Nip07SessionSignerOptions {
+interface Nip07SessionSignerOptions {
   onInvalidated?: (error: Nip07SessionSignerError) => void
   readinessRetryDelaysMs?: readonly number[]
 }

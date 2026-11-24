@@ -1,6 +1,6 @@
 export type VariationPanelPlacement = "below" | "above"
 
-export interface VariationPanelPlacementInput {
+interface VariationPanelPlacementInput {
   /** Card top edge relative to the viewport. */
   cardTop: number
   /** Card height. */

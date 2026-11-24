@@ -45,8 +45,6 @@ import {
 import type { CheckoutOffer } from "./useCheckoutOffer"
 import type { CheckoutSession } from "./useCheckoutSession"
 
-export type CheckoutActions = ReturnType<typeof useCheckoutActions>
-
 export function useCheckoutActions(
   checkoutSession: CheckoutSession,
   offer: CheckoutOffer

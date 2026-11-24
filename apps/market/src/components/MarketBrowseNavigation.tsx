@@ -7,7 +7,7 @@ import { Link } from "@tanstack/react-router"
 import { LayoutGrid, Store, type LucideIcon } from "lucide-react"
 import { SegmentedControl, SegmentedControlItem } from "@conduit/ui"
 
-export const MARKET_SOURCE_OPTIONS: ProductCatalogSourceMode[] = [
+const MARKET_SOURCE_OPTIONS: ProductCatalogSourceMode[] = [
   "combined",
   "following",
   "curated",

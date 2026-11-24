@@ -8,7 +8,7 @@ type CheckoutProductFulfillmentResolution =
   | ProductCartFulfillmentResolution
   | { status: "blocked"; product: Product; reason: string }
 
-export type CheckoutShippingOptionEvidence =
+type CheckoutShippingOptionEvidence =
   | { status: "verified"; options: readonly ParsedShippingOption[] }
   | { status: "not_required"; options: readonly [] }
   | { status: "unavailable_order_first"; options: readonly [] }

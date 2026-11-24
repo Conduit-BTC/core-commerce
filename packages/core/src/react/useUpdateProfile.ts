@@ -14,14 +14,14 @@ import {
   getProfileSingletonQueryKey,
 } from "./useProfiles"
 
-export interface UseUpdateProfileOptions {
+interface UseUpdateProfileOptions {
   authenticatedPubkey?: string | null
   authGeneration?: number
   expectedLightningAddress?: string
   shouldContinue?: () => boolean
 }
 
-export function updateProfileQueryCache(
+function updateProfileQueryCache(
   current: ProfileBatchResult | undefined,
   context: SelectedProfileContext
 ): ProfileBatchResult | undefined {

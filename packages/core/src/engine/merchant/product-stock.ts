@@ -9,7 +9,7 @@ import type {
 } from "../../platform-web/storage/product-stock-store"
 
 /** All tabs must serialize stock checkpoint and decision map writes. */
-export type MerchantStockLockRequest = <T>(
+type MerchantStockLockRequest = <T>(
   name: string,
   task: () => Promise<T>
 ) => Promise<T>
@@ -52,17 +52,6 @@ type SignedOrderStockCheckpointInput = {
   decisionStore: ProductStockDecisionStore
   pendingStore: PendingProductStockDeliveryStore
   requestLock?: MerchantStockLockRequest | null
-}
-
-/** Reserve an exact signed stock revision before the generic listing outbox runs. */
-export async function checkpointSignedOrderStockDelivery(
-  input: SignedOrderStockCheckpointInput
-): Promise<true> {
-  return withMerchantStockLock(
-    input.merchantPubkey,
-    () => checkpointSignedOrderStockDeliveryWithHeldLock(input),
-    input.requestLock
-  )
 }
 
 /** Only call while the merchant stock Web Lock is already held. */

@@ -279,7 +279,7 @@ export async function planCurrentProductListingRelayTargets(
   return resolveProductListingRelayTargets(plan)
 }
 
-export function resolveProductListingRelayTargets(
+function resolveProductListingRelayTargets(
   plan: RelayWritePlan
 ): ProductListingRelayTarget[] {
   const plannedRelayUrls = [
@@ -378,7 +378,7 @@ export async function ensureSignedProductListingsQueued(
   )
 }
 
-export function productListingJobToPublishResult(
+function productListingJobToPublishResult(
   job: ProductListingDeliveryJob
 ): PublishWithPlannerResult {
   const attemptedRelayUrls = uniqueRelayUrls(
@@ -521,12 +521,12 @@ export async function deliverQueuedProductListings(
   return productListingJobToPublishResult(deliveredJob)
 }
 
-export interface ResumeProductListingDeliveriesOptions extends ProductListingDeliveryOptions {
+interface ResumeProductListingDeliveriesOptions extends ProductListingDeliveryOptions {
   publisher?: ProductListingRelayPublisher
   restoreLocalEvidence?: (job: ProductListingDeliveryJob) => Promise<void>
 }
 
-export interface ResumeStagedProductListingDeliveriesOptions extends ProductListingDeliveryOptions {
+interface ResumeStagedProductListingDeliveriesOptions extends ProductListingDeliveryOptions {
   deletionDeliveryOptions?: ProductDeletionDeliveryOptions
   restoreLocalListingEvidence?: (
     job: ProductListingDeliveryJob
@@ -541,7 +541,7 @@ export interface ResumeStagedProductListingDeliveriesOptions extends ProductList
  * durable but before its delivery gate was armed. Mixed writes also require
  * the exact reciprocal deletion intent before either half is exposed.
  */
-export async function resumeStagedProductListingDeliveries(
+async function resumeStagedProductListingDeliveries(
   options: ResumeStagedProductListingDeliveriesOptions = {}
 ): Promise<void> {
   const {
@@ -604,7 +604,7 @@ export async function resumeStagedProductListingDeliveries(
   }
 }
 
-export async function resumePendingProductListingDeliveries(
+async function resumePendingProductListingDeliveries(
   options: ResumeProductListingDeliveriesOptions = {}
 ): Promise<void> {
   const {

@@ -176,9 +176,9 @@ export interface PublishWithPlannerResult {
   relayFailureMessages: Record<string, string>
 }
 
-export type ProgressiveRelayPublishStatus = ExactRelayWriteStatus
+type ProgressiveRelayPublishStatus = ExactRelayWriteStatus
 
-export interface ProgressiveRelayPublishAttempt {
+interface ProgressiveRelayPublishAttempt {
   relayUrl: string
   eventId?: string
   attempt: number
@@ -231,7 +231,7 @@ export interface ProgressivePublishSnapshot extends PublishWithPlannerResult {
  * after every bounded attempt finishes with zero acknowledgements. `settled`
  * always resolves with the complete per-relay outcome history.
  */
-export interface ProgressivePublishMilestones {
+interface ProgressivePublishMilestones {
   accepted: Promise<ProgressivePublishSnapshot>
   settled: Promise<ProgressivePublishSnapshot>
 }
@@ -589,7 +589,7 @@ function createPublishDiagnosticsError(input: {
   )
 }
 
-export async function publishSignedEventPlan(input: {
+async function publishSignedEventPlan(input: {
   event: SignedPublicNostrEvent
   onOutcome?: (
     outcome: ProgressiveRelayPublishAttempt,
@@ -1181,7 +1181,7 @@ interface ExactRelayTargetInput {
   signal?: AbortSignal
 }
 
-export interface ExactRelayPublishInput extends ExactRelayTargetInput {
+interface ExactRelayPublishInput extends ExactRelayTargetInput {
   signedEvent: SignedPublicNostrEvent
 }
 

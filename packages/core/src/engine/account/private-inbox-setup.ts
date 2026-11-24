@@ -46,8 +46,6 @@ export type EnsurePrivateInboxOutcome =
   | { status: "signer_declined" }
   | { status: "failed"; message: string }
 
-export type EnsurePrivateInboxStatus = EnsurePrivateInboxOutcome["status"]
-
 export interface EnsurePrivateInboxDependencies {
   /** Defaults to `defaultPrivateInboxRelayUrls()`. */
   inboxRelayUrls?: readonly string[]
@@ -59,7 +57,7 @@ export interface EnsurePrivateInboxDependencies {
   mutation?: AccountNetworkMutationDependencies
 }
 
-export interface EnsurePrivateInboxInput {
+interface EnsurePrivateInboxInput {
   /** The signed-in account; the signer must hold this key. */
   pubkey: string
   signer: NostrEventSigner

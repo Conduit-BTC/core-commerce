@@ -3,7 +3,7 @@ import type { WalletProviderId } from "../../protocol/checkout/wallet-model"
 
 export type { WalletProviderId } from "../../protocol/checkout/wallet-model"
 
-export type WalletKind = "connected"
+type WalletKind = "connected"
 
 export type WalletNetwork = "mainnet" | "testnet" | "signet" | "regtest"
 
@@ -25,9 +25,9 @@ export function getWalletNetworkFromLightningConfig(
 export type WalletCapability =
   "pay_invoice" | "receive" | "verify_invoice" | "balance" | "history"
 
-export type WalletDefaultIntent = "pay_invoice" | "receive"
+type WalletDefaultIntent = "pay_invoice" | "receive"
 
-export type WalletLifecycleStatus =
+type WalletLifecycleStatus =
   "registered" | "connecting" | "ready" | "unavailable" | "locked" | "error"
 
 export interface WalletDescriptor {
@@ -45,7 +45,7 @@ export interface WalletDescriptor {
   updatedAt: number
 }
 
-export type AddWalletInput = Pick<
+type AddWalletInput = Pick<
   WalletDescriptor,
   "kind" | "providerId" | "label" | "network" | "capabilities"
 > & {
@@ -73,22 +73,22 @@ export interface WalletRegistryStore {
   delete(id: string): Promise<void>
 }
 
-export interface WalletRegistryOptions {
+interface WalletRegistryOptions {
   createId?: () => string
   now?: () => number
 }
 
-export interface ListEligibleWalletsInput {
+interface ListEligibleWalletsInput {
   network: WalletNetwork
   capability: WalletCapability
 }
 
-export interface GetWalletDefaultReplacementInput {
+interface GetWalletDefaultReplacementInput {
   network: WalletNetwork
   intent: WalletDefaultIntent
 }
 
-export function normalizeWalletLabel(label: string): string {
+function normalizeWalletLabel(label: string): string {
   return label.trim().replace(/\s+/g, " ")
 }
 
@@ -96,7 +96,7 @@ function getWalletLabelComparisonKey(label: string): string {
   return normalizeWalletLabel(label).toLowerCase()
 }
 
-export function getAvailableWalletLabel(
+function getAvailableWalletLabel(
   wallets: readonly WalletDescriptor[],
   requestedLabel: string
 ): string {

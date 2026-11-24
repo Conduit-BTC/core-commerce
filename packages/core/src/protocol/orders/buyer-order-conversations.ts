@@ -4,7 +4,7 @@ import type { BuyerConversationSummary } from "./order-conversation-summary"
 
 export type BuyerConversation = BuyerConversationSummary
 
-export interface BuyerOrderEntry {
+interface BuyerOrderEntry {
   id: string
   orderId: string
   merchantPubkey: string

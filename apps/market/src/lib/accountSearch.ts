@@ -94,7 +94,7 @@ export function getAccountSuggestionTarget(
  * Device reads can fail while relays answer normally. A failed local read is
  * named so an empty or badge-less list is never read as a confirmed answer.
  */
-export function describeAccountSearchDeviceEvidence(
+function describeAccountSearchDeviceEvidence(
   result: ProfileSearchResult | undefined
 ): string | null {
   const device = result?.device
@@ -126,7 +126,7 @@ export function describeAccountSearchEvidence(
 }
 
 /** Names an incomplete author boundary separately from relay-search evidence. */
-export function describeAccountSearchEligibility(
+function describeAccountSearchEligibility(
   state: SellerEligibilityState
 ): string | null {
   switch (state) {

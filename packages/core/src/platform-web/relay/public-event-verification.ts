@@ -356,7 +356,7 @@ function verifySchnorrBatch(
   })
 }
 
-export type PublicEventAdmission =
+type PublicEventAdmission =
   | { status: "verified"; event: VerifiedNostrEvent }
   | { status: "invalid" }
   | { status: "unavailable" }

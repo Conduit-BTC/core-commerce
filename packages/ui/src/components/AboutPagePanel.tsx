@@ -52,7 +52,7 @@ export interface AboutPageContributorSnapshot {
   contributors: readonly AboutPageContributor[]
 }
 
-export interface AboutPageProtocol {
+interface AboutPageProtocol {
   name: string
   description: string
   href: string

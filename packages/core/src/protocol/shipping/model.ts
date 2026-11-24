@@ -35,24 +35,6 @@ export interface LocalProductShippingJob {
   createdAt: number
 }
 
-export interface ShippingAddress {
-  name: string
-  street: string
-  city: string
-  state?: string
-  postalCode: string
-  country: string
-}
-
-export interface ShippingOption {
-  id: string
-  name: string
-  price: number
-  currency: string
-  estimatedDays?: string
-  regions: string[]
-}
-
 /** An unsigned shipping option event (kind 30406) ready for signing. */
 export interface ShippingOptionEventDraft {
   kind: typeof EVENT_KINDS.SHIPPING_OPTION

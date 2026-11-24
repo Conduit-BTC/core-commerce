@@ -15,7 +15,7 @@ import { BuyerAvatar } from "./OrderListItem"
 
 type StatusTone = NonNullable<StatusPillProps["variant"]>
 
-export interface ShopperTrustCardProps {
+interface ShopperTrustCardProps {
   shopperPubkey: string
   profile?: Profile
   profileState: "loading" | "loaded" | "unavailable"

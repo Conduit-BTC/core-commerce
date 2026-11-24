@@ -6,7 +6,7 @@
  * invoice generation and payment — no NWC URI needed.
  */
 
-export interface WebLNProvider {
+interface WebLNProvider {
   enable(): Promise<void>
   makeInvoice(args: {
     amount?: number | string
@@ -43,13 +43,13 @@ export function hasWebLN(): boolean {
  * - `settled_without_proof`: the wallet reported success yet returned no
  *   preimage, so it most likely paid. Treat as ambiguous and offer nothing.
  */
-export type WeblnPaymentFailurePhase =
+type WeblnPaymentFailurePhase =
   "unavailable" | "enable" | "admission" | "submitted" | "settled_without_proof"
 
-export const WEBLN_MISSING_PROOF_MESSAGE =
+const WEBLN_MISSING_PROOF_MESSAGE =
   "WebLN payment did not return a payment proof"
 
-export class WeblnPaymentError extends Error {
+class WeblnPaymentError extends Error {
   readonly phase: WeblnPaymentFailurePhase
 
   constructor(

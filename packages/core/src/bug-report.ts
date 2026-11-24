@@ -6,16 +6,16 @@ import {
 } from "./build-info"
 import { getConduitNip89AppDefinition } from "./engine/runtime/nip89-app-identity"
 
-export type BugReportAppId = "market" | "merchant"
+type BugReportAppId = "market" | "merchant"
 
-export interface BugReportUrlInput {
+interface BugReportUrlInput {
   app: BugReportAppId
   route?: string | null
   buildInfo?: ConduitBuildInfo
 }
 
 /** The app's name in a bug report: its NIP-89 name. */
-export function getBugReportAppLabel(app: BugReportAppId): string {
+function getBugReportAppLabel(app: BugReportAppId): string {
   return getConduitNip89AppDefinition(app).name
 }
 

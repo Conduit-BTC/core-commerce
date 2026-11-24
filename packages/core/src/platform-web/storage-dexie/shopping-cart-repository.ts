@@ -447,7 +447,7 @@ async function initialize(): Promise<void> {
   }
 }
 
-export function initializeCartRepository(): Promise<void> {
+function initializeCartRepository(): Promise<void> {
   initialization ??= initialize()
   return initialization
 }

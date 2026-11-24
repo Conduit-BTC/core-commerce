@@ -272,7 +272,7 @@ function clonePreparedBuyerRumor(
  * Reusing the order id and timestamp keeps the inner rumor stable if a caller
  * legitimately reconstructs it, while NIP-59 still randomizes each outer wrap.
  */
-export function buildOrderCompanionNotificationRumor(
+function buildOrderCompanionNotificationRumor(
   authoritativeOrder: PrivateMessageEvent,
   buyerPubkey: string,
   merchantPubkey: string,

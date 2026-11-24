@@ -8,10 +8,9 @@ export type CheckoutPartnerRegistration = {
   domains?: readonly string[]
 }
 
-export const checkoutPartnerRegistry: readonly CheckoutPartnerRegistration[] =
-  []
+const checkoutPartnerRegistry: readonly CheckoutPartnerRegistration[] = []
 
-export function activeCheckoutPartnerCodes(
+function activeCheckoutPartnerCodes(
   registry: readonly CheckoutPartnerRegistration[] = checkoutPartnerRegistry
 ): string[] {
   if (registry.length > 64) return []

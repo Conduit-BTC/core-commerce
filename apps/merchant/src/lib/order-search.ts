@@ -1,7 +1,7 @@
 import type { OrderQueueTab } from "@conduit/core"
 import { isOrderQueueTab } from "./order-phase"
 
-export type MerchantOrdersSearch = {
+type MerchantOrdersSearch = {
   order?: string
   counterparty?: string
   queue?: OrderQueueTab

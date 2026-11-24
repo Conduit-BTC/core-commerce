@@ -1,18 +1,6 @@
 // Display formatting: prices, pubkeys as npub, profile labels, relative time and safe web links.
 import { nip19 } from "nostr-tools"
-import { formatFiatPrice } from "../pricing"
 import type { Profile } from "../identity/model"
-
-/**
- * Format price with currency
- */
-export function formatPrice(
-  amount: number,
-  currency = "USD",
-  locale = "en-US"
-): string {
-  return formatFiatPrice(amount, currency, locale)
-}
 
 /**
  * Convert a hex pubkey to npub (bech32). Returns the input unchanged if
@@ -69,24 +57,6 @@ export function getProfileDisplayLabel(
 
   const fallback = formatNpub(pubkey, options.chars ?? 8)
   return options.emptyPrefix ? `${options.emptyPrefix} ${fallback}` : fallback
-}
-
-/**
- * Format relative time (e.g., "2 hours ago")
- */
-export function formatRelativeTime(timestamp: number): string {
-  const now = Date.now()
-  const diff = now - timestamp * 1000 // Convert to ms if unix timestamp
-
-  const seconds = Math.floor(diff / 1000)
-  const minutes = Math.floor(seconds / 60)
-  const hours = Math.floor(minutes / 60)
-  const days = Math.floor(hours / 24)
-
-  if (days > 0) return `${days}d ago`
-  if (hours > 0) return `${hours}h ago`
-  if (minutes > 0) return `${minutes}m ago`
-  return "just now"
 }
 
 /** Normalize an untrusted link for rendering, allowing web URLs only. */

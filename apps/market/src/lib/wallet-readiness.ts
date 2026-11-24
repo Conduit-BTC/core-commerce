@@ -1,7 +1,3 @@
-export function formatWalletMsatsAsSats(msats: number): string {
-  return Math.floor(msats / 1_000).toLocaleString()
-}
-
 export function formatBalanceFreshness(
   fetchedAt: number | null,
   nowMs = Date.now()

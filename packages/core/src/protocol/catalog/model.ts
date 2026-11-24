@@ -111,7 +111,7 @@ export interface ProductListingRelayTarget {
   independentRelay?: boolean
 }
 
-export interface ProductListingRelayDelivery {
+interface ProductListingRelayDelivery {
   eventId: string
   relayUrl: string
   status: ProductListingRelayDeliveryStatus

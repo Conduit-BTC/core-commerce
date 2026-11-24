@@ -37,7 +37,7 @@ export type ShippingValidationError = {
 // ─── Regexes ──────────────────────────────────────────────────────────────────
 
 /** ISO 3166-1 alpha-2: exactly 2 uppercase ASCII letters. */
-export const ISO_COUNTRY_RE = /^[A-Z]{2}$/
+const ISO_COUNTRY_RE = /^[A-Z]{2}$/
 
 const SHIPPING_COUNTRY_CODES = new Set(
   SHIPPING_COUNTRIES.map((country) => country.code)
@@ -61,7 +61,7 @@ function normalizeRecipientName(value: string): string {
  * A hydrated preset retains its original recipient value in `name`. It remains
  * authoritative only while the editable name fields still represent it.
  */
-export function getShippingRecipientName(shipping: ShippingFormState): string {
+function getShippingRecipientName(shipping: ShippingFormState): string {
   const marker = shipping.name.trim()
   const enteredName =
     `${shipping.firstName.trim()} ${shipping.lastName.trim()}`.trim()
@@ -70,7 +70,7 @@ export function getShippingRecipientName(shipping: ShippingFormState): string {
     : enteredName
 }
 
-export function hasPreservedShippingRecipientName(
+function hasPreservedShippingRecipientName(
   shipping: ShippingFormState
 ): boolean {
   const marker = shipping.name.trim()
@@ -299,7 +299,7 @@ export function getShippingStepBlockingMessage(params: {
 // ─── Fast checkout eligibility ────────────────────────────────────────────────
 
 /** Invoice readiness is independent of the wallet used to pay it. */
-export type InvoiceCheckoutEligibilityInput = {
+type InvoiceCheckoutEligibilityInput = {
   merchantLud16: string | undefined | null
   merchantProfileLoading?: boolean
   merchantProfileUnavailable?: boolean
@@ -320,7 +320,7 @@ export function isFastCheckoutEligible(
   return getFastCheckoutUnavailableReasons(params).length === 0
 }
 
-export type FastCheckoutPendingInput = {
+type FastCheckoutPendingInput = {
   authPending: boolean
   walletConnecting: boolean
   merchantProfileLoading: boolean

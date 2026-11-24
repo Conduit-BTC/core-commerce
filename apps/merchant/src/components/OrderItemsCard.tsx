@@ -15,7 +15,7 @@ type ProductLookup = Map<
   }
 >
 
-export interface OrderItemsCardProps {
+interface OrderItemsCardProps {
   items: OrderSummary["items"]
   productLookup: ProductLookup
   itemSubtotal: OrderSummary["itemSubtotal"]

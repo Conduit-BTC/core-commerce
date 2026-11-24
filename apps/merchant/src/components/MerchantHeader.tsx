@@ -298,7 +298,7 @@ function AccountMenuLink({
   )
 }
 
-export function MerchantAccountMenu() {
+function MerchantAccountMenu() {
   const { pubkey, status, disconnect, authGeneration, method } = useAuth()
   const authGenerationRef = useRef(authGeneration)
   const [open, setOpen] = useState(false)
@@ -417,7 +417,7 @@ function ReportBugLink({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
-export function MerchantMobileNav() {
+function MerchantMobileNav() {
   const [open, setOpen] = useState(false)
   const pathname = useRouterState({
     select: (state) => state.location.pathname,

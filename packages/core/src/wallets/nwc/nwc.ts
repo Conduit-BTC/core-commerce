@@ -43,13 +43,13 @@ export interface NwcConnection {
   uri?: string
 }
 
-export interface NwcMakeInvoiceParams {
+interface NwcMakeInvoiceParams {
   amountMsats: number
   description?: string
   expiry?: number
 }
 
-export interface NwcMakeInvoiceResult {
+interface NwcMakeInvoiceResult {
   invoice: string
   paymentHash: string
   amount: number
@@ -57,7 +57,7 @@ export interface NwcMakeInvoiceResult {
   expiresAt?: number
 }
 
-export interface NwcPayInvoiceParams {
+interface NwcPayInvoiceParams {
   invoice: string
   /** Optional override amount in msats (for zero-amount invoices). */
   amountMsats?: number
@@ -65,7 +65,7 @@ export interface NwcPayInvoiceParams {
   metadata?: Record<string, unknown>
 }
 
-export interface NwcPayInvoiceResult {
+interface NwcPayInvoiceResult {
   preimage: string
   paymentHash?: string
   feeMsats?: number
@@ -85,12 +85,7 @@ export interface NwcGetInfoResult {
   lud16?: string
 }
 
-export interface NwcGetBalanceResult {
-  /** Wallet-reported balance in millisats. This is external wallet state. */
-  balanceMsats: number
-}
-
-export interface NwcLookupInvoiceParams {
+interface NwcLookupInvoiceParams {
   invoice?: string
   paymentHash?: string
 }
@@ -122,7 +117,7 @@ type NwcClientLike = {
 
 type NwcClientFactory = (connection: NwcConnection) => NwcClientLike
 
-let testNwcClientFactory: NwcClientFactory | null = null
+const testNwcClientFactory: NwcClientFactory | null = null
 
 const NWC_PROBE_RELAY_CONNECT_TIMEOUTS_MS = [10_000] as const
 const NWC_PAYMENT_RELAY_CONNECT_TIMEOUTS_MS = [10_000, 15_000, 20_000] as const
@@ -447,47 +442,6 @@ export function parseLookupInvoiceResult(
 
 // --- get_balance -------------------------------------------------------------
 
-/**
- * Read the connected NWC wallet's external balance.
- *
- * The returned value is raw millisats from NIP-47. Callers must not persist it
- * or treat it as an account balance the app holds.
- */
-export async function nwcGetBalance(
-  connection: NwcConnection,
-  timeoutMs = 10_000,
-  clientAppId: ConduitAppId
-): Promise<NwcGetBalanceResult> {
-  void clientAppId
-  const client = await createPreparedNwcClient(connection, "probe")
-
-  try {
-    const result = await withNwcTimeout(
-      client.getBalance(),
-      timeoutMs,
-      "get_balance"
-    )
-
-    return parseGetBalanceResult(result)
-  } catch (error) {
-    throw normalizeNwcError(error)
-  } finally {
-    client.close()
-  }
-}
-
-function parseGetBalanceResult(
-  result: Nip47GetBalanceResponse
-): NwcGetBalanceResult {
-  if (typeof result.balance !== "number" || !Number.isFinite(result.balance)) {
-    throw new Error("Invalid NWC get_balance response: missing balance")
-  }
-
-  return {
-    balanceMsats: result.balance,
-  }
-}
-
 function createNwcClient(connection: NwcConnection): NwcClientLike {
   if (testNwcClientFactory) return testNwcClientFactory(connection)
 
@@ -608,10 +562,4 @@ function isNwcTimeoutError(error: unknown): boolean {
     error instanceof Nip47PublishTimeoutError ||
     error instanceof Nip47ReplyTimeoutError
   )
-}
-
-export const __nwcTestInternals = {
-  __setNwcClientFactory(factory: NwcClientFactory | null): void {
-    testNwcClientFactory = factory
-  },
 }

@@ -65,10 +65,10 @@ export interface CachedNip05Verification {
   cachedAt: number
 }
 
-export type CachedShopperTrustSignalState =
+type CachedShopperTrustSignalState =
   "available" | "partial" | "stale" | "unavailable"
 
-export interface CachedShopperTrustCoverage {
+interface CachedShopperTrustCoverage {
   attemptedRelays: number
   responsiveRelays: number
   transportComplete: boolean

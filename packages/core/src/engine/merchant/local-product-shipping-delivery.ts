@@ -35,7 +35,7 @@ const DEFAULT_MAX_RELAY_ATTEMPTS = 6
 const DEFAULT_MAX_JOBS = 8
 
 /** Publish an exact kind-30406 frame; this adapter must not cache it as a product. */
-export type ProductShippingRelayPublisher = (input: {
+type ProductShippingRelayPublisher = (input: {
   relayUrl: string
   signedEvent: SignedPublicNostrEvent
   accountPubkey: string
@@ -98,7 +98,7 @@ export const publishExactProductShippingRelay: ProductShippingRelayPublisher =
     }
   }
 
-export interface ProductShippingDeliveryOptions {
+interface ProductShippingDeliveryOptions {
   repository?: ProductShippingOutboxRepository
   authenticatedPubkey?: string | null
   isAuthenticatedPubkeyCurrent?: (pubkey: string) => boolean
@@ -293,7 +293,7 @@ function getDeliveryLocks(
  * Return only ACK URLs for an exact shipping event linked to a committed
  * listing intent. It does not claim recipient discovery or global visibility.
  */
-export async function getVerifiedProductShippingAcknowledgements(
+async function getVerifiedProductShippingAcknowledgements(
   eventId: string,
   options: ProductShippingDeliveryOptions = {}
 ): Promise<string[]> {
@@ -303,7 +303,7 @@ export async function getVerifiedProductShippingAcknowledgements(
 }
 
 /** One bounded exact-byte pass. Rejections/timeouts retain the durable job. */
-export async function deliverProductShippingJob(
+async function deliverProductShippingJob(
   eventId: string,
   publisher: ProductShippingRelayPublisher,
   options: ProductShippingDeliveryOptions = {}

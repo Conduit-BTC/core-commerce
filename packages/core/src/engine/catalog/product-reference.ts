@@ -7,7 +7,7 @@ import { normalizePublicOrIsolatedE2eRelayHints } from "../runtime/relay-setting
 export const MAX_PRODUCT_RELAY_HINTS = 4
 const MAX_NIP19_TLV_VALUE_BYTES = 255
 
-export interface ProductAddressReference {
+interface ProductAddressReference {
   kind: typeof EVENT_KINDS.PRODUCT
   authorPubkey: string
   dTag: string

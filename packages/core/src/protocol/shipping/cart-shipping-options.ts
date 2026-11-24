@@ -47,7 +47,7 @@ function clearPreparedShipping(item: CartItem): CartItem {
   }
 }
 
-export type PreparedCartFulfillment = {
+type PreparedCartFulfillment = {
   items: CartItem[]
   resolutions: Map<string, PreparedProductFulfillment>
 }
@@ -187,7 +187,7 @@ export function prepareCartFulfillment(
   return { items: preparedItems, resolutions }
 }
 
-export function hasCartItemShippingSnapshot(item: CartItem): boolean {
+function hasCartItemShippingSnapshot(item: CartItem): boolean {
   return (
     item.canonicalShippingResolved === true &&
     !!item.shippingOptionId &&
@@ -195,7 +195,7 @@ export function hasCartItemShippingSnapshot(item: CartItem): boolean {
   )
 }
 
-export function getCartShippingOptionSnapshots(
+function getCartShippingOptionSnapshots(
   items: CartItem[]
 ): ParsedShippingOption[] {
   return items
@@ -226,12 +226,6 @@ export function hasPhysicalItemsMissingShippingZone(
   return items.filter(isPhysicalItem).some((item) => {
     return !hasCartItemShippingSnapshot(item)
   })
-}
-
-export function hasPhysicalItemsMissingShippingSnapshot(
-  items: CartItem[]
-): boolean {
-  return hasPhysicalItemsMissingShippingZone(items)
 }
 
 export function getCartShippingOptionsAvailable(items: CartItem[]): boolean {

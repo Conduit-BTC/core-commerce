@@ -18,21 +18,11 @@ const SHOPPER_PRICE_PREFERENCE_STORAGE_KEY_PREFIX =
   "conduit:market-price-preference:v1"
 let storageListenerCount = 0
 
-export function getShopperPricePreferenceStorageKey(pubkey: string): string {
+function getShopperPricePreferenceStorageKey(pubkey: string): string {
   return `${SHOPPER_PRICE_PREFERENCE_STORAGE_KEY_PREFIX}:${pubkey}`
 }
 
-export function loadShopperPricePreference(
-  pubkey: string,
-  storage: Pick<PreferenceStorage, "getItem">
-): ShopperPricePreference {
-  return (
-    readStoredShopperPricePreference(pubkey, storage) ??
-    DEFAULT_SHOPPER_PRICE_PREFERENCE
-  )
-}
-
-export function readStoredShopperPricePreference(
+function readStoredShopperPricePreference(
   pubkey: string,
   storage: Pick<PreferenceStorage, "getItem">
 ): ShopperPricePreference | null {
@@ -58,7 +48,7 @@ export function readStoredShopperPricePreference(
   }
 }
 
-export function persistShopperPricePreference(
+function persistShopperPricePreference(
   pubkey: string,
   preference: ShopperPricePreference,
   storage: Pick<PreferenceStorage, "setItem">
@@ -75,7 +65,7 @@ export function persistShopperPricePreference(
  * Updates a deliberately stored device override after its matching encrypted
  * preset has been saved. A clean device remains governed by the remote preset.
  */
-export function updateExistingDevicePriceOverrideAfterPresetSaveInStorage(
+function updateExistingDevicePriceOverrideAfterPresetSaveInStorage(
   pubkey: string,
   preference: ShopperPricePreference,
   storage: PreferenceStorage
@@ -101,7 +91,7 @@ function readStoredPreference(
   return preference
 }
 
-export function resolveShopperPricePreference(
+function resolveShopperPricePreference(
   localPreference: ShopperPricePreference | null,
   unlockedPresetDisplay: ShopperPricePreference | null
 ): ShopperPricePreference {
@@ -163,12 +153,6 @@ function subscribe(pubkey: string | null, listener: Listener): () => void {
       window.removeEventListener("storage", onStorage)
     }
   }
-}
-
-export function __resetShopperPricePreferenceForTests(): void {
-  cachedPreferences.clear()
-  listenersByPubkey.clear()
-  storageListenerCount = 0
 }
 
 export function useShopperPricePreference() {

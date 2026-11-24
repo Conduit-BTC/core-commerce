@@ -14,7 +14,7 @@ import {
   getProductInboxSetupProgress,
 } from "../lib/productInboxReadiness"
 
-export interface ProductInboxReadinessDialogProps {
+interface ProductInboxReadinessDialogProps {
   checking: boolean
   error?: string | null
   onKeepEditing: () => void

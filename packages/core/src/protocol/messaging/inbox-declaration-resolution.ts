@@ -48,34 +48,6 @@ export const MAX_INBOX_DISCOVERY_RELAYS = 8
 // that makes every positive replaceable declaration look potentially capped.
 export const MAX_INBOX_DECLARATION_READ_EVENTS = 256
 
-export interface PrivateMessageRelays {
-  pubkey: string
-  relayUrls: string[]
-}
-
-/**
- * Parse a kind-10050 private-message relay list into recipient inbox relays.
- * An absent or unusable declaration means the recipient is not NIP-17 ready;
- * general relay lists and configured relays are not delivery fallbacks.
- */
-export function parsePrivateMessageRelays(event: {
-  kind?: number
-  pubkey?: string
-  tags?: string[][]
-}): PrivateMessageRelays | null {
-  if (event.kind !== EVENT_KINDS.PRIVATE_MESSAGE_RELAYS) return null
-  const seen = new Set<string>()
-  const relayUrls: string[] = []
-  for (const tag of event.tags ?? []) {
-    if (tag[0] !== "relay" || typeof tag[1] !== "string") continue
-    const url = tag[1].trim()
-    if (!url || seen.has(url)) continue
-    seen.add(url)
-    relayUrls.push(url)
-  }
-  return { pubkey: event.pubkey ?? "", relayUrls }
-}
-
 export interface InboxDeclarationResolution {
   evidence?: import("../network/account-network-evidence").AccountNetworkPreferenceFacts
   pubkey: string

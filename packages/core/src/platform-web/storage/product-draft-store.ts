@@ -49,7 +49,7 @@ export function loadProductDraft(
   }
 }
 
-export function saveProductDraft(
+function saveProductDraft(
   target: ProductDraftTarget,
   form: MerchantProductFormValues,
   storage: Storage | null = getBrowserStorage()
@@ -73,7 +73,7 @@ export function saveProductDraft(
   }
 }
 
-export function clearProductDraft(
+function clearProductDraft(
   target: ProductDraftTarget,
   storage: Storage | null = getBrowserStorage()
 ): boolean {

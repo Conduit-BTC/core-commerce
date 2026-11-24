@@ -20,7 +20,7 @@ export interface RelayScanOptions {
 }
 
 /** `RelayScanOptions` with the known commerce relays resolved by the caller. */
-export type RelayInfoScanOptions = RelayScanOptions & {
+type RelayInfoScanOptions = RelayScanOptions & {
   commerceRelayUrls: readonly string[]
 }
 

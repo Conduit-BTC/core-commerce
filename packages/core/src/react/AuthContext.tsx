@@ -141,7 +141,7 @@ type RemoteSignerState = "none" | "verifying" | "active" | "recoverable"
 
 export type { AuthMethod } from "../protocol/identity/auth-session"
 
-export function getAuthSignerReadiness(input: {
+function getAuthSignerReadiness(input: {
   status: AuthStatus
   pubkey: string | null
   signer: AccountSigner | null
@@ -178,7 +178,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
  * backgrounded iOS signer still receives later requests; the app retains this
  * set for the session.
  */
-export const NOSTR_CONNECT_RELAYS = [
+const NOSTR_CONNECT_RELAYS = [
   CLAVE_PUSH_RELAY,
   ...CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS.slice(0, 2),
 ]
@@ -207,7 +207,7 @@ function isSameRemoteSignerCredential(
   )
 }
 
-export interface AuthProviderProps {
+interface AuthProviderProps {
   children: ReactNode
   /**
    * Icon remote signers show beside the app's client name. A path is

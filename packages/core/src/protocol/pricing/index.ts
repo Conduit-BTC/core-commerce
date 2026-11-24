@@ -9,16 +9,12 @@ export type SourcePriceQuote = {
 }
 
 /** Shared provenance vocabulary, including labels retained for historical reads. */
-export const TRUSTED_PRICING_BTC_SOURCES = [
-  "mempool",
-  "coinbase",
-  "kraken",
-] as const
+const TRUSTED_PRICING_BTC_SOURCES = ["mempool", "coinbase", "kraken"] as const
 export const PRICING_BTC_SOURCES = [
   "env",
   ...TRUSTED_PRICING_BTC_SOURCES,
 ] as const
-export const TRUSTED_PRICING_FIAT_SOURCES = [
+const TRUSTED_PRICING_FIAT_SOURCES = [
   "frankfurter",
   "floatrates",
   "ecb",
@@ -43,7 +39,7 @@ export type BtcUsdRateQuote = {
 
 export type PricingRateInput = number | BtcUsdRateQuote | null
 
-export interface CommercePriceNormalizationOptions {
+interface CommercePriceNormalizationOptions {
   /**
    * Admit an exact zero only for Bitcoin-native denominations. Callers must
    * supply separate, authenticated fulfillment authority before using this to
@@ -54,7 +50,7 @@ export interface CommercePriceNormalizationOptions {
   currencyPolicy?: "historical"
 }
 
-export type CommercePriceNormalization =
+type CommercePriceNormalization =
   | {
       status: "ok"
       sats: number
@@ -85,7 +81,7 @@ export type CommerceShippingCostLike = {
 
 export type CommercePriceSortDirection = "asc" | "desc"
 
-export type CurrencyAmountNormalization =
+type CurrencyAmountNormalization =
   | {
       status: "ok"
       amount: number
@@ -136,7 +132,7 @@ export const SUPPORTED_PRODUCT_PRICE_CURRENCIES = [
   "ZAR",
 ] as const
 
-export type SupportedProductPriceCurrency =
+type SupportedProductPriceCurrency =
   (typeof SUPPORTED_PRODUCT_PRICE_CURRENCIES)[number]
 
 /** The currency the product and shipping editors use when none is chosen. */
@@ -152,7 +148,7 @@ export const SUPPORTED_SHOPPER_DISPLAY_CURRENCIES = [
 
 export type ShopperDisplayCurrency =
   (typeof SUPPORTED_SHOPPER_DISPLAY_CURRENCIES)[number]
-export type BitcoinDisplayUnit = "bitcoin" | "sats"
+type BitcoinDisplayUnit = "bitcoin" | "sats"
 
 export type ShopperPricePreference = {
   currency: ShopperDisplayCurrency
@@ -164,7 +160,7 @@ export const DEFAULT_SHOPPER_PRICE_PREFERENCE: ShopperPricePreference = {
   bitcoinUnit: "bitcoin",
 }
 
-export type ShopperPriceDisplayState =
+type ShopperPriceDisplayState =
   "ready" | "rate_required" | "rate_stale" | "unsupported" | "invalid"
 
 export type ShopperPriceDisplay = {
@@ -729,7 +725,7 @@ export function getShippingCostSats(
   return { sats: cached, approximate: false }
 }
 
-export function formatFiatPrice(
+function formatFiatPrice(
   amount: number,
   currency = "USD",
   locale = "en-US"
@@ -740,7 +736,7 @@ export function formatFiatPrice(
   }).format(amount)
 }
 
-export function formatSats(sats: number): string {
+function formatSats(sats: number): string {
   return `${sats.toLocaleString()} sats`
 }
 
@@ -767,7 +763,7 @@ export function formatApproxUsdFromSats(
   return `~ ${formatFiatPrice(usd, "USD")} USD`
 }
 
-export function formatSourcePrice(source: SourcePriceQuote): string {
+function formatSourcePrice(source: SourcePriceQuote): string {
   if (isFiatCurrencyCode(source.normalizedCurrency)) {
     try {
       return `${formatFiatPrice(source.amount, source.normalizedCurrency)} ${

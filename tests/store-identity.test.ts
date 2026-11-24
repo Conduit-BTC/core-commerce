@@ -9,11 +9,9 @@ import {
 } from "../packages/core/src/config"
 import { inferConduitAppOrigin } from "../packages/core/src/engine/catalog/app-links"
 import {
-  getAnonZapClientTags,
   getConduitNip89AppDefinition,
   getOrderCompanionRules,
 } from "../packages/core/src/engine/runtime/nip89-app-identity"
-import { validateAnonZapRequestDraft } from "../packages/core/src/protocol/checkout/anon-zap"
 import { buildAnonZapCheckoutContent } from "../packages/core/src/protocol/checkout/anon-zap-checkout"
 import {
   getOrderCompanionCopy,
@@ -174,45 +172,5 @@ describe("store identity settings", () => {
     expect(parseMarketSource("conduit")).toBe("curated")
     expect(parseMarketSource("curated")).toBe("curated")
     expect(parseMarketSource("everyone")).toBeUndefined()
-  })
-})
-
-describe("anonymous zap requests carry the shop's own client tag", () => {
-  const draft = (client: string[]) => ({
-    kind: 9734,
-    createdAt: 1_700_000_000,
-    content: "Zapped out 1 item",
-    tags: [
-      ["p", "a".repeat(64)],
-      ["amount", "1000"],
-      ["lnurl", "lnurl1dp68gurn8ghj7"],
-      ["relays", "wss://relay.example"],
-      client,
-    ],
-  })
-  const accepted = (client: string[]) =>
-    validateAnonZapRequestDraft(draft(client), {
-      allowedClientTags: getAnonZapClientTags(),
-    }).ok
-
-  test("a shop's own tag is accepted under its settings", () => {
-    useSettings({ app: { name: "Corner Shop" } })
-    expect(accepted(["client", "corner-shop"])).toBe(true)
-    expect(accepted(["client", "Corner Shop Market"])).toBe(true)
-    expect(accepted(["client", "conduit-market"])).toBe(false)
-  })
-
-  test("the apps accept exactly the two tags they accepted before", () => {
-    useSettings({ app: conduitApp })
-    expect(accepted(["client", "conduit-market"])).toBe(true)
-    expect(accepted(["client", "Conduit Market"])).toBe(true)
-    expect(accepted(["client", "Conduit"])).toBe(false)
-    expect(accepted(["client", "conduit-market", "x"])).toBe(false)
-  })
-
-  test("no client tag is accepted unless the caller names it", () => {
-    expect(
-      validateAnonZapRequestDraft(draft(["client", "conduit-market"])).ok
-    ).toBe(false)
   })
 })
