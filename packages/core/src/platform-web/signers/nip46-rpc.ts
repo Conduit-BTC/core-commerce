@@ -71,7 +71,7 @@ interface PendingRequest {
 type TransportState = "active" | "unavailable" | "closed"
 
 /**
- * Conduit-owned NIP-46 request lifecycle.
+ * App-owned NIP-46 request lifecycle.
  *
  * nostr-tools still supplies the audited NIP-44/event primitives and relay
  * pool. This class owns request correlation, response validation, cleanup,

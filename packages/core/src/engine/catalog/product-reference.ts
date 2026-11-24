@@ -40,7 +40,7 @@ function parseProductAddressReference(
   }
 }
 
-/** Resolve a route/share reference to Conduit's canonical product coordinate. */
+/** Resolve a route/share reference to the canonical product coordinate. */
 export function decodeProductReference(
   value: string
 ): ProductAddressReference | null {

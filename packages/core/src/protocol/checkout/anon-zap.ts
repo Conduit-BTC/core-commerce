@@ -20,6 +20,11 @@ export type AnonZapValidationResult =
   { ok: true } | { ok: false; reason: string }
 
 export type AnonZapValidationOptions = {
+  /**
+   * The `client` tags a request may carry. A four-part NIP-89 tag matches by
+   * name, address and relay hint; any other tag must match exactly. The
+   * buyer app's bare tags come from `getAnonZapClientTags`. Default: none.
+   */
   allowedClientTags?: readonly string[][]
 }
 
@@ -129,16 +134,10 @@ function isAllowedClientTag(
   tag: string[],
   options: AnonZapValidationOptions
 ): boolean {
-  if (
+  return (
     options.allowedClientTags?.some((allowedTag) =>
       clientTagsEqual(tag, allowedTag)
-    )
-  ) {
-    return true
-  }
-  return (
-    tag.length === 2 &&
-    (tag[1] === "conduit-market" || tag[1] === "Conduit Market")
+    ) ?? false
   )
 }
 

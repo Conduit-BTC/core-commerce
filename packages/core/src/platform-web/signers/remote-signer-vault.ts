@@ -18,7 +18,7 @@ export interface RemoteSignerKeyVault {
 }
 
 const SECURE_STORAGE_ERROR =
-  "Encrypted remote signer storage is unavailable. Open Conduit over HTTPS in an updated browser, then try again."
+  "Encrypted remote signer storage is unavailable. Open this app over HTTPS in an updated browser, then try again."
 
 function requireWebCrypto(): Crypto {
   if (

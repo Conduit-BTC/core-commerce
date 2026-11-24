@@ -21,7 +21,7 @@ export type AppRelayNip65Mode = "read_write" | "write" | null
 export const APP_RELAY_REGISTRY_VERSION = 7
 
 /**
- * One transparent, code-owned Conduit app relay. These records are product
+ * One transparent, code-owned app relay. These records are product
  * defaults, not claims about a user's signed NIP-65 or kind-10050 choices.
  */
 export interface AppRelayDefinition {
@@ -78,8 +78,18 @@ export interface ConduitConfig {
   nip89MerchantDTag: string
   checkoutPricingPolicy: "signed-v1" | "invoice-historical-1pct-v1"
   app: {
-    /** The product name used in interface text. */
+    /** The store name used in interface text. */
     name: string
+    /** The shop's public origin (https://host), or null when not set. */
+    shopUrl: string | null
+    /** The seller app's origin, or null when not set. */
+    sellerAppUrl: string | null
+    /** The value the shop puts in Nostr `client` tags. */
+    clientTag: string
+    /** Preview deployments as [shop host, seller app host] pairs. */
+    previewHostPairs: Array<readonly [string, string]>
+    /** Hosts of staging deployments. */
+    stagingHosts: string[]
   }
   catalog: {
     /** The catalog source a shopper starts on. */

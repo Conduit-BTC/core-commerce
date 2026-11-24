@@ -1,5 +1,5 @@
 /**
- * Nostr event kinds used in Conduit
+ * Nostr event kinds used by the apps
  * Reference: https://github.com/nostr-protocol/nips
  */
 export const EVENT_KINDS = {
@@ -21,7 +21,7 @@ export const EVENT_KINDS = {
   /** NIP-17: Gift wrap for encrypted DMs */
   GIFT_WRAP: 1059,
 
-  /** Conduit MVP: Order message (wrapped in NIP-17) */
+  /** Order message (wrapped in NIP-17) */
   ORDER: 16,
 
   /** NIP-57: Zap request */

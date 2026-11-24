@@ -68,7 +68,7 @@ export async function refreshProductCatalogSources(input: {
 }): Promise<void> {
   if (!input.queryEnabled) return
 
-  if (input.usesPerspectiveGraph && input.catalogSource !== "conduit") {
+  if (input.usesPerspectiveGraph && input.catalogSource !== "curated") {
     const authorSetChanged = await input.refreshPerspectiveAuthors()
     if (authorSetChanged) return
   }

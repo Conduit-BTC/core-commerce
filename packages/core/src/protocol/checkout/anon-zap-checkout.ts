@@ -79,13 +79,17 @@ const MAX_SHIPPING_COUNTRY_RULES = 250
 const MAX_SHIPPING_POSTAL_PATTERNS = 250
 const MAX_SHIPPING_POSTAL_PATTERN_LENGTH = 64
 
-export function buildAnonZapCheckoutContent(itemCount: number): string {
+/** The public zap note: the item count, and the shop's address when it has one. */
+export function buildAnonZapCheckoutContent(
+  itemCount: number,
+  shopUrl?: string | null
+): string {
   if (!Number.isSafeInteger(itemCount) || itemCount < 1) {
     throw new Error("Anonymous zap item count is invalid.")
   }
-  return `Zapped out ${itemCount} ${
-    itemCount === 1 ? "item" : "items"
-  } at https://shop.conduit.market/`
+  return `Zapped out ${itemCount} ${itemCount === 1 ? "item" : "items"}${
+    shopUrl ? ` at ${shopUrl}/` : ""
+  }`
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -276,6 +280,10 @@ export function authorizeAnonZapCheckout(input: {
   receiptRelayUrls: readonly string[]
   pricingRate?: BtcUsdRateQuote | null
   nowSeconds?: number
+  /** The buyer app's `client` tag value (store setting `app.clientTag`). */
+  clientTag: string
+  /** The shop's public origin, named in the zap note when set. */
+  shopUrl?: string | null
 }): AuthorizedAnonZapCheckout {
   const { intent } = input
   const nowSeconds = input.nowSeconds ?? Math.floor(Date.now() / 1000)
@@ -465,14 +473,14 @@ export function authorizeAnonZapCheckout(input: {
   const draft: AnonZapRequestDraft = {
     kind: EVENT_KINDS.ZAP_REQUEST,
     createdAt: nowSeconds,
-    content: buildAnonZapCheckoutContent(itemCount),
+    content: buildAnonZapCheckoutContent(itemCount, input.shopUrl),
     tags: [
       ["p", intent.merchantPubkey],
       ["amount", String(totalMsats)],
       ["lnurl", lnurl],
       ["relays", ...relayUrls],
       ["omf", "zapout"],
-      ["client", "conduit-market"],
+      ["client", input.clientTag],
     ],
   }
 

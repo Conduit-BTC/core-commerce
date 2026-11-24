@@ -80,7 +80,7 @@ export interface RelayListLookupOptions {
   authenticatedPubkey?: string | null
   /** Exact lookup-target subset selected by that authenticated account owner. */
   ownerSelectedRelayUrls?: readonly string[]
-  /** Exact lookup targets contributed by Conduit's app-owned layer. */
+  /** Exact lookup targets contributed by the app-owned layer. */
   appRelayUrls?: readonly string[]
   /** Exact lookup targets contributed by the owner's NIP-65 layer. */
   personalRelayUrls?: readonly string[]

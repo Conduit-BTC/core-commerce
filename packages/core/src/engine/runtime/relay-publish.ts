@@ -101,7 +101,7 @@ export interface PublishWithPlannerInput {
   exclusiveRelayUrls?: readonly string[]
   /** Exact additive grants for an exclusive or additional target plan. */
   relayTargets?: readonly RelayTarget[]
-  /** Exact exclusive targets contributed by Conduit's app-owned layer. */
+  /** Exact exclusive targets contributed by the app-owned layer. */
   appRelayUrls?: readonly string[]
   /** Exact exclusive targets contributed by the owner's NIP-65 layer. */
   personalRelayUrls?: readonly string[]
@@ -609,7 +609,7 @@ export async function publishSignedEventPlan(input: {
   authenticatedPubkey?: string | null
   /** Exact target subset selected by the authenticated account owner. */
   ownerSelectedRelayUrls?: readonly string[]
-  /** Exact candidates contributed by Conduit's app-owned relay layer. */
+  /** Exact candidates contributed by the app-owned relay layer. */
   appRelayUrls?: readonly string[]
   /** Exact candidates contributed by the owner's NIP-65 relay layer. */
   personalRelayUrls?: readonly string[]
@@ -1428,7 +1428,7 @@ export async function planPublishRelays(
  *
  * Returns the resolved plan and the URL list that was attempted so callers
  * can surface diagnostics. Every network attempt uses either the resolved
- * plan or a preselected Conduit-configured fallback.
+ * plan or a preselected app-configured fallback.
  *
  * Primary relays are the delivery requirement. Broadcast relays are diagnostic
  * best-effort fanout and must not make a recipient delivery look successful.

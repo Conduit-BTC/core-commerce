@@ -122,9 +122,9 @@ export function getProductImageUploadErrorMessage(
     case "pixel_limit_exceeded":
       return "That image contains too many pixels to prepare safely."
     case "decode_failed":
-      return "Conduit could not read that image on this device."
+      return "This app could not read that image on this device."
     case "encode_failed":
-      return "Conduit could not prepare a private local copy of that image."
+      return "This app could not prepare a private local copy of that image."
     case "output_too_large":
       return "The prepared image is still too large to upload."
     case "target_unavailable":

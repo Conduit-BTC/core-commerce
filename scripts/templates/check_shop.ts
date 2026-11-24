@@ -1,7 +1,9 @@
 // Checks the shop template end to end: builds core, generates the project
 // into a temporary directory outside the repository, installs it, typechecks
 // and builds it, and fails on any forbidden reference in the project's own
-// files, the vendored core or the built bundle.
+// files, the vendored core or the built bundle, and on any visible Conduit
+// branding in the project's files or the vendored core (the brand scan:
+// BRAND_ALLOWED in create_shop.ts lists the code names it lets through).
 //
 // Usage: bun run template:check [--keep]
 // --keep leaves the generated project in place (its path is printed).
@@ -18,7 +20,11 @@ import {
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { findForbidden, findVendorEscapes } from "./create_shop"
+import {
+  findBrandMentions,
+  findForbidden,
+  findVendorEscapes,
+} from "./create_shop"
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const keep = process.argv.includes("--keep")
@@ -80,8 +86,16 @@ if (hits.length) {
   console.error(`template:check failed. Project: ${project}`)
   process.exit(1)
 }
+const brand = findBrandMentions(project)
+if (brand.length) {
+  console.error(
+    `\nConduit branding (${brand.length} lines):\n  ${brand.join("\n  ")}`
+  )
+  console.error(`template:check failed. Project: ${project}`)
+  process.exit(1)
+}
 console.log(
-  "\nNo forbidden references in the project, vendored core or bundle."
+  "\nNo forbidden references in the project, vendored core or bundle, and no Conduit branding."
 )
 if (keep) console.log(`template:check passed. Project kept at ${project}`)
 else {

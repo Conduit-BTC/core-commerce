@@ -34,6 +34,25 @@ const emptyEnv: ConduitAppEnv = {
 }
 const firstParty = (env: Partial<ConduitAppEnv> = {}) =>
   defineConduitConfig(conduitAppConfigInput({ ...emptyEnv, ...env }))
+// The identity the first-party apps write out (apps/market/shop.config.ts,
+// apps/merchant/src/env.ts); core's own defaults are neutral.
+const conduitApp = {
+  name: "Conduit",
+  shopUrl: "https://shop.conduit.market",
+  sellerAppUrl: "https://sell.conduit.market",
+  clientTag: "conduit-market",
+  previewHostPairs: [
+    ["conduit-market-coo.pages.dev", "conduit-merchant-33n.pages.dev"],
+  ],
+  stagingHosts: [
+    "conduit-market-signet.pages.dev",
+    "conduit-merchant-signet.pages.dev",
+  ],
+} as const
+const conduitEnv: Partial<ConduitAppEnv> = {
+  nip89MerchantDTag: "conduit-merchant",
+  settings: { app: conduitApp },
+}
 
 describe("defineConduitConfig", () => {
   test("requires network.defaultRelay and names the setting", () => {
@@ -121,9 +140,16 @@ describe("store settings", () => {
   const merchantA = "a".repeat(64)
   const merchantB = "0123456789abcdef".repeat(4)
 
-  test("every setting has today's value as its default", () => {
+  test("every setting has a neutral default", () => {
     const expected = {
-      app: { name: "Conduit" },
+      app: {
+        name: "My Shop",
+        shopUrl: null,
+        sellerAppUrl: null,
+        clientTag: "my-shop",
+        previewHostPairs: [],
+        stagingHosts: [],
+      },
       catalog: { defaultSource: "combined", curatedMerchantPubkeys: [] },
       checkout: {
         flows: ["pay_now", "order_first"],
@@ -166,7 +192,14 @@ describe("store settings", () => {
       tips: { enabled: false },
     } as const
     const expected = {
-      app: { name: "Corner Shop" },
+      app: {
+        name: "Corner Shop",
+        shopUrl: null,
+        sellerAppUrl: null,
+        clientTag: "corner-shop",
+        previewHostPairs: [],
+        stagingHosts: [],
+      },
       catalog: {
         defaultSource: "following",
         // Kept as given: order and repeats are the app's business.
@@ -222,11 +255,11 @@ describe("store settings", () => {
         ...(settings as Partial<Parameters<typeof defineConduitConfig>[0]>),
       })
     expect(() => define({ app: { name: "   " } })).toThrow(
-      'Conduit config: app.name must be a non-empty string, not "   ".'
+      '@conduit/core config: app.name must be a non-empty string, not "   ".'
     )
     expect(() => define({ app: { name: 7 } })).toThrow(/app\.name must be/)
     expect(() => define({ catalog: { defaultSource: "everyone" } })).toThrow(
-      'Conduit config: catalog.defaultSource must be one of "following", "conduit", "combined", not "everyone".'
+      '@conduit/core config: catalog.defaultSource must be one of "following", "curated", "combined", not "everyone".'
     )
     expect(() =>
       define({ catalog: { curatedMerchantPubkeys: merchantA } })
@@ -243,11 +276,11 @@ describe("store settings", () => {
           catalog: { curatedMerchantPubkeys: [merchantA, malformed] },
         })
       ).toThrow(
-        `Conduit config: catalog.curatedMerchantPubkeys[1] must be a 64-character lowercase hex public key, not ${JSON.stringify(malformed)}.`
+        `@conduit/core config: catalog.curatedMerchantPubkeys[1] must be a 64-character lowercase hex public key, not ${JSON.stringify(malformed)}.`
       )
     }
     expect(() => define({ checkout: { flows: [] } })).toThrow(
-      'Conduit config: checkout.flows must list at least one of "pay_now", "order_first".'
+      '@conduit/core config: checkout.flows must list at least one of "pay_now", "order_first".'
     )
     expect(() => define({ checkout: { flows: "pay_now" } })).toThrow(
       /checkout\.flows must list at least one/
@@ -255,7 +288,7 @@ describe("store settings", () => {
     expect(() =>
       define({ checkout: { flows: ["pay_now", "pay_later"] } })
     ).toThrow(
-      'Conduit config: checkout.flows may only contain "pay_now", "order_first", not "pay_later".'
+      '@conduit/core config: checkout.flows may only contain "pay_now", "order_first", not "pay_later".'
     )
     for (const [settings, key] of [
       [{ checkout: { guest: { enabled: "false" } } }, "checkout.guest.enabled"],
@@ -266,7 +299,7 @@ describe("store settings", () => {
       [{ tips: { enabled: "no" } }, "tips.enabled"],
     ] as const) {
       expect(() => define(settings)).toThrow(
-        `Conduit config: ${key} must be true or false`
+        `@conduit/core config: ${key} must be true or false`
       )
     }
   })
@@ -274,7 +307,7 @@ describe("store settings", () => {
 
 describe("first-party app configuration", () => {
   test("keeps the Conduit relay set when the environment is empty", () => {
-    const resolved = firstParty()
+    const resolved = firstParty(conduitEnv)
     const app = ["wss://relay.conduit.market", "wss://relay.ditto.pub"]
     expect(resolved.relayUrl).toBe(app[0])
     expect(resolved.defaultRelays).toEqual(app)
@@ -367,6 +400,7 @@ describe("first-party app configuration", () => {
     ).toBe("signed-v1")
     const lane = (deploymentProfile: string, runtimeHostname: string | null) =>
       firstParty({
+        ...conduitEnv,
         dmCompatibilityOrderRouting: "true",
         deploymentProfile,
         runtimeHostname,
@@ -447,7 +481,7 @@ describe("private inbox relays", () => {
       42,
     ]) {
       expect(() => inboxOf({ secondInboxRelay: malformed })).toThrow(
-        `Conduit config: network.secondInboxRelay must be one relay URL (wss://...), not ${JSON.stringify(malformed)}.`
+        `@conduit/core config: network.secondInboxRelay must be one relay URL (wss://...), not ${JSON.stringify(malformed)}.`
       )
       expect(() => inboxOf({ secondInboxRelay: malformed })).toThrow(
         /VITE_SECOND_INBOX_RELAY_URL/

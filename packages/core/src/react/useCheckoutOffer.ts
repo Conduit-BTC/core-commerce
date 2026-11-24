@@ -25,6 +25,7 @@ import {
   type CheckoutPricingRefreshState,
 } from "../protocol/checkout/checkout-eligibility"
 import { getCheckoutEvidenceCheckingLabel } from "../protocol/checkout/checkout-form"
+import { getConfiguredAppOrigins } from "../engine/runtime/nip89-app-identity"
 import {
   buildCheckoutPricingIntent,
   buildDefaultZapContent,
@@ -309,6 +310,7 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
           items: checkoutItems,
           merchantName,
           mode: nextMode,
+          shopUrl: getConfiguredAppOrigins().market,
         })
       )
       setZapContentEdited(false)
@@ -324,6 +326,7 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
         items: checkoutItems,
         merchantName,
         mode: selectedZapMode,
+        shopUrl: getConfiguredAppOrigins().market,
       })
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable

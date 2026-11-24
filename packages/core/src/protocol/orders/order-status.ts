@@ -1,6 +1,6 @@
 // Shared order-status presentation + a flow-aware state model.
 //
-// Conduit supports two order flows that emit the same NIP-17 messages in a
+// The apps support two order flows that emit the same NIP-17 messages in a
 // different order:
 //   - prepaid ("zap-out"): the buyer pays at checkout, then the merchant
 //     accepts. Payment precedes acceptance.
@@ -619,7 +619,7 @@ export function buildOrderStatusTimeline(
           subtitle:
             stoppedStatus === "cancelled"
               ? "No further order action is required."
-              : "Coordinate the Lightning refund outside Conduit.",
+              : "Coordinate the Lightning refund outside this app.",
           status: stoppedStatus === "cancelled" ? "failed" : "retry_needed",
           label:
             stoppedStatus === "cancelled" ? "Cancelled" : "Refund requested",

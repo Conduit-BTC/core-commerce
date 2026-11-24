@@ -9,6 +9,7 @@ import {
   type RelayBucketConfig,
 } from "./protocol/network/app-relay-registry"
 import { HEX_64 as HEX_PUBKEY_PATTERN } from "./protocol/kernel/hex"
+import { conduitBuildInfo, normalizeRepositoryUrl } from "./build-info"
 
 // Configuration for @conduit/core.
 //
@@ -17,13 +18,14 @@ import { HEX_64 as HEX_PUBKEY_PATTERN } from "./protocol/kernel/hex"
 // thing in its entry file. Until then every read of `config` throws.
 //
 // This file is also the one place relay endpoints are written down (the relay
-// policy check enforces that), so it carries the relay set of the first-party
-// Conduit apps as a preset: the CANONICAL_* constants and
-// `conduitAppConfigInput`. A template app passes its own relays instead.
+// policy check enforces that), so it carries a relay set as a preset: the
+// CANONICAL_* constants and `conduitAppConfigInput`. An app may pass its own
+// relays instead.
 //
-// The store settings (`ConduitSettingsInput`: product name, catalog, checkout,
-// tips) are plain values an app writes in code, not environment variables.
-// Each has a default, so an app passes only the ones it changes.
+// The store settings (`ConduitSettingsInput`: store name and links, catalog,
+// checkout, tips) are plain values an app writes in code, not environment
+// variables. Each has a neutral default, so an app passes only the ones it
+// changes.
 
 export {
   APP_RELAY_REGISTRY_VERSION,
@@ -38,7 +40,7 @@ export {
 export const CANONICAL_APP_RELAY_DEFINITIONS: readonly AppRelayDefinition[] = [
   {
     url: "wss://relay.conduit.market",
-    fallbackName: "Conduit Marketplace Relay",
+    fallbackName: "Marketplace Relay",
     fallbackIconUrl: "/images/logo/logo-icon.svg",
     read: true,
     write: true,
@@ -89,7 +91,7 @@ export const CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS = CANONICAL_APP_READ_RELAYS
 /**
  * Clave's push-wake proxy only watches this relay. Keep it in the Nostr
  * Connect pairing set so a backgrounded Clave (iOS) is woken for later sign
- * requests; it is not a general read or write relay for Conduit.
+ * requests; it is not a general read or write relay for the apps.
  */
 export const CLAVE_PUSH_RELAY = "wss://relay.powr.build"
 export const CANONICAL_COMMERCE_DISCOVERY_RELAYS =
@@ -140,41 +142,8 @@ export const HISTORICAL_COMPATIBILITY_ORDER_RELAYS = [
 export const RETIRED_CONDUIT_RELAY_URL = "wss://conduit-congee.fly.dev"
 const RETIRED_DEFAULT_RELAYS = new Set([RETIRED_CONDUIT_RELAY_URL])
 const FALLBACK_RELAY_URL = CANONICAL_APP_BACKPLANE_RELAYS[0]!
-const OFFICIAL_PRODUCTION_APP_HOSTNAMES = new Set([
-  "shop.conduit.market",
-  "sell.conduit.market",
-])
-const SIGNET_PAGES_PROJECT_HOSTNAMES = [
-  "conduit-market-signet.pages.dev",
-  "conduit-merchant-signet.pages.dev",
-] as const
-const PUBLIC_REPO_ISSUES_URL =
-  "https://github.com/Conduit-BTC/conduit-mono/issues"
-const CONDUIT_RELAY_DEBUG_BANNER = [
-  "\x1b[38;2;187;0;255m                 ⣾⣿⡆",
-  "            ⢰⣿⣷  ⣿⣿⡇ ⣼⣿⣷",
-  "            ⢸⣿⣿  ⣿⣿⡇ ⣿⣿⣿",
-  "            ⢸⣿⣿  ⣿⣿⡇ ⣿⣿⣿",
-  "            ⢸⣿⣿  ⣿⣿⡇ ⣿⣿⣿",
-  "        ⣠⡀  ⢸⣿⣿  ⣿⣿⡇ ⣿⣿⣿  ⢀⣠⡀",
-  "        ⣿⣿⡆ ⢸⣿⣿  ⣿⣿⡇ ⣿⣿⣿ ⢠⣾⣿⡇",
-  "        ⣿⣿⣏ ⢸⣿⣿⣄⣰⣿⣿⣧⣀⣿⣿⣿ ⢸⣿⣿⡇",
-  "        ⣿⣿⣷⣀⣼⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣄⣼⣿⣿⡇",
-  "        ⣿⣿⣿⣿⣿⣿⣿⣿⣿⠏ ⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇",
-  "        ⣿⣿⣿⣿⣿⣿⣿⡿⠁ ⠸⠿⠿⠿⣿⣿⣿⣿⣿⣿⠁",
-  "        ⠸⣿⣿⣿⣿⣿⡏      ⣠⣿⣿⣿⣿⣿⡟",
-  "         ⠹⣿⣿⣿⣿⣿⣿⣿⡿ ⢀⣾⣿⣿⣿⣿⣿⡿⠁",
-  "          ⠘⢿⣿⣿⣿⣿⣿⣇⣰⣿⣿⣿⣿⣿⡿⠋",
-  "            ⠈⠛⠿⢿⣿⣿⣿⣿⣿⠿⠟⠋",
-  "",
-  "      ____ ___  _   _ ____  _   _ ___ _____",
-  "     / ___/ _ \\| \\ | |  _ \\| | | |_ _|_   _|",
-  "    | |  | | | |  \\| | | | | | | || |  | |",
-  "    | |__| |_| | |\\  | |_| | |_| || |  | |",
-  "     \\____\\___/|_| \\_|____/ \\___/|___| |_|",
-  "",
-  "                 RELAY MAP\x1b[0m",
-].join("\n")
+const CONFIG_ERROR_PREFIX = "@conduit/core config:"
+const RELAY_DEBUG_BANNER = "RELAY MAP"
 
 function uniqueConfiguredRelayUrls(urls: readonly string[]): string[] {
   return uniqueRelayUrlsExcluding(urls, RETIRED_DEFAULT_RELAYS)
@@ -285,12 +254,16 @@ export function resolveE2ePublicZapReceiptHints(
 /**
  * Fail closed when trusted build metadata and the host receiving the compiled
  * bundle disagree. This guards accidental profile drift; it does not replace
- * Cloudflare release-access controls.
+ * Cloudflare release-access controls. `productionHostnames` are the hosts of
+ * the store's own URLs (exact match), `stagingHostnames` the hosts of its
+ * staging deployments (the host or a subdomain of it).
  */
 export function resolveDmCompatibilityOrderRoutingEnabled(input: {
   profileEnabled: boolean
   deploymentProfile: string
   runtimeHostname?: string | null
+  productionHostnames?: readonly string[]
+  stagingHostnames?: readonly string[]
 }): boolean {
   if (!input.profileEnabled) return false
 
@@ -300,12 +273,12 @@ export function resolveDmCompatibilityOrderRoutingEnabled(input: {
     .toLowerCase()
     .replace(/\.+$/, "")
 
-  if (OFFICIAL_PRODUCTION_APP_HOSTNAMES.has(runtimeHostname)) {
+  if (input.productionHostnames?.includes(runtimeHostname)) {
     return deploymentProfile === "production"
   }
 
   if (
-    SIGNET_PAGES_PROJECT_HOSTNAMES.some(
+    input.stagingHostnames?.some(
       (projectHostname) =>
         runtimeHostname === projectHostname ||
         runtimeHostname.endsWith(`.${projectHostname}`)
@@ -366,9 +339,10 @@ function logRelayDebugConfig(input: {
 }): void {
   if (typeof window === "undefined") return
 
+  const sourceUrl = normalizeRepositoryUrl(conduitBuildInfo.sourceUrl)
   console.log(
     [
-      CONDUIT_RELAY_DEBUG_BANNER,
+      RELAY_DEBUG_BANNER,
       "",
       "Code defaults:",
       formatRelayDebugList(input.codeDefaults),
@@ -406,8 +380,9 @@ function logRelayDebugConfig(input: {
       formatRelayDebugList(input.resolved.dmInboxDefaultRelayUrls),
       "  zapRelayUrls:",
       formatRelayDebugList(input.resolved.zapRelayUrls),
-      "",
-      `Have feedback? Submit an issue: ${PUBLIC_REPO_ISSUES_URL}`,
+      ...(sourceUrl
+        ? ["", `Have feedback? Submit an issue: ${sourceUrl}/issues`]
+        : []),
     ].join("\n")
   )
 }
@@ -456,16 +431,48 @@ export interface ConduitNetworkConfigInput {
  */
 export interface ConduitSettingsInput {
   app?: {
-    /** The product name used in interface text. Default "Conduit". */
+    /** The store name used in interface text. Default "My Shop". */
     name?: string
+    /**
+     * The shop's public address, an http(s) origin such as
+     * "https://shop.example.com". Used for canonical and share links, the
+     * public zap note and the shop's NIP-89 handler. Default: none (those
+     * links are left out).
+     */
+    shopUrl?: string | null
+    /**
+     * The seller app's address, an http(s) origin. Order notifications sent
+     * to a seller link to its order page there. Default: none (no link).
+     */
+    sellerAppUrl?: string | null
+    /**
+     * The value the shop puts in Nostr `client` tags, and the default d-tag
+     * of its NIP-89 handler: letters, digits, ".", "_" or "-". Default: the
+     * store name in lowercase with "-" between words ("my-shop").
+     */
+    clientTag?: string
+    /**
+     * Preview deployments of the shop and the seller app, as
+     * [shop host, seller app host] pairs; a host matches itself and its
+     * subdomains. Links between the two apps stay inside the pair they were
+     * made on. Default: none.
+     */
+    previewHostPairs?: readonly (readonly [string, string])[]
+    /**
+     * Hosts of staging deployments (a host matches itself and its
+     * subdomains): the validated-order compatibility lane runs there only
+     * with the staging deployment profile. Default: none.
+     */
+    stagingHosts?: readonly string[]
   }
   catalog?: {
     /**
      * The catalog source a shopper starts on: sellers they follow
-     * ("following"), the curated list ("conduit"), or both ("combined").
+     * ("following"), the curated list ("curated"), or both ("combined").
+     * "conduit", the earlier name of "curated", is still accepted.
      * Default "combined".
      */
-    defaultSource?: ProductCatalogSourceMode
+    defaultSource?: ProductCatalogSourceMode | "conduit"
     /**
      * The app's curated seller list, as 64-character lowercase hex public
      * keys. Default: empty.
@@ -496,8 +503,9 @@ export interface ConduitSettingsInput {
   }
   tips?: {
     /**
-     * Whether the apps show the "Leave a Tip" entry (tips go to the Conduit
-     * project). When false no tip can be prepared. Default true.
+     * Whether the apps show the "Leave a Tip" entry (tips go to the fixed
+     * project address in core, not to the store). When false no tip can be
+     * prepared. Default true.
      */
     enabled?: boolean
   }
@@ -514,7 +522,9 @@ export interface ConduitConfigInput extends ConduitSettingsInput {
   nip89?: {
     marketPubkey?: string | null
     merchantPubkey?: string | null
+    /** Default: `app.clientTag`. */
     marketDTag?: string
+    /** Default: `app.clientTag` followed by "-merchant". */
     merchantDTag?: string
   }
   /** The validated-order compatibility lane. Off unless given. */
@@ -536,7 +546,7 @@ export interface ConduitConfigInput extends ConduitSettingsInput {
 }
 
 const DEFAULT_RELAY_REQUIRED_MESSAGE =
-  "Conduit config: network.defaultRelay is required and must be one relay URL (wss://...). " +
+  `${CONFIG_ERROR_PREFIX} network.defaultRelay is required and must be one relay URL (wss://...). ` +
   "An app reads it from its environment (VITE_DEFAULT_RELAY_URL) and passes it to defineConduitConfig; " +
   "core has no built-in fallback relay."
 
@@ -550,7 +560,7 @@ function resolveSecondInboxRelay(value: unknown): string | null {
       : null
   if (!relay) {
     throw new Error(
-      `Conduit config: network.secondInboxRelay must be one relay URL (wss://...), not ${JSON.stringify(value)}. ` +
+      `${CONFIG_ERROR_PREFIX} network.secondInboxRelay must be one relay URL (wss://...), not ${JSON.stringify(value)}. ` +
         "An app reads it from its environment (VITE_SECOND_INBOX_RELAY_URL); leave it unset for one inbox relay."
     )
   }
@@ -561,7 +571,7 @@ function resolveSecondInboxRelay(value: unknown): string | null {
 // extra value a compile error.
 const CATALOG_SOURCE_MODES = Object.keys({
   following: true,
-  conduit: true,
+  curated: true,
   combined: true,
 } satisfies Record<
   ProductCatalogSourceMode,
@@ -584,28 +594,112 @@ function resolveBooleanSetting(
   if (value === undefined || value === null) return fallback
   if (typeof value !== "boolean") {
     throw new Error(
-      `Conduit config: ${key} must be true or false, not ${JSON.stringify(value)}.`
+      `${CONFIG_ERROR_PREFIX} ${key} must be true or false, not ${JSON.stringify(value)}.`
     )
   }
   return value
 }
 
+/** An http(s) origin setting: unset or "" is null; anything else must parse. */
+function resolveOriginSetting(value: unknown, key: string): string | null {
+  if (value === undefined || value === null) return null
+  if (typeof value === "string" && !value.trim()) return null
+  let url: URL | null
+  try {
+    url = typeof value === "string" ? new URL(value.trim()) : null
+  } catch {
+    url = null
+  }
+  if (
+    !url ||
+    (url.protocol !== "https:" && url.protocol !== "http:") ||
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} ${key} must be an http(s) origin such as "https://shop.example.com", not ${JSON.stringify(value)}.`
+    )
+  }
+  return url.origin
+}
+
+const HOSTNAME_PATTERN = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/
+
+function resolveHostList(value: unknown, key: string): string[] {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) {
+    throw new Error(`${CONFIG_ERROR_PREFIX} ${key} must be a list of hosts.`)
+  }
+  return value.map((host: unknown, index) => {
+    if (typeof host !== "string" || !HOSTNAME_PATTERN.test(host)) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be a lowercase host name, not ${JSON.stringify(host)}.`
+      )
+    }
+    return host
+  })
+}
+
+function resolveHostPairs(
+  value: unknown,
+  key: string
+): Array<readonly [string, string]> {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) {
+    throw new Error(`${CONFIG_ERROR_PREFIX} ${key} must be a list of pairs.`)
+  }
+  return value.map((pair: unknown, index) => {
+    if (!Array.isArray(pair) || pair.length !== 2) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be a [shop host, seller app host] pair.`
+      )
+    }
+    const [shop, seller] = resolveHostList(pair, `${key}[${index}]`)
+    return [shop!, seller!] as const
+  })
+}
+
+const CLIENT_TAG_PATTERN = /^[A-Za-z0-9._-]{1,128}$/
+
+/** The default client tag: the store name in lowercase, words joined by "-". */
+function clientTagFromName(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 128) || "shop"
+  )
+}
+
 function resolveConduitSettings(
   input: ConduitSettingsInput
 ): Pick<ConduitConfig, "app" | "catalog" | "checkout" | "tips"> {
-  const name: unknown = input.app?.name ?? "Conduit"
+  const name: unknown = input.app?.name ?? "My Shop"
   if (typeof name !== "string" || !name.trim()) {
     throw new Error(
-      `Conduit config: app.name must be a non-empty string, not ${JSON.stringify(name)}.`
+      `${CONFIG_ERROR_PREFIX} app.name must be a non-empty string, not ${JSON.stringify(name)}.`
+    )
+  }
+  const clientTag: unknown = input.app?.clientTag ?? clientTagFromName(name)
+  if (typeof clientTag !== "string" || !CLIENT_TAG_PATTERN.test(clientTag)) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} app.clientTag must be 1 to 128 letters, digits, ".", "_" or "-", not ${JSON.stringify(clientTag)}.`
     )
   }
 
-  const defaultSource: unknown = input.catalog?.defaultSource ?? "combined"
+  const requestedSource: unknown = input.catalog?.defaultSource ?? "combined"
+  // "conduit" is the earlier name of the curated source.
+  const defaultSource =
+    requestedSource === "conduit" ? "curated" : requestedSource
   if (
     !CATALOG_SOURCE_MODES.includes(defaultSource as ProductCatalogSourceMode)
   ) {
     throw new Error(
-      `Conduit config: catalog.defaultSource must be one of ${quotedList(CATALOG_SOURCE_MODES)}, not ${JSON.stringify(defaultSource)}.`
+      `${CONFIG_ERROR_PREFIX} catalog.defaultSource must be one of ${quotedList(CATALOG_SOURCE_MODES)}, not ${JSON.stringify(defaultSource)}.`
     )
   }
 
@@ -613,13 +707,13 @@ function resolveConduitSettings(
     input.catalog?.curatedMerchantPubkeys ?? []
   if (!Array.isArray(curatedMerchantPubkeys)) {
     throw new Error(
-      "Conduit config: catalog.curatedMerchantPubkeys must be a list of hex public keys."
+      `${CONFIG_ERROR_PREFIX} catalog.curatedMerchantPubkeys must be a list of hex public keys.`
     )
   }
   curatedMerchantPubkeys.forEach((pubkey: unknown, index) => {
     if (typeof pubkey !== "string" || !HEX_PUBKEY_PATTERN.test(pubkey)) {
       throw new Error(
-        `Conduit config: catalog.curatedMerchantPubkeys[${index}] must be a 64-character lowercase hex public key, not ${JSON.stringify(pubkey)}.`
+        `${CONFIG_ERROR_PREFIX} catalog.curatedMerchantPubkeys[${index}] must be a 64-character lowercase hex public key, not ${JSON.stringify(pubkey)}.`
       )
     }
   })
@@ -627,19 +721,35 @@ function resolveConduitSettings(
   const flows: unknown = input.checkout?.flows ?? CHECKOUT_FLOWS
   if (!Array.isArray(flows) || flows.length === 0) {
     throw new Error(
-      `Conduit config: checkout.flows must list at least one of ${quotedList(CHECKOUT_FLOWS)}.`
+      `${CONFIG_ERROR_PREFIX} checkout.flows must list at least one of ${quotedList(CHECKOUT_FLOWS)}.`
     )
   }
   for (const flow of flows as unknown[]) {
     if (!CHECKOUT_FLOWS.includes(flow as ConduitCheckoutFlow)) {
       throw new Error(
-        `Conduit config: checkout.flows may only contain ${quotedList(CHECKOUT_FLOWS)}, not ${JSON.stringify(flow)}.`
+        `${CONFIG_ERROR_PREFIX} checkout.flows may only contain ${quotedList(CHECKOUT_FLOWS)}, not ${JSON.stringify(flow)}.`
       )
     }
   }
 
   return {
-    app: { name: name.trim() },
+    app: {
+      name: name.trim(),
+      shopUrl: resolveOriginSetting(input.app?.shopUrl, "app.shopUrl"),
+      sellerAppUrl: resolveOriginSetting(
+        input.app?.sellerAppUrl,
+        "app.sellerAppUrl"
+      ),
+      clientTag,
+      previewHostPairs: resolveHostPairs(
+        input.app?.previewHostPairs,
+        "app.previewHostPairs"
+      ),
+      stagingHosts: resolveHostList(
+        input.app?.stagingHosts,
+        "app.stagingHosts"
+      ),
+    },
     catalog: {
       defaultSource: defaultSource as ProductCatalogSourceMode,
       curatedMerchantPubkeys: [...(curatedMerchantPubkeys as string[])],
@@ -693,7 +803,7 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
   for (const relay of registry) {
     if (!normalizeConfiguredRelayUrl(relay.url)) {
       throw new Error(
-        `Conduit config: network.appRelays contains an invalid relay URL: ${JSON.stringify(relay.url)}`
+        `${CONFIG_ERROR_PREFIX} network.appRelays contains an invalid relay URL: ${JSON.stringify(relay.url)}`
       )
     }
   }
@@ -756,6 +866,7 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
   const dmCompatibilityOrderRelayUrls = uniqueConfiguredRelayUrls(
     registryUrls((relay) => relay.privateInbox)
   ).filter((url) => commerceDmFallbackRelaySet.has(url))
+  const settings = resolveConduitSettings(input)
   const dmCompatibilityOrderRoutingEnabled =
     resolveDmCompatibilityOrderRoutingEnabled({
       profileEnabled:
@@ -764,6 +875,10 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
         input.dmCompatibilityOrderRouting?.deploymentProfile ?? "",
       runtimeHostname:
         input.dmCompatibilityOrderRouting?.runtimeHostname ?? null,
+      productionHostnames: [settings.app.shopUrl, settings.app.sellerAppUrl]
+        .filter((origin): origin is string => !!origin)
+        .map((origin) => new URL(origin).hostname),
+      stagingHostnames: settings.app.stagingHosts,
     })
 
   const resolved: ConduitConfig = {
@@ -816,13 +931,14 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
       relayUrl,
     nip89MarketPubkey: input.nip89?.marketPubkey?.trim() || null,
     nip89MerchantPubkey: input.nip89?.merchantPubkey?.trim() || null,
-    nip89MarketDTag: input.nip89?.marketDTag?.trim() || "conduit-market",
-    nip89MerchantDTag: input.nip89?.merchantDTag?.trim() || "conduit-merchant",
+    nip89MarketDTag: input.nip89?.marketDTag?.trim() || settings.app.clientTag,
+    nip89MerchantDTag:
+      input.nip89?.merchantDTag?.trim() || `${settings.app.clientTag}-merchant`,
     checkoutPricingPolicy:
       input.checkoutPricingPolicy === "invoice-historical-1pct-v1"
         ? "invoice-historical-1pct-v1"
         : "signed-v1",
-    ...resolveConduitSettings(input),
+    ...settings,
   }
 
   return applyE2eRelayIsolation(
@@ -935,9 +1051,10 @@ export function isConduitConfigured(): boolean {
 }
 
 /**
- * The raw environment of a first-party Conduit app, one string per variable
- * ("" when unset), and the app's store settings. The app's env.ts fills it
- * from `import.meta.env`; scripts and tests fill it from `process.env`.
+ * The raw environment of an app that uses the preset above, one string per
+ * variable ("" when unset), and the app's store settings. The app's env.ts
+ * fills it from `import.meta.env`; scripts and tests fill it from
+ * `process.env`.
  */
 export interface ConduitAppEnv {
   /** Vite mode (MODE). */
@@ -990,9 +1107,9 @@ export interface ConduitAppEnv {
 }
 
 /**
- * The first-party Conduit apps' settings: the canonical relay set above plus
- * the overrides their environment may carry. `VITE_DEFAULT_RELAY_URL`
- * overrides the default relay; unset (or unusable) it is the first Conduit
+ * Settings for an app that uses the preset: the canonical relay set above
+ * plus the overrides its environment may carry. `VITE_DEFAULT_RELAY_URL`
+ * overrides the default relay; unset (or unusable) it is the first
  * backplane relay. `VITE_SECOND_INBOX_RELAY_URL` adds a second relay to new
  * private inboxes; a malformed value throws.
  */
@@ -1046,7 +1163,7 @@ export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
 }
 
 /**
- * Configure core for a first-party Conduit app from its raw environment and
+ * Configure core for an app that uses the preset, from its raw environment and
  * print the relay map to the browser console.
  */
 export function configureConduitApp(env: ConduitAppEnv): ConduitConfig {
@@ -1106,7 +1223,7 @@ export function getRelayBucketConfigs(
   return [
     {
       id: "app_backplane",
-      label: "Conduit infrastructure",
+      label: `${cfg.app.name} infrastructure`,
       relayUrls: cfg.appBackplaneRelayUrls,
     },
     {

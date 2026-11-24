@@ -617,7 +617,7 @@ export function getLightningNetworkMismatchMessage(
         ? "signet/testnet"
         : lightningNetwork
 
-  return `This invoice is for ${actual}, but Conduit is currently running in ${expectedLabel} mode.`
+  return `This invoice is for ${actual}, but this app is currently running in ${expectedLabel} mode.`
 }
 
 export function decodeLightningInvoiceAmount(

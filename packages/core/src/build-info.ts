@@ -26,7 +26,7 @@ export function normalizeRepositoryUrl(sourceUrl: string): string {
 export function getCommitUrl(
   info: Pick<ConduitBuildInfo, "commitSha" | "sourceUrl">
 ): string | null {
-  if (!info.commitSha) return null
+  if (!info.commitSha || !info.sourceUrl) return null
   return `${normalizeRepositoryUrl(info.sourceUrl)}/commit/${info.commitSha}`
 }
 
@@ -37,9 +37,8 @@ export const conduitBuildInfo: ConduitBuildInfo = Object.freeze({
     clean(import.meta.env.VITE_BUILD_COMMIT)?.slice(0, 12) ?? null,
   branch: clean(import.meta.env.VITE_BUILD_BRANCH),
   buildTime: clean(import.meta.env.VITE_BUILD_TIME),
-  sourceUrl:
-    clean(import.meta.env.VITE_SOURCE_URL) ??
-    "https://github.com/Conduit-BTC/conduit-mono",
+  // The app's source repository; "" when the build names none.
+  sourceUrl: clean(import.meta.env.VITE_SOURCE_URL) ?? "",
   releaseChannel: clean(import.meta.env.VITE_RELEASE_CHANNEL) ?? "unknown",
   deploymentProfile:
     clean(import.meta.env.VITE_DEPLOYMENT_PROFILE) ?? "unknown",

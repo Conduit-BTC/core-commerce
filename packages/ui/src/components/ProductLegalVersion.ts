@@ -1,5 +1,10 @@
-export const PRODUCT_PRIVACY_PATH = "/privacy-policy" as const
-export const PRODUCT_TERMS_PATH = "/terms-of-service" as const
+// The first-party apps' legal versions and hosts. The paths are in
+// legal-paths.ts and re-exported here for the archived legal versions.
+export {
+  PRODUCT_PRIVACY_PATH,
+  PRODUCT_TERMS_PATH,
+  isProductLegalPath,
+} from "./legal-paths"
 
 export const PRODUCT_PRIVACY_CANONICAL_URL =
   "https://shop.conduit.market/privacy-policy" as const
@@ -17,11 +22,6 @@ export const PRODUCT_LEGAL_EFFECTIVE_DATE_LABEL = "September 17, 2026" as const
 export const PRODUCT_LEGAL_LAST_UPDATED_DATE = "2026-09-17" as const
 export const PRODUCT_LEGAL_LAST_UPDATED_DATE_LABEL =
   "September 17, 2026" as const
-
-const PRODUCT_LEGAL_PATHS = new Set<string>([
-  PRODUCT_PRIVACY_PATH,
-  PRODUCT_TERMS_PATH,
-])
 
 const OFFICIAL_PRODUCT_HOSTS = new Set<string>([
   "shop.conduit.market",
@@ -67,16 +67,6 @@ export const PRODUCT_LEGAL_VERSION_HISTORY = Object.freeze([
       "packages/ui/src/legal/versions/product-legal-v1.3-2026-09-17.tsx",
   }),
 ])
-
-export function isProductLegalPath(pathname: string): boolean {
-  // TanStack Router's default `trailingSlash: "never"` treats trailing-slash
-  // variants as the same route. Match that behavior before app startup so a
-  // direct legal load cannot boot product providers while the router still
-  // renders a legal document.
-  const routerPathname =
-    pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname
-  return PRODUCT_LEGAL_PATHS.has(routerPathname)
-}
 
 export function isOfficialProductHostname(hostname: string): boolean {
   return OFFICIAL_PRODUCT_HOSTS.has(hostname.trim().toLowerCase())

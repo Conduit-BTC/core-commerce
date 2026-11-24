@@ -1,4 +1,5 @@
 import { planLegacyDirectMessageRead } from "../runtime/commerce-read-relay-plan"
+import { getOrderCompanionRules } from "../runtime/nip89-app-identity"
 import type { RelayTarget } from "../../protocol/network/relay-authority"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
@@ -581,6 +582,7 @@ export class CommerceInbox {
               const message = projectDirectOrFileRumor(
                 rumor,
                 this.store.principal,
+                getOrderCompanionRules(),
                 record
               ).message
               projection = { kind: "direct", message }

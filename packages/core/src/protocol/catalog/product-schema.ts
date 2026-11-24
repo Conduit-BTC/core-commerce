@@ -6,7 +6,7 @@ import { shippingMoneyToMinorUnits } from "../shipping/shipping-policy-model"
 /** Longest product title, in UTF-16 code units, for listings and variations. */
 export const MAX_PRODUCT_TITLE_LENGTH = 200
 
-/** Conduit product extension; not an Open Markets physical-property tag. */
+/** Product extension of the commerce protocol; not an Open Markets physical-property tag. */
 export const productShippingAdjustmentsSchema = z
   .object({
     weightAllowanceGrams: z

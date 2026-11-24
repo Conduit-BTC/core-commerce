@@ -1092,7 +1092,7 @@ export async function signAndPublishProductWriteBundle(
       : null
     const canonicalConduitRelayUrl = config.appBackplaneRelayUrls[0]
     if (deletionEvent && !canonicalConduitRelayUrl) {
-      throw new Error("Canonical Conduit relay is not configured")
+      throw new Error("Canonical app relay is not configured")
     }
     const deletionJob =
       deletionEvent && currentWriteRelayPlan

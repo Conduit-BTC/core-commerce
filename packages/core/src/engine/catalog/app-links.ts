@@ -5,13 +5,12 @@ import { parseCheckoutIntentFragment } from "../shop/checkout-intent"
 import {
   type ConduitBrowserLocation,
   type ConduitAppTarget,
-  PRODUCTION_ORIGINS,
-  APP_HOST_PAIRS,
   LOCAL_PORT_PAIRS,
   isConduitAppOrigin,
   isConduitMarketOrigin,
   type MarketCheckoutLinkItem,
 } from "../../protocol/kernel/app-links"
+import { getConfiguredAppOrigins } from "../runtime/nip89-app-identity"
 
 const CLOUDFLARE_PAGES_BRANCH_ALIAS_MAX_LENGTH = 28
 
@@ -42,25 +41,30 @@ function replaceHostSuffix(
   return `${hostname.slice(0, -sourceHost.length)}${targetHost}`
 }
 
-/** Resolve the paired Market or Merchant origin for the current deployment. */
+/**
+ * Resolve the paired Market or Merchant origin for the current deployment:
+ * the current origin when it is one, the paired preview or local host, or
+ * else the store setting's URL (null when that is not set).
+ */
 export function inferConduitAppOrigin(
   target: ConduitAppTarget,
   location: ConduitBrowserLocation | undefined = typeof window === "undefined"
     ? undefined
     : window.location,
   deploymentBranch?: string
-): string {
-  if (!location) return PRODUCTION_ORIGINS[target]
+): string | null {
+  const origins = getConfiguredAppOrigins()
+  if (!location) return origins[target]
 
   const { hostname, protocol, port } = location
   const currentOrigin = `${protocol}//${hostname}${port ? `:${port}` : ""}`
-  if (isConduitAppOrigin(currentOrigin, target)) return currentOrigin
+  if (isConduitAppOrigin(currentOrigin, target, origins)) return currentOrigin
 
   const sourceIndex = target === "merchant" ? 0 : 1
   const targetIndex = target === "merchant" ? 1 : 0
   const previewBranchAlias = cloudflarePagesBranchAlias(deploymentBranch)
 
-  for (const pair of APP_HOST_PAIRS) {
+  for (const pair of origins.previewHostPairs) {
     const pairedHostname = replaceHostSuffix(
       hostname,
       pair[sourceIndex],
@@ -76,7 +80,7 @@ export function inferConduitAppOrigin(
     }
   }
 
-  return PRODUCTION_ORIGINS[target]
+  return origins[target]
 }
 
 /** Build a stable Market product URL from a kind-30402 address coordinate. */
@@ -91,7 +95,7 @@ export function buildMarketProductShareUrl(
   } catch {
     throw new Error("Product share URL requires an absolute Market origin.")
   }
-  if (!isConduitMarketOrigin(url)) {
+  if (!isConduitMarketOrigin(url, getConfiguredAppOrigins())) {
     throw new Error("Product share URL requires a safe Market origin.")
   }
 
@@ -107,7 +111,7 @@ function checkoutLinkBase(marketOrigin: string, partner?: string): URL {
   } catch {
     throw new Error("Checkout link requires an absolute Market origin.")
   }
-  if (!isConduitMarketOrigin(url))
+  if (!isConduitMarketOrigin(url, getConfiguredAppOrigins()))
     throw new Error("Checkout link requires a safe Market origin.")
   if (partner !== undefined && !isCheckoutPartnerCode(partner))
     throw new Error("Checkout link requires a valid partner code.")

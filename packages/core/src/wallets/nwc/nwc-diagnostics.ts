@@ -107,7 +107,7 @@ export function getNwcRelayDiagnostics(
         severity: "error",
         title: "NWC relay URL is invalid",
         detail:
-          "The saved wallet connection includes a relay URL Conduit cannot parse.",
+          "The saved wallet connection includes a relay URL this app cannot parse.",
         action: "Replace this wallet connection with a new NWC app connection.",
         safeManualFallback: true,
       })
@@ -123,7 +123,7 @@ export function getInvalidNwcUriDiagnostic(): NwcDiagnostic {
     severity: "error",
     title: "Invalid NWC connection string",
     detail:
-      "Conduit could not parse this nostr+walletconnect:// connection string.",
+      "This app could not parse this nostr+walletconnect:// connection string.",
     action: "Copy a fresh NWC app connection from your Lightning wallet.",
     safeManualFallback: true,
   }
@@ -137,7 +137,7 @@ function getNwcRelayUnreachableDiagnostic(
     severity: "warning",
     title: "NWC relay unreachable",
     detail:
-      "Conduit could not confirm this wallet connection through its NWC relay.",
+      "This app could not confirm this wallet connection through its NWC relay.",
     action:
       "Retry after the wallet relay is online or replace this wallet connection.",
     relayHosts: sanitizeNwcRelayHosts(connection.relays),
@@ -169,7 +169,7 @@ export type NwcWalletRefusalErrorCode =
   (typeof NWC_WALLET_REFUSAL_ERROR_CODES)[number]
 
 /**
- * Diagnostic codes that only occur before Conduit asks the wallet to pay, so
+ * Diagnostic codes that only occur before the app asks the wallet to pay, so
  * the invoice is provably untouched and another rail may take it.
  */
 const NWC_PRE_PUBLISH_DIAGNOSTIC_CODES: readonly NwcDiagnosticCode[] = [
@@ -221,7 +221,7 @@ export function classifyNwcPaymentError(
       severity: "error",
       title: "Invoice amount mismatch",
       detail:
-        "The Lightning invoice amount did not match the checkout quote, so Conduit did not ask the wallet to pay it.",
+        "The Lightning invoice amount did not match the checkout quote, so the app did not ask the wallet to pay it.",
       action: "Refresh checkout and request a new invoice before paying.",
       safeManualFallback: true,
     }
@@ -291,7 +291,7 @@ export function classifyNwcPaymentError(
       code: "relay_unreachable",
       severity: "warning",
       title: "NWC relay unreachable",
-      detail: "Conduit could not reach the wallet relay before payment moved.",
+      detail: "This app could not reach the wallet relay before payment moved.",
       action:
         "Retry after the wallet relay is online, replace the wallet connection, or pay the invoice manually.",
       relayHosts,
@@ -305,7 +305,7 @@ export function classifyNwcPaymentError(
       severity: "warning",
       title: "Wallet payment timed out",
       detail:
-        "The wallet request timed out after Conduit asked the wallet to pay. The payment may still have moved.",
+        "The wallet request timed out after the app asked the wallet to pay. The payment may still have moved.",
       action:
         "Check your wallet before retrying or paying another invoice to avoid duplicate payment.",
       relayHosts,

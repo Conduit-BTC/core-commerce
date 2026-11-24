@@ -322,7 +322,7 @@ function isApprovedPersistedRelayTarget(
  *
  * Author write targets are already approved by the authenticated planner, so
  * its explicit owner-selected `ws://` relays remain valid. Untrusted source hints
- * must be public WSS or match that plan. The canonical Conduit target remains
+ * must be public WSS or match that plan. The canonical app relay target remains
  * mandatory and public-WSS-only except for the exact configured loopback relay
  * in explicit E2E isolation.
  */
@@ -362,7 +362,7 @@ export function planProductDeletionRelays(
     )
     if (!canonicalRelayUrl) {
       throw new Error(
-        "Canonical Conduit relay must match the configured E2E loopback relay"
+        "Canonical app relay must match the configured E2E loopback relay"
       )
     }
 
@@ -401,7 +401,7 @@ export function planProductDeletionRelays(
     normalizeConfiguredE2eLoopbackRelayUrl(input.canonicalConduitRelayUrl)
   if (!canonicalRelayUrl) {
     throw new Error(
-      "Canonical Conduit relay must use a public secure wss:// URL or the configured E2E loopback relay"
+      "Canonical app relay must use a public secure wss:// URL or the configured E2E loopback relay"
     )
   }
 

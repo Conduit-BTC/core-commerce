@@ -32,8 +32,28 @@ export const conduitConfig = configureConduitApp({
   nip89MarketPubkey: import.meta.env.VITE_NIP89_MARKET_PUBKEY ?? "",
   nip89MerchantPubkey: import.meta.env.VITE_NIP89_MERCHANT_PUBKEY ?? "",
   nip89MarketDTag: import.meta.env.VITE_NIP89_MARKET_D_TAG ?? "",
-  nip89MerchantDTag: import.meta.env.VITE_NIP89_MERCHANT_D_TAG ?? "",
+  // Core's default d-tag follows the client tag; this app keeps its own.
+  nip89MerchantDTag:
+    import.meta.env.VITE_NIP89_MERCHANT_D_TAG || "conduit-merchant",
   checkoutPricingPolicy: import.meta.env.VITE_CHECKOUT_PRICING_POLICY ?? "",
   runtimeHostname:
     typeof window === "undefined" ? null : window.location.hostname,
+  // Store settings: Conduit's name, addresses and client tag, written out so
+  // this app does not depend on core's neutral defaults. They match
+  // apps/market/shop.config.ts.
+  settings: {
+    app: {
+      name: "Conduit",
+      shopUrl: "https://shop.conduit.market",
+      sellerAppUrl: "https://sell.conduit.market",
+      clientTag: "conduit-market",
+      previewHostPairs: [
+        ["conduit-market-coo.pages.dev", "conduit-merchant-33n.pages.dev"],
+      ],
+      stagingHosts: [
+        "conduit-market-signet.pages.dev",
+        "conduit-merchant-signet.pages.dev",
+      ],
+    },
+  },
 })

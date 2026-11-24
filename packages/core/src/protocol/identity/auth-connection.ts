@@ -127,11 +127,13 @@ export function isExactDeliveryRetryScopeCurrent(input: {
   )
 }
 
+/** What a remote signer shows about the app: its name, page origin and icon. */
 export function resolveSignerClientMetadata(
   origin: string | undefined,
-  signerClientIcon?: string
+  signerClientIcon: string | undefined,
+  name: string
 ): ClientMetadata {
-  const metadata: ClientMetadata = { name: "Conduit", url: origin }
+  const metadata: ClientMetadata = { name, url: origin }
   if (!signerClientIcon) return metadata
   try {
     metadata.image = new URL(signerClientIcon, origin).href

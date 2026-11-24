@@ -12,9 +12,10 @@
 // - packages/core/dist as vendor/conduit-core/dist, without source maps, and
 //   a package.json whose exports point at it, installed with a file:
 //   dependency;
-// - templates/shop on top (AGENTS.md, README.md, .env.example and the
-//   standalone build files); its package.json gets the app's and the kit's
-//   dependencies.
+// - templates/shop on top (AGENTS.md, README.md, .env.example, the
+//   standalone build files, the store settings, index.html, neutral icons
+//   and placeholder legal pages); its package.json gets the app's and the
+//   kit's dependencies.
 // The output directory must be outside the repository and absent or empty.
 // Core must be built first (bun run --filter @conduit/core build).
 import { execFileSync } from "node:child_process"
@@ -48,9 +49,14 @@ const APP_LEFT_OUT: Array<[RegExp, string]> = [
     /^(package\.json|tsconfig\.json|vite\.config\.ts|tailwind\.config\.js)$/,
     "replaced by templates/shop",
   ],
+  [/^public\/images\/logo\/logo-full-bg\.svg$/, "Conduit logo artwork"],
 ]
 const KIT_LEFT_OUT: Array<[RegExp, string]> = [
   [/^vite-env\.d\.ts$/, "kit's own env typing (the app's covers it)"],
+  [
+    /^(legal\/versions\/.*|components\/(ProductLegalVersion\.ts|ProductLegalPageLayout\.tsx|ProductPrivacyPolicy\.tsx|ProductTermsOfService\.tsx))$/,
+    "Conduit's legal pages (templates/shop has placeholders)",
+  ],
 ]
 
 // Text that must not appear in the generated project's own files: core or
@@ -63,6 +69,41 @@ export const FORBIDDEN = [
   "scripts/vite",
   "../../scripts/",
   "../../node_modules/",
+]
+
+// Brand scan. Every case-insensitive "conduit" in the generated project's
+// text files (the vendored core included; comments count, they ship too)
+// must be one of these code names or identifiers; anything left is visible
+// Conduit branding and fails `bun run template:check`. Each entry is removed
+// from a line before the line is checked, in this order.
+export const BRAND_ALLOWED: Array<[RegExp, string]> = [
+  // Owner ruling pending: the tip feature pays Conduit's fixed address. The
+  // template turns tips off (tips.enabled: false in shop.config.ts).
+  [
+    /receiver@conduit\.cash|https:\/\/conduit\.cash\/\.well-known\/lnurlp\/receiver|Supporting Conduit's open market mission\.|Conduit's Lightning address is not accepting public zaps\.|A Lightning tip to Conduit\.|A public zap to Conduit|tip Conduit with Lightning/g,
+    "tip recipient (tips are off in the template)",
+  ],
+  [/@conduit\//g, "package names: @conduit/core, @conduit/ui"],
+  [/\bconduit-core\b/g, "the vendored core folder"],
+  [/virtual:conduit-repository-contributors/g, "a build-time module id"],
+  [/\brelay\.conduit\.market\b/g, "the default relay (owner ruling 2)"],
+  [/wss:\/\/conduit-congee\.fly\.dev/g, "a retired relay core filters out"],
+  [
+    /\bconduit-(?:commerce|local-key|remote-signer-vault|remote-signer|auth-operation)\b/g,
+    "browser database and lock names",
+  ],
+  [/\bconduit:[\w:.-]*/g, "browser storage keys and lock names (conduit:...)"],
+  [
+    /\bconduit(?:-shipping-policy|_shipping_table|_shipping_adjustments|_recovery_attempt|-default|\/shopper-presets|\/merchant-shipping-settings|-merchant-shipping-settings|-order-notification|-anon-zap-provider-attestation-v1|-commerce-profile|-inline-shipping)\b/g,
+    "commerce protocol identifiers shared with seller apps (tags, d-tags, file name)",
+  ],
+  [
+    /["'`]conduit["'`]/g,
+    'the quoted word: the "conduit" source alias, the protocol tag name, the retired database name',
+  ],
+  [/\b[Cc]onduit[A-Z]\w*/g, "identifiers: ConduitX, conduitX"],
+  [/\b\w*[a-z0-9]Conduit\w*/g, "identifiers: xConduitY"],
+  [/\b\w*(?:CONDUIT_|_CONDUIT)\w*/g, "identifiers: CONDUIT_X, X_CONDUIT"],
 ]
 
 type Rel = string
@@ -216,6 +257,46 @@ export function findForbidden(project: string): string[] {
   return hits
 }
 
+/**
+ * Lines in the project's text files, the vendored core included (not
+ * node_modules or build output), that name Conduit other than as one of
+ * BRAND_ALLOWED.
+ */
+export function findBrandMentions(project: string): string[] {
+  const hits: string[] = []
+  for (const file of walk(project, ["node_modules", ".git", ".tanstack"])) {
+    if (/^dist\//.test(file) || !isText(file)) continue
+    const lines = readFileSync(join(project, file), "utf8").split("\n")
+    lines.forEach((line, index) => {
+      let rest = line
+      for (const [pattern] of BRAND_ALLOWED) rest = rest.replace(pattern, "")
+      if (/conduit/i.test(rest))
+        hits.push(`${file}:${index + 1}: ${line.trim().slice(0, 160)}`)
+    })
+  }
+  return hits
+}
+
+/**
+ * The kit's re-exports of modules the template leaves out (the kit's index
+ * re-exports the legal pages): `export ... from "./x"` statements whose
+ * target, relative to `file`, is in `leftOutModules` (kit paths without the
+ * extension) are dropped.
+ */
+function withoutExportsOf(
+  text: string,
+  file: Rel,
+  leftOutModules: ReadonlySet<string>
+): string {
+  return text.replace(
+    /^export\s+(?:\*|\{[^}]*\})\s+from\s+"(\.{1,2}\/[^"]+)"\n/gm,
+    (whole, spec: string) =>
+      leftOutModules.has(join(dirname(file), spec).split(sep).join("/"))
+        ? ""
+        : whole
+  )
+}
+
 /** Import specifiers in the vendored core that are not relative paths inside its dist or bare package names. */
 export function findVendorEscapes(project: string): string[] {
   const dist = join(project, CORE_OUT, "dist")
@@ -311,7 +392,13 @@ function main(): void {
 
   // 2. The component kit, as src/ui, with the Tailwind preset beside it.
   const kitRoot = join(repo, KIT)
-  for (const file of listFiles(KIT)) {
+  const kitFiles = listFiles(KIT)
+  const leftOutKitModules = new Set(
+    kitFiles
+      .filter((file) => leftOut(file, KIT_LEFT_OUT))
+      .map((file) => file.replace(/\.tsx?$/, ""))
+  )
+  for (const file of kitFiles) {
     const reason = leftOut(file, KIT_LEFT_OUT)
     if (reason) {
       dropped.set(reason, (dropped.get(reason) ?? 0) + 1)
@@ -322,7 +409,11 @@ function main(): void {
     const text = isText(file)
       ? renameKitMentions(
           rewriteImports(
-            readFileSync(source, "utf8"),
+            withoutExportsOf(
+              readFileSync(source, "utf8"),
+              file,
+              leftOutKitModules
+            ),
             source,
             join(out, target),
             out,

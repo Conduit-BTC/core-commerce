@@ -107,7 +107,7 @@ export class ConduitDB extends Dexie {
     super(databaseName, options)
 
     // The schema restarted at version 1 for this repository. Data in the
-    // earlier `conduit` database is not migrated. Later schema changes add
+    // earlier database (see retired-databases.ts) is not migrated. Later schema changes add
     // `version(2)` and upward as usual.
     this.version(1).stores({
       orders: "id, buyerPubkey, merchantPubkey, status, createdAt",

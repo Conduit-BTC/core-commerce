@@ -62,7 +62,7 @@ function parseLegacyShippingCountryRules(
 }
 
 /**
- * Read-only adapter for Conduit's pre-kind-30406 product shipping tags.
+ * Read-only adapter for the earlier pre-kind-30406 product shipping tags.
  *
  * Callers may use this projection to edit and upgrade a merchant-owned legacy
  * listing. It is never sufficient to authorize direct payment.

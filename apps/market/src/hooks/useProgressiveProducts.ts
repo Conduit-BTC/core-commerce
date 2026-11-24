@@ -250,7 +250,7 @@ export function useProgressiveProducts(
   const usesPerspectiveGraph =
     input.scope === "marketplace" && !!perspectivePubkey
   const firstDegreeDiscoveryEnabled =
-    queryEnabled && usesPerspectiveGraph && catalogSource !== "conduit"
+    queryEnabled && usesPerspectiveGraph && catalogSource !== "curated"
   const networkEnabled =
     input.scope !== "marketplace" || input.networkEnabled !== false
   const streamsNetwork =
@@ -258,7 +258,7 @@ export function useProgressiveProducts(
   const rawSeedAuthorPubkeys =
     input.scope === "marketplace"
       ? (input.seedAuthorPubkeys ??
-        (catalogSource === "conduit"
+        (catalogSource === "curated"
           ? config.catalog.curatedMerchantPubkeys
           : undefined))
       : undefined
@@ -417,7 +417,7 @@ export function useProgressiveProducts(
         : "loading"
 
   const personalizedAuthorCount =
-    usingFallbackPerspective || catalogSource === "conduit"
+    usingFallbackPerspective || catalogSource === "curated"
       ? 0
       : (firstDegreeAuthors?.filter((pubkey) => !fallbackAuthorSet.has(pubkey))
           .length ?? 0)

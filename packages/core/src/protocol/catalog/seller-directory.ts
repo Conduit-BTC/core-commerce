@@ -25,7 +25,7 @@ export function getSellerEligibilityState(input: {
   if (input.authorPubkeys === undefined) {
     return input.followLookupStatus === "error" ? "unavailable" : "loading"
   }
-  if (input.source === "conduit") {
+  if (input.source === "curated") {
     return input.discoveryStale ? "partial" : "ready"
   }
   if (input.followLookupStatus === "error") {

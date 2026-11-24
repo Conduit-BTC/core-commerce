@@ -3,8 +3,11 @@
 // scripts/. Import it before anything else from core.
 //
 // It applies the first-party Conduit settings with the same VITE_* overrides
-// the apps accept, read from the process environment.
+// the apps accept, read from the process environment, and the apps' identity
+// (name, addresses, client tag) from the buyer app's store settings; core's
+// own defaults are neutral.
 import { configureConduitApp } from "../../packages/core/src/config"
+import marketSettings from "../../apps/market/shop.config"
 
 const env = (name: string): string => process.env[name] ?? ""
 
@@ -27,7 +30,8 @@ configureConduitApp({
   nip89MarketPubkey: env("VITE_NIP89_MARKET_PUBKEY"),
   nip89MerchantPubkey: env("VITE_NIP89_MERCHANT_PUBKEY"),
   nip89MarketDTag: env("VITE_NIP89_MARKET_D_TAG"),
-  nip89MerchantDTag: env("VITE_NIP89_MERCHANT_D_TAG"),
+  nip89MerchantDTag: env("VITE_NIP89_MERCHANT_D_TAG") || "conduit-merchant",
   checkoutPricingPolicy: env("VITE_CHECKOUT_PRICING_POLICY"),
   runtimeHostname: null,
+  settings: { app: marketSettings.app },
 })

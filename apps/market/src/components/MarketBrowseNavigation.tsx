@@ -10,16 +10,29 @@ import { SegmentedControl, SegmentedControlItem } from "@conduit/ui"
 export const MARKET_SOURCE_OPTIONS: ProductCatalogSourceMode[] = [
   "combined",
   "following",
-  "conduit",
+  "curated",
 ]
 
-// A function: the product name comes from configuration, which is not
+/**
+ * The product source named in a page address, when it is one. "conduit", the
+ * earlier name of "curated", still opens the curated list.
+ */
+export function parseMarketSource(
+  raw: unknown
+): ProductCatalogSourceMode | undefined {
+  const source = raw === "conduit" ? "curated" : raw
+  return MARKET_SOURCE_OPTIONS.includes(source as ProductCatalogSourceMode)
+    ? (source as ProductCatalogSourceMode)
+    : undefined
+}
+
+// A function: the store name comes from configuration, which is not
 // available while modules are imported.
 function getMarketSourceLabel(option: ProductCatalogSourceMode): string {
   const labels: Record<ProductCatalogSourceMode, string> = {
     combined: `Following + ${config.app.name}`,
     following: "Following",
-    conduit: config.app.name,
+    curated: config.app.name,
   }
   return labels[option]
 }

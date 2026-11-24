@@ -69,9 +69,9 @@ export type DecodedCommerceMessage =
       protocol: "conduit" | "open_markets"
       status: "supported" | "unsupported" | "malformed"
       fields: CommerceFields
-      /** Human-authored content only. Conduit JSON and recovery data never enter here. */
+      /** Human-authored content only. Extension JSON and recovery data never enter here. */
       text?: string
-      /** Only validated Conduit messages can enter existing order actions. */
+      /** Only validated extension messages can enter existing order actions. */
       parsedOrderMessage?: ParsedOrderMessage
     }
 
@@ -390,7 +390,7 @@ export function decodeCommerceMessageRumor(
         parsedOrderMessage.type !== type ||
         (fields.orderId && parsedOrderMessage.orderId !== fields.orderId)
       ) {
-        throw new Error("Conduit message identity mismatch")
+        throw new Error("Commerce message identity mismatch")
       }
       return {
         category: "commerce",

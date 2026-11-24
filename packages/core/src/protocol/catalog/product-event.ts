@@ -919,7 +919,7 @@ function parseProductFields(
       ? signedGeohash
       : undefined
 
-  // Try legacy Conduit JSON content first for already-published listings.
+  // Try legacy JSON content first for already-published listings.
   try {
     if (!legacyContentParsed) throw new Error("Legacy content is not JSON")
     const parsed = legacyContent as Partial<ProductSchema>
@@ -938,7 +938,7 @@ function parseProductFields(
       ...(productTypeTag.format ? { format: productTypeTag.format } : {}),
       ...(visibilityTag ? { visibility: visibilityTag } : {}),
       specifications,
-      // Older Conduit events carried location only in their signed JSON.
+      // Older events carried location only in their signed JSON.
       // A present tag remains authoritative, including an explicit empty tag.
       location: event.tags.some(([name]) => name === "location")
         ? validLocation
