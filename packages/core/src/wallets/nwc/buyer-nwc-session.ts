@@ -128,8 +128,11 @@ type NwcSessionListener = (snapshot: NwcSessionSnapshot) => void
 const NWC_WARM_RELAY_TIMEOUT_MS = 10_000
 const NWC_BALANCE_TIMEOUT_MS = 10_000
 const NWC_PAYMENT_RELAY_CONNECT_TIMEOUTS_MS = [10_000, 15_000, 20_000] as const
+/** A payment waits for a wallet refresh no longer than its last relay connect. */
+const NWC_PAYMENT_WARM_WAIT_MS = 20_000
 
 let clientFactory: NwcSessionClientFactory = createSdkNwcClient
+let paymentWarmWaitMs = NWC_PAYMENT_WARM_WAIT_MS
 
 export class BuyerNwcSession {
   private connection: NwcConnection | null = null
@@ -228,6 +231,21 @@ export class BuyerNwcSession {
     })
 
     return this.warmPromise
+  }
+
+  /**
+   * The snapshot a payment checks. A wallet refresh in flight is awaited
+   * instead of read as unreachable, and a wallet an earlier refresh left
+   * unreachable gets one fresh one. The wait is bounded; on timeout the
+   * snapshot still reads warming and the payment fails before publish.
+   */
+  async settleForPayment(): Promise<NwcSessionSnapshot> {
+    const warming =
+      this.warmPromise ??
+      (this.snapshot.status === "unreachable" ? this.warm() : null)
+    if (warming)
+      await withTimeout(warming, paymentWarmWaitMs, "get_info").catch(() => {})
+    return this.snapshot
   }
 
   async payInvoice(
@@ -923,5 +941,8 @@ function isNwcAmbiguousPaymentError(error: unknown): boolean {
 export const __buyerNwcSessionTestInternals = {
   __setClientFactory(factory: NwcSessionClientFactory | null): void {
     clientFactory = factory ?? createSdkNwcClient
+  },
+  __setPaymentWarmWaitMs(ms: number | null): void {
+    paymentWarmWaitMs = ms ?? NWC_PAYMENT_WARM_WAIT_MS
   },
 }

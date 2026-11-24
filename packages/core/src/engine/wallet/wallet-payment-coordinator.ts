@@ -219,8 +219,9 @@ async function payInvoiceWithNwcProvider(
   const configuredNetwork = getWalletNetworkFromLightningConfig(
     config.lightningNetwork
   )
+  // A wallet refresh in flight (Orders mounting, a balance read) is awaited.
   const readiness = getNwcPaymentReadiness({
-    snapshot: session.getSnapshot(),
+    snapshot: await session.settleForPayment(),
     walletNetwork: configuredNetwork,
     configuredNetwork,
   })
