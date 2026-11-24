@@ -9,25 +9,14 @@
  * Storage is the real Dexie schema over in-memory IndexedDB. Signatures are
  * real. No relay, no browser, no React.
  */
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  spyOn,
-} from "bun:test"
-import { indexedDB, IDBKeyRange } from "fake-indexeddb"
-import { finalizeEvent, getPublicKey } from "nostr-tools"
+import { beforeEach, describe, expect, it, spyOn } from "bun:test"
+import { getPublicKey } from "nostr-tools"
 import {
   SessionSigner,
   acceptMerchantInventoryOrder,
   acceptMerchantOrder,
-  activateAccountSigner,
   admitPublicEvent,
   commitMerchantInventoryStockEdit,
-  db,
   getMerchantInventoryAcceptedOrder,
   getMerchantInventoryProduct,
   initializeMerchantInventoryProduct,
@@ -40,140 +29,34 @@ import {
   resumeMerchantOrderAcceptancePublication,
   retireAccountSigner,
   type MerchantInventoryOrderItem,
-  type NostrKeySigner,
   type OrderSchema,
-  type ProductSchema,
   type SignedPublicNostrEvent,
 } from "../src/internal"
-import { ConduitDB } from "../src/db"
-import {
-  __resetProtectedReadSigner,
-  installProtectedReadSigner,
-} from "../src/engine/account/protected-read-authorization"
+import { __resetProtectedReadSigner } from "../src/engine/account/protected-read-authorization"
 import { merchantOrderAcceptanceBindings } from "../src/protocol/orders/merchant-order-acceptance-bindings"
 import { merchantAcceptanceBinding } from "../src/protocol/orders/merchant-order-acceptance-binding"
 import {
   merchantAcceptanceStore,
   openMerchantAcceptanceEvidence,
 } from "../src/platform-web/storage-dexie/merchant-acceptance-privacy"
+import {
+  activateMerchantSigner,
+  buyer,
+  coordinate,
+  installMerchantInventoryTestDb,
+  listing,
+  merchant,
+  merchantKey,
+  observed,
+  order,
+  plain,
+  signInMerchant,
+} from "../../../tests/support/merchant-inventory-fixture"
 
-const merchantKey = new Uint8Array(32).fill(41)
-const merchant = getPublicKey(merchantKey)
+const testDb = installMerchantInventoryTestDb()
+
 const otherKey = new Uint8Array(32).fill(42)
 const otherMerchant = getPublicKey(otherKey)
-const buyer = "b".repeat(64)
-
-const testDb = new ConduitDB(`merchant-acceptance-${crypto.randomUUID()}`, {
-  indexedDB,
-  IDBKeyRange,
-})
-
-const swappedTables = [
-  "merchantInventoryProducts",
-  "merchantInventoryAcceptedOrders",
-  "localProductStockCheckpoints",
-  "productTombstones",
-  "commerceInboxKeys",
-] as const
-const originalTables = Object.fromEntries(
-  swappedTables.map((name) => [name, db[name]])
-)
-let restoreTransaction: () => void
-
-beforeAll(async () => {
-  await testDb.open()
-  for (const name of swappedTables) {
-    ;(db as unknown as Record<string, unknown>)[name] = testDb[name]
-  }
-  const transaction = spyOn(db, "transaction").mockImplementation(
-    testDb.transaction.bind(testDb)
-  )
-  restoreTransaction = () => transaction.mockRestore()
-})
-
-afterAll(async () => {
-  restoreTransaction()
-  for (const name of swappedTables) {
-    ;(db as unknown as Record<string, unknown>)[name] = originalTables[name]
-  }
-  __resetProtectedReadSigner()
-  await testDb.delete()
-})
-
-beforeEach(async () => {
-  await Promise.all(swappedTables.map((name) => testDb[name].clear()))
-})
-
-/**
- * Sign, then drop the in-memory "already verified" marker nostr-tools leaves
- * on the object, so events look like ones that arrived from a relay or disk.
- */
-function plain(
-  draft: Parameters<typeof finalizeEvent>[0],
-  key: Uint8Array
-): SignedPublicNostrEvent {
-  return JSON.parse(JSON.stringify(finalizeEvent(draft, key)))
-}
-
-const coordinate = (name: string, pubkey = merchant) =>
-  `30402:${pubkey}:${name}`
-
-function listing(
-  name: string,
-  options: {
-    stock?: number
-    createdAt?: number
-    key?: Uint8Array
-    type?: string[]
-    extraTags?: string[][]
-  } = {}
-): SignedPublicNostrEvent {
-  return plain(
-    {
-      kind: 30402,
-      created_at: options.createdAt ?? 1_700_000_000,
-      content: "A product",
-      tags: [
-        ["d", name],
-        ["title", name],
-        ["price", "10", "SATS"],
-        options.type ?? ["type", "simple", "digital"],
-        ["image", "https://images.example/product.png"],
-        ...(options.stock === undefined
-          ? []
-          : [["stock", String(options.stock)]]),
-        ...(options.extraTags ?? []),
-      ],
-    },
-    options.key ?? merchantKey
-  )
-}
-
-function order(
-  id: string,
-  items: Array<{ name: string; quantity: number }>,
-  overrides: Partial<OrderSchema> = {}
-): OrderSchema {
-  return {
-    id,
-    merchantPubkey: merchant,
-    buyerPubkey: buyer,
-    items: items.map((item) => ({
-      productId: coordinate(item.name),
-      quantity: item.quantity,
-      priceAtPurchase: 10,
-      currency: "SATS",
-      format: "digital" as const,
-    })),
-    subtotal: items.reduce((sum, item) => sum + item.quantity * 10, 0),
-    currency: "SATS",
-    createdAt: 1_700_000_100,
-    ...overrides,
-  }
-}
-
-const observed = (event: SignedPublicNostrEvent) =>
-  ({ signedProductEvent: event }) as unknown as ProductSchema
 
 const sha = (character: string) => `sha256:${character.repeat(64)}`
 
@@ -1171,25 +1054,8 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
   let sessionSigner: SessionSigner | undefined
 
   function signIn(key = merchantKey) {
-    const pubkey = getPublicKey(key)
     authority = true
-    const signer: NostrKeySigner = {
-      authMethod: "nip07",
-      pubkey,
-      getPublicKey: async () => pubkey,
-      signEvent: async (event) => finalizeEvent(event, key),
-      encryptNip44: async () => {
-        throw new Error("Unexpected encryption")
-      },
-      decryptNip44: async () => {
-        throw new Error("Unexpected decryption")
-      },
-      decryptLegacy: async () => {
-        throw new Error("Unexpected decryption")
-      },
-    }
-    installProtectedReadSigner(signer, pubkey, () => authority)
-    return signer
+    return signInMerchant(key, () => authority)
   }
 
   beforeEach(() => {
@@ -1733,19 +1599,7 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
 
   describe("resumeMerchantOrderAcceptancePublication", () => {
     function activate() {
-      const key = signIn()
-      sessionSigner = new SessionSigner(key, {
-        expectedPubkey: merchant,
-        revision: "test-revision",
-        authMethod: "nip07",
-        getCapabilities: () => ({
-          signEvent: true,
-          nip44: false,
-          nip04Decrypt: false,
-        }),
-        hasAuthority: () => true,
-      })
-      activateAccountSigner(sessionSigner)
+      sessionSigner = activateMerchantSigner(signIn())
     }
 
     async function acceptOne() {

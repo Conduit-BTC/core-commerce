@@ -14,14 +14,15 @@ import { describe, expect, it } from "bun:test"
 import {
   RelayPublishDiagnosticsError,
   type PublishMerchantOrderMessageInput,
-  type PublishMerchantOrderMessageResult,
-  createMerchantInvoiceModule,
   loadMerchantInvoiceReceivingAuthority,
   type CreateMerchantInvoiceInput,
-  type MerchantInvoiceDependencies,
-  type MerchantPendingInvoice,
-  type MerchantPendingInvoiceStore,
 } from "../packages/core/src/internal"
+import {
+  MemoryStore,
+  NOW,
+  accepted,
+  harness,
+} from "./support/merchant-invoice-fixture"
 import {
   bolt11PaymentHashField,
   bolt11PlainDescriptionField,
@@ -33,7 +34,6 @@ import {
 
 const merchant = "a".repeat(64)
 const buyer = "b".repeat(64)
-const NOW = 1_800_000_000_000
 const NOW_SECONDS = NOW / 1_000
 
 /** A signed invoice. `hrp` sets the amount: lnbc1000n is 100 sats. */
@@ -49,66 +49,6 @@ function invoiceFixture(
       bolt11PlainDescriptionField(),
     ],
   })
-}
-
-class MemoryStore implements MerchantPendingInvoiceStore {
-  rows = new Map<string, MerchantPendingInvoice>()
-  history: MerchantPendingInvoice[] = []
-  failNextPut = false
-  async get(merchantPubkey: string, orderId: string) {
-    return this.rows.get(`${merchantPubkey}:${orderId}`) ?? null
-  }
-  async put(invoice: MerchantPendingInvoice) {
-    if (this.failNextPut) {
-      this.failNextPut = false
-      throw new Error("IndexedDB write failed")
-    }
-    this.rows.set(invoice.id, { ...invoice })
-    this.history.push({ ...invoice })
-  }
-  async delete(merchantPubkey: string, orderId: string) {
-    this.rows.delete(`${merchantPubkey}:${orderId}`)
-  }
-}
-
-const accepted = {
-  deliveryRoute: "declared_inbox",
-} as unknown as PublishMerchantOrderMessageResult
-
-function harness(overrides: Partial<MerchantInvoiceDependencies> = {}) {
-  const store = new MemoryStore()
-  const published: PublishMerchantOrderMessageInput[] = []
-  const clock = { now: NOW }
-  const unexpected = (name: string) => async () => {
-    throw new Error(`Unexpected ${name}`)
-  }
-  const dependencies: MerchantInvoiceDependencies = {
-    store,
-    getProfileLud16: async () => "merchant@wallet.example",
-    fetchLnurlPayMetadata: unexpected("fetchLnurlPayMetadata") as never,
-    fetchLnurlInvoice: unexpected("fetchLnurlInvoice") as never,
-    makeWeblnInvoice: unexpected("makeWeblnInvoice") as never,
-    getNwcInfo: unexpected("getNwcInfo") as never,
-    makeNwcInvoice: unexpected("makeNwcInvoice") as never,
-    makeMockInvoice: () => {
-      throw new Error("Unexpected makeMockInvoice")
-    },
-    isMockPayments: () => false,
-    publish: async (input) => {
-      published.push(input)
-      await input.onRecipientDeliveryStarting?.()
-      return accepted
-    },
-    now: () => clock.now,
-    lockManager: null,
-    ...overrides,
-  }
-  return {
-    store,
-    published,
-    clock,
-    module: createMerchantInvoiceModule(dependencies),
-  }
 }
 
 let orderSequence = 0
