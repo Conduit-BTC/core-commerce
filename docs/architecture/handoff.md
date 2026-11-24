@@ -112,7 +112,8 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
 7. **Checkpoint: full order run on a local relay** — passed 2026-11-23,
    after step 6, with the same result as the first run.
 8. **Checkout and orders screens** (map steps 13 and 14) — done 2026-11-24
-   except the real-payment run (`12e3ab5a` to `4af9d4e8`). Buyer orders,
+   (`12e3ab5a` to `4af9d4e8`), real-payment run included (see
+   "From the real-payment run" in `known-issues.md`). Buyer orders,
    seller orders and checkout are display code over core hooks, with the
    workflows in `engine/shop/order-tracking/`, `engine/merchant/fulfilment/`
    and `engine/shop/checkout-session/`, pinned by 68 scenario tests in
@@ -162,7 +163,8 @@ From the root: `bun run lint`, `bun test`, `bun run cycles:check`,
 `bun run boundaries:check`, `bun run build`, `bun run build:production`,
 `bun run build:preview`, `bun run test:browser`.
 
-State on 2026-11-24 after the screens: all green (`gate.sh full`); 664 unit
+State on 2026-11-24 after the screens, the owner's rulings from the
+real-payment run and triage fixes 1 to 9: all green (`gate.sh full`); 741 unit
 tests, 9 browser tests, 0 import cycles, 318 layering violations outside
 `protocol/` (the to-do list; the rise is the screens' storage and config
 reads now counted in core), `protocol/` has no runtime violation. The
@@ -213,11 +215,12 @@ local relay, and `BUILT=1` runs it against built apps).
 
 ## To do after the template
 
-- Done 2026-11-24, except the last part: a real-payment run of all three
-  screens on a controlled relay (a wallet payment that fails then
-  succeeds, a merchant invoice paid and confirmed by the merchant's wallet,
-  a resend, a cancel). It needs the owner's wallet connections and is the
-  next critical check.
+- Done 2026-11-24, including the real-payment run with the owner's coinos
+  wallets on a controlled relay: pay now, a failed then successful payment,
+  a merchant invoice, a resent invoice, cancel and reopen, shipping and
+  completion. Automatic confirmation by the merchant's wallet needed the
+  coinos fix; a buyer-side proof resend was not reachable (every proof
+  arrived). Rulings and fixes from it are in `decisions-log.md`.
 
 ## Open questions for the owner
 
