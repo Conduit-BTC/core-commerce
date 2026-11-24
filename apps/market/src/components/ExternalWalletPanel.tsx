@@ -19,6 +19,7 @@ import { Button, InvoicePayment } from "@conduit/ui"
  * External-wallet QR fallback (CND-120): shown when payment is manual_required,
  * or with the unclear attempt's own invoice. `walletPayment` is the connected
  * wallet option for a merchant invoice; without `onMarkPaid` no report is offered.
+ * The unclear attempt's invoice is reportable only until it expires.
  */
 export function ExternalWalletPanel({
   vm,
@@ -167,6 +168,8 @@ export function ExternalWalletPanel({
       ? merchantInvoice.canReport
       : invoiceExpired
   const invoiceCanRenew = invoiceExpired && !!onRenewExpiredInvoice
+  const reportUnavailableInvoice =
+    vm.paymentStatus === "ambiguous" ? undefined : onMarkPaid
   const invoiceError =
     merchantInvoice?.status === "blocked"
       ? merchantInvoice.reason
@@ -202,16 +205,16 @@ export function ExternalWalletPanel({
             Get a new invoice
           </Button>
         )}
-        {publicReceiptInvoice && onMarkPaid && (
+        {publicReceiptInvoice && reportUnavailableInvoice && (
           <div className="mt-4">{receiptNotice}</div>
         )}
-        {invoiceCanReport && onMarkPaid && (
+        {invoiceCanReport && reportUnavailableInvoice && (
           <div className="mt-4 space-y-2">
             <Button
               variant="outline"
               className="h-10 px-4 text-sm"
               disabled={busy}
-              onClick={onMarkPaid}
+              onClick={reportUnavailableInvoice}
             >
               Report a payment already made
             </Button>

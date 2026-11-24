@@ -757,8 +757,17 @@ export function getMerchantOrderActions(
     ]
   }
 
-  // Accepted-or-beyond, but already shipped → nothing left for the merchant.
-  if (SHIPPED_STATUSES.has(status)) return []
+  // Shipped (by another client) without "paid": the merchant can still
+  // confirm the payment (owner ruling 2026-11-24); delivery follows from paid.
+  if (SHIPPED_STATUSES.has(status))
+    return [
+      {
+        action: "confirm_payment",
+        status: "paid",
+        label: "Confirm payment received",
+        kind: "primary",
+      },
+    ]
 
   if (state.invoiceSent || state.buyerReplyable === false) {
     return [

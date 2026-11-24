@@ -195,10 +195,12 @@ describe("shipped without 'paid' is not paid", () => {
     ).toBe("closed")
   })
 
-  it("the merchant is offered no 'Mark delivered'; buyer evidence offers 'Confirm payment'", () => {
+  it("the merchant is offered no 'Mark delivered', only payment confirmation", () => {
     const actions = (messages: ParsedOrderMessage[]) =>
       merchantView(messages).orderActions.map((action) => action.action)
-    expect(actions(skippedPaid["status shipped"]())).toEqual([])
+    expect(actions(skippedPaid["status shipped"]())).toEqual([
+      "confirm_payment",
+    ])
     expect(actions(skippedPaid["a shipping update"]())).toEqual(["cancel"])
     expect(
       getMerchantOrderActions({ status: "shipped", paymentObserved: true }).map(
