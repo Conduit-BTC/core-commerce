@@ -151,14 +151,30 @@ async function moveAcceptedOrderStock(
   scope.setInventoryNotice(
     `${moved} on this device. Signing and delivery may still be pending.`
   )
+  await publishAcceptedInventory(scope, authority, moved)
+}
+
+/**
+ * Sign and publish the listing revisions this device's stock moves left, as
+ * acceptance does. A failure is left for "Retry acceptance publication".
+ */
+async function publishAcceptedInventory(
+  scope: MerchantOrderScope,
+  authority: MerchantOrderAuthority,
+  done: string
+): Promise<void> {
   try {
     await (
       scope.deps?.resumeAcceptedOrderPublication ??
       resumeAcceptedOrderPublication
-    )(session)
+    )({
+      merchantPubkey: authority.accountPubkey,
+      authenticatedPubkey: scope.authenticatedPubkey,
+      shouldContinue: () => scope.isCurrentOrderAction(authority),
+    })
   } catch {
     scope.setInventoryNotice(
-      `${moved} locally. Inventory publication needs retry.`
+      `${done} locally. Inventory publication needs retry.`
     )
   }
 }
@@ -212,20 +228,7 @@ export function advanceMerchantOrderStatus(
         orderMessage.payload
       )
       inventoryAcceptanceAt = acceptance.order.acceptedAt
-      try {
-        await (
-          scope.deps?.resumeAcceptedOrderPublication ??
-          resumeAcceptedOrderPublication
-        )({
-          merchantPubkey: pubkey,
-          authenticatedPubkey,
-          shouldContinue: () => isCurrentOrderAction(authority),
-        })
-      } catch {
-        scope.setInventoryNotice(
-          "Accepted locally. Inventory publication needs retry."
-        )
-      }
+      await publishAcceptedInventory(scope, authority, "Accepted")
     }
     let delivery:
       Awaited<ReturnType<typeof publishMerchantOrderMessage>> | undefined
@@ -301,7 +304,11 @@ export function reopenMerchantOrder(
   })
 }
 
-/** Confirm payment by hand; an order not yet accepted is accepted on this device first. */
+/**
+ * Confirm payment by hand. An order not yet accepted is accepted on this
+ * device first and its listing republished, as acceptance does; no
+ * `accepted` message is sent.
+ */
 export function confirmMerchantOrderPayment(
   scope: MerchantOrderScope,
   input: MerchantPaymentConfirmationInput
@@ -323,6 +330,7 @@ export function confirmMerchantOrderPayment(
       !getMerchantConversationState(selected).accepted
     ) {
       await commitMerchantOrderInventory(scope, input.order)
+      await publishAcceptedInventory(scope, authority, "Accepted")
     }
     await readMerchantAcceptedOrder({
       merchantPubkey: input.merchantPubkey,

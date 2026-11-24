@@ -1046,7 +1046,7 @@ describe("T4 confirming payment by hand", () => {
     expect(paid.view.merchantPaid).toBe(true)
   })
 
-  it("PINNED: on an order not yet accepted, confirming payment reserves stock but republishes no listing and sends no acceptance", async () => {
+  it("on an order not yet accepted, confirming payment reserves stock and republishes the listing at once, as acceptance does, but sends no acceptance", async () => {
     const { orderId, names } = placeOrder([{ quantity: 2 }])
     fromBuyer(
       orderId,
@@ -1083,10 +1083,45 @@ describe("T4 confirming payment by hand", () => {
     })
     expect(await inventoryStock(names[0]!)).toBe(3)
     expect(await acceptedRow(orderId)).toBeDefined()
-    expect(world.revisions).toHaveLength(0)
+    expect(world.revisions).toHaveLength(1)
+    expect(world.revisions[0]!.pubkey).toBe(merchant)
+    expect(world.events).toEqual([
+      "revision:stock=3",
+      "message:status_update:paid",
+    ])
+    expect(world.notices).toEqual([
+      "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
+    ])
+  })
+
+  it("when that listing publish fails, the confirmation still publishes paid, the notice says it needs retry, and the acceptance retry publishes it", async () => {
+    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const resume = world.deps.resumeAcceptedOrderPublication!
+    world.deps.resumeAcceptedOrderPublication = async () => {
+      throw new Error("Signer unavailable")
+    }
+    const { view, selected, selectedOrder, scope } = await render(orderId)
+    await confirmMerchantOrderPayment(scope, {
+      merchantPubkey: merchant,
+      buyerPubkey: selected!.buyerPubkey,
+      orderId,
+      delivery: view.operationalDelivery,
+      order: selectedOrder,
+    })
+    expect(await inventoryStock(names[0]!)).toBe(3)
     expect(world.events).toEqual(["message:status_update:paid"])
     expect(world.notices).toEqual([
       "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
+      "Accepted locally. Inventory publication needs retry.",
+    ])
+
+    world.deps.resumeAcceptedOrderPublication = resume
+    await retryMerchantAcceptancePublication((await render(orderId)).scope)
+    expect(world.revisions.map(stockOf)).toEqual(["3"])
+    // Paid already tells the buyer more than accepted would.
+    expect(world.events).toEqual([
+      "message:status_update:paid",
+      "revision:stock=3",
     ])
   })
 
@@ -1101,16 +1136,15 @@ describe("T4 confirming payment by hand", () => {
       order: selectedOrder,
     })
     expect(await inventoryStock(names[0]!)).toBe(3)
-    expect(world.revisions).toHaveLength(0)
+    expect(world.revisions).toHaveLength(1)
 
     await advanceMerchantOrderStatus((await render(orderId)).scope, {
       nextStatus: "cancelled",
     })
     expect(await inventoryStock(names[0]!)).toBe(5)
-    // The confirmation's unpublished revision goes out first, then the release.
     expect(world.events).toEqual([
-      "message:status_update:paid",
       "revision:stock=3",
+      "message:status_update:paid",
       "revision:stock=5",
       "message:status_update:cancelled",
     ])
