@@ -1317,18 +1317,42 @@ describe("T6b shipped by another client without paid (triage 7)", () => {
       authenticatedPubkey: merchant,
     } as PublishMerchantOrderMessageInput)
 
-  it("a 'shipped' status with no paid status is not paid: nothing is offered and completing is refused", async () => {
+  it("a 'shipped' status with no paid status is not paid: only payment confirmation is offered and completing is refused", async () => {
     const { orderId } = placeOrder([{ quantity: 1, physical: true }])
     await accept(orderId)
     await merchantStatus(orderId, "shipped")
     const sent = world.published.length
     const { view, scope } = await render(orderId)
     expect(view.merchantPaid).toBe(false)
-    expect(actionsOf(view)).toEqual([])
+    expect(actionsOf(view)).toEqual(["confirm_payment"])
     await expect(
       advanceMerchantOrderStatus(scope, { nextStatus: "complete" })
     ).rejects.toThrow(refusal)
     expect(world.published).toHaveLength(sent)
+  })
+
+  it("confirming payment on an order shipped without paid makes it paid and offers the shipping step again, without reserving stock again", async () => {
+    const { orderId, names } = placeOrder([{ quantity: 1, physical: true }])
+    await accept(orderId)
+    const stockAfterAccept = await inventoryStock(names[0]!)
+    await merchantStatus(orderId, "shipped")
+    const { view, selected, selectedOrder, scope } = await render(orderId)
+    await confirmMerchantOrderPayment(scope, {
+      merchantPubkey: merchant,
+      buyerPubkey: selected!.buyerPubkey,
+      orderId,
+      delivery: view.operationalDelivery,
+      order: selectedOrder,
+    })
+    expect(paidMessages().map((input) => input.payload)).toEqual([
+      { status: "paid", evidence: "merchant_confirmation" },
+    ])
+    expect(await inventoryStock(names[0]!)).toBe(stockAfterAccept)
+    const after = await render(orderId)
+    expect(after.view.merchantPaid).toBe(true)
+    // "paid" is now the latest status, so the merchant records the shipment
+    // (or cancels) before marking it delivered.
+    expect(actionsOf(after.view)).toEqual(["cancel", "record_shipment"])
   })
 
   it("a shipping update with no paid status is not paid: no shipping form, and completing is refused", async () => {

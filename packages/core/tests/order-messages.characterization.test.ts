@@ -1447,9 +1447,9 @@ describe("order status: paid and accepted gates, flow, actions and timeline", ()
       "complete",
     ])
     expect(actions({ status: "shipped", paid: true })).toEqual(["complete"])
-    // Triage 7: shipped without "paid" is not paid; nothing is offered (was
-    // ["complete"]). Buyer evidence still offers confirmation.
-    expect(actions("shipped")).toEqual([])
+    // Triage 7: shipped without "paid" is not paid (was ["complete"]); the
+    // merchant can confirm the payment (owner ruling 2026-11-24).
+    expect(actions("shipped")).toEqual(["confirm_payment"])
     expect(actions({ status: "shipped", paymentObserved: true })).toEqual([
       "cancel",
       "confirm_payment",
