@@ -389,7 +389,27 @@ export async function nwcLookupInvoice(
   }
 }
 
-function parseLookupInvoiceResult(
+/**
+ * Some wallets (coinos, 2026-11) send the amount as text or leave it out. A
+ * settled invoice cannot have been paid less than the amount it encodes, so
+ * that amount stands in; settlement checks still match the exact invoice and
+ * its payment hash.
+ */
+function getLookupInvoiceAmountMsats(result: Nip47Transaction): number | null {
+  const raw: unknown = result.amount
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw
+  if (typeof raw === "string" && /^\d+$/.test(raw.trim())) {
+    const parsed = Number(raw.trim())
+    if (Number.isSafeInteger(parsed)) return parsed
+  }
+  if (raw == null && result.state === "settled") {
+    const encoded = decodeLightningInvoiceAmount(result.invoice).msats
+    if (typeof encoded === "number" && encoded > 0) return encoded
+  }
+  return null
+}
+
+export function parseLookupInvoiceResult(
   result: Nip47Transaction
 ): NwcLookupInvoiceResult {
   if (result.type !== "incoming" && result.type !== "outgoing") {
@@ -409,7 +429,8 @@ function parseLookupInvoiceResult(
   if (typeof result.payment_hash !== "string" || !result.payment_hash) {
     throw new Error("Invalid NWC lookup_invoice response: missing payment hash")
   }
-  if (typeof result.amount !== "number" || !Number.isFinite(result.amount)) {
+  const amountMsats = getLookupInvoiceAmountMsats(result)
+  if (amountMsats === null) {
     throw new Error("Invalid NWC lookup_invoice response: missing amount")
   }
 
@@ -418,7 +439,7 @@ function parseLookupInvoiceResult(
     state: result.state,
     invoice: result.invoice,
     paymentHash: result.payment_hash,
-    amountMsats: result.amount,
+    amountMsats,
     settledAt:
       typeof result.settled_at === "number" ? result.settled_at : undefined,
   }
