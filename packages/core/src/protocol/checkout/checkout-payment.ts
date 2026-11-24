@@ -26,7 +26,6 @@ import {
 } from "../shipping/shipping-option"
 import { allocateShippingPolicyCosts } from "../shipping/shipping-policy-pricing"
 import type { OrderLifecycle } from "./model"
-import type { Product } from "../catalog/model"
 import type { CartItem } from "../cart/cart-model"
 
 export const CHECKOUT_QUOTE_MAX_AGE_MS = DEFAULT_PRICING_RATE_MAX_AGE_MS
@@ -93,107 +92,6 @@ export type CheckoutPricingIntent =
       reason: string
       code: "unpriced_items" | "stale_quote" | "invalid_total"
     }
-
-export type FreshCartProductPricingBinding =
-  | { status: "ok"; items: CartItem[] }
-  | {
-      status: "error"
-      code: "product_missing" | "merchant_mismatch" | "pricing_mismatch"
-      productId: string
-      reason: string
-    }
-
-function sourcePriceMatches(
-  stored: CartItem["sourcePrice"],
-  current: Product["sourcePrice"]
-): boolean {
-  if (!stored || !current) return stored === current
-  return (
-    stored.amount === current.amount &&
-    stored.currency === current.currency &&
-    stored.normalizedCurrency === current.normalizedCurrency
-  )
-}
-
-/**
- * Bind consequential checkout pricing to the freshly fetched exact signed
- * product revision. A cart price is a local snapshot, never independent price
- * authority. Exact comparison catches stale storage and coordinated tampering;
- * rebuilding the returned items prevents downstream pricing from reading the
- * untrusted outer cart fields after the check.
- */
-export function bindCartItemsToFreshProductPricing(
-  items: readonly CartItem[],
-  freshProducts: readonly Product[]
-): FreshCartProductPricingBinding {
-  const productsByCoordinate = new Map(
-    freshProducts.map((product) => [product.id, product])
-  )
-
-  const boundItems: CartItem[] = []
-  for (const item of items) {
-    const product = productsByCoordinate.get(item.productId)
-    if (!product) {
-      return {
-        status: "error",
-        code: "product_missing",
-        productId: item.productId,
-        reason:
-          "Current signed product pricing could not be verified. Return to the catalog and add the item again.",
-      }
-    }
-    if (product.pubkey !== item.merchantPubkey) {
-      return {
-        status: "error",
-        code: "merchant_mismatch",
-        productId: item.productId,
-        reason:
-          "The product merchant no longer matches this cart line. Remove the item and review the signed listing again.",
-      }
-    }
-    if (product.priceEvidenceMalformed) {
-      return {
-        status: "error",
-        code: "pricing_mismatch",
-        productId: item.productId,
-        reason:
-          "The signed listing contains conflicting product price evidence. Return to the catalog and wait for the merchant to publish one canonical price.",
-      }
-    }
-    if (
-      product.price !== item.price ||
-      product.currency !== item.currency ||
-      product.priceSats !== item.priceSats ||
-      !sourcePriceMatches(item.sourcePrice, product.sourcePrice)
-    ) {
-      return {
-        status: "error",
-        code: "pricing_mismatch",
-        productId: item.productId,
-        reason:
-          "The signed product price changed or does not match this cart snapshot. Return to the catalog and add the item again.",
-      }
-    }
-
-    boundItems.push({
-      ...item,
-      price: product.price,
-      currency: product.currency,
-      priceSats: product.priceSats,
-      sourcePrice: product.sourcePrice ? { ...product.sourcePrice } : undefined,
-      shippingWeightGrams: product.shippingWeightGrams,
-      shippingWeightAllowanceGrams: product.shippingWeightAllowanceGrams,
-      shippingHandling: product.shippingHandling
-        ? { ...product.shippingHandling }
-        : undefined,
-      productEventId: product.sourceEventId,
-      signedProductEvent: product.signedProductEvent,
-      productUpdatedAt: product.updatedAt,
-    })
-  }
-
-  return { status: "ok", items: boundItems }
-}
 
 function isQuoteObject(
   rateInput: PricingRateInput

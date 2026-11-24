@@ -1,5 +1,7 @@
 import {
   getCartCommerceFingerprint,
+  getCartProductAvailability,
+  isCartProductAvailabilityBlocking,
   rebuildCurrentCartItems,
   type CartItem,
   type CartItemFulfillment,
@@ -127,6 +129,15 @@ export async function authorizeCurrentCheckoutItems(input: {
     !refreshedRawItems ||
     getCartCommerceFingerprint(refreshedRawItems) !==
       getCartCommerceFingerprint(input.rawItems)
+  ) {
+    return { status: "changed" }
+  }
+  // The fingerprint leaves stock out: a stock change is ok only while the
+  // fresh stock still covers every line's quantity (the cart's own rule).
+  if (
+    getCartProductAvailability(refreshedRawItems, resolvedProducts).some(
+      isCartProductAvailabilityBlocking
+    )
   ) {
     return { status: "changed" }
   }

@@ -644,6 +644,11 @@ export function getCartCommerceFingerprint(items: readonly CartItem[]): string {
   )
 }
 
+/**
+ * Rebuild each cart line from its freshly read signed listing, so pricing
+ * never reads the stored line's own price fields; null when a listing is
+ * missing, variable, or has no valid signed price.
+ */
 export function rebuildCurrentCartItems(
   items: readonly CartItem[],
   products: readonly Product[],
@@ -661,7 +666,12 @@ export function rebuildCurrentCartItems(
   const currentItems: CartItem[] = []
   for (const item of items) {
     const product = productsByKey.get(getCartItemKey(item))
-    if (!product || product.type === "variable") return null
+    if (
+      !product ||
+      product.type === "variable" ||
+      product.priceEvidenceMalformed
+    )
+      return null
     currentItems.push({
       ...createCartItemFromProduct(
         product,
