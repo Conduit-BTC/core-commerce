@@ -221,11 +221,9 @@ local relay, and `BUILT=1` runs it against built apps).
 
 ## Open questions for the owner
 
-- Sign-in: there is one stored session today. Options: (a) add only a thin
-  facade with mkstack's hook names over that single session (recommended for
-  now); (b) build a real list of logins and an account switcher on the
-  existing signers, which changes what is stored for sign-in and needs
-  sign-in tests first; (c) adopt `@nostrify/react` for login as mkstack does.
+- Sign-in: decided 2026-11-24, option (a): a thin facade with mkstack's
+  hook names over the single stored session. No list of logins, no account
+  switcher, nothing new stored. Not yet built.
 - Whether to stop the other refactor (`conduit-refactor`). Assessment: do not
   adopt its code.
 - npm scope ownership and licence, needed only at publishing time.
