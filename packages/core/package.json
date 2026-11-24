@@ -27,13 +27,6 @@
       },
       "default": "./src/engine/messaging/commerce-inbox.ts"
     },
-    "./protocol/kernel/verified-event": {
-      "conduit-built": {
-        "types": "./dist/protocol/kernel/verified-event.d.ts",
-        "default": "./dist/protocol/kernel/verified-event.js"
-      },
-      "default": "./src/protocol/kernel/verified-event.ts"
-    },
     "./protocol/kernel/verified-event-table": null,
     "./protocol/orders/order-conversation-display": {
       "conduit-built": {

@@ -60,15 +60,6 @@ value      exportCommerceInboxDiagnostics
 value      getCommerceInbox
 value      readRetainedCommerceInbox
 
-# @conduit/core/protocol/kernel/verified-event
-# 6 names: 5 value, 1 type, 0 value+type
-type       VerifiedNostrEvent
-value      isVerifiedNostrEvent
-value      sameSignedPublicEvent
-value      signedPublicEventChars
-value      signedPublicEventProofKey
-value      snapshotSignedPublicEvent
-
 # @conduit/core/protocol/orders/order-conversation-display
 # 5 names: 3 value, 2 type, 0 value+type
 type       OrderAmountDisplay

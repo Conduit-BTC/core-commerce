@@ -47,7 +47,7 @@ type VerificationRunState = {
   message?: string
 }
 
-interface MerchantPaymentAutomationState {
+export interface MerchantPaymentAutomationState {
   connection: ReturnType<typeof useNwcConnection>["connection"]
   connectionError: string | null
   setUri: (uri: string) => void

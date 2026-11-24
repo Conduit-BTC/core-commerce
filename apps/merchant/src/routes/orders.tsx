@@ -1,95 +1,35 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import {
   getOrderConversationId,
-  getProfilePaymentAddress,
-  readMerchantAcceptedOrder,
-  matchesMerchantOrderAcceptance,
   buildOrderStatusTimeline,
-  clearProtectedReadAuthenticationSuppression,
   config,
-  convertCommerceAmountToSats,
   decodeLightningInvoiceAmount,
-  deriveProtectedReadPresentationState,
   formatNpub,
-  getLocalProductStockRecoveryForOrder,
   getCurrencyAmountStep,
   getLightningNetworkMismatchMessage,
   getPaymentEvidenceLabel,
-  getProductImageCandidates,
-  getProductsByIds,
-  hasWebLN,
   isInvoiceCompatibleWithCurrentNetwork,
-  isValidLud16Address,
-  normalizeCurrencyAmount,
   normalizeSafeHttpUrl,
   pubkeyToNpub,
-  prepareProtectedReadRefreshState,
   type MerchantConversationSummary,
-  type MerchantOrderAction,
-  type PublishMerchantOrderMessageResult,
-  type KnownOrderStatus,
   type Profile,
   useAuth,
-  useCommerceInbox,
-  useConduitSession,
-  useInboxDeclaration,
   useNip05Verification,
-  useProfile,
-  useProfiles,
   useShopperTrustEvidence,
   getMerchantConversationQueue,
-  getMerchantConversationCommunication,
-  getMerchantOrderSummary,
   getMerchantOrderSelection,
   isMerchantGuestOrder,
-  isMerchantConversationActiveFulfillment,
   sortMerchantConversations,
   type MerchantOrderSort,
   type OrderQueueTab,
-  captureMerchantPaymentConfirmationTarget,
-  isMerchantOrderActionSurfacePending,
-  type MerchantPaymentConfirmationTarget,
-  type MerchantPaymentConfirmationInput,
-  createDefaultMerchantInvoiceModule,
   type MerchantInvoiceActionSource,
-  applyOrderStockTarget,
-  PendingProductStockDeliveryStore,
-  ProductStockDecisionStore,
-  type OrderStockAdjustment,
-  type OrderStockTargetMode,
-  SignedProductDeliveryError,
-  useBtcUsdRate,
-  useMerchantPaymentAutomation,
   INVOICE_CURRENCY_OPTIONS,
-  deriveMerchantOrderStockView,
-  deriveMerchantOrderView,
-  isReopenConfirmationCurrent,
-  normalizeInvoiceCurrencyChoice,
-  type MerchantReopenInput,
-  type StockDeliveryState,
-  advanceMerchantOrderStatus,
-  confirmMerchantOrderPayment,
-  createMerchantOrderInvoice,
-  recoverMerchantOrderStockUpdate,
-  reopenMerchantOrder,
-  resendMerchantOrderInvoice,
-  retryMerchantAcceptancePublication,
-  runMerchantOrderStockUpdate,
-  sendMerchantOrderNote,
-  sendMerchantShippingUpdate,
-  settleMerchantOrderStockUpdate,
-  type MerchantOrderAuthority,
-  type MerchantOrderScope,
-  type MerchantStockUpdatePayload,
+  type AcceptedOrderNotice,
+  useMerchantOrder,
+  useMerchantOrderActions,
+  useMerchantOrderStock,
+  useMerchantOrders,
 } from "@conduit/core"
 
 import {
@@ -142,17 +82,8 @@ import {
 import { parseMerchantOrderSearch } from "../lib/order-search"
 import { getMerchantOrderCancellationCopy } from "../lib/order-action-view"
 import { formatMerchantOrderAmount } from "../lib/order-summary-display"
-import { buildLocalProductRetryNotice } from "@conduit/core"
 import { Check, ChevronRight, Copy, MessageCircle, Search } from "lucide-react"
 import { OrderStockPanel } from "../components/OrderStockPanel"
-
-type AcceptedOrderNotice = {
-  merchantPubkey: string
-  buyerPubkey: string
-  orderId: string
-  label: string
-  delivery: PublishMerchantOrderMessageResult
-}
 
 function MerchantOrderSendNotice({ notice }: { notice: AcceptedOrderNotice }) {
   const { delivery, label } = notice
@@ -195,24 +126,6 @@ export const Route = createFileRoute("/orders")({
   },
   component: OrdersPage,
 })
-
-const pendingInvoiceQueryTokens = new WeakMap<
-  MerchantConversationSummary,
-  string
->()
-let nextPendingInvoiceQueryToken = 0
-
-function getPendingInvoiceQueryToken(
-  conversation: MerchantConversationSummary | null
-): string {
-  if (!conversation) return "none"
-  const existing = pendingInvoiceQueryTokens.get(conversation)
-  if (existing) return existing
-  nextPendingInvoiceQueryToken += 1
-  const token = `selection-${nextPendingInvoiceQueryToken}`
-  pendingInvoiceQueryTokens.set(conversation, token)
-  return token
-}
 
 const panelCard =
   "rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-5"
@@ -278,10 +191,6 @@ function SearchBox({
     </div>
   )
 }
-
-// Cap how many recent orders' product listings we resolve for search, so the
-// batched relay read stays bounded on large inboxes.
-const ORDER_SEARCH_PRODUCT_CAP = 100
 
 function emptyOrdersLabel(query: string, phase: OrderQueueTab): string {
   if (query) return `No orders match "${query}".`
@@ -432,81 +341,6 @@ function OrdersPage() {
 }
 
 function OrdersWorkspace() {
-  const {
-    accountPubkey,
-    pubkey: signerPubkey,
-    status,
-    authGeneration,
-    isAuthGenerationCurrent,
-    remoteSignerRecovery,
-    signerReadiness,
-    connect,
-  } = useAuth()
-  const pubkey = accountPubkey
-  const mountedRef = useRef(true)
-  const orderAuthorityRef = useRef({
-    accountPubkey,
-    authGeneration,
-    signerPubkey,
-    signerReadiness,
-  })
-  useLayoutEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-  useLayoutEffect(() => {
-    orderAuthorityRef.current = {
-      accountPubkey,
-      authGeneration,
-      signerPubkey,
-      signerReadiness,
-    }
-  }, [accountPubkey, authGeneration, signerPubkey, signerReadiness])
-  const isCurrentOrderAccount = (ownerPubkey: string) =>
-    mountedRef.current &&
-    orderAuthorityRef.current.accountPubkey === ownerPubkey
-  const isCurrentOrderOwner = (ownerPubkey: string, generation: number) => {
-    const current = orderAuthorityRef.current
-    return (
-      isCurrentOrderAccount(ownerPubkey) &&
-      isAuthGenerationCurrent(generation) &&
-      current.authGeneration === generation
-    )
-  }
-  const isCurrentOrderSigner = (ownerPubkey: string, generation: number) => {
-    const current = orderAuthorityRef.current
-    return (
-      isCurrentOrderOwner(ownerPubkey, generation) &&
-      current.signerPubkey === ownerPubkey &&
-      current.signerReadiness === "ready"
-    )
-  }
-  const captureFreshOrderAuthority = (): MerchantOrderAuthority => {
-    const current = orderAuthorityRef.current
-    if (
-      !current.accountPubkey ||
-      current.signerPubkey !== current.accountPubkey ||
-      current.signerReadiness !== "ready" ||
-      !isAuthGenerationCurrent(current.authGeneration)
-    ) {
-      throw new Error("Merchant signer is not connected")
-    }
-    return {
-      accountPubkey: current.accountPubkey,
-      authGeneration: current.authGeneration,
-    }
-  }
-  const isCurrentOrderAction = (authority: MerchantOrderAuthority) =>
-    isCurrentOrderSigner(authority.accountPubkey, authority.authGeneration)
-  const session = useConduitSession()
-  const signerConnected =
-    signerReadiness === "ready" &&
-    !!accountPubkey &&
-    signerPubkey === accountPubkey
-  const hasAccount = !!accountPubkey
-  const authenticatedPubkey = signerConnected ? signerPubkey : null
   const navigate = useNavigate()
   const {
     order: selectedFromUrl,
@@ -514,19 +348,35 @@ function OrdersWorkspace() {
     queue: queueFromUrl,
   } = Route.useSearch()
   const selectedQueueFromUrl = queueFromUrl ?? "all"
-  const btcUsdRateQuery = useBtcUsdRate()
-  const btcUsdRate = btcUsdRateQuery.data ?? null
-  const queryClient = useQueryClient()
-  const merchantProfileQuery = useProfile(pubkey, {
-    accountPubkey: pubkey,
+  const orders = useMerchantOrders()
+  const {
+    pubkey,
+    signerConnected,
+    hasAccount,
     authenticatedPubkey,
-    shouldContinue: () =>
-      !!pubkey && isCurrentOrderOwner(pubkey, authGeneration),
-  })
-  const merchantInvoiceModule = useMemo(
-    () => createDefaultMerchantInvoiceModule(),
-    []
-  )
+    authGeneration,
+    status,
+    remoteSignerRecovery,
+    connect,
+    isCurrentOrderOwner,
+    session,
+    inbox,
+    inboxReadiness,
+    ordersQuery,
+    isOrdersInitialHydration,
+    conversations,
+    ordersMeta,
+    protectedOrdersReadState,
+    ordersRefreshState,
+    protectedOrderCountsUnavailable,
+    handleRefresh,
+    buyerProfilesQuery,
+    buyerProfiles,
+    productLookup,
+    productSearchIndex,
+    awaitingInvoiceCount,
+    activeFulfillmentCount,
+  } = orders
   const [selectedConversationId, setSelectedConversationId] = useState<
     string | null
   >(null)
@@ -540,254 +390,9 @@ function OrdersWorkspace() {
     saveMerchantOrderSort(nextSort)
   }, [])
   const [ordersSheetOpen, setOrdersSheetOpen] = useState(false)
-  const [orderDetailsOpen, setOrderDetailsOpen] = useState(false)
-  const [messagesOpen, setMessagesOpen] = useState(false)
-  const [invoice, setInvoice] = useState("")
-  const [invoiceSourceOverride, setInvoiceSourceOverride] =
-    useState<MerchantInvoiceActionSource | null>(null)
-  const [invoiceAmount, setInvoiceAmount] = useState("")
-  const [invoiceCurrency, setInvoiceCurrency] = useState("USD")
-  const [invoiceNote, setInvoiceNote] = useState("")
-  const [carrier, setCarrier] = useState("")
-  const [trackingNumber, setTrackingNumber] = useState("")
-  const [trackingUrl, setTrackingUrl] = useState("")
-  const [shippingNote, setShippingNote] = useState("")
-  const [replyNote, setReplyNote] = useState("")
-  const [successFlash, setSuccessFlash] = useState<string | null>(null)
-  const [acceptedOrderNotice, setAcceptedOrderNotice] =
-    useState<AcceptedOrderNotice | null>(null)
-  const [sessionStockDecisionKeys, setSessionStockDecisionKeys] = useState(
-    () => new Set<string>()
-  )
-  const [
-    stockDecisionHydratedSelectionId,
-    setStockDecisionHydratedSelectionId,
-  ] = useState<string | null>(null)
-  const [stockDelivery, setStockDelivery] = useState<StockDeliveryState | null>(
-    null
-  )
-  const [pendingDestructiveAction, setPendingDestructiveAction] =
-    useState<MerchantOrderAction | null>(null)
-  const [reopenConfirmation, setReopenConfirmation] =
-    useState<MerchantReopenInput | null>(null)
-  const [reopenConfirmationError, setReopenConfirmationError] = useState<
-    string | null
-  >(null)
-  const [paymentConfirmationTarget, setPaymentConfirmationTarget] =
-    useState<MerchantPaymentConfirmationTarget | null>(null)
-  const orderActionLockRef = useRef(false)
-  const stockDecisionStoreRef = useRef(new ProductStockDecisionStore())
-  const pendingStockDeliveryStoreRef = useRef(
-    new PendingProductStockDeliveryStore()
-  )
-  const [weblnAvailable, setWeblnAvailable] = useState(false)
-  const selectedOrderResetRef = useRef<string | null>(null)
-  const invoiceAmountNumber = useMemo(() => {
-    const amount = Number(invoiceAmount)
-    if (!Number.isFinite(amount) || amount < 0) return 0
-    const normalized = normalizeCurrencyAmount(amount, invoiceCurrency)
-    return normalized.status === "ok" ? normalized.amount : 0
-  }, [invoiceAmount, invoiceCurrency])
-  const invoiceAmountSats = useMemo(
-    () =>
-      invoiceCurrency
-        ? convertCommerceAmountToSats(
-            invoiceAmountNumber,
-            invoiceCurrency,
-            btcUsdRate
-          )
-        : null,
-    [btcUsdRate, invoiceAmountNumber, invoiceCurrency]
-  )
-  const manualInvoiceDecoded = useMemo(
-    () =>
-      invoice.trim() ? decodeLightningInvoiceAmount(invoice.trim()) : null,
-    [invoice]
-  )
-
-  useLayoutEffect(() => {
-    orderActionLockRef.current = false
-    setPendingDestructiveAction(null)
-    setReopenConfirmation(null)
-    setReopenConfirmationError(null)
-    setPaymentConfirmationTarget(null)
-  }, [authGeneration, signerConnected])
-
-  useEffect(() => {
-    // Detect WebLN (Alby extension) — may load after page render
-    const check = () => setWeblnAvailable(hasWebLN())
-    check()
-    const timer = setTimeout(check, 1000)
-    return () => clearTimeout(timer)
-  }, [])
-
-  const flash = useCallback((message: string) => {
-    setSuccessFlash(message)
-  }, [])
-
-  const nwc = useMerchantPaymentAutomation()
-  const invoiceSource: MerchantInvoiceActionSource =
-    invoiceSourceOverride ??
-    (nwc.receivingWalletId ? "wallet" : "profile_lud16")
-  const profileLud16 =
-    getProfilePaymentAddress(merchantProfileQuery.profileContext) ?? ""
-  const profileInvoiceAvailable = isValidLud16Address(profileLud16)
-  const nwcInvoiceAvailable =
-    !!nwc.connection && nwc.canCreateInvoices && nwc.addressStatus === "match"
-  const selectedInvoiceSourceAvailable =
-    invoiceSource === "wallet"
-      ? !!nwc.receivingWalletId
-      : invoiceSource === "profile_lud16"
-        ? profileInvoiceAvailable
-        : invoiceSource === "webln"
-          ? weblnAvailable
-          : invoiceSource === "nwc"
-            ? nwcInvoiceAvailable
-            : true
-
-  // Orders reads stay permissive without a NIP-17 declaration (CND-208);
-  // this banner only reports readiness and links to Network for repair.
-  const inboxReadiness = useInboxDeclaration(pubkey, {
-    enabled: signerConnected && session.relaySettingsReady,
-    relayScope: session.relayScope,
-  })
   const inboxReadinessNoticeState = toMessagingReadinessNoticeState(
     inboxReadiness.status
   )
-
-  const inbox = useCommerceInbox(pubkey, signerConnected)
-  const ordersQuery = inbox.merchant
-  const isOrdersInitialHydration = signerConnected && ordersQuery.isPending
-  const refetchOrders = ordersQuery.refetch
-
-  const handleRefresh = useCallback(async () => {
-    if (!signerConnected || !pubkey) return
-    clearProtectedReadAuthenticationSuppression(pubkey)
-    await refetchOrders()
-  }, [pubkey, refetchOrders, signerConnected])
-
-  const conversations = useMemo(
-    () => ordersQuery.data?.data ?? [],
-    [ordersQuery.data]
-  )
-  const ordersMeta = ordersQuery.data?.meta
-  const protectedOrdersReadState = deriveProtectedReadPresentationState({
-    visibleCount: conversations.length,
-    pending: signerConnected && ordersQuery.isPending,
-    error: ordersQuery.error,
-    meta: ordersMeta,
-  })
-  const ordersRefreshState = prepareProtectedReadRefreshState({
-    protectedReadState: protectedOrdersReadState,
-    protectedReadRefreshing: ordersQuery.isFetching,
-    protectedReadPaused: ordersQuery.isPaused,
-  })
-  const protectedOrderCountsUnavailable =
-    conversations.length === 0 && protectedOrdersReadState !== "complete"
-  const buyerPubkeys = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          conversations
-            .filter((conversation) => !isMerchantGuestOrder(conversation))
-            .map((conversation) => conversation.buyerPubkey)
-            .filter(Boolean)
-        )
-      ),
-    [conversations]
-  )
-  const buyerProfilesQuery = useProfiles(buyerPubkeys, {
-    accountPubkey: pubkey,
-    authenticatedPubkey,
-    shouldContinue: () =>
-      !!pubkey && isCurrentOrderOwner(pubkey, authGeneration),
-    enabled: hasAccount && !isOrdersInitialHydration && buyerPubkeys.length > 0,
-    priority: "background",
-    refetchUnresolvedMs: 12_000,
-    maxUnresolvedRefetches: 1,
-  })
-
-  const buyerProfiles = buyerProfilesQuery.data
-
-  // Order messages carry no image and no reliable title, so resolve each item
-  // from its product listing (addressId). One batched relay read covers every
-  // loaded order (bounded to the most recent), and feeds both the selected
-  // order's name/image and item search (title, description, tags).
-  const allOrderProductIds = useMemo(() => {
-    const ids = new Set<string>()
-    for (const conversation of conversations) {
-      for (const message of conversation.messages ?? []) {
-        if (message.type !== "order") continue
-        for (const item of message.payload.items) {
-          if (item.productId) ids.add(item.productId)
-        }
-      }
-      if (ids.size >= ORDER_SEARCH_PRODUCT_CAP) break
-    }
-    return [...ids].sort().slice(0, ORDER_SEARCH_PRODUCT_CAP)
-  }, [conversations])
-
-  const orderProductsQuery = useQuery({
-    queryKey: [
-      "order-products",
-      session.relayScope ?? "no-relay-scope",
-      pubkey ?? "anonymous",
-      allOrderProductIds,
-    ],
-    enabled: hasAccount && allOrderProductIds.length > 0,
-    queryFn: ({ signal }) =>
-      getProductsByIds(allOrderProductIds, {
-        includeMarketHidden: true,
-        accountPubkey: pubkey,
-        authenticatedPubkey,
-        shouldContinue: () =>
-          !signal.aborted &&
-          !!pubkey &&
-          isCurrentOrderOwner(pubkey, authGeneration),
-      }),
-    staleTime: 5 * 60_000,
-  })
-
-  const productLookup = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        title: string
-        imageUrl?: string
-        format: "physical" | "digital"
-      }
-    >()
-    for (const record of orderProductsQuery.data?.data ?? []) {
-      if (record.product.pubkey !== pubkey) continue
-      map.set(record.addressId, {
-        title: record.product.title,
-        imageUrl: getProductImageCandidates(record.product)[0]?.url,
-        format: record.product.format,
-      })
-    }
-    return map
-  }, [orderProductsQuery.data, pubkey])
-
-  // Searchable text (name + description + tags) per resolved product listing,
-  // populated once the listings load; search falls back to order-message item
-  // titles until then.
-  const productSearchIndex = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const record of orderProductsQuery.data?.data ?? []) {
-      map.set(
-        record.addressId,
-        [
-          record.product.title,
-          record.product.summary ?? "",
-          record.product.tags.join(" "),
-          record.product.location ?? "",
-        ]
-          .join(" ")
-          .toLowerCase()
-      )
-    }
-    return map
-  }, [orderProductsQuery.data])
 
   const filteredConversations = useMemo(() => {
     const query = orderSearch.trim().toLowerCase()
@@ -906,263 +511,94 @@ function OrdersWorkspace() {
         conversation.id === selectedConversationId &&
         (!selectedFromUrl || conversation.orderId === selectedFromUrl)
     ) ?? null
-  const selectedOrderContextRef = useRef({
-    merchantPubkey: pubkey,
-    buyerPubkey: selected?.buyerPubkey,
-    orderId: selected?.orderId,
-  })
-  useLayoutEffect(() => {
-    selectedOrderContextRef.current = {
-      merchantPubkey: pubkey,
-      buyerPubkey: selected?.buyerPubkey,
-      orderId: selected?.orderId,
-    }
-  }, [pubkey, selected?.buyerPubkey, selected?.orderId])
-  const isCurrentSelectedOrder = (
-    merchantPubkey: string,
-    buyerPubkey: string,
-    orderId: string
-  ) => {
-    const current = selectedOrderContextRef.current
-    return (
-      current.merchantPubkey === merchantPubkey &&
-      current.buyerPubkey === buyerPubkey &&
-      current.orderId === orderId
-    )
-  }
-  const acceptedInvoiceCheckpointFailure =
-    acceptedOrderNotice?.label === "Invoice" &&
-    acceptedOrderNotice.delivery.checkpointFailure === true &&
-    acceptedOrderNotice.merchantPubkey === pubkey &&
-    acceptedOrderNotice.buyerPubkey === selected?.buyerPubkey &&
-    acceptedOrderNotice.orderId === selected?.orderId
-  const pendingInvoiceQueryToken = useMemo(
-    () => getPendingInvoiceQueryToken(selected),
-    [selected]
-  )
-  const selectedStockDecisionId = selected
-    ? `${pubkey ?? "none"}:${selected.id}`
-    : null
-  const localStockJournalQuery = useQuery({
-    queryKey: ["merchant-order-stock-journal", pubkey, selected?.orderId],
-    queryFn: () =>
-      getLocalProductStockRecoveryForOrder(pubkey!, selected!.orderId),
-    enabled: !!pubkey && !!selected,
-  })
-  const localStockJournal = useMemo(
-    () => localStockJournalQuery.data ?? [],
-    [localStockJournalQuery.data]
-  )
-  const selectedOrderMessage = selected?.messages?.find(
-    (message) => message.type === "order"
-  )
-  const selectedOrder =
-    selectedOrderMessage?.type === "order" ? selectedOrderMessage.payload : null
-  const acceptedInventoryQuery = useQuery({
-    queryKey: [
-      "merchant-accepted-inventory",
-      pubkey,
-      selected?.orderId,
-      selectedOrderMessage?.id,
-    ],
-    queryFn: async () =>
-      (await readMerchantAcceptedOrder({
-        merchantPubkey: pubkey!,
-        orderId: selected!.orderId,
-        order: selectedOrder,
-      })) ?? null,
-    enabled: !!pubkey && !!selected,
-    retry: false,
-  })
-  const acceptedInventory = useMemo(
-    () =>
-      acceptedInventoryQuery.data &&
-      selectedOrder &&
-      matchesMerchantOrderAcceptance(acceptedInventoryQuery.data, selectedOrder)
-        ? acceptedInventoryQuery.data
-        : undefined,
-    [acceptedInventoryQuery.data, selectedOrder]
-  )
-  const inventoryAcceptanceConflict =
-    acceptedInventoryQuery.isError ||
-    (!!acceptedInventoryQuery.data && !acceptedInventory)
-  const inventoryAcceptanceReady =
-    acceptedInventoryQuery.isSuccess && !inventoryAcceptanceConflict
-  const [inventoryNotice, setInventoryNotice] = useState("")
-  const selectedOrderCurrency =
-    selectedOrderMessage?.type === "order"
-      ? selectedOrderMessage.payload.currency
-      : null
-  const invoiceCurrencyUnsupported =
-    !!selectedOrderCurrency &&
-    normalizeInvoiceCurrencyChoice(selectedOrderCurrency) === ""
-
-  useEffect(() => {
-    const selectedId = selectedStockDecisionId
-    if (selectedOrderResetRef.current === selectedId) return
-    selectedOrderResetRef.current = selectedId
-
-    setSuccessFlash(null)
-    setReopenConfirmation(null)
-    setReopenConfirmationError(null)
-    setPaymentConfirmationTarget(null)
-    const pendingStockDeliveries =
-      pubkey && selected
-        ? pendingStockDeliveryStoreRef.current
-            .getForOrder(pubkey, selected.orderId)
-            .filter((pending) => {
-              const decision = stockDecisionStoreRef.current.get(
-                pubkey,
-                pending.orderId,
-                pending.adjustment.addressId
-              )
-              return (
-                decision?.kind !== "applied" &&
-                !(
-                  decision?.kind === "unpublished" &&
-                  decision.localEventId === pending.signedEvent.id
-                )
-              )
-            })
-        : []
-    const pendingStockDelivery = pendingStockDeliveries[0]
-    setStockDelivery(
-      pendingStockDelivery
-        ? {
-            orderId: pendingStockDelivery.orderId,
-            adjustment: pendingStockDelivery.adjustment,
-            notice: buildLocalProductRetryNotice("publish"),
-            signedEvent: pendingStockDelivery.signedEvent,
-          }
-        : null
-    )
-    if (pubkey && pendingStockDeliveries.length > 0) {
-      setSessionStockDecisionKeys((current) => {
-        const next = new Set(current)
-        for (const delivery of pendingStockDeliveries) {
-          next.add(`${pubkey}:${delivery.adjustment.key}`)
-        }
-        return next
-      })
-    }
-    setStockDecisionHydratedSelectionId(selectedId)
-    setOrderDetailsOpen(false)
-    setMessagesOpen(false)
-    setInvoice("")
-    setInvoiceSourceOverride(null)
-    setInvoiceAmount("")
-    setInvoiceCurrency("USD")
-    setInvoiceNote("")
-    setCarrier("")
-    setTrackingNumber("")
-    setTrackingUrl("")
-    setShippingNote("")
-    setReplyNote("")
-    const firstOrder = selected?.messages?.find(
-      (message) => message.type === "order"
-    )
-    if (firstOrder?.type !== "order") return
-    setInvoiceAmount(String(firstOrder.payload.subtotal))
-    setInvoiceCurrency(
-      normalizeInvoiceCurrencyChoice(firstOrder.payload.currency)
-    )
-  }, [pubkey, selected, selectedStockDecisionId])
-
-  useEffect(() => {
-    if (!pubkey || !selected || !localStockJournalQuery.isSuccess) return
-    const pending = localStockJournal.find(
-      (row) => row.checkpoint.state === "pending"
-    )
-    if (pending) {
-      setStockDelivery({
-        orderId: pending.checkpoint.orderId,
-        adjustment: pending.checkpoint.adjustment,
-        notice: buildLocalProductRetryNotice("publish"),
-        signedEvent: pending.signedEvent,
-        authority: "journal",
-      })
-      setSessionStockDecisionKeys((current) => {
-        const next = new Set(current)
-        next.add(`${pubkey}:${pending.checkpoint.adjustment.key}`)
-        return next
-      })
-    } else {
-      setStockDelivery((current) =>
-        current?.authority === "journal" && current.orderId === selected.orderId
-          ? null
-          : current
-      )
-    }
-  }, [pubkey, selected, localStockJournal, localStockJournalQuery.isSuccess])
-
-  const orderSummary = useMemo(
-    () => (selected ? getMerchantOrderSummary(selected) : null),
-    [selected]
-  )
-  const selectedStatusDisplay = useMemo(
-    () =>
-      selected ? getMerchantConversationStatusDisplay(selected) : undefined,
-    [selected]
-  )
-  const isGuestOrder = selected ? isMerchantGuestOrder(selected) : false
-  const orderView = deriveMerchantOrderView({
-    merchantPubkey: pubkey,
-    selected,
+  const order = useMerchantOrder(orders, selected)
+  const {
+    selectedOrderMessage,
     orderSummary,
+    isGuestOrder,
     acceptedInventory,
     inventoryAcceptanceConflict,
-    inventoryAcceptanceReady,
-    paymentConfirmationTarget,
-  })
+    inventoryNotice,
+    acceptedOrderNotice,
+    acceptedInvoiceCheckpointFailure,
+    pendingInvoiceQuery,
+    successFlash,
+    orderDetailsOpen,
+    setOrderDetailsOpen,
+    messagesOpen,
+    setMessagesOpen,
+  } = order
+  const {
+    invoice,
+    setInvoice,
+    setInvoiceSourceOverride,
+    invoiceAmount,
+    setInvoiceAmount,
+    invoiceCurrency,
+    setInvoiceCurrency,
+    invoiceNote,
+    setInvoiceNote,
+    invoiceSource,
+    invoiceAmountNumber,
+    invoiceAmountSats,
+    selectedOrderCurrency,
+    invoiceCurrencyUnsupported,
+    invoiceReady,
+    nwc,
+    profileInvoiceAvailable,
+    nwcInvoiceAvailable,
+    weblnAvailable,
+  } = order.invoiceForm
+  const {
+    carrier,
+    setCarrier,
+    trackingNumber,
+    setTrackingNumber,
+    trackingUrl,
+    setTrackingUrl,
+    shippingNote,
+    setShippingNote,
+  } = order.shippingForm
+  const { replyNote, setReplyNote } = order.reply
+  const {
+    pendingDestructiveAction,
+    setPendingDestructiveAction,
+    reopenConfirmation,
+    setReopenConfirmation,
+    reopenConfirmationError,
+    setReopenConfirmationError,
+    setPaymentConfirmationTarget,
+  } = order.dialogs
   const {
     buyerInboxKnown,
-    operationalDelivery,
     orderFulfillment,
     merchantOrderState,
     merchantPaid,
     currentReopenInput,
     canSendInvoice,
-    selectedInvoiceScope,
     canRecordShipping,
     canRequestPaymentOutOfBand,
     actionView,
     paymentConfirmationSelection,
-  } = orderView
-
+  } = order.view
   const {
     stockAdjustments,
     stockMutationDisabledKeys,
     unpublishedStockKeys,
     selectedStockDelivery,
     stockDeliveryCanRetry,
-  } = deriveMerchantOrderStockView({
-    merchantPubkey: pubkey,
-    selected,
-    orderSummary,
-    acceptedInventory,
-    inventoryAcceptanceReady,
-    stockDecisionHydratedSelectionId,
-    selectedStockDecisionId,
-    localStockJournalLoaded: localStockJournalQuery.isSuccess,
-    localStockJournal,
-    orderProducts: orderProductsQuery.data?.data ?? [],
-    stockDelivery,
-    sessionStockDecisionKeys,
-    merchantOrderState,
-    stockDecisionStore: stockDecisionStoreRef.current,
-  })
+  } = order.stockView
+  const manualInvoiceDecoded = useMemo(
+    () =>
+      invoice.trim() ? decodeLightningInvoiceAmount(invoice.trim()) : null,
+    [invoice]
+  )
+  const selectedStatusDisplay = useMemo(
+    () =>
+      selected ? getMerchantConversationStatusDisplay(selected) : undefined,
+    [selected]
+  )
   const safeTrackingUrl = normalizeSafeHttpUrl(orderSummary?.trackingUrl)
-  const pendingInvoiceQuery = useQuery({
-    queryKey: ["merchant-pending-invoice", pendingInvoiceQueryToken],
-    enabled: canSendInvoice && !!selectedInvoiceScope,
-    queryFn: async () => {
-      try {
-        return await merchantInvoiceModule.getStatus(selectedInvoiceScope!)
-      } catch {
-        throw new Error("Could not load the saved invoice status.")
-      }
-    },
-  })
   const { primaryButtonActions, destructiveActions, hasNextStep } = actionView
   const destructiveCancellationCopy = destructiveActions[0]
     ? getMerchantOrderCancellationCopy({
@@ -1224,458 +660,30 @@ function OrdersWorkspace() {
   const selectedBuyerName = selected
     ? getMerchantBuyerDisplayName(selected, selectedBuyerProfile)
     : null
-  const awaitingInvoiceCount = useMemo(
-    () =>
-      conversations.filter((conversation) => {
-        const summary = getMerchantOrderSummary(conversation)
-        if (
-          getMerchantConversationCommunication(conversation) !==
-          "nostr_replyable"
-        ) {
-          return false
-        }
-        return (
-          !summary.invoiceSent &&
-          !summary.paymentProofReceived &&
-          !summary.externalPaymentReportReceived &&
-          !summary.paymentConfirmed
-        )
-      }).length,
-    [conversations]
-  )
-  const activeFulfillmentCount = useMemo(
-    () =>
-      conversations.filter((conversation) =>
-        isMerchantConversationActiveFulfillment(conversation)
-      ).length,
-    [conversations]
-  )
-
-  const invalidateOrderQueries = useCallback(async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: ["merchant-order-messages", pubkey ?? "none"],
-      }),
-      queryClient.invalidateQueries({
-        queryKey: ["merchant-order-messages-live", pubkey ?? "none"],
-      }),
-    ])
-  }, [pubkey, queryClient])
-
-  const invalidateProductQueries = useCallback(async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["order-products"] }),
-      queryClient.invalidateQueries({
-        queryKey: ["merchant-products", pubkey ?? "none"],
-      }),
-      queryClient.invalidateQueries({
-        queryKey: ["merchant-products-live", pubkey ?? "none"],
-      }),
-    ])
-  }, [pubkey, queryClient])
-
-  // Built every render: React Query runs a mutation's mutationFn and
-  // onSuccess from the render before the click.
-  const orderScope: MerchantOrderScope = {
-    merchantPubkey: pubkey,
-    authenticatedPubkey,
-    captureFreshOrderAuthority,
-    isCurrentOrderAction,
-    isCurrentOrderAccount,
-    isCurrentSelectedOrder,
-    selected,
-    selectedOrder,
-    view: orderView,
-    orderProducts: orderProductsQuery.data?.data ?? [],
-    sessionStockDecisionKeys,
-    lock: orderActionLockRef,
-    stores: {
-      decisions: stockDecisionStoreRef.current,
-      pending: pendingStockDeliveryStoreRef.current,
-      invoices: merchantInvoiceModule,
-    },
-    setInventoryNotice,
-    setStockDelivery,
-    updateSessionStockDecisionKeys: setSessionStockDecisionKeys,
-    flash,
-    refreshAcceptedInventory: (merchantPubkey, orderId) =>
-      queryClient.invalidateQueries({
-        queryKey: ["merchant-accepted-inventory", merchantPubkey, orderId],
-      }),
-    refreshStockJournal: (merchantPubkey, orderId) =>
-      queryClient.invalidateQueries({
-        queryKey: ["merchant-order-stock-journal", merchantPubkey, orderId],
-      }),
-    refreshProducts: invalidateProductQueries,
-    refreshOrderHistory: invalidateOrderQueries,
-  }
-
-  const stockUpdateMutation = useMutation({
-    mutationFn: (payload: MerchantStockUpdatePayload) =>
-      runMerchantOrderStockUpdate(orderScope, payload),
-    onMutate: (payload) => {
-      if (payload.action !== "retry") setStockDelivery(null)
-    },
-    onSuccess: (result, payload) =>
-      settleMerchantOrderStockUpdate(orderScope, result, payload),
-    onError: (error, payload) =>
-      recoverMerchantOrderStockUpdate(orderScope, error, payload),
-  })
-
-  const createInvoiceMutation = useMutation({
-    mutationFn: (source: MerchantInvoiceActionSource) =>
-      createMerchantOrderInvoice(orderScope, source, {
-        invoice,
-        invoiceNote,
-        invoiceAmountSats,
-        nwc,
-        profileInvoiceAvailable,
-        weblnAvailable,
-        nwcInvoiceAvailable,
-      }),
-    onSuccess: ({ authority, invoiceScope, delivery }) => {
-      if (delivery)
-        setAcceptedOrderNotice({
-          merchantPubkey: invoiceScope.merchantPubkey,
-          buyerPubkey: invoiceScope.buyerPubkey,
-          orderId: invoiceScope.orderId,
-          label: "Invoice",
-          delivery,
-        })
-      if (
-        !isCurrentOrderAction(authority) ||
-        !isCurrentSelectedOrder(
-          invoiceScope.merchantPubkey,
-          invoiceScope.buyerPubkey,
-          invoiceScope.orderId
-        )
-      )
-        return
-      setInvoice("")
-      setInvoiceNote("")
-      flash("Invoice generated and sent to the buyer's relay")
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted invoice history")
-      )
-    },
-    onSettled: async () => {
-      try {
-        await queryClient.invalidateQueries({
-          queryKey: ["merchant-pending-invoice"],
-        })
-      } catch {
-        console.warn("Could not refresh saved invoice status")
-      }
-    },
-  })
-
-  const retryInvoiceMutation = useMutation({
-    mutationFn: () => resendMerchantOrderInvoice(orderScope),
-    onSuccess: ({ authority, invoiceScope, delivery }) => {
-      if (delivery)
-        setAcceptedOrderNotice({
-          merchantPubkey: invoiceScope.merchantPubkey,
-          buyerPubkey: invoiceScope.buyerPubkey,
-          orderId: invoiceScope.orderId,
-          label: "Invoice",
-          delivery,
-        })
-      if (
-        !isCurrentOrderAction(authority) ||
-        !isCurrentSelectedOrder(
-          invoiceScope.merchantPubkey,
-          invoiceScope.buyerPubkey,
-          invoiceScope.orderId
-        )
-      )
-        return
-      flash("Saved invoice sent to the buyer's relay")
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted invoice history")
-      )
-    },
-    onSettled: async () => {
-      try {
-        await queryClient.invalidateQueries({
-          queryKey: ["merchant-pending-invoice"],
-        })
-      } catch {
-        console.warn("Could not refresh saved invoice status")
-      }
-    },
-  })
-
-  const confirmPaymentMutation = useMutation({
-    mutationFn: (input: MerchantPaymentConfirmationInput) =>
-      confirmMerchantOrderPayment(orderScope, input),
-    onSuccess: ({ authority, result }, input) => {
-      if (result.delivery)
-        setAcceptedOrderNotice({
-          merchantPubkey: input.merchantPubkey,
-          buyerPubkey: input.buyerPubkey,
-          orderId: input.orderId,
-          label: "Payment confirmation",
-          delivery: result.delivery,
-        })
-      if (
-        !isCurrentOrderAction(authority) ||
-        !isCurrentSelectedOrder(
-          input.merchantPubkey,
-          input.buyerPubkey,
-          input.orderId
-        )
-      )
-        return
-
-      if (selected?.orderId === input.orderId) flash("Payment confirmed.")
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted payment confirmation")
-      )
-    },
-  })
-
-  const retryInventoryMutation = useMutation({
-    mutationFn: () => retryMerchantAcceptancePublication(orderScope),
-  })
-
-  const advanceStatusMutation = useMutation({
-    mutationFn: (input: {
-      nextStatus: KnownOrderStatus
-      conversation?: MerchantConversationSummary
-    }) => advanceMerchantOrderStatus(orderScope, input),
-    onSuccess: ({ authority, actionConversation, delivery }) => {
-      if (delivery)
-        setAcceptedOrderNotice({
-          merchantPubkey: authority.accountPubkey,
-          buyerPubkey: actionConversation.buyerPubkey,
-          orderId: actionConversation.orderId,
-          label: "Status update",
-          delivery,
-        })
-      if (
-        !isCurrentOrderAction(authority) ||
-        !isCurrentSelectedOrder(
-          authority.accountPubkey,
-          actionConversation.buyerPubkey,
-          actionConversation.orderId
-        )
-      )
-        return
-      flash(
-        delivery && buyerInboxKnown
-          ? "Status update sent to buyer"
-          : "Status recorded"
-      )
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted status update")
-      )
-    },
-  })
-
-  const reopenOrderMutation = useMutation({
-    mutationFn: (input: MerchantReopenInput) =>
-      reopenMerchantOrder(orderScope, input),
-    onSuccess: ({ authority, delivery }, input) => {
-      setAcceptedOrderNotice({
-        merchantPubkey: input.merchantPubkey,
-        buyerPubkey: input.buyerPubkey,
-        orderId: input.orderId,
-        label: "Reopen update",
-        delivery,
-      })
-      if (
-        !isCurrentOrderAction(authority) ||
-        !isCurrentSelectedOrder(
-          input.merchantPubkey,
-          input.buyerPubkey,
-          input.orderId
-        )
-      )
-        return
-      setReopenConfirmation(null)
-      setReopenConfirmationError(null)
-      flash(
-        input.delivery === "buyer_and_self"
-          ? "Reopen update submitted for buyer delivery"
-          : "Reopen update recorded in your encrypted order history"
-      )
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted reopen update")
-      )
-    },
-  })
-
-  const shippingMutation = useMutation({
-    mutationFn: () =>
-      sendMerchantShippingUpdate(orderScope, {
-        trackingNumber,
-        carrier,
-        trackingUrl,
-        shippingNote,
-      }),
-    onSuccess: ({
-      authority,
-      actionConversation,
-      delivery,
-      buyerInboxKnown,
-      draft,
-    }) => {
-      if (delivery)
-        setAcceptedOrderNotice({
-          merchantPubkey: authority.accountPubkey,
-          buyerPubkey: actionConversation.buyerPubkey,
-          orderId: actionConversation.orderId,
-          label: "Shipping update",
-          delivery,
-        })
-      if (
-        !isCurrentOrderAction(authority) ||
-        !isCurrentSelectedOrder(
-          authority.accountPubkey,
-          actionConversation.buyerPubkey,
-          actionConversation.orderId
-        )
-      )
-        return
-      setCarrier((current) => (current === draft.carrier ? "" : current))
-      setTrackingNumber((current) =>
-        current === draft.trackingNumber ? "" : current
-      )
-      setTrackingUrl((current) =>
-        current === draft.trackingUrl ? "" : current
-      )
-      setShippingNote((current) =>
-        current === draft.shippingNote ? "" : current
-      )
-      flash(
-        buyerInboxKnown
-          ? "Shipping update sent to buyer"
-          : "Shipping update recorded"
-      )
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted shipping update")
-      )
-    },
-  })
-
-  const noteMutation = useMutation({
-    mutationFn: (content: string) => sendMerchantOrderNote(orderScope, content),
-    onSuccess: ({ authority, actionConversation, content, delivery }) => {
-      if (delivery)
-        setAcceptedOrderNotice({
-          merchantPubkey: authority.accountPubkey,
-          buyerPubkey: actionConversation.buyerPubkey,
-          orderId: actionConversation.orderId,
-          label: "Message",
-          delivery,
-        })
-      if (
-        !isCurrentOrderAction(authority) ||
-        !isCurrentSelectedOrder(
-          authority.accountPubkey,
-          actionConversation.buyerPubkey,
-          actionConversation.orderId
-        )
-      )
-        return
-      setReplyNote((current) => (current === content ? "" : current))
-      flash("Message sent to buyer")
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted reply history")
-      )
-    },
-  })
-
-  const orderDeliveryPending =
-    !hasAccount ||
-    stockUpdateMutation.isPending ||
-    confirmPaymentMutation.isPending ||
-    reopenOrderMutation.isPending ||
-    isMerchantOrderActionSurfacePending({
-      generateInvoice: createInvoiceMutation.isPending,
-      sendInvoice: retryInvoiceMutation.isPending,
-      advanceStatus: advanceStatusMutation.isPending,
-      recordShipping: shippingMutation.isPending,
-    })
-  const orderActionPending = !signerConnected || orderDeliveryPending
-
-  const previousOrderAuthorityKeyRef = useRef(
-    `${authGeneration}:${signerReadiness}`
-  )
-  useLayoutEffect(() => {
-    const authorityKey = `${authGeneration}:${signerReadiness}`
-    if (previousOrderAuthorityKeyRef.current === authorityKey) return
-    previousOrderAuthorityKeyRef.current = authorityKey
-    if (stockUpdateMutation.variables?.action === "update") {
-      stockUpdateMutation.reset()
-    }
-    createInvoiceMutation.reset()
-    retryInvoiceMutation.reset()
-    confirmPaymentMutation.reset()
-    advanceStatusMutation.reset()
-    reopenOrderMutation.reset()
-    shippingMutation.reset()
-    noteMutation.reset()
-  }, [
-    advanceStatusMutation,
-    authGeneration,
-    confirmPaymentMutation,
-    createInvoiceMutation,
-    noteMutation,
-    reopenOrderMutation,
-    retryInvoiceMutation,
-    shippingMutation,
-    signerReadiness,
+  const stock = useMerchantOrderStock(order)
+  const {
     stockUpdateMutation,
-  ])
-  const stockUpdateErrorMessage =
-    stockUpdateMutation.error &&
-    !(stockUpdateMutation.error instanceof SignedProductDeliveryError)
-      ? stockUpdateMutation.error instanceof Error
-        ? stockUpdateMutation.error.message
-        : "Failed to update listing stock"
-      : null
-
-  function updateStock(
-    adjustment: OrderStockAdjustment,
-    stock: number,
-    targetMode: OrderStockTargetMode
-  ): void {
-    if (!selected || !orderSummary) return
-    stockUpdateMutation.mutate({
-      action: "update",
-      orderId: selected.orderId,
-      adjustment: applyOrderStockTarget(adjustment, stock, targetMode),
-      orderItems: orderSummary.items,
-    })
-  }
-
-  function retryStockDelivery(): void {
-    if (!selectedStockDelivery) return
-    stockUpdateMutation.mutate({
-      action: "retry",
-      orderId: selectedStockDelivery.orderId,
-      adjustment: selectedStockDelivery.adjustment,
-      signedEvent: selectedStockDelivery.signedEvent,
-      previousNotice: selectedStockDelivery.notice,
-    })
-  }
-
-  function republishStock(adjustment: OrderStockAdjustment): void {
-    if (!selected) return
-    stockUpdateMutation.mutate({
-      action: "republish",
-      orderId: selected.orderId,
-      adjustment,
-    })
-  }
-
-  function dismissStockDelivery(): void {
-    if (stockDeliveryCanRetry) {
-      flash("Relay retry hidden for now. Reopen this order to resume delivery.")
-    }
-    setStockDelivery(null)
-  }
+    stockUpdateErrorMessage,
+    updateStock,
+    retryStockDelivery,
+    republishStock,
+    dismissStockDelivery,
+  } = stock
+  const {
+    createInvoiceMutation,
+    retryInvoiceMutation,
+    confirmPaymentMutation,
+    retryInventoryMutation,
+    advanceStatusMutation,
+    reopenOrderMutation,
+    shippingMutation,
+    noteMutation,
+    orderActionPending,
+    runPrimaryAction,
+    confirmDestructive,
+    confirmReopen,
+    confirmPayment,
+  } = useMerchantOrderActions(orders, order, stock)
 
   return (
     <div className="space-y-6">
@@ -2053,31 +1061,7 @@ function OrdersWorkspace() {
                                       (action.action === "reopen" &&
                                         !currentReopenInput)
                                     }
-                                    onClick={() => {
-                                      if (action.action === "confirm_payment") {
-                                        if (!selected) return
-                                        confirmPaymentMutation.reset()
-                                        setPaymentConfirmationTarget(
-                                          captureMerchantPaymentConfirmationTarget(
-                                            selected
-                                          )
-                                        )
-                                        return
-                                      }
-                                      if (action.action === "reopen") {
-                                        reopenOrderMutation.reset()
-                                        setReopenConfirmationError(null)
-                                        setReopenConfirmation(
-                                          currentReopenInput
-                                        )
-                                        return
-                                      }
-                                      if (action.status) {
-                                        advanceStatusMutation.mutate({
-                                          nextStatus: action.status,
-                                        })
-                                      }
-                                    }}
+                                    onClick={() => runPrimaryAction(action)}
                                   >
                                     {(advanceStatusMutation.isPending &&
                                       advanceStatusMutation.variables
@@ -2427,12 +1411,7 @@ function OrdersWorkspace() {
                                           size="sm"
                                           className="w-full"
                                           disabled={
-                                            orderActionPending ||
-                                            !selectedInvoiceSourceAvailable ||
-                                            !(invoiceAmountNumber > 0) ||
-                                            !invoiceAmountSats ||
-                                            (invoiceSource === "manual" &&
-                                              !invoice.trim())
+                                            orderActionPending || !invoiceReady
                                           }
                                           onClick={() =>
                                             createInvoiceMutation.mutate(
@@ -2902,13 +1881,7 @@ function OrdersWorkspace() {
                         type="button"
                         variant="destructive"
                         disabled={orderActionPending}
-                        onClick={() => {
-                          if (!pendingDestructiveAction?.status) return
-                          advanceStatusMutation.mutate({
-                            nextStatus: pendingDestructiveAction.status,
-                          })
-                          setPendingDestructiveAction(null)
-                        }}
+                        onClick={confirmDestructive}
                       >
                         {advanceStatusMutation.isPending
                           ? buyerInboxKnown
@@ -2971,23 +1944,7 @@ function OrdersWorkspace() {
                       <Button
                         type="button"
                         disabled={orderActionPending || !reopenConfirmation}
-                        onClick={() => {
-                          if (reopenConfirmation) {
-                            if (
-                              !isReopenConfirmationCurrent(
-                                reopenConfirmation,
-                                currentReopenInput
-                              )
-                            ) {
-                              setReopenConfirmationError(
-                                "This order changed while the confirmation was open. Close this dialog and refresh Orders, then review the current cancellation before trying again."
-                              )
-                              return
-                            }
-                            setReopenConfirmationError(null)
-                            reopenOrderMutation.mutate(reopenConfirmation)
-                          }
-                        }}
+                        onClick={confirmReopen}
                       >
                         {reopenOrderMutation.isPending
                           ? reopenConfirmation?.delivery === "buyer_and_self"
@@ -3033,21 +1990,7 @@ function OrdersWorkspace() {
                         disabled={
                           orderActionPending || !paymentConfirmationSelection
                         }
-                        onClick={() => {
-                          if (!paymentConfirmationSelection || !pubkey) {
-                            setPaymentConfirmationTarget(null)
-                            return
-                          }
-                          confirmPaymentMutation.mutate({
-                            merchantPubkey: pubkey,
-                            buyerPubkey:
-                              paymentConfirmationSelection.buyerPubkey,
-                            orderId: paymentConfirmationSelection.orderId,
-                            delivery: operationalDelivery,
-                            order: selectedOrder,
-                          })
-                          setPaymentConfirmationTarget(null)
-                        }}
+                        onClick={confirmPayment}
                       >
                         {confirmPaymentMutation.isPending
                           ? buyerInboxKnown

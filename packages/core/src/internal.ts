@@ -807,6 +807,24 @@ export {
   type BuyerOrders,
 } from "./react/useBuyerOrders"
 export { useSelectedBuyerOrder } from "./react/useSelectedBuyerOrder"
+export {
+  useMerchantOrder,
+  type AcceptedOrderNotice,
+  type MerchantOrder,
+} from "./react/useMerchantOrder"
+export {
+  useMerchantOrderActions,
+  type MerchantOrderActions,
+} from "./react/useMerchantOrderActions"
+export {
+  useMerchantOrderStock,
+  type MerchantOrderStock,
+} from "./react/useMerchantOrderStock"
+export {
+  merchantOrderQueryKeys,
+  useMerchantOrders,
+  type MerchantOrders,
+} from "./react/useMerchantOrders"
 export { getShopperPreferencesSaveBlockers } from "./protocol/identity/shopper-preferences-validation"
 export {
   createStorefrontFollowState,
