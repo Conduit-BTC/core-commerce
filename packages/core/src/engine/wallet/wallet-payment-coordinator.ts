@@ -117,7 +117,7 @@ export function getNwcPaymentReadiness(input: {
   if (input.walletNetwork !== input.configuredNetwork) {
     return {
       ready: false,
-      reason: `This Connected Wallet uses ${input.walletNetwork}, but Market is using ${input.configuredNetwork}.`,
+      reason: `This Connected Wallet uses ${input.walletNetwork}, but ${config.app.name} is using ${input.configuredNetwork}.`,
     }
   }
 
@@ -141,7 +141,7 @@ export function getNwcPaymentReadiness(input: {
   if (liveNetwork !== input.walletNetwork) {
     return {
       ready: false,
-      reason: `This Connected Wallet uses ${liveNetwork}, but Market is using ${input.configuredNetwork}.`,
+      reason: `This Connected Wallet uses ${liveNetwork}, but ${config.app.name} is using ${input.configuredNetwork}.`,
     }
   }
   if (!info.methods.includes("pay_invoice")) {

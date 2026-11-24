@@ -115,7 +115,7 @@ export async function persistSignedProductDeletion(
 ): Promise<ProductDeletionDeliveryJob> {
   const canonicalConduitRelayUrl = config.appBackplaneRelayUrls[0]
   if (!canonicalConduitRelayUrl) {
-    throw new Error("Canonical Conduit relay is not configured")
+    throw new Error("Canonical app relay is not configured")
   }
   return await persistProductDeletionDelivery(
     {

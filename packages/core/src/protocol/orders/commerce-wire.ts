@@ -1,4 +1,4 @@
-/** Current Open Markets common fields plus a bounded Conduit v1 extension.
+/** Current Open Markets common fields plus a bounded v1 extension.
  * The extension carries existing signed listing/fulfillment terms without
  * inventing those fields for independent-client records that lack them.
  */

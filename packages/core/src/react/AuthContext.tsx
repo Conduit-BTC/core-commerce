@@ -10,6 +10,7 @@ import {
 import {
   CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS,
   CLAVE_PUSH_RELAY,
+  config,
 } from "../config"
 import {
   prepareLocalKeyImport,
@@ -174,7 +175,7 @@ const RESTORE_INJECTION_WAIT_MS = 1_000
 const AuthContext = createContext<AuthContextValue | null>(null)
 /**
  * Nostr Connect pairing relays (two to three). Clave's push relay leads so a
- * backgrounded iOS signer still receives later requests; Conduit retains this
+ * backgrounded iOS signer still receives later requests; the app retains this
  * set for the session.
  */
 const NOSTR_CONNECT_RELAYS = [
@@ -209,7 +210,7 @@ function isSameRemoteSignerCredential(
 interface AuthProviderProps {
   children: ReactNode
   /**
-   * Icon remote signers show beside the Conduit client name. A path is
+   * Icon remote signers show beside the app's client name. A path is
    * resolved against the page origin; an absolute URL is used as given.
    */
   signerClientIcon?: string
@@ -833,7 +834,8 @@ export function AuthProvider({
           const nip46Flow = options.nip46Flow ?? "bunker"
           const signerClientMetadata = resolveSignerClientMetadata(
             typeof window === "undefined" ? undefined : window.location.origin,
-            signerClientIcon
+            signerClientIcon,
+            config.app.name
           )
           const connection =
             mode === "restore"

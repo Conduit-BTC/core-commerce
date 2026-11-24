@@ -11,7 +11,7 @@ type AccountNetworkSetupPromptState = "untouched" | "dismissed" | "acted"
 /**
  * Account-scoped, device-local routing policy.
  *
- * This policy controls only Conduit's app-owned relay layer and the owner's
+ * This policy controls only the app-owned relay layer and the owner's
  * public NIP-65 layer. A recipient's signed kind-10050 inbox declaration is
  * separate protocol authority and must never be gated by these switches.
  */

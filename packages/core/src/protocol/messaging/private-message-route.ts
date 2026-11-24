@@ -29,7 +29,7 @@ export interface PlanInboxReadRelaysInput {
   /** Bounded compatibility reads; defaults to config.commerceDmFallbackRelayUrls. */
   compatibilityRelayUrls?: readonly string[]
   /**
-   * Compatibility write targets Conduit must also poll. Defaults to the
+   * Compatibility write targets the app must also poll. Defaults to the
    * operator-approved order registry and may only select from the read set.
    */
   requiredCompatibilityRelayUrls?: readonly string[]

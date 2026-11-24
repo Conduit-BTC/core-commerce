@@ -35,4 +35,6 @@ export const conduitConfig = configureConduitApp({
   checkoutPricingPolicy: import.meta.env.VITE_CHECKOUT_PRICING_POLICY ?? "",
   runtimeHostname:
     typeof window === "undefined" ? null : window.location.hostname,
+  // The first-party store name; core's default is neutral.
+  settings: { app: { name: "Conduit" } },
 })

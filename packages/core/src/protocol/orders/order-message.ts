@@ -34,7 +34,7 @@ import {
 } from "./order-schema"
 
 /**
- * Parse a Conduit MVP order rumor event (kind 16) from its JSON content.
+ * Parse an order rumor event (kind 16) from its JSON content.
  */
 function parseOrderRumorEvent(
   event: Pick<PrivateMessageEvent, "content">
@@ -46,7 +46,7 @@ function parseOrderRumorEvent(
 /**
  * Keep one exact quote per shipping group on the wire. Runtime orders retain
  * the full quote on every line for pricing, recovery, and Merchant review.
- * This is the versioned Conduit order-payload extension, not a NIP-44 format.
+ * This is the versioned order-payload extension, not a NIP-44 format.
  */
 export function serializeOrderRumorContent(order: OrderSchema): string {
   orderSchema.parse(order)

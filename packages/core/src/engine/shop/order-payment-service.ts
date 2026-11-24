@@ -1791,7 +1791,7 @@ async function runOrderPaymentInternal(
         timeoutMs: 60_000,
         appId: "market",
         metadata: {
-          app: "conduit-market",
+          app: config.app.clientTag,
           action: isPublicZap ? "checkout-zap" : "private-checkout",
           amountMsats: ctx.totalMsats,
         },

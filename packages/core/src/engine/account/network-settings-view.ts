@@ -29,7 +29,7 @@ export type AccountNetworkRelayConfiguredUse =
   | "public_activity"
 
 interface AccountNetworkRelayCapabilityView {
-  /** Exact Conduit configuration; never inferred from relay observations. */
+  /** Exact app configuration; never inferred from relay observations. */
   configuredUses: readonly AccountNetworkRelayConfiguredUse[]
   observedCommerce: boolean
   nip11: "not_checked" | "available" | "unavailable"
@@ -315,7 +315,7 @@ function appRelayDisableWarning(
   reconciliation: AccountNetworkPreferencesReconciliation
 ): string | undefined {
   if (!personalRelaysEnabled) {
-    return "Your personal relays are currently disabled. Enable them before turning off App Relays to avoid losing Conduit’s active relay routes."
+    return `Your personal relays are currently disabled. Enable them before turning off App Relays to avoid losing ${config.app.name}’s active relay routes.`
   }
   const missing: string[] = []
   const unverified: string[] = []
@@ -363,7 +363,7 @@ function appRelayDisableWarning(
         ]
       : []),
     ...(unverified.length > 0
-      ? [`Conduit could not verify ${unverified.join(", ")}.`]
+      ? [`${config.app.name} could not verify ${unverified.join(", ")}.`]
       : []),
   ].join(" ")
   return `${findings} Turning off App Relays may reduce commerce, discovery, or messaging reliability.`
@@ -702,9 +702,8 @@ export function buildAccountNetworkSettingsView(input: {
           recommendationRows.length > 0
             ? {
                 setupRecommendation: {
-                  title: "Match Conduit defaults",
-                  description:
-                    "No signed relay setup was found on the relays checked. Review Conduit’s recommended roles before anything is signed.",
+                  title: `Match ${config.app.name} defaults`,
+                  description: `No signed relay setup was found on the relays checked. Review ${config.app.name}’s recommended roles before anything is signed.`,
                   rows: recommendationRows,
                 },
               }

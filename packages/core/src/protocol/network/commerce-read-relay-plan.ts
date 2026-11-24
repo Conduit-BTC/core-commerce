@@ -23,7 +23,7 @@ export type CommerceReadRelayPlan = {
   hintRelayUrls: string[]
   /** Exact planned subset backed by this authenticated owner's settings. */
   ownerSelectedRelayUrls: string[]
-  /** Exact executable subset contributed by Conduit's app-owned layer. */
+  /** Exact executable subset contributed by the app-owned layer. */
   appRelayUrls: string[]
   /** Exact executable subset contributed by the owner's NIP-65 layer. */
   personalRelayUrls: string[]

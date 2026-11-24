@@ -471,7 +471,7 @@ function PublicIdentityPage() {
             `${canonicalStorePath}${window.location.search}`,
             window.location.origin
           ).toString()
-        : `https://shop.conduit.market${canonicalStorePath}`
+        : `${config.app.shopUrl ?? ""}${canonicalStorePath}`
     const canUseNativeShare =
       typeof navigator !== "undefined" &&
       typeof navigator.share === "function" &&

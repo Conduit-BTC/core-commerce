@@ -1,4 +1,4 @@
-// Kind-30402 listing and NIP-09 deletion drafts, tagged with the Conduit client.
+// Kind-30402 listing and NIP-09 deletion drafts, tagged with the app's client tag.
 import { EVENT_KINDS } from "../../protocol/kernel"
 import {
   isSupportedCommercePriceCurrency,

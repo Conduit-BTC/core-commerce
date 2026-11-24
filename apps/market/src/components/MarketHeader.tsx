@@ -51,6 +51,7 @@ import {
 } from "@conduit/ui"
 
 import { SignerSwitch } from "./SignerSwitch"
+import { parseMarketSource } from "./MarketBrowseNavigation"
 import { useMarketHeaderSuggestions } from "../hooks/useMarketHeaderSuggestions"
 import { resolveActiveSuggestionIndex } from "../lib/accountSearch"
 
@@ -409,11 +410,7 @@ export function MarketHeader({
     !suggestionsDismissed &&
     normalizedSearchValue.length > 0
   const routeCatalogSource =
-    search.source === "following" ||
-    search.source === "conduit" ||
-    search.source === "combined"
-      ? search.source
-      : getDefaultCatalogSource()
+    parseMarketSource(search.source) ?? getDefaultCatalogSource()
   const handleSuggestionSelected = useCallback(() => {
     setSuggestionsDismissed(true)
     setSearchDirty(false)

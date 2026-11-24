@@ -8,7 +8,7 @@ function inferMarketOrigin(
   location: ConduitBrowserLocation | undefined = typeof window === "undefined"
     ? undefined
     : window.location
-): string {
+): string | null {
   return inferConduitAppOrigin(
     "market",
     location,
@@ -16,8 +16,9 @@ function inferMarketOrigin(
   )
 }
 
+/** The profile page on the Market; a path on this site when its origin is unknown. */
 export function getIdentityUrl(pubkey: string): string {
-  return `${inferMarketOrigin()}/${encodeURIComponent(pubkeyToNpub(pubkey))}`
+  return `${inferMarketOrigin() ?? ""}/${encodeURIComponent(pubkeyToNpub(pubkey))}`
 }
 
 export function getProductUrl(
@@ -25,7 +26,7 @@ export function getProductUrl(
   sourceRelayUrls: readonly string[] = []
 ): string {
   return buildMarketProductShareUrl(
-    inferMarketOrigin(),
+    inferMarketOrigin() ?? "",
     productAddressId,
     sourceRelayUrls
   )

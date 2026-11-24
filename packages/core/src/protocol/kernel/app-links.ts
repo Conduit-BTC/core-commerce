@@ -1,4 +1,7 @@
-// First-party app links: the Market and Merchant origin tables, the first-party origin checks, the Merchant order review URL and the checkout link item shape.
+// Links between the buyer app (Market) and the seller app (Merchant): where
+// each is deployed, which origins are safe link targets and the Merchant order
+// review URL. The deployments come from the store settings; callers pass them
+// in.
 
 export type ConduitBrowserLocation = Pick<
   Location,
@@ -7,14 +10,18 @@ export type ConduitBrowserLocation = Pick<
 
 export type ConduitAppTarget = "market" | "merchant"
 
-export const PRODUCTION_ORIGINS: Record<ConduitAppTarget, string> = {
-  market: "https://shop.conduit.market",
-  merchant: "https://sell.conduit.market",
+/** Where the two apps are deployed. */
+export interface ConduitAppOrigins {
+  /** The shop's public origin, or null when not set. */
+  market: string | null
+  /** The seller app's origin, or null when not set. */
+  merchant: string | null
+  /**
+   * Preview deployments as [Market host, Merchant host] pairs; a host
+   * matches itself and its subdomains.
+   */
+  previewHostPairs: readonly (readonly [string, string])[]
 }
-
-export const APP_HOST_PAIRS = [
-  ["conduit-market-coo.pages.dev", "conduit-merchant-33n.pages.dev"],
-] as const
 
 export const LOCAL_PORT_PAIRS = [
   ["7000", "7001"],
@@ -24,7 +31,8 @@ export const LOCAL_PORT_PAIRS = [
 
 export function isConduitAppOrigin(
   origin: string | URL,
-  target: ConduitAppTarget
+  target: ConduitAppTarget,
+  origins: ConduitAppOrigins
 ): boolean {
   let url: URL
   try {
@@ -41,10 +49,10 @@ export function isConduitAppOrigin(
   ) {
     return false
   }
-  if (url.origin === PRODUCTION_ORIGINS[target]) return true
+  if (origins[target] && url.origin === origins[target]) return true
   const targetIndex = target === "market" ? 0 : 1
   if (
-    APP_HOST_PAIRS.some(
+    origins.previewHostPairs.some(
       (pair) =>
         url.hostname === pair[targetIndex] ||
         url.hostname.endsWith(`.${pair[targetIndex]}`)
@@ -58,18 +66,25 @@ export function isConduitAppOrigin(
   )
 }
 
-export function isConduitMarketOrigin(origin: string | URL): boolean {
-  return isConduitAppOrigin(origin, "market")
+export function isConduitMarketOrigin(
+  origin: string | URL,
+  origins: ConduitAppOrigins
+): boolean {
+  return isConduitAppOrigin(origin, "market", origins)
 }
 
-function isConduitMerchantOrigin(origin: string | URL): boolean {
-  return isConduitAppOrigin(origin, "merchant")
+function isConduitMerchantOrigin(
+  origin: string | URL,
+  origins: ConduitAppOrigins
+): boolean {
+  return isConduitAppOrigin(origin, "merchant", origins)
 }
 
 /** Build a safe Merchant order-detail URL from a deployment origin. */
 export function buildMerchantOrderReviewUrl(
   merchantOrigin: string,
-  orderId: string
+  orderId: string,
+  origins: ConduitAppOrigins
 ): string {
   const trimmedOrderId = orderId.trim()
   if (!trimmedOrderId) throw new Error("Order review URL requires an order id.")
@@ -80,7 +95,7 @@ export function buildMerchantOrderReviewUrl(
   } catch {
     throw new Error("Order review URL requires an absolute merchant origin.")
   }
-  if (!isConduitMerchantOrigin(url)) {
+  if (!isConduitMerchantOrigin(url, origins)) {
     throw new Error("Order review URL requires a safe merchant origin.")
   }
 

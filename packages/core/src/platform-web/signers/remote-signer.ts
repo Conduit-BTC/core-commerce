@@ -292,7 +292,7 @@ async function prepareRemoteSignerSessionStorage(
   } catch (error) {
     throw new RemoteSignerError(
       "unavailable",
-      "Encrypted remote signer storage is unavailable. Open Conduit over HTTPS in an updated browser, then try again.",
+      "Encrypted remote signer storage is unavailable. Open this app over HTTPS in an updated browser, then try again.",
       { cause: error, operation: "prepare session storage" }
     )
   }
@@ -361,7 +361,7 @@ export async function persistRemoteSignerSession(
       await rollbackNewClientKey()
       throw new RemoteSignerError(
         "unavailable",
-        "This browser could not securely save the remote signer connection, so Conduit disconnected it. Check site storage permissions and try again over HTTPS.",
+        "This browser could not securely save the remote signer connection, so the app disconnected it. Check site storage permissions and try again over HTTPS.",
         { cause: error, operation: "persist session" }
       )
     }
@@ -1108,7 +1108,7 @@ export async function pairRemoteSignerFromNostrConnect(
     )
     bunkerSigner.bp.secret = null
     // The upstream signer is retained only for the one-use nostrconnect
-    // handshake. Established requests always move to Conduit's owned lifecycle
+    // handshake. Established requests always move to the app's owned lifecycle
     // (or its injected equivalent) so close, timeout, malformed/null response,
     // and relay loss are observable through the same transport as bunker pairs.
     const handshakeSigner = bunkerSigner

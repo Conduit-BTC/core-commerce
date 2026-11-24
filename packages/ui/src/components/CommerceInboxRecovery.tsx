@@ -1,5 +1,6 @@
 import { useState } from "react"
 import {
+  config,
   commerceMessageSearchText,
   type CommerceInboxSnapshot,
   type DecodedCommerceMessage,
@@ -239,7 +240,7 @@ export function CommerceInboxRecovery({
                       {record.fields.messageType ?? "Unknown commerce type"} ·{" "}
                       {record.protocol === "open_markets"
                         ? "Open Markets"
-                        : "Conduit"}{" "}
+                        : config.app.name}{" "}
                       · {record.status}
                     </p>
                     <p className="break-all">

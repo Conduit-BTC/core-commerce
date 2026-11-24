@@ -377,9 +377,11 @@ export function buildDefaultZapContent(params: {
   items: CartItem[]
   merchantName?: string
   mode?: CheckoutZapMode
+  /** The shop's public origin (store setting `app.shopUrl`). */
+  shopUrl?: string | null
 }): string {
   const itemCount = params.items.reduce((sum, item) => sum + item.quantity, 0)
-  return buildAnonZapCheckoutContent(itemCount)
+  return buildAnonZapCheckoutContent(itemCount, params.shopUrl)
 }
 
 export function isPublicZapContentEditable(

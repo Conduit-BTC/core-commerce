@@ -212,7 +212,7 @@ export interface ParsedShippingOption {
   /** Service label (e.g. "standard", "express") */
   service: string
   createdAt: number
-  /** Fields outside Conduit's narrow fixed-standard launch slice. */
+  /** Fields outside the narrow fixed-standard launch slice. */
   launchUnsupportedTags: string[]
   shippingPolicy?: ShippingPolicy
   signedEvent?: SignedPublicNostrEvent

@@ -98,7 +98,7 @@ export class Nip07SessionSigner implements NostrKeySigner {
     if (this.sessionPubkey && this.sessionPubkey !== pubkey) {
       return this.invalidate(
         "identity_changed",
-        "The signer account changed. Conduit disconnected it before continuing. Reconnect the intended account and try again."
+        "The signer account changed. The app disconnected it before continuing. Reconnect the intended account and try again."
       )
     }
     this.sessionPubkey = pubkey
@@ -144,7 +144,7 @@ export class Nip07SessionSigner implements NostrKeySigner {
     if (!response || typeof response !== "object") {
       return this.invalidate(
         "invalid_response",
-        "The signer returned an invalid event. Conduit rejected it and disconnected the signer."
+        "The signer returned an invalid event. The app rejected it and disconnected the signer."
       )
     }
     const signed = response as SignedPublicNostrEvent
@@ -152,7 +152,7 @@ export class Nip07SessionSigner implements NostrKeySigner {
     if (normalizeHexPubkey(signed.pubkey) !== expectedPubkey) {
       return this.invalidate(
         "identity_changed",
-        "The event was signed with a different account. Conduit rejected it and disconnected the signer."
+        "The event was signed with a different account. The app rejected it and disconnected the signer."
       )
     }
     if (
@@ -163,13 +163,13 @@ export class Nip07SessionSigner implements NostrKeySigner {
     ) {
       return this.invalidate(
         "invalid_response",
-        "The signer changed the event payload. Conduit rejected it and disconnected the signer."
+        "The signer changed the event payload. The app rejected it and disconnected the signer."
       )
     }
     if (!isValidSignedPublicNostrEvent(signed as SignedPublicNostrEvent)) {
       return this.invalidate(
         "invalid_response",
-        "The signer returned an invalid event. Conduit rejected it and disconnected the signer."
+        "The signer returned an invalid event. The app rejected it and disconnected the signer."
       )
     }
 
@@ -286,7 +286,7 @@ export class Nip07SessionSigner implements NostrKeySigner {
     if (live.pubkey !== expectedPubkey) {
       return this.invalidate(
         "identity_changed",
-        "The signer account changed. Conduit disconnected it before continuing. Reconnect the intended account and try again."
+        "The signer account changed. The app disconnected it before continuing. Reconnect the intended account and try again."
       )
     }
     return live

@@ -60,7 +60,7 @@ export function useSellerDirectory(input: {
   const enabled = input.enabled ?? true
   const effectiveSource: ProductCatalogSourceMode = connected
     ? input.catalogSource
-    : "conduit"
+    : "curated"
   const productsQuery = useProgressiveProducts({
     readScope: "public_feed",
     scope: "marketplace",

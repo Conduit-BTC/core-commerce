@@ -16,8 +16,8 @@ import {
   Input,
 } from "@conduit/ui"
 import {
-  MARKET_SOURCE_OPTIONS,
   MarketBrowseNavigation,
+  parseMarketSource,
 } from "../components/MarketBrowseNavigation"
 import { MerchantAvatarFallback } from "../components/MerchantIdentity"
 import { SellerCard } from "../components/SellerCard"
@@ -39,11 +39,7 @@ export function validateMerchantsSearch(
   raw: Record<string, unknown>
 ): MerchantsSearch {
   return {
-    source: MARKET_SOURCE_OPTIONS.includes(
-      raw.source as ProductCatalogSourceMode
-    )
-      ? (raw.source as ProductCatalogSourceMode)
-      : undefined,
+    source: parseMarketSource(raw.source),
     q: typeof raw.q === "string" && raw.q.trim() ? raw.q : undefined,
   }
 }

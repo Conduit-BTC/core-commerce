@@ -149,7 +149,7 @@ const orderItemSchema = z
   })
 
 /**
- * Conduit MVP order payload (sent as JSON in a NIP-17 wrapped kind-16 rumor).
+ * Order payload (sent as JSON in a NIP-17 wrapped kind-16 rumor).
  *
  * Note: This is an internal schema for our MVP flow; interop parsing should be best-effort.
  */
@@ -341,7 +341,7 @@ export type OrderMessageTypeSchema = z.infer<typeof orderMessageTypeSchema>
 /**
  * MVP order status updates sent over NIP-17.
  */
-/** Canonical status values for Conduit emitters and presentation. */
+/** Canonical status values for the apps' emitters and presentation. */
 const KNOWN_ORDER_STATUSES = [
   "pending",
   "invoiced",
@@ -468,7 +468,7 @@ const paymentProofVerificationSchema = z
  *
  * This parser schema is deliberately tolerant so older or foreign proof
  * messages can render as degraded evidence instead of crashing order views.
- * Conduit-emitted v1 proofs should be created through the strict shared builder.
+ * App-emitted v1 proofs should be created through the strict shared builder.
  */
 export const paymentProofMessageSchema = z
   .object({

@@ -69,7 +69,7 @@ function getMarketProductShareUrl(
 ): string | null {
   const marketOrigin =
     typeof window === "undefined"
-      ? "https://shop.conduit.market"
+      ? (config.app.shopUrl ?? "")
       : window.location.origin
   try {
     return buildMarketProductShareUrl(

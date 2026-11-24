@@ -149,9 +149,15 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
     3, both private inboxes published on the local relay (the first run
     with one inbox relay), the order accepted, invoiced, confirmed, shipped
     and delivered, a message each way, no page errors. The template is
-    confirmed working, which unlocks the screens rewrite below. Its bundle
-    still names `conduit.market` in three places (triage items 10 and 11 in
-    `known-issues.md`). `TEMPLATE=1 order-run-all.sh <label>` repeats it.
+    confirmed working, which unlocks the screens rewrite below.
+    `TEMPLATE=1 order-run-all.sh <label>` repeats it.
+13. **Template without Conduit branding** — 2026-11-24 (`b4b5857f`). Store
+    identity (name, shop and seller-app URLs, client tag, preview and
+    staging hosts) is in store settings with neutral core defaults; the
+    apps set Conduit's values. The template has its own `shop.config.ts`,
+    `index.html` filled from the store name, a neutral logo and placeholder
+    legal pages. `template:check` fails on visible Conduit branding. Gate
+    753 tests; order runs in dev, built and template modes unchanged.
 
 ## Checks
 

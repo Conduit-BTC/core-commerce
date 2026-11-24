@@ -12,6 +12,7 @@ import {
   type UnsignedNostrEvent,
 } from "../ports/nostr-event-signer"
 import { isValidSignedPublicNostrEvent } from "../../protocol/kernel"
+import { getStoreName } from "../runtime/nip89-app-identity"
 
 type SessionSignerErrorCode =
   | "authority_changed"
@@ -112,7 +113,7 @@ interface QueuedSignerOperation {
 }
 
 /**
- * Binds any account signer implementation to one authenticated Conduit
+ * Binds any account signer implementation to one authenticated app
  * session. This is the final authority fence for every account method: a stale
  * tab or replaced auth claim cannot start or complete a key operation.
  */
@@ -514,7 +515,7 @@ export class SessionSigner implements AccountSigner {
     if (this.invalidated || !this.hasAuthority()) {
       this.reject(
         "authority_changed",
-        "This signer session was replaced in another tab. Conduit disconnected it before continuing. Reconnect the intended account and try again."
+        `This signer session was replaced in another tab. ${getStoreName()} disconnected it before continuing. Reconnect the intended account and try again.`
       )
     }
     this.assertExpectedPubkey(this.signer.pubkey)
@@ -524,7 +525,7 @@ export class SessionSigner implements AccountSigner {
     if (lowercasePubkey(pubkey) !== this.expectedPubkey) {
       this.reject(
         "identity_changed",
-        "The active signer does not match the connected account. Conduit disconnected it before continuing."
+        `The active signer does not match the connected account. ${getStoreName()} disconnected it before continuing.`
       )
     }
   }

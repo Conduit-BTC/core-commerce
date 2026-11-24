@@ -80,7 +80,7 @@ export function getCheckoutZapTargetAddress(params: {
   )
 }
 
-/** Recover only Conduit's exact trailing product reference on payment retry. */
+/** Recover only the app's exact trailing product reference on payment retry. */
 export function recoverCheckoutZapTargetAddress(params: {
   productAddresses: readonly string[]
   recipientPubkey: string

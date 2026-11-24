@@ -1,0 +1,70 @@
+// Store settings for this storefront: the one file a store owner edits.
+//
+// src/env.ts passes this object to @conduit/core when the app starts. Every
+// key is written out; change a value, save, and reload (the dev server) or
+// rebuild. Core checks the values at start-up and stops with a message naming
+// the setting if one is not allowed. vite.config.ts also reads app.name and
+// app.shopUrl for the page title and social-card tags in index.html.
+//
+// The relays, the Lightning network and other deployment values are not here:
+// they come from the environment (.env), see src/env.ts.
+import type { ConduitSettingsInput } from "@conduit/core/config"
+import { MARKET_MERCHANT_PUBKEYS } from "./src/lib/marketMerchants"
+
+const settings: ConduitSettingsInput = {
+  app: {
+    // The store's name: the page title, page titles ("Cart | <name>
+    // Market"), headings and notices. Any non-empty text.
+    name: "My Shop",
+    // The shop's public address once it is deployed, an http(s) origin such
+    // as "https://shop.example.com". Used for the canonical and social-card
+    // URLs, product and store share links, the public zap note and the
+    // shop's NIP-89 handler. null: those links are left out.
+    shopUrl: null,
+    // The address of the seller app your sellers use, an http(s) origin.
+    // Order notifications sent to a seller link to its order page there.
+    // null: notifications carry no link.
+    sellerAppUrl: null,
+    // The value the shop puts in the Nostr `client` tag of the events it
+    // writes: letters, digits, ".", "_" or "-". Left out, it is the store
+    // name in lowercase with "-" between words ("my-shop").
+    clientTag: "my-shop",
+  },
+  catalog: {
+    // Which products a shopper sees first on the products page:
+    // "following"  products from sellers the shopper follows on Nostr,
+    // "curated"    products from the curated seller list below only (the
+    //              page labels this source with the store name),
+    // "combined"   both.
+    // The shopper can still switch source on the page.
+    defaultSource: "combined",
+    // The curated seller list: 64-character lowercase hex public keys.
+    // Kept in src/data/market-merchants.json; edit that file to change it.
+    // An empty list leaves "curated" with no products.
+    curatedMerchantPubkeys: MARKET_MERCHANT_PUBKEYS,
+  },
+  checkout: {
+    // The ways a buyer can check out, at least one of:
+    // "pay_now"      pay the merchant's Lightning address at checkout,
+    // "order_first"  send the order, then pay the invoice the merchant sends.
+    // A flow left out is not offered. A guest can only pay now, so without
+    // "pay_now" a buyer has to sign in to order.
+    flows: ["pay_now", "order_first"],
+    guest: {
+      // true: a visitor who is not signed in may check out as a guest.
+      // false: they are asked to sign in first.
+      enabled: true,
+      // true: a guest must give a phone number as well as an email.
+      // false: email required, phone optional.
+      requirePhone: false,
+    },
+  },
+  tips: {
+    // true: the "Leave a Tip" entry is shown. Tips go to the fixed address
+    // of the project that publishes core, not to this store.
+    // false: no tip entry and no tip can be prepared.
+    enabled: false,
+  },
+}
+
+export default settings

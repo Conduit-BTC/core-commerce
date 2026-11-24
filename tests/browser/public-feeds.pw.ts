@@ -187,7 +187,7 @@ test("production Market guest hooks select the configured public scope on demand
     hasAccount: false,
     productError: false,
     directoryConnected: false,
-    directorySource: "conduit",
+    directorySource: "curated",
     directorySearchSettled: true,
     directorySearchEvidence: "absent_within_scope",
     sellerCount: 0,

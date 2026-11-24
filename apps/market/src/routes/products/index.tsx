@@ -8,7 +8,6 @@ import {
   type MarketBrowseSearch,
   type MarketBrowseSortOption,
   getDefaultCatalogSource,
-  type ProductCatalogSourceMode,
   MERCHANT_PAGE_SIZE,
   useShopperPricing,
 } from "@conduit/core"
@@ -29,8 +28,8 @@ import {
   ProductGridCardSkeleton,
 } from "../../components/ProductGridCard"
 import {
-  MARKET_SOURCE_OPTIONS,
   MarketBrowseNavigation,
+  parseMarketSource,
 } from "../../components/MarketBrowseNavigation"
 import { ResolvedProductGridCard } from "../../components/ResolvedProductGridCard"
 import { SellerCard } from "../../components/SellerCard"
@@ -74,11 +73,7 @@ export const Route = createFileRoute("/products/")({
       )
         ? (raw.sort as MarketBrowseSortOption)
         : undefined,
-      source: MARKET_SOURCE_OPTIONS.includes(
-        raw.source as ProductCatalogSourceMode
-      )
-        ? (raw.source as ProductCatalogSourceMode)
-        : undefined,
+      source: parseMarketSource(raw.source),
       tag: tags.length > 0 ? Array.from(new Set(tags)) : undefined,
       ...(authRequired ? { authRequired } : {}),
     }

@@ -2,10 +2,10 @@ import { normalizeHexPubkey } from "../kernel/pubkey"
 
 /**
  * Which seller pubkeys a marketplace catalog read should cover, given the
- * shopper's chosen source (people they follow, the Conduit seed list, or both)
- * and whichever author evidence is available so far.
+ * shopper's chosen source (people they follow, the store's curated list, or
+ * both) and whichever author evidence is available so far.
  */
-export type ProductCatalogSourceMode = "following" | "conduit" | "combined"
+export type ProductCatalogSourceMode = "following" | "curated" | "combined"
 
 export type PerspectiveAuthorSource =
   "refreshed" | "seed" | "cached" | "fallback" | "combined" | "none"
@@ -41,7 +41,7 @@ export function resolvePerspectiveAuthorPubkeys(input: {
   const hasRefreshedAuthors = input.refreshedAuthorPubkeys !== undefined
   const hasCachedAuthors = input.cachedAuthorPubkeys !== undefined
 
-  if (input.usesPerspectiveGraph && sourceMode === "conduit") {
+  if (input.usesPerspectiveGraph && sourceMode === "curated") {
     const seeded = uniquePerspectiveAuthors(
       input.seedAuthorPubkeys,
       input.perspectivePubkey

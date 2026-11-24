@@ -9,6 +9,7 @@ import {
   assertProtectedReadAuthorization,
 } from "../account/protected-read-authorization"
 import { getAccountSigner } from "../account/session-signer"
+import { getOrderCompanionRules } from "../runtime/nip89-app-identity"
 
 export interface AccountInboxSendResult {
   recipient: "accepted"
@@ -113,7 +114,11 @@ export async function sendAccountInboxRumor(
     throw new Error("Conversation rumor changed")
   const projection =
     rumor.kind === 14 || rumor.kind === 15
-      ? projectDirectOrFileRumor(rumor, input.principal)
+      ? projectDirectOrFileRumor(
+          rumor,
+          input.principal,
+          getOrderCompanionRules()
+        )
       : null
   const checkpoint = createAcceptedInboxSendCheckpoint(async () => {
     if (!projection)

@@ -52,7 +52,7 @@ export function getNip07Capabilities(): AuthSignerCapabilities {
 
 export function getMissingSignerMessage(mode: AuthConnectMode): string {
   if (mode === "restore") {
-    return "Reconnect your signer to continue. Conduit could not find a complete NIP-07 signer in this browser."
+    return "Reconnect your signer to continue. This app could not find a complete NIP-07 signer in this browser."
   }
 
   return "No complete NIP-07 signer found. Install or unlock a Nostr signer, then try again."

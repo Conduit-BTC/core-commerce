@@ -78,7 +78,7 @@ export function useMarketBrowseModel({
   const selectedTagSet = useMemo(() => new Set(selectedTags), [selectedTags])
   const usesAnonymousPerspective = status !== "connected"
   const effectiveCatalogSource =
-    status === "connected" ? catalogSource : "conduit"
+    status === "connected" ? catalogSource : "curated"
   const normalizedSearchQuery = search.q?.trim() ?? ""
   const isSearching = normalizedSearchQuery.length > 0
   const isRemoteSearchEligible = isRemoteMarketSearchEligible(

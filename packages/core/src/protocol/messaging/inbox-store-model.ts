@@ -7,6 +7,7 @@ import {
 import type { PrivateMessageEvent, StoredMessage } from "./model"
 import {
   getOrderCompanionNotificationIdentity,
+  type OrderCompanionRules,
   type ParsedDirectMessage,
 } from "./private-message"
 import type { CachedOrderMessage } from "../orders/model"
@@ -125,17 +126,21 @@ export function assertInboxTransportDeliveryRow(
 
 export const INBOX_DECODE_RULES_VERSION = 5
 
-/** The same direct/file projection is used for opened wraps and accepted sends. */
+/**
+ * The same direct/file projection is used for opened wraps and accepted sends.
+ * `companionRules` recognise the buyer app's order notifications.
+ */
 export function projectDirectOrFileRumor(
   rumor: PrivateMessageEvent,
   principal: string,
+  companionRules: OrderCompanionRules,
   decoded: DecodedCommerceMessage = decodeCommerceMessageRumor(rumor)
 ): { kind: "direct"; message: ParsedDirectMessage } {
   if (decoded.category !== "direct" && decoded.category !== "file")
     throw new Error("Only direct and file rumors enter a conversation")
   const participants = decoded.participants
   const counterparties = participants.filter((pubkey) => pubkey !== principal)
-  const companion = getOrderCompanionNotificationIdentity(rumor)
+  const companion = getOrderCompanionNotificationIdentity(rumor, companionRules)
   return {
     kind: "direct",
     message: {

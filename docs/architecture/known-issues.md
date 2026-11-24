@@ -7,7 +7,8 @@ here.
 ## Triage (2026-11-23)
 
 **Update 2026-11-24:** items 1 to 9 are fixed at the owner's ruling (see
-`decisions-log.md`); items 10 to 12 wait for the owner. Item 1 was real but
+`decisions-log.md`); items 10 to 12 are fixed for the template (`b4b5857f`,
+the apps keep Conduit by the owner's ruling). Item 1 was real but
 not reached by the apps' sends; item 9's end-to-end test found that the
 merchant side accepted any value as a payment secret, now checked against
 the invoice. The pinned behaviours "cancel keeps stock reserved", "manual
@@ -676,16 +677,29 @@ shipping and completion all worked with real money. Found:
   unclear payments with no way to pay; merchant invoices not payable with a
   connected wallet; cancel not releasing stock; manual confirmation not
   publishing stock; automatic confirmation never working with coinos.
-- Open: in the unclear state the buyer cannot report a payment made by QR
-  (the report path accepts only orders waiting for manual payment);
-  recommended yes, owner to decide.
-- Open: an order shipped by another client without "paid" leaves the
-  merchant no actions (not even "Confirm payment received").
+- Fixed at the owner's ruling: the buyer can report a payment from the
+  unclear state (refused once that invoice has expired, unlike the manual
+  path); an order shipped by another client without "paid" offers
+  "Confirm payment received".
 - A simple listing with spec tags that enters the cart through a checkout
   link always reads "changed" at checkout (the import keeps the specs, the
   rebuild drops them); the product page path is fine.
 - The market products page lists only curated and followed sellers (by
   design); the merchant's share link points at `shop.conduit.market`
-  (items 10 to 12).
+  (the merchant app keeps Conduit's addresses by the owner's ruling).
+- From the template rebrand (`b4b5857f`), open for the owner:
+  - Tips still pay Conduit's fixed address with Conduit's text. The template
+    turns tips off; a recipient setting, or dropping tips from the
+    template, is the owner's call.
+  - The template ships Conduit's curated seller list
+    (`src/data/market-merchants.json`), so a new shop shows Conduit's sellers
+    under "curated" until the owner edits it.
+  - A template shop's order notification has no seller-app link (no
+    `sellerAppUrl` by default), so Conduit's merchant app shows it as an
+    ordinary message, not a machine notification. The order itself arrives
+    as usual (order run in template mode).
+  - Nostr wire names shared with seller apps (`conduit` protocol tag,
+    shipping d-tags, `conduit-order-notification`) keep "conduit": changing
+    them would break orders between apps.
 - Reads still allow private `wss` hosts for foreign read grants; every
   production read source filters to public hosts first.

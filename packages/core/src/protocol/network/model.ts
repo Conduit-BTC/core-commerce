@@ -301,7 +301,7 @@ export interface AccountNetworkRelayExclusion {
 }
 
 /**
- * Compact local policy shared by every Conduit surface using this database.
+ * Compact local policy shared by every app surface using this database.
  * It is not signed authority and contains no desired role representation.
  */
 export interface AccountNetworkLocalState {

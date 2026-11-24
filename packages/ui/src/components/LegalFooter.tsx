@@ -10,6 +10,7 @@ export interface LegalFooterProps {
   activeHref?: string
   privacyHref?: string
   termsHref?: string
+  /** Where "Report a Bug" leads; "" leaves the link out. */
   reportBugHref: string
   tipAction?: ReactNode
   hidden?: boolean
@@ -113,21 +114,23 @@ export const LegalFooter = forwardRef<HTMLElement, LegalFooterProps>(
           </nav>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {tipAction}
-            <Button
-              asChild
-              variant="ghost"
-              className={legalFooterActionClassName}
-            >
-              <a
-                href={reportBugHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                referrerPolicy="no-referrer"
+            {reportBugHref && (
+              <Button
+                asChild
+                variant="ghost"
+                className={legalFooterActionClassName}
               >
-                <Bug className="size-4" aria-hidden="true" />
-                <span>Report a Bug</span>
-              </a>
-            </Button>
+                <a
+                  href={reportBugHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  referrerPolicy="no-referrer"
+                >
+                  <Bug className="size-4" aria-hidden="true" />
+                  <span>Report a Bug</span>
+                </a>
+              </Button>
+            )}
           </div>
         </div>
       </footer>

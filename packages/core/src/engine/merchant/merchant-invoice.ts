@@ -44,6 +44,7 @@ import {
 } from "../../protocol/orders/merchant-invoice-rules"
 import type { MerchantPendingInvoiceStore } from "../ports/merchant-pending-invoice-store"
 import { DexieMerchantPendingInvoiceStore } from "../../platform-web/storage-dexie/merchant-pending-invoice-repository"
+import { getStoreName } from "../runtime/nip89-app-identity"
 
 export type MerchantInvoiceSelection =
   | { type: "wallet"; walletId: string }
@@ -247,7 +248,7 @@ async function acquireInvoice(
   source: MerchantInvoiceSource
   receivingWallet?: ReceivingWalletBinding
 }> {
-  const memo = `Conduit order ${orderId}`
+  const memo = `${getStoreName()} order ${orderId}`
   if (dependencies.isMockPayments()) {
     return {
       invoice: dependencies.makeMockInvoice({ amountSats, memo }).invoice,

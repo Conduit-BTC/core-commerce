@@ -125,7 +125,7 @@ const NWC_PAYMENT_RELAY_CONNECT_TIMEOUTS_MS = [10_000, 15_000, 20_000] as const
 /**
  * Parse a nostr+walletconnect:// URI into its components.
  *
- * Delegate URI compatibility to the NWC SDK so Conduit accepts the same
+ * Delegate URI compatibility to the NWC SDK so the app accepts the same
  * modern and legacy NWC URI forms as other web clients.
  */
 export function parseNwcUri(uri: string): NwcConnection {

@@ -96,7 +96,7 @@ export interface RelayReadPlan {
   hintRelayUrls: string[]
   /** Exact executable subset authorized by the authenticated owner. */
   ownerSelectedRelayUrls?: string[]
-  /** Planned targets contributed by Conduit's transparent app layer. */
+  /** Planned targets contributed by the transparent app layer. */
   appRelayUrls?: string[]
   /** Planned targets contributed by the authenticated owner's NIP-65 layer. */
   personalRelayUrls?: string[]
@@ -171,7 +171,7 @@ export interface RelayWritePlan {
   maxBroadcastRelayAttempts?: number
   /** Relays that were parked by health and excluded. */
   parkedRelayUrls: string[]
-  /** Planned targets contributed by Conduit's transparent app layer. */
+  /** Planned targets contributed by the transparent app layer. */
   appRelayUrls?: string[]
   /** Planned targets contributed by the authenticated owner's NIP-65 layer. */
   personalRelayUrls?: string[]

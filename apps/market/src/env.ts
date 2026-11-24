@@ -1,4 +1,4 @@
-// Conduit Market: environment to core configuration.
+// Buyer app: environment to core configuration.
 //
 // Reads this app's Vite environment and configures @conduit/core. Core reads
 // no environment itself and throws on the first use of its configuration

@@ -311,7 +311,7 @@ function PublicAppHooksProbe({
   // Guest directory authors remain repository-owned. Do not replace that module
   // with a synthetic list just to manufacture seller rows for this fixture.
   const directory = useSellerDirectory({
-    catalogSource: "conduit",
+    catalogSource: "curated",
     query: "Fixture",
     accountSearchSettleMs: 0,
     networkEnabled: true,

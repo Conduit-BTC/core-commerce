@@ -8,7 +8,10 @@ import { type AccountNetworkLocalStateRepository } from "../ports/account-networ
 import { decodeCommerceMessageRumor } from "../../protocol/messaging/commerce-message-codec"
 import type { InboxDeclarationEvidenceRepository } from "../ports/inbox-declaration-evidence-repository"
 import { EVENT_KINDS } from "../../protocol/kernel"
-import { appendConduitClientTag } from "../runtime/nip89-app-identity"
+import {
+  appendConduitClientTag,
+  getOrderCompanionRules,
+} from "../runtime/nip89-app-identity"
 import {
   NostrSignerError,
   type NostrKeySigner,
@@ -46,8 +49,7 @@ import {
   type LegacyDmDecryptOutcome,
   type LegacyDmDecrypt,
   type OwnPrivateMessageRelayReadiness,
-  GUEST_ORDER_COMPANION_COPY,
-  SIGNED_IN_ORDER_COMPANION_COPY,
+  getOrderCompanionCopy,
   isConduitMarketClientTag,
 } from "../../protocol/messaging/private-message"
 
@@ -87,12 +89,16 @@ const validatedOrderRouteScopes = new WeakSet<ValidatedOrderRouteScope>()
 const validatedGuestOrderCompanionScopes =
   new WeakSet<ValidatedGuestOrderCompanionScope>()
 
+/**
+ * The advisory kind-14 notification that follows an order. With no seller
+ * app origin (`merchantOrigin` null) it carries no review link.
+ */
 export function createOrderCompanionNotificationRumor(input: {
   authoritativeOrder: PrivateMessageEvent
   senderPubkey: string
   recipientPubkey: string
   buyerIdentityKind: "signed_in" | "guest_ephemeral"
-  merchantOrigin: string
+  merchantOrigin: string | null
 }): PrivateMessageEvent {
   const orderId = input.authoritativeOrder.tags.find(
     (tag) => tag[0] === "order"
@@ -115,6 +121,9 @@ export function createOrderCompanionNotificationRumor(input: {
   companion.kind = EVENT_KINDS.DIRECT_MESSAGE
   companion.pubkey = input.senderPubkey
   companion.created_at = input.authoritativeOrder.created_at
+  const rules = getOrderCompanionRules()
+  const isMarketClientTag = (tag: string[]) =>
+    isConduitMarketClientTag(tag, rules)
   companion.tags = appendConduitClientTag(
     [
       ["p", input.recipientPubkey],
@@ -126,24 +135,21 @@ export function createOrderCompanionNotificationRumor(input: {
   )
 
   if (!companion.tags.some((tag) => tag[0] === "client")) {
-    const authoritativeClientTag = input.authoritativeOrder.tags.find(
-      isConduitMarketClientTag
-    )
+    const authoritativeClientTag =
+      input.authoritativeOrder.tags.find(isMarketClientTag)
     if (authoritativeClientTag) {
       companion.tags.push([...authoritativeClientTag])
     }
   }
-  if (!companion.tags.some(isConduitMarketClientTag)) {
-    companion.tags.push(["client", "Conduit Market"])
+  if (!companion.tags.some(isMarketClientTag)) {
+    companion.tags.push(["client", rules.marketName])
   }
 
-  const copy =
-    input.buyerIdentityKind === "guest_ephemeral"
-      ? GUEST_ORDER_COMPANION_COPY
-      : SIGNED_IN_ORDER_COMPANION_COPY
-  companion.content =
-    `${copy}\n` +
-    `Review it at: ${buildMerchantOrderReviewUrl(input.merchantOrigin, orderId)}`
+  const copy = getOrderCompanionCopy(input.buyerIdentityKind, rules.marketName)
+  companion.content = input.merchantOrigin
+    ? `${copy}\n` +
+      `Review it at: ${buildMerchantOrderReviewUrl(input.merchantOrigin, orderId, rules.appOrigins)}`
+    : copy
   companion.id = getEventHash(completePrivateMessageEvent(companion))
   return companion
 }
@@ -218,7 +224,7 @@ export function createValidatedGuestOrderCompanion(input: {
   authoritativeOrder: PrivateMessageEvent
   senderPubkey: string
   recipientPubkey: string
-  merchantOrigin: string
+  merchantOrigin: string | null
 }): {
   companion: PrivateMessageEvent
   scope: ValidatedGuestOrderCompanionScope

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { repositoryContributorSnapshot } from "virtual:conduit-repository-contributors"
 import {
   buildBugReportUrl,
+  config,
   conduitBuildInfo,
   getCommitUrl,
   getConduitNip89AppDefinition,
@@ -14,32 +15,34 @@ export const Route = createFileRoute("/about")({
   component: AboutPage,
 })
 
-const protocols = [
-  {
-    name: "Signed product listings · NIP-99 + Open Markets",
-    description:
-      "Browse public merchant listings with signed provenance and current revision evidence.",
-    href: "https://github.com/OpenMarketsFoundation/specification",
-  },
-  {
-    name: "External signers · NIP-07 and NIP-46",
-    description:
-      "Connect a browser or remote signer while keeping your durable Nostr account key outside Conduit.",
-    href: "https://github.com/nostr-protocol/nips/blob/master/07.md",
-  },
-  {
-    name: "Private orders and messages · NIP-17",
-    description:
-      "Send encrypted orders and conversations directly to merchants through Nostr relays.",
-    href: "https://github.com/nostr-protocol/nips/blob/master/17.md",
-  },
-  {
-    name: "Lightning wallets · NIP-47 when connected",
-    description:
-      "Use a compatible connected wallet for optional Nostr Wallet Connect payment flows.",
-    href: "https://github.com/nostr-protocol/nips/blob/master/47.md",
-  },
-] as const
+// A function: the store name comes from configuration, which is not
+// available while modules are imported.
+const getProtocols = () =>
+  [
+    {
+      name: "Signed product listings · NIP-99 + Open Markets",
+      description:
+        "Browse public merchant listings with signed provenance and current revision evidence.",
+      href: "https://github.com/OpenMarketsFoundation/specification",
+    },
+    {
+      name: "External signers · NIP-07 and NIP-46",
+      description: `Connect a browser or remote signer while keeping your durable Nostr account key outside ${config.app.name}.`,
+      href: "https://github.com/nostr-protocol/nips/blob/master/07.md",
+    },
+    {
+      name: "Private orders and messages · NIP-17",
+      description:
+        "Send encrypted orders and conversations directly to merchants through Nostr relays.",
+      href: "https://github.com/nostr-protocol/nips/blob/master/17.md",
+    },
+    {
+      name: "Lightning wallets · NIP-47 when connected",
+      description:
+        "Use a compatible connected wallet for optional Nostr Wallet Connect payment flows.",
+      href: "https://github.com/nostr-protocol/nips/blob/master/47.md",
+    },
+  ] as const
 
 function getSafeNpub(pubkey: string | null): string | null {
   if (!pubkey) return null
@@ -53,12 +56,13 @@ function AboutPage() {
   return (
     <AboutPagePanel
       appName={app.name}
+      storeName={config.app.name}
       appDescription="Browse independent merchants, compare public signed listings, and send encrypted orders directly to them."
       buildInfo={conduitBuildInfo}
       commitUrl={getCommitUrl(conduitBuildInfo)}
       contributors={repositoryContributorSnapshot}
       supportUrl={buildBugReportUrl({ app: "market", route: "/about" })}
-      protocols={protocols}
+      protocols={getProtocols()}
       identity={{
         sourceName: app.name,
         handlerAddress: getConduitNip89HandlerAddress("market"),

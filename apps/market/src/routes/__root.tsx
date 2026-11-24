@@ -208,6 +208,7 @@ function useIsMobileMarketViewport(): boolean {
 
 function ReportBugLink({ className }: { className?: string }) {
   const bugReportUrl = useMarketBugReportUrl()
+  if (!bugReportUrl) return null
 
   return (
     <a
@@ -255,10 +256,13 @@ function MarketProductRoot({ pathname }: { pathname: string }) {
     document.title = `${title} | ${config.app.name} Market`
   }, [pathname])
 
+  // Seller pages get their own canonical and social-card URL, on the shop's
+  // public address (store setting `app.shopUrl`; none set, none written).
   useEffect(() => {
+    const shopUrl = config.app.shopUrl
     const identityPubkey = getRouteIdentityPubkey(pathname)
-    if (!identityPubkey) return
-    const canonicalUrl = `https://shop.conduit.market/${pubkeyToNpub(identityPubkey)}`
+    if (!shopUrl || !identityPubkey) return
+    const canonicalUrl = `${shopUrl}/${pubkeyToNpub(identityPubkey)}`
     const canonical = document.querySelector<HTMLLinkElement>(
       'link[rel="canonical"]'
     )
@@ -268,8 +272,8 @@ function MarketProductRoot({ pathname }: { pathname: string }) {
     canonical?.setAttribute("href", canonicalUrl)
     openGraphUrl?.setAttribute("content", canonicalUrl)
     return () => {
-      canonical?.setAttribute("href", "https://shop.conduit.market/")
-      openGraphUrl?.setAttribute("content", "https://shop.conduit.market/")
+      canonical?.setAttribute("href", `${shopUrl}/`)
+      openGraphUrl?.setAttribute("content", `${shopUrl}/`)
     }
   }, [pathname])
 
