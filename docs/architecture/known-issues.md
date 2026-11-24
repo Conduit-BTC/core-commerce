@@ -498,3 +498,69 @@ merged; each needs a ruling. The recommendation is in brackets.
 - Display copies blocked by the root name list: `formatSats` (the seller's
   chart rounds), `titleCase`, `getConversationPreview` (a test pins the
   wording), `withTimeout`, `sameSignedEvent`.
+
+## From the seller orders screen (2026-11-24)
+
+Logged while moving the seller Orders screen into `engine/merchant/fulfilment`
+and the four `useMerchantOrder*` hooks. Each is unchanged by the move unless
+its bullet says otherwise. "Pinned" means a case in
+`tests/merchant-order-fulfilment.scenario.test.ts` asserts today's behaviour,
+so a fix has to change that case.
+
+- After a status, invoice, payment, reopen, shipping or message action, the
+  Orders screen and the payment automation provider refresh the
+  `merchant-order-messages` and `merchant-order-messages-live` queries. No
+  query uses those keys, so the refreshes do nothing.
+- Cancelling or declining an accepted order does not release the stock
+  reserved at acceptance. No code path releases it. Pinned (T2).
+- Confirming payment by hand on an order that is not yet accepted (offered
+  once the buyer reports payment) reserves the stock but neither republishes
+  the listing nor sends `accepted`; the listing waits for "Retry acceptance
+  publication". The notice still says "Signing and delivery may still be
+  pending" although neither is scheduled. Pinned (T4).
+- "Retry acceptance publication" runs outside the order action lock, does not
+  count as a pending action and is not reset when the signer changes, so it
+  can run beside an accept. Messages and manual stock updates also run outside
+  the lock.
+- The accepted-inventory notice (for example "Accepted inventory updates
+  published.") is not cleared when another order is selected, so it shows on
+  the next accepted order.
+- A failed listing publish during acceptance is swallowed by core, so
+  "Accepted locally. Inventory publication needs retry." only appears after a
+  signer session change. Pinned (T7).
+- The filter that drops already-settled pending stock deliveries exists three
+  times: `getUnsettledStockDeliveries`, which the per-order reset now calls,
+  and two inline copies in the settle and recover steps of
+  `stock-settlement.ts`.
+- Every invoice error, including "not eligible" and "no reply inbox", is shown
+  as the invoice source's generic message. Pinned (T3).
+- The screen built two throwaway stock stores on every render. Gone with the
+  move: the hooks build the three stores once per mount with
+  `createMerchantFulfilmentStores`.
+- The saved-invoice query key holds a token per conversation object, and the
+  inbox hands over new objects on every refresh, so each refresh reads the
+  saved invoice status again.
+- The acceptance publication file was the only user of the
+  `@conduit/core/protocol/kernel/verified-event` subpath, and with the screen
+  the only user of 14 root names. Gone with the move: the file is in core, and
+  the subpath and the 14 names left the package's public surface.
+- Known before: "Retry acceptance publication" is shown whenever accepted
+  inventory is saved, and `canMerchantIssueOrderInvoice` ignores
+  `invoiceSent`.
+- Moving the two app files into core needed one more root name than the
+  design counted, `resumeAcceptedOrderPublication`, because the screen still
+  called the acceptance wrapper. That name left the root again in this step.
+- A `refund_requested` status counts only when the merchant signs it; a
+  buyer-signed one is ignored. The scenario publishes it as the merchant.
+- While a stock delivery is pending, its line is hidden from the stock
+  adjustments (the pending adjustment counts as applied), not just disabled.
+  The session key hides it as well, so two locks do one job. Pinned (T8).
+- Without the shared order action lock, an accept and a cancel of the same
+  order at once hung under the in-memory test database instead of failing.
+  This was seen only in tests, but it shows the lock is what keeps those
+  writes apart.
+- `protocol/catalog/product-delivery-notice.ts` type-imports two delivery
+  result types from engine. Moving those types into protocol would remove two
+  tolerated boundary lines.
+- `MerchantOrderScope.isCurrentSelectedOrder` is never read by the engine; the
+  hooks call the function directly.
