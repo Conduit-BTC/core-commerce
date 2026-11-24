@@ -10,112 +10,39 @@ import {
 } from "lucide-react"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
-import {
   SHIPPING_COUNTRIES,
-  getBtcUsdRateQueryKey,
   config,
-  fetchLnurlPayMetadata,
   formatNpub,
-  getWalletDisplayLabels,
-  getWalletNetworkFromLightningConfig,
-  hasWebLN,
-  getShippingOptionsByCoordinates,
   normalizePubkey,
   normalizePublicMediaUrl,
   pubkeyToNpub,
-  resolveWalletPaymentInstance,
-  useAuth,
-  useConduitSession,
-  usePrivateInboxSetup,
   useProfile,
   type CommercePriceLike,
   type Profile,
   type PricingRateInput,
   type ShopperPriceDisplay,
   type ShopperPriceDisplayOptions,
-  getCartShippingOptionCoordinates,
-  getCartShippingOptionsAvailable,
-  hasPhysicalItemsMissingShippingZone,
-  prepareCartFulfillment,
-  getCartFulfillmentLane,
   getCartItemKey,
   getCartPurchaseReference,
-  getCartPublicZapPolicy,
-  groupCartPurchases,
   isCartProductAvailabilityBlocking,
-  type CartAvailabilityReadDecision,
   type CartProductAvailability,
-  getShippingStepBlockingMessage,
   getShippingRegionRequirement,
   getValidationErrorFields,
-  sanitizeShippingPhoneInput,
   normalizeCheckoutPhone,
-  validateGuestContactFields,
-  validateGuestShippingFields,
-  validateShippingFields,
-  type ShippingFormState,
   type ShippingFieldKey,
-  type ShippingValidationError,
-  getMerchantPaymentLud16,
-  getMerchantPaymentReadiness,
-  consumeHudZapIntent,
-  getHudZapAuthorizationRejection,
-  type HudZapAuthorization,
-  checkoutReferralSessionFence,
-  getCheckoutReferralClaim,
-  clearCheckoutShippingSession,
-  DEFAULT_CHECKOUT_SHIPPING,
-  getIdentityBoundShippingPreset,
-  getShippingFormFromPreset,
-  initializeCheckoutShippingSession,
-  writeCheckoutShippingSession,
-  getKnownWalletPaymentConstraint,
   type WalletPaymentConstraint,
   buildCheckoutPricingIntent,
-  buildDefaultZapContent,
   getCheckoutShippingCost,
-  getCheckoutZapVisibility,
-  isCheckoutPublicZapMode,
-  isPublicZapContentEditable,
   type CheckoutZapMode,
-  getCheckoutPaymentTargetOptions,
   getCheckoutPaymentTargetValue,
-  resolveCheckoutPaymentTarget,
   type CheckoutPaymentTarget,
   type CartItem,
-  useCart,
-  useMerchantTrustContext,
-  useShopperPricing,
-  useShopperPresets,
-  merchantLnurlPreflightQueryOptions,
-  normalizeMerchantLnurlAddress,
-  useCartReadiness,
-  useMerchantLnurlPreflight,
-  type MerchantCartRefreshResult,
-  SHIPPING_VALIDATION_FIELDS,
-  isValidationField,
-  validateCheckoutDetails,
-  getCheckoutEvidenceCheckingLabel,
-  type CheckoutStep,
-  deriveCheckoutEligibility,
-  deriveCheckoutAutoZapState,
-  type CheckoutPricingRefreshState,
-  getCheckoutWalletState,
   type WalletBalanceState,
   type WalletBudgetState,
-  CHECKOUT_PRICE_REFRESH_TIMEOUT_MS,
-  findCheckoutOrderRecoveryForPurchase,
-  payCheckoutNow,
-  placeCheckoutOrder,
-  type CheckoutScope,
+  useCheckoutActions,
+  useCheckoutIntentImport,
+  useCheckoutOffer,
+  useCheckoutSession,
 } from "@conduit/core"
 import {
   Avatar,
@@ -145,13 +72,11 @@ import {
 } from "../components/PaymentTargetSelectContent"
 import { CheckoutMerchantPaymentNotice } from "../components/CheckoutMerchantPaymentNotice"
 import { SignerSwitch } from "../components/SignerSwitch"
-import { useWallets } from "@conduit/core/react/useWallets"
 import {
   SHIPPING_EMAIL_ERROR_ID,
   SHIPPING_PHONE_ERROR_ID,
   shippingFieldLabel,
 } from "../lib/checkout-validation"
-import { useCheckoutIntentImport } from "../hooks/useCheckoutIntentImport"
 
 import { formatBalanceFreshness } from "../lib/wallet-readiness"
 
@@ -165,9 +90,6 @@ type CheckoutSearch = {
   purchase?: string
   intent?: "zap"
 }
-
-/** Priced "ok" intent — the only shape we proceed to payment with. */
-const CHECKOUT_PRICE_REFRESH_RETRY_MS = 30_000
 
 function getCheckoutPaymentTargetDescription(input: {
   target: CheckoutPaymentTarget
@@ -262,7 +184,7 @@ const CHECKOUT_LINK_ERRORS = {
 } as const
 
 function CheckoutEntry() {
-  const handoff = useCheckoutIntentImport()
+  const handoff = useCheckoutIntentImport(useNavigate())
   if (handoff.state.status === "idle") return <CheckoutPage />
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-2xl items-center justify-center px-4">
@@ -738,613 +660,115 @@ function OrderSummary({
 // ─── Checkout page ────────────────────────────────────────────────────────────
 
 function CheckoutPage() {
-  const session = useConduitSession()
-  const {
-    accountPubkey,
-    connect,
-    remoteSignerRecovery,
-    restorePendingPubkey,
-    signer,
-    authGeneration,
-    method: authMethod,
-    isAuthGenerationCurrent,
-    isGuestGenerationCurrent,
-    signerReadiness: authSignerReadiness,
-    status: authStatus,
-  } = useAuth()
-  const authGenerationRef = useRef(authGeneration)
-  useLayoutEffect(() => {
-    authGenerationRef.current = authGeneration
-  }, [authGeneration])
-  const privateInboxSetup = usePrivateInboxSetup()
-  const [privateInboxSigning, setPrivateInboxSigning] = useState(false)
-  const cart = useCart()
   const search = Route.useSearch()
   const navigate = useNavigate()
-  const shopperPricing = useShopperPricing()
-  const shopperPresets = useShopperPresets()
-  const btcUsdRateQuery = shopperPricing.rateQuery
-  const wallets = useWallets()
-  const checkoutWalletNetwork = getWalletNetworkFromLightningConfig(
-    config.lightningNetwork
-  )
-  const eligibleWallets = wallets.wallets.filter(
-    (candidate) =>
-      candidate.network === checkoutWalletNetwork &&
-      candidate.capabilities.includes("pay_invoice")
-  )
-  const readyWalletIds = new Set(
-    eligibleWallets
-      .filter(
-        (wallet) =>
-          getCheckoutWalletState({
-            wallet,
-            nwcSnapshot: wallets.nwcSnapshots[wallet.id],
-            configuredNetwork: checkoutWalletNetwork,
-          }).status === "pay-capable"
-      )
-      .map((wallet) => wallet.id)
-  )
-  const eligibleWalletDisplayLabels = getWalletDisplayLabels(eligibleWallets)
-  const [weblnAvailable, setWeblnAvailable] = useState(false)
-  const [paymentTargetSelection, setPaymentTargetSelection] =
-    useState<CheckoutPaymentTarget | null>(null)
-  const selectedPaymentTarget = resolveCheckoutPaymentTarget({
-    selection: paymentTargetSelection,
-    preferredRail: shopperPresets.preset.preferredRail,
-    eligibleWallets,
-    readyWalletIds,
-    weblnAvailable,
-  })
-  const paymentTargetOptions = getCheckoutPaymentTargetOptions({
-    eligibleWallets,
-    selectedTarget: selectedPaymentTarget,
-    weblnAvailable,
-  })
-  const selectedWalletTarget =
-    selectedPaymentTarget.type === "wallet" ? selectedPaymentTarget : null
-  const selectedWallet = resolveWalletPaymentInstance(wallets.wallets, {
-    walletId: selectedWalletTarget?.walletId,
-    providerId: selectedWalletTarget?.providerId,
-    network: checkoutWalletNetwork,
-  })
-  const selectedPaymentTargetIsStale =
-    selectedWalletTarget !== null && selectedWallet === null
-  const selectedNwcSnapshot =
-    selectedWallet?.providerId === "nwc"
-      ? wallets.nwcSnapshots[selectedWallet.id]
-      : null
-  const wallet = getCheckoutWalletState({
-    wallet: selectedWallet,
-    nwcSnapshot: selectedNwcSnapshot,
-    configuredNetwork: checkoutWalletNetwork,
-  })
-
-  const [step, setStep] = useState<CheckoutStep>("shipping")
-  const checkoutWorkOwnerRef = useRef<string | null>(null)
-  const checkoutWorkOwnerInitializedRef = useRef(false)
-  const checkoutShippingInitializedRef = useRef(false)
-  const presetMaySeedShippingRef = useRef(false)
-  const presetSeededShippingRef = useRef(false)
-  const presetIdentityRef = useRef<string | null>(null)
-  const [shipping, setShipping] = useState<ShippingFormState>(
-    DEFAULT_CHECKOUT_SHIPPING
-  )
-  const [note, setNote] = useState("")
-  const [error, setError] = useState<string | null>(null)
-  const [shippingAttempted, setShippingAttempted] = useState(false)
-  const [shippingErrors, setShippingErrors] = useState<
-    ShippingValidationError[]
-  >([])
-  const [touchedShippingFields, setTouchedShippingFields] = useState<
-    Set<ShippingFieldKey>
-  >(() => new Set())
-  const [connectOpen, setConnectOpen] = useState(false)
-  const [signerReconnectPending, setSignerReconnectPending] = useState(false)
-  // Synchronous re-entrancy guard for the payment flow. A `step`/`disabled`
-  // check can't prevent a double-click because the state change doesn't commit
-  // until React re-renders; this ref flips synchronously inside the click's
-  // first tick so a second click is rejected before it can publish a duplicate
-  // order (CND-89).
-  const paymentInFlightRef = useRef(false)
-  const autoZapStartedRef = useRef(false)
-  const autoZapAuthorizationGenerationRef = useRef<number | null>(null)
-  const payNowRef = useRef<
-    (zapAuthorization?: HudZapAuthorization | null) => Promise<void>
-  >(async () => undefined)
-  const [autoZapAuthorization, setAutoZapAuthorization] =
-    useState<HudZapAuthorization | null>(null)
-  const [zapMode, setZapMode] = useState<CheckoutZapMode>("private_checkout")
-  const [zapContent, setZapContent] = useState("")
-  const [zapContentEdited, setZapContentEdited] = useState(false)
-  const [pricingRefreshPending, setPricingRefreshPending] = useState(false)
-  const [pricingRefreshFailedAt, setPricingRefreshFailedAt] = useState<
-    number | null
-  >(null)
-  const btcUsdRate = btcUsdRateQuery.data ?? null
-  const refetchBtcUsdRate = btcUsdRateQuery.refetch
-  const btcUsdRateIsFetching = btcUsdRateQuery.isFetching
-  const signerConnected = authSignerReadiness === "ready"
-  const signedBuyerPubkey = signerConnected ? accountPubkey : null
-  const draftOwnerIdentity = accountPubkey
-  const authPending =
-    authSignerReadiness === "pending" || restorePendingPubkey !== null
-  // The app's checkout settings (config.checkout). With the defaults both
-  // flows are offered and a visitor who is not signed in checks out as a
-  // guest, so every value below is what it was before the settings existed.
-  const payNowOffered = config.checkout.flows.includes("pay_now")
-  const orderFirstOffered = config.checkout.flows.includes("order_first")
-  const guestContactRequirements = {
-    requirePhone: config.checkout.guest.requirePhone,
-  }
-  const signedOutVisitor =
-    !authPending && !accountPubkey && authSignerReadiness === "disconnected"
-  const isGuestCheckout = config.checkout.guest.enabled && signedOutVisitor
-  // Guest checkout is off: the visitor must sign in before anything is sent.
-  const signInRequiredForCheckout =
-    !config.checkout.guest.enabled && signedOutVisitor
-  const flowCopy = (message: string): string =>
-    orderFirstOffered ? message : withoutOrderFirstHint(message)
-  const shouldContinueBuyerSession = () =>
-    signedBuyerPubkey
-      ? isAuthGenerationCurrent(authGeneration)
-      : isGuestGenerationCurrent(authGeneration)
-  const signerBlockedMessage =
-    authSignerReadiness === "unavailable"
-      ? "Your Nostr account is connected, but its signer is unavailable. Reconnect it before sending this order. Nothing will be sent or paid until you reconnect."
-      : authSignerReadiness === "incompatible"
-        ? "This signer cannot encrypt private Nostr orders. Connect a signer with NIP-44 support before sending. Nothing will be sent or paid until you reconnect."
-        : null
-
-  const reconnectCheckoutSigner = useCallback(async () => {
-    setSignerReconnectPending(true)
-    try {
-      await connect({ mode: "restore" })
-    } finally {
-      setSignerReconnectPending(false)
-    }
-  }, [connect])
-
-  useEffect(() => {
-    const authorityChanged =
-      autoZapAuthorizationGenerationRef.current !== null &&
-      autoZapAuthorizationGenerationRef.current !== authGeneration
-    if (
-      !accountPubkey ||
-      !autoZapAuthorization ||
-      (signerConnected && !authorityChanged)
-    )
-      return
-    autoZapAuthorizationGenerationRef.current = null
-    setAutoZapAuthorization(null)
-    setError(
-      "Signer recovery interrupted zap out. Review checkout and hold again after reconnecting."
-    )
-  }, [accountPubkey, authGeneration, autoZapAuthorization, signerConnected])
-
-  useEffect(() => {
-    if (authPending) return
-
-    const preset = getIdentityBoundShippingPreset(
-      draftOwnerIdentity,
-      shopperPresets.presetOwnerPubkey,
-      shopperPresets.preset.shipping
-    )
-    if (!checkoutShippingInitializedRef.current) {
-      // The first settled identity decides the storage boundary. Until then,
-      // checkout renders defaults and never reads draft address/contact values.
-      const initialized = initializeCheckoutShippingSession(
-        preset,
-        draftOwnerIdentity
-      )
-      checkoutShippingInitializedRef.current = true
-      presetIdentityRef.current = draftOwnerIdentity
-      presetSeededShippingRef.current =
-        !initialized.hasActiveDraft && preset !== null
-      presetMaySeedShippingRef.current =
-        !initialized.hasActiveDraft && preset === null
-      setShipping(initialized.value)
-      return
-    }
-
-    const previousIdentity = presetIdentityRef.current
-    if (previousIdentity === draftOwnerIdentity) return
-    presetIdentityRef.current = draftOwnerIdentity
-
-    if (!previousIdentity && draftOwnerIdentity) {
-      const initialized = initializeCheckoutShippingSession(
-        preset,
-        draftOwnerIdentity
-      )
-      presetSeededShippingRef.current =
-        !initialized.hasActiveDraft && preset !== null
-      presetMaySeedShippingRef.current =
-        !initialized.hasActiveDraft && preset === null
-      setShipping(initialized.value)
-      return
-    }
-
-    clearCheckoutShippingSession()
-    presetMaySeedShippingRef.current = !preset
-    presetSeededShippingRef.current = preset !== null
-    const next = preset
-      ? getShippingFormFromPreset(preset)
-      : DEFAULT_CHECKOUT_SHIPPING
-    setShipping(next)
-  }, [
-    shopperPresets.preset.shipping,
-    shopperPresets.presetOwnerPubkey,
-    authPending,
-    draftOwnerIdentity,
-  ])
-
-  useLayoutEffect(() => {
-    if (authPending) return
-
-    const previousOwner = checkoutWorkOwnerRef.current
-    checkoutWorkOwnerRef.current = draftOwnerIdentity
-    if (!checkoutWorkOwnerInitializedRef.current) {
-      checkoutWorkOwnerInitializedRef.current = true
-      return
-    }
-    if (previousOwner === draftOwnerIdentity) return
-    setStep("shipping")
-    if (previousOwner !== null) {
-      setShipping(DEFAULT_CHECKOUT_SHIPPING)
-    }
-    setNote("")
-    setPaymentTargetSelection(null)
-    setAutoZapAuthorization(null)
-    setZapContent("")
-    setZapContentEdited(false)
-    setError(null)
-    setShippingAttempted(false)
-    setShippingErrors([])
-    setTouchedShippingFields(new Set())
-  }, [authPending, draftOwnerIdentity])
-
-  useEffect(() => {
-    const preset = getIdentityBoundShippingPreset(
-      draftOwnerIdentity,
-      shopperPresets.presetOwnerPubkey,
-      shopperPresets.preset.shipping
-    )
-    if (!preset) {
-      if (presetSeededShippingRef.current) {
-        presetSeededShippingRef.current = false
-        setShipping(DEFAULT_CHECKOUT_SHIPPING)
-      }
-      return
-    }
-    if (!presetMaySeedShippingRef.current) return
-    presetMaySeedShippingRef.current = false
-    presetSeededShippingRef.current = true
-    const next = getShippingFormFromPreset(preset)
-    setShipping(next)
-  }, [
-    shopperPresets.preset.shipping,
-    shopperPresets.presetOwnerPubkey,
-    draftOwnerIdentity,
-  ])
-
-  const purchaseGroups = useMemo(
-    () => groupCartPurchases(cart.items),
-    [cart.items]
-  )
-  const matchingMerchantPurchases = search.merchant
-    ? purchaseGroups.filter((group) => group.merchantPubkey === search.merchant)
-    : purchaseGroups
-  const selectedPurchase = search.purchase
-    ? matchingMerchantPurchases.find((group) => group.id === search.purchase)
-    : matchingMerchantPurchases.length === 1
-      ? matchingMerchantPurchases[0]
-      : undefined
-  const selectedMerchant = selectedPurchase?.merchantPubkey
-  // Async work must keep its originating buyer frame, not adopt a newer session.
-  const getCheckoutReferralScope = useCallback(
-    () => checkoutReferralSessionFence.getScope(accountPubkey, authGeneration),
-    [accountPubkey, authGeneration]
-  )
-  useEffect(() => {
-    if (!cart.hydrated || authPending) return
-    getCheckoutReferralClaim(
-      selectedMerchant,
-      selectedPurchase?.id,
-      selectedPurchase?.items ?? [],
-      getCheckoutReferralScope()
-    )
-  }, [
-    cart.hydrated,
-    authPending,
-    selectedMerchant,
-    selectedPurchase?.id,
-    selectedPurchase?.items,
-    accountPubkey,
-    authGeneration,
-    getCheckoutReferralScope,
-  ])
-  const checkoutRecoveryScope = `${authGeneration}:${search.merchant ?? "none"}:${search.purchase ?? "none"}:${selectedPurchase?.id ?? "none"}:${cart.mutationSequence}`
-  const [checkoutRecoveryResolution, setCheckoutRecoveryResolution] = useState<{
-    scope: string
-    blockingMessage: string | null
-  } | null>(null)
-  const checkoutRecoveryIsChecking =
-    checkoutRecoveryResolution?.scope !== checkoutRecoveryScope
-  const checkoutRecoveryBlockingMessage =
-    checkoutRecoveryResolution?.scope === checkoutRecoveryScope
-      ? checkoutRecoveryResolution.blockingMessage
-      : null
-
-  useEffect(() => {
-    if (!cart.hydrated || authPending || paymentInFlightRef.current) return
-    if (!accountPubkey && !isGuestCheckout) return
-    let active = true
-    const resolveRecovery = async (): Promise<void> => {
-      const now = Date.now()
-      const found = await findCheckoutOrderRecoveryForPurchase({
-        purchase: selectedPurchase,
-        accountPubkey,
-        nowMs: now,
-      })
-      if (!active || authGenerationRef.current !== authGeneration) return
-      if (paymentInFlightRef.current) return
-      if (!found) {
-        setCheckoutRecoveryResolution({
-          scope: checkoutRecoveryScope,
-          blockingMessage: null,
-        })
-        return
-      }
-      const blockingMessage = found.ownsOrder
-        ? "A saved order must be continued in Orders before creating another order."
-        : "This cart has a saved order under another buyer session. Switch back to that session and recover it in Orders."
-      setCheckoutRecoveryResolution({
-        scope: checkoutRecoveryScope,
-        blockingMessage,
-      })
-      if (found.ownsOrder) {
-        void navigate({
-          to: "/orders",
-          search: {
-            order: found.order.orderId,
-            counterparty: found.order.merchantPubkey,
-          },
-          replace: true,
-        })
-      }
-    }
-    void resolveRecovery().catch(() => {
-      if (!active || authGenerationRef.current !== authGeneration) return
-      const blockingMessage =
-        "Order recovery state could not be checked. Reload before creating another order."
-      setCheckoutRecoveryResolution({
-        scope: checkoutRecoveryScope,
-        blockingMessage,
-      })
-      setError(blockingMessage)
-    })
-    return () => {
-      active = false
-    }
-  }, [
-    accountPubkey,
-    authGeneration,
-    authPending,
-    cart.hydrated,
-    checkoutRecoveryScope,
-    isGuestCheckout,
-    navigate,
-    selectedPurchase,
-  ])
-
-  const rawCheckoutItems = useMemo(() => {
-    return selectedPurchase?.items ?? []
-  }, [selectedPurchase])
-  // Checkout consumes the same prepared per-merchant readiness the HUD and
-  // cart warmed, so arriving within the freshness lease starts no new
-  // blocking read. The authoritative live refresh still happens immediately
-  // before order publication.
-  const checkoutReadiness = useCartReadiness(rawCheckoutItems)
-  const selectedMerchantReadiness = selectedPurchase
-    ? checkoutReadiness.byPurchase.get(selectedPurchase.id)
-    : undefined
-  const emptyAvailability = useMemo(
-    () => new Map<string, CartProductAvailability>(),
-    []
-  )
-  const isAllDigital = useMemo(
-    () =>
-      rawCheckoutItems.length > 0 &&
-      rawCheckoutItems.every((item) => item.format === "digital"),
-    [rawCheckoutItems]
-  )
-  const shippingOptionCoordinates = useMemo(
-    () => getCartShippingOptionCoordinates(rawCheckoutItems),
-    [rawCheckoutItems]
-  )
-  const shippingRevisionKey = rawCheckoutItems
-    .map(
-      (item) =>
-        `${item.productId}:${item.productUpdatedAt ?? 0}:${item.productEventId ?? "legacy"}`
-    )
-    .sort()
-    .join("|")
+  // The checkout hooks, called in this order: their effects run in the order
+  // the screen had them. Everything else here is display.
+  const checkoutSession = useCheckoutSession({ search, navigate })
+  const offer = useCheckoutOffer(checkoutSession)
+  const actions = useCheckoutActions(checkoutSession, offer)
   const {
-    data: shippingOptionsData,
-    isFetching: shippingOptionsIsFetching,
-    isError: shippingOptionsIsError,
-  } = useQuery({
-    queryKey: [
-      "canonicalShippingOptions",
-      selectedMerchant,
-      shippingOptionCoordinates,
-      shippingRevisionKey,
-      session.relayScope ?? "no-relay-scope",
-    ],
-    queryFn: ({ signal }) =>
-      getShippingOptionsByCoordinates(shippingOptionCoordinates, {
-        accountPubkey: signedBuyerPubkey,
-        authenticatedPubkey: signedBuyerPubkey,
-        shouldContinue: () => authGenerationRef.current === authGeneration,
-        signal,
-      }),
-    enabled:
-      !!selectedMerchant &&
-      !isAllDigital &&
-      shippingOptionCoordinates.length > 0,
-    staleTime: 0,
-    refetchOnMount: "always",
-  })
-  const preparedFulfillment = useMemo(
-    () =>
-      prepareCartFulfillment(
-        rawCheckoutItems,
-        shippingOptionsIsFetching || shippingOptionsIsError
-          ? []
-          : (shippingOptionsData ?? []),
-        {
-          country: shipping.country,
-          subdivision: shipping.state,
-          postalCode: shipping.postalCode,
-        },
-        btcUsdRate
-      ),
-    [
-      rawCheckoutItems,
-      shippingOptionsData,
-      shippingOptionsIsError,
-      shippingOptionsIsFetching,
-      shipping.country,
-      shipping.state,
-      shipping.postalCode,
-      btcUsdRate,
-    ]
-  )
-  const checkoutItems = preparedFulfillment.items
-  const fulfillmentLane = useMemo(
-    () => getCartFulfillmentLane(checkoutItems),
-    [checkoutItems]
-  )
-  const isShippingCheckout = fulfillmentLane === "shipping"
-  const checkoutForm = {
+    remoteSignerRecovery,
+    authGeneration,
+    authStatus,
+    authGenerationRef,
+    privateInboxSigning,
+    cart,
+    shopperPricing,
+    wallets,
+    eligibleWallets,
+    eligibleWalletDisplayLabels,
+    weblnAvailable,
+    setPaymentTargetSelection,
+    selectedPaymentTarget,
+    paymentTargetOptions,
+    selectedWallet,
+    selectedPaymentTargetIsStale,
+    wallet,
+    step,
     shipping,
     note,
+    setNote,
+    error,
+    shippingAttempted,
+    shippingErrors,
+    touchedShippingFields,
+    connectOpen,
+    setConnectOpen,
+    signerReconnectPending,
+    zapMode,
+    zapContent,
+    setZapContent,
+    setZapContentEdited,
+    btcUsdRate,
+    signedBuyerPubkey,
+    draftOwnerIdentity,
+    authPending,
+    payNowOffered,
+    orderFirstOffered,
     isGuestCheckout,
+    signInRequiredForCheckout,
+    signerBlockedMessage,
+    reconnectCheckoutSigner,
+    purchaseGroups,
+    matchingMerchantPurchases,
+    selectedPurchase,
+    selectedMerchant,
+    checkoutRecoveryIsChecking,
+    checkoutRecoveryBlockingMessage,
+  } = checkoutSession
+  const {
+    checkoutItems,
     isShippingCheckout,
-    isAllDigital,
-    guestContactRequirements,
-  }
-  const checkoutAvailability = {
-    availabilityByProductId:
-      selectedMerchantReadiness?.availabilityByProductId ?? emptyAvailability,
-    readDecision:
-      selectedMerchantReadiness?.readDecision ??
-      ({
-        status: "unverified",
-        reason: "query_failed",
-        diagnostics: [],
-      } satisfies CartAvailabilityReadDecision),
-    // Initial no-evidence read only; a background refresh keeps the prepared
-    // evidence actionable instead of blocking every control.
-    isChecking: selectedMerchantReadiness?.isChecking ?? false,
-    refresh:
-      selectedMerchantReadiness?.refresh ??
-      (async (): Promise<MerchantCartRefreshResult> => ({
-        availability: [],
-        products: [],
-        decision: {
-          status: "unverified",
-          reason: "query_failed",
-          diagnostics: [],
-        },
-      })),
-  }
-  const checkoutAvailabilityMessage =
-    selectedMerchantReadiness?.blockingMessage ?? null
-  const checkoutEvidenceCheckingLabel = getCheckoutEvidenceCheckingLabel({
-    availabilityChecking: checkoutAvailability.isChecking,
-  })
-  const checkoutEvidenceIsChecking = checkoutEvidenceCheckingLabel !== null
-  const hasUnavailableCheckoutItems = checkoutAvailabilityMessage !== null
-  const hasShippingPolicyQuote = checkoutItems.some(
-    (item) => !!item.shippingPolicyQuote
-  )
-  const publicZapPolicy = useMemo(
-    () => getCartPublicZapPolicy(checkoutItems),
-    [checkoutItems]
-  )
+    checkoutAvailability,
+    checkoutAvailabilityMessage,
+    checkoutEvidenceCheckingLabel,
+    checkoutEvidenceIsChecking,
+    hasUnavailableCheckoutItems,
+    hasShippingPolicyQuote,
+    publicZapPolicy,
+    requiresCheckoutDetailsStep,
+    requiresGuestEmail,
+    requiresGuestPhone,
+    liveShippingErrors,
+    hasUnpricedCheckoutItems,
+    lnurlProbing,
+    lnurlAllowsNostr,
+    merchantPaymentReadiness,
+    selectedZapMode,
+    zapContentEditable,
+    shopperZapContentEditable,
+    selectZapMode,
+    pricingRefreshState,
+    refreshCheckoutPricing,
+    walletPaymentConstraint,
+    shippingCheckoutState,
+    currentAddressValidity,
+    canAttemptLightningPayment,
+    requiresPublicZap,
+    fastEligible,
+    manualInvoiceEligible,
+    directCheckoutEligible,
+    pricingOnlyFastCheckoutBlocker,
+    showFastCheckoutSurface,
+  } = offer
+  const {
+    paymentInFlightRef,
+    updateShipping,
+    markShippingFieldTouched,
+    placeOrder,
+    payNow,
+    checkoutFlowBlockingMessage,
+  } = actions
+
+  const flowCopy = (message: string): string =>
+    orderFirstOffered ? message : withoutOrderFirstHint(message)
   const publicZapPolicyMessage =
     publicZapPolicy.disabledProductIds.length > 0
       ? "At least one product in this cart does not allow public zaps, so checkout will use a private invoice."
       : publicZapPolicy.missingPolicyProductIds.length > 0
         ? "At least one product is missing public zap policy metadata, so checkout will use a private invoice."
         : null
-  const requiresCheckoutDetailsStep = isShippingCheckout || isGuestCheckout
-  const requiresGuestEmail = isGuestCheckout
-  const requiresGuestPhone =
-    isGuestCheckout && guestContactRequirements.requirePhone
-  const liveShippingErrors = (() => {
-    if (isAllDigital) {
-      return isGuestCheckout
-        ? validateGuestContactFields(shipping, guestContactRequirements)
-        : []
-    }
-    return isGuestCheckout
-      ? validateGuestShippingFields(shipping, guestContactRequirements)
-      : validateShippingFields(shipping)
-  })()
-
-  const physicalItemsMissingShippingZone =
-    isShippingCheckout && hasPhysicalItemsMissingShippingZone(checkoutItems)
-  const shippingOptionsAvailable =
-    !isShippingCheckout || getCartShippingOptionsAvailable(checkoutItems)
-
-  const checkoutShippingCost = useMemo(
-    () => getCheckoutShippingCost(checkoutItems, btcUsdRate),
-    [btcUsdRate, checkoutItems]
-  )
-  const pricingPreview = useMemo(
-    () => buildCheckoutPricingIntent(checkoutItems, btcUsdRate, Date.now()),
-    [btcUsdRate, checkoutItems]
-  )
-  const paymentPathEnabled = pricingPreview.status === "ok"
-  const hasUnpricedCheckoutItems = pricingPreview.status !== "ok"
-  const merchantTrust = useMerchantTrustContext({
-    merchantPubkey: selectedMerchant ?? null,
-    requireCompleteProfileEvidence: true,
-  })
-  const merchantLud16 = getMerchantPaymentLud16({
-    profileState: merchantTrust.profileEvidenceState,
-    lud16: merchantTrust.profileEvidenceLud16,
-  })
-  // Shared LNURL-pay metadata preflight: the same cached read the HUD and
-  // cart warmed while this merchant had items in the cart. The lease and
-  // Lightning-address key control refresh; no invoice is requested here.
-  const queryClient = useQueryClient()
-  const lnurlPreflight = useMerchantLnurlPreflight(merchantLud16)
-  const lnurlProbing = lnurlPreflight.status === "pending"
-  const lnurlPayAvailable = lnurlPreflight.status === "ready"
-  const lnurlPayMetadata = lnurlPreflight.metadata
-  const lnurlAllowsNostr = lnurlPayMetadata?.allowsNostr === true
-  const merchantPaymentReadiness = getMerchantPaymentReadiness({
-    profileState: merchantTrust.profileEvidenceState,
-    lud16: merchantLud16,
-    lnurlStatus: lnurlPreflight.status,
-  })
-  const guestZapMode: CheckoutZapMode = "private_checkout"
-  const selectedZapMode = hasShippingPolicyQuote
-    ? "private_checkout"
-    : isGuestCheckout
-      ? guestZapMode
-      : zapMode
-
-  const zapVisibility = getCheckoutZapVisibility(selectedZapMode)
-  const zapContentEditable = isPublicZapContentEditable(
-    selectedZapMode,
-    publicZapPolicy.effectiveZapMessagePolicy
-  )
-  const shopperZapContentEditable =
-    publicZapPolicy.effectiveZapMessagePolicy === "custom"
   const publicZapModeDescription = publicZapPolicyMessage
     ? publicZapPolicyMessage
     : !lnurlAllowsNostr
@@ -1352,194 +776,15 @@ function CheckoutPage() {
       : shopperZapContentEditable
         ? "Include an editable public zap comment."
         : "Use the merchant's generic public zap comment."
-  const merchantName = merchantTrust.merchantName
-  const selectZapMode = useCallback(
-    (nextMode: CheckoutZapMode) => {
-      setZapMode(nextMode)
-      setZapContent(
-        buildDefaultZapContent({
-          items: checkoutItems,
-          merchantName,
-          mode: nextMode,
-        })
-      )
-      setZapContentEdited(false)
-    },
-    [checkoutItems, merchantName]
-  )
-
-  useEffect(() => {
-    if (zapContentEdited || checkoutItems.length === 0) return
-    setZapContent(
-      buildDefaultZapContent({
-        items: checkoutItems,
-        merchantName,
-        mode: selectedZapMode,
-      })
-    )
-  }, [checkoutItems, merchantName, selectedZapMode, zapContentEdited])
-
-  useEffect(() => {
-    if (isGuestCheckout) return
-    if (
-      !publicZapPolicy.publicZapsAllowed &&
-      isCheckoutPublicZapMode(zapMode)
-    ) {
-      setZapMode("private_checkout")
-    }
-  }, [isGuestCheckout, publicZapPolicy.publicZapsAllowed, zapMode])
-
-  useEffect(() => {
-    if (!zapContentEditable && zapContentEdited) {
-      setZapContentEdited(false)
-    }
-  }, [zapContentEditable, zapContentEdited])
-
-  useEffect(() => {
-    if (!paymentPathEnabled) {
-      setWeblnAvailable(false)
-      return
-    }
-    const check = () => setWeblnAvailable(hasWebLN())
-    check()
-    const timer = window.setTimeout(check, 1000)
-    window.addEventListener("focus", check)
-    return () => {
-      window.clearTimeout(timer)
-      window.removeEventListener("focus", check)
-    }
-  }, [paymentPathEnabled])
-
-  useEffect(() => {
-    if (isGuestCheckout) return
-    if (lnurlPayAvailable && !lnurlAllowsNostr) {
-      setZapMode("private_checkout")
-    }
-  }, [isGuestCheckout, lnurlAllowsNostr, lnurlPayAvailable])
-
-  const pricingPreviewIsStale =
-    pricingPreview.status === "error" && pricingPreview.code === "stale_quote"
-  const pricingRefreshState: CheckoutPricingRefreshState =
-    pricingPreview.status === "ok"
-      ? "ready"
-      : pricingPreview.code === "stale_quote"
-        ? pricingRefreshPending || btcUsdRateIsFetching
-          ? "refreshing"
-          : "stale_retryable"
-        : "unavailable"
-
-  const refreshCheckoutPricing = useCallback(
-    async (force = false): Promise<void> => {
-      if (pricingRefreshPending) return
-
-      const now = Date.now()
-      if (
-        !force &&
-        pricingRefreshFailedAt !== null &&
-        now - pricingRefreshFailedAt < CHECKOUT_PRICE_REFRESH_RETRY_MS
-      ) {
-        return
-      }
-
-      setPricingRefreshPending(true)
-      try {
-        const refetched = await Promise.race([
-          refetchBtcUsdRate().then((result) => result.data ?? null),
-          new Promise<null>((resolve) =>
-            window.setTimeout(
-              () => resolve(null),
-              CHECKOUT_PRICE_REFRESH_TIMEOUT_MS
-            )
-          ),
-        ])
-        const next = buildCheckoutPricingIntent(
-          checkoutItems,
-          refetched,
-          Date.now()
-        )
-        setPricingRefreshFailedAt(next.status === "ok" ? null : Date.now())
-      } catch {
-        setPricingRefreshFailedAt(Date.now())
-      } finally {
-        setPricingRefreshPending(false)
-      }
-    },
-    [
-      checkoutItems,
-      pricingRefreshFailedAt,
-      pricingRefreshPending,
-      refetchBtcUsdRate,
-    ]
-  )
-
-  useEffect(() => {
-    if (!pricingPreviewIsStale) {
-      if (pricingRefreshFailedAt !== null) setPricingRefreshFailedAt(null)
-      return
-    }
-    void refreshCheckoutPricing(false)
-  }, [pricingPreviewIsStale, pricingRefreshFailedAt, refreshCheckoutPricing])
-
   const shippingRegionRequirement = getShippingRegionRequirement(
     shipping.country
   )
-  const walletPaymentConstraint = paymentPathEnabled
-    ? getKnownWalletPaymentConstraint({
-        amountMsats:
-          pricingPreview.status === "ok" ? pricingPreview.totalMsats : null,
-        balance: wallet.balance,
-        budget: wallet.budget,
-        methods: wallet.info?.methods,
-        formatSatsAmount: (sats) =>
-          shopperPricing.formatSatsAmount(sats).primary,
-      })
-    : null
   const selectedPaymentTargetDescription = getCheckoutPaymentTargetDescription({
     target: selectedPaymentTarget,
     zapMode: selectedZapMode,
     walletConstraint: walletPaymentConstraint,
     weblnAvailable,
     walletTargetStale: selectedPaymentTargetIsStale,
-  })
-  const {
-    shippingCheckoutState,
-    shippingEligibleForFastCheckout,
-    currentAddressValidity,
-    canAttemptLightningPayment,
-    requiresPublicZap,
-    fastEligibilityInput,
-    fastEligible,
-    firstFastUnavailableReason,
-    manualInvoiceEligible,
-    directCheckoutEligible,
-    pricingOnlyFastCheckoutBlocker,
-    showFastCheckoutSurface,
-  } = deriveCheckoutEligibility({
-    form: checkoutForm,
-    checkoutItems,
-    shippingOptionsIsFetching,
-    physicalItemsMissingShippingZone,
-    shippingOptionsAvailable,
-    paymentPathEnabled,
-    selectedWallet,
-    wallet,
-    walletPaymentConstraint,
-    wallets,
-    selectedPaymentTarget,
-    selectedPaymentTargetIsStale,
-    weblnAvailable,
-    selectedZapMode,
-    zapVisibility,
-    lnurlPayAvailable,
-    lnurlAllowsNostr,
-    lnurlPayMetadata,
-    publicZapPolicy,
-    pricingPreview,
-    pricingPreviewIsStale,
-    merchantLud16,
-    merchantTrust,
-    checkoutShippingCost,
-    payNowOffered,
   })
   const addressStatusMessage = (() => {
     if (currentAddressValidity.status === "not_required") {
@@ -1590,344 +835,6 @@ function CheckoutPage() {
         return "Zap out is unavailable for this postal code. You can still send the order first."
     }
   })()
-
-  function updateShipping<K extends keyof ShippingFormState>(
-    field: K,
-    value: ShippingFormState[K]
-  ): void {
-    presetMaySeedShippingRef.current = false
-    presetSeededShippingRef.current = false
-    const normalizedValue =
-      field === "phone"
-        ? (sanitizeShippingPhoneInput(String(value)) as ShippingFormState[K])
-        : value
-    const next = {
-      ...shipping,
-      [field]: normalizedValue,
-      ...(field === "firstName" || field === "lastName" ? { name: "" } : {}),
-    }
-    setShipping(next)
-    writeCheckoutShippingSession(next, undefined, undefined, draftOwnerIdentity)
-    setShippingErrors(validateCheckoutDetails(checkoutForm, next))
-    if (isValidationField(field)) {
-      markShippingFieldTouched(field)
-    }
-    // An armed zap out was authorized against the details the shopper held on.
-    // Editing delivery details withdraws that authorization.
-    if (autoZapAuthorization) {
-      setAutoZapAuthorization(null)
-      setError(
-        "Delivery details changed after zap out was armed. Review checkout before paying."
-      )
-    }
-  }
-
-  function validateCheckoutDetailsForSubmit(): boolean {
-    if (!requiresCheckoutDetailsStep) return true
-    if (checkoutEvidenceIsChecking) {
-      setError(
-        `Wait while ${config.app.name} checks current product and fulfillment evidence.`
-      )
-      return false
-    }
-    if (checkoutAvailabilityMessage) {
-      setError(checkoutAvailabilityMessage)
-      return false
-    }
-    setShippingAttempted(true)
-    setTouchedShippingFields(new Set(SHIPPING_VALIDATION_FIELDS))
-    const errors = liveShippingErrors
-    setShippingErrors(errors)
-    const blockingMessage = getShippingStepBlockingMessage({
-      hasUnpricedCheckoutItems,
-      shippingErrors: errors,
-    })
-    if (blockingMessage) {
-      setError(blockingMessage)
-      const firstField = errors[0]?.field
-      if (firstField) {
-        window.requestAnimationFrame(() => {
-          const fieldId: Record<ShippingFieldKey, string> = {
-            country: "ship-country",
-            firstName: "ship-first-name",
-            lastName: "ship-last-name",
-            street: "ship-street",
-            postalCode: "ship-postal",
-            city: "ship-city",
-            state: "ship-state",
-            email: "ship-email",
-            phone: "ship-phone",
-          }
-          document.getElementById(fieldId[firstField])?.focus()
-        })
-      }
-      return false
-    }
-
-    setError(null)
-    return true
-  }
-
-  function markShippingFieldTouched(field: ShippingFieldKey): void {
-    setTouchedShippingFields((current) => {
-      if (current.has(field)) return current
-      const next = new Set(current)
-      next.add(field)
-      return next
-    })
-  }
-
-  // Clear inline error when all validation errors are resolved
-  useEffect(() => {
-    if (
-      shippingAttempted &&
-      shippingErrors.length === 0 &&
-      error === "Fix the highlighted fields to continue."
-    ) {
-      setError(null)
-    }
-  }, [error, shippingAttempted, shippingErrors.length])
-
-  // ─── Order-first path (existing flow) ───────────────────────────────────
-
-  // Merchant replies are private messages to the buyer's declared inbox. A
-  // signed-in buyer without one gets it set up here (one signer request).
-  // Checkout never waits on the result: Orders shows a notice when the inbox
-  // is still not ready.
-  async function ensureBuyerPrivateInbox(): Promise<void> {
-    try {
-      await privateInboxSetup.ensure({
-        onSignatureRequest: () => setPrivateInboxSigning(true),
-      })
-    } catch {
-      // Inbox setup is best effort and must not stop the order.
-    } finally {
-      setPrivateInboxSigning(false)
-    }
-  }
-
-  // Built every render, not memoised: a send runs with the values of the
-  // render that started it, and its session checks compare this render's
-  // auth generation with the live one.
-  const checkoutScope: CheckoutScope = {
-    selectedMerchant,
-    selectedPurchase,
-    rawCheckoutItems,
-    checkoutItems,
-    form: checkoutForm,
-    signedBuyerPubkey,
-    draftOwnerIdentity,
-    signer,
-    authSignerReadiness,
-    signerBlockedMessage,
-    authMethod,
-    authGeneration,
-    authGenerationRef,
-    shouldContinueBuyerSession,
-    getCheckoutReferralScope,
-    payNowOffered,
-    orderFirstOffered,
-    signInRequiredForCheckout,
-    isGuestCheckout,
-    checkoutRecoveryIsChecking,
-    checkoutRecoveryBlockingMessage,
-    checkoutEvidenceIsChecking,
-    hasUnpricedCheckoutItems,
-    checkoutShippingCost,
-    eligibility: { shippingEligibleForFastCheckout, fastEligibilityInput },
-    merchantTrust,
-    merchantLud16,
-    selectedZapMode,
-    publicZapPolicy,
-    zapContent,
-    zapContentEdited,
-    selectedPaymentTarget,
-    selectedPaymentTargetIsStale,
-    selectedWallet,
-    wallet,
-    weblnAvailable,
-    shopperPricing,
-    rateQuery: btcUsdRateQuery,
-    availability: checkoutAvailability,
-    cart,
-    paymentInFlight: paymentInFlightRef,
-    setError,
-    setStep,
-    setWeblnAvailable,
-    validateCheckoutDetailsForSubmit,
-    ensureBuyerPrivateInbox,
-    getFreshLnurlMetadata,
-    hasWebLN,
-    showReviewedRate: (rate) => {
-      queryClient.setQueryData(getBtcUsdRateQueryKey(), rate)
-    },
-    refreshShippingOptions: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["canonicalShippingOptions"],
-      })
-    },
-    navigate,
-  }
-
-  const placeOrder = (): Promise<void> => placeCheckoutOrder(checkoutScope)
-
-  // ─── Fast zap path ───────────────────────────────────────────────────────
-
-  /**
-   * Reuses the shared LNURL preflight result while it is inside its lease and
-   * bound to the same Lightning address; otherwise fetches fresh metadata.
-   * The payment attempt therefore refetches only when the cached evidence is
-   * absent, expired, or changed rather than unconditionally at every layer.
-   */
-  /**
-   * Payment-time metadata read. Reuses the shared preflight cache entry while
-   * it is fresh and otherwise makes one direct request with no retry, so the
-   * amount-range and public-zap checks below always run on current metadata.
-   */
-  async function getFreshLnurlMetadata(
-    lud16: string
-  ): Promise<Awaited<ReturnType<typeof fetchLnurlPayMetadata>>> {
-    const normalized = normalizeMerchantLnurlAddress(lud16)
-    if (!normalized) return fetchLnurlPayMetadata(lud16)
-    return queryClient.fetchQuery(
-      merchantLnurlPreflightQueryOptions(normalized, {
-        bounded: false,
-        retry: false,
-      })
-    )
-  }
-
-  const payNow = (
-    zapAuthorization: HudZapAuthorization | null = null
-  ): Promise<void> => payCheckoutNow(checkoutScope, zapAuthorization)
-
-  payNowRef.current = payNow
-  useEffect(() => {
-    if (search.intent !== "zap" || autoZapStartedRef.current) return
-    const authorization = consumeHudZapIntent(
-      selectedMerchant,
-      selectedPurchase?.id
-    )
-    if (authorization) {
-      autoZapAuthorizationGenerationRef.current = authGeneration
-      setAutoZapAuthorization(authorization)
-    }
-    void navigate({
-      to: "/checkout",
-      search: {
-        merchant: selectedMerchant,
-        purchase: selectedPurchase?.id,
-      },
-      replace: true,
-    })
-  }, [
-    authGeneration,
-    navigate,
-    search.intent,
-    selectedMerchant,
-    selectedPurchase?.id,
-  ])
-
-  const { autoZapInputsResolving, checkoutFlowBlockingMessage } =
-    deriveCheckoutAutoZapState({
-      authPending,
-      wallets,
-      wallet,
-      merchantTrust,
-      lnurlProbing,
-      isGuestCheckout,
-      lnurlPayAvailable,
-      lnurlAllowsNostr,
-      selectedZapMode,
-      shippingOptionsIsFetching,
-      shippingCheckoutState,
-      checkoutAvailability,
-      pricingRefreshState,
-      orderFirstOffered,
-      directCheckoutEligible,
-      pricingOnlyFastCheckoutBlocker,
-      firstFastUnavailableReason,
-    })
-
-  useEffect(() => {
-    if (
-      !autoZapAuthorization ||
-      autoZapStartedRef.current ||
-      autoZapInputsResolving
-    ) {
-      return
-    }
-    if (!signerConnected) {
-      autoZapAuthorizationGenerationRef.current = null
-      setAutoZapAuthorization(null)
-      setError(
-        "Signer recovery interrupted zap out. Review checkout and hold again after reconnecting."
-      )
-      return
-    }
-    if (autoZapAuthorizationGenerationRef.current !== authGeneration) {
-      autoZapAuthorizationGenerationRef.current = null
-      setAutoZapAuthorization(null)
-      setError(
-        "Signer recovery interrupted zap out. Review checkout and hold again after reconnecting."
-      )
-      return
-    }
-    if (hasUnavailableCheckoutItems) {
-      setAutoZapAuthorization(null)
-      setError(
-        "An item in this order is unavailable. Review checkout before paying."
-      )
-      return
-    }
-    if (!fastEligible) {
-      setAutoZapAuthorization(null)
-      setError(
-        firstFastUnavailableReason ??
-          "Zap out is unavailable for this order. Review checkout before paying."
-      )
-      setStep("payment")
-      return
-    }
-    const rejection = getHudZapAuthorizationRejection(autoZapAuthorization, {
-      merchantPubkey: selectedMerchant,
-      purchaseId: selectedPurchase?.id,
-      buyerPubkey: signedBuyerPubkey,
-      items: checkoutItems,
-      totalMsats:
-        pricingPreview.status === "ok" ? pricingPreview.totalMsats : null,
-    })
-    if (rejection) {
-      setAutoZapAuthorization(null)
-      setError(
-        rejection === "expired"
-          ? "Zap out expired while checkout confirmed payment details. Review checkout before paying."
-          : "Cart or payment details changed after zap out was armed. Review checkout before paying."
-      )
-      return
-    }
-    // Claim the authorization into this automatic attempt. It is consumed
-    // exactly once: state clears before the attempt starts, so every
-    // success, failure, or cancellation leaves no armed token behind and a
-    // later manual hold starts a fresh attempt without inheriting it.
-    autoZapStartedRef.current = true
-    autoZapAuthorizationGenerationRef.current = null
-    setAutoZapAuthorization(null)
-    void payNowRef.current(autoZapAuthorization)
-  }, [
-    autoZapAuthorization,
-    autoZapInputsResolving,
-    authGeneration,
-    checkoutItems,
-    fastEligible,
-    firstFastUnavailableReason,
-    hasUnavailableCheckoutItems,
-    pricingPreview,
-    selectedMerchant,
-    selectedPurchase?.id,
-    signerConnected,
-    signedBuyerPubkey,
-  ])
 
   if (authPending) {
     return (

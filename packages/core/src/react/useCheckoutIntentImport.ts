@@ -1,3 +1,9 @@
+// A checkout link opened in Market: the staged intent read once, its
+// products prepared from current signed listings, the purchase installed in
+// the cart (or a conflict with the buyer's own purchase for that merchant),
+// the referral bound or cleared, and the navigation to checkout.
+//
+// The checkout route calls this hook with the router's navigate.
 import {
   useCallback,
   useEffect,
@@ -5,22 +11,30 @@ import {
   useRef,
   useState,
 } from "react"
-import { useNavigate } from "@tanstack/react-router"
+import { bindCheckoutReferral } from "../engine/shop/checkout-referral"
+import { prepareCheckoutIntent } from "../engine/shop/checkout-intent-import"
 import {
-  pubkeyToNpub,
-  useAuth,
-  useConduitSession,
-  prepareCheckoutIntent,
-  type CheckoutImportError,
-  type CheckoutImportPreparation,
   clearStagedCheckoutIntent,
   getStagedCheckoutIntent,
-  checkoutReferralSessionFence,
-  bindCheckoutReferral,
-  clearCheckoutReferral,
-  getCartRepositorySnapshot,
-  useCart,
-} from "@conduit/core"
+} from "../platform-web/storage/checkout-intent-stage-store"
+import { checkoutReferralSessionFence } from "../platform-web/storage/checkout-referral-session-store"
+import { clearCheckoutReferral } from "../platform-web/storage/checkout-referral-store"
+import { getCartRepositorySnapshot } from "../platform-web/storage-dexie/shopping-cart-repository"
+import type {
+  CheckoutImportError,
+  CheckoutImportPreparation,
+} from "../protocol/checkout/checkout-intent-import"
+import { pubkeyToNpub } from "../protocol/kernel/format"
+import { useAuth } from "./AuthContext"
+import { useConduitSession } from "./ConduitSessionContext"
+import { useCart } from "./useCart"
+
+/** The router's navigate, as the link import calls it to open checkout. */
+export type CheckoutIntentNavigate = (options: {
+  to: "/checkout"
+  search: { merchant: string; purchase: string }
+  replace: true
+}) => Promise<void>
 
 export type CheckoutIntentGateState =
   | { status: "idle" }
@@ -42,7 +56,7 @@ export type CheckoutIntentGateState =
       authGeneration: number
     }
 
-export function useCheckoutIntentImport() {
+export function useCheckoutIntentImport(navigate: CheckoutIntentNavigate) {
   const [stage, setStage] = useState(getStagedCheckoutIntent)
   const [state, setState] = useState<CheckoutIntentGateState>(
     stage ? { status: "loading" } : { status: "idle" }
@@ -58,7 +72,6 @@ export function useCheckoutIntentImport() {
   useLayoutEffect(() => {
     authGenerationRef.current = authGeneration
   }, [authGeneration])
-  const navigate = useNavigate()
 
   const finish = useCallback(
     async (merchantPubkey: string, purchaseId: string) => {

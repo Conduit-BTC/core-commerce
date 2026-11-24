@@ -865,6 +865,21 @@ export {
   useMerchantOrders,
   type MerchantOrders,
 } from "./react/useMerchantOrders"
+export {
+  useCheckoutActions,
+  type CheckoutActions,
+} from "./react/useCheckoutActions"
+export {
+  useCheckoutIntentImport,
+  type CheckoutIntentGateState,
+  type CheckoutIntentNavigate,
+} from "./react/useCheckoutIntentImport"
+export { useCheckoutOffer, type CheckoutOffer } from "./react/useCheckoutOffer"
+export {
+  useCheckoutSession,
+  type CheckoutRouterNavigate,
+  type CheckoutSession,
+} from "./react/useCheckoutSession"
 export { getShopperPreferencesSaveBlockers } from "./protocol/identity/shopper-preferences-validation"
 export {
   createStorefrontFollowState,
@@ -876,6 +891,19 @@ export {
 export type { ShopperPresetsUnlockPolicy } from "./platform-web/storage/shopper-presets-store"
 export { fetchStoreProducts } from "./engine/shop/store-products"
 export { useCart } from "./react/useCart"
+export {
+  getCartAvailabilityBlockingMessage,
+  getCartAvailabilityVerificationMessage,
+} from "./protocol/cart/cart-availability-messages"
+export {
+  merchantLnurlPreflightQueryOptions,
+  normalizeMerchantLnurlAddress,
+  useCartLnurlPreflights,
+  useCartReadiness,
+  useMerchantLnurlPreflight,
+  type MerchantCartReadiness,
+  type MerchantCartRefreshResult,
+} from "./react/useCartReadiness"
 export { useProductCartFulfillment } from "./react/useProductCartFulfillment"
 export { useBrainstormVerification } from "./react/useBrainstormVerification"
 export {

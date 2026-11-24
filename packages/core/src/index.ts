@@ -4,28 +4,21 @@
 
 // protocol: pure rules and types
 export {
-  getCartAvailabilityBlockingMessage,
-  getCartAvailabilityVerificationMessage,
-} from "./protocol/cart/cart-availability-messages"
-export {
   type CartHudCheckoutCapability,
   isCartHudPreparationEnabled,
   reconcileCartHudMerchant,
 } from "./protocol/cart/cart-hud"
 export {
-  type CartAvailabilityReadDecision,
   type CartItem,
   type CartProductAvailability,
   type CartPurchaseGroup,
   cartItemsMatchCurrentProducts,
   getCartCommerceFingerprint,
   getCartCostSummary,
-  getCartFulfillmentLane,
   getCartItemFulfillmentType,
   getCartItemKey,
   getCartItemStockEvidenceForAvailability,
   getCartItemStockForAvailability,
-  getCartPublicZapPolicy,
   getCartPurchaseReference,
   getProductAddAvailability,
   groupCartPurchases,
@@ -37,7 +30,6 @@ export {
   type MerchantLnurlPreflight,
   deriveMerchantCheckoutCapability,
 } from "./protocol/cart/cart-readiness"
-export { type CartPurchaseClaim } from "./protocol/cart/cart-repository-rules"
 export {
   type MarketBrowseSearch,
   type MarketBrowseSortOption,
@@ -234,77 +226,28 @@ export {
   getProductSelectionForAxisValue,
   getProductSelectionImages,
 } from "./protocol/catalog/variation-selection"
-export { type CheckoutAuthorizationResult } from "./protocol/checkout/checkout-authorization"
-export {
-  type CheckoutPricingRefreshState,
-  deriveCheckoutAutoZapState,
-  deriveCheckoutEligibility,
-} from "./protocol/checkout/checkout-eligibility"
-export {
-  type CheckoutStep,
-  SHIPPING_VALIDATION_FIELDS,
-  buildBuyerNote,
-  buildContactNote,
-  buildGuestContact,
-  buildLifecycleItems,
-  buildShippingAddress,
-  computeAddressValidity,
-  getCheckoutEvidenceCheckingLabel,
-  getShippingZoneEligibilityForItems,
-  isValidationField,
-  validateCheckoutDetails,
-} from "./protocol/checkout/checkout-form"
-export {
-  type CheckoutImportError,
-  type CheckoutImportPreparation,
-} from "./protocol/checkout/checkout-intent-import"
-export { hasCheckoutPaymentProgress } from "./protocol/checkout/checkout-order-attempt"
 export {
   type CheckoutZapMode,
   buildCheckoutPricingIntent,
-  buildDefaultZapContent,
-  getCheckoutPublicZapSigner,
   getCheckoutShippingCost,
-  getCheckoutZapVisibility,
-  getLnurlReadyForCheckoutPayment,
-  isCheckoutPublicZapMode,
-  isPublicZapContentEditable,
 } from "./protocol/checkout/checkout-payment"
 export {
   type CheckoutPaymentTargetOption,
-  getCheckoutOrderPaymentTarget,
   getCheckoutPaymentTargetValue,
 } from "./protocol/checkout/checkout-payment-target"
 export {
   DEFAULT_CHECKOUT_SHIPPING,
   getIdentityBoundShippingPreset,
-  getShippingFormFromPreset,
 } from "./protocol/checkout/checkout-session"
 export {
-  type ShippingCheckoutState,
   type ShippingFieldKey,
-  type ShippingFormState,
-  type ShippingValidationError,
   buildShippingAddressFromForm,
   getFastCheckoutUnavailableReasons,
-  getInvoiceCheckoutUnavailableReasons,
-  getShippingCheckoutState,
   getShippingRegionRequirement,
-  getShippingStepBlockingMessage,
   getValidationErrorFields,
-  isFastCheckoutEligible,
-  isFastCheckoutInputPending,
   normalizeCheckoutPhone,
-  sanitizeShippingPhoneInput,
-  validateGuestContactFields,
-  validateGuestShippingFields,
   validateShippingFields,
 } from "./protocol/checkout/checkout-validation"
-export {
-  type HudZapAuthorization,
-  getHudZapAuthorizationBindingMismatch,
-  getHudZapAuthorizationRejection,
-} from "./protocol/checkout/hud-zap-intent"
 export {
   decodeLightningInvoiceAmount,
   decodeLightningInvoiceMetadata,
@@ -315,8 +258,6 @@ export {
 export {
   type MerchantPaymentReadiness,
   getMerchantPaymentLud16,
-  getMerchantPaymentProfileState,
-  getMerchantPaymentReadiness,
 } from "./protocol/checkout/merchant-payment-readiness"
 export {
   isProfileComplete,
@@ -326,10 +267,7 @@ export {
   shippingOptionToConfig,
   shouldHydrateShippingConfig,
 } from "./protocol/checkout/merchant-readiness"
-export {
-  type OrderLifecycle,
-  type OrderLifecycleItem,
-} from "./protocol/checkout/model"
+export { type OrderLifecycle } from "./protocol/checkout/model"
 export { getOrderPublicZapSigner } from "./protocol/checkout/order-lifecycle-rules"
 export { type CheckoutPaymentTarget } from "./protocol/checkout/payment-rails"
 export { getProductPaymentSetupState } from "./protocol/checkout/product-payment-setup"
@@ -450,11 +388,6 @@ export {
   sortMerchantConversations,
 } from "./protocol/orders/merchant-order-phase"
 export { INVOICE_CURRENCY_OPTIONS } from "./protocol/orders/merchant-order-view"
-export {
-  type OrderAddressValidity,
-  type OrderGuestContact,
-  type OrderShippingZoneEligibility,
-} from "./protocol/orders/model"
 export { getOrderConversationId } from "./protocol/orders/order-conversation"
 export {
   type OrderAmountFormatter,
@@ -465,13 +398,7 @@ export { type MerchantConversationSummary } from "./protocol/orders/order-conver
 export {
   type ParsedOrderMessage,
   isPaymentProofEvidenceMessage,
-  serializeOrderRumorContent,
 } from "./protocol/orders/order-message"
-export { shouldPreserveCheckoutOrderAttempt } from "./protocol/orders/order-publish-rules"
-export {
-  type ShippingAddressSchema,
-  orderSchema,
-} from "./protocol/orders/order-schema"
 export {
   type OrderStatusDisplay,
   buildOrderStatusTimeline,
@@ -531,14 +458,10 @@ export {
   normalizePublishableProductPrice,
   parsePlainDecimalAmount,
 } from "./protocol/pricing/product-price-form"
-export {
-  type AddressValidityResult,
-  validateAddressConsistency,
-} from "./protocol/shipping/address-validation"
+export { validateAddressConsistency } from "./protocol/shipping/address-validation"
 export {
   getCartShippingDestinationEligibility,
   getCartShippingOptionCoordinates,
-  getCartShippingOptionsAvailable,
   hasPhysicalItemsMissingShippingZone,
   prepareCartFulfillment,
 } from "./protocol/shipping/cart-shipping-options"
@@ -629,7 +552,6 @@ export {
   getMerchantConversationList,
   getMerchantStorefront,
   getProductDetail,
-  getProfiles,
   isCommerceReadIncomplete,
   markDirectMessageConversationRead,
   reconcileProductRecordsWithDeletions,
@@ -711,10 +633,7 @@ export {
   getConduitNip89AppDefinition,
   getConduitNip89HandlerAddress,
 } from "./engine/runtime/nip89-app-identity"
-export {
-  type StagedOrderLifecycleInput,
-  resumePendingOrderRelayDeliveries,
-} from "./engine/runtime/order-relay-delivery"
+export { resumePendingOrderRelayDeliveries } from "./engine/runtime/order-relay-delivery"
 export {
   type ProtectedReadPresentationState,
   deriveProtectedReadPresentationState,
@@ -727,52 +646,17 @@ export {
   isMarketBrowseRefreshStale,
   refreshMarketBrowseData,
 } from "./engine/shop/browse-model"
-export { authorizeCurrentCheckoutItems } from "./engine/shop/checkout-authorization"
-export { prepareCheckoutIntent } from "./engine/shop/checkout-intent-import"
 export { captureCheckoutIntentFragment } from "./engine/shop/checkout-intent-stage"
-export { findCheckoutOrderRecovery } from "./engine/shop/checkout-order-attempt"
+export { resolveCheckoutPaymentTarget } from "./engine/shop/checkout-payment-target"
 export {
-  buildZapRequestContent,
-  getCheckoutZapTargetAddress,
-} from "./engine/shop/checkout-payment"
-export {
-  getCheckoutPaymentTargetOptions,
-  resolveCheckoutPaymentTarget,
-} from "./engine/shop/checkout-payment-target"
-export {
-  bindCheckoutReferral,
-  getCheckoutReferralClaim,
-} from "./engine/shop/checkout-referral"
-export {
-  type CheckoutScope,
   type WalletBalanceState,
   type WalletBudgetState,
-  CHECKOUT_PRICE_REFRESH_TIMEOUT_MS,
-  findCheckoutOrderRecoveryForPurchase,
-  getCheckoutWalletState,
   initializeCheckoutShippingSession,
-  payCheckoutNow,
-  placeCheckoutOrder,
   readCheckoutShippingCapabilityInitialization,
 } from "./engine/shop/checkout-session/index"
 export { getProductSourceRelayHintsByPubkey } from "./engine/shop/client-hydration"
-export {
-  createSessionGuestOrderSigningIdentity,
-  getSessionGuestOrderSigningIdentity,
-} from "./engine/shop/guest-order-identity"
 export { prepareGuestProjectTip } from "./engine/shop/guest-project-tip"
-export {
-  armHudZapIntent,
-  consumeHudZapIntent,
-} from "./engine/shop/hud-zap-intent"
-export {
-  type OrderPaymentContext,
-  runOrderPayment,
-} from "./engine/shop/order-payment-service"
-export {
-  type BuyerOrderSigningIdentity,
-  publishBuyerOrderMessage,
-} from "./engine/shop/order-publish"
+export { armHudZapIntent } from "./engine/shop/hud-zap-intent"
 export {
   type BuyerOrderRow,
   findRequestedBuyerOrder,
@@ -801,7 +685,6 @@ export {
 export { getProductSelection } from "./engine/shop/variation-selection"
 export {
   type WalletDescriptor,
-  type WalletNetwork,
   getWalletDisplayLabels,
   getWalletNetworkFromLightningConfig,
   resolveWalletPaymentInstance,
@@ -816,13 +699,9 @@ export {
   getNwcPaymentReadiness,
   marketWalletPaymentCoordinator,
 } from "./engine/wallet/wallet-payment-coordinator"
-export { getKnownWalletPaymentConstraint } from "./engine/wallet/wallet-readiness"
 
 // platform-web: browser storage, relays, signers
-export {
-  getBtcUsdRateQueryKey,
-  getConfiguredPricingRateQuote,
-} from "./platform-web/rates/btc-usd-rate"
+export { getConfiguredPricingRateQuote } from "./platform-web/rates/btc-usd-rate"
 export { fetchSignedEventsFanoutDetailed } from "./platform-web/relay/relay-reader"
 export { refreshRelaySessionSettings } from "./platform-web/relay/relay-session"
 export { clearLocalKeyClipboard } from "./platform-web/signers/local-key-clipboard"
@@ -840,35 +719,15 @@ export {
 } from "./platform-web/storage-dexie/cache-maintenance"
 export { subscribeToProductCacheChanges } from "./platform-web/storage-dexie/database"
 export { deleteRetiredBrowserDatabases } from "./platform-web/storage-dexie/retired-databases"
-export {
-  getOrderLifecycle,
-  listOrderLifecycles,
-  patchOrderLifecycle,
-  pruneExpiredGuestOrderData,
-} from "./platform-web/storage-dexie/order-lifecycle"
+export { pruneExpiredGuestOrderData } from "./platform-web/storage-dexie/order-lifecycle"
 export { loadReceivedOrSentOrderMessageRows } from "./platform-web/storage-dexie/order-message-repository"
-export { getCartRepositorySnapshot } from "./platform-web/storage-dexie/shopping-cart-repository"
 export { readAuthSession } from "./platform-web/storage/auth-session-store"
-export {
-  clearStagedCheckoutIntent,
-  getStagedCheckoutIntent,
-} from "./platform-web/storage/checkout-intent-stage-store"
-export {
-  forgetCheckoutOrderAttempt,
-  listCheckoutOrderAttemptIds,
-} from "./platform-web/storage/checkout-order-attempt-store"
 export { checkoutReferralSessionFence } from "./platform-web/storage/checkout-referral-session-store"
-export { clearCheckoutReferral } from "./platform-web/storage/checkout-referral-store"
 export {
-  clearCheckoutShippingSession,
   pruneExpiredCheckoutShippingSession,
   writeCheckoutShippingSession,
 } from "./platform-web/storage/checkout-session-store"
-export {
-  clearSessionGuestOrderSigningIdentity,
-  listSessionGuestOrderIds,
-  pruneExpiredSessionGuestOrderSigningIdentities,
-} from "./platform-web/storage/guest-order-identity-store"
+export { pruneExpiredSessionGuestOrderSigningIdentities } from "./platform-web/storage/guest-order-identity-store"
 export {
   getStoredShippingConfigRaw,
   saveShippingConfig,
@@ -887,16 +746,8 @@ export {
 export { type ShopperPresetsUnlockPolicy } from "./platform-web/storage/shopper-presets-store"
 
 // wallets
-export {
-  fetchLnurlPayMetadata,
-  fetchLnurlPayMetadataFromUrl,
-} from "./wallets/lightning-address/lnurl"
-export {
-  type NwcConnection,
-  type NwcGetInfoResult,
-  nwcGetInfo,
-  nwcPayInvoice,
-} from "./wallets/nwc/nwc"
+export { fetchLnurlPayMetadataFromUrl } from "./wallets/lightning-address/lnurl"
+export { nwcGetInfo, nwcPayInvoice } from "./wallets/nwc/nwc"
 export { hasWebLN } from "./wallets/webln/webln"
 
 // react: hooks and providers
@@ -921,13 +772,14 @@ export { type BuyerOrders, useBuyerOrders } from "./react/useBuyerOrders"
 export { useCart } from "./react/useCart"
 export {
   type MerchantCartReadiness,
-  type MerchantCartRefreshResult,
-  merchantLnurlPreflightQueryOptions,
-  normalizeMerchantLnurlAddress,
   useCartLnurlPreflights,
   useCartReadiness,
   useMerchantLnurlPreflight,
 } from "./react/useCartReadiness"
+export { useCheckoutActions } from "./react/useCheckoutActions"
+export { useCheckoutIntentImport } from "./react/useCheckoutIntentImport"
+export { useCheckoutOffer } from "./react/useCheckoutOffer"
+export { useCheckoutSession } from "./react/useCheckoutSession"
 export { useCommerceInbox } from "./react/useCommerceInbox"
 export {
   type InboxDeclarationStatus,
