@@ -709,25 +709,34 @@ The relay ended with the same event counts as the first run. No page errors.
 Nothing new looked wrong; the mock-mode oddities already listed in
 `known-issues.md` are unchanged.
 
-#### Checkout and orders screens (map steps 13 and 14) — not done; the database reads are
+#### Checkout and orders screens (map steps 13 and 14) — done, real-payment run pending
 
-The four big screens keep their logic inside the screen components, so
-nothing there can move as a whole declaration:
+Done on `restructure` on 2026-11-24 (`12e3ab5a` to `f743f166`). The three big
+screens are display code over core hooks: they keep their text, markup and
+open/closed interface state, and their logic moved into core with the same
+statements.
 
-| Screen               | Lines | Largest component              | Hook calls in it |
-| -------------------- | ----- | ------------------------------ | ---------------- |
-| Buyer `checkout.tsx` | 4,240 | `CheckoutPage`, 3,335 lines    | 73               |
-| Buyer `orders.tsx`   | 3,090 | `OrderDetail`, 1,653 lines     | 27               |
-| Seller `orders.tsx`  | 4,180 | `OrdersWorkspace`, 3,629 lines | 97               |
+| Screen               | Lines before | Lines after | Workflow                       | Hooks in `react/`                                                                           |
+| -------------------- | ------------ | ----------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
+| Buyer `orders.tsx`   | 3,093        | 1,860       | `engine/shop/order-tracking`   | `useBuyerOrders`, `useSelectedBuyerOrder`, `useBuyerOrderDetail`                            |
+| Seller `orders.tsx`  | 4,190        | 2,017       | `engine/merchant/fulfilment`   | `useMerchantOrders`, `useMerchantOrder`, `useMerchantOrderStock`, `useMerchantOrderActions` |
+| Buyer `checkout.tsx` | 4,361        | 1,972       | `engine/shop/checkout-session` | `useCheckoutSession`, `useCheckoutOffer`, `useCheckoutActions`, `useCheckoutIntentImport`   |
 
-Outside those components the three files hold about 300 lines of plain
-functions. Turning the component bodies into workflows in `engine/` is a
-rewrite of the money path. This plan already says it needs the owner's
-review, a scenario test per workflow and a real-payment run; none of that
-exists yet, so it was not attempted. The question is with the owner (see
-the handoff).
+Each screen took the same steps: the pure rules into `protocol/`; the send,
+pay and order action bodies copied into the workflow folder as plain
+functions over a scope the screen builds on every render; a scenario test
+file pinning those copies before the screen switched to them
+(`tests/buyer-order-tracking.scenario.test.ts`,
+`tests/merchant-order-fulfilment.scenario.test.ts`,
+`tests/checkout-session.scenario.test.ts`); then the remaining state, refs,
+effects and queries into the hooks, called in an order that keeps every
+effect where it was. A script compared each moved body and hook block with
+its old text. The workflows are not the `machine.ts` and `effects.ts` of
+phase 7; that would have redesigned the money path. The real-payment run
+on a controlled relay is still to do. What the moves found is in
+`known-issues.md`.
 
-What was done (`31a9cfd8`): the twelve places where a screen or an app file
+Done before (`31a9cfd8`): the twelve places where a screen or an app file
 still read the database directly now call named read functions in
 `platform-web/storage-dexie`. No app file imports the database handle.
 

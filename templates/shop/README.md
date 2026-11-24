@@ -29,10 +29,10 @@ lives, recipes and rules.
 ## Known limits
 
 - The checkout and orders screens (`src/routes/checkout.tsx`,
-  `src/routes/orders.tsx`) still hold their payment and order logic inside
-  the screen components. Their text and layout can be changed; their
-  handlers must not be (`AGENTS.md` names them). Moving that logic into core
-  is planned.
+  `src/routes/orders.tsx`) are display code over core hooks; the payment and
+  order logic is in core. Their text and layout can be changed; the hook
+  calls, their order and the send, pay and recovery actions must not be
+  (`AGENTS.md` says which).
 - Sellers use the Conduit seller app; it is not part of this project.
 - New private inboxes are on your default relay (`VITE_SECOND_INBOX_RELAY_URL`
   adds a second). The Conduit relays built into core still carry product

@@ -564,3 +564,95 @@ so a fix has to change that case.
   tolerated boundary lines.
 - `MerchantOrderScope.isCurrentSelectedOrder` is never read by the engine; the
   hooks call the function directly.
+
+## From the checkout screen (2026-11-24)
+
+Logged while moving the buyer checkout screen into
+`engine/shop/checkout-session` and the `useCheckout*` hooks. Each is
+unchanged by the move unless its bullet says otherwise. "Pinned" means a
+case in `tests/checkout-session.scenario.test.ts` asserts today's behaviour,
+so a fix has to change that case.
+
+- `assertCheckoutItemsAvailable` is never given its `rateEvidenceRefresh`
+  argument, so its rate refresh branch and the rate update it would show
+  (`showReviewedRate` in the checkout scope) never run.
+  `resolveCheckoutOrderAttempt`'s `isCurrent` argument is never passed by
+  checkout either.
+- Order first and pay now each build the order message and the saved order
+  record, and the two copies differ: order first leaves `pricingQuote` out
+  of both; with shipping coordinated with the merchant, order first sends no
+  shipping cost in the message but saves 0 in the record; both start the
+  message as kind 16 and then set it to the order kind. T1 to T3 pin what
+  each flow sends in their cases, not these differences.
+- `validateCheckoutDetails` repeats the screen's live field check
+  (`liveShippingErrors`, now in `useCheckoutOffer`), and order first tests
+  `checkoutEvidenceIsChecking` twice, once inside the submit check and once
+  after it.
+- The two failure branches of order first and pay now are near copies. After
+  a relay accepted the order, pay now's failure branch consumes the cart and
+  opens Orders but neither clears the recovery marker nor starts payment
+  (Orders "continue checkout" does both); order first clears it. When the
+  failure is a buyer session change, pay now consumes nothing, pays nothing
+  and releases the lock. Pinned for the session change (T1).
+- If the awaited navigation to Orders rejects after a successful pay now,
+  the failure branch consumes the same cart claim a second time. Harmless
+  unless that purchase grew in between.
+- Order first clears the saved delivery details before its session check,
+  pay now after it, so a session change in pay now leaves the buyer's
+  address in session storage until it expires. Pinned for pay now (T1).
+- Order first records the Lightning address the screen rendered; pay now
+  reads the merchant's profile again and records that one. Pinned (T1, T2).
+- `autoZapStartedRef` is never reset, so a second `?intent=zap` on the same
+  mounted checkout is ignored and stays in the URL.
+- The saved-order recovery lookup runs again on every cart change
+  (`cart.mutationSequence` is in its scope); a signed-in buyer with nothing
+  in the registries has every saved order scanned each time.
+- Focus on the first invalid field uses hard-coded input ids, which now sit
+  in core (`useCheckoutActions`). A screen that renames an input loses the
+  focus silently; the template's `AGENTS.md` says to keep the ids.
+- `pricingPreview` keeps the `Date.now()` of its memo, so a quote turns
+  stale only when the items or the rate change, not with time.
+- Dropping an armed zap out when the signer is lost is written twice, in
+  `useCheckoutSession` and in the zap out gate in `useCheckoutActions`, with
+  the same message.
+- Dead or stale bits: `CheckoutMode`'s `"checkout"` member, the
+  `guestZapMode` constant, orphan doc comments (one above
+  `CHECKOUT_PRICE_REFRESH_RETRY_MS`, now in `useCheckoutOffer.ts`, describes
+  something else), and the `"shipping"` and `"payment"` steps, which render
+  the same.
+- `engine/shop/checkout-session.ts` and the folder the plan named for the
+  workflow had the same name. Handled when the move started: the file is
+  `checkout-session/shipping-draft.ts`.
+- The template's README "Known limits" still said the orders screen held
+  its logic, and the plan's screens section said "not done". Both updated
+  with this move.
+- Pay now creates a guest identity whenever there is no ready signer, so a
+  signed-in account whose signer is disconnected can send as a guest.
+  `authorizeCurrentCheckoutItems` returns `ok` when only the stock changed.
+  `bindCartItemsToFreshProductPricing` has no caller. With pay now as the
+  only flow, some text still says "zap out". (Known before.)
+- Order first consumes the cart before it clears the recovery marker. If the
+  buyer session changes between the two checks in
+  `resolveCheckoutOrderAttempt`, the marker is put back and the attempt kept
+  although the cart is already consumed. Pinned (T7).
+- The order message checkout builds had no test. T1 to T3 now pin it.
+- The three hooks each take one unbroken stretch of the old component, so
+  `useCheckoutOffer` (8 places) and `useCheckoutActions` (3) call state
+  setters and refs that `useCheckoutSession` declares. The hooks lint rule
+  treats those as stable only in the hook that declares them, so those deps
+  arrays carry a disable line; the arrays are the screen's. Moving a state
+  next to the effects that set it would remove some of the lines; the
+  setters the session's owner reset also calls would keep theirs.
+- `useCheckoutSession.ts` (560 lines) and `useCheckoutOffer.ts` (538) are
+  over the 500-line limit for new files and need the owner's override, as
+  `useMerchantOrder.ts` (529) and `pay-now.ts` (651) did. Splitting them
+  further would break the stretches that keep the effect order.
+- The checkout link import (`useCheckoutIntentImport`, now in core) still
+  has no test.
+- The root names from the readiness hook and the stock messages that the
+  move into core added had never been exported from `./internal`. Five left
+  the root in this move, so the whole group (nine names) is now exported
+  from `./internal`.
+- The package root still exports `ConduitBrowserLocation` and
+  `inferConduitAppOrigin`, which no app, `ui` or template file imports. They
+  were unused before the checkout work and were left.

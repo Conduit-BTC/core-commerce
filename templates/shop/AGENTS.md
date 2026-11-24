@@ -245,25 +245,32 @@ public but are what these hooks wrap; prefer the hooks.
   there, say so; do not work around it.
 - **Never mark an order paid, and never change payment, order or stock
   logic.** Payment status comes from proof or from the seller.
-- **The checkout screen holds payment logic inline.**
-  `src/routes/checkout.tsx` (`CheckoutPage`) is a large component. You may
-  change its text, markup and classes. Do not change, reorder, remove or
-  bypass:
-  - in `CheckoutPage`: `placeOrder`, `payNow`, `resolveCheckoutOrderAttempt`,
-    `resolveCheckoutOrderAttemptAfterPaymentProgress`,
-    `getCheckoutBuyerIdentity`, `reconnectCheckoutSigner`,
-    `refreshCheckoutPricing`, `validateCheckoutDetails`,
-    `validateCheckoutDetailsForSubmit`, `assertCheckoutItemsAvailable`,
-    `buildShippingAddress`, `buildContactNote`, `buildBuyerNote`,
-    `buildGuestContact`, `buildLifecycleItems`, `ensureBuyerPrivateInbox`,
-    `getFreshPricingRateInput`, `assertClaimedZapAuthorization`,
-    `getFreshLnurlMetadata`, the refs `paymentInFlightRef`, `payNowRef`,
-    `autoZapStartedRef`, the effects that use them, and the conditions that
-    decide what can be sent or paid (`payNowOffered`, `orderFirstOffered`,
-    `isGuestCheckout`, `paymentPathEnabled`, `canAttemptLightningPayment`,
-    `usesManualInvoice`, `manualInvoiceEligible`, `directCheckoutEligible`);
-  - in `src/main.tsx`: `MarketAuthQueryBoundary` and the pruning calls.
-    If a request needs any of these changed, stop and say so.
+- **The checkout screen uses four core hooks.** `src/routes/checkout.tsx`
+  takes its state and every send and pay step from `useCheckoutSession`,
+  `useCheckoutOffer` and `useCheckoutActions`, and opens a checkout link
+  with `useCheckoutIntentImport`. The payment lock and the money-path rules
+  (what may be sent or paid, the stock, price and shipping checks before an
+  order goes out, the session checks around each step, and the recovery of
+  an interrupted checkout) live in core behind them. You may change the
+  screen's text, markup and classes, and what it shows from the hooks'
+  results.
+  - Do not reorder the hook calls, or call one conditionally:
+    `CheckoutPage` reads `Route.useSearch()` and `useNavigate()`, then calls
+    `useCheckoutSession`, `useCheckoutOffer` and `useCheckoutActions`, each
+    with the results of the ones before it. Their effects run in that order.
+  - Pass the router's own `navigate`, not a wrapper: pay now waits for it
+    before it releases the payment lock.
+  - Send and pay only through `placeOrder` and `payNow`; do not rebuild
+    either in the screen. The hold button's `canComplete` may read
+    `paymentInFlightRef` (the payment lock); never write it.
+  - Keep the ids of the delivery form's inputs (`ship-country`,
+    `ship-first-name`, `ship-last-name`, `ship-street`, `ship-postal`,
+    `ship-city`, `ship-state`, `ship-email`, `ship-phone`): the submit check
+    focuses the first invalid one by id.
+  - If a request needs any of this changed, stop and say so.
+- **Keep the start-up work in `src/main.tsx`.** Do not change, reorder,
+  remove or bypass `MarketAuthQueryBoundary` or the pruning calls. If a
+  request needs either changed, stop and say so.
 - **The orders screen uses three core hooks.** `src/routes/orders.tsx`
   takes its orders and every order action from `useBuyerOrders`,
   `useSelectedBuyerOrder` and `useBuyerOrderDetail`. The money-path rules
