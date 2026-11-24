@@ -245,10 +245,10 @@ public but are what these hooks wrap; prefer the hooks.
   there, say so; do not work around it.
 - **Never mark an order paid, and never change payment, order or stock
   logic.** Payment status comes from proof or from the seller.
-- **Checkout and orders screens hold payment logic inline.**
-  `src/routes/checkout.tsx` (`CheckoutPage`) and `src/routes/orders.tsx`
-  (`OrderDetail`, `OrdersPage`) are large components. You may change their
-  text, markup and classes. Do not change, reorder, remove or bypass:
+- **The checkout screen holds payment logic inline.**
+  `src/routes/checkout.tsx` (`CheckoutPage`) is a large component. You may
+  change its text, markup and classes. Do not change, reorder, remove or
+  bypass:
   - in `CheckoutPage`: `placeOrder`, `payNow`, `resolveCheckoutOrderAttempt`,
     `resolveCheckoutOrderAttemptAfterPaymentProgress`,
     `getCheckoutBuyerIdentity`, `reconnectCheckoutSigner`,
@@ -262,17 +262,23 @@ public but are what these hooks wrap; prefer the hooks.
     decide what can be sent or paid (`payNowOffered`, `orderFirstOffered`,
     `isGuestCheckout`, `paymentPathEnabled`, `canAttemptLightningPayment`,
     `usesManualInvoice`, `manualInvoiceEligible`, `directCheckoutEligible`);
-  - in `OrderDetail`: `buildServiceCtx`, `persistTargetAndBuildServiceCtx`,
-    `withBusy`, `retryPayment`, `renewExpiredInvoice`, `runRetryPayment`,
-    `finishAcceptedOrderRecovery`, `retryStagedOrderDelivery`,
-    `continueAcceptedCheckoutPayment`, `confirmPaymentAddressUpdate`,
-    `continuePrivateFallback`, `isGeneralPaymentRetryEligible`,
-    `assertGeneralPaymentRetryEligible`, `beginMerchantInvoicePayment`,
-    `prepareCurrentMerchantInvoice`, `reportExternalPayment`,
-    `reportPriorExpiredInvoice`, `getCurrentGuestOrderIdentity`, and
-    `getRetryZapMode` at the top of the file;
   - in `src/main.tsx`: `MarketAuthQueryBoundary` and the pruning calls.
     If a request needs any of these changed, stop and say so.
+- **The orders screen uses three core hooks.** `src/routes/orders.tsx`
+  takes its orders and every order action from `useBuyerOrders`,
+  `useSelectedBuyerOrder` and `useBuyerOrderDetail`. The money-path rules
+  (who may pay, retry, report or resend, and the session checks around
+  each step) live in core behind them. You may change the screen's text,
+  markup and classes, and what it shows from the hooks' results.
+  - Do not reorder the hook calls, or call one conditionally: `OrdersPage`
+    calls `useBuyerOrders`, then its filter and selection, then
+    `useSelectedBuyerOrder`; `OrderDetail` calls `useBuyerOrderDetail`
+    first.
+  - Keep the `key` on `<OrderDetail>` (buyer, merchant and order). It gives
+    each order its own busy state, errors, address dialog and reply draft.
+  - Start payment and recovery steps only through the hook's `run`
+    actions; do not rebuild them in the screen. If a request needs one
+    changed, stop and say so.
 - **Do not edit `vendor/` or `node_modules/`.** A new core comes as a new
   `vendor/conduit-core/` from the project that publishes it.
 - **No test data on public relays.** Try orders and products in mock mode
