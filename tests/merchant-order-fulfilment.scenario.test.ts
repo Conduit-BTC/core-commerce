@@ -88,6 +88,7 @@ import {
   signInMerchant,
 } from "./support/merchant-inventory-fixture"
 import { NOW, accepted, harness } from "./support/merchant-invoice-fixture"
+import { invoiceFixture, realPreimages } from "./support/order-payment-fixture"
 import {
   bolt11PaymentHashField,
   bolt11PlainDescriptionField,
@@ -1048,12 +1049,15 @@ describe("T4 confirming payment by hand", () => {
 
   it("on an order not yet accepted, confirming payment reserves stock and republishes the listing at once, as acceptance does, but sends no acceptance", async () => {
     const { orderId, names } = placeOrder([{ quantity: 2 }])
+    // A payment secret that hashes to the invoice (triage 9: the merchant
+    // side checks it; a placeholder value is no longer evidence).
+    const paidInvoice = invoiceFixture(51)
     fromBuyer(
       orderId,
       "payment_proof",
       JSON.stringify({
-        invoice: "lnbc1invoice",
-        preimage: "anything",
+        invoice: paidInvoice,
+        preimage: realPreimages.get(paidInvoice),
         action: "invoice",
       }),
       [
@@ -1291,6 +1295,66 @@ describe("T6 shipping and delivery", () => {
     await expect(
       sendMerchantOrderNote((await render(guest.orderId)).scope, "Hello")
     ).rejects.toThrow("This order has no confirmed Nostr reply inbox.")
+  })
+})
+
+// --- T6b --------------------------------------------------------------------
+
+describe("T6b shipped by another client without paid (triage 7)", () => {
+  const refusal =
+    "Confirm payment before sending shipping updates or fulfilling a nonzero order."
+  /** A shipping update published outside the engine (another client). */
+  const foreignShipping = (orderId: string) =>
+    world.deps.publishMerchantOrderMessage!({
+      merchantPubkey: merchant,
+      buyerPubkey: buyer,
+      orderId,
+      type: "shipping_update",
+      tags: [["carrier", "UPS"]],
+      payload: { carrier: "UPS" },
+      delivery: "buyer_and_self",
+      signerInteraction: "external",
+      authenticatedPubkey: merchant,
+    } as PublishMerchantOrderMessageInput)
+
+  it("a 'shipped' status with no paid status is not paid: nothing is offered and completing is refused", async () => {
+    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    await accept(orderId)
+    await merchantStatus(orderId, "shipped")
+    const sent = world.published.length
+    const { view, scope } = await render(orderId)
+    expect(view.merchantPaid).toBe(false)
+    expect(actionsOf(view)).toEqual([])
+    await expect(
+      advanceMerchantOrderStatus(scope, { nextStatus: "complete" })
+    ).rejects.toThrow(refusal)
+    expect(world.published).toHaveLength(sent)
+  })
+
+  it("a shipping update with no paid status is not paid: no shipping form, and completing is refused", async () => {
+    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    await accept(orderId)
+    await foreignShipping(orderId)
+    const sent = world.published.length
+    const { view, scope } = await render(orderId)
+    expect(view.merchantPaid).toBe(false)
+    expect(view.canRecordShipping).toBe(false)
+    await expect(
+      advanceMerchantOrderStatus(scope, { nextStatus: "complete" })
+    ).rejects.toThrow(refusal)
+    expect(world.published).toHaveLength(sent)
+  })
+
+  it("paid, then shipped from another client, stays paid and completes", async () => {
+    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    await accept(orderId)
+    await merchantStatus(orderId, "paid", { evidence: "merchant_confirmation" })
+    await merchantStatus(orderId, "shipped")
+    const { view, scope } = await render(orderId)
+    expect(view.merchantPaid).toBe(true)
+    expect(actionsOf(view)).toEqual(["complete"])
+    await advanceMerchantOrderStatus(scope, { nextStatus: "complete" })
+    expect(statusMessages().at(-1)!.payload).toEqual({ status: "complete" })
   })
 })
 

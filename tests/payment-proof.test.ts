@@ -6,6 +6,7 @@ import {
   parseOrderMessageRumorEvent,
 } from "../packages/core/src/internal"
 import { describe, expect, it } from "bun:test"
+import { invoiceFixture, realPreimages } from "./support/order-payment-fixture"
 
 const buyerPubkey = "b".repeat(64)
 const merchantPubkey = "a".repeat(64)
@@ -116,6 +117,8 @@ describe("payment proof model", () => {
         }),
       }) as never
     )
+    // A secret that hashes to the invoice: the merchant side checks it (triage 9).
+    const paidInvoice = invoiceFixture(32)
     const proofWithEvidence = parseOrderMessageRumorEvent(
       rumor({
         id: "proof-evidence",
@@ -124,8 +127,8 @@ describe("payment proof model", () => {
         content: JSON.stringify({
           amount: 21,
           currency: "SATS",
-          invoice: "lnbc1invoice",
-          preimage: "preimage",
+          invoice: paidInvoice,
+          preimage: realPreimages.get(paidInvoice),
         }),
       }) as never
     )

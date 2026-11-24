@@ -24,6 +24,7 @@ import {
   getMerchantConversationState,
   getMerchantOrderPhase,
 } from "../packages/core/src/internal"
+import { invoiceFixture, realPreimages } from "./support/order-payment-fixture"
 
 const buyer = "b".repeat(64)
 const merchant = "a".repeat(64)
@@ -70,10 +71,12 @@ const invoice = () =>
   message(merchant, buyer, "payment_request", { invoice: "lnbc1invoice" })
 const shipping = () =>
   message(merchant, buyer, "shipping_update", { carrier: "UPS" })
+// A secret that hashes to the invoice: the merchant side checks it (triage 9).
+const walletInvoice = invoiceFixture(31)
 const walletProof = () =>
   message(buyer, merchant, "payment_proof", {
-    invoice: "lnbc1invoice",
-    preimage: "anything",
+    invoice: walletInvoice,
+    preimage: realPreimages.get(walletInvoice),
   })
 const externalReport = () =>
   message(buyer, merchant, "payment_proof", {
@@ -148,10 +151,10 @@ describe("buyer side: when the Orders page shows an order as paid", () => {
     expect(isBuyerOrderPaid(vm)).toBe(true)
   })
 
-  it("PINNED: a merchant shipping update, or a 'shipped'/'delivered'/'complete' status, shows the order as paid with no payment anywhere", () => {
-    expect(paid(lifecycle(), [orderMessage(), shipping()])).toBe(true)
+  it("triage 7: a merchant shipping update, or a 'shipped'/'delivered'/'complete' status, with no payment anywhere is not paid (was PINNED: shown as paid)", () => {
+    expect(paid(lifecycle(), [orderMessage(), shipping()])).toBe(false)
     for (const value of ["shipped", "delivered", "complete"]) {
-      expect(paid(lifecycle(), [orderMessage(), status(value)])).toBe(true)
+      expect(paid(lifecycle(), [orderMessage(), status(value)])).toBe(false)
     }
   })
 

@@ -163,10 +163,12 @@ const paid = (evidence?: unknown) =>
   status("paid", evidence === undefined ? {} : { evidence })
 const shipping = () =>
   message(merchant, buyer, "shipping_update", { carrier: "UPS" })
+// A secret that hashes to the invoice: the merchant side checks it (triage 9).
+const walletPaid = paidInvoice(30)
 const walletProof = () =>
   message(buyer, merchant, "payment_proof", {
-    invoice: "lnbc1invoice",
-    preimage: "anything",
+    invoice: walletPaid.invoice,
+    preimage: walletPaid.preimage,
   })
 
 describe("the merchant's status message schema", () => {
@@ -410,17 +412,16 @@ describe("the merchant's order state exposes its own latest paid message's evide
     expect(s.paymentEvidence).toBe("merchant_wallet")
   })
 
-  it("no evidence without a paid message: unpaid, the buyer's proof alone, or paid only by a shipping update (unchanged)", () => {
+  it("no evidence without a paid message: unpaid, the buyer's proof alone, or a shipping update (triage 7: no longer paid)", () => {
     expect(state([orderMessage()]).paymentEvidence).toBeUndefined()
     const proof = state([orderMessage(), walletProof()])
     expect(proof.paid).toBe(false)
     expect(proof.paymentEvidence).toBeUndefined()
-    // A shipping update still counts as paid (a known issue); it names no evidence.
     const shipped = state([orderMessage(), shipping()])
-    expect(isMerchantOrderPaid(shipped)).toBe(true)
+    expect(isMerchantOrderPaid(shipped)).toBe(false)
     expect(shipped.paymentEvidence).toBeUndefined()
     const statusShipped = state([orderMessage(), status("shipped")])
-    expect(isMerchantOrderPaid(statusShipped)).toBe(true)
+    expect(isMerchantOrderPaid(statusShipped)).toBe(false)
     expect(statusShipped.paymentEvidence).toBeUndefined()
   })
 
@@ -515,7 +516,7 @@ describe("the buyer's view model exposes the evidence", () => {
     )
   })
 
-  it("none when paid rests on something else: the buyer's own record without a checked secret, the buyer's proof in relay history, or a shipping update (all still paid, unchanged)", () => {
+  it("none when paid rests on something else: the buyer's own record without a checked secret or the buyer's proof in relay history (both still paid); a shipping update is not paid (triage 7)", () => {
     const own = view(lifecycle({ paymentStatus: "paid" }), [orderMessage()])
     expect(isBuyerOrderPaid(own)).toBe(true)
     expect(own.paymentEvidence).toBeUndefined()
@@ -525,7 +526,7 @@ describe("the buyer's view model exposes the evidence", () => {
     expect(relayOnly.paymentEvidence).toBeUndefined()
 
     const shipped = view(lifecycle(), [orderMessage(), shipping()])
-    expect(isBuyerOrderPaid(shipped)).toBe(true)
+    expect(isBuyerOrderPaid(shipped)).toBe(false)
     expect(shipped.paymentEvidence).toBeUndefined()
 
     const unpaid = view(lifecycle(), [orderMessage()])

@@ -39,6 +39,10 @@ import {
   type OrderSchema,
   type ParsedOrderMessage,
 } from "../src/internal"
+import {
+  invoiceFixture,
+  realPreimages,
+} from "../../../tests/support/order-payment-fixture"
 
 const buyer = "b".repeat(64)
 const merchant = "a".repeat(64)
@@ -209,8 +213,11 @@ function proof(
     })
   )
 }
+// A secret that hashes to the invoice: the merchant side checks it (triage 9).
+const PAID_INVOICE = invoiceFixture(33)
+const PAID_SECRET = realPreimages.get(PAID_INVOICE)!
 const walletProof = () =>
-  proof({ invoice: "lnbc1invoice", preimage: "anything", action: "invoice" })
+  proof({ invoice: PAID_INVOICE, preimage: PAID_SECRET, action: "invoice" })
 const participants = { buyerPubkey: buyer, merchantPubkey: merchant }
 
 describe("wire format: the buyer's order message", () => {
@@ -415,36 +422,41 @@ describe("wire format: the buyer's payment proof", () => {
         ? hasPaymentProofEvidence(parsed.payload)
         : null
     }
-    expect(evidence({ invoice: "lnbc1", preimage: "x" })).toBe(true)
+    const paid = { invoice: PAID_INVOICE, preimage: PAID_SECRET }
+    expect(evidence(paid)).toBe(true)
     expect(evidence({ zapRequestId: "q", zapReceiptId: "r" })).toBe(true)
-    expect(evidence({ invoice: "lnbc1" })).toBe(false)
-    expect(evidence({ preimage: "x" })).toBe(false)
-    expect(evidence({ invoice: "lnbc1", preimage: "  " })).toBe(false)
+    expect(evidence({ invoice: PAID_INVOICE })).toBe(false)
+    expect(evidence({ preimage: PAID_SECRET })).toBe(false)
+    expect(evidence({ invoice: PAID_INVOICE, preimage: "  " })).toBe(false)
     expect(evidence({ zapRequestId: "q" })).toBe(false)
     expect(
       evidence({
-        invoice: "lnbc1",
-        preimage: "x",
+        ...paid,
         verification: { state: "verification_failed" },
       })
     ).toBe(false)
     expect(
       evidence({
-        invoice: "lnbc1",
-        preimage: "x",
+        ...paid,
         verification: { state: "disputed" },
       })
     ).toBe(false)
   })
 
-  it("PINNED: evidence is a presence check; the preimage is not checked against the invoice's payment hash", () => {
-    const parsed = proof({
-      invoice: "not-an-invoice",
-      preimage: "not-a-preimage",
-    })
+  it("triage 9: the preimage must hash to the invoice's payment hash (was PINNED: evidence was a presence check)", () => {
+    const evidence = (payload: Record<string, unknown>) => {
+      const parsed = proof(payload)
+      return parsed.type === "payment_proof"
+        ? hasPaymentProofEvidence(parsed.payload)
+        : null
+    }
     expect(
-      parsed.type === "payment_proof" && hasPaymentProofEvidence(parsed.payload)
-    ).toBe(true)
+      evidence({ invoice: "not-an-invoice", preimage: "not-a-preimage" })
+    ).toBe(false)
+    expect(evidence({ invoice: PAID_INVOICE, preimage: hex("c") })).toBe(false)
+    expect(evidence({ invoice: PAID_INVOICE, preimage: PAID_SECRET })).toBe(
+      true
+    )
   })
 
   it("an external payment report is an invoice plus action 'external_invoice' or source 'external'", () => {
@@ -1234,24 +1246,23 @@ describe("order status: what the summary says about payment", () => {
     expect(s.invoiceSent).toBe(false)
   })
 
-  it("PINNED: 'shipped', 'delivered' and 'complete' each count as payment confirmed and accepted, with no 'paid' status ever sent", () => {
+  it("triage 7: 'shipped', 'delivered' and 'complete' count as accepted, not as payment confirmed, with no 'paid' status ever sent (was PINNED: they counted as paid)", () => {
     for (const value of ["shipped", "delivered", "complete"]) {
       expect(flags([orderMessage(), status(value)])).toEqual({
         ...none,
         accepted: true,
-        paymentConfirmed: true,
       })
     }
   })
 
-  it("PINNED: a shipping update message does not set paymentConfirmed in the summary, although isMerchantOrderPaid treats shippingUpdated as paid", () => {
+  it("triage 7: a shipping update is not payment, in the summary or in isMerchantOrderPaid (was PINNED: isMerchantOrderPaid treated it as paid)", () => {
     expect(flags([orderMessage(), shipping()])).toEqual({
       ...none,
       shippingUpdateReceived: true,
     })
     expect(
       isMerchantOrderPaid({ status: "accepted", shippingUpdated: true })
-    ).toBe(true)
+    ).toBe(false)
     const s = summary([orderMessage(), shipping()])
     expect(s.trackingCarrier).toBe("UPS")
     expect(s.trackingNumber).toBe("1Z999")
@@ -1312,7 +1323,7 @@ describe("order status: what the summary says about payment", () => {
       })
     )
     const attackerProof = proof(
-      { invoice: "lnbc1invoice", preimage: "x" },
+      { invoice: PAID_INVOICE, preimage: PAID_SECRET },
       stranger,
       merchant
     )
@@ -1351,16 +1362,17 @@ describe("order status: what the summary says about payment", () => {
 })
 
 describe("order status: paid and accepted gates, flow, actions and timeline", () => {
-  it("isMerchantOrderPaid: the paid flag, a shipping update, or status paid/shipped/complete/delivered", () => {
+  it("isMerchantOrderPaid: the paid flag or status paid; not a shipping update or status shipped/complete/delivered (triage 7; those were paid before)", () => {
     const paid = (state: Parameters<typeof isMerchantOrderPaid>[0]) =>
       isMerchantOrderPaid(state)
     expect(paid({ status: "paid" })).toBe(true)
     expect(paid({ status: "PAID" })).toBe(true)
-    expect(paid({ status: "shipped" })).toBe(true)
-    expect(paid({ status: "complete" })).toBe(true)
-    expect(paid({ status: "delivered" })).toBe(true)
+    expect(paid({ status: "shipped" })).toBe(false)
+    expect(paid({ status: "complete" })).toBe(false)
+    expect(paid({ status: "delivered" })).toBe(false)
+    expect(paid({ status: "shipped", paid: true })).toBe(true)
     expect(paid({ status: "pending", paid: true })).toBe(true)
-    expect(paid({ status: "pending", shippingUpdated: true })).toBe(true)
+    expect(paid({ status: "pending", shippingUpdated: true })).toBe(false)
     expect(paid({ status: "accepted" })).toBe(false)
     expect(paid({ status: "invoiced" })).toBe(false)
     expect(paid({ status: "processing" })).toBe(false)
@@ -1434,7 +1446,14 @@ describe("order status: paid and accepted gates, flow, actions and timeline", ()
       "cancel",
       "complete",
     ])
-    expect(actions("shipped")).toEqual(["complete"])
+    expect(actions({ status: "shipped", paid: true })).toEqual(["complete"])
+    // Triage 7: shipped without "paid" is not paid; nothing is offered (was
+    // ["complete"]). Buyer evidence still offers confirmation.
+    expect(actions("shipped")).toEqual([])
+    expect(actions({ status: "shipped", paymentObserved: true })).toEqual([
+      "cancel",
+      "confirm_payment",
+    ])
     expect(actions({ status: "paid", shippingUpdated: true })).toEqual([
       "complete",
     ])
@@ -1502,10 +1521,18 @@ describe("order status: paid and accepted gates, flow, actions and timeline", ()
       "accepted:complete",
       "delivered:in_progress",
     ])
-    expect(rows("complete")).toEqual([
+    expect(rows({ status: "complete", paid: true })).toEqual([
       "placed:complete",
       "payment:complete",
       "accepted:complete",
+      "shipped:complete",
+      "delivered:complete",
+    ])
+    // Triage 7: complete without "paid" leaves payment open (was complete).
+    expect(rows("complete")).toEqual([
+      "placed:complete",
+      "accepted:complete",
+      "payment:in_progress",
       "shipped:complete",
       "delivered:complete",
     ])

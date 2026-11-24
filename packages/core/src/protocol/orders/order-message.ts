@@ -2,6 +2,7 @@ import { decodeConduitCommerceExtension } from "./commerce-wire"
 import type { PrivateMessageEvent } from "../messaging/model"
 import { hasText } from "../kernel/replaceable-safety"
 import { getTagValue } from "../catalog/product-event"
+import { isLightningPaymentPreimageForInvoice } from "../checkout/lightning-invoice"
 import { z } from "zod"
 import {
   hasSameShippingPolicyQuote,
@@ -284,18 +285,31 @@ function normalizePaymentProofVerification(
   return Object.keys(normalized).length > 0 ? normalized : undefined
 }
 
+/** The verification states under which a payment proof can be evidence. */
+const EVIDENCE_VERIFICATION_STATES = new Set([
+  "buyer_evidence_received",
+  "verified",
+])
+
 export function hasPaymentProofEvidence(
   payload: PaymentProofMessageSchema
 ): boolean {
-  const verificationState = payload.verification?.state
-  if (
-    verificationState === "verification_failed" ||
-    verificationState === "disputed"
-  ) {
-    return false
-  }
+  // An unknown state is not evidence. A proof with no verification object has
+  // the schema's default state.
+  const verificationState =
+    payload.verification?.state ?? "buyer_evidence_received"
+  if (!EVIDENCE_VERIFICATION_STATES.has(verificationState)) return false
 
-  if (hasText(payload.invoice) && hasText(payload.preimage)) return true
+  // A payment secret counts only when it hashes to the invoice's payment hash.
+  const invoice = payload.invoice?.trim()
+  const preimage = payload.preimage?.trim()
+  if (
+    invoice &&
+    preimage &&
+    isLightningPaymentPreimageForInvoice(invoice, preimage)
+  ) {
+    return true
+  }
 
   return hasText(payload.zapRequestId) && hasText(payload.zapReceiptId)
 }

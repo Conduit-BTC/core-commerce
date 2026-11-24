@@ -450,6 +450,7 @@ export function isMerchantConversationActiveFulfillment(
   return (
     isMerchantOrderPaid(state) ||
     !!state.paymentObserved ||
+    !!state.shippingUpdated ||
     status === "processing" ||
     status === "shipped"
   )

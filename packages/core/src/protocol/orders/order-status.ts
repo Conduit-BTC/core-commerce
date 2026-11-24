@@ -73,8 +73,8 @@ export interface MerchantOrderState {
 
 export type OrderFlow = "prepaid" | "invoice"
 
-// Statuses that imply the order has been accepted-or-beyond / shipped-or-beyond
-// / paid, used so a later status backfills earlier gates.
+// Statuses that imply the order has been accepted-or-beyond / shipped-or-beyond,
+// used so a later status backfills earlier gates. None implies payment.
 const ACCEPTED_STATUSES = new Set([
   "accepted",
   "processing",
@@ -84,7 +84,6 @@ const ACCEPTED_STATUSES = new Set([
 ])
 const SHIPPED_STATUSES = new Set(["shipped", "complete", "delivered"])
 const DELIVERED_STATUSES = new Set(["delivered", "complete"])
-const PAID_STATUSES = new Set(["paid", "shipped", "complete", "delivered"])
 const TERMINAL_ACTION_STATUSES = new Set([
   "cancelled",
   "complete",
@@ -339,12 +338,13 @@ export function getMerchantOrderFulfillmentMode(
   return "unknown"
 }
 
+/**
+ * Paid only on the merchant's explicit "paid" status: confirmed by hand or by
+ * the merchant's wallet. A shipping update or a shipped, complete or delivered
+ * status is not payment: another client can send one without "paid".
+ */
 export function isMerchantOrderPaid(state: MerchantOrderState): boolean {
-  return (
-    !!state.paid ||
-    !!state.shippingUpdated ||
-    PAID_STATUSES.has(normalizeStatus(state.status))
-  )
+  return !!state.paid || normalizeStatus(state.status) === "paid"
 }
 
 /**

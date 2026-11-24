@@ -291,9 +291,8 @@ export function buildOrderViewModel(
     (invoiceFromMessages ? "received" : "not_requested")
 
   const proofFromMessages = summary?.paymentProofReceived ?? false
-  const merchantPaymentConfirmed =
-    summary?.paymentConfirmed === true ||
-    summary?.shippingUpdateReceived === true
+  // A shipping update is not payment; only the merchant's "paid" status is.
+  const merchantPaymentConfirmed = summary?.paymentConfirmed === true
   const basePaymentStatus: OrderPaymentStatus = merchantPaymentConfirmed
     ? "paid"
     : (lifecycle?.paymentStatus ?? (proofFromMessages ? "paid" : "not_started"))

@@ -421,16 +421,17 @@ export function deriveOrderHeaderStatus(vm: OrderViewModel): OrderHeaderStatus {
       showSpinner: false,
     }
   }
-  if (paid) {
-    if (vm.merchantStatus === "shipped") {
-      return {
-        tone: "info",
-        primaryLabel: "In progress",
-        detailLabel: "Shipped",
-        actionNeeded: false,
-        showSpinner: false,
-      }
+  // Shipped is said whether or not the order is paid; it is not payment.
+  if (vm.merchantStatus === "shipped") {
+    return {
+      tone: "info",
+      primaryLabel: "In progress",
+      detailLabel: "Shipped",
+      actionNeeded: false,
+      showSpinner: false,
     }
+  }
+  if (paid) {
     if (
       vm.merchantStatus === "processing" ||
       vm.merchantStatus === "accepted"
