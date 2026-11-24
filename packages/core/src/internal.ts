@@ -301,7 +301,10 @@ export {
   getHudZapAuthorizationRejection,
   type HudZapAuthorization,
 } from "./protocol/checkout/hud-zap-intent"
-export { isLightningPaymentPreimageForInvoice } from "./protocol/checkout/lightning-invoice"
+export {
+  decodeLightningInvoiceMetadata,
+  isLightningPaymentPreimageForInvoice,
+} from "./protocol/checkout/lightning-invoice"
 export type {
   OrderLifecycle,
   OrderPaymentTarget,
