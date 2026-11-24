@@ -74,6 +74,8 @@ export type CommercePriceLike = {
   currency: string
   priceSats?: number
   sourcePrice?: SourcePriceQuote
+  /** A listing without one valid signed price tag has no price at all. */
+  priceEvidenceMalformed?: true
 }
 
 export type CommerceShippingCostLike = {
@@ -289,30 +291,27 @@ export function isSupportedCommercePriceCurrency(currency: string): boolean {
   )
 }
 
-const CUSTOM_CURRENCY_FRACTION_DIGITS: Record<string, number> = {
-  SAT: 0,
-  SATS: 0,
-  MSAT: 0,
-  MSATS: 0,
-  BTC: 8,
-  XBT: 8,
+const withDigits = (digits: number, codes: string) =>
+  Object.fromEntries(codes.split(" ").map((code) => [code, digits]))
+
+/**
+ * Decimal places from ISO 4217, never from the browser: Intl data differs
+ * between browsers, and shipping policies carry amounts in minor units, so a
+ * difference of two places is a 100-fold price. Any other code has 2.
+ */
+const CURRENCY_FRACTION_DIGITS: Readonly<Record<string, number>> = {
+  ...withDigits(0, "SAT SATS MSAT MSATS"),
+  ...withDigits(8, "BTC XBT"),
+  ...withDigits(
+    0,
+    "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF"
+  ),
+  ...withDigits(3, "BHD IQD JOD KWD LYD OMR TND"),
+  ...withDigits(4, "CLF UYW"),
 }
 
 export function getCurrencyFractionDigits(currency: string): number {
-  const normalized = normalizeCurrencyCode(currency)
-  const customDigits = CUSTOM_CURRENCY_FRACTION_DIGITS[normalized]
-  if (typeof customDigits === "number") return customDigits
-  if (!/^[A-Z]{3}$/.test(normalized)) return 2
-
-  try {
-    const fractionDigits = new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: normalized,
-    }).resolvedOptions().maximumFractionDigits
-    return typeof fractionDigits === "number" ? fractionDigits : 2
-  } catch {
-    return 2
-  }
+  return CURRENCY_FRACTION_DIGITS[normalizeCurrencyCode(currency)] ?? 2
 }
 
 export function getCurrencyAmountStep(currency: string): string {
@@ -609,6 +608,7 @@ export function getPriceSats(
   rateInput: PricingRateInput = null,
   options: CommercePriceNormalizationOptions = {}
 ): { sats: number; approximate: boolean } | null {
+  if (price.priceEvidenceMalformed) return null
   if (
     options.currencyPolicy !== "historical" &&
     [
@@ -968,6 +968,13 @@ function prepareShopperPriceDisplay(
 ): ShopperPriceDisplay {
   const normalizedPreference = normalizeShopperPricePreference(preference)
   const locale = options.locale ?? "en-US"
+  if (price.priceEvidenceMalformed)
+    return unavailableShopperDisplay(
+      "invalid",
+      normalizedPreference,
+      null,
+      locale
+    )
   const source = getDisplaySource(price)
   const sourceCurrency = source?.normalizedCurrency ?? price.currency
   const allowedZero = options.allowZero
@@ -1318,6 +1325,8 @@ function prepareProductPriceDisplay(
   rateInput: PricingRateInput = null,
   compact = false
 ): { primary: string; secondary: string | null } {
+  if (product.priceEvidenceMalformed)
+    return { primary: "Price unavailable", secondary: null }
   const sats = getPriceSats(product, rateInput, {
     currencyPolicy: "historical",
   })

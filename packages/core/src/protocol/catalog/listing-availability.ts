@@ -4,7 +4,11 @@ import { normalizePublicMediaUrl } from "../network/network-target-safety"
 export type ListingAvailabilityState = "active" | "hidden" | "unsupported"
 
 export interface ListingAvailabilityReason {
-  code: "merchant_hidden" | "missing_market_image" | "unsupported_product_type"
+  code:
+    | "merchant_hidden"
+    | "missing_market_image"
+    | "invalid_price"
+    | "unsupported_product_type"
   label: string
   detail: string
   merchantAction: string
@@ -54,6 +58,15 @@ export function evaluateListingAvailability(
         "Market listings need at least one usable http or https image URL.",
       merchantAction:
         "Add a valid image URL to display this listing in Market.",
+    })
+  }
+  // A variable parent is never bought itself; its variations carry the prices.
+  if (product.priceEvidenceMalformed && product.type !== "variable") {
+    reasons.push({
+      code: "invalid_price",
+      label: "Invalid price",
+      detail: "This listing does not have one valid price tag.",
+      merchantAction: "Publish the listing again with a price.",
     })
   }
   const supportedVariationGroupRole =

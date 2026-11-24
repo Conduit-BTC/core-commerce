@@ -102,17 +102,17 @@ function parseProductTypeTag(
   return { type, format }
 }
 
+/** No tag is public; an unknown or contradicting tag is not. */
 function parseProductVisibilityTag(
   tags: readonly (readonly string[])[] | undefined
 ): ProductSchema["visibility"] | undefined {
-  const value = tags
-    ?.find((tag) => tag[0] === "visibility")?.[1]
-    ?.trim()
-    .toLowerCase()
-
-  if (value === "public" || value === "on-sale") return "public"
-  if (value === "hidden" || value === "private") return "private"
-  return undefined
+  const values = (tags ?? [])
+    .filter((tag) => tag[0] === "visibility")
+    .map((tag) => tag[1]?.trim().toLowerCase())
+  if (values.length === 0) return undefined
+  return values.every((value) => value === "public" || value === "on-sale")
+    ? "public"
+    : "private"
 }
 
 export function canonicalizeProductSpecifications(
