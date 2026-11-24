@@ -15,6 +15,13 @@ import {
 } from "../src/internal"
 import { isAllowedRelayUrl } from "../src/protocol/checkout/anon-zap"
 import { uniqueRelayUrls } from "../src/protocol/network/relay-url"
+import {
+  getTagValue,
+  normalizeVariationParentProductId,
+} from "../src/protocol/catalog/product-event"
+import { parseProductAddressCoordinate } from "../src/protocol/catalog/product-deletion"
+import { hasProfileContent } from "../src/protocol/identity/profile-frontier"
+import { isValidNostrPublicKey } from "../src/protocol/kernel/signed-event"
 
 function productForm(
   overrides: Partial<ProductPublishFormValues> = {}
@@ -165,5 +172,36 @@ describe("rulings of 2026-11-23 on the remaining payment-adjacent copies", () =>
         "ftp://nope",
       ])
     ).toEqual(["wss://relay.example.com"])
+  })
+})
+
+describe("rulings of 2026-11-24 on the copies left apart", () => {
+  const pubkey =
+    "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+
+  it("a tag with no value is skipped for the next one of that name (the anonymous zap checkout returned nothing)", () => {
+    expect(getTagValue([["d"], ["d", "mug"]], "d")).toBe("mug")
+  })
+
+  it("a profile whose only content is an unusable picture address is empty (profile reads counted it)", () => {
+    expect(hasProfileContent({ picture: "http://localhost/a.png" })).toBe(false)
+    expect(
+      hasProfileContent({ picture: "https://image.nostr.build/a.png" })
+    ).toBe(true)
+  })
+
+  it("a product address whose d-tag holds a line break is accepted (product events refused it)", () => {
+    expect(normalizeVariationParentProductId(`30402:${pubkey}:a\nb`)).toBe(
+      `30402:${pubkey}:a\nb`
+    )
+  })
+
+  it("hex keys must be lowercase (signed events accepted uppercase); product deletion still lowercases first", () => {
+    expect(isValidNostrPublicKey(pubkey)).toBe(true)
+    expect(isValidNostrPublicKey(pubkey.toUpperCase())).toBe(false)
+    expect(
+      parseProductAddressCoordinate(`30402:${pubkey.toUpperCase()}:mug`)
+        ?.authorPubkey
+    ).toBe(pubkey)
   })
 })
