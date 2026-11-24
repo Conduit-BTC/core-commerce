@@ -1,12 +1,13 @@
 // Account network local state: the account pubkey rule and the clone, timestamp and empty-state helpers.
 
 import type { SignedPublicNostrEvent } from "../kernel"
+import { HEX_64 } from "../kernel/hex"
 import { createDefaultAccountNetworkRoutingPolicy } from "./account-network-routing-policy"
 import type { AccountNetworkLocalState } from "./model"
 
 export const ACCOUNT_NETWORK_LOCAL_STATE_VERSION = 2
 
-export const HEX_64 = /^[0-9a-f]{64}$/
+export { HEX_64 }
 
 declare const normalizedAccountNetworkPubkeyBrand: unique symbol
 export type NormalizedAccountNetworkPubkey = string & {

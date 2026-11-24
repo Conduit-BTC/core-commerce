@@ -10,6 +10,7 @@ import {
 } from "../pricing"
 import { SHIPPING_COUNTRIES } from "../shipping"
 import { EVENT_KINDS } from "../kernel"
+import { normalizeHexPubkey } from "../kernel/pubkey"
 
 export const SHOPPER_PRESETS_D_TAG = "conduit/shopper-presets"
 export const SHOPPER_PRESETS_FORMAT = "nostr-shopper-presets"
@@ -162,9 +163,9 @@ export type ShopperPresetsReadResult =
       revision: ShopperPresetsRevision
     }
 
-export function normalizePubkey(pubkey: string): string {
-  const normalized = pubkey.trim().toLowerCase()
-  if (!/^[0-9a-f]{64}$/.test(normalized)) {
+export function requireShopperPubkey(pubkey: string): string {
+  const normalized = normalizeHexPubkey(pubkey)
+  if (!normalized) {
     throw new Error("Connected shopper identity is invalid.")
   }
   return normalized
@@ -349,7 +350,7 @@ export function selectLatestShopperPresetsEvent<
     "id" | "kind" | "pubkey" | "created_at" | "tags"
   >,
 >(events: readonly T[], pubkey: string): T | null {
-  const owner = normalizePubkey(pubkey)
+  const owner = requireShopperPubkey(pubkey)
   return (
     events
       .filter(

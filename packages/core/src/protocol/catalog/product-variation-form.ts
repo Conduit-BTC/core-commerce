@@ -1,5 +1,6 @@
 import { getMerchantShippingPolicyCoordinate } from "../shipping/shipping-policy-model"
 import { MAX_PRODUCT_IMAGE_CANDIDATES } from "./product-event"
+import { NATURAL_COLLATOR } from "./product-family"
 import { normalizePublicMediaUrl } from "../network/network-target-safety"
 import type { ProductImage } from "./model"
 import { MAX_PRODUCT_TITLE_LENGTH, type ProductSchema } from "./product-schema"
@@ -150,11 +151,6 @@ interface UsableVariationAxis {
   values: string[]
   normalizedValues: Set<string>
 }
-
-const NATURAL_COLLATOR = new Intl.Collator(undefined, {
-  numeric: true,
-  sensitivity: "base",
-})
 
 function normalizePart(value: string): string {
   return value.trim().toLocaleLowerCase("en-US")

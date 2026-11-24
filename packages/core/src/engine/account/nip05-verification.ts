@@ -1,6 +1,8 @@
 import type { CachedNip05Verification } from "../../protocol/identity/model"
 import type { Nip05VerificationCache } from "../ports/nip05-verification-cache"
 import { dexieNip05VerificationCache as defaultCache } from "../../platform-web/storage-dexie/nip05-verification-repository"
+import { HEX_64 as HEX_PUBKEY_PATTERN } from "../../protocol/kernel/hex"
+import { normalizeHexPubkey } from "../../protocol/kernel/pubkey"
 import {
   getNip05VerificationCacheId,
   NIP05_VERIFICATION_INVALID_TTL_MS,
@@ -17,8 +19,6 @@ type Nip05VerificationOptions = {
   now?: () => number
 }
 
-const HEX_PUBKEY_PATTERN = /^[0-9a-f]{64}$/i
-
 function verificationTtl(status: Nip05VerificationStatus): number {
   switch (status) {
     case "valid":
@@ -28,11 +28,6 @@ function verificationTtl(status: Nip05VerificationStatus): number {
     case "unknown":
       return NIP05_VERIFICATION_UNKNOWN_TTL_MS
   }
-}
-
-function normalizePubkey(pubkey: string): string | null {
-  const normalized = pubkey.trim().toLowerCase()
-  return HEX_PUBKEY_PATTERN.test(normalized) ? normalized : null
 }
 
 function rowToResult(
@@ -183,7 +178,7 @@ export async function getNip05Verification(
   options: Nip05VerificationOptions = {}
 ): Promise<Nip05VerificationResult> {
   const checkedAt = options.now?.() ?? Date.now()
-  const pubkey = normalizePubkey(input.pubkey)
+  const pubkey = normalizeHexPubkey(input.pubkey)
   const parsed = parseNip05Identifier(input.nip05)
 
   if (!parsed) {

@@ -10,6 +10,7 @@ import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "../../protocol/kernel"
+import { normalizeHexPubkey } from "../../protocol/kernel/pubkey"
 import {
   withTransientNip07ReadinessRetry,
   type TransientNip07ReadinessRetryOptions,
@@ -48,12 +49,6 @@ type Nip07Bridge = {
   }) => Promise<unknown>
   nip04?: Nip07EncryptionBridge
   nip44?: Nip07EncryptionBridge
-}
-
-function normalizePubkey(value: unknown): string | null {
-  if (typeof value !== "string") return null
-  const normalized = value.trim().toLowerCase()
-  return /^[0-9a-f]{64}$/.test(normalized) ? normalized : null
 }
 
 function hasSameTags(
@@ -118,7 +113,7 @@ export class Nip07SessionSigner implements NostrKeySigner {
     const { bridge, pubkey: expectedPubkey } =
       await this.assertLiveIdentity(options)
     if (
-      normalizePubkey(event.pubkey) !== expectedPubkey ||
+      normalizeHexPubkey(event.pubkey) !== expectedPubkey ||
       !Number.isSafeInteger(event.created_at) ||
       (event.created_at ?? 0) <= 0 ||
       !Number.isSafeInteger(event.kind) ||
@@ -155,7 +150,7 @@ export class Nip07SessionSigner implements NostrKeySigner {
     }
     const signed = response as SignedPublicNostrEvent
 
-    if (normalizePubkey(signed.pubkey) !== expectedPubkey) {
+    if (normalizeHexPubkey(signed.pubkey) !== expectedPubkey) {
       return this.invalidate(
         "identity_changed",
         "The event was signed with a different account. Conduit rejected it and disconnected the signer."
@@ -261,7 +256,7 @@ export class Nip07SessionSigner implements NostrKeySigner {
       return { bridge, rawPubkey: await bridge.getPublicKey() }
     }, this.readinessRetry)
     this.assertOperationCurrent(options)
-    const pubkey = normalizePubkey(ready.rawPubkey)
+    const pubkey = normalizeHexPubkey(ready.rawPubkey)
     if (!pubkey) {
       return this.invalidate(
         "invalid_response",

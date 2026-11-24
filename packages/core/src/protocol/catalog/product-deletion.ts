@@ -1,8 +1,7 @@
 import { EVENT_KINDS } from "../kernel"
 import type { SignedPublicNostrEvent } from "../kernel"
 import { isVerifiedNostrEvent, type VerifiedNostrEvent } from "../kernel"
-
-const HEX_64 = /^[0-9a-f]{64}$/i
+import { HEX_64 } from "../kernel/hex"
 
 export type ProductAddressCoordinate = Readonly<{
   kind: typeof EVENT_KINDS.PRODUCT
@@ -61,7 +60,7 @@ export type ValidatedProductDeletion = Readonly<{
 }>
 
 function normalizeHex64(value: string | null | undefined): string | null {
-  return value && HEX_64.test(value) ? value.toLowerCase() : null
+  return value && HEX_64.test(value.toLowerCase()) ? value.toLowerCase() : null
 }
 
 function isValidEventTimestamp(value: number): boolean {

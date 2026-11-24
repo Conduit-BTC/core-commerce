@@ -16,6 +16,7 @@ import {
   projectCachedProfile,
   reduceCachedProfileRows,
   hasKnownProfileFrontier,
+  hasProfileContent,
   hasValidProfileEventContent,
   projectProfilePaymentAuthority,
   retainedProfileFrontierState,
@@ -144,31 +145,6 @@ function getProfileQueryRelayHints(
     })),
     query.authenticatedPubkey
   )
-}
-
-function hasProfileContent(
-  profile: Pick<
-    CachedProfile,
-    | "name"
-    | "displayName"
-    | "about"
-    | "picture"
-    | "banner"
-    | "nip05"
-    | "lud16"
-    | "website"
-  >
-): boolean {
-  return [
-    profile.name,
-    profile.displayName,
-    profile.about,
-    profile.picture,
-    profile.banner,
-    profile.nip05,
-    profile.lud16,
-    profile.website,
-  ].some((value) => typeof value === "string" && value.trim().length > 0)
 }
 
 function compareReplaceableProfileEvents(

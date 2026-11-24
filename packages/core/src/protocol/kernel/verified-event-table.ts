@@ -2,6 +2,7 @@ import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "./signed-event"
+import { HEX_64 } from "./hex"
 
 // The verified-event table: the one piece of module-level state protocol/ is
 // allowed to hold (see docs/architecture/blueprint.md). An event counts as
@@ -159,7 +160,6 @@ export function mintVerifiedPublicEvent(
   return event as unknown as VerifiedNostrEvent
 }
 
-const HEX_64 = /^[0-9a-f]{64}$/
 const HEX_128 = /^[0-9a-f]{128}$/
 
 export function isCanonicalSignedPublicNostrEvent(

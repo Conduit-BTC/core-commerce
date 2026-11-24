@@ -16,8 +16,7 @@ import type {
   PendingOwnerRelayListDistribution,
 } from "./model"
 import type { RelayPreference } from "./relay-list-codec"
-
-const HEX_PUBKEY = /^[0-9a-f]{64}$/
+import { HEX_64 as HEX_PUBKEY } from "../kernel/hex"
 
 export function normalizeOwnerRelayListPubkey(
   pubkey: string

@@ -99,7 +99,7 @@ export interface SessionSignerOptions {
   onInvalidated?: (error: SessionSignerError) => void
 }
 
-function normalizePubkey(value: string): string {
+function lowercasePubkey(value: string): string {
   return value.trim().toLowerCase()
 }
 
@@ -150,7 +150,7 @@ export class SessionSigner implements AccountSigner {
     this.getCapabilities = options.getCapabilities
     this.operationTimeoutMs = options.operationTimeoutMs ?? 60_000
     this.maxQueuedOperations = options.maxQueuedOperations ?? 256
-    this.expectedPubkey = normalizePubkey(options.expectedPubkey)
+    this.expectedPubkey = lowercasePubkey(options.expectedPubkey)
     if (
       !/^[0-9a-f]{64}$/.test(this.expectedPubkey) ||
       !this.revision ||
@@ -184,7 +184,7 @@ export class SessionSigner implements AccountSigner {
 
   get pubkey(): string {
     this.assertAuthority()
-    const pubkey = normalizePubkey(this.signer.pubkey)
+    const pubkey = lowercasePubkey(this.signer.pubkey)
     this.assertExpectedPubkey(pubkey)
     return pubkey
   }
@@ -326,7 +326,7 @@ export class SessionSigner implements AccountSigner {
   ): Promise<string> {
     if (!/^[0-9a-f]{64}$/i.test(peerPubkey))
       throw new NostrSignerError("invalid_response")
-    const peer = normalizePubkey(peerPubkey)
+    const peer = lowercasePubkey(peerPubkey)
     const result = await this.runOperation(
       scheme === "nip04" ? "nip04Decrypt" : "nip44",
       async (operationOptions) => {
@@ -529,7 +529,7 @@ export class SessionSigner implements AccountSigner {
   }
 
   private assertExpectedPubkey(pubkey: string): void {
-    if (normalizePubkey(pubkey) !== this.expectedPubkey) {
+    if (lowercasePubkey(pubkey) !== this.expectedPubkey) {
       this.reject(
         "identity_changed",
         "The active signer does not match the connected account. Conduit disconnected it before continuing."

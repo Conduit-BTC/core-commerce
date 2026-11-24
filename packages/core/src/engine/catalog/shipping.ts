@@ -24,6 +24,7 @@ import {
 } from "../../platform-web/storage-dexie/shipping-option-frontier-repository"
 import { isSupportedCommercePriceCurrency } from "../../protocol/pricing"
 import { EVENT_KINDS } from "../../protocol/kernel"
+import { HEX_64 } from "../../protocol/kernel/hex"
 import {
   fetchPublicEvents,
   fetchSignedEventsFanoutDetailed,
@@ -74,7 +75,6 @@ const SHIPPING_TOMBSTONE_FALLBACK_BASE =
   "conduit:shipping-tombstone-fallback:v1:"
 const SHIPPING_TOMBSTONE_FALLBACK_EVENT_PREFIX = `${SHIPPING_TOMBSTONE_FALLBACK_BASE}event:`
 const SHIPPING_TOMBSTONE_FALLBACK_PENDING_PREFIX = `${SHIPPING_TOMBSTONE_FALLBACK_BASE}pending:`
-const HEX_64 = /^[0-9a-f]{64}$/i
 let shippingFallbackBatchSequence = 0
 
 export interface ShippingTestOverrides {

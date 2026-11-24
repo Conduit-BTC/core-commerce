@@ -1,9 +1,9 @@
 import { nip19 } from "nostr-tools"
 
 import { EVENT_KINDS } from "../../protocol/kernel"
+import { PRODUCT_ADDRESS_PATTERN } from "../../protocol/catalog/product-event"
 import { normalizePublicOrIsolatedE2eRelayHints } from "../runtime/relay-settings"
 
-const PRODUCT_ADDRESS_PATTERN = /^30402:([0-9a-f]{64}):([\s\S]+)$/i
 export const MAX_PRODUCT_RELAY_HINTS = 4
 const MAX_NIP19_TLV_VALUE_BYTES = 255
 

@@ -6,9 +6,10 @@ import {
   type BtcUsdRateQuote,
 } from "../pricing"
 import { EVENT_KINDS } from "../kernel"
+import { HEX_64 } from "../kernel/hex"
 import { encodeLnurl, isValidLud16Address } from "./lightning-invoice"
 import { evaluateListingAvailability } from "../catalog"
-import { parseProductEvent } from "../catalog/product-event"
+import { getTagValue, parseProductEvent } from "../catalog/product-event"
 import {
   applyPreparedProductFulfillment,
   resolveProductFulfillment,
@@ -73,7 +74,6 @@ const PRODUCT_KIND = 30402
 const SHIPPING_OPTION_KIND = 30406
 const PROFILE_KIND = 0
 const DELETION_KIND = 5
-const HEX_64 = /^[0-9a-f]{64}$/i
 const MAX_PRICING_QUOTE_AGE_MS = 5 * 60_000
 const MAX_SHIPPING_COUNTRY_RULES = 250
 const MAX_SHIPPING_POSTAL_PATTERNS = 250
@@ -161,13 +161,6 @@ export function parseAnonZapCheckoutIntent(
   }
 
   return { merchantPubkey, items }
-}
-
-function getTagValue(
-  tags: readonly (readonly string[])[],
-  name: string
-): string | null {
-  return tags.find((tag) => tag[0] === name)?.[1] ?? null
 }
 
 function normalizeAuthorizedShippingCountryRules(

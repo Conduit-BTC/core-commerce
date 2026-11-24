@@ -473,23 +473,17 @@ Noticed while splitting the legacy files; none was caused by the move.
 Same-name copies that behave differently where it can matter. None was
 merged; each needs a ruling. The recommendation is in brackets.
 
-- `parseGetInfoResult`: the NWC copy keeps the wallet's `lud16` from
-  `get_info`, the buyer session copy drops it, which changes the receiving
-  address the Wallets screen shows. [Keep the NWC copy.]
-- `getTagValue` in the anonymous zap checkout returns the first tag of that
-  name even when its value is missing; the others skip to the next one. On the
-  zap payment path. [Skip to the next one.]
-- `hasProfileContent`: the engine copy, which decides which profile event is
-  chosen and cached, does not clean the picture and banner first. [Use the
-  protocol copy.]
-- `PRODUCT_ADDRESS_PATTERN`: `[\s\S]+` and `.+` differ on d-tags containing a
-  newline. [`[\s\S]+`.]
-- `NATURAL_COLLATOR`: `"en"` in one, the browser's language in the other, for
-  variation ordering. [`"en"`, the same order in every browser.]
-- `HEX_64` and the hex-pubkey patterns: some accept uppercase hex for event
-  ids and keys, some do not. [Strict.]
-- `normalizePubkey`: four hex-only copies return null and two throw; merging
-  them needs a home that does not collide with the root `normalizePubkey`.
+- Merged or renamed on 2026-11-24 at the owner's ruling, as recommended:
+  `parseGetInfoResult` (the buyer session keeps the wallet's `lud16`),
+  `getTagValue` (the anonymous zap checkout skips a tag with no value),
+  `hasProfileContent` (the engine cleans picture and banner first),
+  `PRODUCT_ADDRESS_PATTERN` (`[\s\S]+`), `NATURAL_COLLATOR` (`"en"`),
+  `HEX_64` (one strict constant in `protocol/kernel/hex.ts`; product deletion
+  still accepts uppercase by lowercasing first) and `normalizePubkey` (four
+  copies became `normalizeHexPubkey`; the three that throw became
+  `requireShopperPubkey`, `requireSignerPubkey` and `requireAccountPubkey`;
+  the one that only lowercases became `lowercasePubkey`). No existing test
+  covered these behaviour changes.
 - Left apart on purpose, with different jobs: `isApprovedPersistedRelayTarget`
   (listing and deletion jobs admit different relays), `createLookupEvidence`,
   `normalizeAccountRelayUrl`, the media-server `normalizeRetainedRelayUrls`,

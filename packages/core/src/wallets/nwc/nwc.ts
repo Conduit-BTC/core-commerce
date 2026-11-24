@@ -324,7 +324,9 @@ export async function nwcGetInfo(
   }
 }
 
-function parseGetInfoResult(result: Nip47GetInfoResponse): NwcGetInfoResult {
+export function parseGetInfoResult(
+  result: Nip47GetInfoResponse
+): NwcGetInfoResult {
   const methods = Array.isArray(result.methods)
     ? result.methods.filter((m) => typeof m === "string")
     : []

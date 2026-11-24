@@ -117,7 +117,7 @@ export type PurchasableSelectionResult<
         "family_unavailable" | "invalid_selection" | "no_match" | "sold_out"
     }
 
-const NATURAL_COLLATOR = new Intl.Collator("en", {
+export const NATURAL_COLLATOR = new Intl.Collator("en", {
   numeric: true,
   sensitivity: "base",
 })

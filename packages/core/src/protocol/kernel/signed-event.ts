@@ -1,6 +1,7 @@
 import { schnorr } from "@noble/curves/secp256k1.js"
 import { hexToBytes } from "@noble/curves/utils.js"
 import { sha256 } from "@noble/hashes/sha2.js"
+import { HEX_64 } from "./hex"
 
 export type SignedPublicNostrEvent = {
   id: string
@@ -16,8 +17,6 @@ export interface ReplaceableEventFrontier {
   createdAt?: number
   eventId?: string
 }
-
-const HEX_64 = /^[0-9a-f]{64}$/i
 
 /**
  * Validate one Nostr x-only public key against the BIP-340 secp256k1 curve.

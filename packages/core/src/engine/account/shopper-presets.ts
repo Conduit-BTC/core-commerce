@@ -41,8 +41,8 @@ import {
   bytesToBase64Url,
   deriveShopperPresetsKey,
   MAX_SHOPPER_PRESETS_PLAINTEXT_BYTES,
-  normalizePubkey,
   parseShopperPresetsEnvelope,
+  requireShopperPubkey,
   selectLatestShopperPresetsEvent,
   serializeShopperPresetsEnvelope,
   SHOPPER_PRESETS_D_TAG,
@@ -99,7 +99,7 @@ function authenticatedShopperOwner(
 ): string | null {
   if (!authenticatedPubkey) return null
   try {
-    return normalizePubkey(authenticatedPubkey) === owner ? owner : null
+    return requireShopperPubkey(authenticatedPubkey) === owner ? owner : null
   } catch {
     return null
   }
@@ -210,7 +210,9 @@ async function requireMatchingSigner(
   pubkey: string,
   signer: AccountSigner
 ): Promise<void> {
-  if ((await signer.getPublicKey()).toLowerCase() !== normalizePubkey(pubkey)) {
+  if (
+    (await signer.getPublicKey()).toLowerCase() !== requireShopperPubkey(pubkey)
+  ) {
     throw new Error("The active signer does not match the shopper identity.")
   }
 }
@@ -219,7 +221,7 @@ export async function fetchShopperPresets(
   pubkey: string,
   dependencies: ShopperPresetsProtocolDependencies = {}
 ): Promise<ShopperPresetsReadResult> {
-  const owner = normalizePubkey(pubkey)
+  const owner = requireShopperPubkey(pubkey)
   const authenticatedOwnerPubkey = authenticatedShopperOwner(
     owner,
     dependencies.authenticatedPubkey
@@ -530,7 +532,7 @@ export async function publishShopperPresets({
   acceptedRevision?: ShopperPresetsRevision | null
   dependencies?: ShopperPresetsProtocolDependencies
 }): Promise<ShopperPresetsWriteResult> {
-  const owner = normalizePubkey(pubkey)
+  const owner = requireShopperPubkey(pubkey)
   const signer = dependencies.signer ?? getAccountSigner()
   if (!signer) {
     throw new Error("Connect a signer before syncing shopper presets.")

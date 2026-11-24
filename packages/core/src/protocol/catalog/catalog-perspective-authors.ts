@@ -1,3 +1,5 @@
+import { normalizeHexPubkey } from "../kernel/pubkey"
+
 /**
  * Which seller pubkeys a marketplace catalog read should cover, given the
  * shopper's chosen source (people they follow, the Conduit seed list, or both)
@@ -105,7 +107,7 @@ export function resolvePerspectiveAuthorPubkeys(input: {
         source: "fallback",
       }
     }
-    const normalizedPerspective = normalizePubkey(input.perspectivePubkey)
+    const normalizedPerspective = normalizeHexPubkey(input.perspectivePubkey)
     if (normalizedPerspective) {
       return { authorPubkeys: [normalizedPerspective], source: "combined" }
     }
@@ -135,19 +137,14 @@ export function resolvePerspectiveAuthorPubkeys(input: {
   return { authorPubkeys: undefined, source: "none" }
 }
 
-function normalizePubkey(value: string | null | undefined): string | null {
-  const normalized = value?.trim().toLowerCase()
-  return normalized && /^[0-9a-f]{64}$/.test(normalized) ? normalized : null
-}
-
 function uniquePerspectiveAuthors(
   pubkeys: readonly string[] | undefined,
   perspectivePubkey?: string | null
 ): string[] {
   return Array.from(
-    new Set(pubkeys?.map(normalizePubkey).filter(Boolean) as string[])
+    new Set(pubkeys?.map(normalizeHexPubkey).filter(Boolean) as string[])
   )
-    .filter((pubkey) => pubkey !== normalizePubkey(perspectivePubkey))
+    .filter((pubkey) => pubkey !== normalizeHexPubkey(perspectivePubkey))
     .sort()
 }
 
@@ -155,7 +152,7 @@ function includePerspectiveAuthor(
   pubkeys: readonly string[],
   perspectivePubkey?: string | null
 ): string[] {
-  const normalizedPerspective = normalizePubkey(perspectivePubkey)
+  const normalizedPerspective = normalizeHexPubkey(perspectivePubkey)
   return Array.from(
     new Set([
       ...pubkeys,

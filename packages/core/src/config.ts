@@ -8,6 +8,7 @@ import {
   type ConduitConfig,
   type RelayBucketConfig,
 } from "./protocol/network/app-relay-registry"
+import { HEX_64 as HEX_PUBKEY_PATTERN } from "./protocol/kernel/hex"
 
 // Configuration for @conduit/core.
 //
@@ -570,7 +571,6 @@ const CHECKOUT_FLOWS = Object.keys({
   pay_now: true,
   order_first: true,
 } satisfies Record<ConduitCheckoutFlow, true>) as ConduitCheckoutFlow[]
-const HEX_PUBKEY_PATTERN = /^[0-9a-f]{64}$/
 
 function quotedList(values: readonly string[]): string {
   return values.map((value) => JSON.stringify(value)).join(", ")

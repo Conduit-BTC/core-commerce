@@ -1,5 +1,6 @@
 import type { NostrEventSigner } from "../ports/nostr-event-signer"
 import { isAccountAuthMethod } from "../../protocol/identity/auth-session"
+import { normalizeHexPubkey } from "../../protocol/kernel/pubkey"
 
 export type ProtectedReadOperation = "private_inbox_read"
 export type ProtectedReadAuthPolicy = "required" | "when_challenged"
@@ -73,9 +74,9 @@ const revocationListeners = new Set<RevocationListener>()
 let activeLease: ActiveSignerLease | null = null
 let fallbackSessionSequence = 0
 
-function normalizePubkey(value: string): string {
-  const normalized = value.trim().toLowerCase()
-  if (!/^[0-9a-f]{64}$/.test(normalized)) {
+function requireSignerPubkey(value: string): string {
+  const normalized = normalizeHexPubkey(value)
+  if (!normalized) {
     throw new Error("Protected-read signer pubkey is invalid")
   }
   return normalized
@@ -125,7 +126,7 @@ export function installProtectedReadSigner(
   if (activeLease) revokeLease(activeLease)
   const lease: ActiveSignerLease = {
     sessionScope: createSessionScope(),
-    expectedPubkey: normalizePubkey(expectedPubkey),
+    expectedPubkey: requireSignerPubkey(expectedPubkey),
     signer,
     hasAuthority,
     authenticationSuppression: {
@@ -160,7 +161,7 @@ export function getProtectedReadAuthorization(
 ): ProtectedReadAuthorization | null {
   let normalized: string
   try {
-    normalized = normalizePubkey(expectedPubkey)
+    normalized = requireSignerPubkey(expectedPubkey)
   } catch {
     return null
   }
@@ -195,7 +196,7 @@ export function assertProtectedReadAuthorization(
     authorization.sessionScope !== lease.sessionScope ||
     authorization.signer !== lease.signer ||
     authorization.expectedPubkey !== lease.expectedPubkey ||
-    lease.expectedPubkey !== normalizePubkey(expectedPubkey)
+    lease.expectedPubkey !== requireSignerPubkey(expectedPubkey)
   ) {
     throw new Error("Protected-read signer authority is unavailable")
   }
@@ -276,7 +277,7 @@ export function clearProtectedReadAuthenticationSuppression(
 ): boolean {
   let normalized: string
   try {
-    normalized = normalizePubkey(expectedPubkey)
+    normalized = requireSignerPubkey(expectedPubkey)
   } catch {
     return false
   }

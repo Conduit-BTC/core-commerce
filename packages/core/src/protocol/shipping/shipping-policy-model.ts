@@ -6,6 +6,7 @@ import {
   normalizeCurrencyIdentity,
 } from "../pricing"
 import { normalizeAddressRegion } from "./address-validation"
+import { HEX_64 } from "../kernel/hex"
 import { EVENT_KINDS } from "../kernel"
 import { appendNip89ClientTag, type ConduitNip89AppDefinition } from "../kernel"
 import { isVerifiedNostrEvent, type VerifiedNostrEvent } from "../kernel"
@@ -13,7 +14,7 @@ import type { ShippingOptionEventDraft } from "./model"
 
 export const MERCHANT_SHIPPING_POLICY_D_TAG = "conduit-shipping-policy"
 export const SHIPPING_POLICY_EXTENSION_TAG = "conduit_shipping_table"
-export const HEX_64 = /^[0-9a-f]{64}$/
+export { HEX_64 }
 export const integer = z
   .number()
   .int()

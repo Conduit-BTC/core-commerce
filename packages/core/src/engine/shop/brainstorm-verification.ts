@@ -1,8 +1,8 @@
 import { parseBrainstormVerification } from "../../protocol/identity/brainstorm-verification"
+import { HEX_64 as HEX_PUBKEY } from "../../protocol/kernel/hex"
 
 const BRAINSTORM_TRUST_SIGNALS_URL =
   "https://api.brainstorm.world/user/trustSignals"
-const HEX_PUBKEY = /^[0-9a-f]{64}$/
 
 export async function fetchBrainstormVerification(
   pubkey: string,

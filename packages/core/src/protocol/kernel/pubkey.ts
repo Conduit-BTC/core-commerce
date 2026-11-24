@@ -1,4 +1,5 @@
 import { nip19 } from "nostr-tools"
+import { HEX_64 } from "./hex"
 
 /**
  * Normalize a hex, npub, or nprofile value into a hex pubkey.
@@ -30,4 +31,14 @@ export function normalizePubkey(
   }
 
   return null
+}
+
+/**
+ * Trim and lowercase a hex public key.
+ * Returns null unless the value is a string of exactly 64 hex characters.
+ */
+export function normalizeHexPubkey(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  const normalized = value.trim().toLowerCase()
+  return HEX_64.test(normalized) ? normalized : null
 }

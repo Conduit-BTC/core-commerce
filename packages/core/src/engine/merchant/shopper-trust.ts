@@ -41,6 +41,7 @@ import {
 } from "../runtime/relay-settings"
 import { tryNormalizeRelayUrl } from "../../protocol/network"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
+import { normalizeHexPubkey } from "../../protocol/kernel/pubkey"
 import {
   NIP56_REPORT_TYPES,
   SHOPPER_TRUST_CACHE_FRESH_MS,
@@ -51,7 +52,6 @@ import {
   type ShopperTrustSignal,
 } from "../../protocol/identity/shopper-trust"
 
-const HEX_PUBKEY = /^[0-9a-f]{64}$/i
 const CONTACT_LIST_LIMIT = 10
 const FOLLOWER_CANDIDATE_LIMIT = 500
 const FOLLOWER_CANDIDATE_CAP = 250
@@ -136,11 +136,6 @@ type ZapCandidateParseResult = {
 type ZapObservation = {
   count: number
   truncated: boolean
-}
-
-function normalizePubkey(value: string): string | null {
-  const normalized = value.trim().toLowerCase()
-  return HEX_PUBKEY.test(normalized) ? normalized : null
 }
 
 function snapshotId(merchantPubkey: string, shopperPubkey: string): string {
@@ -660,7 +655,7 @@ function parseZapCandidate(
     return { candidate: null, truncated: false }
   }
 
-  const recipientPubkey = normalizePubkey(recipientTags[0]?.[1] ?? "")
+  const recipientPubkey = normalizeHexPubkey(recipientTags[0]?.[1] ?? "")
   const description = descriptions[0]?.[1]
   const invoice = invoices[0]?.[1]
   if (!recipientPubkey || !description || !invoice) {
@@ -686,12 +681,14 @@ function parseZapCandidate(
 
   const requestRecipientTags = request.tags.filter(([name]) => name === "p")
   const requestRelayTags = request.tags.filter(([name]) => name === "relays")
-  const requestRecipientPubkey = normalizePubkey(
+  const requestRecipientPubkey = normalizeHexPubkey(
     requestRecipientTags[0]?.[1] ?? ""
   )
-  const senderPubkey = normalizePubkey(request.pubkey)
+  const senderPubkey = normalizeHexPubkey(request.pubkey)
   const receiptSenderPubkey =
-    senderTags.length === 1 ? normalizePubkey(senderTags[0]?.[1] ?? "") : null
+    senderTags.length === 1
+      ? normalizeHexPubkey(senderTags[0]?.[1] ?? "")
+      : null
   if (
     requestRecipientTags.length !== 1 ||
     requestRelayTags.length !== 1 ||
@@ -1257,13 +1254,13 @@ export async function getShopperTrustEvidence(
   const signal = options.signal
   const shouldContinue = options.shouldContinue
   throwIfTrustAborted(signal, shouldContinue)
-  const merchantPubkey = normalizePubkey(input.merchantPubkey)
-  const shopperPubkey = normalizePubkey(input.shopperPubkey)
+  const merchantPubkey = normalizeHexPubkey(input.merchantPubkey)
+  const shopperPubkey = normalizeHexPubkey(input.shopperPubkey)
   if (!merchantPubkey || !shopperPubkey) {
     throw new Error("Shopper trust evidence requires valid public keys.")
   }
   const accountPubkey = options.authenticatedPubkey
-    ? normalizePubkey(options.authenticatedPubkey)
+    ? normalizeHexPubkey(options.authenticatedPubkey)
     : null
   const ownerRelayAuthority = await readShopperTrustOwnerRelayAuthority(
     accountPubkey,
