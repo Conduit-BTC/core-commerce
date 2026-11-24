@@ -1,79 +1,27 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
-import {
-  clearProtectedReadAuthenticationSuppression,
   config,
-  deriveProtectedReadPresentationState,
   formatNpub,
   formatPubkey,
   getProductImageCandidates,
-  getWalletDisplayLabels,
-  getWalletNetworkFromLightningConfig,
-  hasWebLN,
-  prepareProtectedReadRefreshState,
   pubkeyToNpub,
-  resolveWalletPaymentInstance,
   useAuth,
-  useCommerceInbox,
-  useConduitSession,
-  useInboxDeclaration,
-  useProfile,
-  useProfiles,
   type CommercePriceLike,
-  type OrderPaymentTarget,
+  type Product,
   type ShopperPriceDisplay,
   type ShopperPriceDisplayOptions,
-  getSessionGuestOrderSigningIdentity,
-  isCurrentGuestOrderSigningIdentity,
-  type GuestOrderSigningIdentity,
-  getNwcPaymentReadiness,
-  getCheckoutPaymentTargetOptions,
-  getCheckoutPaymentTargetValue,
-  type OrderPaymentAddressUpdate,
-  getDeliveryNotice,
-  getOrderPaymentState,
-  isMerchantInvoicePaymentActionBound,
-  subscribeOrderPayment,
-  getNextOrderPaymentLeaseExpiry,
-  deriveBuyerOrderActions,
-  getPersistedRetryTarget,
-  buildBuyerOrderPaymentContext,
-  checkMerchantInvoiceUse,
-  confirmBuyerPaymentAddressUpdate,
-  continueAcceptedBuyerCheckout,
-  continueBuyerPrivateFallback,
-  finishAcceptedOrderRecovery,
-  prepareBuyerMerchantInvoice,
-  renewExpiredBuyerInvoice,
-  reportBuyerExternalPayment,
-  reportPriorExpiredBuyerInvoice,
-  resendBuyerOrderProof,
-  retryBuyerOrderPayment,
-  retryStagedOrderDelivery,
-  sendBuyerOrderReply,
-  buildBuyerOrderRows,
-  expireGuestOrderSession,
   findRequestedBuyerOrder,
-  loadBuyerOrderLifecycles,
-  loadBuyerPaymentAttempt,
-  resumeBuyerReceiptObservers,
-  withBuyerPaymentAttempt,
   type BuyerOrderRow,
+  type BuyerOrders,
   getOrderFilterPhase,
   getPaymentEvidenceLabel,
   isBuyerOrderPaid,
   type OrderHeaderStatus,
   type OrderViewModel,
-  useCart,
-  fetchStoreProducts,
+  useBuyerOrderDetail,
+  useBuyerOrders,
+  useSelectedBuyerOrder,
   useShopperPricing,
 } from "@conduit/core"
 
@@ -125,7 +73,6 @@ import {
   PaymentTargetSelectValue,
 } from "../components/PaymentTargetSelectContent"
 import { getOrderReplyInboxNotice } from "../lib/order-reply-inbox-notice"
-import { useWallets } from "@conduit/core/react/useWallets"
 import {
   buildOrderTimeline,
   getOrderPaymentFailureDetail,
@@ -483,10 +430,7 @@ function OrderItemsSection({
   formatSats,
 }: {
   vm: OrderViewModel
-  productsById: Map<
-    string,
-    Awaited<ReturnType<typeof fetchStoreProducts>>["data"][number]
-  >
+  productsById: Map<string, Product>
   formatPrice: PriceFormatter
   formatSats: (sats: number) => string
 }) {
@@ -613,217 +557,47 @@ function OrderDetail({
 }: {
   row: BuyerOrderRow
   buyerPubkey: string
-  guestIdentity?: GuestOrderSigningIdentity | null
+  guestIdentity?: BuyerOrders["guestIdentity"]
   accountPubkey?: string | null
   authenticatedPubkey?: string | null
   paymentFocused?: boolean
   signerReady: boolean
   historyIncomplete: boolean
 }) {
-  const { vm, headerStatus } = row
-  const currentViewRef = useRef(vm)
-  const viewMountedRef = useRef(false)
-  useLayoutEffect(() => {
-    viewMountedRef.current = true
-    currentViewRef.current = vm
-  }, [vm])
-  useLayoutEffect(
-    () => () => {
-      viewMountedRef.current = false
-      currentViewRef.current = { ...currentViewRef.current, orderId: "" }
-    },
-    []
-  )
-  const { authGeneration, isAuthGenerationCurrent, isGuestGenerationCurrent } =
-    useAuth()
-  const authGenerationRef = useRef(authGeneration)
-  useLayoutEffect(() => {
-    authGenerationRef.current = authGeneration
-  }, [authGeneration])
-  const shouldContinueBuyerSession = () =>
-    guestIdentity
-      ? isGuestGenerationCurrent(authGeneration)
-      : isAuthGenerationCurrent(authGeneration)
-  function getCurrentGuestOrderIdentity(): GuestOrderSigningIdentity | null {
-    const currentIdentity = guestIdentity
-      ? getSessionGuestOrderSigningIdentity(vm.orderId)
-      : null
-    if (
-      !guestIdentity ||
-      !currentIdentity ||
-      !isGuestGenerationCurrent(authGeneration) ||
-      currentIdentity.pubkey !== guestIdentity.pubkey ||
-      currentIdentity.createdAt !== guestIdentity.createdAt ||
-      currentIdentity.expiresAt !== guestIdentity.expiresAt ||
-      !isCurrentGuestOrderSigningIdentity(currentIdentity, {
-        orderId: vm.orderId,
-        merchantPubkey: row.merchantPubkey,
-        pubkey: buyerPubkey,
-      })
-    ) {
-      return null
-    }
-    return currentIdentity
-  }
-  const actionsReady = guestIdentity
-    ? getCurrentGuestOrderIdentity() !== null
-    : signerReady
-  const shouldContinueAccountRead = () =>
-    authGenerationRef.current === authGeneration
-  const cart = useCart()
-  const wallets = useWallets()
-  const shopperPricing = useShopperPricing()
-  const formatSats = (sats: number) =>
-    shopperPricing.formatSatsAmount(sats).primary
-  const { data: profile } = useProfile(row.merchantPubkey, {
+  const {
+    vm,
+    headerStatus,
+    pricing: shopperPricing,
+    formatSats,
+    merchantProfile: profile,
+    productsById,
+    actionsReady,
+    busy,
+    error: recoveryError,
+    flags,
+    payment,
+    addressUpdate: paymentAddressUpdate,
+    dismissAddressUpdate,
+    privateFallbackOpen,
+    setPrivateFallbackOpen,
+    priorInvoice,
+    preparationScope,
+    run,
+    beginMerchantInvoicePayment,
+    prepareMerchantInvoice,
+    reply,
+  } = useBuyerOrderDetail(row, {
+    buyerPubkey,
+    guestIdentity,
     accountPubkey,
     authenticatedPubkey,
-    shouldContinue: shouldContinueAccountRead,
-    maxUnresolvedRefetches: 1,
+    signerReady,
   })
   const merchantName = getMerchantDisplayName(profile, row.merchantPubkey)
-  const [busy, setBusy] = useState(false)
-  const [privateFallbackOpen, setPrivateFallbackOpen] = useState(false)
-  const [recoveryError, setRecoveryError] = useState<string | null>(null)
-  const [paymentAddressUpdate, setPaymentAddressUpdate] =
-    useState<OrderPaymentAddressUpdate | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [messagesOpen, setMessagesOpen] = useState(false)
-  const [replyText, setReplyText] = useState("")
-  const [replyNotice, setReplyNotice] = useState<{
-    buyerPubkey: string
-    merchantPubkey: string
-    orderId: string
-    text: string | null
-  } | null>(null)
-  const persistedRetryTarget = row.lifecycle?.paymentTarget ?? null
-  const persistedRetryTargetType = persistedRetryTarget?.type ?? null
-  const persistedRetryWalletId =
-    persistedRetryTarget?.type === "wallet"
-      ? persistedRetryTarget.walletId
-      : null
-  const persistedRetryProviderId =
-    persistedRetryTarget?.type === "wallet"
-      ? persistedRetryTarget.providerId
-      : null
-  const [retryTarget, setRetryTarget] = useState<OrderPaymentTarget | null>(
-    persistedRetryTarget
-  )
-  const [priorInvoiceIndex, setPriorInvoiceIndex] = useState("0")
-  const queryClient = useQueryClient()
-
-  useEffect(() => {
-    setRetryTarget(getPersistedRetryTarget(row.lifecycle))
-    // The three saved-target fields and the order decide when to resync.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    persistedRetryProviderId,
-    persistedRetryTargetType,
-    persistedRetryWalletId,
-    vm.orderId,
-  ])
-
-  const productsQuery = useQuery({
-    queryKey: [
-      "selected-order-products",
-      row.merchantPubkey,
-      authenticatedPubkey ?? "guest",
-    ],
-    enabled: !!row.merchantPubkey,
-    queryFn: ({ signal }) =>
-      fetchStoreProducts(
-        row.merchantPubkey,
-        accountPubkey,
-        authenticatedPubkey,
-        () => !signal.aborted && shouldContinueAccountRead()
-      ),
-  })
-  const productsById = useMemo(() => {
-    const map = new Map<
-      string,
-      Awaited<ReturnType<typeof fetchStoreProducts>>["data"][number]
-    >()
-    for (const product of productsQuery.data?.data ?? [])
-      map.set(product.id, product)
-    return map
-  }, [productsQuery.data])
-
-  const walletNetwork = getWalletNetworkFromLightningConfig(
-    config.lightningNetwork
-  )
-  const eligibleWallets = wallets.wallets.filter(
-    (candidate) =>
-      candidate.network === walletNetwork &&
-      candidate.capabilities.includes("pay_invoice")
-  )
-  const eligibleWalletDisplayLabels = getWalletDisplayLabels(eligibleWallets)
-  const weblnAvailable = !guestIdentity && hasWebLN()
-  const retryTargetOptions = getCheckoutPaymentTargetOptions({
-    eligibleWallets,
-    selectedTarget: retryTarget ?? { type: "manual" },
-    weblnAvailable,
-  })
-  const retryTargetValue = retryTarget
-    ? getCheckoutPaymentTargetValue(retryTarget)
-    : ""
-  const retryWalletTarget = retryTarget?.type === "wallet" ? retryTarget : null
-  const paymentWallet = resolveWalletPaymentInstance(wallets.wallets, {
-    walletId: retryWalletTarget?.walletId,
-    providerId: retryWalletTarget?.providerId,
-    network: walletNetwork,
-  })
-  const retryWalletTargetIsStale =
-    retryWalletTarget !== null && paymentWallet === null
-  const nwcSnapshot =
-    paymentWallet?.providerId === "nwc"
-      ? wallets.nwcSnapshots[paymentWallet.id]
-      : null
-  const nwcReadiness =
-    paymentWallet?.providerId === "nwc" && nwcSnapshot
-      ? getNwcPaymentReadiness({
-          snapshot: nwcSnapshot,
-          walletNetwork: paymentWallet.network,
-          configuredNetwork: walletNetwork,
-        })
-      : null
-  const canTryNwc =
-    !guestIdentity &&
-    paymentWallet?.providerId === "nwc" &&
-    nwcReadiness?.ready === true
-  const selectedStoredPaymentTarget: OrderPaymentTarget | null =
-    retryTarget?.type === "wallet" && !paymentWallet ? null : retryTarget
-
-  const withBusy = useCallback(
-    async (fn: () => Promise<unknown>) => {
-      if (!actionsReady) {
-        setRecoveryError(
-          "Reconnect your signer, review this order, then try again."
-        )
-        return
-      }
-      setBusy(true)
-      setRecoveryError(null)
-      try {
-        await fn()
-      } catch (error) {
-        setRecoveryError(
-          error instanceof Error ? error.message : "Payment recovery failed."
-        )
-      } finally {
-        setBusy(false)
-      }
-    },
-    [actionsReady]
-  )
-
-  const flags = deriveBuyerOrderActions({
-    vm,
-    lifecycle: row.lifecycle,
-    conversationMessages: row.conversation?.messages,
-  })
   const {
     manualInvoiceAccess,
-    merchantInvoiceReopenEvidence,
     boundMerchantInvoiceExpiresAt,
     showRetryPayment,
     recoveredBeforeWallet,
@@ -839,111 +613,14 @@ function OrderDetail({
     showContinueAcceptedCheckout,
     showFinishAcceptedOrderRecovery,
     showPaymentRecoveryAction,
-    canRenewExpiredInvoice,
+    merchantInvoicePrepared,
   } = flags
-  const scope = {
-    orderId: vm.orderId,
-    merchantPubkey: row.merchantPubkey,
-    buyerPubkey,
-    guestIdentity: guestIdentity ?? null,
-    authenticatedPubkey: authenticatedPubkey ?? null,
-    lifecycle: row.lifecycle,
-    view: vm,
-    flags,
-    actionsReady,
-    signerReady,
-    shouldContinueBuyerSession,
-    shouldContinueAccountRead,
-    isViewMounted: () => viewMountedRef.current,
-    getCurrentView: () => currentViewRef.current,
-    refreshLifecycles: () =>
-      queryClient.invalidateQueries({
-        queryKey: ["order-lifecycles", buyerPubkey],
-      }),
-    setNotice: setRecoveryError,
-    requestAddressUpdate: setPaymentAddressUpdate,
-  }
-  const choice = {
-    retryTarget,
-    storedTarget: selectedStoredPaymentTarget,
-    hasPaymentWallet: !!paymentWallet,
-    canTryNwc,
-    weblnAvailable,
-    formatSats,
-  }
-
-  async function confirmPaymentAddressUpdate(): Promise<void> {
-    const pending = paymentAddressUpdate
-    if (!pending) return
-    await confirmBuyerPaymentAddressUpdate(scope, choice, pending)
-    setPaymentAddressUpdate((current) => (current === pending ? null : current))
-  }
-
-  async function continuePrivateFallback(): Promise<void> {
-    await continueBuyerPrivateFallback(scope, choice)
-    setPrivateFallbackOpen(false)
-  }
-
-  function beginMerchantInvoicePayment(): boolean {
-    const check = checkMerchantInvoiceUse(scope)
-    if (!check.ok) {
-      setRecoveryError(check.reason)
-      return false
-    }
-    if (check.clearError) setRecoveryError(null)
-    return true
-  }
-
-  async function reportPriorExpiredInvoice(): Promise<void> {
-    const prior =
-      priorInvoiceChoices.find(
-        ({ index }) => index === Number(priorInvoiceIndex)
-      )?.entry ?? priorInvoiceChoices[0]?.entry
-    await reportPriorExpiredBuyerInvoice(scope, prior)
-  }
-
-  const merchantInvoicePrepared =
-    !!vm.merchantInvoiceAction &&
-    vm.merchantInvoiceAction.status === "payable" &&
-    isMerchantInvoicePaymentActionBound(
-      row.lifecycle,
-      vm.merchantInvoiceAction,
-      merchantInvoiceReopenEvidence
-    )
 
   const paymentRecoveryError =
     recoveryError ??
     (!busy && showRetryPayment && !recoveredBeforeWallet
       ? getOrderPaymentFailureDetail(row.lifecycle, vm)
       : null)
-
-  const replyMutation = useMutation({
-    mutationFn: () => sendBuyerOrderReply(scope, replyText),
-    onSuccess: (sent) => {
-      setReplyNotice({
-        buyerPubkey: sent.buyerPubkey,
-        merchantPubkey: sent.merchantPubkey,
-        orderId: sent.orderId,
-        text: getDeliveryNotice(sent.delivery, "Message"),
-      })
-      if (
-        !sent.isCurrent() ||
-        !viewMountedRef.current ||
-        currentViewRef.current.orderId !== sent.orderId ||
-        currentViewRef.current.merchantPubkey !== sent.merchantPubkey
-      )
-        return
-      setReplyText((draft) => (draft === sent.draft ? "" : draft))
-      void Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ["buyer-messages", buyerPubkey],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["buyer-messages-live", buyerPubkey],
-        }),
-      ]).catch(() => console.warn("Could not refresh accepted order reply"))
-    },
-  })
 
   const messageMerchant = guestIdentity ? null : (
     <Button
@@ -1041,9 +718,7 @@ function OrderDetail({
             variant="outline"
             className="mt-4 h-10 px-4 text-sm"
             disabled={busy}
-            onClick={() =>
-              void withBusy(() => retryStagedOrderDelivery(scope, cart))
-            }
+            onClick={() => void run.retryOrderDelivery()}
           >
             <RotateCw className="h-4 w-4" />
             Retry saved order
@@ -1069,9 +744,7 @@ function OrderDetail({
             variant="outline"
             className="mt-4 h-10 px-4 text-sm"
             disabled={busy}
-            onClick={() =>
-              void withBusy(() => finishAcceptedOrderRecovery(scope, cart))
-            }
+            onClick={() => void run.finishRecovery()}
           >
             <Check className="h-4 w-4" />
             Finish order recovery
@@ -1109,9 +782,7 @@ function OrderDetail({
               variant="outline"
               className="mt-4 h-10 px-4 text-sm"
               disabled={busy}
-              onClick={() =>
-                void withBusy(() => reportBuyerExternalPayment(scope))
-              }
+              onClick={() => void run.reportExternalPayment()}
             >
               Report a payment already made
             </Button>
@@ -1140,12 +811,12 @@ function OrderDetail({
               <Select
                 value={String(
                   priorInvoiceChoices.find(
-                    ({ index }) => index === Number(priorInvoiceIndex)
+                    ({ index }) => index === Number(priorInvoice.value)
                   )?.index ??
                     priorInvoiceChoices[0]?.index ??
                     0
                 )}
-                onValueChange={setPriorInvoiceIndex}
+                onValueChange={priorInvoice.select}
                 disabled={busy}
               >
                 <SelectTrigger
@@ -1171,7 +842,7 @@ function OrderDetail({
               variant="outline"
               className="h-10 px-4 text-sm"
               disabled={busy}
-              onClick={() => void withBusy(reportPriorExpiredInvoice)}
+              onClick={() => void run.reportPriorInvoice()}
             >
               Report selected earlier invoice payment
             </Button>
@@ -1198,18 +869,12 @@ function OrderDetail({
             guestSession={!!guestIdentity}
             autoDetectReceipt={autoDetectPublicReceipt}
             onBeforeInvoiceUse={beginMerchantInvoicePayment}
-            onPrepareMerchantInvoice={() => prepareBuyerMerchantInvoice(scope)}
-            onRenewExpiredInvoice={
-              canRenewExpiredInvoice
-                ? () => withBusy(() => renewExpiredBuyerInvoice(scope, choice))
-                : undefined
-            }
-            preparationScope={`${authGeneration}:${authenticatedPubkey ?? "guest"}:${buyerPubkey}:${vm.orderId}`}
+            onPrepareMerchantInvoice={prepareMerchantInvoice}
+            onRenewExpiredInvoice={run.renewExpiredInvoice}
+            preparationScope={preparationScope}
             merchantInvoicePrepared={merchantInvoicePrepared}
             boundMerchantInvoiceExpiresAt={boundMerchantInvoiceExpiresAt}
-            onMarkPaid={() =>
-              void withBusy(() => reportBuyerExternalPayment(scope))
-            }
+            onMarkPaid={() => void run.reportExternalPayment()}
           />
           {recoveryError && (
             <p
@@ -1228,9 +893,7 @@ function OrderDetail({
             variant="outline"
             className="h-10 w-full px-4 text-sm"
             disabled={busy}
-            onClick={() =>
-              void withBusy(() => finishAcceptedOrderRecovery(scope, cart))
-            }
+            onClick={() => void run.finishRecovery()}
           >
             <Check className="h-4 w-4" />
             Finish saving this order
@@ -1264,42 +927,37 @@ function OrderDetail({
                   Pay with
                 </label>
                 <Select
-                  value={retryTargetValue}
-                  onValueChange={(value) => {
-                    const option = retryTargetOptions.find(
-                      (candidate) => candidate.value === value
-                    )
-                    if (option) setRetryTarget(option.target)
-                  }}
-                  disabled={busy || wallets.loading}
+                  value={payment.value}
+                  onValueChange={payment.choose}
+                  disabled={busy || payment.walletsLoading}
                 >
                   <SelectTrigger
                     id={`retry-wallet-${vm.orderId}`}
                     className={PAYMENT_TARGET_SELECT_TRIGGER_CLASS_NAME}
                   >
-                    {wallets.loading ? (
+                    {payment.walletsLoading ? (
                       <span className="flex items-center gap-2 text-[var(--text-muted)]">
                         <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                         Loading saved wallets
                       </span>
                     ) : (
                       <PaymentTargetSelectValue
-                        target={retryTarget}
-                        eligibleWallets={eligibleWallets}
-                        walletDisplayLabels={eligibleWalletDisplayLabels}
-                        weblnAvailable={weblnAvailable}
+                        target={payment.target}
+                        eligibleWallets={payment.eligibleWallets}
+                        walletDisplayLabels={payment.walletDisplayLabels}
+                        weblnAvailable={payment.weblnAvailable}
                         placeholder="Choose a payment target"
                       />
                     )}
                   </SelectTrigger>
                   <PaymentTargetSelectContent
-                    options={retryTargetOptions}
-                    eligibleWallets={eligibleWallets}
-                    walletDisplayLabels={eligibleWalletDisplayLabels}
+                    options={payment.options}
+                    eligibleWallets={payment.eligibleWallets}
+                    walletDisplayLabels={payment.walletDisplayLabels}
                     staleWalletValue={
-                      retryWalletTargetIsStale ? retryTargetValue : null
+                      payment.staleWallet ? payment.value : null
                     }
-                    weblnAvailable={weblnAvailable}
+                    weblnAvailable={payment.weblnAvailable}
                   />
                 </Select>
               </div>
@@ -1310,17 +968,11 @@ function OrderDetail({
                 disabled={
                   busy ||
                   !actionsReady ||
-                  wallets.loading ||
-                  !selectedStoredPaymentTarget ||
-                  !buildBuyerOrderPaymentContext(scope, choice)
+                  payment.walletsLoading ||
+                  !payment.hasStoredTarget ||
+                  !payment.contextReady
                 }
-                onClick={() =>
-                  void withBusy(
-                    showContinueAcceptedCheckout
-                      ? () => continueAcceptedBuyerCheckout(scope, choice, cart)
-                      : () => retryBuyerOrderPayment(scope, choice)
-                  )
-                }
+                onClick={() => void run.payment()}
               >
                 <RotateCw className="h-4 w-4" />
                 {showContinueAcceptedCheckout || recoveredBeforeWallet
@@ -1335,9 +987,9 @@ function OrderDetail({
                 disabled={
                   busy ||
                   !actionsReady ||
-                  wallets.loading ||
-                  !selectedStoredPaymentTarget ||
-                  !buildBuyerOrderPaymentContext(scope, choice)
+                  payment.walletsLoading ||
+                  !payment.hasStoredTarget ||
+                  !payment.contextReady
                 }
                 onClick={() => setPrivateFallbackOpen(true)}
               >
@@ -1349,28 +1001,24 @@ function OrderDetail({
                 variant="outline"
                 className="h-10 px-4 text-sm"
                 disabled={busy || !actionsReady}
-                onClick={() =>
-                  void withBusy(() => resendBuyerOrderProof(scope))
-                }
+                onClick={() => void run.resendProof()}
               >
                 <RotateCw className="h-4 w-4" />
                 Resend receipt
               </Button>
             )}
             <span className="text-xs text-[var(--text-secondary)]">
-              {wallets.loading
+              {payment.walletsLoading
                 ? `Wait while ${config.app.name} checks the Connected Wallets saved on this device.`
                 : publicReceiptNotObserved
                   ? `${config.app.name} did not observe the matching public receipt. If your wallet shows payment, do not pay again. The receipt can still reconcile if it reaches the configured relays while this order remains available on this device.`
                   : showAmbiguousPayment
                     ? `Your wallet may have received the payment request, but ${config.app.name} couldn't confirm whether funds moved. Check your wallet and merchant messages before trying again.`
-                    : showPaymentRecoveryAction && retryWalletTargetIsStale
+                    : showPaymentRecoveryAction && payment.staleWallet
                       ? "The previously selected saved wallet is unavailable. Explicitly choose another wallet, browser wallet, or manual payment."
-                      : showPaymentRecoveryAction &&
-                          !selectedStoredPaymentTarget
+                      : showPaymentRecoveryAction && !payment.hasStoredTarget
                         ? "Choose the exact wallet or manual payment path for this retry."
-                        : showPaymentRecoveryAction &&
-                            !buildBuyerOrderPaymentContext(scope, choice)
+                        : showPaymentRecoveryAction && !payment.contextReady
                           ? "The saved payment target is unavailable. Unlock or reconnect it, or explicitly choose another option."
                           : showContinueAcceptedCheckout
                             ? "Continue payment for the accepted order. This does not resend the order."
@@ -1390,7 +1038,7 @@ function OrderDetail({
                 {paymentRecoveryError}
               </p>
             )}
-            {showPaymentRecoveryAction && wallets.initializationError && (
+            {showPaymentRecoveryAction && payment.walletsError && (
               <div
                 role="alert"
                 className="w-full rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--error)_40%,transparent)] bg-[color-mix(in_srgb,var(--error)_6%,transparent)] p-3 text-sm leading-6 text-[var(--text-secondary)]"
@@ -1399,17 +1047,17 @@ function OrderDetail({
                   Saved wallets could not be loaded
                 </p>
                 <p className="mt-1">
-                  {wallets.initializationError} Browser wallet and manual
-                  payment remain available.
+                  {payment.walletsError} Browser wallet and manual payment
+                  remain available.
                 </p>
                 <Button
                   type="button"
                   variant="outline"
                   className="mt-2 h-9 px-3 text-xs"
-                  disabled={wallets.loading}
-                  onClick={() => void wallets.retryInitialization()}
+                  disabled={payment.walletsLoading}
+                  onClick={() => void payment.retryWallets()}
                 >
-                  {wallets.loading ? (
+                  {payment.walletsLoading ? (
                     <>
                       <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                       Retrying
@@ -1427,7 +1075,7 @@ function OrderDetail({
       <AlertDialog
         open={!!paymentAddressUpdate}
         onOpenChange={(open) => {
-          if (!open) setPaymentAddressUpdate(null)
+          if (!open) dismissAddressUpdate()
         }}
       >
         <AlertDialogContent>
@@ -1457,13 +1105,13 @@ function OrderDetail({
             <Button
               variant="outline"
               disabled={busy || !actionsReady}
-              onClick={() => setPaymentAddressUpdate(null)}
+              onClick={dismissAddressUpdate}
             >
               Cancel
             </Button>
             <Button
               disabled={busy || !actionsReady}
-              onClick={() => void withBusy(confirmPaymentAddressUpdate)}
+              onClick={() => void run.confirmAddressUpdate()}
             >
               Use updated address and retry
             </Button>
@@ -1498,11 +1146,11 @@ function OrderDetail({
               disabled={
                 busy ||
                 !actionsReady ||
-                !selectedStoredPaymentTarget ||
-                !buildBuyerOrderPaymentContext(scope, choice)
+                !payment.hasStoredTarget ||
+                !payment.contextReady
               }
               onClick={() => {
-                void withBusy(continuePrivateFallback)
+                void run.continuePrivateFallback()
               }}
             >
               Continue privately
@@ -1681,29 +1329,20 @@ function OrderDetail({
           subtitle={merchantName}
           messages={row.conversation?.messages ?? []}
           selfPubkey={buyerPubkey}
-          replyValue={replyText}
-          onReplyChange={setReplyText}
-          onSend={() => replyMutation.mutate()}
-          sending={replyMutation.isPending}
+          replyValue={reply.text}
+          onReplyChange={reply.setText}
+          onSend={reply.send}
+          sending={reply.sending}
           historyIncomplete={historyIncomplete}
           notice={
-            replyNotice?.buyerPubkey === buyerPubkey &&
-            replyNotice.merchantPubkey === row.merchantPubkey &&
-            replyNotice.orderId === vm.orderId &&
-            replyNotice.text ? (
+            reply.notice ? (
               <p role="status" className="text-sm text-[var(--warning-text)]">
-                {replyNotice.text}
+                {reply.notice}
               </p>
             ) : null
           }
           readOnly={!signerReady}
-          error={
-            replyMutation.error instanceof Error
-              ? replyMutation.error.message
-              : replyMutation.error
-                ? "Failed to send message"
-                : null
-          }
+          error={reply.error}
           placeholder="Message the merchant, then press Enter"
           resolveItem={(id) => {
             const product = productsById.get(id)
@@ -1751,27 +1390,8 @@ function DetailRow({
 type PhaseTab = "all" | "pending" | "in_progress" | "completed"
 
 function OrdersPage() {
-  const {
-    accountPubkey,
-    authGeneration,
-    connect,
-    pubkey,
-    remoteSignerRecovery,
-    signerReadiness,
-    status,
-  } = useAuth()
-  const authGenerationRef = useRef(authGeneration)
-  useLayoutEffect(() => {
-    authGenerationRef.current = authGeneration
-  }, [authGeneration])
-  const signerConnected =
-    signerReadiness === "ready" &&
-    status === "connected" &&
-    !!accountPubkey &&
-    pubkey === accountPubkey
-  const hasAccount = !!accountPubkey
+  const { connect, remoteSignerRecovery, status } = useAuth()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const shopperPricing = useShopperPricing()
   const formatSats = (sats: number) =>
     shopperPricing.formatSatsAmount(sats).primary
@@ -1785,75 +1405,27 @@ function OrdersPage() {
   const [tab, setTab] = useState<PhaseTab>("all")
   const [changeOrderOpen, setChangeOrderOpen] = useState(false)
   const [signerReconnectPending, setSignerReconnectPending] = useState(false)
-  const [lightningPlaying, setLightningPlaying] = useState(false)
-  const priorSelectedPaymentRef = useRef<{
-    orderId: string
-    paymentStatus: string
-  } | null>(null)
-  const celebratedOrdersRef = useRef(new Set<string>())
-  const [, setGuestSessionEpoch] = useState(0)
-  const guestIdentity =
-    !hasAccount && selectedFromUrl
-      ? getSessionGuestOrderSigningIdentity(selectedFromUrl)
-      : null
-  const activeBuyerPubkey = accountPubkey ?? guestIdentity?.pubkey ?? null
-  useEffect(() => {
-    if (!guestIdentity) return
-    const delayMs = Math.max(0, guestIdentity.expiresAt - Date.now())
-    const timer = window.setTimeout(() => {
-      expireGuestOrderSession(guestIdentity.orderId)
-      // Hide cached guest payment projections immediately, not after DB pruning.
-      setGuestSessionEpoch((epoch) => epoch + 1)
-    }, delayMs)
-    return () => window.clearTimeout(timer)
-  }, [guestIdentity])
-  const lifecyclesQuery = useQuery({
-    queryKey: [
-      "order-lifecycles",
-      activeBuyerPubkey ?? "none",
-      selectedFromUrl ?? "all",
-    ],
-    enabled: !!activeBuyerPubkey,
-    queryFn: () =>
-      loadBuyerOrderLifecycles({
-        buyerPubkey: activeBuyerPubkey,
-        hasAccount,
-        orderId: selectedFromUrl,
-        guestIdentity,
-      }),
-    refetchInterval: 30_000,
-  })
-  const inbox = useCommerceInbox(activeBuyerPubkey, signerConnected)
-  // Checkout sets up a missing private inbox when it can. This notice covers
-  // the cases it leaves alone: incomplete lookups, repairs, a declined signer.
-  const session = useConduitSession()
-  const replyInboxReadiness = useInboxDeclaration(accountPubkey, {
-    enabled: signerConnected && session.relaySettingsReady,
-    relayScope: session.relayScope,
-  })
-  const replyInboxNotice = signerConnected
-    ? getOrderReplyInboxNotice(replyInboxReadiness.status)
+  const buyerOrders = useBuyerOrders({ orderId: selectedFromUrl })
+  const {
+    buyerPubkey: activeBuyerPubkey,
+    hasAccount,
+    signerConnected,
+    guestIdentity,
+    rows: orders,
+    lifecyclesPending,
+    inbox,
+    messagesPending,
+    messagesRefetching,
+    protectedReadState: protectedOrdersReadState,
+    decryptFailureCount,
+    refreshState: ordersRefreshState,
+    refetchAll,
+    replyInboxStatus,
+    merchantProfiles,
+  } = buyerOrders
+  const replyInboxNotice = replyInboxStatus
+    ? getOrderReplyInboxNotice(replyInboxStatus)
     : null
-  const messagesQuery = inbox.buyer
-  const { syncRecent } = inbox
-
-  const refetchAll = useCallback(
-    async (fresh = true) => {
-      const refreshes: Promise<unknown>[] = [lifecyclesQuery.refetch()]
-      if (signerConnected && activeBuyerPubkey) {
-        clearProtectedReadAuthenticationSuppression(activeBuyerPubkey)
-        refreshes.push(fresh ? messagesQuery.refetch() : syncRecent())
-      }
-      await Promise.all(refreshes)
-    },
-    [
-      activeBuyerPubkey,
-      lifecyclesQuery,
-      messagesQuery,
-      syncRecent,
-      signerConnected,
-    ]
-  )
 
   const reconnectSigner = useCallback(async () => {
     setSignerReconnectPending(true)
@@ -1864,113 +1436,9 @@ function OrdersPage() {
     }
   }, [connect])
 
-  useEffect(() => {
-    const refetchAfterResume = () => {
-      if (document.visibilityState === "hidden") return
-      // Automatic resume joins an active read; only explicit Refresh queues one.
-      void refetchAll(false)
-    }
-
-    window.addEventListener("focus", refetchAfterResume)
-    window.addEventListener("online", refetchAfterResume)
-    document.addEventListener("visibilitychange", refetchAfterResume)
-    return () => {
-      window.removeEventListener("focus", refetchAfterResume)
-      window.removeEventListener("online", refetchAfterResume)
-      document.removeEventListener("visibilitychange", refetchAfterResume)
-    }
-  }, [refetchAll])
-
-  const conversations = useMemo(
-    () => messagesQuery.data?.data ?? [],
-    [messagesQuery.data]
-  )
-  const messagesMeta = messagesQuery.data?.meta
-  const protectedOrdersReadState = deriveProtectedReadPresentationState({
-    visibleCount: conversations.length,
-    pending: signerConnected && messagesQuery.isPending,
-    error: messagesQuery.error,
-    meta: messagesMeta,
-  })
-  const ordersRefreshState = prepareProtectedReadRefreshState({
-    protectedReadState: protectedOrdersReadState,
-    protectedReadRefreshing: messagesQuery.isFetching,
-    protectedReadPaused: messagesQuery.isPaused,
-    additionalSources: [
-      {
-        refreshing: lifecyclesQuery.isFetching,
-        stale: lifecyclesQuery.isError || lifecyclesQuery.isPaused,
-      },
-    ],
-  })
-  const lifecycles = useMemo(
-    () => lifecyclesQuery.data ?? [],
-    [lifecyclesQuery.data]
-  )
-  const refetchLifecycles = lifecyclesQuery.refetch
-  useEffect(() => {
-    const nextLeaseExpiry = getNextOrderPaymentLeaseExpiry(lifecycles)
-    if (nextLeaseExpiry === null) return
-
-    const timer = window.setTimeout(
-      () => {
-        void refetchLifecycles()
-      },
-      Math.max(0, nextLeaseExpiry - Date.now() + 50)
-    )
-    return () => window.clearTimeout(timer)
-  }, [lifecycles, refetchLifecycles])
-
-  useEffect(() => {
-    const resumeReceiptObservers = () => {
-      if (document.visibilityState === "hidden") return
-      resumeBuyerReceiptObservers({
-        lifecycles,
-        guestIdentity,
-        signerConnected,
-        buyerPubkey: activeBuyerPubkey,
-        shouldContinue: () => authGenerationRef.current === authGeneration,
-      })
-    }
-
-    resumeReceiptObservers()
-    window.addEventListener("focus", resumeReceiptObservers)
-    document.addEventListener("visibilitychange", resumeReceiptObservers)
-    return () => {
-      window.removeEventListener("focus", resumeReceiptObservers)
-      document.removeEventListener("visibilitychange", resumeReceiptObservers)
-    }
-  }, [
-    activeBuyerPubkey,
-    authGeneration,
-    guestIdentity,
-    lifecycles,
-    signerConnected,
-  ])
-
-  const orders = useMemo(
-    () => buildBuyerOrderRows(activeBuyerPubkey, lifecycles, conversations),
-    [activeBuyerPubkey, conversations, lifecycles]
-  )
-
-  const merchantPubkeys = useMemo(
-    () =>
-      Array.from(new Set(orders.map((o) => o.merchantPubkey).filter(Boolean))),
-    [orders]
-  )
-  const merchantProfilesQuery = useProfiles(merchantPubkeys, {
-    accountPubkey: hasAccount ? activeBuyerPubkey : null,
-    authenticatedPubkey: signerConnected ? activeBuyerPubkey : null,
-    shouldContinue: () => authGenerationRef.current === authGeneration,
-    enabled: merchantPubkeys.length > 0,
-    priority: "background",
-    refetchUnresolvedMs: 12_000,
-    maxUnresolvedRefetches: 1,
-  })
   const merchantName = useCallback(
-    (pk: string) =>
-      getMerchantDisplayName(merchantProfilesQuery.data?.[pk], pk),
-    [merchantProfilesQuery.data]
+    (pk: string) => getMerchantDisplayName(merchantProfiles?.[pk], pk),
+    [merchantProfiles]
   )
 
   const filteredOrders = useMemo(() => {
@@ -2033,66 +1501,14 @@ function OrdersPage() {
     [navigate, orders]
   )
 
-  // Attach the stored payment attempt to the selected order's view-model and
-  // subscribe to the live payment service so progress refreshes without reload.
-  const paymentAttemptQuery = useQuery({
-    queryKey: [
-      "buyer-payment-attempt",
-      selected?.orderId ?? "none",
-      activeBuyerPubkey,
-      selected?.merchantPubkey,
-    ],
-    enabled:
-      !!selected?.orderId &&
-      (!paymentFocused || selected.orderId === selectedFromUrl),
-    queryFn: () =>
-      loadBuyerPaymentAttempt({
-        orderId: selected!.orderId,
-        buyerPubkey: activeBuyerPubkey,
-        merchantPubkey: selected!.merchantPubkey,
-      }),
+  const {
+    row: selectedRow,
+    paidCelebration: lightningPlaying,
+    endPaidCelebration,
+  } = useSelectedBuyerOrder(buyerOrders, selected, {
+    paymentFocused,
+    requestedOrderId: selectedFromUrl,
   })
-  useEffect(() => {
-    if (!selected?.orderId) return
-    const refreshPaymentState = () => {
-      void refetchLifecycles()
-      void queryClient.invalidateQueries({
-        queryKey: ["buyer-payment-attempt", selected.orderId],
-      })
-    }
-    const unsub = subscribeOrderPayment(selected.orderId, refreshPaymentState)
-    if (getOrderPaymentState(selected.orderId)) refreshPaymentState()
-    return unsub
-  }, [queryClient, refetchLifecycles, selected?.orderId])
-
-  const selectedRow = useMemo<BuyerOrderRow | null>(() => {
-    if (!selected) return null
-    return withBuyerPaymentAttempt(selected, paymentAttemptQuery.data)
-  }, [paymentAttemptQuery.data, selected])
-
-  useEffect(() => {
-    const current = selectedRow?.lifecycle
-    if (!current) return
-    const previous = priorSelectedPaymentRef.current
-    priorSelectedPaymentRef.current = {
-      orderId: current.orderId,
-      paymentStatus: current.paymentStatus,
-    }
-    if (
-      current.paymentStatus !== "paid" ||
-      getOrderPaymentState(current.orderId)?.lifecycle?.paymentStatus !==
-        "paid" ||
-      celebratedOrdersRef.current.has(current.orderId)
-    ) {
-      return
-    }
-    const observedTransition =
-      previous?.orderId === current.orderId && previous.paymentStatus !== "paid"
-    if (paymentFocused || observedTransition) {
-      celebratedOrdersRef.current.add(current.orderId)
-      setLightningPlaying(true)
-    }
-  }, [paymentFocused, selectedRow])
 
   useEffect(() => {
     if (
@@ -2117,9 +1533,9 @@ function OrdersPage() {
   const focusedOrderPending =
     paymentFocused &&
     !selected &&
-    (lifecyclesQuery.isPending ||
+    (lifecyclesPending ||
       (signerConnected &&
-        (messagesQuery.isPending || protectedOrdersReadState === "pending")))
+        (messagesPending || protectedOrdersReadState === "pending")))
   const focusedOrderUnavailable =
     paymentFocused && signerConnected && !selected && !focusedOrderPending
 
@@ -2128,7 +1544,7 @@ function OrdersPage() {
       <CommerceInboxRecovery {...inbox} />
       <LightningStrikeOverlay
         open={lightningPlaying}
-        onComplete={() => setLightningPlaying(false)}
+        onComplete={endPaidCelebration}
       />
       {paymentFocused && activeBuyerPubkey && (
         <div className="flex items-center justify-between gap-3">
@@ -2208,14 +1624,14 @@ function OrdersPage() {
           <ProtectedInboxNotice
             state={protectedOrdersReadState}
             subject="orders"
-            decryptFailureCount={messagesMeta?.decryptFailures?.length ?? 0}
+            decryptFailureCount={decryptFailureCount}
             onRetry={refetchAll}
-            retrying={messagesQuery.isRefetching}
+            retrying={messagesRefetching}
           />
         )}
 
       {activeBuyerPubkey &&
-        !lifecyclesQuery.isPending &&
+        !lifecyclesPending &&
         !hasOrders &&
         (!signerConnected ||
           (!paymentFocused && protectedOrdersReadState === "complete")) && (
@@ -2278,9 +1694,7 @@ function OrdersPage() {
                   rows={filteredOrders}
                   selectedOrderId={selectedOrderId}
                   merchantName={merchantName}
-                  merchantPicture={(pk) =>
-                    merchantProfilesQuery.data?.[pk]?.picture
-                  }
+                  merchantPicture={(pk) => merchantProfiles?.[pk]?.picture}
                   formatSats={formatSats}
                   onSelect={selectOrder}
                 />
@@ -2327,9 +1741,7 @@ function OrdersPage() {
                     rows={filteredOrders}
                     selectedOrderId={selectedOrderId}
                     merchantName={merchantName}
-                    merchantPicture={(pk) =>
-                      merchantProfilesQuery.data?.[pk]?.picture
-                    }
+                    merchantPicture={(pk) => merchantProfiles?.[pk]?.picture}
                     formatSats={formatSats}
                     onSelect={selectOrder}
                   />

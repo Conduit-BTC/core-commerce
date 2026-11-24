@@ -253,11 +253,7 @@ export {
   type CheckoutImportError,
   type CheckoutImportPreparation,
 } from "./protocol/checkout/checkout-intent-import"
-export {
-  doesCartMatchOrderAttempt,
-  hasCheckoutPaymentProgress,
-  requiresAcceptedOrderPaymentContinuation,
-} from "./protocol/checkout/checkout-order-attempt"
+export { hasCheckoutPaymentProgress } from "./protocol/checkout/checkout-order-attempt"
 export {
   type CheckoutZapMode,
   buildCheckoutPricingIntent,
@@ -330,15 +326,8 @@ export {
 export {
   type OrderLifecycle,
   type OrderLifecycleItem,
-  type OrderPaymentTarget,
 } from "./protocol/checkout/model"
-export {
-  ORDER_PAYMENT_INTERRUPTED_BEFORE_WALLET_ERROR,
-  getOrderPublicZapSigner,
-} from "./protocol/checkout/order-lifecycle-rules"
-export { type OrderPaymentAddressUpdate } from "./protocol/checkout/order-payment-address"
-export { getNextOrderPaymentLeaseExpiry } from "./protocol/checkout/order-payment-recovery"
-export { canObserveOrderPublicZapReceipt } from "./protocol/checkout/order-payment-rules"
+export { getOrderPublicZapSigner } from "./protocol/checkout/order-lifecycle-rules"
 export { type CheckoutPaymentTarget } from "./protocol/checkout/payment-rails"
 export { getProductPaymentSetupState } from "./protocol/checkout/product-payment-setup"
 export {
@@ -443,19 +432,7 @@ export {
   normalizePublicRelayHints,
   tryNormalizeRelayUrl,
 } from "./protocol/network/relay-url"
-export {
-  canClaimPriorExpiredInvoiceReport,
-  deriveBuyerOrderActions,
-  getPersistedRetryTarget,
-  getRetryZapMode,
-  isGeneralPaymentRetryEligible,
-  isPriorExpiredInvoiceReportable,
-  isRenewableInvoiceUnchanged,
-} from "./protocol/orders/buyer-order-actions"
-export {
-  type BuyerConversation,
-  mergeBuyerOrderConversations,
-} from "./protocol/orders/buyer-order-conversations"
+export { type BuyerConversation } from "./protocol/orders/buyer-order-conversations"
 export { type MerchantInvoiceActionSource } from "./protocol/orders/merchant-invoice-rules"
 export { matchesMerchantOrderAcceptance } from "./protocol/orders/merchant-order-acceptance"
 export {
@@ -489,10 +466,7 @@ export {
   type OrderGuestContact,
   type OrderShippingZoneEligibility,
 } from "./protocol/orders/model"
-export {
-  findOrderConversation,
-  getOrderConversationId,
-} from "./protocol/orders/order-conversation"
+export { getOrderConversationId } from "./protocol/orders/order-conversation"
 export {
   type OrderAmountFormatter,
   formatProductReference,
@@ -505,10 +479,7 @@ export {
   serializeOrderRumorContent,
 } from "./protocol/orders/order-message"
 export { type MerchantPaymentConfirmationInput } from "./protocol/orders/order-payment-release"
-export {
-  getDeliveryNotice,
-  shouldPreserveCheckoutOrderAttempt,
-} from "./protocol/orders/order-publish-rules"
+export { shouldPreserveCheckoutOrderAttempt } from "./protocol/orders/order-publish-rules"
 export {
   type KnownOrderStatus,
   type ShippingAddressSchema,
@@ -534,9 +505,6 @@ export {
 export {
   type OrderHeaderStatus,
   type OrderViewModel,
-  canClaimManualInvoiceReport,
-  deriveManualInvoiceAccess,
-  deriveOrderHeaderStatus,
   getOrderFilterPhase,
   isBuyerOrderPaid,
   isCompletedMerchantStatus,
@@ -794,7 +762,6 @@ export {
 export {
   type StagedOrderLifecycleInput,
   resumePendingOrderRelayDeliveries,
-  retryOrderRelayDelivery,
 } from "./engine/runtime/order-relay-delivery"
 export {
   type ProtectedReadPresentationState,
@@ -833,33 +800,17 @@ export {
 } from "./engine/shop/checkout-session"
 export { getProductSourceRelayHintsByPubkey } from "./engine/shop/client-hydration"
 export {
-  type GuestOrderSigningIdentity,
   createSessionGuestOrderSigningIdentity,
   getSessionGuestOrderSigningIdentity,
-  isCurrentGuestOrderSigningIdentity,
 } from "./engine/shop/guest-order-identity"
 export { prepareGuestProjectTip } from "./engine/shop/guest-project-tip"
 export {
   armHudZapIntent,
   consumeHudZapIntent,
 } from "./engine/shop/hud-zap-intent"
-export { checkOrderPaymentAddressUpdate } from "./engine/shop/order-payment-address"
-export { reconcileOrderPaymentForDisplay } from "./engine/shop/order-payment-recovery"
-export { runOrderRetryPayment } from "./engine/shop/order-payment-retry"
 export {
   type OrderPaymentContext,
-  getOrderPaymentState,
-  isMerchantInvoicePaymentActionBound,
-  isOrderPaymentRunning,
-  observeOrderPublicZapReceipt,
-  prepareMerchantInvoicePaymentAction,
-  resendOrderProof,
   runOrderPayment,
-  runOrderPaymentWithRenewedInvoice,
-  runOrderPrivateFallback,
-  submitExternalPaymentProof,
-  subscribeOrderPayment,
-  validateMerchantInvoicePaymentAction,
 } from "./engine/shop/order-payment-service"
 export {
   type BuyerOrderSigningIdentity,
@@ -867,28 +818,7 @@ export {
 } from "./engine/shop/order-publish"
 export {
   type BuyerOrderRow,
-  buildBuyerOrderPaymentContext,
-  buildBuyerOrderRows,
-  buildOrderViewModel,
-  checkMerchantInvoiceUse,
-  confirmBuyerPaymentAddressUpdate,
-  continueAcceptedBuyerCheckout,
-  continueBuyerPrivateFallback,
-  expireGuestOrderSession,
   findRequestedBuyerOrder,
-  finishAcceptedOrderRecovery,
-  loadBuyerOrderLifecycles,
-  loadBuyerPaymentAttempt,
-  prepareBuyerMerchantInvoice,
-  renewExpiredBuyerInvoice,
-  reportBuyerExternalPayment,
-  reportPriorExpiredBuyerInvoice,
-  resendBuyerOrderProof,
-  resumeBuyerReceiptObservers,
-  retryBuyerOrderPayment,
-  retryStagedOrderDelivery,
-  sendBuyerOrderReply,
-  withBuyerPaymentAttempt,
 } from "./engine/shop/order-tracking/index"
 export {
   type ProductCatalogReadInput,
@@ -911,7 +841,6 @@ export {
   isSellerCatalogEvidenceIncomplete,
   isSellerDirectoryUnavailable,
 } from "./engine/shop/seller-directory"
-export { fetchStoreProducts } from "./engine/shop/store-products"
 export { getProductSelection } from "./engine/shop/variation-selection"
 export {
   type WalletDescriptor,
@@ -971,14 +900,11 @@ export {
 } from "./platform-web/storage-dexie/merchant-inventory-default-database"
 export {
   getOrderLifecycle,
-  getOrderLifecycleRow,
   listOrderLifecycles,
   patchOrderLifecycle,
   pruneExpiredGuestOrderData,
-  replaceOrderPaymentTarget,
 } from "./platform-web/storage-dexie/order-lifecycle"
 export { loadReceivedOrSentOrderMessageRows } from "./platform-web/storage-dexie/order-message-repository"
-export { getPaymentAttemptRow } from "./platform-web/storage-dexie/payment-attempt-repository"
 export {
   getProductListingOutboxRow,
   loadMerchantProductListingOutboxRows,
@@ -1056,6 +982,8 @@ export {
 } from "./react/useAccountNetworkSettings"
 export { useBrainstormVerification } from "./react/useBrainstormVerification"
 export { useBtcUsdRate, useDisplayBtcUsdRate } from "./react/useBtcUsdRate"
+export { useBuyerOrderDetail } from "./react/useBuyerOrderDetail"
+export { type BuyerOrders, useBuyerOrders } from "./react/useBuyerOrders"
 export { useCart } from "./react/useCart"
 export { useCommerceInbox } from "./react/useCommerceInbox"
 export {
@@ -1093,6 +1021,7 @@ export { useProfile } from "./react/useProfile"
 export { useProfileSearch } from "./react/useProfileSearch"
 export { getProfileSingletonQueryKey, useProfiles } from "./react/useProfiles"
 export { useProjectTipReceipt } from "./react/useProjectTipReceipt"
+export { useSelectedBuyerOrder } from "./react/useSelectedBuyerOrder"
 export {
   ShopperPresetsProvider,
   type ShopperPresetsUnlockState,
