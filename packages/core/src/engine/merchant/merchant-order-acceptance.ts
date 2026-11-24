@@ -24,6 +24,7 @@ import {
 } from "../../protocol/kernel"
 import {
   acceptMerchantInventoryOrder,
+  moveMerchantInventoryOrderStock,
   resumeMerchantInventoryPublication,
   type MerchantInventoryOrderItem,
   type MerchantInventoryPriorStockAdjustment,
@@ -130,6 +131,25 @@ export async function readMerchantAcceptedOrder(input: {
   )
     throw new Error("Order ID has conflicting accepted terms.")
   return saved
+}
+
+/** Cancel releases the order's accepted stock on this device; reopen reserves it again. */
+export async function moveMerchantOrderStock(
+  input: MerchantOrderAcceptanceSession & {
+    orderId: string
+    order: OrderSchema | null
+    kind: "released" | "reserved"
+  }
+): Promise<boolean> {
+  assertSession(input)
+  // Another order reusing this ID must not move the accepted order's stock.
+  if (!(await readMerchantAcceptedOrder(input))) return false
+  return withDefaultDatabase(moveMerchantInventoryOrderStock, {
+    merchantPubkey: input.merchantPubkey,
+    orderId: input.orderId,
+    kind: input.kind,
+    assertCurrent: () => assertSession(input),
+  })
 }
 
 /** Input order is not evidence precedence; validate the signed coordinate itself. */

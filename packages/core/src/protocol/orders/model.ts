@@ -141,6 +141,11 @@ export interface MerchantInventoryAcceptedOrder {
     remainingStock?: number
   }>
   acceptedAt: number
+  /**
+   * Cancellations that returned the order's stock and reopens that reserved
+   * it again, oldest first. The stock is released while the last is "released".
+   */
+  stockMoves?: Array<{ kind: "released" | "reserved"; at: number }>
 }
 
 // Order types

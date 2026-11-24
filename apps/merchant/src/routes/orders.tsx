@@ -898,7 +898,10 @@ function OrdersWorkspace() {
                   <section className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
                     <p role="status" className="text-pretty text-sm">
                       {inventoryNotice ||
-                        "Accepted inventory is saved on this device. Retries never consume it again."}
+                        (acceptedInventory.stockMoves?.at(-1)?.kind ===
+                        "released"
+                          ? "Reserved stock is released on this device. Retries never release it again."
+                          : "Accepted inventory is saved on this device. Retries never consume it again.")}
                     </p>
                     <Button
                       variant="outline"

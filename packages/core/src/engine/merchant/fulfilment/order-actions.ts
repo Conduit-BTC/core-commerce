@@ -6,7 +6,10 @@ import { getMerchantConversationState } from "../../../protocol/orders/merchant-
 import type { MerchantConversationSummary } from "../../../protocol/orders/order-conversation-summary"
 import type { MerchantReopenInput } from "../../../protocol/orders/merchant-order-view"
 import type { MerchantPaymentConfirmationInput } from "../../../protocol/orders/order-payment-release"
-import type { KnownOrderStatus } from "../../../protocol/orders/order-schema"
+import type {
+  KnownOrderStatus,
+  OrderSchema,
+} from "../../../protocol/orders/order-schema"
 import { prepareShippingUpdate } from "../../../protocol/orders/shipping-update"
 import {
   bulkGetMerchantInventoryProductRows,
@@ -15,6 +18,7 @@ import {
 import { getProductsByIds } from "../../catalog/commerce"
 import {
   acceptMerchantOrder,
+  moveMerchantOrderStock,
   readMerchantAcceptedOrder,
 } from "../merchant-order-acceptance"
 import { runExclusiveOrderAction } from "../merchant-order-action"
@@ -22,7 +26,7 @@ import { publishMerchantOrderMessage } from "../merchant-order-publish"
 import { confirmMerchantPayment } from "../order-payment-release"
 import { withMerchantStockLock } from "../product-stock"
 import { resumeMerchantOrderAcceptancePublication as resumeAcceptedOrderPublication } from "./acceptance-publication"
-import type { MerchantOrderScope } from "./scope"
+import type { MerchantOrderAuthority, MerchantOrderScope } from "./scope"
 
 /** The shipping form as the merchant filled it in. */
 export interface MerchantShippingDraft {
@@ -123,6 +127,42 @@ export async function commitMerchantOrderInventory(
   return result
 }
 
+/**
+ * Cancel releases the order's accepted stock on this device and reopen
+ * reserves it again, each once; the listing is republished as on acceptance.
+ */
+async function moveAcceptedOrderStock(
+  scope: MerchantOrderScope,
+  authority: MerchantOrderAuthority,
+  orderId: string,
+  order: OrderSchema | null,
+  kind: "released" | "reserved"
+): Promise<void> {
+  const session = {
+    merchantPubkey: authority.accountPubkey,
+    authenticatedPubkey: scope.authenticatedPubkey,
+    shouldContinue: () => scope.isCurrentOrderAction(authority),
+  }
+  if (!(await moveMerchantOrderStock({ ...session, orderId, order, kind })))
+    return
+  await scope.refreshAcceptedInventory(session.merchantPubkey, orderId)
+  const moved =
+    kind === "released" ? "Reserved stock released" : "Stock reserved again"
+  scope.setInventoryNotice(
+    `${moved} on this device. Signing and delivery may still be pending.`
+  )
+  try {
+    await (
+      scope.deps?.resumeAcceptedOrderPublication ??
+      resumeAcceptedOrderPublication
+    )(session)
+  } catch {
+    scope.setInventoryNotice(
+      `${moved} locally. Inventory publication needs retry.`
+    )
+  }
+}
+
 /** Accept, decline, cancel or complete the order: the status the action names. */
 export function advanceMerchantOrderStatus(
   scope: MerchantOrderScope,
@@ -152,10 +192,19 @@ export function advanceMerchantOrderStatus(
       await assertPaidForFulfillment(scope)
     }
     let inventoryAcceptanceAt: number | undefined
-    if (nextStatus === "accepted") {
-      const orderMessage = actionConversation.messages?.find(
-        (message) => message.type === "order"
+    const orderMessage = actionConversation.messages?.find(
+      (message) => message.type === "order"
+    )
+    if (nextStatus === "cancelled") {
+      await moveAcceptedOrderStock(
+        scope,
+        authority,
+        actionConversation.orderId,
+        orderMessage?.type === "order" ? orderMessage.payload : null,
+        "released"
       )
+    }
+    if (nextStatus === "accepted") {
       if (orderMessage?.type !== "order")
         throw new Error("The original order is unavailable.")
       const acceptance = await commitMerchantOrderInventory(
@@ -209,7 +258,10 @@ export function advanceMerchantOrderStatus(
   })
 }
 
-/** Reopen a cancelled order with the status it had before the cancellation. */
+/**
+ * Reopen a cancelled order with the status it had before the cancellation.
+ * Stock its cancellation released is reserved again first.
+ */
 export function reopenMerchantOrder(
   scope: MerchantOrderScope,
   input: MerchantReopenInput
@@ -224,6 +276,13 @@ export function reopenMerchantOrder(
     if (authority.accountPubkey !== input.merchantPubkey) {
       throw new Error("Merchant signer is not connected")
     }
+    await moveAcceptedOrderStock(
+      scope,
+      authority,
+      input.orderId,
+      scope.selectedOrder?.id === input.orderId ? scope.selectedOrder : null,
+      "reserved"
+    )
     const delivery = await (
       scope.deps?.publishMerchantOrderMessage ?? publishMerchantOrderMessage
     )({

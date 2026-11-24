@@ -507,6 +507,17 @@ const acceptedRow = (orderId: string) =>
 const statusMessages = () =>
   world.published.filter((input) => input.type === "status_update")
 
+/**
+ * The error an action fails with. Bun's `expect(promise).rejects` stalls a
+ * Dexie transaction the action opens after earlier awaits, so the stock
+ * moving actions are awaited directly.
+ */
+const failureOf = (action: Promise<unknown>) =>
+  action.then(
+    () => null,
+    (error: Error) => error.message
+  )
+
 /** Accept through the engine, as the screen's "Accept order" button does. */
 async function accept(orderId: string) {
   const { scope } = await render(orderId)
@@ -617,7 +628,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
     expect(await inventoryStock(names[0]!)).toBeUndefined()
   })
 
-  it("PINNED: cancelling an accepted order publishes cancelled and does not release the reserved stock", async () => {
+  it("cancelling an accepted order releases the reserved stock, republishes the listing with it, then publishes cancelled", async () => {
     const { orderId, names } = placeOrder([{ quantity: 2 }])
     await accept(orderId)
     const { view, scope } = await render(orderId)
@@ -627,7 +638,159 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
       { status: "accepted" },
       { status: "cancelled" },
     ])
+    expect(await inventoryStock(names[0]!)).toBe(5)
+    expect(world.events).toEqual([
+      "revision:stock=3",
+      "message:status_update:accepted",
+      "revision:stock=5",
+      "message:status_update:cancelled",
+    ])
+    expect(world.notices.at(-1)).toBe(
+      "Reserved stock released on this device. Signing and delivery may still be pending."
+    )
+    expect((await acceptedRow(orderId))!.stockMoves).toEqual([
+      { kind: "released", at: expect.any(Number) },
+    ])
+  })
+
+  it("a cancel releases once: a second cancel after a failed message, the acceptance retry and a reload release nothing more", async () => {
+    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    await accept(orderId)
+    world.publishFails = true
+    expect(
+      await failureOf(
+        advanceMerchantOrderStatus((await render(orderId)).scope, {
+          nextStatus: "cancelled",
+        })
+      )
+    ).toBe("Relay publish failed")
+    expect(await inventoryStock(names[0]!)).toBe(5)
+    world.publishFails = false
+
+    await advanceMerchantOrderStatus((await render(orderId)).scope, {
+      nextStatus: "cancelled",
+    })
+    await retryMerchantAcceptancePublication((await render(orderId)).scope)
+    const reloaded = await render(orderId)
+
+    expect(reloaded.view.merchantOrderState.status).toBe("cancelled")
+    expect(await inventoryStock(names[0]!)).toBe(5)
+    expect(world.revisions.map(stockOf)).toEqual(["3", "5"])
+    expect((await acceptedRow(orderId))!.stockMoves).toHaveLength(1)
+    expect(statusMessages().map((input) => input.payload)).toEqual([
+      { status: "accepted" },
+      { status: "cancelled" },
+    ])
+  })
+
+  it("when republishing the released stock fails, the release stands and the acceptance retry publishes it", async () => {
+    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    await accept(orderId)
+    const resume = world.deps.resumeAcceptedOrderPublication!
+    world.deps.resumeAcceptedOrderPublication = async () => {
+      throw new Error("Signer unavailable")
+    }
+    await advanceMerchantOrderStatus((await render(orderId)).scope, {
+      nextStatus: "cancelled",
+    })
+    expect(await inventoryStock(names[0]!)).toBe(5)
+    expect(world.revisions.map(stockOf)).toEqual(["3"])
+    expect(world.notices.slice(-2)).toEqual([
+      "Reserved stock released on this device. Signing and delivery may still be pending.",
+      "Reserved stock released locally. Inventory publication needs retry.",
+    ])
+
+    world.deps.resumeAcceptedOrderPublication = resume
+    await retryMerchantAcceptancePublication((await render(orderId)).scope)
+    expect(world.revisions.map(stockOf)).toEqual(["3", "5"])
+    expect(await inventoryStock(names[0]!)).toBe(5)
+  })
+
+  it("reopening a cancelled accepted order reserves its stock again, once, before publishing the reopen", async () => {
+    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    await accept(orderId)
+    await advanceMerchantOrderStatus((await render(orderId)).scope, {
+      nextStatus: "cancelled",
+    })
+    const { view, scope } = await render(orderId)
+    const input = view.currentReopenInput!
+    expect(input.transition.payload.status).toBe("accepted")
+
+    await reopenMerchantOrder(scope, input)
     expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(world.events.slice(-2)).toEqual([
+      "revision:stock=3",
+      "message:status_update:accepted",
+    ])
+    expect(world.notices.at(-1)).toBe(
+      "Stock reserved again on this device. Signing and delivery may still be pending."
+    )
+    expect((await render(orderId)).view.merchantOrderState.status).toBe(
+      "accepted"
+    )
+
+    // The same reopen again, or the acceptance retry, reserves nothing more.
+    await reopenMerchantOrder((await render(orderId)).scope, input)
+    await retryMerchantAcceptancePublication((await render(orderId)).scope)
+    expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(world.revisions.map(stockOf)).toEqual(["3", "5", "3"])
+    expect(
+      (await acceptedRow(orderId))!.stockMoves!.map((move) => move.kind)
+    ).toEqual(["released", "reserved"])
+  })
+
+  it("reopening when the released stock was sold meanwhile is refused as acceptance is, and publishes nothing", async () => {
+    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    await accept(orderId)
+    await advanceMerchantOrderStatus((await render(orderId)).scope, {
+      nextStatus: "cancelled",
+    })
+    const otherId = `order-${crypto.randomUUID()}`
+    fromBuyer(
+      otherId,
+      "order",
+      JSON.stringify(order(otherId, [{ name: names[0]!, quantity: 4 }]))
+    )
+    await accept(otherId)
+    expect(await inventoryStock(names[0]!)).toBe(1)
+    const sent = world.published.length
+    const revisions = world.revisions.length
+
+    const { view, scope } = await render(orderId)
+    expect(
+      await failureOf(reopenMerchantOrder(scope, view.currentReopenInput!))
+    ).toBe("Insufficient ordinary stock")
+    expect(await inventoryStock(names[0]!)).toBe(1)
+    expect(world.published).toHaveLength(sent)
+    expect(world.revisions).toHaveLength(revisions)
+    expect((await render(orderId)).view.merchantOrderState.status).toBe(
+      "cancelled"
+    )
+  })
+
+  it("declining a pending order and reopening it to pending reserve and release nothing", async () => {
+    const accepted = placeOrder([{ quantity: 2 }])
+    await accept(accepted.orderId)
+    const name = accepted.names[0]!
+    const pendingId = `order-${crypto.randomUUID()}`
+    fromBuyer(
+      pendingId,
+      "order",
+      JSON.stringify(order(pendingId, [{ name, quantity: 1 }]))
+    )
+    const revisions = world.revisions.length
+
+    await advanceMerchantOrderStatus((await render(pendingId)).scope, {
+      nextStatus: "cancelled",
+    })
+    expect(await inventoryStock(name)).toBe(3)
+    const { view, scope } = await render(pendingId)
+    expect(view.currentReopenInput!.transition.payload.status).toBe("pending")
+    await reopenMerchantOrder(scope, view.currentReopenInput!)
+
+    expect(await inventoryStock(name)).toBe(3)
+    expect(await acceptedRow(pendingId)).toBeUndefined()
+    expect(world.revisions).toHaveLength(revisions)
   })
 
   it("a refund-requested order offers no action and no stock adjustment", async () => {
@@ -924,6 +1087,32 @@ describe("T4 confirming payment by hand", () => {
     expect(world.events).toEqual(["message:status_update:paid"])
     expect(world.notices).toEqual([
       "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
+    ])
+  })
+
+  it("cancelling after that confirmation releases the stock it reserved and republishes the listing", async () => {
+    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { view, selected, selectedOrder, scope } = await render(orderId)
+    await confirmMerchantOrderPayment(scope, {
+      merchantPubkey: merchant,
+      buyerPubkey: selected!.buyerPubkey,
+      orderId,
+      delivery: view.operationalDelivery,
+      order: selectedOrder,
+    })
+    expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(world.revisions).toHaveLength(0)
+
+    await advanceMerchantOrderStatus((await render(orderId)).scope, {
+      nextStatus: "cancelled",
+    })
+    expect(await inventoryStock(names[0]!)).toBe(5)
+    // The confirmation's unpublished revision goes out first, then the release.
+    expect(world.events).toEqual([
+      "message:status_update:paid",
+      "revision:stock=3",
+      "revision:stock=5",
+      "message:status_update:cancelled",
     ])
   })
 

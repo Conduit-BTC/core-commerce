@@ -404,6 +404,65 @@ export async function acceptMerchantInventoryOrder(input: {
   )
 }
 
+/**
+ * Cancelling returns an accepted order's stock; reopening reserves it again
+ * with acceptance's stock check. The stock, its publication jobs and the move
+ * commit in one transaction, so each cancellation releases at most once and
+ * each reopen reserves at most once. False when there was nothing to move.
+ */
+export async function moveMerchantInventoryOrderStock(input: {
+  db: ConduitDB
+  merchantPubkey: string
+  orderId: string
+  kind: "released" | "reserved"
+  assertCurrent?: () => void
+}): Promise<boolean> {
+  const { db, merchantPubkey, orderId, kind } = input
+  const at = Date.now()
+  input.assertCurrent?.()
+  return db.transaction(
+    "rw",
+    [db.merchantInventoryProducts, db.merchantInventoryAcceptedOrders],
+    async () => {
+      const order = await db.merchantInventoryAcceptedOrders.get(orderId)
+      if (!order || order.merchantPubkey !== merchantPubkey) return false
+      const moves = order.stockMoves ?? []
+      if ((moves.at(-1)?.kind ?? "reserved") === kind) return false
+      const products = new Map<string, MerchantInventoryProduct>()
+      for (const item of order.items) {
+        // Acceptance debited only the products whose stock it tracked.
+        if (item.remainingStock === undefined) continue
+        const product =
+          products.get(item.productCoordinate) ??
+          (await db.merchantInventoryProducts.get(item.productCoordinate))
+        if (!product || product.merchantPubkey !== merchantPubkey)
+          throw new Error("Committed merchant product unavailable")
+        if (product.stock === undefined) continue
+        if (kind === "reserved" && product.stock < item.quantity)
+          throw new Error("Insufficient ordinary stock")
+        product.stock += kind === "released" ? item.quantity : -item.quantity
+        requireStock(product.stock, "stock")
+        products.set(product.coordinate, product)
+      }
+      for (const product of products.values()) {
+        product.revision += 1
+        const nextJob = job(
+          `${orderId}:${kind}:${moves.length + 1}:product:${product.coordinate}`,
+          product.revision,
+          at
+        )
+        nextJob.productStock = product.stock
+        product.publicationJobs.push(nextJob)
+        await db.merchantInventoryProducts.put(product)
+      }
+      input.assertCurrent?.()
+      order.stockMoves = [...moves, { kind, at }]
+      await db.merchantInventoryAcceptedOrders.put(order)
+      return true
+    }
+  )
+}
+
 function makeProductDraft(
   product: MerchantInventoryProduct,
   work: MerchantInventoryPublicationJob,
