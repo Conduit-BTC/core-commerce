@@ -1,10 +1,14 @@
+/**
+ * What a purchase buys: listing, variation and quantity. The shipping option
+ * is not part of it: checkout prepares it anew on each attempt (order first
+ * drops it when the shipping read fails), so matching on it let a second
+ * order through for the same purchase.
+ */
 export type OrderAttemptLine = {
   productId: string
   familyProductId?: string
   selectedSpecifications?: Array<{ key: string; value: string }>
   quantity: number
-  shippingOptionId?: string
-  shippingOptionDTag?: string
 }
 
 function normalizedOrderAttemptLines(
@@ -22,8 +26,6 @@ function normalizedOrderAttemptLines(
             )
         ),
         quantity: item.quantity,
-        shippingOptionId: item.shippingOptionId ?? null,
-        shippingOptionDTag: item.shippingOptionDTag ?? null,
       })
     )
     .sort()

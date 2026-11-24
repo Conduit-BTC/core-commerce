@@ -1474,6 +1474,57 @@ describe("T7 an interrupted checkout found on reload", () => {
     }
   })
 
+  it("Triage 3: an order sent while the shipping read failed is still found for this purchase, so no second order is sent", async () => {
+    const interruptedCart: BuyerOrderCart = {
+      items: [cartItem(mug)],
+      capturePurchase: async (purchaseId) => ({
+        purchaseId,
+        reviewFingerprint: "reviewed",
+        allocations: [],
+      }),
+      consumePurchase: async () => {
+        throw new Error("The tab closed.")
+      },
+    }
+    const first = render({
+      items: [cartItem(mug)],
+      listings: [mug],
+      shippingOptions: [mugOption],
+      shipping: US_ADDRESS,
+      cart: interruptedCart,
+    })
+    first.scope.deps!.getShippingOptionsByCoordinates = async () => {
+      throw new Error("No relay answered the shipping read.")
+    }
+
+    await placeCheckoutOrder(first.scope)
+
+    // Order first falls back to manual shipping: the saved order carries no
+    // shipping option, while the cart line still names the listing's option.
+    const lifecycle = first.publisher.calls[0]!.options.orderLifecycle!
+    expect(lifecycle.items.map((item) => item.shippingOptionId)).toEqual([
+      undefined,
+    ])
+    const purchase = first.scope.selectedPurchase!
+    expect(purchase.items.map((item) => item.shippingOptionId)).toEqual([
+      mugOption.id,
+    ])
+    await eventually(async () => {
+      expect(await saved(lifecycle.orderId)).toMatchObject({
+        orderDeliveryStatus: "sent",
+        checkoutRecoveryPending: true,
+      })
+    })
+
+    const found = await findCheckoutOrderRecoveryForPurchase({
+      purchase,
+      accountPubkey: BUYER,
+      nowMs: Date.now(),
+    })
+    expect(found?.order.orderId).toBe(lifecycle.orderId)
+    expect(found?.ownsOrder).toBe(true)
+  })
+
   it("when the order was staged but no relay answered, the buyer is sent to it and the attempt and guest key are kept", async () => {
     const trace: Trace = []
     const publisher = orderPublisher(trace, "write_started")
