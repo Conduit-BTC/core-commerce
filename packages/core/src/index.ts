@@ -744,10 +744,15 @@ export {
   getCheckoutReferralClaim,
 } from "./engine/shop/checkout-referral"
 export {
+  type CheckoutScope,
   type WalletBalanceState,
   type WalletBudgetState,
+  CHECKOUT_PRICE_REFRESH_TIMEOUT_MS,
+  findCheckoutOrderRecoveryForPurchase,
   getCheckoutWalletState,
   initializeCheckoutShippingSession,
+  payCheckoutNow,
+  placeCheckoutOrder,
   readCheckoutShippingCapabilityInitialization,
 } from "./engine/shop/checkout-session/index"
 export { getProductSourceRelayHintsByPubkey } from "./engine/shop/client-hydration"

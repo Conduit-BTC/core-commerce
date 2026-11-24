@@ -1,5 +1,5 @@
 # @conduit/core
-# 699 names: 525 value, 170 type, 4 value+type
+# 704 names: 529 value, 171 type, 4 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AcceptedOrderNotice
@@ -19,6 +19,7 @@ type       BuyerOrderRow
 type       BuyerOrderSigningIdentity
 type       BuyerOrders
 value      CANONICAL_APP_RELAY_DEFINITIONS
+value      CHECKOUT_PRICE_REFRESH_TIMEOUT_MS
 value      CONTACT_LIST_WRITES_AVAILABLE
 type       CardPriceLabel
 type       CartAvailabilityReadDecision
@@ -33,6 +34,7 @@ type       CheckoutImportPreparation
 type       CheckoutPaymentTarget
 type       CheckoutPaymentTargetOption
 type       CheckoutPricingRefreshState
+type       CheckoutScope
 type       CheckoutStep
 type       CheckoutZapMode
 type       CommerceInboxSnapshot
@@ -307,6 +309,7 @@ value      fetchSignedEventsFanoutDetailed
 value      filterProductsByFacets
 value      filterSellersByName
 value      findCheckoutOrderRecovery
+value      findCheckoutOrderRecoveryForPurchase
 value      findRequestedBuyerOrder
 value      forgetCheckoutOrderAttempt
 value      formatApproxUsdFromSats
@@ -562,7 +565,9 @@ value      parseProductStockInput
 value      parseProductTags
 value      parseProductVariationImageInput
 value      patchOrderLifecycle
+value      payCheckoutNow
 value      peekRetainedOwnFollowListSnapshot
+value      placeCheckoutOrder
 value      prepareCartFulfillment
 value      prepareCheckoutIntent
 value      prepareGuestProjectTip
