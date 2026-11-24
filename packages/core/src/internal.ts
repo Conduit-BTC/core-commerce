@@ -852,6 +852,19 @@ export {
   type OrderQueueTab,
 } from "./protocol/orders/merchant-order-phase"
 export {
+  INVOICE_CURRENCY_OPTIONS,
+  deriveMerchantOrderStockView,
+  deriveMerchantOrderView,
+  isReopenConfirmationCurrent,
+  journalStockDecision,
+  normalizeInvoiceCurrencyChoice,
+  type MerchantOrderStockView,
+  type MerchantOrderView,
+  type MerchantReopenInput,
+  type MerchantStockDecisionReader,
+  type StockDeliveryState,
+} from "./protocol/orders/merchant-order-view"
+export {
   getMerchantNwcAddressStatus,
   getMerchantPaymentVerificationCandidates,
   type MerchantNwcAddressStatus,
@@ -875,6 +888,35 @@ export {
   type MerchantPaymentConfirmationTarget,
 } from "./protocol/orders/merchant-order-action-view"
 export { runExclusiveOrderAction } from "./engine/merchant/merchant-order-action"
+export {
+  advanceMerchantOrderStatus,
+  assertBuyerHasNostrInbox,
+  assertPaidForFulfillment,
+  commitMerchantOrderInventory,
+  confirmMerchantOrderPayment,
+  createMerchantFulfilmentStores,
+  createMerchantOrderInvoice,
+  getUnsettledStockDeliveries,
+  publishMerchantInventoryProduct,
+  recoverMerchantOrderStockUpdate,
+  reopenMerchantOrder,
+  resendMerchantOrderInvoice,
+  resumeAcceptedOrderPublication,
+  retryMerchantAcceptancePublication,
+  runMerchantOrderStockUpdate,
+  sendMerchantOrderNote,
+  sendMerchantShippingUpdate,
+  settleMerchantOrderStockUpdate,
+  type MerchantFulfilmentDependencies,
+  type MerchantFulfilmentStores,
+  type MerchantInvoiceForm,
+  type MerchantOrderAuthority,
+  type MerchantOrderScope,
+  type MerchantShippingDraft,
+  type MerchantStockUpdatePayload,
+  type MerchantStockUpdateResult,
+  type StockDeliveryUpdate,
+} from "./engine/merchant/fulfilment/index"
 export type {
   MerchantInvoiceActionSource,
   MerchantPendingInvoice,
@@ -952,6 +994,17 @@ export {
   reconcilePendingProductDeletionRetry,
   type ProductWriteAction,
 } from "./protocol/catalog/product-delivery"
+export {
+  buildLocalProductDeliveryNotice,
+  buildLocalProductQueueFailureNotice,
+  buildLocalProductRetryNotice,
+  buildProductDeliveryNotice,
+  buildQueuedProductDeletionNotice,
+  formatProductRelayUrls,
+  getProductDeliveryNoticeVariant,
+  resolveProductWriteDeliveryNotice,
+  type ProductDeliveryNotice,
+} from "./protocol/catalog/product-delivery-notice"
 export {
   assertOrderStockRevisionCurrent,
   captureOrderStockRevision,
