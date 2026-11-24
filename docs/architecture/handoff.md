@@ -1,6 +1,6 @@
 # Handoff
 
-Written 2026-11-22 and last updated 2026-11-23 (evening), for a new session picking
+Written 2026-11-22 and last updated 2026-11-24, for a new session picking
 this work up on another machine.
 Read this first, then `plan.md`, `blueprint.md` and section 7 of
 `restructure-map.md`.
@@ -111,10 +111,17 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
    optional.
 7. **Checkpoint: full order run on a local relay** — passed 2026-11-23,
    after step 6, with the same result as the first run.
-8. **Checkout and orders screens** (map steps 13 and 14) — not done. Their
-   logic sits inside the screen components and cannot move unchanged; the
-   rewrite waits for the owner (see the open questions). The screens'
-   direct database reads were moved into repositories.
+8. **Checkout and orders screens** (map steps 13 and 14) — done 2026-11-24
+   except the real-payment run (`12e3ab5a` to `4af9d4e8`). Buyer orders,
+   seller orders and checkout are display code over core hooks, with the
+   workflows in `engine/shop/order-tracking/`, `engine/merchant/fulfilment/`
+   and `engine/shop/checkout-session/`, pinned by 68 scenario tests in
+   `tests/*.scenario.test.ts`. Each screen went: design pass, fixtures,
+   pure rules to `protocol/`, engine copies with scenario tests (each shown
+   to fail under hand-made breaks), the screen switched over (a script
+   proved every deleted body equal to its copy), hooks and root curation.
+   Order runs passed after every switch, against the built apps and against
+   a generated template. See "Checkout and orders screens" in `plan.md`.
 9. **Settings, curated exports, built core** (map step 15, trimmed) — done
    2026-11-23. See "Settings, curated exports, built core" in `plan.md`.
 10. **Shop template and `AGENTS.md`** — built 2026-11-23 (`0f3f1f31`).
@@ -155,10 +162,11 @@ From the root: `bun run lint`, `bun test`, `bun run cycles:check`,
 `bun run boundaries:check`, `bun run build`, `bun run build:production`,
 `bun run build:preview`, `bun run test:browser`.
 
-State on 2026-11-23 after the merges: all green; 596 unit tests, 9 browser
-tests, 0 import cycles, 267 layering violations outside `protocol/` (the
-to-do list), `protocol/` has no runtime violation and one type-only import
-left. The package root exports 769 names.
+State on 2026-11-24 after the screens: all green (`gate.sh full`); 664 unit
+tests, 9 browser tests, 0 import cycles, 318 layering violations outside
+`protocol/` (the to-do list; the rise is the screens' storage and config
+reads now counted in core), `protocol/` has no runtime violation. The
+package root exports 605 names.
 
 Working tools (checks runner, transaction and declaration fingerprints, the
 purity analysis, the route loader, the move checks, the order-run scripts
@@ -205,11 +213,11 @@ local relay, and `BUILT=1` runs it against built apps).
 
 ## To do after the template
 
-- Rewrite the buyer checkout and both orders screens into workflows in core
-  (`engine/shop/checkout-session`, `engine/shop/order-tracking`,
-  `engine/merchant/fulfilment`), each with a scenario test first and a
-  real-payment run after. Starts once the shop template is confirmed
-  working.
+- Done 2026-11-24, except the last part: a real-payment run of all three
+  screens on a controlled relay (a wallet payment that fails then
+  succeeds, a merchant invoice paid and confirmed by the merchant's wallet,
+  a resend, a cancel). It needs the owner's wallet connections and is the
+  next critical check.
 
 ## Open questions for the owner
 
