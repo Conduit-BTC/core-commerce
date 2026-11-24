@@ -168,6 +168,9 @@ export async function payCheckoutNow(
   let startOrderPostAcceptanceWork: (() => Promise<unknown>) | null = null
 
   let purchaseClaim: CartPurchaseClaim | null = null
+  // The purchase is consumed once per order attempt, after the order was
+  // delivered; a later failure must not consume it again.
+  let purchaseConsumeStarted = false
 
   const webLnAvailableNow = hasWebLN()
   if (webLnAvailableNow !== weblnAvailable) setWeblnAvailable(webLnAvailableNow)
@@ -515,6 +518,7 @@ export async function payCheckoutNow(
 
     // Payment continues on the focused surface after the durable first ACK.
     // The non-interactive rails run in the background.
+    purchaseConsumeStarted = true
     const purchaseCleanup = Promise.resolve()
       .then(() =>
         purchaseClaim ? cart.consumePurchase(purchaseClaim) : undefined
@@ -596,7 +600,8 @@ export async function payCheckoutNow(
     // Once the order is delivered, later failures (like local lifecycle
     // persistence) must not return the buyer to a retry path that republishes.
     if (acceptedOrder && publishedOrderId) {
-      if (purchaseClaim) await cart.consumePurchase(purchaseClaim)
+      if (purchaseClaim && !purchaseConsumeStarted)
+        await cart.consumePurchase(purchaseClaim)
       paymentInFlightRef.current = false
 
       void navigate({

@@ -991,6 +991,47 @@ describe("T1 pay now with a saved wallet", () => {
     expect(events.steps).toEqual(["sending"])
   })
 
+  it("when opening Orders fails after the order was sent, the cart purchase is still consumed only once", async () => {
+    const trace: Trace = []
+    const { scope, events, cart, publisher } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      trace,
+    })
+    const navigate = scope.navigate
+    let interrupted = false
+    scope.navigate = async (navigation) => {
+      await navigate(navigation)
+      if (interrupted) return
+      interrupted = true
+      throw new Error("Navigation interrupted")
+    }
+
+    await payCheckoutNow(scope)
+
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+    expect(trace).toEqual([
+      "profile",
+      "inbox",
+      "lnurl",
+      "availability",
+      "capture",
+      "publish",
+      "payment",
+      "navigate",
+      "consume",
+      "navigate",
+    ])
+    expect(cart!.consumed).toHaveLength(1)
+    expect(events.runs).toHaveLength(1)
+    expect(events.errors).toEqual([null])
+    expect(events.navigations.map((entry) => entry.options.search)).toEqual([
+      { order: orderId, counterparty: MERCHANT, focus: "payment" },
+      { order: orderId, counterparty: MERCHANT, focus: "payment" },
+    ])
+    expect(scope.paymentInFlight.current).toBe(false)
+  })
+
   it("PINNED: when the buyer session changes right after a relay accepts the order, checkout stops: nothing is consumed or paid, and the lock is released", async () => {
     let current = true
     const trace: Trace = []
