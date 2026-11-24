@@ -6,6 +6,14 @@ here.
 
 ## Triage (2026-11-23)
 
+**Update 2026-11-24:** items 1 to 9 are fixed at the owner's ruling (see
+`decisions-log.md`); items 10 to 12 wait for the owner. Item 1 was real but
+not reached by the apps' sends; item 9's end-to-end test found that the
+merchant side accepted any value as a payment secret, now checked against
+the invoice. The pinned behaviours "cancel keeps stock reserved", "manual
+confirmation reserves stock without publishing" and "the cart can be
+consumed twice after a pay-now error" are fixed too.
+
 The sections after this one keep every item as it was logged. This section
 sorts them. "Before launch" means before a shop built from the template takes
 real payments; it is a recommendation, not an owner decision.
@@ -650,3 +658,34 @@ so a fix has to change that case.
 - The package root still exports `ConduitBrowserLocation` and
   `inferConduitAppOrigin`, which no app, `ui` or template file imports. They
   were unused before the checkout work and were left.
+
+## From the real-payment run (2026-11-24)
+
+Run with the owner's coinos wallets on a controlled relay (Vite mock mode for
+relay isolation, `VITE_LIGHTNING_NETWORK=mainnet`), 21-sat orders. Pay now,
+retry after a failure, merchant invoice, resend invoice, cancel and reopen,
+shipping and completion all worked with real money. Found:
+
+- NWC provider compatibility (coinos, 2026-11; recheck with the new coinos
+  version and other providers): no payment secret after `pay_invoice`; an
+  unrecognised error code for an empty wallet (the payment shows unclear);
+  `lookup_invoice` without a numeric amount (fixed); relay disconnects shown
+  raw as "No Promise in Promise.any was resolved" with the wallet
+  "Unavailable" until refreshed.
+- Fixed from this run: the checkout's first zap failing as "not reachable";
+  unclear payments with no way to pay; merchant invoices not payable with a
+  connected wallet; cancel not releasing stock; manual confirmation not
+  publishing stock; automatic confirmation never working with coinos.
+- Open: in the unclear state the buyer cannot report a payment made by QR
+  (the report path accepts only orders waiting for manual payment);
+  recommended yes, owner to decide.
+- Open: an order shipped by another client without "paid" leaves the
+  merchant no actions (not even "Confirm payment received").
+- A simple listing with spec tags that enters the cart through a checkout
+  link always reads "changed" at checkout (the import keeps the specs, the
+  rebuild drops them); the product page path is fine.
+- The market products page lists only curated and followed sellers (by
+  design); the merchant's share link points at `shop.conduit.market`
+  (items 10 to 12).
+- Reads still allow private `wss` hosts for foreign read grants; every
+  production read source filters to public hosts first.
