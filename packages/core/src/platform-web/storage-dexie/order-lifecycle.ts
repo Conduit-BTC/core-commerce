@@ -46,7 +46,10 @@ import {
   type ReplaceOrderPaymentTargetResult,
   type ClaimedOrderLifecyclePaymentAuthorityFenceResult,
 } from "../../protocol/checkout/order-lifecycle-rules"
-import { getPaymentSecretEvidence } from "../../protocol/checkout/order-payment-rules"
+import {
+  getPaymentSecretEvidence,
+  hasUnexpiredUnclearInvoice,
+} from "../../protocol/checkout/order-payment-rules"
 import { validateLightningInvoiceForPayment } from "../../engine/wallet/lightning-network"
 import { createRetainedSelectedProfileContext } from "../../engine/account/profile-cache"
 
@@ -1131,7 +1134,13 @@ export async function claimExternalOrderPaymentProof(
         !merchantInvoice &&
         !priorEvidence &&
         !!lifecycle.invoice &&
-        lifecycle.paymentStatus === "manual_required"
+        (lifecycle.paymentStatus === "manual_required" ||
+          // The unclear attempt's own invoice, for this total, while unexpired.
+          (hasUnexpiredUnclearInvoice(lifecycle, Math.floor(now / 1_000)) &&
+            activeReplacementValidation?.ok === true &&
+            !!activeReplacementHash &&
+            activeReplacementHash.toLowerCase() ===
+              (lifecycle.paymentHash ?? activeReplacementHash).toLowerCase()))
       const priorHistoryEntry = priorEvidence
         ? (lifecycle.priorExpiredManualInvoices ?? []).find(
             (entry) =>

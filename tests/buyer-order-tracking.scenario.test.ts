@@ -14,14 +14,25 @@
  * module state). Tests whose name starts with "PINNED" record behaviour that
  * looks surprising or risky.
  */
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test"
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  spyOn,
+} from "bun:test"
 import { createHash } from "node:crypto"
 import {
   buildOrderViewModel,
+  canSubmitExternalPaymentReport,
   checkMerchantInvoiceUse,
+  claimExternalOrderPaymentProof,
   confirmBuyerPaymentAddressUpdate,
   continueAcceptedBuyerCheckout,
   db,
+  decodeLightningInvoiceMetadata,
   deriveBuyerOrderActions,
   parseOrderMessageRumorEvent,
   payBuyerMerchantInvoice,
@@ -48,6 +59,7 @@ import {
   type ParsedOrderMessage,
   type PrivateMessageEvent,
 } from "../packages/core/src/internal"
+import * as orderPublish from "../packages/core/src/engine/shop/order-publish"
 import {
   fixture,
   installOrderPaymentTestDb,
@@ -1142,5 +1154,156 @@ describe("T10 pay a merchant invoice with a connected wallet", () => {
     )
     expect(f.calls.invoicesPaid).toEqual([])
     expect((await f.saved())?.paymentClaimId).toBe("other-tab")
+  })
+})
+
+// --- T11 -------------------------------------------------------------------
+
+/** Run `report` with the proof publish recorded (the report takes no publish dependency). */
+async function recordProofs(report: () => Promise<unknown>) {
+  const { rumors, publishBuyerOrderMessage } = publishRecorder()
+  const publish = spyOn(
+    orderPublish,
+    "publishBuyerOrderMessage"
+  ).mockImplementation(publishBuyerOrderMessage)
+  try {
+    await report()
+  } finally {
+    publish.mockRestore()
+  }
+  return rumors.map(
+    (rumor) => JSON.parse(rumor.content) as Record<string, unknown>
+  )
+}
+
+/** An order left unclear by its wallet, on its first invoice. */
+async function unclearOrder() {
+  const f = await fixture({ pay: unrecognisedWalletAnswer })
+  await runOrderPayment(f.context, f.dependencies)
+  const unclear = (await f.saved())!
+  expect(unclear.paymentStatus).toBe("ambiguous")
+  return { f, unclear }
+}
+
+describe("T11 report a payment made to an unclear order's invoice", () => {
+  it("is offered with that invoice; the report sends one external-invoice proof for it and moves the order as a manual report does", async () => {
+    const { f, unclear } = await unclearOrder()
+    const { scope, flags } = await renderOrder(f.context.orderId)
+    expect(flags.showUnclearInvoice).toBe(true)
+    expect(canSubmitExternalPaymentReport(unclear)).toBe(true)
+    const proofs = await recordProofs(() => reportBuyerExternalPayment(scope))
+
+    // An order waiting for manual payment, reported the same way.
+    const manual = await fixture({
+      pay: async () => ({
+        status: "manual_required",
+        reason: "Pay with a Lightning wallet.",
+      }),
+    })
+    await runOrderPayment(manual.context, manual.dependencies)
+    const manualScope = (await renderOrder(manual.context.orderId)).scope
+    const manualProofs = await recordProofs(() =>
+      reportBuyerExternalPayment(manualScope)
+    )
+
+    expect(proofs).toHaveLength(1)
+    expect(proofs[0]).toMatchObject({
+      orderId: f.context.orderId,
+      action: "external_invoice",
+      invoice: unclear.invoice,
+      source: "external",
+      verification: { state: "needs_merchant_verification" },
+    })
+    expect(proofs[0]).not.toHaveProperty("preimage")
+    const sameProof = (proof: Record<string, unknown> | undefined) => ({
+      ...proof,
+      orderId: null,
+      invoice: null,
+      note: null,
+    })
+    expect(sameProof(proofs[0])).toEqual(sameProof(manualProofs[0]))
+
+    const reported = (await f.saved())!
+    const manualReported = (await manual.saved())!
+    expect(reported).toMatchObject({
+      paymentStatus: "paid",
+      proofDeliveryStatus: "sent",
+      invoice: unclear.invoice,
+    })
+    for (const key of [
+      "paymentStatus",
+      "proofDeliveryStatus",
+      "phase",
+      "preimage",
+      "lastError",
+      "proofDeliveryClaimId",
+    ] as const) {
+      expect(reported[key]).toEqual(manualReported[key])
+    }
+    const after = await renderOrder(f.context.orderId)
+    expect(after.flags).toEqual(
+      (await renderOrder(manual.context.orderId)).flags
+    )
+    expect(after.flags.showExternalWallet).toBe(false)
+    expect(f.calls.invoicesRequested).toHaveLength(1)
+    expect(f.calls.invoicesPaid).toHaveLength(1)
+  })
+
+  it("reported twice, or from two tabs, sends one proof", async () => {
+    const { f } = await unclearOrder()
+    const tabA = await renderOrder(f.context.orderId)
+    const tabB = await renderOrder(f.context.orderId)
+    const proofs = await recordProofs(async () => {
+      await Promise.all([
+        reportBuyerExternalPayment(tabA.scope),
+        reportBuyerExternalPayment(tabB.scope),
+      ])
+      // The button still on screen, pressed again.
+      await reportBuyerExternalPayment(tabA.scope)
+    })
+    expect(proofs).toHaveLength(1)
+    const reported = (await f.saved())!
+    expect(reported.paymentStatus).toBe("paid")
+
+    // Another tab's claim reaches the stored order after this one.
+    expect(
+      (await claimExternalOrderPaymentProof(f.context.orderId, "other-tab"))
+        .status
+    ).toBe("preserved")
+    expect(await f.saved()).toEqual(reported)
+  })
+
+  it("an expired invoice is not offered, and a report of it is refused", async () => {
+    const f = await fixture({
+      lifecycle: {
+        invoiceStatus: "received",
+        paymentStatus: "ambiguous",
+        invoice: expiredInvoice(46),
+        lastError: "Unrecognised wallet response.",
+      },
+    })
+    const before = (await f.saved())!
+    const { scope, flags } = await renderOrder(f.context.orderId)
+    expect(flags.showUnclearInvoice).toBe(false)
+    expect(flags.showExternalWallet).toBe(false)
+    expect(canSubmitExternalPaymentReport(before)).toBe(false)
+    expect(
+      await recordProofs(() => reportBuyerExternalPayment(scope))
+    ).toHaveLength(0)
+    expect(await f.saved()).toEqual(before)
+
+    // A report that reaches storage just after its invoice expired.
+    const { f: late, unclear } = await unclearOrder()
+    const expiresAt = decodeLightningInvoiceMetadata(
+      unclear.invoice!
+    ).expiresAt!
+    expect(
+      (
+        await claimExternalOrderPaymentProof(late.context.orderId, "late", {
+          nowMs: expiresAt * 1_000,
+        })
+      ).status
+    ).toBe("preserved")
+    expect(await late.saved()).toEqual(unclear)
   })
 })

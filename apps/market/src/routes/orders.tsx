@@ -930,11 +930,7 @@ function OrderDetail({
             preparationScope={preparationScope}
             merchantInvoicePrepared={merchantInvoicePrepared}
             boundMerchantInvoiceExpiresAt={boundMerchantInvoiceExpiresAt}
-            onMarkPaid={
-              showUnclearInvoice
-                ? undefined
-                : () => void run.reportExternalPayment()
-            }
+            onMarkPaid={() => void run.reportExternalPayment()}
           />
           {recoveryError && (
             <p

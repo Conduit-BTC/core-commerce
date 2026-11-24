@@ -1,6 +1,7 @@
 import { getOrderPublicZapSigner } from "../checkout/order-lifecycle-rules"
 import { isMerchantOrderPaid, type OrderFlow } from "./order-status"
 import { normalizeLightningInvoice } from "../checkout/lightning-invoice"
+import { hasUnexpiredUnclearInvoice } from "../checkout/order-payment-rules"
 import type { BuyerConversationSummary } from "./order-conversation-summary"
 import type {
   OrderAddressValidity,
@@ -225,7 +226,8 @@ export function canClaimManualInvoiceReport(
     access === "pay" ||
     access === "report_only" ||
     access === "receipt_only" ||
-    (access === "none" && !!unboundReport)
+    (access === "none" &&
+      (!!unboundReport || hasUnexpiredUnclearInvoice(lifecycle)))
   )
 }
 

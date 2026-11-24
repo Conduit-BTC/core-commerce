@@ -3,7 +3,10 @@ import {
   isGuestOrderDataExpired,
 } from "./order-lifecycle-rules"
 import type { OrderLifecycle } from "./model"
-import { isLightningPaymentPreimageForInvoice } from "./lightning-invoice"
+import {
+  decodeLightningInvoiceMetadata,
+  isLightningPaymentPreimageForInvoice,
+} from "./lightning-invoice"
 import type { CheckoutPaymentStage } from "./checkout-payment"
 
 /**
@@ -171,6 +174,21 @@ export interface OrderReceiptObservationOptions {
   proofDeliveryBarrier?: Promise<unknown>
 }
 
+/**
+ * An unclear payment's own invoice, still unexpired: the buyer may pay it
+ * externally and report that payment (owner rulings 2026-11-24).
+ */
+export function hasUnexpiredUnclearInvoice(
+  lifecycle: Pick<OrderLifecycle, "paymentStatus" | "invoice">,
+  nowSeconds = Math.floor(Date.now() / 1_000)
+): boolean {
+  if (lifecycle.paymentStatus !== "ambiguous" || !lifecycle.invoice) {
+    return false
+  }
+  const expiresAt = decodeLightningInvoiceMetadata(lifecycle.invoice).expiresAt
+  return expiresAt !== null && expiresAt > nowSeconds
+}
+
 export function canSubmitExternalPaymentReport(
   lifecycle: OrderLifecycle | null | undefined
 ): lifecycle is OrderLifecycle {
@@ -178,7 +196,8 @@ export function canSubmitExternalPaymentReport(
     !!lifecycle &&
     !!lifecycle.invoice &&
     lifecycle.phase !== "completed" &&
-    lifecycle.paymentStatus === "manual_required" &&
+    (lifecycle.paymentStatus === "manual_required" ||
+      hasUnexpiredUnclearInvoice(lifecycle)) &&
     lifecycle.proofDeliveryStatus === "not_started"
   )
 }
