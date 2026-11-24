@@ -185,7 +185,7 @@ import {
   getProductDeliveryNoticeVariant,
   resolveProductWriteDeliveryNotice,
   type ProductDeliveryNotice,
-} from "../lib/product-delivery"
+} from "@conduit/core"
 import { getProductSignerRequestMessage } from "../lib/product-publishing"
 import {
   getProductFamilyStockDisplay,

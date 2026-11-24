@@ -102,6 +102,17 @@ export {
   reconcilePendingProductDeletionRetry,
 } from "./protocol/catalog/product-delivery"
 export {
+  buildLocalProductDeliveryNotice,
+  buildLocalProductQueueFailureNotice,
+  buildLocalProductRetryNotice,
+  buildProductDeliveryNotice,
+  buildQueuedProductDeletionNotice,
+  formatProductRelayUrls,
+  getProductDeliveryNoticeVariant,
+  resolveProductWriteDeliveryNotice,
+  type ProductDeliveryNotice,
+} from "./protocol/catalog/product-delivery-notice"
+export {
   type ProductDraftLoadResult,
   type ProductDraftTarget,
   type ProductVariationAuthoringTarget,
@@ -692,6 +703,7 @@ export {
   readMerchantAcceptedOrder,
   resumeMerchantOrderAcceptancePublication,
 } from "./engine/merchant/merchant-order-acceptance"
+export { resumeMerchantOrderAcceptancePublication as resumeAcceptedOrderPublication } from "./engine/merchant/fulfilment/acceptance-publication"
 export { runExclusiveOrderAction } from "./engine/merchant/merchant-order-action"
 export {
   type PublishMerchantOrderMessageResult,

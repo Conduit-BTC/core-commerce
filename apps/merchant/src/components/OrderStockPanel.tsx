@@ -9,7 +9,7 @@ import { Button, cn, Input, Label, StatusPill } from "@conduit/ui"
 import {
   getProductDeliveryNoticeVariant,
   type ProductDeliveryNotice,
-} from "../lib/product-delivery"
+} from "@conduit/core"
 
 interface OrderStockDeliveryView {
   adjustment: OrderStockAdjustment

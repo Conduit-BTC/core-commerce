@@ -1,8 +1,6 @@
-import type {
-  PublishWithPlannerResult,
-  ProductWriteDeliveryResult,
-  ProductWriteAction,
-} from "@conduit/core"
+import type { PublishWithPlannerResult } from "../../engine/runtime/relay-publish"
+import type { ProductWriteDeliveryResult } from "../../engine/merchant/product-publishing"
+import type { ProductWriteAction } from "./product-delivery"
 
 export type ProductDeliveryNotice = {
   action: ProductWriteAction

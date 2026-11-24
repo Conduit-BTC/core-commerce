@@ -146,7 +146,7 @@ import {
   StatusStepper,
   cn,
 } from "@conduit/ui"
-import { resumeMerchantOrderAcceptancePublication } from "../lib/merchant-order-acceptance-publication"
+import { resumeAcceptedOrderPublication as resumeMerchantOrderAcceptancePublication } from "@conduit/core"
 import { requireAuth } from "../lib/auth"
 import { OrderCardScroller } from "../components/OrderCardScroller"
 import { BuyerAvatar, OrderListItem } from "../components/OrderListItem"
@@ -171,7 +171,7 @@ import {
   buildLocalProductRetryNotice,
   buildProductDeliveryNotice,
   type ProductDeliveryNotice,
-} from "../lib/product-delivery"
+} from "@conduit/core"
 import { Check, ChevronRight, Copy, MessageCircle, Search } from "lucide-react"
 import { OrderStockPanel } from "../components/OrderStockPanel"
 

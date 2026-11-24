@@ -1,5 +1,5 @@
 # @conduit/core
-# 740 names: 557 value, 177 type, 6 value+type
+# 750 names: 566 value, 178 type, 6 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AccountInboxSendResult
@@ -143,6 +143,7 @@ type       ProductAvailabilityIssue
 type       ProductCatalogReadInput
 type       ProductCatalogSourceMode
 type       ProductDeletionDeliveryJob
+type       ProductDeliveryNotice
 type       ProductDraftLoadResult
 value+type ProductDraftStore
 type       ProductDraftTarget
@@ -240,15 +241,20 @@ value      bindCheckoutReferral
 value      buildBugReportUrl
 value      buildCheckoutPricingIntent
 value      buildDefaultZapContent
+value      buildLocalProductDeliveryNotice
+value      buildLocalProductQueueFailureNotice
+value      buildLocalProductRetryNotice
 value      buildMarketProductShareUrl
 value      buildMerchantOrderActionView
 value      buildOrderStatusTimeline
 value      buildOrderStockAdjustments
+value      buildProductDeliveryNotice
 value      buildProductFamilyChangePlan
 value      buildProductRemovalDeletionTargets
 value      buildProductShippingMetadata
 value      buildProductTagCatalog
 value      buildProfileDetailsUpdatePayload
+value      buildQueuedProductDeletionNotice
 value      buildShippingAddressFromForm
 value      buildShippingPolicyFromDraft
 value      buildZapRequestContent
@@ -333,6 +339,7 @@ value      formatListingPlace
 value      formatNpub
 value      formatProductAmountInput
 value      formatProductReference
+value      formatProductRelayUrls
 value      formatProductTags
 value      formatProductVariationImageInput
 value      formatPubkey
@@ -440,6 +447,7 @@ value      getProductCardPriceDisplay
 value      getProductCatalogQueryKey
 value      getProductCatalogReadScope
 value      getProductDeletionDelivery
+value      getProductDeliveryNoticeVariant
 value      getProductDetail
 value      getProductDraftStorageKey
 value      getProductFamilyRevisionKey
@@ -651,8 +659,10 @@ value      resolveCheckoutPaymentTarget
 value      resolveListingArea
 value      resolveMerchantPaymentConfirmationSelection
 value      resolvePerspectiveAuthorPubkeys
+value      resolveProductWriteDeliveryNotice
 value      resolveProfileReference
 value      resolveWalletPaymentInstance
+value      resumeAcceptedOrderPublication
 value      resumeMerchantOrderAcceptancePublication
 value      resumePendingOrderRelayDeliveries
 value      retainedFollowSnapshotSupersedesLive
