@@ -676,11 +676,10 @@ shipping and completion all worked with real money. Found:
   unclear payments with no way to pay; merchant invoices not payable with a
   connected wallet; cancel not releasing stock; manual confirmation not
   publishing stock; automatic confirmation never working with coinos.
-- Open: in the unclear state the buyer cannot report a payment made by QR
-  (the report path accepts only orders waiting for manual payment);
-  recommended yes, owner to decide.
-- Open: an order shipped by another client without "paid" leaves the
-  merchant no actions (not even "Confirm payment received").
+- Fixed at the owner's ruling: the buyer can report a payment from the
+  unclear state (refused once that invoice has expired, unlike the manual
+  path); an order shipped by another client without "paid" offers
+  "Confirm payment received".
 - A simple listing with spec tags that enters the cart through a checkout
   link always reads "changed" at checkout (the import keeps the specs, the
   rebuild drops them); the product page path is fine.
