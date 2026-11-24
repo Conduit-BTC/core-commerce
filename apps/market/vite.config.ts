@@ -1,4 +1,4 @@
-import { defineConfig } from "vite"
+import { defaultClientConditions, defineConfig } from "vite"
 import react from "@vitejs/plugin-react-swc"
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite"
 import { resolve } from "path"
@@ -11,7 +11,7 @@ import { createAboutMetadataPlugin } from "../../scripts/vite/about_metadata.ts"
 const appDir = fileURLToPath(new URL(".", import.meta.url))
 const buildContract = createConduitBuildContract(appDir)
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   define: buildContract.define,
   plugins: [
     createThemeBootstrapPlugin(),
@@ -30,6 +30,13 @@ export default defineConfig({
     }),
   ],
   resolve: {
+    // A build consumes @conduit/core as the built package (packages/core/dist,
+    // through the "conduit-built" condition in its exports map), the way an
+    // app outside this repository would. The dev server reads its source.
+    conditions:
+      command === "build"
+        ? ["conduit-built", ...defaultClientConditions]
+        : [...defaultClientConditions],
     dedupe: ["react", "react-dom"],
     alias: {
       "@": resolve(appDir, "./src"),
@@ -49,4 +56,4 @@ export default defineConfig({
     port: 3000,
     host: true,
   },
-})
+}))

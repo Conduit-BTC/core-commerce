@@ -8,11 +8,11 @@ import {
   getShopperSatsDisplay,
   getCashAppLightningUrl,
   normalizeLightningInvoice,
+  useTimeBoundaryNow,
   type BtcUsdRateQuote,
   type ShopperPricePreference,
 } from "@conduit/core"
 import { Button } from "./Button"
-import { useTimeBoundaryNow } from "../hooks/useTimeBoundaryNow"
 import { CashAppIcon } from "./CashAppIcon"
 export type ExternalInvoicePaymentAction =
   "cash_app" | "lightning" | "copy" | "qr"
@@ -30,13 +30,7 @@ export function InvoicePayment({
   preparationDisabled = false,
   cashAppPreparationAvailable = false,
   actionResult,
-  cashAppLabel = "Pay with Cash App",
-  amountLabel,
-  presentation = "checkout",
 }: {
-  presentation?: "checkout" | "cash-app-funding"
-  cashAppLabel?: string
-  amountLabel?: string
   invoice: string | null
   expectedAmountSats: number | null
   preference: ShopperPricePreference
@@ -48,7 +42,6 @@ export function InvoicePayment({
   cashAppPreparationAvailable?: boolean
   actionResult?: ExternalInvoicePaymentActionResult
 }) {
-  const funding = presentation === "cash-app-funding"
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
   const actionFeedback =
     actionResult === "copied"
@@ -184,11 +177,11 @@ export function InvoicePayment({
   )
 
   return (
-    <div className={funding ? "min-w-0 space-y-3" : "mt-5 min-w-0 space-y-4"}>
+    <div className="mt-5 min-w-0 space-y-4">
       {primaryAmount && (
         <div>
           <p className="text-sm text-[var(--text-secondary)]">
-            {amountLabel ?? (estimated ? "Estimated payment" : "Amount to pay")}
+            {estimated ? "Estimated payment" : "Amount to pay"}
           </p>
           <p className="mt-1 text-3xl font-semibold tabular-nums text-[var(--text-primary)]">
             {primaryAmount}
@@ -198,26 +191,6 @@ export function InvoicePayment({
       <div className="min-w-0 space-y-3">
         {(cashAppUrl || (canPrepare && cashAppPreparationAvailable)) && (
           <>
-            {funding && cashAppUrl && (
-              <div className="hidden space-y-2 sm:block">
-                <div
-                  role="img"
-                  aria-label="Open Cash App on your phone QR code"
-                  className="mx-auto size-56 max-w-full"
-                >
-                  <QRCodeSVG
-                    value={cashAppUrl}
-                    size={224}
-                    marginSize={4}
-                    className="!size-full"
-                    title="Cash App funding link"
-                  />
-                </div>
-                <p className="text-center text-sm text-[var(--text-secondary)]">
-                  Scan with your phone camera to open Cash App.
-                </p>
-              </div>
-            )}
             {cashAppUrl ? (
               <Button
                 asChild
@@ -238,7 +211,7 @@ export function InvoicePayment({
                   }}
                 >
                   <CashAppIcon className="h-6 w-6" />
-                  {cashAppLabel}
+                  Pay with Cash App
                   <ExternalLink className="h-4 w-4" />
                 </a>
               </Button>
@@ -249,11 +222,11 @@ export function InvoicePayment({
                 onClick={() => onPrepareInvoice?.("cash_app")}
               >
                 <CashAppIcon className="h-6 w-6" />
-                {cashAppLabel}
+                Pay with Cash App
                 <ExternalLink className="h-4 w-4" />
               </Button>
             )}
-            {invoice && !funding && (
+            {invoice && (
               <details className="text-xs leading-5 text-[var(--text-secondary)]">
                 <summary className="cursor-pointer py-1">
                   Cash App didn’t open?
@@ -267,21 +240,9 @@ export function InvoicePayment({
             )}
           </>
         )}
-        {funding ? (
-          <details className="space-y-3 text-sm text-[var(--text-secondary)]">
-            <summary className="cursor-pointer py-2">
-              Use another Lightning wallet
-            </summary>
-            {walletControls}
-            {invoice && (
-              <p className="select-all break-all font-mono text-sm">{bolt11}</p>
-            )}
-          </details>
-        ) : (
-          walletControls
-        )}
+        {walletControls}
       </div>
-      {invoice && !funding && (
+      {invoice && (
         <details className="border-t border-[var(--border)] pt-2 text-sm text-[var(--text-secondary)]">
           <summary className="cursor-pointer py-2">Payment details</summary>
           {exactAmount && <p className="py-2">Invoice amount: {exactAmount}</p>}

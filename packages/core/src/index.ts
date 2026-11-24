@@ -1,336 +1,842 @@
-// Types
-export * from "./types"
+// The public surface of @conduit/core: exactly the names the apps and
+// packages/ui import, each from the file that declares it. Tests and scripts
+// that need more import ./internal, which exports everything.
 
-// Protocol
-export * from "./protocol"
-export * from "./protocol/countries"
-
-// Schemas
-export * from "./schemas"
-
-// Utils
-export * from "./utils"
-export * from "./network-target-safety"
-export * from "./app-links"
-export * from "./checkout-intent"
-export * from "./checkout-partner-registry"
-export * from "./checkout-source-domain"
-export * from "./checkout-attribution"
-
-// Wallets
-export * from "./wallets"
-
-// Build provenance
+// protocol: pure rules and types
 export {
-  conduitBuildInfo,
-  getCommitUrl,
-  normalizeRepositoryUrl,
-  type ConduitBuildInfo,
-} from "./build-info"
-
-export { getClientErrorMessage } from "./client-error"
-
+  type CartHudCheckoutCapability,
+  isCartHudPreparationEnabled,
+  reconcileCartHudMerchant,
+} from "./protocol/cart/cart-hud"
 export {
-  buildBugReportUrl,
-  getBugReportAppLabel,
-  type BugReportAppId,
-  type BugReportUrlInput,
-} from "./bug-report"
-
-// Pricing
+  type CartItem,
+  type CartProductAvailability,
+  type CartPurchaseGroup,
+  cartItemsMatchCurrentProducts,
+  getCartCommerceFingerprint,
+  getCartCostSummary,
+  getCartItemFulfillmentType,
+  getCartItemKey,
+  getCartItemStockEvidenceForAvailability,
+  getCartItemStockForAvailability,
+  getCartPurchaseReference,
+  getProductAddAvailability,
+  groupCartPurchases,
+  isCartProductAvailabilityBlocking,
+  selectCartLine,
+} from "./protocol/cart/cart-model"
 export {
+  type MerchantCheckoutCapability,
+  type MerchantLnurlPreflight,
+  deriveMerchantCheckoutCapability,
+} from "./protocol/cart/cart-readiness"
+export {
+  type MarketBrowseSearch,
+  type MarketBrowseSortOption,
+  type MarketProductCardView,
+  type MerchantIdentityView,
+  getBrowseSearchKey,
+  getProductShippingPresetEligibility,
+  isPriceSort,
+  mergeProductSearchResults,
+  sortStoreFacetOptionsByRecentPublisher,
+} from "./protocol/catalog/browse-model"
+export {
+  type PerspectiveAuthorSource,
+  type ProductCatalogSourceMode,
+  resolvePerspectiveAuthorPubkeys,
+} from "./protocol/catalog/catalog-perspective-authors"
+export {
+  MERCHANT_PAGE_SIZE,
+  getBrowseBackgroundHydrationPubkeys,
+  getPagedMerchantPubkeys,
+  splitMerchantHydrationTargets,
+} from "./protocol/catalog/client-hydration"
+export { type CommerceReadPolicy } from "./protocol/catalog/commerce-read-model"
+export {
+  type PlaceRow,
+  formatListingPlace,
+} from "./protocol/catalog/listing-area"
+export {
+  type ListingAvailabilityEvaluation,
+  evaluateListingAvailability,
+  getListingAvailabilityDisplay,
+  isListingMarketVisible,
+} from "./protocol/catalog/listing-availability"
+export { type MerchantProduct } from "./protocol/catalog/merchant-products"
+export {
+  type Product,
+  type ProductDeletionDeliveryJob,
+  type ProductImage,
+  type ProductListingDeliveryJob,
+} from "./protocol/catalog/model"
+export {
+  getCatalogAuthorKey,
+  getCatalogAuthorPubkeys,
+  retainedFollowSnapshotSupersedesLive,
+} from "./protocol/catalog/product-catalog-read"
+export {
+  type ProductWriteAction,
+  getRejectedMixedDeletionRecoveryTargets,
+  getTerminalRejectedListingRecoveryDTags,
+  reconcilePendingProductDeletionRetry,
+} from "./protocol/catalog/product-delivery"
+export {
+  buildLocalProductDeliveryNotice,
+  buildLocalProductQueueFailureNotice,
+  buildLocalProductRetryNotice,
+  buildProductDeliveryNotice,
+  buildQueuedProductDeletionNotice,
+  formatProductRelayUrls,
+  getProductDeliveryNoticeVariant,
+  resolveProductWriteDeliveryNotice,
+  type ProductDeliveryNotice,
+} from "./protocol/catalog/product-delivery-notice"
+export {
+  type ProductDraftLoadResult,
+  type ProductDraftTarget,
+  type ProductVariationAuthoringTarget,
+  getProductDraftStorageKey,
+  isProductDraftOwnedBySigner,
+  isProductDraftPublishAuthorized,
+} from "./protocol/catalog/product-draft"
+export {
+  MAX_PRODUCT_IMAGE_CANDIDATES,
+  getProductImageCandidates,
+  normalizeProductJsonDisplaySummary,
+} from "./protocol/catalog/product-event"
+export {
+  type FacetOption,
+  filterProductsByFacets,
+  getCategoryFacetOptions,
+  getCategorySuggestionOptions,
+  getStoreFacetOptions,
+  normalizeFacetValues,
+} from "./protocol/catalog/product-facets"
+export {
+  type PreparedProductFamily,
+  type ProductFamilyInventorySummary,
+  prepareProductCatalog,
+} from "./protocol/catalog/product-family"
+export { diversifyMerchantProductOrder } from "./protocol/catalog/product-feed-diversity"
+export {
+  MAX_PRODUCT_TAG_COUNT,
+  MAX_PRODUCT_TAG_LENGTH,
+  type MerchantProductFormValues,
+  type ProductFulfillmentChoice,
+  type ProductPublishFormValues,
+  type ProductTagEditResult,
+  RECOMMENDED_MAX_PRODUCT_TAG_COUNT,
+  RECOMMENDED_MIN_PRODUCT_TAG_COUNT,
+  addProductTags,
+  buildProductShippingMetadata,
+  canSubmitProductForm,
+  formatProductTags,
+  getProductShippingPricingMode,
+  isProductUsingPresetShippingZone,
+  parseProductTags,
+  prepareProductImages,
+  reconcileProductFormFulfillmentResolution,
+  reconcileProductFormShippingPreset,
+  removeProductTagAtIndex,
+  validateProductPublishForm,
+} from "./protocol/catalog/product-form"
+export {
+  type ProductImageUploadController,
+  ProductImageUploadError,
+  type ProductImageUploadPhase,
+  type ProductImageUploadTarget,
+  getProductImageUploadErrorMessage,
+} from "./protocol/catalog/product-image-plan"
+export {
+  type ProductPublicationFulfillmentIntent,
+  type ProductSignerRequestProgress,
+  SignedProductDeliveryError,
+  type SignedProductWriteBundle,
+  buildProductRemovalDeletionTargets,
+  getProductPreservedFulfillmentFields,
+} from "./protocol/catalog/product-publishing-rules"
+export {
+  type ProductSchema,
+  type ProductZapMessagePolicy,
+  productSchema,
+} from "./protocol/catalog/product-schema"
+export { type CommerceProductRecord } from "./protocol/catalog/product-selection"
+export {
+  type OrderStockAdjustment,
+  type OrderStockTargetMode,
+  getProductStockInputError,
+  isPlainStockInput,
+  parseProductStockInput,
+} from "./protocol/catalog/product-stock"
+export {
+  type ProductTagCatalogEntry,
+  buildProductTagCatalog,
+  getProductTagSuggestions,
+} from "./protocol/catalog/product-tag-suggestions"
+export {
+  MAX_PRODUCT_VARIATION_AXES,
+  MAX_PRODUCT_VARIATION_COUNT,
+  type ProductVariationAxis,
+  type ProductVariationCombination,
+  type ProductVariationFormResult,
+  addProductVariationAxis,
+  createEmptyProductVariationForm,
+  formatProductVariationImageInput,
+  generateProductVariationRows,
+  getProductFamilyRevisionKey,
+  getProductVariationCartesianCount,
+  getProductVariationCombinations,
+  getProductVariationFormState,
+  getProductVariationMatrix,
+  getProductVariationRemovalCount,
+  groupProductVariationRecords,
+  mergeProductVariationAuthoringState,
+  parseProductVariationImageInput,
+  reconcileProductVariationDraftResolution,
+  reconcileProductVariationForm,
+  removeProductVariationAxis,
+  setProductVariationCombinationIncluded,
+  updateProductVariationAxis,
+  updateProductVariationInheritance,
+  updateProductVariationMeasurements,
+  updateProductVariationOverride,
+} from "./protocol/catalog/product-variation-form"
+export {
+  hasAuthoritativeQuerySnapshot,
+  selectProgressiveProductFrontier,
+} from "./protocol/catalog/progressive-product-frontier"
+export {
+  MARKET_SEARCH_QUERY_POLICY,
+  MARKET_SEARCH_SETTLE_MS,
+  isRemoteMarketSearchEligible,
+} from "./protocol/catalog/search-policy"
+export {
+  type SellerEligibilityState,
+  excludeDiscoveredSellers,
+  filterSellersByName,
+  getSellerEligibilityState,
+  groupDiscoveredSellers,
+} from "./protocol/catalog/seller-directory"
+export { US_LISTING_AREA_STATES } from "./protocol/catalog/us-listing-area-states"
+export {
+  type MarketProductFamily,
+  cartItemInputFromProductSelection,
+  getDefaultProductSelection,
+  getProductSelectionForAxisValue,
+  getProductSelectionImages,
+} from "./protocol/catalog/variation-selection"
+export {
+  type CheckoutZapMode,
+  buildCheckoutPricingIntent,
+  getCheckoutShippingCost,
+} from "./protocol/checkout/checkout-payment"
+export {
+  type CheckoutPaymentTargetOption,
+  getCheckoutPaymentTargetValue,
+} from "./protocol/checkout/checkout-payment-target"
+export {
+  DEFAULT_CHECKOUT_SHIPPING,
+  getIdentityBoundShippingPreset,
+} from "./protocol/checkout/checkout-session"
+export {
+  type ShippingFieldKey,
+  buildShippingAddressFromForm,
+  getFastCheckoutUnavailableReasons,
+  getShippingRegionRequirement,
+  getValidationErrorFields,
+  normalizeCheckoutPhone,
+  validateShippingFields,
+} from "./protocol/checkout/checkout-validation"
+export {
+  decodeLightningInvoiceAmount,
+  decodeLightningInvoiceMetadata,
+  getLightningInvoiceNetwork,
+  isLightningPaymentPreimageForInvoice,
+  normalizeLightningInvoice,
+} from "./protocol/checkout/lightning-invoice"
+export {
+  type MerchantPaymentReadiness,
+  getMerchantPaymentLud16,
+} from "./protocol/checkout/merchant-payment-readiness"
+export {
+  isProfileComplete,
+  isShippingComplete,
+  selectConduitShippingOption,
+  serializeShippingConfig,
+  shippingOptionToConfig,
+  shouldHydrateShippingConfig,
+} from "./protocol/checkout/merchant-readiness"
+export { type OrderLifecycle } from "./protocol/checkout/model"
+export { getOrderPublicZapSigner } from "./protocol/checkout/order-lifecycle-rules"
+export { type CheckoutPaymentTarget } from "./protocol/checkout/payment-rails"
+export { getProductPaymentSetupState } from "./protocol/checkout/product-payment-setup"
+export {
+  PROJECT_TIP_AMOUNTS_SATS,
+  PROJECT_TIP_MESSAGE,
+  PROJECT_TIP_MIN_SATS,
+  validateProjectTipAmount,
+} from "./protocol/checkout/project-tip-authorization"
+export { type WalletPaymentConstraint } from "./protocol/checkout/wallet-readiness"
+export {
+  ACCOUNT_SUGGESTION_LIMIT,
+  limitAccountMatches,
+} from "./protocol/identity/account-search"
+export {
+  CONTACT_LIST_WRITES_AVAILABLE,
+  extractFollowPubkeys,
+} from "./protocol/identity/follow-list"
+export {
+  type MediaServerDraftActionResult,
+  type MediaServerPreferencesView,
+} from "./protocol/identity/media-server-list"
+export { type Profile } from "./protocol/identity/model"
+export { parseNip05Identifier } from "./protocol/identity/nip05"
+export {
+  EMPTY_PROFILE_FORM,
+  profileFormToUpdatePayload,
+  profileToFormValues,
+} from "./protocol/identity/profile-form"
+export {
+  getProfilePaymentAddress,
+  hasFreshProfilePaymentAddress,
+  mergeRicherProfiles,
+  sanitizeProfileMedia,
+} from "./protocol/identity/profile-frontier"
+export {
+  buildProfileDetailsUpdatePayload,
+  reconcileProfileFormDraft,
+} from "./protocol/identity/profile-payload"
+export { resolveProfileReference } from "./protocol/identity/profile-refs"
+export {
+  PROFILE_FIELD_MAX_LENGTHS,
+  type ProfileFormValues,
+} from "./protocol/identity/profile-schema"
+export {
+  PROFILE_SEARCH_MIN_QUERY_LENGTH,
+  type ProfileSearchMatch,
+} from "./protocol/identity/profile-search-ranking"
+export { getShopperPreferencesSaveBlockers } from "./protocol/identity/shopper-preferences-validation"
+export {
+  DEFAULT_SHOPPER_PRESETS,
+  SHOPPER_PAYMENT_RAILS,
+  SHOPPER_PRESET_PASSWORD_MAX_BYTES,
+  type ShopperPaymentRail,
+  type ShopperPresetsValue,
+  type ShopperShippingPreset,
+  getShopperPresetPasswordError,
+  shopperShippingPresetSchema,
+} from "./protocol/identity/shopper-presets"
+export {
+  type ShopperTrustEvidence,
+  type ShopperTrustSignal,
+  type ShopperTrustSignalState,
+} from "./protocol/identity/shopper-trust"
+export {
+  type StorefrontFollowSaveState,
+  createStorefrontFollowState,
+  deriveStorefrontFollowControl,
+  isStorefrontFollowScopeEqual,
+  storefrontFollowReducer,
+} from "./protocol/identity/storefront-follow-state"
+export { type ConduitBrowserLocation } from "./protocol/kernel/app-links"
+export { getClientErrorMessage } from "./protocol/kernel/client-error"
+export {
+  formatNpub,
+  formatPubkey,
+  getProfileDisplayLabel,
+  getProfileName,
+  normalizeSafeHttpUrl,
+  pubkeyToNpub,
+} from "./protocol/kernel/format"
+export { EVENT_KINDS } from "./protocol/kernel/kinds"
+export { normalizePubkey } from "./protocol/kernel/pubkey"
+export { type SignedPublicNostrEvent } from "./protocol/kernel/signed-event"
+export {
+  type DecodedCommerceMessage,
+  commerceMessageSearchText,
+} from "./protocol/messaging/commerce-message-codec"
+export { getConversationMessageDisplayContent } from "./protocol/messaging/conversation-message-display"
+export { matchesConversationSearch } from "./protocol/messaging/conversation-search"
+export { type DirectConversationSummary } from "./protocol/messaging/direct-conversation"
+export { type PrivateMessageEvent } from "./protocol/messaging/model"
+export { downloadAndDecryptPrivateFile } from "./protocol/messaging/private-file-message"
+export { type ParsedDirectMessage } from "./protocol/messaging/private-message"
+export { PrivateMessageRelayReadinessError } from "./protocol/messaging/private-message-delivery"
+export {
+  type AccountNetworkSettingsOperationPhase,
+  type PreparedAccountNetworkSettingsChange,
+} from "./protocol/network/account-network-settings-view"
+export { normalizePublicMediaUrl } from "./protocol/network/network-target-safety"
+export { mergeRelayHintsByPubkey } from "./protocol/network/relay-hint-merge"
+export {
+  normalizePublicRelayHints,
+  tryNormalizeRelayUrl,
+} from "./protocol/network/relay-url"
+export { type BuyerConversation } from "./protocol/orders/buyer-order-conversations"
+export { type MerchantInvoiceActionSource } from "./protocol/orders/merchant-invoice-rules"
+export {
+  type MerchantOrderSort,
+  type OrderPhaseTab,
+  type OrderQueueTab,
+  getMerchantConversationPhase,
+  getMerchantConversationQueue,
+  getMerchantConversationState,
+  getMerchantOrderPlacedAt,
+  getMerchantOrderSelection,
+  isMerchantGuestOrder,
+  sortMerchantConversations,
+} from "./protocol/orders/merchant-order-phase"
+export { INVOICE_CURRENCY_OPTIONS } from "./protocol/orders/merchant-order-view"
+export { getOrderConversationId } from "./protocol/orders/order-conversation"
+export {
+  type OrderAmountFormatter,
+  formatProductReference,
+  getConversationPreview,
+} from "./protocol/orders/order-conversation-display"
+export { type MerchantConversationSummary } from "./protocol/orders/order-conversation-summary"
+export {
+  type ParsedOrderMessage,
+  isPaymentProofEvidenceMessage,
+} from "./protocol/orders/order-message"
+export {
+  type OrderStatusDisplay,
+  buildOrderStatusTimeline,
+  getOrderStatusDisplay,
+  getPaymentEvidenceLabel,
+  isMerchantOrderAccepted,
+  isMerchantOrderPaid,
+} from "./protocol/orders/order-status"
+export {
+  type OrderSummary,
+  isExternalPaymentReportMessage,
+} from "./protocol/orders/order-summary"
+export {
+  type OrderHeaderStatus,
+  type OrderViewModel,
+  getOrderFilterPhase,
+  isBuyerOrderPaid,
+  isCompletedMerchantStatus,
+} from "./protocol/orders/order-view"
+export {
+  type BtcUsdRateQuote,
+  type CardPriceLabel,
+  type CommercePriceLike,
+  type CommercePriceSortDirection,
   DEFAULT_PRICING_RATE_MAX_AGE_MS,
-  DEFAULT_SHOPPER_PRICE_PREFERENCE,
-  MSATS_PER_SAT,
-  SATS_PER_BTC,
+  DEFAULT_PRODUCT_PRICE_CURRENCY,
+  type PricingRateInput,
   SUPPORTED_PRODUCT_PRICE_CURRENCIES,
   SUPPORTED_SHOPPER_DISPLAY_CURRENCIES,
-  canonicalizeProductPrice,
-  canonicalizeShippingCost,
-  compareCommercePrices,
-  formatApproxUsdFromSats,
-  formatBitcoinBaseUnits,
-  formatFiatPrice,
-  formatSourcePrice,
-  getCurrencyAmountStep,
-  getCurrencyFractionDigits,
-  getPriceSats,
-  getShippingCostSats,
-  getShopperPriceDisplay,
-  getShopperCardPriceDisplay,
-  getProductCardPriceDisplay,
-  type CardPriceLabel,
-  getShopperSatsDisplay,
-  isBtcLikeCurrency,
-  isFiatCurrencyCode,
-  isMsatsLikeCurrency,
-  isPricingRateQuoteFresh,
-  isSatsLikeCurrency,
-  isSupportedCommercePriceCurrency,
-  isSupportedShopperDisplayCurrency,
-  isUsdCurrencyCode,
-  normalizeCommercePrice,
-  normalizeCurrencyAmount,
-  normalizeCurrencyCode,
-  normalizeCurrencyIdentity,
-  normalizeShopperPricePreference,
-  type BitcoinDisplayUnit,
-  type CommercePriceNormalizationOptions,
   type ShopperDisplayCurrency,
   type ShopperPriceDisplay,
   type ShopperPriceDisplayOptions,
-  type ShopperPriceDisplayState,
   type ShopperPricePreference,
-} from "./pricing"
+  canonicalizeProductPrice,
+  compareCommercePrices,
+  formatApproxUsdFromSats,
+  formatBitcoinBaseUnits,
+  getComparablePriceValue,
+  getCurrencyAmountStep,
+  getProductCardPriceDisplay,
+  getProductPriceDisplay,
+  getShopperCardPriceDisplay,
+  getShopperSatsDisplay,
+  isPricingRateQuoteFresh,
+  isSatsLikeCurrency,
+  isUsdCurrencyCode,
+  normalizeCommercePrice,
+  normalizeCurrencyCode,
+} from "./protocol/pricing/index"
 export {
-  BTC_USD_RATE_QUERY_KEY,
-  getBtcUsdRateQueryKey,
-  BTC_USD_RATE_REFRESH_INTERVAL_MS,
-  BTC_USD_RATE_STALE_MS,
-  fetchBtcUsdRate,
-  getConfiguredBtcUsdRate,
-  getConfiguredPricingRateQuote,
-  isBtcUsdRateQuoteFresh,
-  useBtcUsdRate,
-  useDisplayBtcUsdRate,
-} from "./pricing/rates"
-export { fetchTrustedPricingRateQuote } from "./pricing/trusted-rate-provider"
-export type { TrustedPricingRateOptions } from "./pricing/trusted-rate-provider"
-export type {
-  BtcUsdRateQuote,
-  CommerceShippingCostLike,
-  CommercePriceSortDirection,
-  CommercePriceLike,
-  CommercePriceNormalization,
-  CurrencyAmountNormalization,
-  PricingRateInput,
-  SourcePriceQuote,
-  SupportedProductPriceCurrency,
-} from "./pricing"
+  type ProductFulfillmentFormat,
+  type ProductShippingPricingMode,
+  canonicalizeProductShippingCost,
+  formatProductAmountInput,
+  getProductAmountInputMode,
+  isPlainDecimalInput,
+  normalizePublishableProductPrice,
+  parsePlainDecimalAmount,
+} from "./protocol/pricing/product-price-form"
+export { validateAddressConsistency } from "./protocol/shipping/address-validation"
+export {
+  getCartShippingDestinationEligibility,
+  getCartShippingOptionCoordinates,
+  hasPhysicalItemsMissingShippingZone,
+  prepareCartFulfillment,
+} from "./protocol/shipping/cart-shipping-options"
+export {
+  type CountryOption,
+  SHIPPING_COUNTRIES,
+} from "./protocol/shipping/countries"
+export {
+  type MerchantShippingReadResult,
+  type MerchantShippingRevision,
+  type MerchantShippingSettings,
+} from "./protocol/shipping/merchant-shipping-settings"
+export {
+  compileProductFulfillmentIntent,
+  getShippingOptionAddress,
+  type ShippingConfig,
+  type ShippingCountryConfig,
+} from "./protocol/shipping/shipping-option"
+export {
+  type ShippingPolicyDraft,
+  type ShippingTableDraft,
+  buildShippingPolicyFromDraft,
+  changeShippingPolicyOrigin,
+  createShippingPolicyDraft,
+  createShippingRuleDraft,
+  getProductShippingMeasurements,
+  shippingPolicyToDraft,
+} from "./protocol/shipping/shipping-policy-form"
+export {
+  type ShippingPolicy,
+  getMerchantShippingPolicyCoordinate,
+  shippingMinorUnitsToAmount,
+  shippingMoneyToMinorUnits,
+} from "./protocol/shipping/shipping-policy-model"
+export {
+  getShippingDimensionWarnings,
+  previewShippingPolicy,
+} from "./protocol/shipping/shipping-policy-quote"
+export {
+  SHIPPING_WEIGHT_UNITS,
+  type ShippingWeightUnit,
+  displayShippingWeight,
+  shippingWeightInputToGrams,
+} from "./protocol/shipping/shipping-weight-units"
 
-// Config
+// engine: workflows
 export {
-  APP_RELAY_REGISTRY_VERSION,
-  applyE2eRelayIsolation,
-  CANONICAL_APP_BACKPLANE_RELAYS,
-  CANONICAL_APP_READ_RELAYS,
-  CANONICAL_APP_RELAY_DEFINITIONS,
-  CANONICAL_APP_WRITE_RELAYS,
-  CANONICAL_COMMERCE_DISCOVERY_RELAYS,
-  CANONICAL_COMMERCE_DM_FALLBACK_RELAYS,
-  CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS,
-  CANONICAL_DEFAULT_RELAYS,
-  CANONICAL_DM_DECLARATION_DISCOVERY_RELAYS,
-  CANONICAL_DM_COMPATIBILITY_ORDER_RELAYS,
-  CANONICAL_DM_INBOX_DEFAULT_RELAYS,
-  CANONICAL_SEARCH_INDEX_RELAYS,
-  CANONICAL_ZAP_PUBLIC_RELAYS,
-  config,
-  getRelayBucketConfigs,
-  isRetiredDefaultRelayUrl,
-  resolveDmCompatibilityOrderRoutingEnabled,
-  resolveQuantumRouterEnabled,
-  resolveQuantumRouterExecutionEnabled,
-  resolveE2eRelayIsolation,
-  isMockPayments,
-  isSignet,
-  isTestnet,
-  isMainnet,
-  isQuantumRouterEnabled,
-  isQuantumRouterExecutionEnabled,
-  type AppRelayDefinition,
-  type AppRelayNip65Mode,
-  type ConduitConfig,
-  type RelayBucketConfig,
-  type RelayBucketId,
-} from "./config"
+  peekRetainedOwnFollowListSnapshot,
+  publishContactListUpdate,
+  readRetainedOwnFollowListSnapshot,
+} from "./engine/account/follows"
+export {
+  type AccountNetworkFrontierView,
+  type AccountNetworkRelayConfiguredUse,
+  type AccountNetworkRelayRowView,
+  type AccountNetworkRole,
+  areAccountNetworkRelayRowsReorderEquivalent,
+  isAccountNetworkRelayCommerceRelevant,
+  isAccountNetworkRelayRowOrderEligible,
+  orderAccountNetworkRelayRows,
+} from "./engine/account/network-settings-view"
+export { type ProfileSearchResult } from "./engine/account/profile-search"
+export { clearProtectedReadAuthenticationSuppression } from "./engine/account/protected-read-authorization"
+export {
+  baselineRolesFromRows,
+  desiredRolesFromRows,
+  hasUnpublishedRelayRoleChanges,
+  reconcileRelaySettingsDraftRows,
+} from "./engine/account/relay-settings-draft"
+export { getAccountSigner } from "./engine/account/session-signer"
+export {
+  buildMarketProductShareUrl,
+  inferConduitAppOrigin,
+} from "./engine/catalog/app-links"
+export {
+  type CommerceQueryMeta,
+  type CommerceResult,
+  type FollowListResult,
+  __setCommerceTestOverrides,
+  cacheOrderMessageRumor,
+  getCachedMarketplaceProducts,
+  getCachedMerchantConversationList,
+  getCachedMerchantStorefront,
+  getCachedProductDetail,
+  getFollowPubkeys,
+  getMarketplaceProducts,
+  getMarketplaceProductsProgressive,
+  getMerchantConversationList,
+  getMerchantStorefront,
+  getProductDetail,
+  isCommerceReadIncomplete,
+  markDirectMessageConversationRead,
+  reconcileProductRecordsWithDeletions,
+} from "./engine/catalog/commerce"
+export {
+  getIdentityUrl,
+  getProductUrl,
+  parseMerchantAuthHandoffSearch,
+} from "./engine/catalog/market-links"
+export {
+  getLocalProductDeletionSnapshot,
+  subscribeLocalProductDeletionChanges,
+} from "./engine/catalog/product-cache"
+export { getShippingOptionsByCoordinates } from "./engine/catalog/shipping"
+export {
+  getListingAreaForPublication,
+  loadListingPlaces,
+  resolveListingArea,
+  searchListingPlaces,
+} from "./engine/merchant/listing-area"
+export {
+  deliverQueuedProductDeletion,
+  getPendingProductDeletionJobs,
+  productDeletionJobToPublishResult,
+  startProductDeletionDeliveryWorker,
+} from "./engine/merchant/merchant-deletion-delivery"
+export { startProductListingDeliveryWorker } from "./engine/merchant/merchant-listing-delivery"
+export { fetchMerchantProducts } from "./engine/merchant/merchant-products"
+export {
+  type MerchantSetupReadiness,
+  loadShippingConfig,
+} from "./engine/merchant/merchant-readiness"
+export {
+  fetchMerchantShippingSettings,
+  publishMerchantShippingSettings,
+} from "./engine/merchant/merchant-shipping-settings"
+export { classifyMerchantTipPaymentError } from "./engine/merchant/merchant-tip-payment"
+export { getProductDeletionDelivery } from "./engine/merchant/product-deletion-delivery"
+export { buildProductFamilyChangePlan } from "./engine/merchant/product-editor"
+export {
+  getProductInboxPublishStep,
+  privateInboxSetupAllowsPublish,
+} from "./engine/merchant/product-inbox-readiness"
+export {
+  getProductListingDelivery,
+  getRejectedProductListingDeliveries,
+  getStagedProductListingDeliveries,
+} from "./engine/merchant/product-listing-delivery"
+export {
+  type ProductWriteDeliveryResult,
+  deliverSignedProductWriteBundle,
+  getRelayPublishDiagnosticsError,
+  signAndPublishProductWriteBundle,
+} from "./engine/merchant/product-publishing"
+export { repairSupersededStagedProductWrite } from "./engine/merchant/product-staged-repair"
+export {
+  type ShippingPolicyRevision,
+  fetchMerchantShippingPolicy,
+  publishMerchantShippingPolicy,
+  withdrawMerchantShippingPolicy,
+} from "./engine/merchant/shipping-policy"
+export {
+  type CommerceInboxSnapshot,
+  getCommerceInbox,
+} from "./engine/messaging/commerce-inbox"
+export {
+  type AccountInboxSendResult,
+  createAcceptedInboxSendCheckpoint,
+  sendAccountInboxRumor,
+} from "./engine/messaging/inbox-send"
+export { publishPrivateMessage } from "./engine/messaging/private-message-delivery"
+export {
+  createParticipantMessageRumor,
+  createPrivateMessageRumor,
+  createValidatedOrderRouteScope,
+} from "./engine/messaging/private-message-primitives"
+export {
+  appendConduitClientTag,
+  getConduitNip89AppDefinition,
+  getConduitNip89HandlerAddress,
+} from "./engine/runtime/nip89-app-identity"
+export { resumePendingOrderRelayDeliveries } from "./engine/runtime/order-relay-delivery"
+export {
+  type ProtectedReadPresentationState,
+  deriveProtectedReadPresentationState,
+  selectProtectedReadRows,
+} from "./engine/runtime/protected-read-state"
+export { type PublishWithPlannerResult } from "./engine/runtime/relay-publish"
+export { getCommerceReadRelayUrls } from "./engine/runtime/relay-settings"
+export {
+  getGlobalProductSearchQueryKey,
+  isMarketBrowseRefreshStale,
+  refreshMarketBrowseData,
+} from "./engine/shop/browse-model"
+export { captureCheckoutIntentFragment } from "./engine/shop/checkout-intent-stage"
+export { resolveCheckoutPaymentTarget } from "./engine/shop/checkout-payment-target"
+export {
+  type WalletBalanceState,
+  type WalletBudgetState,
+  initializeCheckoutShippingSession,
+  readCheckoutShippingCapabilityInitialization,
+} from "./engine/shop/checkout-session/index"
+export { getProductSourceRelayHintsByPubkey } from "./engine/shop/client-hydration"
+export { prepareGuestProjectTip } from "./engine/shop/guest-project-tip"
+export { armHudZapIntent } from "./engine/shop/hud-zap-intent"
+export {
+  type BuyerOrderRow,
+  findRequestedBuyerOrder,
+} from "./engine/shop/order-tracking/index"
+export {
+  type ProductCatalogReadInput,
+  getDefaultCatalogSource,
+  getProductCatalogQueryKey,
+  getProductCatalogReadScope,
+  isPerspectiveMarketplaceRead,
+  isProductDiscoveryReadIncomplete,
+  refreshProductCatalogSources,
+} from "./engine/shop/product-catalog-read"
+export {
+  type PreparedProjectTip,
+  prepareProjectTip,
+} from "./engine/shop/project-tip"
+export {
+  type PublicReadScope,
+  getPublicFeedReadScopeKey,
+} from "./engine/shop/public-feed-read-scope"
+export {
+  isSellerCatalogEvidenceIncomplete,
+  isSellerDirectoryUnavailable,
+} from "./engine/shop/seller-directory"
+export { getProductSelection } from "./engine/shop/variation-selection"
+export {
+  type WalletDescriptor,
+  getWalletDisplayLabels,
+  getWalletNetworkFromLightningConfig,
+  resolveWalletPaymentInstance,
+} from "./engine/wallet/index"
+export {
+  getCashAppLightningUrl,
+  getLightningNetworkMismatchMessage,
+  isInvoiceCompatibleWithCurrentNetwork,
+  validateLightningInvoiceForPayment,
+} from "./engine/wallet/lightning-network"
+export {
+  getNwcPaymentReadiness,
+  marketWalletPaymentCoordinator,
+} from "./engine/wallet/wallet-payment-coordinator"
 
-// Database
+// platform-web: browser storage, relays, signers
+export { getConfiguredPricingRateQuote } from "./platform-web/rates/btc-usd-rate"
+export { fetchSignedEventsFanoutDetailed } from "./platform-web/relay/relay-reader"
+export { refreshRelaySessionSettings } from "./platform-web/relay/relay-session"
+export { clearLocalKeyClipboard } from "./platform-web/signers/local-key-clipboard"
 export {
-  db,
+  AMBER_INSTALL_URL,
+  type SignerEnvironmentInput,
+  type SignerPlatform,
+  androidSignerConnectUrl,
+  claveConnectUrl,
+  getSignerPlatform,
+} from "./platform-web/signers/signer-platform"
+export {
   pruneCommerceCaches,
-  subscribeToWalletDescriptorChanges,
-  subscribeToShoppingCartChanges,
-  subscribeToProductCacheChanges,
   pruneShopperTrustSnapshots,
-  shopperTrustSnapshotIsExpired,
-  SHOPPER_TRUST_SNAPSHOT_MAX_ROWS,
-  SHOPPER_TRUST_SNAPSHOT_RETENTION_MS,
-  type StoredOrder,
-  type ConduitDB,
-  type EventMarketOrganizerStockPool,
-  type EventMarketOrganizerStockEntry,
-  type MerchantInventoryProduct,
-  type MerchantInventoryAssignment,
-  type StoredMessage,
-  type CachedProduct,
-  type CachedProductTombstone,
-  type CachedShippingOptionFrontier,
-  type CachedEventMarketEvidence,
-  type ProductDeletionDeliveryJob,
-  type ProductListingDeliveryJob,
-  type ProductListingDeliveryState,
-  type ProductListingRelayDelivery,
-  type ProductListingRelayDeliveryStatus,
-  type ProductListingRelayTarget,
-  type LocalProductWriteIntent,
-  type LocalProductWriteFrontier,
-  type LocalProductShippingJob,
-  type LocalProductStockCheckpoint,
-  type ProductDeletionDeliveryState,
-  type ProductDeletionRelayDelivery,
-  type ProductDeletionRelayDeliveryStatus,
-  type ProductDeletionRelayRole,
-  type ProductDeletionRelayTarget,
-  type CachedProfile,
-  type CachedOrderMessage,
-  type DeclaredInboxDeclarationEventEvidence,
-  type InboxDeclarationEventEvidence,
-  type InboxDeclarationEvidenceRecord,
-  type InboxDeclarationEvidenceState,
-  type MalformedInboxDeclarationEventEvidence,
-  type NormalizedInboxDeclarationPubkey,
-  type SignedEmptyInboxDeclarationEventEvidence,
-  type CachedNip05Verification,
-  type CachedShopperTrustCoverage,
-  type CachedShopperTrustSignal,
-  type CachedShopperTrustSignalState,
-  type CachedShopperTrustSnapshot,
-  type StoredPaymentAttempt,
-  type StoredMerchantPendingInvoice,
-  type StoredWalletCredential,
-  type StoredShoppingCart,
-  type OrderLifecycle,
-  type OrderLifecycleItem,
-  type OrderLifecyclePhase,
-  type OrderCheckoutMode,
-  type OrderPublicZapSigner,
-  type OrderBuyerIdentityKind,
-  type OrderGuestContact,
-  type OrderAddressValidity,
-  type OrderShippingZoneEligibility,
-  type OrderDeliveryRoute,
-  type OrderRelayDelivery,
-  type OrderRelayDeliveryRecord,
-  type OrderRelayDeliveryStatus,
-  type OrderDeliveryStatus,
-  type OrderInvoiceStatus,
-  type OrderPaymentStatus,
-  type OrderPaymentTarget,
-  type OrderProofDeliveryStatus,
-  type OrderZapReceiptStatus,
-} from "./db"
-
-// Context
+} from "./platform-web/storage-dexie/cache-maintenance"
+export { subscribeToProductCacheChanges } from "./platform-web/storage-dexie/database"
+export { deleteRetiredBrowserDatabases } from "./platform-web/storage-dexie/retired-databases"
+export { pruneExpiredGuestOrderData } from "./platform-web/storage-dexie/order-lifecycle"
+export { loadReceivedOrSentOrderMessageRows } from "./platform-web/storage-dexie/order-message-repository"
+export { readAuthSession } from "./platform-web/storage/auth-session-store"
+export { checkoutReferralSessionFence } from "./platform-web/storage/checkout-referral-session-store"
 export {
+  pruneExpiredCheckoutShippingSession,
+  writeCheckoutShippingSession,
+} from "./platform-web/storage/checkout-session-store"
+export { pruneExpiredSessionGuestOrderSigningIdentities } from "./platform-web/storage/guest-order-identity-store"
+export {
+  getStoredShippingConfigRaw,
+  saveShippingConfig,
+} from "./platform-web/storage/merchant-readiness-store"
+export {
+  ProductDraftStore,
+  clearProductVariationAuthoringState,
+  loadProductDraft,
+  loadProductVariationAuthoringState,
+  saveProductVariationAuthoringState,
+} from "./platform-web/storage/product-draft-store"
+export {
+  getShippingWeightUnitPreference,
+  saveShippingWeightUnitPreference,
+} from "./platform-web/storage/shipping-weight-unit-store"
+export { type ShopperPresetsUnlockPolicy } from "./platform-web/storage/shopper-presets-store"
+
+// wallets
+export { fetchLnurlPayMetadataFromUrl } from "./wallets/lightning-address/lnurl"
+export { nwcGetInfo, nwcPayInvoice } from "./wallets/nwc/nwc"
+export { hasWebLN } from "./wallets/webln/webln"
+
+// react: hooks and providers
+export {
+  type AuthContextValue,
   AuthProvider,
   useAuth,
-  hasNip07,
-  getAuthSignerReadiness,
-  isTransientNip07ConnectError,
-  type AuthStatus,
-  type AuthSignerReadiness,
-  type AuthContextValue,
-  type RemoteSignerRecoveryState,
-} from "./context/AuthContext"
+} from "./react/AuthContext"
 export {
   ConduitSessionProvider,
   useConduitSession,
-  type ConduitSessionContextValue,
-  type ConduitSessionProviderProps,
-} from "./context/ConduitSessionContext"
-
-// Hooks
-export { useProjectTipReceipt } from "./hooks/useProjectTipReceipt"
-export { useNip07Availability } from "./hooks/useNip07Availability"
+} from "./react/ConduitSessionContext"
+export { createProgressiveCatalogQuery } from "./react/progressiveCatalogQuery"
 export {
-  useProfile,
-  type UseProfileOptions,
-  type UseProfileResult,
-} from "./hooks/useProfile"
-export {
-  useNip05Verification,
-  type Nip05TrustStatus,
-  type UseNip05VerificationResult,
-} from "./hooks/useNip05Verification"
-export {
-  useUnreadDirectMessageCount,
-  type UnreadDirectMessageCountState,
-} from "./hooks/useUnreadDirectMessageCount"
-export {
-  getProfileSearchQueryKey,
-  selectProfileSearchPhaseResult,
-  useProfileSearch,
-  type UseProfileSearchOptions,
-  type UseProfileSearchResult,
-} from "./hooks/useProfileSearch"
-export {
-  getProfileQueryPerspectiveKey,
-  getProfileSingletonQueryKey,
-  useProfiles,
-  type UseProfilesOptions,
-  type UseProfilesResult,
-} from "./hooks/useProfiles"
-export {
-  useShopperTrustEvidence,
-  type UseShopperTrustEvidenceOptions,
-  type UseShopperTrustEvidenceResult,
-} from "./hooks/useShopperTrustEvidence"
-export {
-  prepareAccountNetworkPreferencesPresentation,
-  useAccountNetworkPreferences,
-  type AccountNetworkPreferencesState,
-  type AccountNetworkPreferencesStatus,
-  type UseAccountNetworkPreferencesResult,
-} from "./hooks/useAccountNetworkPreferences"
-export {
-  useAccountNetworkSettings,
-  type AccountNetworkMediaServerController,
-  type AccountNetworkReviewChangedObject,
   type AccountNetworkSettingsController,
-  type AccountNetworkSettingsOperationKind,
-  type AccountNetworkSettingsOperationPhase,
-  type AccountNetworkSettingsOperationView,
-  type PreparedAccountNetworkSettingsChange,
-  type PrepareAccountNetworkSettingsChangeInput,
-} from "./hooks/useAccountNetworkSettings"
+  useAccountNetworkSettings,
+} from "./react/useAccountNetworkSettings"
+export { useBrainstormVerification } from "./react/useBrainstormVerification"
+export { useBtcUsdRate, useDisplayBtcUsdRate } from "./react/useBtcUsdRate"
+export { useBuyerOrderDetail } from "./react/useBuyerOrderDetail"
+export { type BuyerOrders, useBuyerOrders } from "./react/useBuyerOrders"
+export { useCart } from "./react/useCart"
 export {
-  INBOX_DECLARATION_QUERY_KEY,
-  useInboxDeclaration,
+  type MerchantCartReadiness,
+  useCartLnurlPreflights,
+  useCartReadiness,
+  useMerchantLnurlPreflight,
+} from "./react/useCartReadiness"
+export { useCheckoutActions } from "./react/useCheckoutActions"
+export { useCheckoutIntentImport } from "./react/useCheckoutIntentImport"
+export { useCheckoutOffer } from "./react/useCheckoutOffer"
+export { useCheckoutSession } from "./react/useCheckoutSession"
+export { useCommerceInbox } from "./react/useCommerceInbox"
+export {
   type InboxDeclarationStatus,
-  type UseInboxDeclarationOptions,
-  type UseInboxDeclarationResult,
-} from "./hooks/useInboxDeclaration"
+  useInboxDeclaration,
+} from "./react/useInboxDeclaration"
 export {
-  useMediaServerPreferences,
-  type MediaServerDraftActionResult,
-  type MediaServerPreferenceViewStatus,
-  type MediaServerPreferencesView,
-  type MediaServerPublishPhase,
-  type UseMediaServerPreferencesOptions,
-  type UseMediaServerPreferencesResult,
-} from "./hooks/useMediaServerPreferences"
+  type AcceptedOrderNotice,
+  useMerchantOrder,
+} from "./react/useMerchantOrder"
+export { useMerchantOrderActions } from "./react/useMerchantOrderActions"
+export { useMerchantOrderStock } from "./react/useMerchantOrderStock"
+export { useMerchantOrders } from "./react/useMerchantOrders"
 export {
-  useProductImageUpload,
-  type ProductImageUploadController,
-  type ProductImageUploadRequest,
-} from "./hooks/useProductImageUpload"
+  MerchantPaymentAutomationProvider,
+  useMerchantPaymentAutomation,
+} from "./react/useMerchantPaymentAutomation"
 export {
-  useUpdateProfile,
-  type UseUpdateProfileOptions,
-} from "./hooks/useUpdateProfile"
+  MerchantReadinessProvider,
+  useMerchantReadinessState,
+} from "./react/useMerchantReadinessContext"
 export {
-  useProgressiveEventMarketDiscovery,
-  createProgressiveEventMarketDiscoveryQuery,
-} from "./hooks/useProgressiveEventMarketDiscovery"
+  type MerchantTrustContext,
+  useMerchantTrustContext,
+} from "./react/useMerchantTrustContext"
+export {
+  type Nip05TrustStatus,
+  useNip05Verification,
+} from "./react/useNip05Verification"
+export { useNip07Availability } from "./react/useNip07Availability"
+export { useNwcConnection } from "./react/useNwcConnection"
+export {
+  type OptimisticConversationMessage,
+  type OptimisticConversationScope,
+  type OptimisticMessageDeliveryState,
+  useOptimisticConversationMessages,
+} from "./react/useOptimisticConversationMessages"
+export { usePrivateInboxSetup } from "./react/usePrivateInboxSetup"
+export { useProductCartFulfillment } from "./react/useProductCartFulfillment"
+export { useProductImageUpload } from "./react/useProductImageUpload"
+export { useProfile } from "./react/useProfile"
+export { useProfileSearch } from "./react/useProfileSearch"
+export { getProfileSingletonQueryKey, useProfiles } from "./react/useProfiles"
+export { useProjectTipReceipt } from "./react/useProjectTipReceipt"
+export { useSelectedBuyerOrder } from "./react/useSelectedBuyerOrder"
+export {
+  ShopperPresetsProvider,
+  type ShopperPresetsUnlockState,
+  useShopperPresets,
+} from "./react/useShopperPresets"
+export { useShopperPricing } from "./react/useShopperPricing"
+export { useShopperTrustEvidence } from "./react/useShopperTrustEvidence"
+export { useSignerPairing } from "./react/useSignerPairing"
+export { useTimeBoundaryNow } from "./react/useTimeBoundaryNow"
+export { useUnreadDirectMessageCount } from "./react/useUnreadDirectMessageCount"
+export { useUpdateProfile } from "./react/useUpdateProfile"
 
-export { useCommerceInbox } from "./hooks/useCommerceInbox"
-
-export {
-  observeCheckoutSparkOperation,
-  type CheckoutSparkOperationStep,
-  type CheckoutSparkPerformanceObservation,
-  type CheckoutSparkPerformanceObserver,
-} from "./protocol/checkout-spark-performance"
-
-export * from "./protocol/public-feed-read-scope"
+// configuration and utilities
+export { buildBugReportUrl } from "./bug-report"
+export { conduitBuildInfo, getCommitUrl } from "./build-info"
+export { CANONICAL_APP_RELAY_DEFINITIONS, config } from "./config"

@@ -2,11 +2,6 @@ export {
   CheckoutPaymentProgress,
   type CheckoutPaymentProgressProps,
 } from "./CheckoutPaymentProgress"
-export {
-  EventFulfillmentChoice,
-  type EventFulfillmentSelection,
-} from "./EventFulfillmentChoice"
-export { EventGuestReceiptVerifier } from "./EventGuestReceiptVerifier"
 export { Avatar, AvatarImage, AvatarFallback } from "./Avatar"
 export {
   SearchSuggestions,
@@ -40,14 +35,6 @@ export {
   CollapsibleTrigger,
   type CollapsibleProps,
 } from "./Collapsible"
-export {
-  EventTimelineEntry,
-  EventTimelineLoading,
-  EventTimelineViewport,
-  type EventTimelineDateParts,
-  type EventTimelineEntryProps,
-  type EventTimelineViewportProps,
-} from "./EventTimeline"
 export { ShareLinkButton, type ShareLinkButtonProps } from "./ShareLinkButton"
 export {
   HoldToReleaseButton,
@@ -94,7 +81,6 @@ export { InputWithSuffix, type InputWithSuffixProps } from "./InputWithSuffix"
 export { Textarea, type TextareaProps } from "./Textarea"
 export {
   ConversationMessageBubble,
-  getConversationMessageDisplayContent,
   type ConversationMessageBubbleProps,
 } from "./ConversationMessageBubble"
 export { MessageComposer, type MessageComposerProps } from "./MessageComposer"
@@ -205,20 +191,12 @@ export {
   ClaveConnectButton,
   type ClaveConnectButtonProps,
 } from "./ClaveConnectButton"
-export { claveConnectUrl } from "./signer-platform"
-export {
-  EventMarketCard,
-  type EventMarketCardProps,
-  type EventMarketCardStatusTone,
-} from "./EventMarketCard"
-export { EventPageHeader, type EventPageHeaderProps } from "./EventPageHeader"
 export {
   NoSignerSetupGuide,
   SignerConnectPanel,
   SignerSwitch,
   SignerUnlockCard,
   isMobileSignerEnvironment,
-  type SignerEnvironmentInput,
   type SignerConnectPanelProps,
   type SignerSwitchProps,
   type SignerSwitchStatus,
@@ -232,13 +210,7 @@ export {
   DoubleSideStatusPill,
   type DoubleSideStatusPillProps,
 } from "./DoubleSideStatusPill"
-export {
-  OrderConversationMessage,
-  formatProductReference,
-  getConversationPreview,
-  type OrderAmountDisplay,
-  type OrderAmountFormatter,
-} from "./OrderConversationMessage"
+export { OrderConversationMessage } from "./OrderConversationMessage"
 export {
   OrderMessagesWidget,
   type OrderMessagesWidgetProps,
@@ -251,6 +223,11 @@ export {
   type LegalFooterProps,
 } from "./LegalFooter"
 export {
+  PRODUCT_PRIVACY_PATH,
+  PRODUCT_TERMS_PATH,
+  isProductLegalPath,
+} from "./legal-paths"
+export {
   PRODUCT_LEGAL_EFFECTIVE_DATE,
   PRODUCT_LEGAL_EFFECTIVE_DATE_LABEL,
   PRODUCT_LEGAL_LAST_UPDATED_DATE,
@@ -258,15 +235,12 @@ export {
   PRODUCT_LEGAL_VERSION,
   PRODUCT_LEGAL_VERSION_HISTORY,
   PRODUCT_PRIVACY_CANONICAL_URL,
-  PRODUCT_PRIVACY_PATH,
   PRODUCT_TERMS_CANONICAL_URL,
-  PRODUCT_TERMS_PATH,
   WEBSITE_PRIVACY_URL,
   WEBSITE_TERMS_URL,
   getProductLegalHostMode,
   isConduitProductLegalPreviewHostname,
   isOfficialProductHostname,
-  isProductLegalPath,
   type ProductLegalHostMode,
 } from "./ProductLegalVersion"
 export {

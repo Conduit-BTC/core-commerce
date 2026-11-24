@@ -1,0 +1,705 @@
+# Known issues
+
+Bugs and rough edges found during the restructure and deliberately not fixed
+yet. Money-path items are in `money-path-findings.md` and are not repeated
+here.
+
+## Triage (2026-11-23)
+
+**Update 2026-11-24:** items 1 to 9 are fixed at the owner's ruling (see
+`decisions-log.md`); items 10 to 12 are fixed for the template (`b4b5857f`,
+the apps keep Conduit by the owner's ruling). Item 1 was real but
+not reached by the apps' sends; item 9's end-to-end test found that the
+merchant side accepted any value as a payment secret, now checked against
+the invoice. The pinned behaviours "cancel keeps stock reserved", "manual
+confirmation reserves stock without publishing" and "the cart can be
+consumed twice after a pay-now error" are fixed too.
+
+The sections after this one keep every item as it was logged. This section
+sorts them. "Before launch" means before a shop built from the template takes
+real payments; it is a recommendation, not an owner decision.
+
+Fix before launch: money, stock, safety:
+
+1. A recipient's inbox list can make the sender connect to a private network
+   address (from the other refactor's notes; unchecked here). Inbox lists are
+   now created automatically, so check this first.
+2. Fiat decimal places come from the browser, so a price can differ 100-fold
+   between browsers (other refactor's notes; unchecked here).
+3. Cart-to-saved-order matching can miss, allowing a second order (other
+   refactor's notes; unchecked here).
+4. `bindCartItemsToFreshProductPricing`, the guard that binds cart prices to
+   the freshly fetched signed product, has no caller. Check whether checkout
+   binds prices some other way.
+5. `authorizeCurrentCheckoutItems` returns `ok` when a listing's stock
+   changed.
+6. The payment-proof evidence check counts an unknown verification state as
+   evidence.
+7. `isMerchantOrderPaid` treats any shipping update or a shipped or delivered
+   status as paid. This is the "tightening paid" item the owner deferred.
+8. A listing with no price tag displays as 10 USD but sorts as 1 sat; a
+   listing with an unknown visibility tag is public (other refactor's notes).
+9. Verification of a buyer's payment secret has never run with a wallet that
+   returns one, and mock mode has no buyer payment path. A real-payment run is
+   needed before launch either way.
+
+Fix before launch: the template carries Conduit's identity:
+
+10. The anonymous checkout hard-codes `https://shop.conduit.market/` and the
+    `conduit-market` client tag.
+11. The order notification links to `sell.conduit.market`; wallet messages say
+    "Market is using …"; payments are tagged with the app id `market`.
+12. `app.name` does not reach the static `index.html` titles, the logo, the
+    legal and About pages, or about 40 messages inside core.
+
+Fix later: everything else in the sections below. The display ones the
+owner's users will notice first: "Retry acceptance publication" always shown,
+"Waiting for merchant" after confirmation, the mock-mode "Payment sent"
+timeline, "Loading profile" forever without a profile, and the empty
+"Open orders" card on the seller dashboard.
+
+Resolved since they were logged:
+
+- The old `conduit` database is now deleted on first load (`6a85f8cf`).
+- The two Lightning address normalisers, the two `ShippingConfig` types, the
+  two exported `uniqueRelayUrls`, the three `getSessionStorage` copies, the six
+  `uniqueStrings` copies and the app's unused `inferMerchantOrigin` were merged
+  or deleted (`f485041c`, `189ffe0b`, `9825d471`).
+
+Not a bug:
+
+- "A recovery write for a receipt-only payment attempt sets the evidence to
+  empty": the same write replaces the stored invoice and payment secret, so
+  the evidence field still describes the record it sits on.
+- The order-run step that prints "STEP FAILED: isChecked timeout" (m4) looks
+  for a checkbox in a closed dialog; the publish succeeds. A tooling issue.
+
+## From the order and payment runs
+
+- Mock mode has no buyer payment path: the fake invoice is rejected by the
+  buyer app.
+- The merchant's automatic payment confirmation cannot match a pay-now
+  invoice. It only looks up invoices the merchant app created itself. The
+  Wallets page then says "The wallet could not check pending invoices"
+  although the wallet was never asked.
+- At least one wallet provider (coinos, over NWC) returns an internal ID in
+  place of the payment secret, so a buyer's proof can never be verified with
+  it.
+- Verification of a buyer's payment proof is untested with a real wallet. The
+  two-account payment run proved that money moved, but not that a proof can
+  be verified, because coinos returned an internal ID instead of a payment
+  secret. It still needs a run with a wallet that returns one.
+- The buyer is not told when their receipt carried no verifiable proof.
+- "Retry acceptance publication" is always shown on an accepted order.
+- The buyer's order header says "Waiting for merchant" after the merchant has
+  confirmed.
+- Pay-now says "Merchant returned a Lightning invoice" when the Lightning
+  address provider did.
+- "Some recent order updates may be missing" and "Finish order recovery" flash
+  right after a successful payment.
+- The order notification links to `sell.conduit.market` from a local build.
+- The Lightning address is published lowercased.
+- The product form only says an image URL must be https once one is typed.
+- The buyer app sends 2 to 3 wallet requests on each visit to cart, checkout
+  or orders.
+- The merchant wallet card says "Used for spending at checkout".
+- The merchant header shows "Loading profile" indefinitely when no profile
+  exists.
+- The market dev server binds to the LAN by default.
+- One load of the merchant Orders page hung past 30 seconds; not reproduced.
+
+## From the order run after the core split (2026-11-23)
+
+- In mock mode, after the merchant confirms payment by hand, the buyer's order
+  progress says "Payment sent: Payment of 4,300 sats was sent over Lightning"
+  and shows "Sending receipt to merchant" as in progress, although the buyer
+  never paid.
+- On an isolated local relay the buyer app's home page, with its default
+  "Following + Conduit" perspective, shows "Products couldn't be loaded. Retry
+  to check again." The merchant storefront and product pages load.
+- In mock mode the merchant can only send the fake invoice through the "Paste
+  BOLT11 manually" source unless a Lightning address or wallet is set up; the
+  pasted text is ignored and a fake invoice is sent.
+- A product image URL on `example.com` is refused as not a public network
+  destination.
+
+## From the app logic move (2026-11-23)
+
+Noticed while moving the apps' logic into core. None is fixed; none was
+caused by the move.
+
+Money and stock paths:
+
+- `bindCartItemsToFreshProductPricing` has no caller. Its comment describes
+  it as the guard that binds cart prices to the freshly fetched signed
+  product. Four related functions for authorized anonymous zap pricing are
+  also uncalled.
+- `authorizeCurrentCheckoutItems` returns `ok` when only a listing's stock or
+  title changed, because the cart fingerprint leaves them out. The
+  restructure map says it refuses on a stock difference.
+- Once a cart write fails, or four attempts in a row lose to another tab,
+  that tab keeps its cart in memory until reload. A purchase completed after
+  that removes the bought lines only in memory; the stored cart keeps them.
+- On the seller side two helpers normalise a Lightning address differently:
+  payment verification trims and lowercases, invoicing also validates. The
+  address status can say "match" for an address that invoicing then rejects.
+- In `verifyMerchantPaymentCandidates`, an error while publishing one
+  confirmation aborts the loop; later matches are not confirmed in that pass.
+- `findCandidate` takes the first buyer order message without checking its
+  order id against the conversation.
+- `hasAcceptedInvoiceInEncryptedHistory` compares invoices exactly, where
+  other comparisons trim and lowercase.
+- For a staged product write paired with a deletion, the repair can never
+  succeed: the storage function it calls always throws "Paired product
+  deletion needs manual reconciliation".
+- The staged write repair compares the merchant key exactly, while the
+  storage function it calls trims and lowercases it.
+- Each pending stock delivery store has its own in-memory fallback, so the
+  publish and repair paths do not share one with the Orders screen when
+  browser storage is unavailable.
+- The payment service calls storage directly, not through its dependencies
+  object, in five places (`runOrderPrivateFallback` when storage is
+  unavailable, `resendOrderProof`, `submitExternalPaymentProof`,
+  `deliverReceiptLinkedProof`, `prepareMerchantInvoicePaymentAction`), so
+  tests cannot replace storage there.
+- `installCheckoutIntentPurchase` returns "unchanged" after it refreshed the
+  line snapshots and raised the revision.
+- A checkout referral source must be the registrable domain itself;
+  `shop.example.com` is rejected and clears the binding.
+
+Structure left behind by the move:
+
+- Core holds two `ShippingConfig` types with different shapes, and two
+  exported `uniqueRelayUrls` functions with different behaviour (one
+  normalises, one only removes duplicates).
+- App identity is written into core: the wallet readiness messages say
+  "Market is using …", payments are tagged with the app id `market`, and
+  product drafts with `merchant`.
+- Two engine files import a type from `react/` (`InboxDeclarationStatus`).
+- `protocol/shipping/shipping-policy-form.ts` calls `crypto.randomUUID()`
+  for draft row ids, and some storage key strings are declared in
+  `protocol/` files beside the rules that use them.
+- `react/useShopperPricePreference.ts` holds browser-storage code and
+  module-level state.
+- `getSessionStorage` exists with the same text in three storage files;
+  `getConversationPreview` exists twice in `protocol/orders` with slightly
+  different output.
+- The buyer's Orders screen reads two database tables directly.
+- The seller app keeps an unused copy of `inferMerchantOrigin`.
+- A few comments travelled with the declaration below them and now sit in
+  the wrong file (the publishing workflow's header is at the top of
+  `protocol/orders/order-publish-rules.ts`). Header comments in five
+  characterization tests still name the old app paths.
+- `docs/architecture/restructure-map.md`, its JSON and
+  `money-path-findings.md` name files by their old app paths.
+
+Dead code (exported, used nowhere; each was already unused before the move):
+
+- Buyer: `getCartHudCheckoutCapability`, `requiresCheckoutOrderRecovery`,
+  `createGuestOrderSigningIdentity`, `readCheckoutShippingInitialization`,
+  `initializeCartRepository`, `createCheckoutReferralSessionFence`,
+  `settlePendingProgressiveRefreshes`, `fetchBuyerConversations`,
+  `fetchCachedBuyerConversations` (their file is imported by nothing),
+  `computeOrderTimelineStatuses`, `formatWalletMsatsAsSats`.
+- Seller: `getMerchantOrderRequiresShipping`, `deliverSignedProductEvent`,
+  `deliverSignedProductEventBundle`, `publishCanonicalProductEvents`,
+  `signAndPublishProductListing`, `prepareProductPublicationListings`,
+  `checkpointSignedOrderStockDelivery`, the three `resume…Deliveries`
+  functions, `publishMerchantInventoryProduct`, `saveProductDraft`,
+  `clearProductDraft`, `getProductPriceInputStep`,
+  `assertPublishableProductShippingCost`.
+
+Small:
+
+- `buildDefaultZapContent` ignores two of its parameters.
+- `deriveOrderHeaderStatus` and `getMerchantConversationStatusDisplay` each
+  end with two identical branches.
+- A comment in `runOrderPaymentInternal` is cut off mid-sentence.
+- `packages/ui/src/components/Skeleton.tsx` is not formatted.
+
+## From the settings and export steps (2026-11-23)
+
+- The seller dashboard's "Open orders" card is computed from `orderMessages`,
+  a table nothing writes any more; on current data the count is 0.
+- `fetchDashboardStatsFromCacheOnly` throws if a cached row's content is the
+  JSON text `null`.
+- `getOrderLifecycle` and `getOrderLifecycleRow` do the same thing; the buyer
+  orders screen imports both.
+- With `checkout.flows` set to pay now only, some text still mentions zap out
+  where it no longer applies, and the sentences pointing to "send the order
+  first" are removed by matching their exact wording, so a reworded message
+  would keep its pointer.
+- `app.name` does not reach the static `index.html` titles, the logo image,
+  the legal and About pages, or about 40 user-facing messages inside core.
+- `checkout.guest.enabled` does not affect tips from signed-out visitors.
+- A pure rule in `protocol/catalog` still defaults the catalog source to
+  "following" when none is passed; every caller passes one.
+- `payNow` creates a guest identity whenever there is no ready signer and
+  relies on the screen to keep other signed-out-like states away from it.
+- When `packages/core/dist` is missing, an app build falls back to core's
+  source without saying so.
+- The component kit's workbench is neither typechecked nor built by the
+  checks, so a later cut of the export list could break it unnoticed.
+- `db` is still exported by `src/internal.ts` and `src/db/index.ts` for the
+  ten test files that use it.
+
+## From the payment evidence change (2026-11-23)
+
+- A buyer's valid payment secret does not make the merchant's side show the
+  order as paid; only the merchant's wallet check or manual confirmation
+  does. Letting a matching payment secret count on the merchant's side would
+  also accept the order and consume stock, so it was left for a decision.
+- In mock mode the buyer's timeline says "Payment sent … COMPLETE" and
+  "Sending receipt to merchant: IN PROGRESS" although the buyer never paid,
+  which now sits next to "Paid: confirmed by the merchant".
+- An order that is paid only because of a shipping update or a shipped or
+  delivered status shows no evidence line; neither does one paid from the
+  buyer's proof with no local record.
+- The screens cannot tell an explicit merchant confirmation from an older
+  paid message without the field.
+- A recovery write for a receipt-only payment attempt sets the evidence to
+  empty, which would replace a payment-secret value recorded earlier for the
+  same order.
+- A saved wallet-confirmation checkpoint from before this change no longer
+  matches on replay and stops that automation run (development profiles on
+  this branch only).
+- The rule that a wallet confirmation must carry evidence
+  "merchant_wallet" has no unit test of its own.
+
+## From the automatic inbox work
+
+- Two tabs checking out at once can each sign an inbox list.
+- Checkout now waits for the inbox lookup (cached 5 minutes when present;
+  otherwise up to about 9 seconds).
+- A pending inbox publication can only be retried from Network settings.
+- Two comments still say Network settings is the only place that publishes
+  the inbox list.
+
+## From the root splits
+
+- `bun run smoke:nip42` fails, and failed before the restructure.
+- `VITE_LIGHTNING_NETWORK` is not validated; an unknown value makes every
+  invoice a network mismatch.
+- The relay-map banner prints to the console in production builds.
+- Core still reads the environment directly in `build-info.ts`,
+  `pricing/rates.ts` and `context/AuthContext.tsx`.
+- `protocol/` holds four module-level caches besides the verified-event table,
+  against the blueprint's "one table" rule.
+- Nine type-only imports still point out of `protocol/`.
+
+## From the storage step
+
+Noticed while moving the database code; none was caused by the move unless it
+says so.
+
+- The old `conduit` database stays in any browser profile that ran an earlier
+  build, including its wallet credentials, orders and messages. Nothing
+  deletes it.
+- Browser storage that pairs with database rows (for example the cart cut-over
+  marker in localStorage) was not checked against the new, empty database.
+- `recoverMerchantInventoryProduct` reads `input.db` twice instead of once; a
+  caller that swapped the handle mid-call would see a difference. No caller
+  does.
+- Local profile search scans the first 5,000 cached profiles in pubkey order,
+  not the most recent, and the profile cache is never pruned; past 5,000 rows
+  the rest are silently skipped.
+- The seller lookup in profile search loads whole product rows only to collect
+  their pubkeys.
+- Saving a follow list as "best effort" still fails when the first read of the
+  stored row fails: the read happens before the try block, so the call rejects
+  even when the write is not required.
+- `dedupeUrls` (protocol/network/cached-relay-list.ts) duplicates
+  `uniqueRelayUrls` (protocol/network/relay-url.ts).
+- `legacy/index.ts` exports `./follows` twice.
+- A stored account-network row that fails normalisation throws inside the live
+  subscription's handler; `onError` is not called and the error surfaces as an
+  unhandled rejection.
+- Recording an inbox cut-over readback rethrows on an unverifiable stored row,
+  while the batch merge and the relay-list reconcile treat such a row as
+  absent and overwrite it.
+- The account-network mutation repository reads its three tables before the
+  transaction outside any transaction, and only rejects changed signed events;
+  the owner and inbox repositories reject any change to the row.
+- A stage with no publish targets throws a plain Error, not the typed
+  `no_publish_targets` error.
+- Three pubkey normalisers, three timestamp assertions and three
+  same-signed-event comparisons duplicate each other across the
+  account-network files.
+- The shipping tombstone write compares stored rows with re-verified rows by
+  JSON text, so a stored row whose signed event has its properties in another
+  order makes every later write for that id fail with "changed during read".
+- storeCachedProducts notifies revision observers inside its transaction,
+  before the write; when the write then fails, subscribers have been told of a
+  revision that was not stored.
+- fetchMerchantShippingSettings can report a stored event as retained after
+  the row was deleted between its two reads.
+- Loading cached products or tombstones with an empty author list returns
+  every row.
+- Product tombstone reads also load and verify shipping tombstone rows (same
+  table) before discarding them.
+- Two `uniqueStrings` helpers with different behaviour (one sorts, one trims
+  and drops empties) and two near-identical tombstone selectors now sit in
+  protocol/shipping and protocol/catalog.
+- recordPrivateDelivery does not check claim ownership: after another tab
+  takes the claim mid-publish, the losing tab still writes the job and state
+  into the row; only the release then fails, and that error hides the publish
+  error.
+- recordPrivateDelivery saves the publisher's delivery object unfiltered, so a
+  relay outside the plan stays in the saved successful relays.
+- An exact replay that gets no acknowledgement overwrites the leg's saved
+  delivery with the empty outcome while the row stays accepted.
+- A first leg that settles with no acknowledgement releases the claim for the
+  whole job although later legs have not been attempted.
+- A saved paid confirmation asked for again with another delivery mode throws
+  "Saved paid confirmation binding changed" (delivery is checked on read but
+  is not part of the intent hash).
+- CommerceInboxStore.deleteRecords writes tombstones and then updates records
+  one by one outside any transaction, and writes a tombstone for whatever
+  author is passed.
+- A complete recent window on a relay with no stored range writes no range
+  row, so that relay is missing from the history ranges until a partial window
+  or an older page.
+- Two checks can never fire: the "belongs to another account" check in
+  retryPrivateDeliveries and the heartbeat's check of its own lost flag.
+- Listing delivery runs its relay pairs concurrently and rejects on the first
+  failure while the other pairs keep running; they can still publish and write
+  outcomes after the caller saw the error and the lock was released.
+- Deletion delivery: when the lease is lost mid-run a non-ACK outcome is
+  dropped but the relay stays pending with the attempt counted, and the
+  rejection backoff no longer applies.
+- In the outbox insert race with a different plan the caller gets the raw
+  Dexie ConstraintError, not the "already exists with a different immutable
+  intent" error.
+- A listing job becomes delivered once one relay has every event; its other
+  pending pairs drop out of the pending list.
+- The current-revision check lives only in the Dexie claimReplayAttempt; an
+  injected repository without that method publishes with no local product
+  revision check.
+- The shipping outbox snapshot reads each frontier row twice and scans the
+  whole write-intents table; listPendingIds loads the whole shipping outbox
+  including finished jobs.
+- Clone and signed-event comparison helpers exist in near-identical copies
+  across protocol/catalog, protocol/shipping and protocol/kernel.
+- The order relay delivery repository's update writes the row back even when
+  the updater returns it unchanged, so every refused begin or retry is a
+  write.
+- An order delivery retry that finds no admissible relay still takes the lease
+  and increments the retry count although nothing was attempted.
+- beginOrderRelayDeliveryAttempt reports "could not acquire its staged relay
+  plan" when the real cause is the session changing inside the update.
+- acceptMerchantOrder runs the same tombstone query once per order item and
+  reads each product row three times, the first two outside any transaction.
+
+## From the core split
+
+Noticed while splitting the legacy files; none was caused by the move.
+
+- The payment-proof evidence check accepts any verification state other than
+  `verification_failed` and `disputed`; the schema allows any non-empty
+  string, so an unknown state counts as evidence. (The check being
+  presence-only is already in the money-path findings.)
+- The last return of `parseOrderMessageRumorEvent` is unreachable;
+  `messageBase` sets the recipient to an empty string when there is no `p`
+  tag.
+- `isMerchantOrderPaid` returns true for any shipping update or a shipped,
+  complete or delivered status, with no payment confirmation observed.
+- In the order summary, `accepted` and `paymentConfirmed` stay true after a
+  later cancellation; `invoiceAmount` falls back across sats, msats and a raw
+  amount, mixing units; currency defaults to USD when there is no order
+  message.
+- `getOrderStatusDisplay` returns the shared display table entry by reference.
+- `decodeCommerceMessageRumor` guards `rumor.tags ?? []` one line after
+  already reading `rumor.tags`.
+- Eight functions in `engine/wallet/lightning-network.ts` share names with the
+  pure ones in `protocol/checkout/lightning-invoice.ts` but have different
+  signatures; the package root exports the config-bound ones.
+- `waitForZapReceipt` can run about 3.5 seconds past its timeout, and a
+  timeout of 0 still does one read.
+- Two different NIP-09 deletion rules: the anonymous checkout bounds both `e`
+  and `a` tags by timestamp and compares the address exactly; order acceptance
+  bounds only `a` tags and lowercases author and event id.
+- The anonymous checkout hard-codes `https://shop.conduit.market/` and the
+  `conduit-market` client tag; a quote with source `env` is rejected as
+  "stale"; a missing rate with fiat shipping surfaces as "requires
+  merchant-coordinated shipping".
+- `getMerchantOrderDeliveryRecipients` has no production caller.
+- `getPaidInvoiceConfirmationRumor` turns every validation failure into "Saved
+  paid confirmation binding changed".
+- `merchantAcceptanceBinding`, a pure hash helper, sits in a storage file
+  (`merchant-acceptance-privacy.ts`) and keeps
+  `matchesMerchantOrderAcceptance` and the acceptance bindings out of
+  `protocol/`.
+- About 600 lines of pure scoring, parsing and merge helpers stay inside
+  `engine/merchant/shopper-trust.ts` (and smaller clusters in other engine
+  files) because they are private to one workflow; moving them to `protocol/`
+  means exporting them.
+- `applyShopperRelayTransportAuthority` and `applyShopperTrustRelayAuthority`
+  have identical bodies; three owner-relay-authority readers are
+  near-duplicates; three hex-pubkey normalisers behave differently (null,
+  throw, case-insensitive).
+- `preserveStrongestOwnFollowList` stamps `cachedAt` with `Date.now()`
+  although a `now` parameter is in scope.
+- `storeCachedDirectMessages` looks up the ambient signer at write time and
+  returns silently when signed out, the hazard the order-message path avoids.
+- `ConversationListQuery.textQuery` exists and the capability says text search
+  is supported, but no conversation read applies it;
+  `getDirectMessageConversationList` ignores `limit` and `counterpartyPubkey`;
+  `DirectMessageThreadQuery.limit` is never applied.
+- Three test-override fields in commerce are never read
+  (`deleteCachedDirectMessages`, `persistProtectedInboxMessages`,
+  `persistLegacyDirectMessages`).
+- `uniqueStrings` exists as six identical private copies and `getTagValue` as
+  two across the engine files.
+- `tests/core-boundaries.test.ts` uses `legacy/commerce.ts` as its example of
+  an unchecked path; the file no longer exists.
+- Sign-in session storage: `writeAuthSession` and `bumpAuthRevision` do not
+  read back and report success when a write is silently dropped;
+  `revokeAuthSessionAuthority` reports `freshRevisionPersisted: false` and
+  `authorityRevoked: true` with no marker written when the record is absent or
+  replaced; `writePendingLocalKeyRemoval` stores a literal `null` and returns
+  true for a session that does not re-parse; `clearPendingLocalKeyRemoval`
+  returns true while `removalPending` stays on the auth record; revocation
+  markers are never removed; `cleanupInvalidatedAuthSession` erases an
+  unparsable stored record as if it were the expected session;
+  `authSessionsEqual` is key-order sensitive.
+- `bumpAuthRevision` and `markAuthSessionRevoked` have no caller outside their
+  own file.
+
+## Reported by the other refactor's notes, not yet checked here
+
+- A listing with an unknown or duplicated visibility tag is treated as public.
+- A listing with no price tag displays as 10 USD but sorts as 1 sat.
+- A cart storage failure leaves the tab in memory-only mode until reload.
+- One refused cart line hides the whole cart.
+- Fiat decimal places come from the browser, so some currencies can differ
+  100-fold between browsers.
+- Cart-to-saved-order matching can miss, allowing a second order.
+- A recipient's inbox list can make the sender connect to a private network
+  address. Check this first, since inbox lists are now created automatically.
+
+## Copies left apart (2026-11-23)
+
+Same-name copies that behave differently where it can matter. None was
+merged; each needs a ruling. The recommendation is in brackets.
+
+- Merged or renamed on 2026-11-24 at the owner's ruling, as recommended:
+  `parseGetInfoResult` (the buyer session keeps the wallet's `lud16`),
+  `getTagValue` (the anonymous zap checkout skips a tag with no value),
+  `hasProfileContent` (the engine cleans picture and banner first),
+  `PRODUCT_ADDRESS_PATTERN` (`[\s\S]+`), `NATURAL_COLLATOR` (`"en"`),
+  `HEX_64` (one strict constant in `protocol/kernel/hex.ts`; product deletion
+  still accepts uppercase by lowercasing first) and `normalizePubkey` (four
+  copies became `normalizeHexPubkey`; the three that throw became
+  `requireShopperPubkey`, `requireSignerPubkey` and `requireAccountPubkey`;
+  the one that only lowercases became `lowercasePubkey`). No existing test
+  covered these behaviour changes.
+- Left apart on purpose, with different jobs: `isApprovedPersistedRelayTarget`
+  (listing and deletion jobs admit different relays), `createLookupEvidence`,
+  `normalizeAccountRelayUrl`, the media-server `normalizeRetainedRelayUrls`,
+  and `normalizeRelayOutcomes` (merging would make inbox errors name the
+  owner relay list).
+- Display copies blocked by the root name list: `formatSats` (the seller's
+  chart rounds), `titleCase`, `getConversationPreview` (a test pins the
+  wording), `withTimeout`, `sameSignedEvent`.
+
+## From the seller orders screen (2026-11-24)
+
+Logged while moving the seller Orders screen into `engine/merchant/fulfilment`
+and the four `useMerchantOrder*` hooks. Each is unchanged by the move unless
+its bullet says otherwise. "Pinned" means a case in
+`tests/merchant-order-fulfilment.scenario.test.ts` asserts today's behaviour,
+so a fix has to change that case.
+
+- After a status, invoice, payment, reopen, shipping or message action, the
+  Orders screen and the payment automation provider refresh the
+  `merchant-order-messages` and `merchant-order-messages-live` queries. No
+  query uses those keys, so the refreshes do nothing.
+- Cancelling or declining an accepted order does not release the stock
+  reserved at acceptance. No code path releases it. Pinned (T2).
+- Confirming payment by hand on an order that is not yet accepted (offered
+  once the buyer reports payment) reserves the stock but neither republishes
+  the listing nor sends `accepted`; the listing waits for "Retry acceptance
+  publication". The notice still says "Signing and delivery may still be
+  pending" although neither is scheduled. Pinned (T4).
+- "Retry acceptance publication" runs outside the order action lock, does not
+  count as a pending action and is not reset when the signer changes, so it
+  can run beside an accept. Messages and manual stock updates also run outside
+  the lock.
+- The accepted-inventory notice (for example "Accepted inventory updates
+  published.") is not cleared when another order is selected, so it shows on
+  the next accepted order.
+- A failed listing publish during acceptance is swallowed by core, so
+  "Accepted locally. Inventory publication needs retry." only appears after a
+  signer session change. Pinned (T7).
+- The filter that drops already-settled pending stock deliveries exists three
+  times: `getUnsettledStockDeliveries`, which the per-order reset now calls,
+  and two inline copies in the settle and recover steps of
+  `stock-settlement.ts`.
+- Every invoice error, including "not eligible" and "no reply inbox", is shown
+  as the invoice source's generic message. Pinned (T3).
+- The screen built two throwaway stock stores on every render. Gone with the
+  move: the hooks build the three stores once per mount with
+  `createMerchantFulfilmentStores`.
+- The saved-invoice query key holds a token per conversation object, and the
+  inbox hands over new objects on every refresh, so each refresh reads the
+  saved invoice status again.
+- The acceptance publication file was the only user of the
+  `@conduit/core/protocol/kernel/verified-event` subpath, and with the screen
+  the only user of 14 root names. Gone with the move: the file is in core, and
+  the subpath and the 14 names left the package's public surface.
+- Known before: "Retry acceptance publication" is shown whenever accepted
+  inventory is saved, and `canMerchantIssueOrderInvoice` ignores
+  `invoiceSent`.
+- Moving the two app files into core needed one more root name than the
+  design counted, `resumeAcceptedOrderPublication`, because the screen still
+  called the acceptance wrapper. That name left the root again in this step.
+- A `refund_requested` status counts only when the merchant signs it; a
+  buyer-signed one is ignored. The scenario publishes it as the merchant.
+- While a stock delivery is pending, its line is hidden from the stock
+  adjustments (the pending adjustment counts as applied), not just disabled.
+  The session key hides it as well, so two locks do one job. Pinned (T8).
+- Without the shared order action lock, an accept and a cancel of the same
+  order at once hung under the in-memory test database instead of failing.
+  This was seen only in tests, but it shows the lock is what keeps those
+  writes apart.
+- `protocol/catalog/product-delivery-notice.ts` type-imports two delivery
+  result types from engine. Moving those types into protocol would remove two
+  tolerated boundary lines.
+- `MerchantOrderScope.isCurrentSelectedOrder` is never read by the engine; the
+  hooks call the function directly.
+
+## From the checkout screen (2026-11-24)
+
+Logged while moving the buyer checkout screen into
+`engine/shop/checkout-session` and the `useCheckout*` hooks. Each is
+unchanged by the move unless its bullet says otherwise. "Pinned" means a
+case in `tests/checkout-session.scenario.test.ts` asserts today's behaviour,
+so a fix has to change that case.
+
+- `assertCheckoutItemsAvailable` is never given its `rateEvidenceRefresh`
+  argument, so its rate refresh branch and the rate update it would show
+  (`showReviewedRate` in the checkout scope) never run.
+  `resolveCheckoutOrderAttempt`'s `isCurrent` argument is never passed by
+  checkout either.
+- Order first and pay now each build the order message and the saved order
+  record, and the two copies differ: order first leaves `pricingQuote` out
+  of both; with shipping coordinated with the merchant, order first sends no
+  shipping cost in the message but saves 0 in the record; both start the
+  message as kind 16 and then set it to the order kind. T1 to T3 pin what
+  each flow sends in their cases, not these differences.
+- `validateCheckoutDetails` repeats the screen's live field check
+  (`liveShippingErrors`, now in `useCheckoutOffer`), and order first tests
+  `checkoutEvidenceIsChecking` twice, once inside the submit check and once
+  after it.
+- The two failure branches of order first and pay now are near copies. After
+  a relay accepted the order, pay now's failure branch consumes the cart and
+  opens Orders but neither clears the recovery marker nor starts payment
+  (Orders "continue checkout" does both); order first clears it. When the
+  failure is a buyer session change, pay now consumes nothing, pays nothing
+  and releases the lock. Pinned for the session change (T1).
+- If the awaited navigation to Orders rejects after a successful pay now,
+  the failure branch consumes the same cart claim a second time. Harmless
+  unless that purchase grew in between.
+- Order first clears the saved delivery details before its session check,
+  pay now after it, so a session change in pay now leaves the buyer's
+  address in session storage until it expires. Pinned for pay now (T1).
+- Order first records the Lightning address the screen rendered; pay now
+  reads the merchant's profile again and records that one. Pinned (T1, T2).
+- `autoZapStartedRef` is never reset, so a second `?intent=zap` on the same
+  mounted checkout is ignored and stays in the URL.
+- The saved-order recovery lookup runs again on every cart change
+  (`cart.mutationSequence` is in its scope); a signed-in buyer with nothing
+  in the registries has every saved order scanned each time.
+- Focus on the first invalid field uses hard-coded input ids, which now sit
+  in core (`useCheckoutActions`). A screen that renames an input loses the
+  focus silently; the template's `AGENTS.md` says to keep the ids.
+- `pricingPreview` keeps the `Date.now()` of its memo, so a quote turns
+  stale only when the items or the rate change, not with time.
+- Dropping an armed zap out when the signer is lost is written twice, in
+  `useCheckoutSession` and in the zap out gate in `useCheckoutActions`, with
+  the same message.
+- Dead or stale bits: `CheckoutMode`'s `"checkout"` member, the
+  `guestZapMode` constant, orphan doc comments (one above
+  `CHECKOUT_PRICE_REFRESH_RETRY_MS`, now in `useCheckoutOffer.ts`, describes
+  something else), and the `"shipping"` and `"payment"` steps, which render
+  the same.
+- `engine/shop/checkout-session.ts` and the folder the plan named for the
+  workflow had the same name. Handled when the move started: the file is
+  `checkout-session/shipping-draft.ts`.
+- The template's README "Known limits" still said the orders screen held
+  its logic, and the plan's screens section said "not done". Both updated
+  with this move.
+- Pay now creates a guest identity whenever there is no ready signer, so a
+  signed-in account whose signer is disconnected can send as a guest.
+  `authorizeCurrentCheckoutItems` returns `ok` when only the stock changed.
+  `bindCartItemsToFreshProductPricing` has no caller. With pay now as the
+  only flow, some text still says "zap out". (Known before.)
+- Order first consumes the cart before it clears the recovery marker. If the
+  buyer session changes between the two checks in
+  `resolveCheckoutOrderAttempt`, the marker is put back and the attempt kept
+  although the cart is already consumed. Pinned (T7).
+- The order message checkout builds had no test. T1 to T3 now pin it.
+- The three hooks each take one unbroken stretch of the old component, so
+  `useCheckoutOffer` (8 places) and `useCheckoutActions` (3) call state
+  setters and refs that `useCheckoutSession` declares. The hooks lint rule
+  treats those as stable only in the hook that declares them, so those deps
+  arrays carry a disable line; the arrays are the screen's. Moving a state
+  next to the effects that set it would remove some of the lines; the
+  setters the session's owner reset also calls would keep theirs.
+- `useCheckoutSession.ts` (560 lines) and `useCheckoutOffer.ts` (538) are
+  over the 500-line limit for new files and need the owner's override, as
+  `useMerchantOrder.ts` (529) and `pay-now.ts` (651) did. Splitting them
+  further would break the stretches that keep the effect order.
+- The checkout link import (`useCheckoutIntentImport`, now in core) still
+  has no test.
+- The root names from the readiness hook and the stock messages that the
+  move into core added had never been exported from `./internal`. Five left
+  the root in this move, so the whole group (nine names) is now exported
+  from `./internal`.
+- The package root still exports `ConduitBrowserLocation` and
+  `inferConduitAppOrigin`, which no app, `ui` or template file imports. They
+  were unused before the checkout work and were left.
+
+## From the real-payment run (2026-11-24)
+
+Run with the owner's coinos wallets on a controlled relay (Vite mock mode for
+relay isolation, `VITE_LIGHTNING_NETWORK=mainnet`), 21-sat orders. Pay now,
+retry after a failure, merchant invoice, resend invoice, cancel and reopen,
+shipping and completion all worked with real money. Found:
+
+- NWC provider compatibility (coinos, 2026-11; recheck with the new coinos
+  version and other providers): no payment secret after `pay_invoice`; an
+  unrecognised error code for an empty wallet (the payment shows unclear);
+  `lookup_invoice` without a numeric amount (fixed); relay disconnects shown
+  raw as "No Promise in Promise.any was resolved" with the wallet
+  "Unavailable" until refreshed.
+- Fixed from this run: the checkout's first zap failing as "not reachable";
+  unclear payments with no way to pay; merchant invoices not payable with a
+  connected wallet; cancel not releasing stock; manual confirmation not
+  publishing stock; automatic confirmation never working with coinos.
+- Fixed at the owner's ruling: the buyer can report a payment from the
+  unclear state (refused once that invoice has expired, unlike the manual
+  path); an order shipped by another client without "paid" offers
+  "Confirm payment received".
+- A simple listing with spec tags that enters the cart through a checkout
+  link always reads "changed" at checkout (the import keeps the specs, the
+  rebuild drops them); the product page path is fine.
+- The market products page lists only curated and followed sellers (by
+  design); the merchant's share link points at `shop.conduit.market`
+  (the merchant app keeps Conduit's addresses by the owner's ruling).
+- From the template rebrand (`b4b5857f`), open for the owner:
+  - Tips still pay Conduit's fixed address with Conduit's text. The template
+    turns tips off; a recipient setting, or dropping tips from the
+    template, is the owner's call.
+  - The template ships Conduit's curated seller list
+    (`src/data/market-merchants.json`), so a new shop shows Conduit's sellers
+    under "curated" until the owner edits it.
+  - A template shop's order notification has no seller-app link (no
+    `sellerAppUrl` by default), so Conduit's merchant app shows it as an
+    ordinary message, not a machine notification. The order itself arrives
+    as usual (order run in template mode).
+  - Nostr wire names shared with seller apps (`conduit` protocol tag,
+    shipping d-tags, `conduit-order-notification`) keep "conduit": changing
+    them would break orders between apps.
+- Reads still allow private `wss` hosts for foreign read grants; every
+  production read source filters to public hosts first.

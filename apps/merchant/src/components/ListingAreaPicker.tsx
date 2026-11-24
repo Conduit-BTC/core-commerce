@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react"
-import { SHIPPING_COUNTRIES } from "@conduit/core"
-import { Button, Combobox, Label } from "@conduit/ui"
 import {
+  SHIPPING_COUNTRIES,
   formatListingPlace,
   loadListingPlaces,
   searchListingPlaces,
   type PlaceRow,
-} from "../lib/listingArea"
-import { US_LISTING_AREA_STATES } from "../lib/usListingAreaStates"
+  US_LISTING_AREA_STATES,
+} from "@conduit/core"
+import { Button, Combobox, Label } from "@conduit/ui"
 
 const countryOptions = SHIPPING_COUNTRIES.map((country) => ({
   value: country.code,

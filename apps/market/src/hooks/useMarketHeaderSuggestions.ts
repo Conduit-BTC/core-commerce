@@ -1,26 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { normalizePubkey } from "@conduit/core"
-
 import {
-  ACCOUNT_SUGGESTION_LIMIT,
-  limitAccountMatches,
-} from "../lib/accountSearch"
-import {
+  normalizePubkey,
   getCategorySuggestionOptions,
   normalizeFacetValues,
-} from "../lib/facets"
+  type ProductCatalogSourceMode,
+  ACCOUNT_SUGGESTION_LIMIT,
+  limitAccountMatches,
+  isRemoteMarketSearchEligible,
+  MARKET_SEARCH_SETTLE_MS,
+} from "@conduit/core"
+
 import {
   buildMarketHeaderSuggestionModel,
   describeMarketHeaderSearchEmptyState,
   describeMarketHeaderSearchEvidence,
   getCategoryBrowseSearch,
 } from "../lib/marketHeaderSearch"
-import type { ProductCatalogSourceMode } from "../lib/productCatalogRead"
-import {
-  isRemoteMarketSearchEligible,
-  MARKET_SEARCH_SETTLE_MS,
-} from "../lib/searchPolicy"
 import { useSellerDirectory } from "./useSellerDirectory"
 
 export function useMarketHeaderSuggestions(input: {

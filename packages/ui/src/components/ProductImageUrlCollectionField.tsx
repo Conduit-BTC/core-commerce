@@ -9,6 +9,7 @@ import {
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import {
+  config,
   MAX_PRODUCT_IMAGE_CANDIDATES,
   ProductImageUploadError,
   getProductImageUploadErrorMessage,
@@ -770,15 +771,15 @@ export function ProductImageUrlCollectionField({
 
       <div className="grid gap-2">
         <div className="text-xs font-medium text-[var(--text-primary)]">
-          Conduit Market card preview
+          {config.app.name} Market card preview
         </div>
         <div className="max-w-sm overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
           <ProductImageFrame image={previewImage} title={previewTitle} />
         </div>
         <p className="text-pretty text-xs leading-5 text-[var(--text-muted)]">
-          Conduit Market cards use a centered 4:3 crop. The complete image
-          appears on the product page. Other Nostr clients may display images
-          differently.
+          {config.app.name} Market cards use a centered 4:3 crop. The complete
+          image appears on the product page. Other Nostr clients may display
+          images differently.
         </p>
       </div>
 

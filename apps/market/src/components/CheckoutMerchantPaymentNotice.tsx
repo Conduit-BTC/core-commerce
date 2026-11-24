@@ -1,14 +1,17 @@
+import type { MerchantPaymentReadiness } from "@conduit/core"
 import { AlertTriangle, LoaderCircle } from "lucide-react"
-import type { MerchantPaymentReadiness } from "../lib/merchant-payment-readiness"
 
 export function CheckoutMerchantPaymentNotice({
   state,
   isGuestCheckout,
+  orderFirstOffered = true,
 }: {
   state: MerchantPaymentReadiness
   isGuestCheckout: boolean
+  /** False when the app does not offer the order-first flow. */
+  orderFirstOffered?: boolean
 }) {
-  if (state === "not_required" || state === "ready") return null
+  if (state === "ready") return null
 
   const checking = state === "checking_profile" || state === "checking_endpoint"
   const title =
@@ -23,11 +26,13 @@ export function CheckoutMerchantPaymentNotice({
             : "Merchant Lightning endpoint could not be reached"
   const description = checking
     ? state === "checking_profile"
-      ? "This profile lookup is separate from the product and pickup checks."
+      ? "This profile lookup is separate from the product checks."
       : "The profile has a Lightning Address, but direct payment is not ready until its endpoint responds."
-    : isGuestCheckout
-      ? "Connect a signer to send the order and arrange payment with the merchant."
-      : "You can still send the order first and arrange payment with the merchant."
+    : !orderFirstOffered
+      ? "This order cannot be paid at checkout until that changes."
+      : isGuestCheckout
+        ? "Connect a signer to send the order and arrange payment with the merchant."
+        : "You can still send the order first and arrange payment with the merchant."
 
   return (
     <div

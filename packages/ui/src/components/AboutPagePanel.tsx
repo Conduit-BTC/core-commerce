@@ -52,7 +52,7 @@ export interface AboutPageContributorSnapshot {
   contributors: readonly AboutPageContributor[]
 }
 
-export interface AboutPageProtocol {
+interface AboutPageProtocol {
   name: string
   description: string
   href: string
@@ -60,11 +60,14 @@ export interface AboutPageProtocol {
 
 export interface AboutPagePanelProps {
   appName: string
+  /** The store name, used in the "How it works" text. */
+  storeName: string
   appDescription: string
   buildInfo: AboutPageBuildInfo
   commitUrl: string | null
   identity: AboutPageIdentity
   contributors: AboutPageContributorSnapshot
+  /** Where to report a problem; "" when there is nowhere to report. */
   supportUrl: string
   protocols: readonly AboutPageProtocol[]
   logoSrc?: string
@@ -72,7 +75,7 @@ export interface AboutPagePanelProps {
   className?: string
 }
 
-const DEFAULT_REPOSITORY_LABEL = "Conduit-BTC/conduit-mono"
+const DEFAULT_REPOSITORY_LABEL = "Not named in this build"
 const DEFAULT_LOGO_SRC = "/images/logo/logo-icon.svg"
 const UTC_TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
@@ -347,19 +350,19 @@ function AboutHero({
   )
 }
 
-function HowConduitWorks() {
+function HowItWorks({ storeName }: { storeName: string }) {
   return (
-    <section aria-labelledby="how-conduit-works" className="space-y-4">
+    <section aria-labelledby="how-it-works" className="space-y-4">
       <div>
         <h2
-          id="how-conduit-works"
+          id="how-it-works"
           className="text-balance text-2xl font-semibold text-[var(--text-primary)]"
         >
-          How Conduit works
+          How {storeName} works
         </h2>
         <p className="mt-2 max-w-3xl text-pretty text-sm leading-6 text-[var(--text-secondary)] sm:text-base">
-          Conduit uses open protocols while keeping the important control points
-          with shoppers and merchants.
+          {storeName} uses open protocols while keeping the important control
+          points with shoppers and merchants.
         </p>
       </div>
 
@@ -373,10 +376,10 @@ function HowConduitWorks() {
             Multiple relays
           </h3>
           <p className="mt-2 text-pretty text-sm leading-6 text-[var(--text-secondary)]">
-            Conduit reads from and publishes to multiple Nostr relays based on
-            the task, user choices, and published relay preferences. Conduit's
-            configured relays provide shared infrastructure; signed account and
-            recipient preferences remain separate authority.
+            {storeName} reads from and publishes to multiple Nostr relays based
+            on the task, user choices, and published relay preferences.{" "}
+            {storeName}&apos;s configured relays provide shared infrastructure;
+            signed account and recipient preferences remain separate authority.
           </p>
         </Card>
 
@@ -488,8 +491,9 @@ function SourceAndSupportCard({
         <FieldRow
           label="Repository"
           value={repositoryLabel}
-          href={repositoryUrl}
+          href={repositoryUrl || null}
           icon={<GitFork className="size-4" />}
+          muted={!repositoryUrl}
         />
         <FieldRow
           label="Source revision"
@@ -516,18 +520,22 @@ function SourceAndSupportCard({
       </dl>
 
       <div className="mt-5 flex flex-wrap gap-3">
-        <Button asChild variant="outline">
-          <a href={repositoryUrl} target="_blank" rel="noopener noreferrer">
-            View source
-            <ExternalLink className="size-4" aria-hidden="true" />
-          </a>
-        </Button>
-        <Button asChild variant="outline">
-          <a href={supportUrl} target="_blank" rel="noopener noreferrer">
-            Report a problem
-            <ExternalLink className="size-4" aria-hidden="true" />
-          </a>
-        </Button>
+        {repositoryUrl && (
+          <Button asChild variant="outline">
+            <a href={repositoryUrl} target="_blank" rel="noopener noreferrer">
+              View source
+              <ExternalLink className="size-4" aria-hidden="true" />
+            </a>
+          </Button>
+        )}
+        {supportUrl && (
+          <Button asChild variant="outline">
+            <a href={supportUrl} target="_blank" rel="noopener noreferrer">
+              Report a problem
+              <ExternalLink className="size-4" aria-hidden="true" />
+            </a>
+          </Button>
+        )}
       </div>
 
       <details className="mt-5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)]">
@@ -557,15 +565,21 @@ function SourceAndSupportCard({
   )
 }
 
-function TechnicalDetailsCard({ identity }: { identity: AboutPageIdentity }) {
+function TechnicalDetailsCard({
+  identity,
+  storeName,
+}: {
+  identity: AboutPageIdentity
+  storeName: string
+}) {
   return (
     <Card className="p-6">
       <h2 className="text-balance text-xl font-semibold text-[var(--text-primary)]">
         Technical details
       </h2>
       <p className="mt-2 text-pretty text-sm leading-6 text-[var(--text-secondary)]">
-        Conduit publishes public Nostr handler metadata so compatible software
-        can identify event types this app knows how to handle.
+        {storeName} publishes public Nostr handler metadata so compatible
+        software can identify event types this app knows how to handle.
       </p>
 
       <details className="mt-5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)]">
@@ -576,7 +590,7 @@ function TechnicalDetailsCard({ identity }: { identity: AboutPageIdentity }) {
           <p className="text-pretty text-sm leading-6 text-[var(--text-secondary)]">
             This is public NIP-89 discovery information, not proof of the
             deployed build. The relay is a lookup hint for the handler record,
-            not the only relay Conduit uses.
+            not the only relay {storeName} uses.
           </p>
           <dl className="mt-4 grid gap-3">
             <FieldRow
@@ -714,18 +728,21 @@ function ContributorsCard({
         contribution.
       </p>
 
-      <Button asChild variant="outline" className="mt-5 w-fit">
-        <a href={contributorsUrl} target="_blank" rel="noopener noreferrer">
-          View contributor graph
-          <ExternalLink className="size-4" aria-hidden="true" />
-        </a>
-      </Button>
+      {contributorsUrl && (
+        <Button asChild variant="outline" className="mt-5 w-fit">
+          <a href={contributorsUrl} target="_blank" rel="noopener noreferrer">
+            View contributor graph
+            <ExternalLink className="size-4" aria-hidden="true" />
+          </a>
+        </Button>
+      )}
     </Card>
   )
 }
 
 export function AboutPagePanel({
   appName,
+  storeName,
   appDescription,
   buildInfo,
   commitUrl,
@@ -740,7 +757,9 @@ export function AboutPagePanel({
   const repositoryUrl = normalizeRepositoryUrl(buildInfo.sourceUrl)
   const repositoryDisplayLabel =
     repositoryLabel ?? getRepositoryLabel(repositoryUrl)
-  const contributorsUrl = `${repositoryUrl}/graphs/contributors`
+  const contributorsUrl = repositoryUrl
+    ? `${repositoryUrl}/graphs/contributors`
+    : ""
 
   return (
     <article className={cn("space-y-6", className)}>
@@ -750,7 +769,7 @@ export function AboutPagePanel({
         logoSrc={logoSrc}
         releaseChannel={buildInfo.releaseChannel}
       />
-      <HowConduitWorks />
+      <HowItWorks storeName={storeName} />
       <OpenStandards protocols={protocols} />
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
@@ -761,7 +780,7 @@ export function AboutPagePanel({
           repositoryLabel={repositoryDisplayLabel}
           supportUrl={supportUrl}
         />
-        <TechnicalDetailsCard identity={identity} />
+        <TechnicalDetailsCard identity={identity} storeName={storeName} />
       </div>
       <ContributorsCard
         contributors={contributors}

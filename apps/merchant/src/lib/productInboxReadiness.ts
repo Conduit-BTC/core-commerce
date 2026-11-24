@@ -1,20 +1,23 @@
-import type { InboxDeclarationStatus } from "@conduit/core"
+import { config, type InboxDeclarationStatus } from "@conduit/core"
 
-export type ProductInboxGuidanceAction = "continue" | "retry" | "setup"
+type ProductInboxGuidanceAction = "continue" | "retry" | "setup" | "wait"
 
-export interface ProductInboxPublishGuidance {
+interface ProductInboxPublishGuidance {
   action: ProductInboxGuidanceAction
   actionLabel: string
   body: string
   title: string
 }
 
-export function needsProductInboxPublishGuidance(
-  status: InboxDeclarationStatus,
-  existingProduct: boolean,
-  readinessCheckEnabled: boolean
-): boolean {
-  return readinessCheckEnabled && !existingProduct && status !== "ready"
+// A function: the product name comes from configuration, which is not
+// available while modules are imported.
+export function getProductInboxSetupProgress(): ProductInboxPublishGuidance {
+  return {
+    action: "wait",
+    actionLabel: "Setting up...",
+    title: "Setting up your private inbox",
+    body: `Buyers send orders as encrypted private messages. Your account has no private inbox yet, so ${config.app.name} is adding one on its default relays. Your signer may ask you to approve one relay list. The product is published next.`,
+  }
 }
 
 export function getProductInboxPublishGuidance(

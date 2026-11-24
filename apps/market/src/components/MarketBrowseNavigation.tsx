@@ -1,34 +1,52 @@
-import { Link } from "@tanstack/react-router"
-import { CalendarDays, LayoutGrid, Store, type LucideIcon } from "lucide-react"
-import { SegmentedControl, SegmentedControlItem } from "@conduit/ui"
 import {
-  DEFAULT_MARKET_CATALOG_SOURCE,
+  config,
+  getDefaultCatalogSource,
   type ProductCatalogSourceMode,
-} from "../lib/productCatalogRead"
+} from "@conduit/core"
+import { Link } from "@tanstack/react-router"
+import { LayoutGrid, Store, type LucideIcon } from "lucide-react"
+import { SegmentedControl, SegmentedControlItem } from "@conduit/ui"
 
-export const MARKET_SOURCE_OPTIONS: ProductCatalogSourceMode[] = [
+const MARKET_SOURCE_OPTIONS: ProductCatalogSourceMode[] = [
   "combined",
   "following",
-  "conduit",
+  "curated",
 ]
 
-const MARKET_SOURCE_LABELS: Record<ProductCatalogSourceMode, string> = {
-  combined: "Following + Conduit",
-  following: "Following",
-  conduit: "Conduit",
+/**
+ * The product source named in a page address, when it is one. "conduit", the
+ * earlier name of "curated", still opens the curated list.
+ */
+export function parseMarketSource(
+  raw: unknown
+): ProductCatalogSourceMode | undefined {
+  const source = raw === "conduit" ? "curated" : raw
+  return MARKET_SOURCE_OPTIONS.includes(source as ProductCatalogSourceMode)
+    ? (source as ProductCatalogSourceMode)
+    : undefined
 }
 
-type MarketBrowseSection = "products" | "merchants" | "events"
+// A function: the store name comes from configuration, which is not
+// available while modules are imported.
+function getMarketSourceLabel(option: ProductCatalogSourceMode): string {
+  const labels: Record<ProductCatalogSourceMode, string> = {
+    combined: `Following + ${config.app.name}`,
+    following: "Following",
+    curated: config.app.name,
+  }
+  return labels[option]
+}
+
+type MarketBrowseSection = "products" | "merchants"
 
 const MARKET_BROWSE_SECTIONS: {
   id: MarketBrowseSection
-  to: "/products" | "/merchants" | "/events"
+  to: "/products" | "/merchants"
   label: string
   icon: LucideIcon
 }[] = [
   { id: "products", to: "/products", label: "Products", icon: LayoutGrid },
   { id: "merchants", to: "/merchants", label: "Merchants", icon: Store },
-  { id: "events", to: "/events", label: "Events", icon: CalendarDays },
 ]
 
 export function MarketBrowseNavigation({
@@ -42,8 +60,7 @@ export function MarketBrowseNavigation({
   connected: boolean
   onSelectSource: (source: ProductCatalogSourceMode) => void
 }) {
-  const sectionSearch =
-    source === DEFAULT_MARKET_CATALOG_SOURCE ? {} : { source }
+  const sectionSearch = source === getDefaultCatalogSource() ? {} : { source }
 
   return (
     <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -79,7 +96,7 @@ export function MarketBrowseNavigation({
                   aria-pressed={selected}
                   onClick={() => onSelectSource(option)}
                 >
-                  {MARKET_SOURCE_LABELS[option]}
+                  {getMarketSourceLabel(option)}
                 </SegmentedControlItem>
               )
             })}

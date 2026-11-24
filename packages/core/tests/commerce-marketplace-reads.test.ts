@@ -10,9 +10,10 @@ import {
 } from "bun:test"
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey, type Filter } from "nostr-tools"
-import { config } from "../src/config"
-import { ConduitDB, db } from "../src/db"
-import { NostrSignerError } from "../src/protocol/nostr-event-signer"
+import { config } from "../src"
+import { db } from "../src/internal"
+import { ConduitDB } from "../src/db"
+import { NostrSignerError } from "../src/internal"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
@@ -25,7 +26,7 @@ import {
   hasExactLiveProductAvailabilityEvidence,
   type CommerceProductRecord,
   type MarketplaceProductsQuery,
-} from "../src/protocol/commerce"
+} from "../src/internal"
 
 type ListingEvent = ReturnType<typeof listing>
 type Snapshot = Awaited<ReturnType<typeof getMarketplaceProducts>>
@@ -194,10 +195,6 @@ beforeEach(async () => {
   __setCommerceTestOverrides({
     now: clock,
     getRelayLists: async () => new Map(),
-    getRelayListsDetailed: async () => ({
-      relayLists: new Map(),
-      resolutionStates: new Map(),
-    }),
     fetchPublicEvents: async () => [],
   })
 })
@@ -230,7 +227,6 @@ describe("marketplace empty author scope", () => {
     }
     __setCommerceTestOverrides({
       getRelayLists: count as never,
-      getRelayListsDetailed: count as never,
       fetchPublicEvents: count,
       fetchPublicEventsWithDiagnostics: count as never,
       fetchSignedEventsFanoutDetailed: count as never,

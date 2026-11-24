@@ -19,7 +19,7 @@
     "typescript": "6.0.3"
   },
   "scripts": {
-    "seed:nsec": "bun -e 'import { nip19 } from \"@nostr-dev-kit/ndk\"; import { randomBytes } from \"node:crypto\"; console.log(nip19.nsecEncode(randomBytes(32)));'",
+    "seed:nsec": "bun -e 'import { nip19 } from \"nostr-tools\"; import { randomBytes } from \"node:crypto\"; console.log(nip19.nsecEncode(randomBytes(32)));'",
     "nip89:publish-handler": "bun scripts/publish_nip89_handlers.ts",
     "seed:products": "bun scripts/dev/seed_products.ts",
     "check:products": "bun scripts/dev/check_products.ts",
@@ -66,7 +66,11 @@
     "typecheck:ui": "bun node_modules/@typescript/native/bin/tsc -p packages/ui/workbench/tsconfig.json --noEmit",
     "test:browser": "playwright test",
     "test:browser:headed": "playwright test --headed",
-    "cycles:check": "bun scripts/ci/check_dependency_cycles.ts"
+    "cycles:check": "bun scripts/ci/check_dependency_cycles.ts",
+    "boundaries:check": "bun scripts/ci/check_boundaries.ts --enforce protocol",
+    "api:check": "bun scripts/ci/check_api_snapshot.ts",
+    "api:update": "bun scripts/ci/check_api_snapshot.ts --update",
+    "template:check": "bun scripts/templates/check_shop.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -75,7 +79,6 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@getalby/sdk": "^8.1.1",
-    "@nostr-dev-kit/ndk": "^3.0.3",
     "@playwright/test": "1.65.0",
     "@types/node": "26.6.6",
     "@typescript/native": "npm:typescript@^7.0.2",

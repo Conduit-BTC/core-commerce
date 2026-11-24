@@ -71,7 +71,7 @@ function getSearchScore(option: ComboboxOption, query: string): number | null {
   return null
 }
 
-export function getFilteredComboboxOptions(
+function getFilteredComboboxOptions(
   options: ComboboxOption[],
   search: string
 ): ComboboxOption[] {

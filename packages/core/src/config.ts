@@ -1,60 +1,51 @@
+import type { ProductCatalogSourceMode } from "./protocol/catalog/catalog-perspective-authors"
 import {
-  resolveCheckoutSparkPublicTrust,
-  type CheckoutSparkPricingPolicy,
-} from "./checkout-spark-deployment-trust"
+  APP_RELAY_REGISTRY_VERSION,
+  uniqueConfiguredRelayUrls as uniqueRelayUrlsExcluding,
+  normalizeConfiguredRelayUrl,
+  type AppRelayDefinition,
+  type ConduitCheckoutFlow,
+  type ConduitConfig,
+  type RelayBucketConfig,
+} from "./protocol/network/app-relay-registry"
+import { HEX_64 as HEX_PUBKEY_PATTERN } from "./protocol/kernel/hex"
+import { conduitBuildInfo, normalizeRepositoryUrl } from "./build-info"
 
-export type RelayBucketId =
-  | "app_backplane"
-  | "core_public_fallback"
-  | "commerce_discovery"
-  | "search_index"
-  | "dm_declaration_discovery"
-  | "commerce_dm_fallback"
-  | "dm_inbox_default"
-  | "dm_compatibility_order"
-  | "zap_public"
+// Configuration for @conduit/core.
+//
+// Core reads no environment. An app turns its own environment into a typed
+// object with `defineConduitConfig` and hands it over with `configure`, first
+// thing in its entry file. Until then every read of `config` throws.
+//
+// This file is also the one place relay endpoints are written down (the relay
+// policy check enforces that), so it carries a relay set as a preset: the
+// CANONICAL_* constants and `conduitAppConfigInput`. An app may pass its own
+// relays instead.
+//
+// The store settings (`ConduitSettingsInput`: store name and links, catalog,
+// checkout, tips) are plain values an app writes in code, not environment
+// variables. Each has a neutral default, so an app passes only the ones it
+// changes.
 
-export interface RelayBucketConfig {
-  id: RelayBucketId
-  label: string
-  relayUrls: string[]
-}
-
-export type AppRelayNip65Mode = "read_write" | "write" | null
-export const APP_RELAY_REGISTRY_VERSION = 7
-
-/**
- * One transparent, code-owned Conduit app relay. These records are product
- * defaults, not claims about a user's signed NIP-65 or kind-10050 choices.
- */
-export interface AppRelayDefinition {
-  url: string
-  fallbackName: string
-  fallbackIconUrl?: string
-  read: boolean
-  write: boolean
-  commerce: boolean
-  privateInbox: boolean
-  /** Configured NIP-78 candidate; durable delivery still requires exact readback. */
-  accountStorage?: boolean
-  /** Curated operator identity, independent of advertised relay capabilities. */
-  operator?: string
-  /** A membership decision can precede qualification of an executable role. */
-  qualificationNote?: string
-  nip65Preset: AppRelayNip65Mode
-  nip17Preset: boolean
-}
+export {
+  APP_RELAY_REGISTRY_VERSION,
+  type AppRelayDefinition,
+  type AppRelayNip65Mode,
+  type ConduitCheckoutFlow,
+  type ConduitConfig,
+  type RelayBucketConfig,
+  type RelayBucketId,
+} from "./protocol/network/app-relay-registry"
 
 export const CANONICAL_APP_RELAY_DEFINITIONS: readonly AppRelayDefinition[] = [
   {
     url: "wss://relay.conduit.market",
-    fallbackName: "Conduit Marketplace Relay",
+    fallbackName: "Marketplace Relay",
     fallbackIconUrl: "/images/logo/logo-icon.svg",
     read: true,
     write: true,
     commerce: true,
     privateInbox: true,
-    accountStorage: true,
     operator: "conduit",
     nip65Preset: "read_write",
     nip17Preset: true,
@@ -67,7 +58,6 @@ export const CANONICAL_APP_RELAY_DEFINITIONS: readonly AppRelayDefinition[] = [
     write: false,
     commerce: false,
     privateInbox: false,
-    accountStorage: false,
     nip65Preset: null,
     nip17Preset: false,
     qualificationNote:
@@ -76,7 +66,6 @@ export const CANONICAL_APP_RELAY_DEFINITIONS: readonly AppRelayDefinition[] = [
   {
     url: "wss://relay.ditto.pub",
     fallbackName: "Ditto Relay",
-    accountStorage: true,
     operator: "ditto",
     read: true,
     write: true,
@@ -90,22 +79,6 @@ export const CANONICAL_APP_RELAY_DEFINITIONS: readonly AppRelayDefinition[] = [
 export const CANONICAL_APP_READ_RELAYS = CANONICAL_APP_RELAY_DEFINITIONS.filter(
   (relay) => relay.read
 ).map((relay) => relay.url)
-export const ACCOUNT_STORAGE_RELAY_POLICY_VERSION = 1
-export const ACCOUNT_STORAGE_RELAYS = CANONICAL_APP_RELAY_DEFINITIONS.filter(
-  (relay) => relay.accountStorage
-).map((relay) => ({ url: relay.url, operator: relay.operator ?? null }))
-/** Immutable version-1 migration destination history, independent of future defaults. */
-export const ACCOUNT_STORAGE_V1_RELAYS = Object.freeze([
-  { url: "wss://relay.conduit.market", operator: "conduit" },
-  { url: "wss://relay.ditto.pub", operator: "ditto" },
-])
-
-/** Historical evidence only: never selected for a new storage operation. */
-export const LEGACY_ACCOUNT_STORAGE_RELAYS = Object.freeze([
-  { url: "wss://relay.conduit.market", operator: "conduit" },
-  { url: "wss://relay.damus.io", operator: "damus" },
-  { url: "wss://nos.lol", operator: "nos.lol" },
-])
 export const CANONICAL_APP_BACKPLANE_RELAYS =
   CANONICAL_APP_RELAY_DEFINITIONS.filter(
     (relay) => relay.operator === "conduit"
@@ -118,7 +91,7 @@ export const CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS = CANONICAL_APP_READ_RELAYS
 /**
  * Clave's push-wake proxy only watches this relay. Keep it in the Nostr
  * Connect pairing set so a backgrounded Clave (iOS) is woken for later sign
- * requests; it is not a general read or write relay for Conduit.
+ * requests; it is not a general read or write relay for the apps.
  */
 export const CLAVE_PUSH_RELAY = "wss://relay.powr.build"
 export const CANONICAL_COMMERCE_DISCOVERY_RELAYS =
@@ -132,15 +105,14 @@ export const CANONICAL_DM_DECLARATION_DISCOVERY_RELAYS =
   CANONICAL_APP_READ_RELAYS
 /**
  * Bounded compatibility reads for encrypted commerce messages, limited to the
- * protected default inboxes and aligned with the validated-order registry.
+ * protected app inbox relays (where new inboxes were declared before they
+ * moved to the default relay) and aligned with the validated-order registry.
  * Do not use this set when creating a kind-10050 inbox declaration.
  */
 export const CANONICAL_COMMERCE_DM_FALLBACK_RELAYS =
   CANONICAL_APP_RELAY_DEFINITIONS.filter((relay) => relay.privateInbox).map(
     (relay) => relay.url
   )
-export const CANONICAL_DM_INBOX_DEFAULT_RELAYS =
-  CANONICAL_COMMERCE_DM_FALLBACK_RELAYS
 /**
  * Validated-order compatibility routing (CND-208): explicit operator-approved
  * registry for temporary compatibility writes of validated kind-16 order
@@ -170,234 +142,20 @@ export const HISTORICAL_COMPATIBILITY_ORDER_RELAYS = [
 export const RETIRED_CONDUIT_RELAY_URL = "wss://conduit-congee.fly.dev"
 const RETIRED_DEFAULT_RELAYS = new Set([RETIRED_CONDUIT_RELAY_URL])
 const FALLBACK_RELAY_URL = CANONICAL_APP_BACKPLANE_RELAYS[0]!
-const OFFICIAL_PRODUCTION_APP_HOSTNAMES = new Set([
-  "shop.conduit.market",
-  "sell.conduit.market",
-])
-const SIGNET_PAGES_PROJECT_HOSTNAMES = [
-  "conduit-market-signet.pages.dev",
-  "conduit-merchant-signet.pages.dev",
-] as const
-const PUBLIC_REPO_ISSUES_URL =
-  "https://github.com/Conduit-BTC/conduit-mono/issues"
-const CONDUIT_RELAY_DEBUG_BANNER = [
-  "\x1b[38;2;187;0;255m                 ⣾⣿⡆",
-  "            ⢰⣿⣷  ⣿⣿⡇ ⣼⣿⣷",
-  "            ⢸⣿⣿  ⣿⣿⡇ ⣿⣿⣿",
-  "            ⢸⣿⣿  ⣿⣿⡇ ⣿⣿⣿",
-  "            ⢸⣿⣿  ⣿⣿⡇ ⣿⣿⣿",
-  "        ⣠⡀  ⢸⣿⣿  ⣿⣿⡇ ⣿⣿⣿  ⢀⣠⡀",
-  "        ⣿⣿⡆ ⢸⣿⣿  ⣿⣿⡇ ⣿⣿⣿ ⢠⣾⣿⡇",
-  "        ⣿⣿⣏ ⢸⣿⣿⣄⣰⣿⣿⣧⣀⣿⣿⣿ ⢸⣿⣿⡇",
-  "        ⣿⣿⣷⣀⣼⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣄⣼⣿⣿⡇",
-  "        ⣿⣿⣿⣿⣿⣿⣿⣿⣿⠏ ⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇",
-  "        ⣿⣿⣿⣿⣿⣿⣿⡿⠁ ⠸⠿⠿⠿⣿⣿⣿⣿⣿⣿⠁",
-  "        ⠸⣿⣿⣿⣿⣿⡏      ⣠⣿⣿⣿⣿⣿⡟",
-  "         ⠹⣿⣿⣿⣿⣿⣿⣿⡿ ⢀⣾⣿⣿⣿⣿⣿⡿⠁",
-  "          ⠘⢿⣿⣿⣿⣿⣿⣇⣰⣿⣿⣿⣿⣿⡿⠋",
-  "            ⠈⠛⠿⢿⣿⣿⣿⣿⣿⠿⠟⠋",
-  "",
-  "      ____ ___  _   _ ____  _   _ ___ _____",
-  "     / ___/ _ \\| \\ | |  _ \\| | | |_ _|_   _|",
-  "    | |  | | | |  \\| | | | | | | || |  | |",
-  "    | |__| |_| | |\\  | |_| | |_| || |  | |",
-  "     \\____\\___/|_| \\_|____/ \\___/|___| |_|",
-  "",
-  "                 RELAY MAP\x1b[0m",
-].join("\n")
+const CONFIG_ERROR_PREFIX = "@conduit/core config:"
+const RELAY_DEBUG_BANNER = "RELAY MAP"
 
-export interface ConduitConfig {
-  e2eRelayIsolationEnabled: boolean
-  appRelayRegistryVersion: number
-  relayUrl: string
-  defaultRelays: string[]
-  appRelayDefinitions: AppRelayDefinition[]
-  appReadRelayUrls: string[]
-  appCommerceRelayUrls: string[]
-  appBackplaneRelayUrls: string[]
-  appWriteRelayUrls: string[]
-  commerceRelayUrls: string[]
-  publicRelayUrls: string[]
-  corePublicFallbackRelayUrls: string[]
-  commerceDiscoveryRelayUrls: string[]
-  searchIndexRelayUrls: string[]
-  dmDeclarationDiscoveryRelayUrls: string[]
-  commerceDmFallbackRelayUrls: string[]
-  dmInboxDefaultRelayUrls: string[]
-  dmCompatibilityOrderRelayUrls: string[]
-  /** Redeploy-controlled flag for the validated-order compatibility lane. */
-  dmCompatibilityOrderRoutingEnabled: boolean
-  /** Compiled admission for new supported Quantum Router checkouts. */
-  quantumRouterEnabled: boolean
-  /** Compiled execution gate; never authorizes an unbound checkout by itself. */
-  quantumRouterExecutionEnabled: boolean
-  zapRelayUrls: string[]
-  cacheApiUrl: string | null
-  lightningNetwork: "mainnet" | "signet" | "testnet" | "mock"
-  nip89RelayHint: string
-  nip89MarketPubkey: string | null
-  nip89MerchantPubkey: string | null
-  nip89MarketDTag: string
-  nip89MerchantDTag: string
-  /** Public receiver-contract descriptors; parsed at the payment boundary. */
-  checkoutSparkReceiverContracts: string | null
-  checkoutSparkPricingUrl: string | null
-  checkoutSparkPricingPublicKeys: string | null
-  checkoutSparkPricingPolicy: CheckoutSparkPricingPolicy
+function uniqueConfiguredRelayUrls(urls: readonly string[]): string[] {
+  return uniqueRelayUrlsExcluding(urls, RETIRED_DEFAULT_RELAYS)
 }
 
-// Vite only statically replaces direct property access (import.meta.env.VITE_FOO).
-// Dynamic access like import.meta.env[key] returns undefined in production builds.
-// Use direct access for each variable so Vite can inline them at build time.
-function getViteEnv(): {
-  mode: string
-  dev: boolean
-  e2eRelayUrl: string
-  e2ePublicZapReceiptHints: string
-  relayUrl: string
-  defaultRelayUrl: string
-  defaultRelays: string
-  appWriteRelayUrls: string
-  publicRelayUrls: string
-  commerceRelayUrls: string
-  cacheApiUrl: string
-  lightningNetwork: string
-  deploymentProfile: string
-  dmCompatibilityOrderRouting: string
-  quantumRouter: string
-  quantumRouterExecution: string
-  localRouterCanary: string
-  checkoutSparkRehearsal: string
-  nip89RelayHint: string
-  nip89MarketPubkey: string
-  nip89MerchantPubkey: string
-  nip89MarketDTag: string
-  nip89MerchantDTag: string
-  checkoutSparkReceiverContracts: string
-  checkoutSparkPricingUrl: string
-  checkoutSparkPricingPublicKeys: string
-  checkoutSparkPricingPolicy: string
-  checkoutSparkPublicTrustDigest: string
-} {
-  if (typeof import.meta !== "undefined" && import.meta.env) {
-    return {
-      mode: import.meta.env.MODE ?? "",
-      dev: (import.meta.env.DEV as unknown) === true,
-      e2eRelayUrl: import.meta.env.VITE_E2E_RELAY_URL ?? "",
-      e2ePublicZapReceiptHints:
-        import.meta.env.VITE_E2E_PUBLIC_ZAP_RECEIPT_HINTS ?? "",
-      relayUrl: import.meta.env.VITE_RELAY_URL ?? "",
-      defaultRelayUrl: import.meta.env.VITE_DEFAULT_RELAY_URL ?? "",
-      defaultRelays: import.meta.env.VITE_DEFAULT_RELAYS ?? "",
-      appWriteRelayUrls: import.meta.env.VITE_APP_WRITE_RELAY_URLS ?? "",
-      publicRelayUrls: import.meta.env.VITE_PUBLIC_RELAY_URLS ?? "",
-      commerceRelayUrls: import.meta.env.VITE_COMMERCE_RELAY_URLS ?? "",
-      cacheApiUrl: import.meta.env.VITE_CACHE_API_URL ?? "",
-      lightningNetwork: import.meta.env.VITE_LIGHTNING_NETWORK ?? "",
-      deploymentProfile: import.meta.env.VITE_DEPLOYMENT_PROFILE ?? "",
-      dmCompatibilityOrderRouting:
-        import.meta.env.VITE_DM_BOOTSTRAP_WRITES ?? "",
-      quantumRouter: import.meta.env.VITE_QUANTUM_ROUTER_ENABLED ?? "",
-      quantumRouterExecution:
-        import.meta.env.VITE_QUANTUM_ROUTER_EXECUTION_ENABLED ?? "",
-      localRouterCanary:
-        import.meta.env.VITE_CHECKOUT_SPARK_LOCAL_ROUTER_CANARY ?? "",
-      checkoutSparkRehearsal:
-        import.meta.env.VITE_CHECKOUT_SPARK_SETTLED_REHEARSAL ?? "",
-      nip89RelayHint: import.meta.env.VITE_NIP89_RELAY_HINT ?? "",
-      nip89MarketPubkey: import.meta.env.VITE_NIP89_MARKET_PUBKEY ?? "",
-      nip89MerchantPubkey: import.meta.env.VITE_NIP89_MERCHANT_PUBKEY ?? "",
-      nip89MarketDTag: import.meta.env.VITE_NIP89_MARKET_D_TAG ?? "",
-      nip89MerchantDTag: import.meta.env.VITE_NIP89_MERCHANT_D_TAG ?? "",
-      checkoutSparkReceiverContracts:
-        import.meta.env.VITE_CHECKOUT_SPARK_RECEIVER_CONTRACTS ?? "",
-      checkoutSparkPricingUrl:
-        import.meta.env.VITE_CHECKOUT_SPARK_PRICING_URL ?? "",
-      checkoutSparkPricingPublicKeys:
-        import.meta.env.VITE_CHECKOUT_SPARK_PRICING_PUBLIC_KEYS ?? "",
-      checkoutSparkPricingPolicy:
-        import.meta.env.VITE_CHECKOUT_SPARK_PRICING_POLICY ?? "",
-      checkoutSparkPublicTrustDigest:
-        import.meta.env.VITE_CHECKOUT_SPARK_PUBLIC_TRUST_DIGEST ?? "",
-    }
-  }
-  return {
-    mode: "",
-    dev: false,
-    e2eRelayUrl: "",
-    e2ePublicZapReceiptHints: "",
-    relayUrl: "",
-    defaultRelayUrl: "",
-    defaultRelays: "",
-    appWriteRelayUrls: "",
-    publicRelayUrls: "",
-    commerceRelayUrls: "",
-    cacheApiUrl: "",
-    lightningNetwork: "",
-    deploymentProfile: "",
-    dmCompatibilityOrderRouting: "",
-    quantumRouter: "",
-    quantumRouterExecution: "",
-    localRouterCanary: "",
-    checkoutSparkRehearsal: "",
-    nip89RelayHint: "",
-    nip89MarketPubkey: "",
-    nip89MerchantPubkey: "",
-    nip89MarketDTag: "",
-    nip89MerchantDTag: "",
-    checkoutSparkReceiverContracts: "",
-    checkoutSparkPricingUrl: "",
-    checkoutSparkPricingPublicKeys: "",
-    checkoutSparkPricingPolicy: "",
-    checkoutSparkPublicTrustDigest: "",
-  }
-}
-
-function normalizeConfiguredRelayUrl(input: string): string | null {
-  const trimmed = input.trim()
-  if (!trimmed) return null
-
-  try {
-    const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
-      ? trimmed
-      : `wss://${trimmed}`
-    const parsed = new URL(withScheme)
-    if (parsed.protocol === "http:") parsed.protocol = "ws:"
-    if (parsed.protocol === "https:") parsed.protocol = "wss:"
-    if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:") return null
-    if (!parsed.hostname) return null
-
-    parsed.hash = ""
-    parsed.search = ""
-    const pathname =
-      parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/+$/, "")
-    return `${parsed.protocol}//${parsed.host.toLowerCase()}${pathname}`
-  } catch {
-    return null
-  }
+function parseRelayList(raw: string): string[] {
+  return uniqueConfiguredRelayUrls(raw.split(","))
 }
 
 export function isRetiredDefaultRelayUrl(input: string): boolean {
   const normalized = normalizeConfiguredRelayUrl(input)
   return !!normalized && RETIRED_DEFAULT_RELAYS.has(normalized)
-}
-
-function uniqueConfiguredRelayUrls(urls: readonly string[]): string[] {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const url of urls) {
-    const normalized = normalizeConfiguredRelayUrl(url)
-    if (!normalized) continue
-    if (RETIRED_DEFAULT_RELAYS.has(normalized)) continue
-    if (seen.has(normalized)) continue
-    seen.add(normalized)
-    out.push(normalized)
-  }
-  return out
-}
-
-function parseRelayList(raw: string): string[] {
-  return uniqueConfiguredRelayUrls(raw.split(","))
 }
 
 export function resolveE2eRelayIsolation(
@@ -496,12 +254,16 @@ export function resolveE2ePublicZapReceiptHints(
 /**
  * Fail closed when trusted build metadata and the host receiving the compiled
  * bundle disagree. This guards accidental profile drift; it does not replace
- * Cloudflare release-access controls.
+ * Cloudflare release-access controls. `productionHostnames` are the hosts of
+ * the store's own URLs (exact match), `stagingHostnames` the hosts of its
+ * staging deployments (the host or a subdomain of it).
  */
 export function resolveDmCompatibilityOrderRoutingEnabled(input: {
   profileEnabled: boolean
   deploymentProfile: string
   runtimeHostname?: string | null
+  productionHostnames?: readonly string[]
+  stagingHostnames?: readonly string[]
 }): boolean {
   if (!input.profileEnabled) return false
 
@@ -511,12 +273,12 @@ export function resolveDmCompatibilityOrderRoutingEnabled(input: {
     .toLowerCase()
     .replace(/\.+$/, "")
 
-  if (OFFICIAL_PRODUCTION_APP_HOSTNAMES.has(runtimeHostname)) {
+  if (input.productionHostnames?.includes(runtimeHostname)) {
     return deploymentProfile === "production"
   }
 
   if (
-    SIGNET_PAGES_PROJECT_HOSTNAMES.some(
+    input.stagingHostnames?.some(
       (projectHostname) =>
         runtimeHostname === projectHostname ||
         runtimeHostname.endsWith(`.${projectHostname}`)
@@ -526,102 +288,6 @@ export function resolveDmCompatibilityOrderRoutingEnabled(input: {
   }
 
   return true
-}
-
-/**
- * Public capability admission only: signed plans and payout evidence still
- * authorize payments. Local rehearsal flags never activate a hosted profile
- * or grant the separate local fee, invoice, or accelerated-timing exceptions.
- */
-type QuantumRouterCapabilityInput = {
-  profileEnabled: boolean
-  executionEnabled?: boolean
-  deploymentProfile: string
-  lightningNetwork: string
-  hostname?: string | null
-  dev?: boolean
-  localRouterCanaryFlag?: string
-  localRehearsalFlag?: string
-  e2eRelayIsolationEnabled?: boolean
-}
-
-function resolveQuantumRouterCapability(
-  input: QuantumRouterCapabilityInput
-): boolean {
-  const deploymentProfile = input.deploymentProfile.trim().toLowerCase()
-  const lightningNetwork = input.lightningNetwork.trim().toLowerCase()
-  const hostname = (input.hostname ?? "")
-    .trim()
-    .toLowerCase()
-    .replace(/\.+$/, "")
-
-  if (deploymentProfile === "local") {
-    const localRehearsalEnabled =
-      input.localRouterCanaryFlag === "true" &&
-      input.localRehearsalFlag === "true"
-    // Mock maps to regtest only in the explicitly isolated browser rehearsal.
-    const localNetworkSupported =
-      lightningNetwork === "mainnet" ||
-      lightningNetwork === "regtest" ||
-      (lightningNetwork === "mock" &&
-        input.e2eRelayIsolationEnabled === true &&
-        localRehearsalEnabled)
-    return (
-      input.dev === true &&
-      localNetworkSupported &&
-      ["localhost", "127.0.0.1", "[::1]", "::1"].includes(hostname) &&
-      (input.profileEnabled || localRehearsalEnabled)
-    )
-  }
-
-  if (
-    !input.profileEnabled ||
-    lightningNetwork !== "mainnet" ||
-    (deploymentProfile !== "preview" && deploymentProfile !== "production")
-  ) {
-    return false
-  }
-
-  if (OFFICIAL_PRODUCTION_APP_HOSTNAMES.has(hostname)) {
-    return deploymentProfile === "production"
-  }
-  if (
-    SIGNET_PAGES_PROJECT_HOSTNAMES.some(
-      (projectHostname) =>
-        hostname === projectHostname || hostname.endsWith(`.${projectHostname}`)
-    )
-  ) {
-    return false
-  }
-  return true
-}
-
-/** Execution is independent of new admission but retains the same boundaries. */
-export function resolveQuantumRouterExecutionEnabled(
-  input: QuantumRouterCapabilityInput
-): boolean {
-  if (input.executionEnabled === undefined) {
-    // Preserve only the explicit local rehearsal's established default.
-    return input.deploymentProfile.trim().toLowerCase() === "local"
-      ? resolveQuantumRouterCapability(input)
-      : false
-  }
-  if (!input.executionEnabled) return false
-  return resolveQuantumRouterCapability({ ...input, profileEnabled: true })
-}
-
-/** New checkouts require both admission and execution, never either alone. */
-export function resolveQuantumRouterEnabled(
-  input: QuantumRouterCapabilityInput
-): boolean {
-  return (
-    resolveQuantumRouterCapability(input) &&
-    resolveQuantumRouterExecutionEnabled(input)
-  )
-}
-
-function getConfiguredRelayUrl(raw: string, fallback: string): string {
-  return uniqueConfiguredRelayUrls([raw])[0] ?? fallback
 }
 
 function formatRelayDebugList(relays: readonly string[]): string {
@@ -673,9 +339,10 @@ function logRelayDebugConfig(input: {
 }): void {
   if (typeof window === "undefined") return
 
+  const sourceUrl = normalizeRepositoryUrl(conduitBuildInfo.sourceUrl)
   console.log(
     [
-      CONDUIT_RELAY_DEBUG_BANNER,
+      RELAY_DEBUG_BANNER,
       "",
       "Code defaults:",
       formatRelayDebugList(input.codeDefaults),
@@ -713,245 +380,842 @@ function logRelayDebugConfig(input: {
       formatRelayDebugList(input.resolved.dmInboxDefaultRelayUrls),
       "  zapRelayUrls:",
       formatRelayDebugList(input.resolved.zapRelayUrls),
-      "",
-      `Have feedback? Submit an issue: ${PUBLIC_REPO_ISSUES_URL}`,
+      ...(sourceUrl
+        ? ["", `Have feedback? Submit an issue: ${sourceUrl}/issues`]
+        : []),
     ].join("\n")
   )
 }
 
-const env = getViteEnv()
-const checkoutSparkPublicTrust = resolveCheckoutSparkPublicTrust({
-  deploymentProfile: env.deploymentProfile,
-  compiledDigest: env.checkoutSparkPublicTrustDigest,
-  configuration: {
-    receiverContracts: env.checkoutSparkReceiverContracts,
-    pricingUrl: env.checkoutSparkPricingUrl,
-    pricingPublicKeys: env.checkoutSparkPricingPublicKeys,
-    pricingPolicy: env.checkoutSparkPricingPolicy,
-  },
-})
-const e2eRelayUrls = resolveE2eRelayIsolation(env.mode, env.e2eRelayUrl)
-const e2ePublicZapReceiptHints = resolveE2ePublicZapReceiptHints(
-  env.mode,
-  e2eRelayUrls,
-  env.e2ePublicZapReceiptHints
-)
+/** Relay settings an app passes to `defineConduitConfig`. */
+export interface ConduitNetworkConfigInput {
+  /**
+   * Required. The one relay the app cannot run without: buyers and merchants
+   * who have no private inbox get one here, so the two sides can always reach
+   * each other. With no `appRelays` it is also the whole relay registry.
+   */
+  defaultRelay: string
+  /**
+   * Optional. A second relay (one wss:// URL) listed beside the default relay
+   * in the private inboxes core sets up. Ignored when it is the default relay.
+   */
+  secondInboxRelay?: string
+  /**
+   * The app's relay registry. The read, write, commerce and search lists and
+   * the relays searched for older private messages are derived from it; new
+   * private inboxes are not (see `defaultRelay`). Default: the default relay
+   * in every role.
+   */
+  appRelays?: readonly AppRelayDefinition[]
+  /** Relays the app operator runs. Default: the default relay. */
+  backplaneRelays?: readonly string[]
+  /** Relays named in public zap requests. Default: the default relay. */
+  zapRelays?: readonly string[]
+  /** Single-relay hint kept for older call sites. Default: the first backplane relay. */
+  relayUrl?: string
+  /** Extra general-purpose read relays. */
+  additionalDefaultRelays?: readonly string[]
+  /** Extra relays that receive app writes. */
+  additionalAppWriteRelays?: readonly string[]
+  /** Extra public fallback read relays. */
+  additionalPublicRelays?: readonly string[]
+  /** Extra relays that receive commerce events. */
+  additionalCommerceRelays?: readonly string[]
+  /** Relay named in NIP-89 client tags. Default: the first write relay. */
+  nip89RelayHint?: string
+}
 
-const relayUrl = getConfiguredRelayUrl(env.relayUrl, FALLBACK_RELAY_URL)
-const envRelayUrl = uniqueConfiguredRelayUrls([env.relayUrl])
-const envDefaultRelayUrl = uniqueConfiguredRelayUrls([env.defaultRelayUrl])
-const envDefaultRelays = parseRelayList(env.defaultRelays)
-const envAppWriteRelayUrls = parseRelayList(env.appWriteRelayUrls)
-const envPublicRelayUrls = parseRelayList(env.publicRelayUrls)
-const envCommerceRelayUrls = parseRelayList(env.commerceRelayUrls)
-const envGeneralRelayUrls = uniqueConfiguredRelayUrls([
-  ...envRelayUrl,
-  ...envDefaultRelayUrl,
-  ...envDefaultRelays,
-])
-const defaultRelays = uniqueConfiguredRelayUrls(CANONICAL_DEFAULT_RELAYS)
-const appRelayDefinitions = CANONICAL_APP_RELAY_DEFINITIONS.map((relay) => ({
-  ...relay,
-  url: uniqueConfiguredRelayUrls([relay.url])[0]!,
-}))
-const appReadRelayUrls = uniqueConfiguredRelayUrls([
-  ...CANONICAL_APP_RELAY_DEFINITIONS.filter((relay) => relay.read).map(
-    (relay) => relay.url
-  ),
-])
-const appCommerceRelayUrls = uniqueConfiguredRelayUrls([
-  ...CANONICAL_APP_RELAY_DEFINITIONS.filter((relay) => relay.commerce).map(
-    (relay) => relay.url
-  ),
-])
-const appCommercePublishRelayUrls = uniqueConfiguredRelayUrls([
-  ...CANONICAL_APP_RELAY_DEFINITIONS.filter(
-    (relay) => relay.commerce && relay.write
-  ).map((relay) => relay.url),
-])
-const appBackplaneRelayUrls = uniqueConfiguredRelayUrls([
-  ...CANONICAL_APP_BACKPLANE_RELAYS,
-])
-const appWriteRelayUrls = uniqueConfiguredRelayUrls([
-  ...CANONICAL_APP_WRITE_RELAYS,
-  ...envAppWriteRelayUrls,
-])
-const corePublicFallbackRelayUrls = uniqueConfiguredRelayUrls([
-  ...CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS,
-  ...envPublicRelayUrls,
-  ...envGeneralRelayUrls,
-])
-const commerceDiscoveryRelayUrls = uniqueConfiguredRelayUrls(
-  CANONICAL_COMMERCE_DISCOVERY_RELAYS
-)
-const searchIndexRelayUrls = uniqueConfiguredRelayUrls(
-  CANONICAL_SEARCH_INDEX_RELAYS
-)
-const dmDeclarationDiscoveryRelayUrls = uniqueConfiguredRelayUrls(
-  CANONICAL_DM_DECLARATION_DISCOVERY_RELAYS
-)
-const commerceDmFallbackRelayUrls = uniqueConfiguredRelayUrls(
-  CANONICAL_COMMERCE_DM_FALLBACK_RELAYS
-)
-const dmInboxDefaultRelayUrls = uniqueConfiguredRelayUrls(
-  CANONICAL_DM_INBOX_DEFAULT_RELAYS
-)
-const commerceDmFallbackRelaySet = new Set(commerceDmFallbackRelayUrls)
-const dmCompatibilityOrderRelayUrls = uniqueConfiguredRelayUrls(
-  CANONICAL_DM_COMPATIBILITY_ORDER_RELAYS
-).filter((url) => commerceDmFallbackRelaySet.has(url))
-const dmCompatibilityOrderRoutingEnabled =
-  resolveDmCompatibilityOrderRoutingEnabled({
-    profileEnabled: ["1", "true", "on"].includes(
-      env.dmCompatibilityOrderRouting.trim().toLowerCase()
-    ),
-    deploymentProfile: env.deploymentProfile,
-    runtimeHostname:
-      typeof window === "undefined" ? null : window.location.hostname,
-  })
-const quantumRouterCapabilityInput: QuantumRouterCapabilityInput = {
-  profileEnabled: ["1", "true", "on"].includes(
-    env.quantumRouter.trim().toLowerCase()
-  ),
-  executionEnabled: env.quantumRouterExecution.trim()
-    ? ["1", "true", "on"].includes(
-        env.quantumRouterExecution.trim().toLowerCase()
+/**
+ * Store settings an app passes to `defineConduitConfig`. Every key is
+ * optional; left out, it keeps the default named in its comment.
+ */
+export interface ConduitSettingsInput {
+  app?: {
+    /** The store name used in interface text. Default "My Shop". */
+    name?: string
+    /**
+     * The shop's public address, an http(s) origin such as
+     * "https://shop.example.com". Used for canonical and share links, the
+     * public zap note and the shop's NIP-89 handler. Default: none (those
+     * links are left out).
+     */
+    shopUrl?: string | null
+    /**
+     * The seller app's address, an http(s) origin. Order notifications sent
+     * to a seller link to its order page there. Default: none (no link).
+     */
+    sellerAppUrl?: string | null
+    /**
+     * The value the shop puts in Nostr `client` tags, and the default d-tag
+     * of its NIP-89 handler: letters, digits, ".", "_" or "-". Default: the
+     * store name in lowercase with "-" between words ("my-shop").
+     */
+    clientTag?: string
+    /**
+     * Preview deployments of the shop and the seller app, as
+     * [shop host, seller app host] pairs; a host matches itself and its
+     * subdomains. Links between the two apps stay inside the pair they were
+     * made on. Default: none.
+     */
+    previewHostPairs?: readonly (readonly [string, string])[]
+    /**
+     * Hosts of staging deployments (a host matches itself and its
+     * subdomains): the validated-order compatibility lane runs there only
+     * with the staging deployment profile. Default: none.
+     */
+    stagingHosts?: readonly string[]
+  }
+  catalog?: {
+    /**
+     * The catalog source a shopper starts on: sellers they follow
+     * ("following"), the curated list ("curated"), or both ("combined").
+     * "conduit", the earlier name of "curated", is still accepted.
+     * Default "combined".
+     */
+    defaultSource?: ProductCatalogSourceMode | "conduit"
+    /**
+     * The app's curated seller list, as 64-character lowercase hex public
+     * keys. Default: empty.
+     */
+    curatedMerchantPubkeys?: readonly string[]
+  }
+  checkout?: {
+    /**
+     * The checkout flows the buyer app offers: "pay_now" (pay at checkout)
+     * and "order_first" (send the order, then pay the merchant's invoice).
+     * A flow left out is not offered and can not be chosen. At least one;
+     * the order of the list has no effect. A guest can only pay now, so
+     * without "pay_now" a visitor has to sign in to order. Default: both.
+     */
+    flows?: readonly ConduitCheckoutFlow[]
+    guest?: {
+      /**
+       * Whether a visitor who is not signed in may check out. When false
+       * they are asked to sign in first. Default true.
+       */
+      enabled?: boolean
+      /**
+       * Whether a guest must give a phone number as well as an email.
+       * Default false.
+       */
+      requirePhone?: boolean
+    }
+  }
+  tips?: {
+    /**
+     * Whether the apps show the "Leave a Tip" entry (tips go to the fixed
+     * project address in core, not to the store). When false no tip can be
+     * prepared. Default true.
+     */
+    enabled?: boolean
+  }
+}
+
+/** What an app passes to `defineConduitConfig`. */
+export interface ConduitConfigInput extends ConduitSettingsInput {
+  network: ConduitNetworkConfigInput
+  /** Default "mainnet". */
+  lightningNetwork?: ConduitConfig["lightningNetwork"]
+  cacheApiUrl?: string | null
+  /** Default "signed-v1". */
+  checkoutPricingPolicy?: ConduitConfig["checkoutPricingPolicy"]
+  nip89?: {
+    marketPubkey?: string | null
+    merchantPubkey?: string | null
+    /** Default: `app.clientTag`. */
+    marketDTag?: string
+    /** Default: `app.clientTag` followed by "-merchant". */
+    merchantDTag?: string
+  }
+  /** The validated-order compatibility lane. Off unless given. */
+  dmCompatibilityOrderRouting?: {
+    profileEnabled: boolean
+    deploymentProfile: string
+    runtimeHostname?: string | null
+  }
+  /**
+   * Single-relay isolation for local end-to-end tests. `mode` is the Vite
+   * mode; a relay is only accepted in mock mode, on a loopback host, over
+   * ws://.
+   */
+  e2e?: {
+    mode: string
+    relayUrl: string
+    publicZapReceiptHints?: string
+  }
+}
+
+const DEFAULT_RELAY_REQUIRED_MESSAGE =
+  `${CONFIG_ERROR_PREFIX} network.defaultRelay is required and must be one relay URL (wss://...). ` +
+  "An app reads it from its environment (VITE_DEFAULT_RELAY_URL) and passes it to defineConduitConfig; " +
+  "core has no built-in fallback relay."
+
+function resolveSecondInboxRelay(value: unknown): string | null {
+  if (value === undefined || value === null) return null
+  if (typeof value === "string" && !value.trim()) return null
+  // One URL: a list ("a,b" or "a b") would otherwise parse as one odd host.
+  const relay =
+    typeof value === "string" && !/[\s,]/.test(value.trim())
+      ? normalizeConfiguredRelayUrl(value)
+      : null
+  if (!relay) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} network.secondInboxRelay must be one relay URL (wss://...), not ${JSON.stringify(value)}. ` +
+        "An app reads it from its environment (VITE_SECOND_INBOX_RELAY_URL); leave it unset for one inbox relay."
+    )
+  }
+  return relay
+}
+
+// The values each store setting accepts. The `satisfies` makes a missing or
+// extra value a compile error.
+const CATALOG_SOURCE_MODES = Object.keys({
+  following: true,
+  curated: true,
+  combined: true,
+} satisfies Record<
+  ProductCatalogSourceMode,
+  true
+>) as ProductCatalogSourceMode[]
+const CHECKOUT_FLOWS = Object.keys({
+  pay_now: true,
+  order_first: true,
+} satisfies Record<ConduitCheckoutFlow, true>) as ConduitCheckoutFlow[]
+
+function quotedList(values: readonly string[]): string {
+  return values.map((value) => JSON.stringify(value)).join(", ")
+}
+
+function resolveBooleanSetting(
+  value: unknown,
+  key: string,
+  fallback: boolean
+): boolean {
+  if (value === undefined || value === null) return fallback
+  if (typeof value !== "boolean") {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} ${key} must be true or false, not ${JSON.stringify(value)}.`
+    )
+  }
+  return value
+}
+
+/** An http(s) origin setting: unset or "" is null; anything else must parse. */
+function resolveOriginSetting(value: unknown, key: string): string | null {
+  if (value === undefined || value === null) return null
+  if (typeof value === "string" && !value.trim()) return null
+  let url: URL | null
+  try {
+    url = typeof value === "string" ? new URL(value.trim()) : null
+  } catch {
+    url = null
+  }
+  if (
+    !url ||
+    (url.protocol !== "https:" && url.protocol !== "http:") ||
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} ${key} must be an http(s) origin such as "https://shop.example.com", not ${JSON.stringify(value)}.`
+    )
+  }
+  return url.origin
+}
+
+const HOSTNAME_PATTERN = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/
+
+function resolveHostList(value: unknown, key: string): string[] {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) {
+    throw new Error(`${CONFIG_ERROR_PREFIX} ${key} must be a list of hosts.`)
+  }
+  return value.map((host: unknown, index) => {
+    if (typeof host !== "string" || !HOSTNAME_PATTERN.test(host)) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be a lowercase host name, not ${JSON.stringify(host)}.`
       )
-    : undefined,
-  deploymentProfile: env.deploymentProfile,
-  lightningNetwork: env.lightningNetwork || "mainnet",
-  hostname: typeof window === "undefined" ? null : window.location.hostname,
-  dev: env.dev,
-  localRouterCanaryFlag: env.localRouterCanary,
-  localRehearsalFlag: env.checkoutSparkRehearsal,
-  e2eRelayIsolationEnabled: e2eRelayUrls.length === 1,
-}
-const quantumRouterExecutionEnabled = resolveQuantumRouterExecutionEnabled(
-  quantumRouterCapabilityInput
-)
-const quantumRouterEnabled = resolveQuantumRouterEnabled(
-  quantumRouterCapabilityInput
-)
-const zapRelayUrls = uniqueConfiguredRelayUrls(CANONICAL_ZAP_PUBLIC_RELAYS)
-const commerceRelayUrls = uniqueConfiguredRelayUrls([
-  ...appCommercePublishRelayUrls,
-  ...envCommerceRelayUrls,
-])
-const publicRelayUrls = uniqueConfiguredRelayUrls([
-  ...corePublicFallbackRelayUrls,
-])
-const resolvedDefaultRelays = uniqueConfiguredRelayUrls([
-  ...appBackplaneRelayUrls,
-  ...corePublicFallbackRelayUrls,
-  ...envDefaultRelays,
-])
-const nip89RelayHint = getConfiguredRelayUrl(
-  env.nip89RelayHint,
-  CANONICAL_APP_WRITE_RELAYS[0] ?? relayUrl
-)
-
-const configuredRelayConfig: ConduitConfig = {
-  e2eRelayIsolationEnabled: false,
-  appRelayRegistryVersion: APP_RELAY_REGISTRY_VERSION,
-  relayUrl,
-  defaultRelays: resolvedDefaultRelays,
-  appRelayDefinitions,
-  appReadRelayUrls,
-  appCommerceRelayUrls,
-  appBackplaneRelayUrls,
-  appWriteRelayUrls,
-  commerceRelayUrls,
-  publicRelayUrls,
-  corePublicFallbackRelayUrls,
-  commerceDiscoveryRelayUrls,
-  searchIndexRelayUrls,
-  dmDeclarationDiscoveryRelayUrls,
-  commerceDmFallbackRelayUrls,
-  dmInboxDefaultRelayUrls,
-  dmCompatibilityOrderRelayUrls,
-  dmCompatibilityOrderRoutingEnabled,
-  quantumRouterEnabled,
-  quantumRouterExecutionEnabled,
-  zapRelayUrls,
-  cacheApiUrl: env.cacheApiUrl.trim() || null,
-  lightningNetwork: (env.lightningNetwork ||
-    "mainnet") as ConduitConfig["lightningNetwork"],
-  nip89RelayHint,
-  nip89MarketPubkey: env.nip89MarketPubkey.trim() || null,
-  nip89MerchantPubkey: env.nip89MerchantPubkey.trim() || null,
-  nip89MarketDTag: env.nip89MarketDTag.trim() || "conduit-market",
-  nip89MerchantDTag: env.nip89MerchantDTag.trim() || "conduit-merchant",
-  checkoutSparkReceiverContracts:
-    checkoutSparkPublicTrust.receiverContracts || null,
-  checkoutSparkPricingUrl: checkoutSparkPublicTrust.pricingUrl || null,
-  checkoutSparkPricingPublicKeys:
-    checkoutSparkPublicTrust.pricingPublicKeys || null,
-  checkoutSparkPricingPolicy: checkoutSparkPublicTrust.pricingPolicy,
+    }
+    return host
+  })
 }
 
-export const config = applyE2eRelayIsolation(
-  configuredRelayConfig,
-  e2eRelayUrls,
-  e2ePublicZapReceiptHints
-)
+function resolveHostPairs(
+  value: unknown,
+  key: string
+): Array<readonly [string, string]> {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) {
+    throw new Error(`${CONFIG_ERROR_PREFIX} ${key} must be a list of pairs.`)
+  }
+  return value.map((pair: unknown, index) => {
+    if (!Array.isArray(pair) || pair.length !== 2) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be a [shop host, seller app host] pair.`
+      )
+    }
+    const [shop, seller] = resolveHostList(pair, `${key}[${index}]`)
+    return [shop!, seller!] as const
+  })
+}
 
-logRelayDebugConfig({
-  codeDefaults: defaultRelays,
-  envSources: [
-    {
-      label: "VITE_E2E_RELAY_URL",
-      raw: env.e2eRelayUrl,
-      relays: e2eRelayUrls,
+const CLIENT_TAG_PATTERN = /^[A-Za-z0-9._-]{1,128}$/
+
+/** The default client tag: the store name in lowercase, words joined by "-". */
+function clientTagFromName(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 128) || "shop"
+  )
+}
+
+function resolveConduitSettings(
+  input: ConduitSettingsInput
+): Pick<ConduitConfig, "app" | "catalog" | "checkout" | "tips"> {
+  const name: unknown = input.app?.name ?? "My Shop"
+  if (typeof name !== "string" || !name.trim()) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} app.name must be a non-empty string, not ${JSON.stringify(name)}.`
+    )
+  }
+  const clientTag: unknown = input.app?.clientTag ?? clientTagFromName(name)
+  if (typeof clientTag !== "string" || !CLIENT_TAG_PATTERN.test(clientTag)) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} app.clientTag must be 1 to 128 letters, digits, ".", "_" or "-", not ${JSON.stringify(clientTag)}.`
+    )
+  }
+
+  const requestedSource: unknown = input.catalog?.defaultSource ?? "combined"
+  // "conduit" is the earlier name of the curated source.
+  const defaultSource =
+    requestedSource === "conduit" ? "curated" : requestedSource
+  if (
+    !CATALOG_SOURCE_MODES.includes(defaultSource as ProductCatalogSourceMode)
+  ) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} catalog.defaultSource must be one of ${quotedList(CATALOG_SOURCE_MODES)}, not ${JSON.stringify(defaultSource)}.`
+    )
+  }
+
+  const curatedMerchantPubkeys: unknown =
+    input.catalog?.curatedMerchantPubkeys ?? []
+  if (!Array.isArray(curatedMerchantPubkeys)) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} catalog.curatedMerchantPubkeys must be a list of hex public keys.`
+    )
+  }
+  curatedMerchantPubkeys.forEach((pubkey: unknown, index) => {
+    if (typeof pubkey !== "string" || !HEX_PUBKEY_PATTERN.test(pubkey)) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} catalog.curatedMerchantPubkeys[${index}] must be a 64-character lowercase hex public key, not ${JSON.stringify(pubkey)}.`
+      )
+    }
+  })
+
+  const flows: unknown = input.checkout?.flows ?? CHECKOUT_FLOWS
+  if (!Array.isArray(flows) || flows.length === 0) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} checkout.flows must list at least one of ${quotedList(CHECKOUT_FLOWS)}.`
+    )
+  }
+  for (const flow of flows as unknown[]) {
+    if (!CHECKOUT_FLOWS.includes(flow as ConduitCheckoutFlow)) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} checkout.flows may only contain ${quotedList(CHECKOUT_FLOWS)}, not ${JSON.stringify(flow)}.`
+      )
+    }
+  }
+
+  return {
+    app: {
+      name: name.trim(),
+      shopUrl: resolveOriginSetting(input.app?.shopUrl, "app.shopUrl"),
+      sellerAppUrl: resolveOriginSetting(
+        input.app?.sellerAppUrl,
+        "app.sellerAppUrl"
+      ),
+      clientTag,
+      previewHostPairs: resolveHostPairs(
+        input.app?.previewHostPairs,
+        "app.previewHostPairs"
+      ),
+      stagingHosts: resolveHostList(
+        input.app?.stagingHosts,
+        "app.stagingHosts"
+      ),
     },
-    {
-      label: "VITE_RELAY_URL",
-      raw: env.relayUrl,
-      relays: envRelayUrl,
+    catalog: {
+      defaultSource: defaultSource as ProductCatalogSourceMode,
+      curatedMerchantPubkeys: [...(curatedMerchantPubkeys as string[])],
     },
-    {
-      label: "VITE_DEFAULT_RELAY_URL",
-      raw: env.defaultRelayUrl,
-      relays: envDefaultRelayUrl,
+    checkout: {
+      flows: [...new Set(flows as ConduitCheckoutFlow[])],
+      guest: {
+        enabled: resolveBooleanSetting(
+          input.checkout?.guest?.enabled,
+          "checkout.guest.enabled",
+          true
+        ),
+        requirePhone: resolveBooleanSetting(
+          input.checkout?.guest?.requirePhone,
+          "checkout.guest.requirePhone",
+          false
+        ),
+      },
     },
-    {
-      label: "VITE_DEFAULT_RELAYS",
-      raw: env.defaultRelays,
-      relays: envDefaultRelays,
+    tips: {
+      enabled: resolveBooleanSetting(input.tips?.enabled, "tips.enabled", true),
     },
+  }
+}
+
+/**
+ * Turn an app's settings into the resolved configuration core reads. Pure:
+ * no environment, no browser. Throws on settings core cannot run with.
+ */
+export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
+  const network = input?.network
+  const defaultRelay =
+    typeof network?.defaultRelay === "string"
+      ? normalizeConfiguredRelayUrl(network.defaultRelay)
+      : null
+  if (!network || !defaultRelay) throw new Error(DEFAULT_RELAY_REQUIRED_MESSAGE)
+  const secondInboxRelay = resolveSecondInboxRelay(network.secondInboxRelay)
+
+  const registry: readonly AppRelayDefinition[] = network.appRelays ?? [
     {
-      label: "VITE_APP_WRITE_RELAY_URLS",
-      raw: env.appWriteRelayUrls,
-      relays: envAppWriteRelayUrls,
+      url: defaultRelay,
+      fallbackName: "Default relay",
+      read: true,
+      write: true,
+      commerce: true,
+      privateInbox: true,
+      nip65Preset: "read_write",
+      nip17Preset: true,
     },
-    {
-      label: "VITE_PUBLIC_RELAY_URLS",
-      raw: env.publicRelayUrls,
-      relays: envPublicRelayUrls,
+  ]
+  for (const relay of registry) {
+    if (!normalizeConfiguredRelayUrl(relay.url)) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} network.appRelays contains an invalid relay URL: ${JSON.stringify(relay.url)}`
+      )
+    }
+  }
+  const backplaneRelays = network.backplaneRelays ?? [defaultRelay]
+  const zapPublicRelays = network.zapRelays ?? [defaultRelay]
+  const registryUrls = (
+    include: (relay: AppRelayDefinition) => boolean
+  ): string[] => registry.filter(include).map((relay) => relay.url)
+
+  const e2eMode = input.e2e?.mode ?? ""
+  const e2eRelayUrls = resolveE2eRelayIsolation(
+    e2eMode,
+    input.e2e?.relayUrl ?? ""
+  )
+  const e2ePublicZapReceiptHints = resolveE2ePublicZapReceiptHints(
+    e2eMode,
+    e2eRelayUrls,
+    input.e2e?.publicZapReceiptHints ?? ""
+  )
+
+  const additionalDefaultRelays = uniqueConfiguredRelayUrls(
+    network.additionalDefaultRelays ?? []
+  )
+  const generalRelayUrls = uniqueConfiguredRelayUrls([
+    network.relayUrl ?? "",
+    defaultRelay,
+    ...additionalDefaultRelays,
+  ])
+  const appBackplaneRelayUrls = uniqueConfiguredRelayUrls(backplaneRelays)
+  const relayUrl =
+    uniqueConfiguredRelayUrls([network.relayUrl ?? ""])[0] ??
+    appBackplaneRelayUrls[0] ??
+    defaultRelay
+  const appRelayDefinitions = registry.map((relay) => ({
+    ...relay,
+    url: uniqueConfiguredRelayUrls([relay.url])[0]!,
+  }))
+  const appReadRelayUrls = uniqueConfiguredRelayUrls(
+    registryUrls((relay) => relay.read)
+  )
+  const appCommerceRelayUrls = uniqueConfiguredRelayUrls(
+    registryUrls((relay) => relay.commerce)
+  )
+  const appCommercePublishRelayUrls = uniqueConfiguredRelayUrls(
+    registryUrls((relay) => relay.commerce && relay.write)
+  )
+  const appWriteRelayUrls = uniqueConfiguredRelayUrls([
+    ...registryUrls((relay) => relay.write),
+    ...(network.additionalAppWriteRelays ?? []),
+  ])
+  const corePublicFallbackRelayUrls = uniqueConfiguredRelayUrls([
+    ...registryUrls((relay) => relay.read),
+    ...(network.additionalPublicRelays ?? []),
+    ...generalRelayUrls,
+  ])
+  const commerceDmFallbackRelayUrls = uniqueConfiguredRelayUrls(
+    registryUrls((relay) => relay.privateInbox)
+  )
+  const commerceDmFallbackRelaySet = new Set(commerceDmFallbackRelayUrls)
+  const dmCompatibilityOrderRelayUrls = uniqueConfiguredRelayUrls(
+    registryUrls((relay) => relay.privateInbox)
+  ).filter((url) => commerceDmFallbackRelaySet.has(url))
+  const settings = resolveConduitSettings(input)
+  const dmCompatibilityOrderRoutingEnabled =
+    resolveDmCompatibilityOrderRoutingEnabled({
+      profileEnabled:
+        input.dmCompatibilityOrderRouting?.profileEnabled ?? false,
+      deploymentProfile:
+        input.dmCompatibilityOrderRouting?.deploymentProfile ?? "",
+      runtimeHostname:
+        input.dmCompatibilityOrderRouting?.runtimeHostname ?? null,
+      productionHostnames: [settings.app.shopUrl, settings.app.sellerAppUrl]
+        .filter((origin): origin is string => !!origin)
+        .map((origin) => new URL(origin).hostname),
+      stagingHostnames: settings.app.stagingHosts,
+    })
+
+  const resolved: ConduitConfig = {
+    e2eRelayIsolationEnabled: false,
+    appRelayRegistryVersion: APP_RELAY_REGISTRY_VERSION,
+    relayUrl,
+    defaultRelays: uniqueConfiguredRelayUrls([
+      ...appBackplaneRelayUrls,
+      ...corePublicFallbackRelayUrls,
+      ...additionalDefaultRelays,
+    ]),
+    appRelayDefinitions,
+    appReadRelayUrls,
+    appCommerceRelayUrls,
+    appBackplaneRelayUrls,
+    appWriteRelayUrls,
+    commerceRelayUrls: uniqueConfiguredRelayUrls([
+      ...appCommercePublishRelayUrls,
+      ...(network.additionalCommerceRelays ?? []),
+    ]),
+    publicRelayUrls: uniqueConfiguredRelayUrls([
+      ...corePublicFallbackRelayUrls,
+    ]),
+    corePublicFallbackRelayUrls,
+    commerceDiscoveryRelayUrls: uniqueConfiguredRelayUrls(
+      registryUrls((relay) => relay.commerce)
+    ),
+    searchIndexRelayUrls: uniqueConfiguredRelayUrls(
+      registryUrls((relay) => relay.read)
+    ),
+    dmDeclarationDiscoveryRelayUrls: uniqueConfiguredRelayUrls(
+      registryUrls((relay) => relay.read)
+    ),
+    commerceDmFallbackRelayUrls,
+    // The relays a new private inbox lists: the default relay, and the second
+    // inbox relay when one is set. Not the registry: messages sent to inboxes
+    // declared on its relays are still read through the fallback lists.
+    dmInboxDefaultRelayUrls: uniqueConfiguredRelayUrls([
+      defaultRelay,
+      secondInboxRelay ?? "",
+    ]),
+    dmCompatibilityOrderRelayUrls,
+    dmCompatibilityOrderRoutingEnabled,
+    zapRelayUrls: uniqueConfiguredRelayUrls(zapPublicRelays),
+    cacheApiUrl: input.cacheApiUrl?.trim() || null,
+    lightningNetwork: input.lightningNetwork || "mainnet",
+    nip89RelayHint:
+      uniqueConfiguredRelayUrls([network.nip89RelayHint ?? ""])[0] ??
+      uniqueConfiguredRelayUrls(registryUrls((relay) => relay.write))[0] ??
+      relayUrl,
+    nip89MarketPubkey: input.nip89?.marketPubkey?.trim() || null,
+    nip89MerchantPubkey: input.nip89?.merchantPubkey?.trim() || null,
+    nip89MarketDTag: input.nip89?.marketDTag?.trim() || settings.app.clientTag,
+    nip89MerchantDTag:
+      input.nip89?.merchantDTag?.trim() || `${settings.app.clientTag}-merchant`,
+    checkoutPricingPolicy:
+      input.checkoutPricingPolicy === "invoice-historical-1pct-v1"
+        ? "invoice-historical-1pct-v1"
+        : "signed-v1",
+    ...settings,
+  }
+
+  return applyE2eRelayIsolation(
+    resolved,
+    e2eRelayUrls,
+    e2ePublicZapReceiptHints
+  )
+}
+
+// Every key of ConduitConfig. The `satisfies` makes a missing or extra key a
+// compile error, so the unconfigured guard below covers the whole object.
+const CONDUIT_CONFIG_KEYS = Object.keys({
+  e2eRelayIsolationEnabled: true,
+  appRelayRegistryVersion: true,
+  relayUrl: true,
+  defaultRelays: true,
+  appRelayDefinitions: true,
+  appReadRelayUrls: true,
+  appCommerceRelayUrls: true,
+  appBackplaneRelayUrls: true,
+  appWriteRelayUrls: true,
+  commerceRelayUrls: true,
+  publicRelayUrls: true,
+  corePublicFallbackRelayUrls: true,
+  commerceDiscoveryRelayUrls: true,
+  searchIndexRelayUrls: true,
+  dmDeclarationDiscoveryRelayUrls: true,
+  commerceDmFallbackRelayUrls: true,
+  dmInboxDefaultRelayUrls: true,
+  dmCompatibilityOrderRelayUrls: true,
+  dmCompatibilityOrderRoutingEnabled: true,
+  zapRelayUrls: true,
+  cacheApiUrl: true,
+  lightningNetwork: true,
+  nip89RelayHint: true,
+  nip89MarketPubkey: true,
+  nip89MerchantPubkey: true,
+  nip89MarketDTag: true,
+  nip89MerchantDTag: true,
+  checkoutPricingPolicy: true,
+  app: true,
+  catalog: true,
+  checkout: true,
+  tips: true,
+} satisfies Record<keyof ConduitConfig, true>) as (keyof ConduitConfig)[]
+
+function notConfiguredError(key: string): Error {
+  return new Error(
+    `@conduit/core is not configured: config.${key} was read before configure() was called. ` +
+      "Call configure(defineConduitConfig({ ... })) from the first module the app's entry file imports " +
+      "(see apps/market/src/env.ts). Tests and scripts get a configured core from scripts/support/configure_core.ts " +
+      "(preloaded by `bun test` through bunfig.toml)."
+  )
+}
+
+let configured = false
+
+function createUnconfiguredConfig(): ConduitConfig {
+  const target = {}
+  for (const key of CONDUIT_CONFIG_KEYS) {
+    Object.defineProperty(target, key, {
+      configurable: true,
+      enumerable: true,
+      get() {
+        throw notConfiguredError(key)
+      },
+      set() {
+        throw notConfiguredError(key)
+      },
+    })
+  }
+  return target as ConduitConfig
+}
+
+/**
+ * The configuration in force. One object for the life of the page: before
+ * `configure` every property throws; `configure` replaces the properties with
+ * plain values, so after it this is an ordinary object.
+ */
+export const config: ConduitConfig = createUnconfiguredConfig()
+
+/**
+ * Hand core its configuration. Call it once, from the first module the app's
+ * entry file imports, before any core function is called.
+ *
+ * Core modules never read `config` while they are being imported (a bundler
+ * may evaluate them before the module that calls this), only inside
+ * functions. tests/core-import-before-configure.test.ts enforces that.
+ *
+ * A later call replaces every value (dev-server reloads and tests rely on
+ * that), but values that callers already copied out of `config` are not
+ * updated, so an app must not use a second call to change settings.
+ */
+export function configure(next: ConduitConfig): ConduitConfig {
+  for (const key of CONDUIT_CONFIG_KEYS) {
+    Object.defineProperty(config, key, {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: next[key],
+    })
+  }
+  configured = true
+  return config
+}
+
+/** Whether `configure` has been called. */
+export function isConduitConfigured(): boolean {
+  return configured
+}
+
+/**
+ * The raw environment of an app that uses the preset above, one string per
+ * variable ("" when unset), and the app's store settings. The app's env.ts
+ * fills it from `import.meta.env`; scripts and tests fill it from
+ * `process.env`.
+ */
+export interface ConduitAppEnv {
+  /** Vite mode (MODE). */
+  mode: string
+  /** VITE_E2E_RELAY_URL */
+  e2eRelayUrl: string
+  /** VITE_E2E_PUBLIC_ZAP_RECEIPT_HINTS */
+  e2ePublicZapReceiptHints: string
+  /** VITE_RELAY_URL */
+  relayUrl: string
+  /** VITE_DEFAULT_RELAY_URL */
+  defaultRelayUrl: string
+  /** VITE_SECOND_INBOX_RELAY_URL */
+  secondInboxRelayUrl: string
+  /** VITE_DEFAULT_RELAYS */
+  defaultRelays: string
+  /** VITE_APP_WRITE_RELAY_URLS */
+  appWriteRelayUrls: string
+  /** VITE_PUBLIC_RELAY_URLS */
+  publicRelayUrls: string
+  /** VITE_COMMERCE_RELAY_URLS */
+  commerceRelayUrls: string
+  /** VITE_CACHE_API_URL */
+  cacheApiUrl: string
+  /** VITE_LIGHTNING_NETWORK */
+  lightningNetwork: string
+  /** VITE_DEPLOYMENT_PROFILE */
+  deploymentProfile: string
+  /** VITE_DM_BOOTSTRAP_WRITES */
+  dmCompatibilityOrderRouting: string
+  /** VITE_NIP89_RELAY_HINT */
+  nip89RelayHint: string
+  /** VITE_NIP89_MARKET_PUBKEY */
+  nip89MarketPubkey: string
+  /** VITE_NIP89_MERCHANT_PUBKEY */
+  nip89MerchantPubkey: string
+  /** VITE_NIP89_MARKET_D_TAG */
+  nip89MarketDTag: string
+  /** VITE_NIP89_MERCHANT_D_TAG */
+  nip89MerchantDTag: string
+  /** VITE_CHECKOUT_PRICING_POLICY */
+  checkoutPricingPolicy: string
+  /** `window.location.hostname` in a browser, null elsewhere. */
+  runtimeHostname: string | null
+  /**
+   * Store settings, written in the app's code and passed through as they
+   * are. Not read from the environment. Default: every setting's default.
+   */
+  settings?: ConduitSettingsInput
+}
+
+/**
+ * Settings for an app that uses the preset: the canonical relay set above
+ * plus the overrides its environment may carry. `VITE_DEFAULT_RELAY_URL`
+ * overrides the default relay; unset (or unusable) it is the first
+ * backplane relay. `VITE_SECOND_INBOX_RELAY_URL` adds a second relay to new
+ * private inboxes; a malformed value throws.
+ */
+export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
+  return {
+    network: {
+      defaultRelay:
+        uniqueConfiguredRelayUrls([env.defaultRelayUrl])[0] ??
+        FALLBACK_RELAY_URL,
+      secondInboxRelay: env.secondInboxRelayUrl,
+      appRelays: CANONICAL_APP_RELAY_DEFINITIONS,
+      backplaneRelays: CANONICAL_APP_BACKPLANE_RELAYS,
+      zapRelays: CANONICAL_ZAP_PUBLIC_RELAYS,
+      relayUrl: env.relayUrl,
+      additionalDefaultRelays: parseRelayList(env.defaultRelays),
+      additionalAppWriteRelays: parseRelayList(env.appWriteRelayUrls),
+      additionalPublicRelays: parseRelayList(env.publicRelayUrls),
+      additionalCommerceRelays: parseRelayList(env.commerceRelayUrls),
+      nip89RelayHint: env.nip89RelayHint,
     },
-    {
-      label: "VITE_COMMERCE_RELAY_URLS",
-      raw: env.commerceRelayUrls,
-      relays: envCommerceRelayUrls,
+    lightningNetwork: (env.lightningNetwork ||
+      "mainnet") as ConduitConfig["lightningNetwork"],
+    cacheApiUrl: env.cacheApiUrl,
+    checkoutPricingPolicy:
+      env.checkoutPricingPolicy === "invoice-historical-1pct-v1"
+        ? "invoice-historical-1pct-v1"
+        : "signed-v1",
+    nip89: {
+      marketPubkey: env.nip89MarketPubkey,
+      merchantPubkey: env.nip89MerchantPubkey,
+      marketDTag: env.nip89MarketDTag,
+      merchantDTag: env.nip89MerchantDTag,
     },
-  ],
-  resolved: {
-    relayUrl: config.relayUrl,
-    defaultRelays: config.defaultRelays,
-    appReadRelayUrls: config.appReadRelayUrls,
-    appCommerceRelayUrls: config.appCommerceRelayUrls,
-    appBackplaneRelayUrls: config.appBackplaneRelayUrls,
-    appWriteRelayUrls: config.appWriteRelayUrls,
-    publicRelayUrls: config.publicRelayUrls,
-    commerceRelayUrls: config.commerceRelayUrls,
-    corePublicFallbackRelayUrls: config.corePublicFallbackRelayUrls,
-    commerceDiscoveryRelayUrls: config.commerceDiscoveryRelayUrls,
-    searchIndexRelayUrls: config.searchIndexRelayUrls,
-    dmDeclarationDiscoveryRelayUrls: config.dmDeclarationDiscoveryRelayUrls,
-    commerceDmFallbackRelayUrls: config.commerceDmFallbackRelayUrls,
-    dmInboxDefaultRelayUrls: config.dmInboxDefaultRelayUrls,
-    zapRelayUrls: config.zapRelayUrls,
-  },
-})
+    dmCompatibilityOrderRouting: {
+      profileEnabled: ["1", "true", "on"].includes(
+        env.dmCompatibilityOrderRouting.trim().toLowerCase()
+      ),
+      deploymentProfile: env.deploymentProfile,
+      runtimeHostname: env.runtimeHostname,
+    },
+    e2e: {
+      mode: env.mode,
+      relayUrl: env.e2eRelayUrl,
+      publicZapReceiptHints: env.e2ePublicZapReceiptHints,
+    },
+    app: env.settings?.app,
+    catalog: env.settings?.catalog,
+    checkout: env.settings?.checkout,
+    tips: env.settings?.tips,
+  }
+}
+
+/**
+ * Configure core for an app that uses the preset, from its raw environment and
+ * print the relay map to the browser console.
+ */
+export function configureConduitApp(env: ConduitAppEnv): ConduitConfig {
+  const resolved = configure(defineConduitConfig(conduitAppConfigInput(env)))
+  logRelayDebugConfig({
+    codeDefaults: uniqueConfiguredRelayUrls(CANONICAL_DEFAULT_RELAYS),
+    envSources: [
+      {
+        label: "VITE_E2E_RELAY_URL",
+        raw: env.e2eRelayUrl,
+        relays: resolveE2eRelayIsolation(env.mode, env.e2eRelayUrl),
+      },
+      {
+        label: "VITE_RELAY_URL",
+        raw: env.relayUrl,
+        relays: uniqueConfiguredRelayUrls([env.relayUrl]),
+      },
+      {
+        label: "VITE_DEFAULT_RELAY_URL",
+        raw: env.defaultRelayUrl,
+        relays: uniqueConfiguredRelayUrls([env.defaultRelayUrl]),
+      },
+      {
+        label: "VITE_SECOND_INBOX_RELAY_URL",
+        raw: env.secondInboxRelayUrl,
+        relays: uniqueConfiguredRelayUrls([env.secondInboxRelayUrl]),
+      },
+      {
+        label: "VITE_DEFAULT_RELAYS",
+        raw: env.defaultRelays,
+        relays: parseRelayList(env.defaultRelays),
+      },
+      {
+        label: "VITE_APP_WRITE_RELAY_URLS",
+        raw: env.appWriteRelayUrls,
+        relays: parseRelayList(env.appWriteRelayUrls),
+      },
+      {
+        label: "VITE_PUBLIC_RELAY_URLS",
+        raw: env.publicRelayUrls,
+        relays: parseRelayList(env.publicRelayUrls),
+      },
+      {
+        label: "VITE_COMMERCE_RELAY_URLS",
+        raw: env.commerceRelayUrls,
+        relays: parseRelayList(env.commerceRelayUrls),
+      },
+    ],
+    resolved,
+  })
+  return resolved
+}
 
 export function getRelayBucketConfigs(
   cfg: ConduitConfig = config
@@ -959,7 +1223,7 @@ export function getRelayBucketConfigs(
   return [
     {
       id: "app_backplane",
-      label: "Conduit infrastructure",
+      label: `${cfg.app.name} infrastructure`,
       relayUrls: cfg.appBackplaneRelayUrls,
     },
     {
@@ -1007,14 +1271,6 @@ export function getRelayBucketConfigs(
 
 export function isMockPayments(): boolean {
   return config.lightningNetwork === "mock"
-}
-
-export function isQuantumRouterEnabled(): boolean {
-  return config.quantumRouterEnabled && config.quantumRouterExecutionEnabled
-}
-
-export function isQuantumRouterExecutionEnabled(): boolean {
-  return config.quantumRouterExecutionEnabled
 }
 
 export function isSignet(): boolean {

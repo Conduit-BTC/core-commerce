@@ -1,9 +1,9 @@
+import { resolveProfileReference } from "@conduit/core"
 import { forwardRef } from "react"
 import { Link } from "@tanstack/react-router"
 import Markdown, { type Components, type UrlTransform } from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { cn } from "@conduit/ui"
-import { resolveProfileReference } from "../lib/profileRefs"
 
 const ALLOWED_MARKDOWN_ELEMENTS = [
   "a",
@@ -46,7 +46,7 @@ function toNjumpHref(value: string): string | null {
   return `https://njump.me/${ref}`
 }
 
-export function sanitizeMarketplaceMarkdownHref(url: string): string | null {
+function sanitizeMarketplaceMarkdownHref(url: string): string | null {
   const trimmed = url.trim()
   if (!trimmed) return null
 
@@ -69,7 +69,7 @@ export function sanitizeMarketplaceMarkdownHref(url: string): string | null {
   return null
 }
 
-export const sanitizeMarketplaceMarkdownUrl: UrlTransform = (url, key) =>
+const sanitizeMarketplaceMarkdownUrl: UrlTransform = (url, key) =>
   key === "href" ? sanitizeMarketplaceMarkdownHref(url) : null
 
 const markdownComponents: Components = {
@@ -204,7 +204,7 @@ const markdownComponents: Components = {
   },
 }
 
-export interface ProductDescriptionMarkdownProps {
+interface ProductDescriptionMarkdownProps {
   text: string
   className?: string
 }

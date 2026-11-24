@@ -3,9 +3,11 @@ import { createRequire } from "node:module"
 const { QueryClient } = createRequire(
   new URL("../apps/market/package.json", import.meta.url)
 )("@tanstack/react-query")
-import { config } from "../packages/core/src/config"
-import { getProductCatalogQueryKey } from "../apps/market/src/lib/productCatalogRead"
-import { getGlobalProductSearchQueryKey } from "../apps/market/src/lib/marketBrowseModel"
+import {
+  config,
+  getProductCatalogQueryKey,
+  getGlobalProductSearchQueryKey,
+} from "@conduit/core"
 
 test("public catalog freshness cannot reuse an evidence query or an old configured feed", () => {
   const original = config.commerceDiscoveryRelayUrls
@@ -44,7 +46,7 @@ test("pure marketplace and ranked-search keys use their effective feed purpose w
   const input = {
     query: "coffee",
     pubkey: null,
-    catalogSource: "conduit" as const,
+    catalogSource: "curated" as const,
     anonymous: true,
     authorPubkeys: ["merchant"],
   }

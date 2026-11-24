@@ -1,10 +1,10 @@
-import { useState } from "react"
-import { InputWithSuffix, type InputProps } from "@conduit/ui"
 import {
   displayShippingWeight,
   shippingWeightInputToGrams,
   type ShippingWeightUnit,
-} from "../lib/shippingWeightUnits"
+} from "@conduit/core"
+import { useState } from "react"
+import { InputWithSuffix, type InputProps } from "@conduit/ui"
 
 export function ShippingWeightInput({
   value,

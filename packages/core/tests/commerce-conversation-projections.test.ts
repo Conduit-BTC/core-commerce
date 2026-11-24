@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test"
-import * as inbox from "../src/protocol/commerce-inbox"
-import type { CommerceInboxSnapshot } from "../src/protocol/commerce-inbox"
+import * as inbox from "../src/engine/messaging/commerce-inbox"
+import type { CommerceInboxSnapshot } from "../src"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
   getDirectMessageThread,
   projectCommerceInbox,
-} from "../src/protocol/commerce"
-import type { ParsedDirectMessage } from "../src/protocol/messaging"
-import type { ParsedOrderMessage } from "../src/protocol/orders"
-import { extractOrderSummary } from "../src/protocol/order-summary"
-import { getEffectiveMerchantOrderStatus } from "../src/protocol/order-status"
+} from "../src/internal"
+import type { ParsedDirectMessage } from "../src"
+import type { ParsedOrderMessage } from "../src"
+import { extractOrderSummary } from "../src/internal"
+import { getEffectiveMerchantOrderStatus } from "../src/internal"
 
 const buyer = "b".repeat(64)
 const merchant = "a".repeat(64)
@@ -343,34 +343,6 @@ describe("committed order conversation projections through the commerce facade",
   })
 
   const previews: Array<[string, ParsedOrderMessage, string]> = [
-    [
-      "other order update",
-      {
-        ...base("latest", merchant, buyer, 2),
-        type: "future_market_revoked",
-        payload: {
-          version: 2,
-          type: "future_market_revoked",
-          claimRef: "d".repeat(64),
-          merchantPubkey: merchant,
-          organizerPubkey: other,
-          market: {
-            coordinate: `30409:${other}:fixture`,
-            eventId: "e".repeat(64),
-            createdAt: 1,
-          },
-          calendar: {
-            coordinate: `31922:${other}:fixture`,
-            eventId: "f".repeat(64),
-            createdAt: 1,
-          },
-          grant: { eventId: "d".repeat(64), createdAt: 1 },
-          readyReceiptId: "e".repeat(64),
-          issuedAt: 2,
-        },
-      },
-      "Order update",
-    ],
     ["order", order(), "Order for 42 SATS"],
     [
       "invoice fallback",

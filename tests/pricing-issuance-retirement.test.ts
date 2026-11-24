@@ -33,7 +33,9 @@ describe("pricing issuance retirement", () => {
       }
     }
     expect(scanned.has("apps/market/src/routes/checkout.tsx")).toBe(true)
-    expect(scanned.has("packages/core/src/pricing/rates.ts")).toBe(true)
+    expect(
+      scanned.has("packages/core/src/platform-web/rates/btc-usd-rate.ts")
+    ).toBe(true)
     expect(violations.sort()).toEqual([])
   })
 })

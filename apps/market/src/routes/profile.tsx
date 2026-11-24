@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import {
+  config,
   buildProfileDetailsUpdatePayload,
   formatNpub,
   isCommerceReadIncomplete,
@@ -9,6 +10,7 @@ import {
   useAuth,
   useProfile,
   useUpdateProfile,
+  PROFILE_FIELD_MAX_LENGTHS,
   type Profile,
   type ProfileFormValues,
 } from "@conduit/core"
@@ -293,8 +295,8 @@ function ProfilePage() {
           Profile
         </h1>
         <p className="mt-2 max-w-3xl text-sm leading-7 text-[var(--text-secondary)]">
-          Manage the Nostr identity buyers and merchants will see across
-          Conduit.
+          Manage the Nostr identity buyers and merchants will see across{" "}
+          {config.app.name}.
         </p>
       </div>
 
@@ -512,7 +514,7 @@ function ProfilePage() {
                         }))
                       }
                       placeholder="satoshi"
-                      maxLength={50}
+                      maxLength={PROFILE_FIELD_MAX_LENGTHS.name}
                     />
                   </div>
 
@@ -528,7 +530,7 @@ function ProfilePage() {
                         }))
                       }
                       placeholder="Satoshi Nakamoto"
-                      maxLength={100}
+                      maxLength={PROFILE_FIELD_MAX_LENGTHS.displayName}
                     />
                   </div>
 
@@ -545,7 +547,7 @@ function ProfilePage() {
                         }))
                       }
                       placeholder="A short bio"
-                      maxLength={500}
+                      maxLength={PROFILE_FIELD_MAX_LENGTHS.about}
                     />
                   </div>
 
@@ -593,7 +595,7 @@ function ProfilePage() {
                         }))
                       }
                       placeholder="_@your-domain.com"
-                      maxLength={100}
+                      maxLength={PROFILE_FIELD_MAX_LENGTHS.nip05}
                     />
                   </div>
 

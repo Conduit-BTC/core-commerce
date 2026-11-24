@@ -1,19 +1,23 @@
+// Must stay the first import: it configures @conduit/core before anything
+// below calls it.
+import "./env"
 import { StrictMode, useLayoutEffect } from "react"
 import { createRoot } from "react-dom/client"
 import { RouterProvider, createRouter } from "@tanstack/react-router"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 import {
+  deleteRetiredBrowserDatabases,
   AuthProvider,
   ConduitSessionProvider,
   pruneShopperTrustSnapshots,
   useAuth,
+  startProductDeletionDeliveryWorker,
+  startProductListingDeliveryWorker,
 } from "@conduit/core"
 import { isProductLegalPath } from "@conduit/ui"
 import { initializeTheme } from "@conduit/ui/theme"
 import { routeTree } from "./routeTree.gen"
-import { startProductDeletionDeliveryWorker } from "./lib/product-deletion-delivery"
-import { startProductListingDeliveryWorker } from "./lib/product-listing-delivery"
 import { isMerchantPublicAboutPath } from "./lib/publicRoutes"
 import "@conduit/ui/styles/site.css"
 import "./styles/index.css"
@@ -61,6 +65,7 @@ if (isPublicEntry) {
     </StrictMode>
   )
 } else {
+  void deleteRetiredBrowserDatabases()
   void pruneShopperTrustSnapshots()
 
   root.render(

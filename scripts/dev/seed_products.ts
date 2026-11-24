@@ -1,13 +1,21 @@
-import NDK, { NDKEvent, NDKPrivateKeySigner } from "@nostr-dev-kit/ndk"
+import { SimplePool, finalizeEvent, getPublicKey, nip19 } from "nostr-tools"
+import { hexToBytes } from "nostr-tools/utils"
+
+function secretKeyFromInput(value: string): Uint8Array {
+  const trimmed = value.trim()
+  if (trimmed.startsWith("nsec1")) {
+    const decoded = nip19.decode(trimmed)
+    if (decoded.type !== "nsec") throw new Error("Expected an nsec secret key")
+    return decoded.data
+  }
+  if (!/^[0-9a-f]{64}$/i.test(trimmed)) {
+    throw new Error("Expected an nsec or 64-character hex secret key")
+  }
+  return hexToBytes(trimmed.toLowerCase())
+}
 
 function nowSec() {
   return Math.floor(Date.now() / 1000)
-}
-
-function requiredEnv(name: string) {
-  const v = process.env[name]
-  if (!v) throw new Error(`Missing env var ${name}`)
-  return v
 }
 
 function parseRelayUrls(): string[] {
@@ -155,49 +163,46 @@ async function main() {
     )
   }
 
-  const signer = new NDKPrivateKeySigner(nsec)
-  const ndk = new NDK({
-    explicitRelayUrls: relayUrls,
-    signer,
-  })
+  const secretKey = secretKeyFromInput(nsec)
+  const pool = new SimplePool()
 
   console.log("Seeding products...")
   console.log(`Relays: ${relayUrls.join(", ")}`)
 
-  await ndk.connect(3000)
-
-  const pubkey = await signer.user().then((u) => u.pubkey)
+  const pubkey = getPublicKey(secretKey)
   console.log(`Publisher pubkey: ${pubkey}`)
 
   const all = defaultProducts().slice(0, count)
 
   for (const p of all) {
-    const ev = new NDKEvent(ndk)
-    ev.kind = 30402
-    ev.created_at = nowSec()
-    ev.content = p.content
-
     // Required tags per market-spec
-    ev.tags = [
+    const tags: string[][] = [
       ["d", p.d],
       ["title", p.title],
       ["price", p.amount, p.currency],
     ]
 
     // Optional tags (all best-effort, safe for clients to ignore)
-    if (p.summary) ev.tags.push(["summary", p.summary])
-    for (const t of p.tags ?? []) ev.tags.push(["t", t])
+    if (p.summary) tags.push(["summary", p.summary])
+    for (const t of p.tags ?? []) tags.push(["t", t])
 
     for (const img of p.images ?? []) {
-      if (img.dim) ev.tags.push(["image", img.url, img.dim])
-      else ev.tags.push(["image", img.url])
+      if (img.dim) tags.push(["image", img.url, img.dim])
+      else tags.push(["image", img.url])
     }
 
-    // Publish
-    await ev.publish()
+    const ev = finalizeEvent(
+      { kind: 30402, created_at: nowSec(), content: p.content, tags },
+      secretKey
+    )
+
+    // Publish: succeeds when at least one relay accepts the event.
+    await Promise.any(pool.publish(relayUrls, ev))
 
     console.log(`Published: d=${p.d} id=${ev.id}`)
   }
+
+  pool.close(relayUrls)
 
   console.log("Done.")
   console.log(

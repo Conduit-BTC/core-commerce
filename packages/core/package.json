@@ -6,36 +6,74 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./types": "./src/types/index.ts",
-    "./protocol": "./src/protocol/index.ts",
-    "./protocol/*": "./src/protocol/*.ts",
-    "./protocol/local-key": null,
-    "./protocol/local-key/*": null,
-    "./pricing": "./src/pricing/index.ts",
-    "./pricing/trusted-rate-provider": "./src/pricing/trusted-rate-provider.ts",
-    "./pricing/common-rate-provider": "./src/pricing/common-rate-provider.ts",
-    "./pricing/historical-rate-provider": "./src/pricing/historical-rate-provider.ts",
-    "./wallets": "./src/wallets/index.ts",
-    "./schemas": "./src/schemas/index.ts",
-    "./utils": "./src/utils/index.ts",
-    "./config": "./src/config.ts",
-    "./db": "./src/db/index.ts",
-    "./context/*": "./src/context/*.tsx",
-    "./hooks/*": "./src/hooks/*.ts",
-    "./wallets/*": "./src/wallets/*.ts"
+    ".": {
+      "conduit-built": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "default": "./src/index.ts"
+    },
+    "./config": {
+      "conduit-built": {
+        "types": "./dist/config.d.ts",
+        "default": "./dist/config.js"
+      },
+      "default": "./src/config.ts"
+    },
+    "./engine/messaging/commerce-inbox": {
+      "conduit-built": {
+        "types": "./dist/engine/messaging/commerce-inbox.d.ts",
+        "default": "./dist/engine/messaging/commerce-inbox.js"
+      },
+      "default": "./src/engine/messaging/commerce-inbox.ts"
+    },
+    "./protocol/kernel/verified-event-table": null,
+    "./protocol/orders/order-conversation-display": {
+      "conduit-built": {
+        "types": "./dist/protocol/orders/order-conversation-display.d.ts",
+        "default": "./dist/protocol/orders/order-conversation-display.js"
+      },
+      "default": "./src/protocol/orders/order-conversation-display.ts"
+    },
+    "./react/useWalletAddress": {
+      "conduit-built": {
+        "types": "./dist/react/useWalletAddress.d.ts",
+        "default": "./dist/react/useWalletAddress.js"
+      },
+      "default": "./src/react/useWalletAddress.ts"
+    },
+    "./react/useWallets": {
+      "conduit-built": {
+        "types": "./dist/react/useWallets.d.ts",
+        "default": "./dist/react/useWallets.js"
+      },
+      "default": "./src/react/useWallets.ts"
+    },
+    "./wallets/nwc/buyer-nwc-session": {
+      "conduit-built": {
+        "types": "./dist/wallets/nwc/buyer-nwc-session.d.ts",
+        "default": "./dist/wallets/nwc/buyer-nwc-session.js"
+      },
+      "default": "./src/wallets/nwc/buyer-nwc-session.ts"
+    },
+    "./wallets/wallet-provider-label": {
+      "conduit-built": {
+        "types": "./dist/wallets/wallet-provider-label.d.ts",
+        "default": "./dist/wallets/wallet-provider-label.js"
+      },
+      "default": "./src/wallets/wallet-provider-label.ts"
+    }
   },
   "scripts": {
-    "build": "bun ../../node_modules/@typescript/native/bin/tsc",
+    "build": "rm -rf dist tsconfig.tsbuildinfo && bun ../../node_modules/@typescript/native/bin/tsc && bun ../../scripts/support/finish_core_dist.ts",
     "typecheck": "bun ../../node_modules/@typescript/native/bin/tsc --noEmit",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist tsconfig.tsbuildinfo"
   },
   "dependencies": {
     "@getalby/sdk": "^8.1.1",
     "@noble/ciphers": "^2.4.0",
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
-    "@nostr-dev-kit/ndk": "^3.0.3",
     "clsx": "^2.1.1",
     "country-list": "^2.4.1",
     "dexie": "^4.4.7",
@@ -43,9 +81,7 @@
     "nostr-tools": "2.25.5",
     "tailwind-merge": "^3.7.0",
     "tldts": "7.4.19",
-    "zod": "^4.6.7",
-    "@buildonspark/spark-sdk": "0.14.0",
-    "@scure/bip39": "2.4.0"
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.0.0",

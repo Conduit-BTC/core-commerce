@@ -1,4 +1,5 @@
 import {
+  config,
   formatNpub,
   getProfileName,
   type Nip05TrustStatus,
@@ -6,15 +7,15 @@ import {
   type ShopperTrustEvidence,
   type ShopperTrustSignal,
   type ShopperTrustSignalState,
+  getIdentityUrl,
 } from "@conduit/core"
 import { Button, StatusPill, type StatusPillProps } from "@conduit/ui"
 import { useId } from "react"
 import { BuyerAvatar } from "./OrderListItem"
-import { getIdentityUrl } from "../lib/market-links"
 
 type StatusTone = NonNullable<StatusPillProps["variant"]>
 
-export interface ShopperTrustCardProps {
+interface ShopperTrustCardProps {
   shopperPubkey: string
   profile?: Profile
   profileState: "loading" | "loaded" | "unavailable"
@@ -285,12 +286,12 @@ export function ShopperTrustCard({
           About these observations
         </summary>
         <p className="mt-2 text-pretty leading-5">
-          These are bounded observations from the relays Conduit checked. They
-          can be incomplete or stale. Event timestamps are author-provided and
-          can be backdated. They are not proof of account creation or account
-          age. Zap rows count signed requests embedded in invoice-bound events,
-          not proof of payment or wallet-provider authority. Review each signal
-          in context.
+          These are bounded observations from the relays {config.app.name}{" "}
+          checked. They can be incomplete or stale. Event timestamps are
+          author-provided and can be backdated. They are not proof of account
+          creation or account age. Zap rows count signed requests embedded in
+          invoice-bound events, not proof of payment or wallet-provider
+          authority. Review each signal in context.
         </p>
       </details>
 

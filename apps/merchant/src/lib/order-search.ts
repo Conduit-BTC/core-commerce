@@ -1,10 +1,10 @@
-import { isOrderQueueTab, type OrderQueueTab } from "./order-phase"
+import type { OrderQueueTab } from "@conduit/core"
+import { isOrderQueueTab } from "./order-phase"
 
-export type MerchantOrdersSearch = {
+type MerchantOrdersSearch = {
   order?: string
   counterparty?: string
   queue?: OrderQueueTab
-  recovery?: "paused"
 }
 
 export function parseMerchantOrderSearch(
@@ -19,13 +19,5 @@ export function parseMerchantOrderSearch(
       ? { counterparty: search.counterparty }
       : {}),
     ...(isOrderQueueTab(queue) && queue !== "all" ? { queue } : {}),
-    ...(search.recovery === "paused" ? { recovery: "paused" as const } : {}),
   }
-}
-
-export function shouldStartMerchantOrderRecoveryAutomatically(
-  routerEnabled: boolean,
-  recovery: MerchantOrdersSearch["recovery"]
-): boolean {
-  return routerEnabled && recovery !== "paused"
 }

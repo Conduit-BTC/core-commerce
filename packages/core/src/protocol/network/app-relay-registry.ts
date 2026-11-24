@@ -1,0 +1,164 @@
+import type { ProductCatalogSourceMode } from "../catalog/catalog-perspective-authors"
+
+export type RelayBucketId =
+  | "app_backplane"
+  | "core_public_fallback"
+  | "commerce_discovery"
+  | "search_index"
+  | "dm_declaration_discovery"
+  | "commerce_dm_fallback"
+  | "dm_inbox_default"
+  | "dm_compatibility_order"
+  | "zap_public"
+
+export interface RelayBucketConfig {
+  id: RelayBucketId
+  label: string
+  relayUrls: string[]
+}
+
+export type AppRelayNip65Mode = "read_write" | "write" | null
+export const APP_RELAY_REGISTRY_VERSION = 7
+
+/**
+ * One transparent, code-owned app relay. These records are product
+ * defaults, not claims about a user's signed NIP-65 or kind-10050 choices.
+ */
+export interface AppRelayDefinition {
+  url: string
+  fallbackName: string
+  fallbackIconUrl?: string
+  read: boolean
+  write: boolean
+  commerce: boolean
+  privateInbox: boolean
+  /** Curated operator identity, independent of advertised relay capabilities. */
+  operator?: string
+  /** A membership decision can precede qualification of an executable role. */
+  qualificationNote?: string
+  nip65Preset: AppRelayNip65Mode
+  nip17Preset: boolean
+}
+
+/**
+ * A way to check out: pay at checkout ("pay_now"), or send the order and pay
+ * the invoice the merchant sends afterwards ("order_first").
+ */
+export type ConduitCheckoutFlow = "pay_now" | "order_first"
+
+/** The resolved configuration every part of core reads. */
+export interface ConduitConfig {
+  e2eRelayIsolationEnabled: boolean
+  appRelayRegistryVersion: number
+  relayUrl: string
+  defaultRelays: string[]
+  appRelayDefinitions: AppRelayDefinition[]
+  appReadRelayUrls: string[]
+  appCommerceRelayUrls: string[]
+  appBackplaneRelayUrls: string[]
+  appWriteRelayUrls: string[]
+  commerceRelayUrls: string[]
+  publicRelayUrls: string[]
+  corePublicFallbackRelayUrls: string[]
+  commerceDiscoveryRelayUrls: string[]
+  searchIndexRelayUrls: string[]
+  dmDeclarationDiscoveryRelayUrls: string[]
+  commerceDmFallbackRelayUrls: string[]
+  dmInboxDefaultRelayUrls: string[]
+  dmCompatibilityOrderRelayUrls: string[]
+  /** Redeploy-controlled flag for the validated-order compatibility lane. */
+  dmCompatibilityOrderRoutingEnabled: boolean
+  zapRelayUrls: string[]
+  cacheApiUrl: string | null
+  lightningNetwork: "mainnet" | "signet" | "testnet" | "mock"
+  nip89RelayHint: string
+  nip89MarketPubkey: string | null
+  nip89MerchantPubkey: string | null
+  nip89MarketDTag: string
+  nip89MerchantDTag: string
+  checkoutPricingPolicy: "signed-v1" | "invoice-historical-1pct-v1"
+  app: {
+    /** The store name used in interface text. */
+    name: string
+    /** The shop's public origin (https://host), or null when not set. */
+    shopUrl: string | null
+    /** The seller app's origin, or null when not set. */
+    sellerAppUrl: string | null
+    /** The value the shop puts in Nostr `client` tags. */
+    clientTag: string
+    /** Preview deployments as [shop host, seller app host] pairs. */
+    previewHostPairs: Array<readonly [string, string]>
+    /** Hosts of staging deployments. */
+    stagingHosts: string[]
+  }
+  catalog: {
+    /** The catalog source a shopper starts on. */
+    defaultSource: ProductCatalogSourceMode
+    /** The app's curated seller list (hex public keys). */
+    curatedMerchantPubkeys: string[]
+  }
+  checkout: {
+    /** The checkout flows the buyer app offers. Never empty. */
+    flows: ConduitCheckoutFlow[]
+    guest: {
+      /** Whether a visitor who is not signed in may check out. */
+      enabled: boolean
+      /** Whether a guest must give a phone number as well as an email. */
+      requirePhone: boolean
+    }
+  }
+  tips: {
+    /** Whether the apps show the "Leave a Tip" entry. */
+    enabled: boolean
+  }
+}
+
+/**
+ * Normal form of a relay URL written in configuration: a scheme is added when
+ * missing, http(s) becomes ws(s), and query, fragment and trailing slashes
+ * are dropped. Returns null for anything that is not a relay URL.
+ */
+export function normalizeConfiguredRelayUrl(input: string): string | null {
+  const trimmed = input.trim()
+  if (!trimmed) return null
+
+  try {
+    const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
+      ? trimmed
+      : `wss://${trimmed}`
+    const parsed = new URL(withScheme)
+    if (parsed.protocol === "http:") parsed.protocol = "ws:"
+    if (parsed.protocol === "https:") parsed.protocol = "wss:"
+    if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:") return null
+    if (!parsed.hostname) return null
+
+    parsed.hash = ""
+    parsed.search = ""
+    const pathname =
+      parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/+$/, "")
+    return `${parsed.protocol}//${parsed.host.toLowerCase()}${pathname}`
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Normalised relay URLs in first-seen order, without duplicates, invalid
+ * entries or members of `excluded` (compared in normal form).
+ */
+export function uniqueConfiguredRelayUrls(
+  urls: readonly string[],
+  excluded: ReadonlySet<string> = new Set()
+): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const url of urls) {
+    const normalized = normalizeConfiguredRelayUrl(url)
+    if (!normalized) continue
+    if (excluded.has(normalized)) continue
+    if (seen.has(normalized)) continue
+    seen.add(normalized)
+    out.push(normalized)
+  }
+  return out
+}

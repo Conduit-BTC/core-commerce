@@ -8,6 +8,7 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/router-devtools"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
+  config,
   buildBugReportUrl,
   getClientErrorMessage,
   normalizePubkey,
@@ -28,7 +29,6 @@ import {
 } from "../components/MarketHeader"
 import { MarketCartHud } from "../components/MarketCartHud"
 import { MarketProjectTip } from "../components/MarketProjectTip"
-import { EventActorIdentityProvider } from "../hooks/useEventActorIdentity"
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -208,6 +208,7 @@ function useIsMobileMarketViewport(): boolean {
 
 function ReportBugLink({ className }: { className?: string }) {
   const bugReportUrl = useMarketBugReportUrl()
+  if (!bugReportUrl) return null
 
   return (
     <a
@@ -252,13 +253,16 @@ function MarketProductRoot({ pathname }: { pathname: string }) {
 
   useEffect(() => {
     const title = getPageTitle(pathname)
-    document.title = `${title} | Conduit Market`
+    document.title = `${title} | ${config.app.name} Market`
   }, [pathname])
 
+  // Seller pages get their own canonical and social-card URL, on the shop's
+  // public address (store setting `app.shopUrl`; none set, none written).
   useEffect(() => {
+    const shopUrl = config.app.shopUrl
     const identityPubkey = getRouteIdentityPubkey(pathname)
-    if (!identityPubkey) return
-    const canonicalUrl = `https://shop.conduit.market/${pubkeyToNpub(identityPubkey)}`
+    if (!shopUrl || !identityPubkey) return
+    const canonicalUrl = `${shopUrl}/${pubkeyToNpub(identityPubkey)}`
     const canonical = document.querySelector<HTMLLinkElement>(
       'link[rel="canonical"]'
     )
@@ -268,20 +272,18 @@ function MarketProductRoot({ pathname }: { pathname: string }) {
     canonical?.setAttribute("href", canonicalUrl)
     openGraphUrl?.setAttribute("content", canonicalUrl)
     return () => {
-      canonical?.setAttribute("href", "https://shop.conduit.market/")
-      openGraphUrl?.setAttribute("content", "https://shop.conduit.market/")
+      canonical?.setAttribute("href", `${shopUrl}/`)
+      openGraphUrl?.setAttribute("content", `${shopUrl}/`)
     }
   }, [pathname])
 
   return (
-    <EventActorIdentityProvider>
-      <RootShell cartHud={<MarketCartHud pathname={pathname} />}>
-        <Outlet />
-        {authUrl && (
-          <SignerAuthUrlNotice authUrl={authUrl} onDismiss={dismissAuthUrl} />
-        )}
-      </RootShell>
-    </EventActorIdentityProvider>
+    <RootShell cartHud={<MarketCartHud pathname={pathname} />}>
+      <Outlet />
+      {authUrl && (
+        <SignerAuthUrlNotice authUrl={authUrl} onDismiss={dismissAuthUrl} />
+      )}
+    </RootShell>
   )
 }
 
@@ -326,12 +328,6 @@ function getPageTitle(pathname: string): string {
   }
   if (pathname.startsWith("/products/")) {
     return "Product"
-  }
-  if (pathname === "/events" || pathname === "/events/") {
-    return "Events"
-  }
-  if (pathname.startsWith("/events/")) {
-    return "Event"
   }
   if (pathname === "/merchants" || pathname === "/sellers") {
     return "Merchants"

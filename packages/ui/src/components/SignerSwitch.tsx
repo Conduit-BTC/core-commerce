@@ -21,12 +21,12 @@ import {
 import { SignerConnectedContent } from "./SignerConnectedContent"
 import { RemoteSignerConnect } from "./RemoteSignerConnect"
 import {
+  config,
   getSignerPlatform,
+  useSignerPairing,
   type SignerEnvironmentInput,
   type SignerPlatform,
-} from "./signer-platform"
-import { useSignerPairing } from "./use-signer-pairing"
-export type { SignerEnvironmentInput } from "./signer-platform"
+} from "@conduit/core"
 import { cn } from "../utils"
 
 export type SignerSwitchStatus =
@@ -99,6 +99,13 @@ export interface SignerConnectPanelProps {
 }
 
 const NSTART_URL = "https://nstart.me"
+
+// The sign-in title, which the dialog shows as "Sign in to" beside the logo.
+// A function: configuration is not available while modules are imported.
+function getSignInTitle(): string {
+  return `Sign in to ${config.app.name}`
+}
+
 export function isMobileSignerEnvironment(
   input?: SignerEnvironmentInput
 ): boolean {
@@ -123,7 +130,7 @@ function SignerHeader({
         tabIndex={-1}
         className="mt-5 flex flex-wrap items-center justify-center gap-2 text-2xl font-semibold text-balance text-[var(--text-primary)] focus:outline-none"
       >
-        {title === "Sign in to Conduit" ? (
+        {title === getSignInTitle() ? (
           <SignInHeading logoSrc={logoSrc} />
         ) : (
           title
@@ -146,7 +153,7 @@ function SignInHeading({
       <span>Sign in to</span>
       <img
         src={logoSrc}
-        alt="Conduit"
+        alt={config.app.name}
         className="h-9 w-auto max-w-36 object-contain"
         draggable="false"
       />
@@ -417,7 +424,7 @@ function SignerDisconnectedContent({
 
 export function SignerConnectPanel({
   logoSrc,
-  title = "Sign in to Conduit",
+  title = getSignInTitle(),
   description,
   unlockLabel,
   unlockItems,
@@ -461,7 +468,7 @@ export function SignerConnectPanel({
             id={titleId}
             className="mt-5 flex flex-wrap items-center justify-center gap-2 text-2xl font-semibold text-balance text-[var(--text-primary)]"
           >
-            {title === "Sign in to Conduit" ? (
+            {title === getSignInTitle() ? (
               <SignInHeading logoSrc={logoSrc} />
             ) : (
               title
@@ -636,7 +643,7 @@ export function SignerSwitch({
               <>
                 <SignerHeader
                   logoSrc={logoSrc}
-                  title="Sign in to Conduit"
+                  title={getSignInTitle()}
                   description={connectDescription}
                   titleRef={titleRef}
                 />

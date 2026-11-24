@@ -662,10 +662,9 @@ export function startRelayServer(options: RelayServerOptions = {}) {
       if (request.headers.get("accept")?.includes("application/nostr+json")) {
         return Response.json(
           {
-            name: "Conduit local test relay",
+            name: "Local test relay",
             description: "Ephemeral relay for deterministic local testing",
             supported_nips: [1, 11, 42],
-            software: "https://github.com/Conduit-BTC/conduit-mono",
             limitation: {
               auth_required: false,
               payment_required: false,
@@ -679,7 +678,7 @@ export function startRelayServer(options: RelayServerOptions = {}) {
           }
         )
       }
-      return new Response("Conduit Bun relay is running", { status: 200 })
+      return new Response("Local Bun relay is running", { status: 200 })
     },
     websocket: {
       open(ws) {
@@ -729,7 +728,7 @@ export function startRelayServer(options: RelayServerOptions = {}) {
 if (import.meta.main) {
   const relay = startRelayServer(relayServerOptionsFromEnv())
   const address = `ws://${relay.server.hostname}:${relay.server.port}`
-  console.log(`Conduit Bun relay listening on ${address}`)
+  console.log(`Local Bun relay listening on ${address}`)
   console.log(`Storage: ${relay.persistence ? "persistent" : "ephemeral"}`)
   console.log(`Fault mode: ${relay.faultMode}`)
 

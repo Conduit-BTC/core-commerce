@@ -1,0 +1,3 @@
+import { GUEST_ORDER_LOCAL_RETENTION_MS } from "./order-lifecycle-rules"
+
+export const GUEST_ORDER_SESSION_TTL_MS = GUEST_ORDER_LOCAL_RETENTION_MS

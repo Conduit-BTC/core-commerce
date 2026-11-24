@@ -4,7 +4,6 @@ import {
   Minus,
   Plus,
   ShoppingCart,
-  Store,
   Truck,
   Zap,
   type LucideIcon,
@@ -14,10 +13,25 @@ import {
   getProfilePaymentAddress,
   formatNpub,
   getProfileName,
-  isQuantumRouterEnabled,
   pubkeyToNpub,
   useAuth,
   useProfiles,
+  getCartCommerceFingerprint,
+  getCartItemKey,
+  getCartItemStockEvidenceForAvailability,
+  getCartItemStockForAvailability,
+  getCartItemFulfillmentType,
+  groupCartPurchases,
+  isCartProductAvailabilityBlocking,
+  type CartPurchaseGroup,
+  isCartHudPreparationEnabled,
+  reconcileCartHudMerchant,
+  armHudZapIntent,
+  config,
+  useCart,
+  useShopperPricing,
+  useCartLnurlPreflights,
+  useCartReadiness,
 } from "@conduit/core"
 import {
   Avatar,
@@ -37,30 +51,9 @@ import {
   useRef,
   useState,
 } from "react"
-import { useCart } from "../hooks/useCart"
-import {
-  useCartLnurlPreflights,
-  useCartReadiness,
-} from "../hooks/useCartReadiness"
 import { useMerchantCheckoutCapability } from "../hooks/useMerchantCheckoutCapability"
-import { useShopperPricing } from "../hooks/useShopperPricing"
-import {
-  getCartCommerceFingerprint,
-  getCartItemKey,
-  getCartItemStockEvidenceForAvailability,
-  getCartItemStockForAvailability,
-  getCartItemFulfillmentType,
-  groupCartPurchases,
-  isCartProductAvailabilityBlocking,
-  type CartPurchaseGroup,
-} from "../lib/cart-model"
-import {
-  getCartHudRouteMode,
-  isCartHudPreparationEnabled,
-  reconcileCartHudMerchant,
-} from "../lib/cart-hud"
+import { getCartHudRouteMode } from "../lib/cart-hud"
 import { MerchantAvatarFallback } from "./MerchantIdentity"
-import { armHudZapIntent } from "../lib/hud-zap-intent"
 
 const HUD_EXIT_DURATION_MS = 240
 
@@ -72,22 +65,6 @@ type PurchaseContext = {
 }
 
 function getPurchaseContext(group: CartPurchaseGroup): PurchaseContext {
-  if (group.kind === "pickup") {
-    const pickupTitle = group.items.find(
-      (item) => item.fulfillment?.type === "event_market_pickup"
-    )?.fulfillment
-    const pickupDetail =
-      pickupTitle?.type === "event_market_pickup"
-        ? pickupTitle.assignment.trim()
-        : ""
-    return {
-      Icon: Store,
-      navLabel: "Pickup",
-      label: pickupDetail ? `Event pickup - ${pickupDetail}` : "Event pickup",
-      selectedLabel: pickupDetail || "Event pickup",
-    }
-  }
-
   const digitalOnly = group.items.every(
     (item) => getCartItemFulfillmentType(item) === "digital"
   )
@@ -178,7 +155,7 @@ function PurchaseTab({
   )
 }
 
-export type MarketCartHudProps = {
+type MarketCartHudProps = {
   pathname: string
 }
 
@@ -520,9 +497,11 @@ export function MarketCartHud({ pathname }: MarketCartHudProps) {
   const merchantName =
     getProfileName(activeProfile) ??
     `Merchant ${formatNpub(selectedMerchant, 6)}`
+  // Zap out is the pay-now flow; an app that does not offer it
+  // (config.checkout.flows) only shows the plain Checkout link.
   const zapReady =
+    config.checkout.flows.includes("pay_now") &&
     preparationEnabled &&
-    !isQuantumRouterEnabled() &&
     checkoutCapability.outcome === "zap_candidate"
   const startZapOut = () => {
     if (

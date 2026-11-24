@@ -10,16 +10,20 @@ import {
   useProjectTipReceipt,
   validateLightningInvoiceForPayment,
   type PreparedProjectTip,
-} from "@conduit/core"
-import { ProjectTip, type ProjectTipPayResult } from "@conduit/ui"
-import { useWallets } from "../hooks/useWallets"
-import { prepareGuestProjectTip } from "../lib/project-tip"
-import {
+  prepareGuestProjectTip,
   getNwcPaymentReadiness,
   marketWalletPaymentCoordinator,
-} from "../lib/wallet-payment-coordinator"
+} from "@conduit/core"
+import { ProjectTip, type ProjectTipPayResult } from "@conduit/ui"
+import { useWallets } from "@conduit/core/react/useWallets"
 
 export function MarketProjectTip({ className }: { className?: string }) {
+  // The app's `tips.enabled` setting: off, the tip entry is not rendered.
+  if (!config.tips.enabled) return null
+  return <MarketProjectTipEntry className={className} />
+}
+
+function MarketProjectTipEntry({ className }: { className?: string }) {
   const auth = useAuth()
   const rateQuery = useBtcUsdRate()
   const [open, setOpen] = useState(false)

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { repositoryContributorSnapshot } from "virtual:conduit-repository-contributors"
 import {
   buildBugReportUrl,
+  config,
   conduitBuildInfo,
   getCommitUrl,
   getConduitNip89AppDefinition,
@@ -53,6 +54,7 @@ function AboutPage() {
   return (
     <AboutPagePanel
       appName={app.name}
+      storeName={config.app.name}
       logoSrc="/images/logo/merchant-logo-icon.svg"
       appDescription="Publish and manage your storefront, coordinate orders and fulfillment, and communicate privately with shoppers."
       buildInfo={conduitBuildInfo}

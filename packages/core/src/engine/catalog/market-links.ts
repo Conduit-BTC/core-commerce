@@ -1,0 +1,47 @@
+import { buildMarketProductShareUrl, inferConduitAppOrigin } from "./app-links"
+import { pubkeyToNpub } from "../../protocol/kernel/format"
+import type { ConduitBrowserLocation } from "../../protocol/kernel/app-links"
+
+// Maps the current merchant host to its paired market origin so links open the
+// buyer/merchant profile on the market app (including preview + local dev).
+function inferMarketOrigin(
+  location: ConduitBrowserLocation | undefined = typeof window === "undefined"
+    ? undefined
+    : window.location
+): string | null {
+  return inferConduitAppOrigin(
+    "market",
+    location,
+    import.meta.env.VITE_BUILD_BRANCH
+  )
+}
+
+/** The profile page on the Market; a path on this site when its origin is unknown. */
+export function getIdentityUrl(pubkey: string): string {
+  return `${inferMarketOrigin() ?? ""}/${encodeURIComponent(pubkeyToNpub(pubkey))}`
+}
+
+export function getProductUrl(
+  productAddressId: string,
+  sourceRelayUrls: readonly string[] = []
+): string {
+  return buildMarketProductShareUrl(
+    inferMarketOrigin() ?? "",
+    productAddressId,
+    sourceRelayUrls
+  )
+}
+
+interface MerchantAuthHandoffSearch {
+  authRequired?: true
+}
+
+export function parseMerchantAuthHandoffSearch(
+  search: Record<string, unknown>
+): MerchantAuthHandoffSearch {
+  const authRequired =
+    search.authRequired === true || search.authRequired === "true"
+  return {
+    ...(authRequired ? { authRequired: true as const } : {}),
+  }
+}

@@ -1,14 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
-import { createSelectedProfileContext } from "@conduit/core"
-import { ConduitDB, db, type OrderLifecycle } from "@conduit/core/db"
-import { requiresAcceptedOrderPaymentContinuation } from "../apps/market/src/lib/checkout-order-attempt"
-import { runOrderRetryPayment } from "../apps/market/src/lib/order-payment-retry"
 import {
+  createSelectedProfileContext,
+  requiresAcceptedOrderPaymentContinuation,
+  runOrderRetryPayment,
   runOrderPrivateFallback,
   type OrderPaymentContext,
   type OrderPaymentDependencies,
-} from "../apps/market/src/lib/order-payment-service"
+} from "../packages/core/src/internal"
+import { db, type OrderLifecycle } from "../packages/core/src/internal"
+import { ConduitDB } from "../packages/core/src/db"
 import { makeSignedBolt11Fixture } from "./support/signed-bolt11-fixture"
 
 const testDb = new ConduitDB(`anonymous-retry-${crypto.randomUUID()}`, {

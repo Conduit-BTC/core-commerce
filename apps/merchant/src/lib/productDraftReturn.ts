@@ -2,17 +2,16 @@ const PRODUCT_DRAFT_RETURN_STORAGE_PREFIX =
   "conduit:merchant:product_draft_return:v1"
 const PRODUCT_DRAFT_RETURN_VERSION = 1
 
-export type ProductDraftReturnState =
-  "awaiting_inbox_setup" | "resume_requested"
+type ProductDraftReturnState = "awaiting_inbox_setup" | "resume_requested"
 
-export interface ProductDraftReturnIntent {
+interface ProductDraftReturnIntent {
   version: typeof PRODUCT_DRAFT_RETURN_VERSION
   route: "/products"
   draftTarget: "create"
   state: ProductDraftReturnState
 }
 
-export interface ProductDraftReturnLoadResult {
+interface ProductDraftReturnLoadResult {
   intent: ProductDraftReturnIntent | null
   storageAvailable: boolean
 }
@@ -29,7 +28,7 @@ function normalizeTargetPart(value: string): string {
   return encodeURIComponent(value.trim())
 }
 
-export function getProductDraftReturnStorageKey(
+function getProductDraftReturnStorageKey(
   merchantPubkey: string
 ): string | null {
   const normalizedPubkey = merchantPubkey.trim()

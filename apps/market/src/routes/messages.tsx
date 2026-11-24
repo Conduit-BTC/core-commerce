@@ -12,7 +12,6 @@ import {
   toMessagingReadinessNoticeState,
   MessageComposer,
   PrivateSendNotice,
-  matchesConversationSearch,
   SearchInput,
   SignerRecoveryNotice,
   Sheet,
@@ -22,16 +21,10 @@ import {
   SheetTrigger,
   OrderConversationMessage,
   ProtectedInboxNotice,
-  formatProductReference,
-  getConversationPreview,
-  getConversationMessageDisplayContent,
-  useOptimisticConversationMessages,
-  type OrderAmountFormatter,
-  type OptimisticConversationMessage,
-  type OptimisticConversationScope,
 } from "@conduit/ui"
 import { MessageCircleMore, Search, Store } from "lucide-react"
 import {
+  config,
   EVENT_KINDS,
   appendConduitClientTag,
   createParticipantMessageRumor,
@@ -60,16 +53,24 @@ import {
   useInboxDeclaration,
   useProfile,
   useProfiles,
+  matchesConversationSearch,
+  formatProductReference,
+  getConversationPreview,
+  getConversationMessageDisplayContent,
+  useOptimisticConversationMessages,
+  type OrderAmountFormatter,
+  type OptimisticConversationMessage,
+  type OptimisticConversationScope,
+  type BuyerConversation,
+  useShopperPricing,
 } from "@conduit/core"
 import type { DirectConversationSummary } from "@conduit/core"
 import { requireAuth } from "../lib/auth"
 import { CopyButton } from "../components/CopyButton"
 import { ConversationProfilePicture } from "../components/ConversationProfilePicture"
 import { getMerchantDisplayName } from "../components/MerchantIdentity"
-import { type BuyerConversation } from "../lib/orderConversations"
 import { getAutomaticMerchantThreadId } from "../lib/message-route-state"
 import { getDirectMessageSearchEmptyCopy } from "../lib/protected-read-copy"
-import { useShopperPricing } from "../hooks/useShopperPricing"
 
 type MessagesSearch = {
   tab?: "dms" | "merchants"
@@ -962,7 +963,7 @@ function MessagesWorkspace() {
           description="Your message drafts and failed-send review items are still here. Reconnect the same signer, review the conversation, then choose Send or Retry again."
           reconnecting={status === "restoring"}
           restoreFailed={!!remoteSignerRecovery.restoreError}
-          restoreFailureDescription="That saved signer connection could not be restored. Conduit has not re-encrypted or resent any message."
+          restoreFailureDescription={`That saved signer connection could not be restored. ${config.app.name} has not re-encrypted or resent any message.`}
           onReconnect={() => connect({ mode: "restore" })}
         />
       ) : null}

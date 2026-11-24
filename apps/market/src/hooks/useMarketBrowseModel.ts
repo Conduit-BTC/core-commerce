@@ -5,41 +5,35 @@ import {
   normalizePubkey,
   useAuth,
   type PricingRateInput,
-} from "@conduit/core"
-import {
   filterProductsByFacets,
   getCategoryFacetOptions,
   getStoreFacetOptions,
-} from "../lib/facets"
-import {
   getBrowseSearchKey,
   getGlobalProductSearchQueryKey,
-  getStoreTriggerLabel,
-  hasUnavailablePriceForBrowseSort,
   isMarketBrowseRefreshStale,
   mergeProductSearchResults,
   refreshMarketBrowseData,
-  sortBrowseProducts,
   sortStoreFacetOptionsByRecentPublisher,
   type MarketBrowseSearch,
   type MarketProductCardView,
-} from "../lib/marketBrowseModel"
-import type { ProductCatalogSourceMode } from "../lib/productCatalogRead"
-import {
+  type ProductCatalogSourceMode,
+  filterSellersByName,
+  groupDiscoveredSellers,
   getBrowseBackgroundHydrationPubkeys,
   getPagedMerchantPubkeys,
+  isRemoteMarketSearchEligible,
+  MARKET_SEARCH_QUERY_POLICY,
+  useShopperPresets,
+} from "@conduit/core"
+import {
+  getStoreTriggerLabel,
+  hasUnavailablePriceForBrowseSort,
+  sortBrowseProducts,
+} from "../lib/marketBrowseModel"
+import {
   MERCHANT_SEARCH_PREVIEW_SIZE,
   PRODUCT_PAGE_SIZE,
 } from "../lib/clientHydration"
-import {
-  isRemoteMarketSearchEligible,
-  MARKET_SEARCH_QUERY_POLICY,
-} from "../lib/searchPolicy"
-import {
-  filterSellersByName,
-  groupDiscoveredSellers,
-} from "../lib/sellerDirectory"
-import { useShopperPresets } from "./useShopperPresets"
 import { useMerchantIdentities } from "./useMerchantIdentities"
 import { useProgressiveProducts } from "./useProgressiveProducts"
 
@@ -84,7 +78,7 @@ export function useMarketBrowseModel({
   const selectedTagSet = useMemo(() => new Set(selectedTags), [selectedTags])
   const usesAnonymousPerspective = status !== "connected"
   const effectiveCatalogSource =
-    status === "connected" ? catalogSource : "conduit"
+    status === "connected" ? catalogSource : "curated"
   const normalizedSearchQuery = search.q?.trim() ?? ""
   const isSearching = normalizedSearchQuery.length > 0
   const isRemoteSearchEligible = isRemoteMarketSearchEligible(

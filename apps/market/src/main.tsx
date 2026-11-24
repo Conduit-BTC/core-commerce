@@ -1,3 +1,6 @@
+// Must stay the first import: it configures @conduit/core before anything
+// below calls it.
+import "./env"
 import { StrictMode } from "react"
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
@@ -9,6 +12,7 @@ import {
 } from "@tanstack/react-query"
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 import {
+  deleteRetiredBrowserDatabases,
   AuthProvider,
   ConduitSessionProvider,
   pruneCommerceCaches,
@@ -17,6 +21,11 @@ import {
   useAuth,
   useBtcUsdRate,
   useConduitSession,
+  captureCheckoutIntentFragment,
+  checkoutReferralSessionFence,
+  pruneExpiredCheckoutShippingSession,
+  pruneExpiredSessionGuestOrderSigningIdentities,
+  ShopperPresetsProvider,
 } from "@conduit/core"
 import { isProductLegalPath } from "@conduit/ui"
 import { initializeTheme } from "@conduit/ui/theme"
@@ -24,11 +33,6 @@ import poppinsMediumUrl from "../../../packages/ui/src/assets/fonts/poppins-lati
 import poppinsRegularUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-400.woff2?url"
 import poppinsSemiBoldUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-600.woff2?url"
 import { routeTree } from "./routeTree.gen"
-import { ShopperPresetsProvider } from "./hooks/useShopperPresets"
-import { pruneExpiredCheckoutShippingSession } from "./lib/checkout-session"
-import { captureCheckoutIntentFragment } from "./lib/checkout-intent-stage"
-import { checkoutReferralSessionFence } from "./lib/checkout-referral-session"
-import { pruneExpiredSessionGuestOrderSigningIdentities } from "./lib/guest-order-identity"
 import "@conduit/ui/styles/site.css"
 import "./styles/index.css"
 
@@ -94,7 +98,6 @@ function MarketAuthQueryBoundary({ children }: { children: ReactNode }) {
       predicate: (query) => {
         const root = query.queryKey[0]
         return (
-          root === "event-market" ||
           root === "progressive-products" ||
           root === "market-global-product-search" ||
           root === "market-perspective-follows" ||
@@ -164,6 +167,7 @@ if (isProductLegalEntry) {
     </StrictMode>
   )
 } else {
+  void deleteRetiredBrowserDatabases()
   void pruneCommerceCaches()
   pruneGuestRecoveryState()
   window.addEventListener("focus", pruneGuestRecoveryState)

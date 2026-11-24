@@ -1,6 +1,6 @@
+import { resolveProfileReference } from "@conduit/core"
 import { createFileRoute, Navigate } from "@tanstack/react-router"
 import { validateIdentitySearch } from "../../lib/identitySearch"
-import { resolveProfileReference } from "../../lib/profileRefs"
 
 export const Route = createFileRoute("/u/$profileRef")({
   component: LegacyProfileRedirect,

@@ -27,6 +27,9 @@ import {
   useAuth,
   useProfile,
   useUnreadDirectMessageCount,
+  getDefaultCatalogSource,
+  MARKET_SEARCH_SETTLE_MS,
+  useCart,
 } from "@conduit/core"
 import {
   Avatar,
@@ -48,11 +51,9 @@ import {
 } from "@conduit/ui"
 
 import { SignerSwitch } from "./SignerSwitch"
-import { useCart } from "../hooks/useCart"
+import { parseMarketSource } from "./MarketBrowseNavigation"
 import { useMarketHeaderSuggestions } from "../hooks/useMarketHeaderSuggestions"
-import { DEFAULT_MARKET_CATALOG_SOURCE } from "../lib/productCatalogRead"
 import { resolveActiveSuggestionIndex } from "../lib/accountSearch"
-import { MARKET_SEARCH_SETTLE_MS } from "../lib/searchPolicy"
 
 const SEARCH_SUGGESTIONS_LISTBOX_ID = "market-search-suggestions"
 
@@ -79,7 +80,7 @@ function Logo() {
   return (
     <Link
       to="/"
-      aria-label="Conduit Market home"
+      aria-label={`${config.app.name} Market home`}
       className="flex shrink-0 select-none items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
     >
       <span className="h-8 w-6 shrink-0 overflow-hidden sm:w-[6.75rem]">
@@ -409,11 +410,7 @@ export function MarketHeader({
     !suggestionsDismissed &&
     normalizedSearchValue.length > 0
   const routeCatalogSource =
-    search.source === "following" ||
-    search.source === "conduit" ||
-    search.source === "combined"
-      ? search.source
-      : DEFAULT_MARKET_CATALOG_SOURCE
+    parseMarketSource(search.source) ?? getDefaultCatalogSource()
   const handleSuggestionSelected = useCallback(() => {
     setSuggestionsDismissed(true)
     setSearchDirty(false)

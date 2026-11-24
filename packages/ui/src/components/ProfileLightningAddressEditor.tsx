@@ -1,4 +1,4 @@
-import type { WalletAddressController } from "@conduit/core/hooks/useWalletAddress"
+import type { WalletAddressController } from "@conduit/core/react/useWalletAddress"
 import { useState, type RefObject } from "react"
 import { Button } from "./Button"
 import { Input } from "./Input"
@@ -139,20 +139,12 @@ function ProfileLightningAddressForm({
               <p className="break-all text-sm">
                 This wallet receives at {scopedSuggestion.address}.
               </p>
-              {scopedSuggestion.imported && (
-                <p className="text-pretty text-sm">
-                  Payments to its existing address continue reaching the
-                  recovered wallet. Changing your public address is optional.
-                </p>
-              )}
               <div className="flex flex-wrap gap-2">
                 <Button
                   disabled={!confirmed || pending || !signerReady}
                   onClick={() => void saveAddress(scopedSuggestion.address)}
                 >
-                  {scopedSuggestion.address.endsWith("@conduit.cash")
-                    ? "Use the Conduit address"
-                    : "Use this wallet’s address"}
+                  Use this wallet’s address
                 </Button>
                 <Button variant="outline" disabled={pending} onClick={onKeep}>
                   Keep the current address
@@ -164,7 +156,7 @@ function ProfileLightningAddressForm({
           <Input
             id="public-lightning-address"
             value={draft}
-            placeholder="name@conduit.cash"
+            placeholder="name@example.com"
             disabled={pending}
             onChange={(event) => {
               setDraft(event.target.value)

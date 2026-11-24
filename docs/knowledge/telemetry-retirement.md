@@ -9,7 +9,7 @@ continues to enforce the cookieless source and dependency restrictions.
 
 Checkout referral data used in order creation, payment state and recovery,
 local error presentation, and content-free local performance/NIP-17 observers
-remain. The retained payment/recovery and gateway test suite is unchanged.
+remain. The retained payment/recovery test suite is unchanged.
 Removed test suites are not restored.
 
 Removing source does not delete the deployed proxy, its hostname, credentials,

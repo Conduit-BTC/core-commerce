@@ -1,17 +1,17 @@
 import { describe, expect, it } from "bun:test"
+import { type CommerceProductRecord } from "../src"
 import {
   filterExactProductRecordsForRead,
   filterProductRecordsForRead,
-  getProductLookupIds,
   getVariationParentAddress,
   selectLatestProductRecordsByAddress,
   hasCompleteLiveVariationGroupCoverage,
   mergeProductRecordSources,
   reconcileProductRecordsWithDeletions,
   reconcileProductRecordsWithRevisions,
-  type CommerceProductRecord,
-} from "../src/protocol/commerce-product-selection"
-import type { Product } from "../src/types"
+} from "../src/protocol/catalog/product-selection"
+import { getProductLookupIds } from "../src/engine/shop/product-lookup-ids"
+import type { Product } from "../src"
 
 const author = "a".repeat(64)
 const clock = () => 123_456
@@ -89,53 +89,6 @@ describe("commerce product selection", () => {
     expect(
       filterProductRecordsForRead(records, { includeMarketHidden: true }, clock)
     ).toBe(records)
-  })
-
-  it("does not borrow an unaccepted parent or sibling image for hidden pickup", () => {
-    const { parent, red, blue } = family()
-    const privateParent = {
-      ...parent,
-      product: { ...parent.product, visibility: "private" as const },
-    }
-    const privateRed = {
-      ...red,
-      product: { ...red.product, visibility: "private" as const, images: [] },
-    }
-    const options = { includeMerchantHiddenProductIds: [red.addressId] }
-    const wanted = new Set([red.addressId])
-    expect(
-      filterExactProductRecordsForRead(
-        [privateParent, privateRed, blue],
-        wanted,
-        options,
-        clock
-      )
-    ).toEqual([])
-    const accepted = filterExactProductRecordsForRead(
-      [
-        privateParent,
-        {
-          ...privateRed,
-          product: { ...privateRed.product, images: red.product.images },
-        },
-        blue,
-      ],
-      wanted,
-      options,
-      clock
-    )
-    expect(accepted.map((item) => item.addressId)).toEqual([red.addressId])
-    expect(
-      accepted[0]?.exactReadContext?.includeMerchantHiddenProductIds
-    ).toEqual([red.addressId])
-    expect(
-      filterExactProductRecordsForRead(
-        [privateParent, privateRed, blue],
-        wanted,
-        {},
-        clock
-      )
-    ).toEqual([])
   })
 
   it("shares exact-family context and preserves no-op reconciliation identity", () => {

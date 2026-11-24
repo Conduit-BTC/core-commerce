@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react"
 import {
+  config,
   type MediaServerDraftActionResult,
   type MediaServerPreferencesView,
 } from "@conduit/core"
@@ -46,7 +47,7 @@ export interface MediaServerPreferencesSectionProps {
   className?: string
 }
 
-const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
+export const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 })
@@ -92,7 +93,7 @@ function publishedPreferenceMessage(
   }
 }
 
-function observedSourceLabel(sourceRelayCount: number): string {
+export function observedSourceLabel(sourceRelayCount: number): string {
   if (sourceRelayCount === 0) return "Source not recorded"
   return `Seen on ${sourceRelayCount} relay${sourceRelayCount === 1 ? "" : "s"}`
 }
@@ -328,12 +329,12 @@ export function MediaServerPreferencesSection({
           </ol>
         ) : (
           <div className="mt-3 rounded-[var(--radius-md)] border border-dashed border-[var(--border)] px-3 py-4 text-sm leading-6 text-[var(--text-secondary)]">
-            No media server preference is saved locally. Later Conduit media
-            upload will visibly default to{" "}
+            No media server preference is saved locally. Later {config.app.name}{" "}
+            media upload will visibly default to{" "}
             <span className="font-mono text-[var(--text-primary)]">
               https://blossom.nostr.build
             </span>
-            . Conduit will not add or publish that fallback for you.
+            . {config.app.name} will not add or publish that fallback for you.
           </div>
         )}
       </PreferenceSectionBody>

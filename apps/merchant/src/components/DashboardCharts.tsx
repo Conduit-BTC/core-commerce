@@ -201,7 +201,7 @@ interface RangeControlledChartProps {
   onRangeChange: (range: DashboardRangePreset) => void
 }
 
-export function OrdersOverTimeChart({
+function OrdersOverTimeChart({
   points,
   range,
   onRangeChange,
@@ -238,7 +238,7 @@ export function OrdersOverTimeChart({
   )
 }
 
-export function RevenueOverTimeChart({
+function RevenueOverTimeChart({
   points,
   hasRevenue,
   range,
@@ -256,8 +256,7 @@ export function RevenueOverTimeChart({
       onRangeChange={onRangeChange}
     >
       <p className="mb-3 text-xs text-[var(--text-muted)]">
-        Order value, not net wallet receipts. Routed sales use the date all
-        required commerce payouts were verified on this device.
+        Order value, not net wallet receipts.
       </p>
       {!hasRevenue || total === 0 ? (
         <EmptyNote>No convertible paid revenue in this range.</EmptyNote>
@@ -278,7 +277,7 @@ export function RevenueOverTimeChart({
   )
 }
 
-export function StatusBreakdownChart({
+function StatusBreakdownChart({
   slices,
   range,
   onRangeChange,
@@ -377,7 +376,7 @@ export function StatusBreakdownChart({
   )
 }
 
-export function TopProductsChart({
+function TopProductsChart({
   items,
   range,
   onRangeChange,

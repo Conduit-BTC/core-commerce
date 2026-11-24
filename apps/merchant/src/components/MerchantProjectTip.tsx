@@ -12,12 +12,18 @@ import {
   useProjectTipReceipt,
   validateLightningInvoiceForPayment,
   type PreparedProjectTip,
+  classifyMerchantTipPaymentError,
+  useNwcConnection,
 } from "@conduit/core"
 import { ProjectTip, type ProjectTipPayResult } from "@conduit/ui"
-import { useNwcConnection } from "../hooks/useNwcConnection"
-import { classifyMerchantTipPaymentError } from "../lib/project-tip-payment"
 
 export function MerchantProjectTip({ className }: { className?: string }) {
+  // The app's `tips.enabled` setting: off, the tip entry is not rendered.
+  if (!config.tips.enabled) return null
+  return <MerchantProjectTipEntry className={className} />
+}
+
+function MerchantProjectTipEntry({ className }: { className?: string }) {
   const auth = useAuth()
   const rateQuery = useBtcUsdRate()
   const nwc = useNwcConnection()

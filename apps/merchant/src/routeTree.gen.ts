@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
-import { Route as EventsRouteImport } from './routes/events'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as NetworkRouteImport } from './routes/network'
 import { Route as OrdersRouteImport } from './routes/orders'
@@ -22,10 +21,6 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ShippingRouteImport } from './routes/shipping'
 import { Route as TermsOfServiceRouteImport } from './routes/terms-of-service'
 import { Route as WalletRouteImport } from './routes/wallet'
-import { Route as EventsIndexRouteImport } from './routes/events/index'
-import { Route as EventsCollectionRefRouteImport } from './routes/events/$collectionRef'
-import { Route as EventsNewRouteImport } from './routes/events/new'
-import { Route as EventsMarketMarketRefRouteImport } from './routes/events/market.$marketRef'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -35,11 +30,6 @@ const IndexRoute = IndexRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EventsRoute = EventsRouteImport.update({
-  id: '/events',
-  path: '/events',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MessagesRoute = MessagesRouteImport.update({
@@ -92,31 +82,10 @@ const WalletRoute = WalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EventsIndexRoute = EventsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => EventsRoute,
-} as any)
-const EventsCollectionRefRoute = EventsCollectionRefRouteImport.update({
-  id: '/$collectionRef',
-  path: '/$collectionRef',
-  getParentRoute: () => EventsRoute,
-} as any)
-const EventsNewRoute = EventsNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => EventsRoute,
-} as any)
-const EventsMarketMarketRefRoute = EventsMarketMarketRefRouteImport.update({
-  id: '/market/$marketRef',
-  path: '/market/$marketRef',
-  getParentRoute: () => EventsRoute,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/events': typeof EventsRouteWithChildren
   '/messages': typeof MessagesRoute
   '/network': typeof NetworkRoute
   '/orders': typeof OrdersRoute
@@ -127,10 +96,6 @@ export interface FileRoutesByFullPath {
   '/shipping': typeof ShippingRoute
   '/terms-of-service': typeof TermsOfServiceRoute
   '/wallet': typeof WalletRoute
-  '/events/$collectionRef': typeof EventsCollectionRefRoute
-  '/events/new': typeof EventsNewRoute
-  '/events/': typeof EventsIndexRoute
-  '/events/market/$marketRef': typeof EventsMarketMarketRefRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -145,16 +110,11 @@ export interface FileRoutesByTo {
   '/shipping': typeof ShippingRoute
   '/terms-of-service': typeof TermsOfServiceRoute
   '/wallet': typeof WalletRoute
-  '/events/$collectionRef': typeof EventsCollectionRefRoute
-  '/events/new': typeof EventsNewRoute
-  '/events': typeof EventsIndexRoute
-  '/events/market/$marketRef': typeof EventsMarketMarketRefRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/events': typeof EventsRouteWithChildren
   '/messages': typeof MessagesRoute
   '/network': typeof NetworkRoute
   '/orders': typeof OrdersRoute
@@ -165,17 +125,12 @@ export interface FileRoutesById {
   '/shipping': typeof ShippingRoute
   '/terms-of-service': typeof TermsOfServiceRoute
   '/wallet': typeof WalletRoute
-  '/events/$collectionRef': typeof EventsCollectionRefRoute
-  '/events/new': typeof EventsNewRoute
-  '/events/': typeof EventsIndexRoute
-  '/events/market/$marketRef': typeof EventsMarketMarketRefRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/about'
-    | '/events'
     | '/messages'
     | '/network'
     | '/orders'
@@ -186,10 +141,6 @@ export interface FileRouteTypes {
     | '/shipping'
     | '/terms-of-service'
     | '/wallet'
-    | '/events/$collectionRef'
-    | '/events/new'
-    | '/events/'
-    | '/events/market/$marketRef'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -204,15 +155,10 @@ export interface FileRouteTypes {
     | '/shipping'
     | '/terms-of-service'
     | '/wallet'
-    | '/events/$collectionRef'
-    | '/events/new'
-    | '/events'
-    | '/events/market/$marketRef'
   id:
     | '__root__'
     | '/'
     | '/about'
-    | '/events'
     | '/messages'
     | '/network'
     | '/orders'
@@ -223,16 +169,11 @@ export interface FileRouteTypes {
     | '/shipping'
     | '/terms-of-service'
     | '/wallet'
-    | '/events/$collectionRef'
-    | '/events/new'
-    | '/events/'
-    | '/events/market/$marketRef'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
-  EventsRoute: typeof EventsRouteWithChildren
   MessagesRoute: typeof MessagesRoute
   NetworkRoute: typeof NetworkRoute
   OrdersRoute: typeof OrdersRoute
@@ -259,13 +200,6 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/events': {
-      id: '/events'
-      path: '/events'
-      fullPath: '/events'
-      preLoaderRoute: typeof EventsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/messages': {
@@ -338,58 +272,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WalletRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/events/': {
-      id: '/events/'
-      path: '/'
-      fullPath: '/events/'
-      preLoaderRoute: typeof EventsIndexRouteImport
-      parentRoute: typeof EventsRoute
-    }
-    '/events/$collectionRef': {
-      id: '/events/$collectionRef'
-      path: '/$collectionRef'
-      fullPath: '/events/$collectionRef'
-      preLoaderRoute: typeof EventsCollectionRefRouteImport
-      parentRoute: typeof EventsRoute
-    }
-    '/events/new': {
-      id: '/events/new'
-      path: '/new'
-      fullPath: '/events/new'
-      preLoaderRoute: typeof EventsNewRouteImport
-      parentRoute: typeof EventsRoute
-    }
-    '/events/market/$marketRef': {
-      id: '/events/market/$marketRef'
-      path: '/market/$marketRef'
-      fullPath: '/events/market/$marketRef'
-      preLoaderRoute: typeof EventsMarketMarketRefRouteImport
-      parentRoute: typeof EventsRoute
-    }
   }
 }
-
-interface EventsRouteChildren {
-  EventsCollectionRefRoute: typeof EventsCollectionRefRoute
-  EventsNewRoute: typeof EventsNewRoute
-  EventsIndexRoute: typeof EventsIndexRoute
-  EventsMarketMarketRefRoute: typeof EventsMarketMarketRefRoute
-}
-
-const EventsRouteChildren: EventsRouteChildren = {
-  EventsCollectionRefRoute: EventsCollectionRefRoute,
-  EventsNewRoute: EventsNewRoute,
-  EventsIndexRoute: EventsIndexRoute,
-  EventsMarketMarketRefRoute: EventsMarketMarketRefRoute,
-}
-
-const EventsRouteWithChildren =
-  EventsRoute._addFileChildren(EventsRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
-  EventsRoute: EventsRouteWithChildren,
   MessagesRoute: MessagesRoute,
   NetworkRoute: NetworkRoute,
   OrdersRoute: OrdersRoute,

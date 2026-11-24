@@ -1,23 +1,28 @@
+// Must stay the first import: it configures @conduit/core before anything
+// below calls it.
+import "./configure-core"
 import { createElement, useEffect, useRef } from "react"
 import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { finalizeEvent, getPublicKey, nip19 } from "nostr-tools"
 import { config } from "../../packages/core/src/config"
-import { useProfiles } from "../../packages/core/src/hooks/useProfiles"
-import { useProfileSearch } from "../../packages/core/src/hooks/useProfileSearch"
+import { useProfiles } from "../../packages/core/src/react/useProfiles"
+import { useProfileSearch } from "../../packages/core/src/react/useProfileSearch"
 import {
   AuthProvider,
   useAuth,
-} from "../../packages/core/src/context/AuthContext"
+} from "../../packages/core/src/react/AuthContext"
 import {
   ConduitSessionProvider,
   useConduitSession,
-} from "../../packages/core/src/context/ConduitSessionContext"
+} from "../../packages/core/src/react/ConduitSessionContext"
 import { useProgressiveProducts } from "../../apps/market/src/hooks/useProgressiveProducts"
 import { useSellerDirectory } from "../../apps/market/src/hooks/useSellerDirectory"
 import {
   cacheSignedProductDeletionEvent,
   cacheSignedProductListingEvent,
+} from "../../packages/core/src/engine/catalog/product-cache"
+import {
   getFollowPubkeys,
   getMarketplaceProducts,
   getMarketplaceProductsProgressive,
@@ -25,20 +30,20 @@ import {
   getProductDetail,
   getProductsByIds,
   getProfiles,
-  hasExactLiveProductAvailabilityEvidence,
-  type CommerceProductRecord,
   type CommerceQueryMeta,
-} from "../../packages/core/src/protocol/commerce"
+} from "../../packages/core/src/engine/catalog/commerce"
+import { hasExactLiveProductAvailabilityEvidence } from "../../packages/core/src/protocol/catalog/commerce-read-model"
+import type { CommerceProductRecord } from "../../packages/core/src/protocol/catalog/product-selection"
 import {
   getProfilePaymentAddress,
-  retainSelectedProfileRows,
-} from "../../packages/core/src/protocol/profile-cache"
-import { parseProfileEvent } from "../../packages/core/src/protocol/profiles"
-import { searchNetworkProfiles } from "../../packages/core/src/protocol/profile-search"
-import { ingestRelayListEvent } from "../../packages/core/src/protocol/relay-list"
-import { closePublicRelayConnections } from "../../packages/core/src/protocol/relay-reader"
-import { __resetRelayHealth } from "../../packages/core/src/protocol/relay-health"
-import { admitPublicEvent } from "../../packages/core/src/protocol/verified-public-event"
+  parseProfileEvent,
+} from "../../packages/core/src/protocol/identity/profile-frontier"
+import { retainSelectedProfileRows } from "../../packages/core/src/engine/account/profile-cache"
+import { searchNetworkProfiles } from "../../packages/core/src/engine/account/profile-search"
+import { ingestRelayListEvent } from "../../packages/core/src/engine/runtime/relay-list"
+import { closePublicRelayConnections } from "../../packages/core/src/platform-web/relay/relay-reader"
+import { __resetRelayHealth } from "../../packages/core/src/platform-web/relay/relay-health"
+import { admitPublicEvent } from "../../packages/core/src/platform-web/relay/public-event-verification"
 
 // Disposable identity and destinations exist only in this isolated test app.
 const key = new Uint8Array(32).fill(29)
@@ -306,7 +311,7 @@ function PublicAppHooksProbe({
   // Guest directory authors remain repository-owned. Do not replace that module
   // with a synthetic list just to manufacture seller rows for this fixture.
   const directory = useSellerDirectory({
-    catalogSource: "conduit",
+    catalogSource: "curated",
     query: "Fixture",
     accountSearchSettleMs: 0,
     networkEnabled: true,
@@ -480,7 +485,6 @@ async function run(action: Action): Promise<Record<string, unknown>> {
     skipCache: true,
     requireCompleteEvidence: true,
     evidenceScope: "payment",
-    authorRelayPaymentPolicy: true,
     readPolicy: policy,
   })
   return {

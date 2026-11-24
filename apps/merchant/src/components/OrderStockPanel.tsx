@@ -1,15 +1,15 @@
-import { useId, useState, type FormEvent } from "react"
-import { Button, cn, Input, Label, StatusPill } from "@conduit/ui"
-import {
-  getProductDeliveryNoticeVariant,
-  type ProductDeliveryNotice,
-} from "../lib/product-delivery"
 import {
   getProductStockInputError,
   parseProductStockInput,
   type OrderStockAdjustment,
   type OrderStockTargetMode,
-} from "../lib/productStock"
+} from "@conduit/core"
+import { useId, useState, type FormEvent } from "react"
+import { Button, cn, Input, Label, StatusPill } from "@conduit/ui"
+import {
+  getProductDeliveryNoticeVariant,
+  type ProductDeliveryNotice,
+} from "@conduit/core"
 
 interface OrderStockDeliveryView {
   adjustment: OrderStockAdjustment
@@ -187,8 +187,9 @@ export function OrderStockPanel({
           Inventory
         </h4>
         <p className="mt-1 text-pretty text-xs leading-5 text-[var(--text-secondary)]">
-          Order quantities do not change public listings until you approve and
-          sign each update.
+          Accepting an order, or confirming its payment, lowers the stock and
+          publishes the updated listing. Use the controls below to correct a
+          quantity or to publish one that did not go out.
         </p>
       </div>
 

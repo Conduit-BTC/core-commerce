@@ -7,11 +7,11 @@ import {
   type SetWalletDefaultInput,
   type WalletDescriptor,
   type WalletRegistryStore,
-} from "@conduit/core"
+} from "../packages/core/src/internal"
 import {
   migrateLegacyNwcWallet,
   type NwcCredentialStore,
-} from "@conduit/core/wallets/wallet-migration"
+} from "../packages/core/src/engine/wallet/wallet-migration"
 
 const VALID_NWC_URI =
   "nostr+walletconnect://" +
@@ -261,8 +261,8 @@ describe("legacy NWC wallet migration", () => {
     const store = createMemoryStore()
     await store.put({
       id: "wrong-wallet",
-      kind: "portable",
-      providerId: "spark",
+      kind: "connected",
+      providerId: "webln",
       label: "Wrong wallet",
       network: "mainnet",
       capabilities: ["pay_invoice"],

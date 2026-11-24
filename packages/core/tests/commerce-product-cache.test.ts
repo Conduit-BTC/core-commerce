@@ -10,13 +10,13 @@ import {
 } from "bun:test"
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
-import { admitPublicEvent } from "../src/protocol/verified-public-event"
+import { admitPublicEvent } from "../src/internal"
 import {
-  ConduitDB,
   db,
   type CachedProduct,
   type CachedProductTombstone,
-} from "../src/db"
+} from "../src/internal"
+import { ConduitDB } from "../src/db"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
@@ -24,13 +24,13 @@ import {
   cacheSignedProductDeletionEvent,
   getLocalProductDeletionSnapshot,
   subscribeLocalProductRevisionChanges,
-} from "../src/protocol/commerce"
+} from "../src/internal"
 import {
   __setProductCacheTestOverrides,
   getCachedProductRecords,
   getCachedExactProductRecords,
   retainObservedProductDeletions,
-} from "../src/protocol/commerce-product-cache"
+} from "../src/engine/catalog/product-cache"
 
 const testDb = new ConduitDB(`product-cache-${crypto.randomUUID()}`, {
   indexedDB,
@@ -134,9 +134,7 @@ describe("commerce product cache owner", () => {
     const event = listing("roundtrip")
     await cacheSignedProductListingEvent(event)
     // A later non-cache override must not discard the cache's previous clock.
-    __setCommerceTestOverrides({
-      allowMissingProtectedReadAuthorization: false,
-    })
+    __setCommerceTestOverrides({ readLatestFollowLists: undefined })
     const [record] = await getCachedProductRecords(author)
     const stored = await db.products.get(coordinate("roundtrip"))
     expect(record?.eventId).toBe(event.id)

@@ -6,21 +6,14 @@ add `--pass-with-no-tests`, skipped cases, or success-only test placeholders.
 
 The suite intentionally covers a small set of payment and recovery risks:
 
-| File                                                  | Cases | Protection                                                                                                                                                                                                                          |
-| ----------------------------------------------------- | ----: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `payment-proof.test.ts`                               |     5 | Missing, malformed, reported, disputed, or failed payment evidence cannot establish payment.                                                                                                                                        |
-| `checkout-spark-settled-outgoing.test.ts`             |    25 | Durable intent before sending, failed persistence/handoff, exact retry authority, ambiguous results, invoice expiry, fee limits, recipient ordering, takeover, provider identity, and pre-admission cancellation reaching Merchant. |
-| `checkout-spark-settled-preparation-recovery.test.ts` |    24 | Original-order/ACK recovery, precise provider-clock admission, strict fiat verification, cancellation, takeover and no early funding exposure.                                                                                      |
-| `order-payment-recovery.test.ts`                      |     4 | Live proof ownership, expired proof recovery, and recoverable state during storage failures.                                                                                                                                        |
-| `wallet-migration.test.ts`                            |     5 | Verified replacement before legacy deletion, invalid/colliding data, concurrent migration, and rollback.                                                                                                                            |
-
-The five `address-gateway*.test.ts` / `address-preview-origin.test.ts` files
-retain 60 deployment-related cases unchanged. The production deployment workflow
-also invokes these files explicitly. Operational smoke scripts are separate; ordinary `bun test` does not run them.
-The anonymous zap signer provider canary is retired with that service.
+| File                             | Cases | Protection                                                                                               |
+| -------------------------------- | ----: | -------------------------------------------------------------------------------------------------------- |
+| `payment-proof.test.ts`          |     5 | Missing, malformed, reported, disputed, or failed payment evidence cannot establish payment.             |
+| `order-payment-recovery.test.ts` |     4 | Live proof ownership, expired proof recovery, and recoverable state during storage failures.             |
+| `wallet-migration.test.ts`       |     5 | Verified replacement before legacy deletion, invalid/colliding data, concurrent migration, and rollback. |
 
 `commerce-product-selection.test.ts` adds five local selection cases for browse
-visibility, exact pickup exceptions, shared family context, revision/deletion
+visibility, shared family context, revision/deletion
 reconciliation and deterministic source merging. These use projected records;
 they do not establish signature admission, relay delivery or checkout authority.
 
@@ -29,14 +22,9 @@ listings/deletions and Dexie with in-memory IndexedDB. They cover round trips,
 revision/provenance retention, failed-save observers, deletion retry/concurrency
 and exact-family reads—not public relay delivery or browser cross-tab behavior.
 
-`packages/core/tests/checkout-spark-native-sdk-version.test.ts` guards all three SDK pins and the
-real public codec loader, exact native debit, offline-receiver commitment and
-unsupported-version refusal. Wallet responses are simulated, not settlement.
-
 `guest-project-tip.test.ts` adds seven payment-boundary cases for ordinary guest
 Lightning tips, including fixed recipient, amount, network, expiry and signature
-checks. `retired-anon-zap.test.ts` adds five cases verifying that retired APIs
-return an explicit non-cacheable response without signer bindings.
+checks.
 `legacy-anonymous-payment-retry.test.ts` adds three cases for accepted-order
 continuation, failed-attempt private recovery, and preventing replacement of an
 invoice already awaiting payment. It uses the real payment service and atomic
@@ -51,18 +39,8 @@ not browser or funded checks.
 The other `packages/core/tests/*pricing*.test.ts` cases cover versioned pricing
 digests, fixed historical observations, the effective 1% conversion bound,
 ordinary signed shipping, old signed recovery and managed rollout selection.
-The merchant historical-pricing cases in
-`checkout-spark-merchant-historical-pricing.test.ts` exercise the real observation
-and proof/pricing checks with synthetic provider transport: valid credit,
-unavailable history, session revocation, legacy signature recovery without HTTP
-and mismatched request/anchor rejection. The core authority cases also retain
-strict rejection of future-fetched rates and plain-line out-of-band conversions.
 Provider fixtures and local arithmetic do not prove funded/offline settlement.
 
-`checkout-spark-new-fiat-pricing.test.ts` and the preparation/recovery cases
-exercise the explicit historical-policy boundary, session revocation and refusal
-to create a fresh fiat invoice from legacy terms. Existing signed recovery keeps
-real signature verification with a synthetic test-only signer fixture.
 `pricing-issuance-retirement.test.ts` prevents retired issuance endpoints, clients
 and the Worker workspace from returning to shipping source; its scan requires the
 checkout and rate owners to be present rather than accepting an empty scan.
@@ -129,32 +107,17 @@ Cache admission controls reject forged signatures/identity and rebuild projected
 terms from admitted signed bytes. These cases preserve display-read behavior; they do
 not establish exact checkout action authority, live relay delivery or settlement.
 
-`packages/core/tests/merchant-recovery-evidence.test.ts` adds 19 offline
-admission/discovery cases through the real Merchant recovery facade with signed,
-encrypted handoffs, in-memory IndexedDB and scripted protected-relay reads.
-It covers exact-wrap result integrity, positive/empty/partial coverage,
-conflicting handoffs and unwrap failures, including the unchanged real deadline.
-Fixture creation and each case block external fetch and WebSocket access.
-These cases characterize refusal mechanisms; they do not reproduce a particular
-production incident or establish provider settlement or worker scheduling.
-
-`checkout-spark-observation-compatibility.test.ts` checks the exact audited SDK
-constructor/identity/cleanup boundary without network or initialization, plus
-unsupported-version and closed-session refusal. It does not establish provider
-responses or settlement.
+`packages/core/tests/owner-policy-rulings.test.ts` pins three values the owner
+ruled on 2026-11-22 that the two apps had decided differently: the product and
+shipping editors fall back to USD, the main product form refuses a title over
+200 characters, and the profile form schema enforces core's field lengths.
 
 ## Isolated browser checks
 
 `tests/browser/README.md` documents the shared headless/headed Playwright suite.
-It runs the real checkout outgoing engine, Buyer cancellation fences and Merchant
-serial worker in an isolated local test app with synthetic signer/provider seams.
-External page HTTP/WebSockets are denied; no normal Chrome profile or funded
-wallet is used. It does not establish production incident cause or settlement.
-
-Checkout preparation recovery tests also cover a slightly future provider invoice
-clock. Preparation waits for actual local time with a five-second monotonic budget;
-large/frozen clock differences, session revocation and takeover still refuse before
-saving or publishing recovery. These offline cases do not prove funded settlement.
+It runs the shared public-feed read owners in an isolated local test app with
+synthetic signed fixtures. External page HTTP/WebSockets are denied; no normal
+Chrome profile or funded wallet is used.
 
 ## Scope and rebuilding
 
@@ -172,3 +135,29 @@ structure or meet a coverage percentage. Browser validation belongs on Linux.
 Changes affecting signing, payments, recovery, or stored data require a
 maintainer-owned validation plan identifying manual/provider/device checks the
 suite cannot establish. A passing build or these tests is not release approval.
+
+## Characterisation tests for the money paths
+
+Files named `*.characterization.test.ts` pin what checkout, order payment,
+invoicing and order acceptance do today, ahead of the restructure (see
+`docs/architecture/plan.md`). They describe current behaviour and do not judge
+it: a case whose name starts with `PINNED` records behaviour that looks
+surprising or risky, so that changing it is a deliberate decision with a test
+edit to show for it. When one of these fails after a move, the move changed
+behaviour.
+
+| File                                                                     | Cases | Pins                                                                                                                     |
+| ------------------------------------------------------------------------ | ----: | ------------------------------------------------------------------------------------------------------------------------ |
+| `packages/core/tests/order-lifecycle.characterization.test.ts`           |    72 | Buyer payment lifecycle: create, claim, invoice, paid, failed, ambiguous, reconcile after reload, proof delivery, leases |
+| `packages/core/tests/merchant-order-acceptance.characterization.test.ts` |    63 | Merchant inventory and order acceptance: single debit, replay, refusals, evidence sealing, stock revision publication    |
+| `packages/core/tests/order-messages.characterization.test.ts`            |    62 | Wire format of each order message type, and which messages make an order accepted, invoiced, paid, shipped, cancelled    |
+| `packages/core/tests/shipping-allocation.characterization.test.ts`       |     7 | Whole-sat shipping allocation, remainder order, error cases                                                              |
+| `tests/order-payment-service.characterization.test.ts`                   |    11 | Buyer payment service entry points against a simulated wallet and LNURL provider                                         |
+| `tests/merchant-invoice.characterization.test.ts`                        |    21 | Merchant invoice creation, delivery fence, retry and invoice sources                                                     |
+| `tests/order-paid-derivation.characterization.test.ts`                   |    20 | What counts as "paid" on the buyer's Orders page and in the merchant's queues, and that an invoiced order is in progress |
+| `tests/checkout-pricing.characterization.test.ts`                        |     4 | Checkout totals for sats-priced items                                                                                    |
+
+They use the real Dexie schema over in-memory IndexedDB, real signatures and
+real signed BOLT11 fixtures. Wallets, LNURL providers and relay publishing are
+simulated. They are not evidence of settlement, relay delivery or browser
+behaviour.

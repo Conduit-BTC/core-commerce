@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from "react"
-import { useCart } from "../hooks/useCart"
-import { useProductCartFulfillment } from "../hooks/useProductCartFulfillment"
-import { selectCartLine } from "../lib/cart-model"
 import {
+  selectCartLine,
   cartItemInputFromProductSelection,
   getDefaultProductSelection,
   getProductSelection,
-} from "../lib/productVariations"
+  useCart,
+  useProductCartFulfillment,
+} from "@conduit/core"
+import { useEffect, useMemo, useState } from "react"
 import { ProductGridCard, type ProductGridCardProps } from "./ProductGridCard"
 
 type ResolvedProductGridCardProps = Omit<

@@ -6,44 +6,34 @@ import {
   resolveWalletPaymentInstance,
   useAuth,
   validateAddressConsistency,
-} from "@conduit/core"
-import {
-  useMerchantLnurlPreflight,
-  type MerchantCartReadiness,
-} from "./useCartReadiness"
-import { useShopperPricing } from "./useShopperPricing"
-import { useShopperPresets } from "./useShopperPresets"
-import { useWallets, type UseWalletsReturn } from "./useWallets"
-import {
-  deriveMerchantCheckoutCapability,
-  getMerchantCapabilityFallbackMessage,
-  type MerchantCheckoutCapability,
-  type MerchantLnurlPreflight,
-} from "../lib/cart-readiness"
-import {
   cartItemsMatchCurrentProducts,
   getCartCostSummary,
-  isPickupCartItem,
   type CartItem,
-} from "../lib/cart-model"
-import { buildCheckoutPricingIntent } from "../lib/checkout-payment"
-import { resolveCheckoutPaymentTarget } from "../lib/checkout-payment-target"
-import {
+  getCartShippingDestinationEligibility,
+  hasPhysicalItemsMissingShippingZone,
+  deriveMerchantCheckoutCapability,
+  type MerchantCheckoutCapability,
+  type MerchantLnurlPreflight,
+  buildShippingAddressFromForm,
+  validateShippingFields,
   DEFAULT_CHECKOUT_SHIPPING,
   getIdentityBoundShippingPreset,
   readCheckoutShippingCapabilityInitialization,
-} from "../lib/checkout-session"
+  getNwcPaymentReadiness,
+  buildCheckoutPricingIntent,
+  resolveCheckoutPaymentTarget,
+  useShopperPricing,
+  useShopperPresets,
+  useMerchantLnurlPreflight,
+  type MerchantCartReadiness,
+} from "@conduit/core"
 import {
-  buildShippingAddressFromForm,
-  validateShippingFields,
-} from "../lib/checkout-validation"
-import {
-  getCartShippingDestinationEligibility,
-  hasPhysicalItemsMissingShippingZone,
-} from "../lib/cart-shipping-options"
-import { getNwcPaymentReadiness } from "../lib/wallet-payment-coordinator"
+  useWallets,
+  type UseWalletsReturn,
+} from "@conduit/core/react/useWallets"
+import { getMerchantCapabilityFallbackMessage } from "../lib/cart-readiness"
 
-export type MerchantCheckoutCapabilityView = {
+type MerchantCheckoutCapabilityView = {
   capability: MerchantCheckoutCapability
   fallbackMessage: string
   pricingIntent: ReturnType<typeof buildCheckoutPricingIntent> | null
@@ -145,9 +135,6 @@ export function useMerchantCheckoutCapability(input: {
   const readyWalletIds = new Set(
     eligibleWallets
       .filter((wallet) => {
-        if (wallet.providerId === "spark") {
-          return wallets.runtime[wallet.id]?.status === "ready"
-        }
         const snapshot = wallets.nwcSnapshots[wallet.id]
         return Boolean(
           snapshot &&
@@ -179,9 +166,6 @@ export function useMerchantCheckoutCapability(input: {
     if (paymentTarget.type === "webln") return webLnAvailable
     if (wallets.initializationError) return false
     if (!selectedWallet) return false
-    if (selectedWallet.providerId === "spark") {
-      return wallets.runtime[selectedWallet.id]?.status === "ready"
-    }
     const snapshot = wallets.nwcSnapshots[selectedWallet.id]
     return Boolean(
       snapshot &&
@@ -195,7 +179,6 @@ export function useMerchantCheckoutCapability(input: {
   const authSignerReady = signerReadiness === "ready"
 
   const capability = deriveMerchantCheckoutCapability({
-    pickupReviewRequired: items.some(isPickupCartItem),
     readiness: enabled
       ? (input.readiness?.state ?? "not_started")
       : "not_started",

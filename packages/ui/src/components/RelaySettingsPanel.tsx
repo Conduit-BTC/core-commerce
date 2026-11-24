@@ -25,11 +25,16 @@ import {
   X,
 } from "lucide-react"
 import {
+  config,
   areAccountNetworkRelayRowsReorderEquivalent,
+  baselineRolesFromRows,
   CANONICAL_APP_RELAY_DEFINITIONS,
+  desiredRolesFromRows,
+  hasUnpublishedRelayRoleChanges,
   isAccountNetworkRelayCommerceRelevant,
   isAccountNetworkRelayRowOrderEligible,
   orderAccountNetworkRelayRows,
+  reconcileRelaySettingsDraftRows,
   tryNormalizeRelayUrl,
   type AccountNetworkFrontierView,
   type AccountNetworkRelayConfiguredUse,
@@ -56,19 +61,17 @@ import {
   AlertDialogTitle,
 } from "./Dialog"
 import { Input } from "./Input"
-import { MediaServerPreferencesSection } from "./MediaServerPreferencesSection"
+import {
+  dateTimeFormatter,
+  MediaServerPreferencesSection,
+  observedSourceLabel,
+} from "./MediaServerPreferencesSection"
 import {
   PreferenceSectionBody,
   PreferenceSectionCard,
   PreferenceSectionDivider,
   PreferenceSectionFooter,
 } from "./PreferenceSectionCard"
-import {
-  baselineRolesFromRows,
-  desiredRolesFromRows,
-  hasUnpublishedRelayRoleChanges,
-  reconcileRelaySettingsDraftRows,
-} from "./relay-settings-draft"
 import { StatusPill } from "./StatusPill"
 import { Switch } from "./Switch"
 
@@ -98,7 +101,7 @@ function usesUnencryptedRelayTransport(relayUrl: string): boolean {
   return relayUrl.trim().toLowerCase().startsWith("ws://")
 }
 
-export async function persistRelayOrderPreference(input: {
+async function persistRelayOrderPreference(input: {
   nextRows: readonly AccountNetworkRelayRowView[]
   persist: (relayUrls: readonly string[]) => Promise<void>
   latestPreferredOrder: () => readonly string[]
@@ -121,11 +124,6 @@ export async function persistRelayOrderPreference(input: {
       : "Unable to save this relay order preference."
   }
 }
-
-const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-})
 
 function formatEventTime(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds)) return "Not observed"
@@ -705,8 +703,8 @@ function RelayRow({
         <p className="ml-10 mt-2 text-pretty text-xs leading-5 text-[var(--text-secondary)]">
           {row.recoveryPhase === "grace" ? (
             <>
-              Conduit reads this previous inbox during the seven-day recovery
-              window
+              {config.app.name} reads this previous inbox during the seven-day
+              recovery window
               {row.recoveryExpiresAt !== undefined
                 ? ` through ${formatObservationTime(row.recoveryExpiresAt)}`
                 : ""}
@@ -752,11 +750,6 @@ function frontierExceptionMessage(
     return "No published preference found on the relays checked."
   }
   return "Not checked yet."
-}
-
-function observedSourceLabel(sourceRelayCount: number): string {
-  if (sourceRelayCount === 0) return "Source not recorded"
-  return `Seen on ${sourceRelayCount} relay${sourceRelayCount === 1 ? "" : "s"}`
 }
 
 function PublishedRelayPreference({
@@ -965,7 +958,7 @@ function operationIsBusy(phase: AccountNetworkSettingsOperationPhase): boolean {
   return !["idle", "complete", "error"].includes(phase)
 }
 
-export function getRelayRemovalReviewCopy(
+function getRelayRemovalReviewCopy(
   summary: PreparedAccountNetworkSettingsChange["summary"] | null
 ): {
   signerRequestCount: 0 | 1 | 2 | null
@@ -976,8 +969,7 @@ export function getRelayRemovalReviewCopy(
   if (!summary) {
     return {
       signerRequestCount: null,
-      signerMessage:
-        "Save or discard the other unpublished relay changes before Conduit prepares the exact removal review.",
+      signerMessage: `Save or discard the other unpublished relay changes before ${config.app.name} prepares the exact removal review.`,
       changedObjects: [],
       warnings: [],
     }
@@ -985,15 +977,14 @@ export function getRelayRemovalReviewCopy(
   if (summary.signerRequestCount === 0) {
     return {
       signerRequestCount: 0,
-      signerMessage:
-        "This action needs zero signer requests. Conduit will save the local removal cutoff before any network work.",
+      signerMessage: `This action needs zero signer requests. ${config.app.name} will save the local removal cutoff before any network work.`,
       changedObjects: summary.changedObjects,
       warnings: summary.warnings,
     }
   }
   return {
     signerRequestCount: summary.signerRequestCount,
-    signerMessage: `Your external signer will show exactly ${summary.signerRequestCount} signer ${summary.signerRequestCount === 1 ? "request" : "requests"}. Conduit applies the removal only after every required signature and exact event is safely staged.`,
+    signerMessage: `Your external signer will show exactly ${summary.signerRequestCount} signer ${summary.signerRequestCount === 1 ? "request" : "requests"}. ${config.app.name} applies the removal only after every required signature and exact event is safely staged.`,
     changedObjects: summary.changedObjects,
     warnings: summary.warnings,
   }
@@ -1013,7 +1004,7 @@ function PreparedReviewWarnings({ warnings }: { warnings: readonly string[] }) {
   )
 }
 
-export function RelayRemovalDialog({
+function RelayRemovalDialog({
   relayUrl,
   preparedChange,
   instruction,
@@ -1059,10 +1050,10 @@ export function RelayRemovalDialog({
             Remove this relay from your whole setup?
           </AlertDialogTitle>
           <AlertDialogDescription className="text-pretty leading-6">
-            {review.signerMessage} Conduit will stop reading, publishing, and
-            checking this relay for private messages. This also ends any
-            recovery reads for this relay immediately. Stale clients may still
-            send messages there, and those messages can be missed.
+            {review.signerMessage} {config.app.name} will stop reading,
+            publishing, and checking this relay for private messages. This also
+            ends any recovery reads for this relay immediately. Stale clients
+            may still send messages there, and those messages can be missed.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="break-all rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 font-mono text-sm text-[var(--text-primary)]">
@@ -1165,8 +1156,8 @@ export function UnpublishedRelayChangesDialog({
           </AlertDialogTitle>
           <AlertDialogDescription className="text-pretty leading-6">
             {operationInProgress
-              ? "Stay on this page while Conduit finishes staging and publishing the signed preferences."
-              : "Leaving this page will discard your relay edits. Conduit and other Nostr apps will keep using your last published preferences."}
+              ? `Stay on this page while ${config.app.name} finishes staging and publishing the signed preferences.`
+              : `Leaving this page will discard your relay edits. ${config.app.name} and other Nostr apps will keep using your last published preferences.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -1578,7 +1569,7 @@ function useRelaySettingsReview(
       ].includes("draft")
     ) {
       setLocalActionError(
-        "Use Discard older draft to remove these imported relay choices from Conduit storage."
+        `Use Discard older draft to remove these imported relay choices from ${config.app.name} storage.`
       )
       trigger.focus({ preventScroll: true })
       return
@@ -1758,8 +1749,8 @@ function NetworkHeader({
         Network
       </h1>
       <p className="mt-3 max-w-2xl text-pretty text-base leading-7 text-[var(--text-secondary)]">
-        Choose where Conduit reads, publishes, and receives private messages on
-        Nostr.
+        Choose where {config.app.name} reads, publishes, and receives private
+        messages on Nostr.
       </p>
     </header>
   )
@@ -1884,8 +1875,9 @@ function RelayListSection({
   return (
     <div>
       <p className="mb-3 text-pretty text-xs leading-5 text-[var(--text-muted)]">
-        Relay order is a Conduit preference among otherwise equivalent choices.
-        Moving a relay does not ask your signer or change published authority.
+        Relay order is a {config.app.name} preference among otherwise equivalent
+        choices. Moving a relay does not ask your signer or change published
+        authority.
       </p>
       {review.rows.length > 0 ? (
         <ul className="space-y-2" aria-label="Relays">
@@ -2528,9 +2520,9 @@ function PersonalRelaysHeader({
           </h3>
           <p className="mt-1 max-w-2xl text-pretty text-sm leading-6 text-[var(--text-secondary)]">
             Your signed relay preferences stay synchronized with Nostr. This
-            switch adds only your NIP-65 Read and Publish relays to Conduit
-            routing alongside enabled App Relays. Current Private inbox routes
-            remain active.
+            switch adds only your NIP-65 Read and Publish relays to{" "}
+            {config.app.name} routing alongside enabled App Relays. Current
+            Private inbox routes remain active.
           </p>
         </div>
         <div className="flex min-h-11 shrink-0 items-center gap-3">
@@ -2608,7 +2600,7 @@ function RelayPreferencesSection({
     <PreferenceSectionCard
       headingId="relay-list-heading"
       title="Relays"
-      description="Choose which relays Conduit uses to read, publish, and receive private messages."
+      description={`Choose which relays ${config.app.name} uses to read, publish, and receive private messages.`}
       aria-busy={checking || undefined}
       headerAction={
         <Button

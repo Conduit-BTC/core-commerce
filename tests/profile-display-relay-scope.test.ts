@@ -1,23 +1,25 @@
-import { getPublicFeedReadPlan } from "../packages/core/src/protocol/public-feed-read-scope"
-import { fetchSignedEventsFanoutDetailed } from "../packages/core/src/protocol/relay-reader"
-import { emptyAccountNetworkLocalState } from "../packages/core/src/protocol/account-network-local-state"
-import { resolveCheckoutSparkRecipientPayoutAddress } from "../packages/core/src/protocol/checkout-spark-recipient-profile"
-import { searchNetworkProfiles } from "../packages/core/src/protocol/profile-search"
-import { readLatestFollowLists } from "../packages/core/src/protocol/follows"
+import { getPublicFeedReadPlan } from "../packages/core/src/internal"
+import { fetchSignedEventsFanoutDetailed } from "@conduit/core"
+import { emptyAccountNetworkLocalState } from "../packages/core/src/internal"
+import { searchNetworkProfiles } from "../packages/core/src/internal"
+import { readLatestFollowLists } from "../packages/core/src/internal"
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
-import { config } from "../packages/core/src/config"
-import type { CachedProfile, CachedProduct } from "../packages/core/src/db"
+import { config } from "@conduit/core"
+import type {
+  CachedProfile,
+  CachedProduct,
+} from "../packages/core/src/internal"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
   getProfiles,
-} from "../packages/core/src/protocol/commerce"
-import { parseRelayListEvent } from "../packages/core/src/protocol/relay-list"
+} from "../packages/core/src/internal"
+import { parseRelayListEvent } from "../packages/core/src/internal"
 import {
   closePublicRelayConnections,
   type PublicRelayReadSocket,
-} from "../packages/core/src/protocol/relay-reader"
+} from "../packages/core/src/internal"
 import { admitFixture } from "./helpers/public-event"
 
 const fixtureKey = new Uint8Array(32).fill(7)
@@ -151,10 +153,6 @@ beforeEach(async () => {
     },
     getCachedProducts: async () => cachedProducts,
     getRelayLists: async () => new Map([[merchant, relayList]]),
-    getRelayListsDetailed: async () => ({
-      relayLists: new Map([[merchant, relayList]]),
-      resolutionStates: new Map([[merchant, "network" as const]]),
-    }),
   })
 })
 
@@ -188,7 +186,6 @@ test.each(["full_profile", "profile_edit", "payment"] as const)(
       pubkeys: [merchant],
       evidenceScope,
       requireCompleteEvidence: true,
-      authorRelayPaymentPolicy: evidenceScope === "payment",
       relayHintsByPubkey: { [merchant]: [explicit, historical[0]!] },
     })
     expect(attempted).toEqual(
@@ -248,10 +245,6 @@ test("public feed profiles ignore advertised and cached relay destinations", asy
       relayListLookups++
       return new Map()
     },
-    getRelayListsDetailed: async () => {
-      relayListLookups++
-      return { relayLists: new Map(), resolutionStates: new Map() }
-    },
   })
   await getProfiles({
     pubkeys: [merchant],
@@ -303,7 +296,7 @@ test("public feed seller search bypasses account search destinations", async () 
   expect(genericPlans).toBe(0)
 })
 
-test("a feed display profile cannot authorize a recipient payout", async () => {
+test("a feed display profile is not observed payment evidence", async () => {
   Object.assign(config, {
     appCommerceRelayUrls: [app],
     commerceDiscoveryRelayUrls: [app],
@@ -327,13 +320,6 @@ test("a feed display profile cannot authorize a recipient payout", async () => {
     requireCompleteEvidence: true,
   })
   expect(result.data[merchant]?.name).toBe("Fixture")
-  expect(
-    resolveCheckoutSparkRecipientPayoutAddress({
-      recipientPubkey: merchant,
-      context: result.profileContexts[merchant],
-      readMeta: result.meta,
-    }).state
-  ).toBe("unavailable")
   expect(result.profileContexts[merchant]?.freshness).not.toBe("observed")
 })
 

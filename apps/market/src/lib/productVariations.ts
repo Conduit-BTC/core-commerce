@@ -1,34 +1,20 @@
-import {
-  decodeProductReference,
-  getProductImageCandidates,
-  resolvePurchasableSelection,
-  type CommerceProductRecord,
-  type PreparedProductFamily,
-  type Product,
-} from "@conduit/core"
-import {
-  createCartItemFromProduct,
-  type CartItem,
-  type CartItemFulfillment,
-} from "./cart-model"
+import type { MarketProductFamily, Product } from "@conduit/core"
 
-export type MarketProductFamily = PreparedProductFamily<CommerceProductRecord>
-
-export interface ProductVariationAxisOption {
+interface ProductVariationAxisOption {
   value: string
   label: string
   soldOut: boolean
   disabled: boolean
 }
 
-export interface ProductVariationAxisModel {
+interface ProductVariationAxisModel {
   key: string
   label: string
   selectedValue: string
   options: ProductVariationAxisOption[]
 }
 
-export interface ProductVariationSelectorModel {
+interface ProductVariationSelectorModel {
   axes: ProductVariationAxisModel[]
 }
 
@@ -38,6 +24,7 @@ const SIZE_PRESENTATION_ORDER = new Map(
     index,
   ])
 )
+
 const PRESENTATION_COLLATOR = new Intl.Collator(undefined, {
   numeric: true,
   sensitivity: "base",
@@ -56,50 +43,6 @@ function getSpecificationValue(product: Product, key: string): string {
       (specification) =>
         specification.key.trim().toLowerCase() === key.toLowerCase()
     )?.value ?? ""
-  )
-}
-
-export function getDefaultProductSelection(
-  product: Product,
-  family?: MarketProductFamily
-): Product {
-  if (product.type !== "variable" || !family || family.state !== "ready") {
-    return product
-  }
-  return (
-    family.children.find((child) => child.product.stock !== 0)?.product ??
-    family.children[0]?.product ??
-    product
-  )
-}
-
-export function getProductSelection(
-  product: Product,
-  family: MarketProductFamily | undefined,
-  selectedProductId?: string
-): Product {
-  let decodedProductId = selectedProductId
-  try {
-    decodedProductId = selectedProductId
-      ? decodeURIComponent(selectedProductId)
-      : selectedProductId
-  } catch {
-    // Preserve the raw route value when it is not valid percent encoding.
-  }
-  const canonicalProductId = selectedProductId
-    ? (decodeProductReference(selectedProductId)?.addressId ?? decodedProductId)
-    : selectedProductId
-
-  return (
-    family?.children.find(
-      (candidate) =>
-        candidate.product.id === selectedProductId ||
-        candidate.product.id === decodedProductId ||
-        candidate.product.id === canonicalProductId ||
-        candidate.addressId === selectedProductId ||
-        candidate.addressId === decodedProductId ||
-        candidate.addressId === canonicalProductId
-    )?.product ?? getDefaultProductSelection(product, family)
   )
 }
 
@@ -160,54 +103,5 @@ export function getProductVariationSelectorModel(
         options,
       }
     }),
-  }
-}
-
-export function getProductSelectionForAxisValue(
-  family: MarketProductFamily,
-  selectedProduct: Product,
-  axisKey: string,
-  value: string
-): Product | null {
-  const specifications = selectedProduct.specifications.map((specification) =>
-    specification.key.trim().toLowerCase() === axisKey
-      ? { ...specification, value }
-      : specification
-  )
-  const result = resolvePurchasableSelection(
-    { kind: "family", family },
-    { specifications }
-  )
-  return result.status === "selected" ? result.record.product : null
-}
-
-export function getProductSelectionImages(
-  product: Product,
-  selectedProduct: Product
-): Array<{ url: string; alt?: string }> {
-  const selectedImages = getProductImageCandidates(selectedProduct)
-  if (selectedImages.length > 0) return selectedImages
-
-  const parentImages = getProductImageCandidates(product)
-  if (parentImages.length > 0) return parentImages
-  return []
-}
-
-export function cartItemInputFromProductSelection(
-  product: Product,
-  selectedProduct: Product,
-  fulfillment?: CartItemFulfillment
-): Omit<CartItem, "quantity"> {
-  return {
-    ...createCartItemFromProduct(selectedProduct, fulfillment),
-    familyProductId:
-      selectedProduct.type === "variation"
-        ? selectedProduct.parentProductId
-        : undefined,
-    selectedSpecifications:
-      selectedProduct.type === "variation"
-        ? [...selectedProduct.specifications]
-        : undefined,
-    image: getProductSelectionImages(product, selectedProduct)[0]?.url,
   }
 }

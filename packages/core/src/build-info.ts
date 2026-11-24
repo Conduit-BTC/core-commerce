@@ -10,9 +10,6 @@ export interface ConduitBuildInfo {
   publicConfigDigest: string | null
   publicFeatures: {
     dmCompatibilityOrderRoutingEnabled: boolean
-    quantumRouterEnabled: boolean
-    quantumRouterExecutionEnabled: boolean
-    breezLightningAddressEnabled: boolean
     localKeySignerEnabled: boolean
   }
 }
@@ -29,26 +26,9 @@ export function normalizeRepositoryUrl(sourceUrl: string): string {
 export function getCommitUrl(
   info: Pick<ConduitBuildInfo, "commitSha" | "sourceUrl">
 ): string | null {
-  if (!info.commitSha) return null
+  if (!info.commitSha || !info.sourceUrl) return null
   return `${normalizeRepositoryUrl(info.sourceUrl)}/commit/${info.commitSha}`
 }
-
-const executionFlag = (
-  import.meta.env.VITE_QUANTUM_ROUTER_EXECUTION_ENABLED ?? ""
-)
-  .trim()
-  .toLowerCase()
-const localInheritedExecution =
-  (import.meta.env.VITE_DEPLOYMENT_PROFILE ?? "").trim().toLowerCase() ===
-    "local" &&
-  (["1", "true", "on"].includes(
-    (import.meta.env.VITE_QUANTUM_ROUTER_ENABLED ?? "").trim().toLowerCase()
-  ) ||
-    (import.meta.env.VITE_CHECKOUT_SPARK_LOCAL_ROUTER_CANARY === "true" &&
-      import.meta.env.VITE_CHECKOUT_SPARK_SETTLED_REHEARSAL === "true"))
-const compiledExecutionEnabled = executionFlag
-  ? ["1", "true", "on"].includes(executionFlag)
-  : localInheritedExecution
 
 export const conduitBuildInfo: ConduitBuildInfo = Object.freeze({
   appVersion: clean(import.meta.env.VITE_APP_VERSION) ?? "0.0.0",
@@ -57,9 +37,8 @@ export const conduitBuildInfo: ConduitBuildInfo = Object.freeze({
     clean(import.meta.env.VITE_BUILD_COMMIT)?.slice(0, 12) ?? null,
   branch: clean(import.meta.env.VITE_BUILD_BRANCH),
   buildTime: clean(import.meta.env.VITE_BUILD_TIME),
-  sourceUrl:
-    clean(import.meta.env.VITE_SOURCE_URL) ??
-    "https://github.com/Conduit-BTC/conduit-mono",
+  // The app's source repository; "" when the build names none.
+  sourceUrl: clean(import.meta.env.VITE_SOURCE_URL) ?? "",
   releaseChannel: clean(import.meta.env.VITE_RELEASE_CHANNEL) ?? "unknown",
   deploymentProfile:
     clean(import.meta.env.VITE_DEPLOYMENT_PROFILE) ?? "unknown",
@@ -67,16 +46,8 @@ export const conduitBuildInfo: ConduitBuildInfo = Object.freeze({
   publicFeatures: Object.freeze({
     localKeySignerEnabled:
       import.meta.env?.VITE_ENABLE_LOCAL_KEY_SIGNER !== "false",
-    breezLightningAddressEnabled:
-      import.meta.env?.VITE_BREEZ_LIGHTNING_ADDRESS_ENABLED === "true",
     dmCompatibilityOrderRoutingEnabled: ["1", "true", "on"].includes(
       (import.meta.env.VITE_DM_BOOTSTRAP_WRITES ?? "").trim().toLowerCase()
     ),
-    quantumRouterEnabled:
-      compiledExecutionEnabled &&
-      ["1", "true", "on"].includes(
-        (import.meta.env.VITE_QUANTUM_ROUTER_ENABLED ?? "").trim().toLowerCase()
-      ),
-    quantumRouterExecutionEnabled: compiledExecutionEnabled,
   }),
 })

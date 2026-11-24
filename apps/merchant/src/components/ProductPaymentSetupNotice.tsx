@@ -3,13 +3,14 @@ import { Link } from "@tanstack/react-router"
 import { AlertTriangle } from "lucide-react"
 import {
   getProfilePaymentAddress,
+  hasFreshProfilePaymentAddress,
   isCommerceReadIncomplete,
   normalizePubkey,
   useAuth,
   useProfile,
+  getProductPaymentSetupState,
 } from "@conduit/core"
 import { Button } from "@conduit/ui"
-import { getProductPaymentSetupState } from "../lib/product-payment-setup"
 
 export function ProductPaymentSetupNotice({
   merchantPubkey,
@@ -42,8 +43,13 @@ export function ProductPaymentSetupNotice({
   })
   const state = getProductPaymentSetupState({
     lud16: getProfilePaymentAddress(profileQuery.profileContext),
+    isLoading: profileQuery.isLoading,
+    isFetching: profileQuery.isFetching,
     lookupSettled: profileQuery.lookupSettled,
     evidenceIncomplete: isCommerceReadIncomplete(profileQuery.meta),
+    positiveAddressEvidence: hasFreshProfilePaymentAddress(
+      profileQuery.profileContext
+    ),
     error: profileQuery.error,
   })
 

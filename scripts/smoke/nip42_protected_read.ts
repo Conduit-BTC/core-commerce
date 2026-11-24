@@ -1,14 +1,16 @@
+// Must stay the first import: core throws until it is configured.
+import "../support/configure_core"
 import { finalizeEvent, getPublicKey, verifyEvent } from "nostr-tools"
 import {
   WebSocketCommerceRelayExecutor,
   type RelayObservation,
-} from "../../packages/core/src/protocol/relay-executor"
+} from "../../packages/core/src/platform-web/relay/relay-executor"
 import {
   __resetProtectedReadSigner,
   getProtectedReadAuthorization,
   installProtectedReadSigner,
-} from "../../packages/core/src/protocol/protected-read-authorization"
-import type { NostrEventSigner } from "../../packages/core/src/protocol/nostr-event-signer"
+} from "../../packages/core/src/engine/account/protected-read-authorization"
+import type { NostrEventSigner } from "../../packages/core/src/engine/ports/nostr-event-signer"
 
 const ACCOUNT_KEY = new Uint8Array(32).fill(31)
 const OTHER_ACCOUNT_KEY = new Uint8Array(32).fill(32)

@@ -1,19 +1,18 @@
 import { useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { useAuth, useDisplayBtcUsdRate } from "@conduit/core"
+import { useAuth } from "@conduit/core"
 import {
   useWallets,
   useWalletBalanceUpdates,
-} from "@conduit/core/hooks/useWallets"
+} from "@conduit/core/react/useWallets"
 import {
   useWalletAddress,
   type WalletAddressSuggestion,
-} from "@conduit/core/hooks/useWalletAddress"
+} from "@conduit/core/react/useWalletAddress"
 import { Wallets } from "@conduit/ui"
 export const Route = createFileRoute("/wallet")({ component: WalletsPage })
 function WalletsPage() {
   const auth = useAuth()
-  const rateQuery = useDisplayBtcUsdRate()
   const wallets = useWallets()
   useWalletBalanceUpdates(wallets)
   const [suggestion, setSuggestion] = useState<WalletAddressSuggestion | null>(
@@ -27,7 +26,6 @@ function WalletsPage() {
   return (
     <Wallets
       auth={auth}
-      rateQuote={rateQuery.data ?? null}
       wallets={wallets}
       addressController={addressController}
       onSuggestAddress={setSuggestion}

@@ -1,4 +1,9 @@
-import type { ProfileSearchMatch, ProfileSearchResult } from "@conduit/core"
+import type {
+  ProfileSearchMatch,
+  ProfileSearchResult,
+  FacetOption,
+  SellerEligibilityState,
+} from "@conduit/core"
 import type { SearchSuggestionGroup, SearchSuggestionItem } from "@conduit/ui"
 
 import {
@@ -7,10 +12,8 @@ import {
   toAccountSuggestionItems,
   type AccountSuggestionTarget,
 } from "./accountSearch"
-import type { FacetOption } from "./facets"
-import type { SellerEligibilityState } from "./sellerDirectory"
 
-export type MarketHeaderSuggestionTarget =
+type MarketHeaderSuggestionTarget =
   | { kind: "category"; tag: string }
   | { kind: "account"; target: AccountSuggestionTarget }
 

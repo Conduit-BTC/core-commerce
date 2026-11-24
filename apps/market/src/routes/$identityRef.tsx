@@ -32,6 +32,7 @@ import {
   SignerRecoveryNotice,
 } from "@conduit/ui"
 import {
+  config,
   CONTACT_LIST_WRITES_AVAILABLE,
   formatNpub,
   getCommerceReadRelayUrls,
@@ -40,10 +41,18 @@ import {
   publishContactListUpdate,
   pubkeyToNpub,
   useAuth,
+  filterProductsByFacets,
+  getCategoryFacetOptions,
+  resolveProfileReference,
+  useShopperPricing,
+  useMerchantTrustContext,
+  createStorefrontFollowState,
+  deriveStorefrontFollowControl,
+  isStorefrontFollowScopeEqual,
+  storefrontFollowReducer,
 } from "@conduit/core"
 import { SignerSwitch } from "../components/SignerSwitch"
 import {
-  resolveProfileReference,
   getIdentityPath,
   rememberProfileRelayHints,
   getRememberedProfileRelayHints,
@@ -67,16 +76,7 @@ import {
 import { MerchantTrustSummary } from "../components/MerchantTrustSummary"
 import { ProfileBanner } from "../components/ProfileBanner"
 import { StorefrontFollowButton } from "../components/StorefrontFollowButton"
-import { useShopperPricing } from "../hooks/useShopperPricing"
-import { useMerchantTrustContext } from "../hooks/useMerchantTrustContext"
 import { useProgressiveProducts } from "../hooks/useProgressiveProducts"
-import { filterProductsByFacets, getCategoryFacetOptions } from "../lib/facets"
-import {
-  createStorefrontFollowState,
-  deriveStorefrontFollowControl,
-  isStorefrontFollowScopeEqual,
-  storefrontFollowReducer,
-} from "../lib/storefront-follow-state"
 import {
   hasUnavailablePriceForBrowseSort,
   sortBrowseProducts,
@@ -471,7 +471,7 @@ function PublicIdentityPage() {
             `${canonicalStorePath}${window.location.search}`,
             window.location.origin
           ).toString()
-        : `https://shop.conduit.market${canonicalStorePath}`
+        : `${config.app.shopUrl ?? ""}${canonicalStorePath}`
     const canUseNativeShare =
       typeof navigator !== "undefined" &&
       typeof navigator.share === "function" &&
@@ -482,7 +482,7 @@ function PublicIdentityPage() {
       try {
         await navigator.share({
           title: merchantName,
-          text: `View ${merchantName} on Conduit`,
+          text: `View ${merchantName} on ${config.app.name}`,
           url: shareUrl,
         })
         return
@@ -665,7 +665,7 @@ function PublicIdentityPage() {
                   className="w-full sm:ml-auto sm:max-w-sm"
                 >
                   <SignerRecoveryNotice
-                    description="Reconnect the same signer, review the follow state, then choose Follow or Unfollow again. Conduit will not replay the interrupted update."
+                    description={`Reconnect the same signer, review the follow state, then choose Follow or Unfollow again. ${config.app.name} will not replay the interrupted update.`}
                     reconnecting={status === "restoring"}
                     restoreFailed={!!remoteSignerRecovery.restoreError}
                     restoreFailureDescription="That saved signer connection could not be restored. The interrupted follow update was not replayed."

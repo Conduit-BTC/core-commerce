@@ -1,57 +1,15 @@
 import {
   decodeLightningInvoiceAmount,
+  formatProductReference,
   getLightningInvoiceNetwork,
   getOrderStatusDisplay,
   normalizePublicMediaUrl,
+  type OrderAmountFormatter,
   type ParsedOrderMessage,
 } from "@conduit/core"
+import { defaultOrderAmountDisplay } from "@conduit/core/protocol/orders/order-conversation-display"
 import { Badge } from "./Badge"
 import { Button } from "./Button"
-
-export type OrderAmountDisplay = {
-  primary: string
-  secondary?: string | null
-}
-
-export type OrderAmountFormatter = (
-  amount: number,
-  currency: string,
-  sourcePrice?: {
-    amount: number
-    currency: string
-    normalizedCurrency: string
-  }
-) => OrderAmountDisplay
-
-function defaultOrderAmountDisplay(
-  amount: number,
-  currency: string
-): OrderAmountDisplay {
-  return { primary: `${amount} ${currency}` }
-}
-
-export function formatProductReference(productId: string): {
-  title: string
-  detail: string
-} {
-  const normalized = productId.trim()
-  const segments = normalized.split(":").filter(Boolean)
-  const rawLabel =
-    segments.length > 0 ? segments[segments.length - 1] : normalized
-  const displaySource = rawLabel || normalized
-
-  const title =
-    displaySource
-      .replace(/[-_]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .replace(/\b\w/g, (char) => char.toUpperCase()) || "Product"
-
-  return {
-    title,
-    detail: normalized,
-  }
-}
 
 function InvoiceCard({
   invoice,
@@ -130,35 +88,6 @@ function InvoiceCard({
       )}
     </div>
   )
-}
-
-export function getConversationPreview(
-  message: ParsedOrderMessage,
-  formatAmount: OrderAmountFormatter = defaultOrderAmountDisplay
-): string {
-  switch (message.type) {
-    case "order":
-      return `Order for ${
-        formatAmount(message.payload.subtotal, message.payload.currency).primary
-      }`
-    case "payment_request":
-      return message.payload.note ?? "Invoice sent"
-    case "status_update":
-      return (
-        message.payload.note ??
-        `Status updated to ${getOrderStatusDisplay(message.payload.status).label}`
-      )
-    case "shipping_update":
-      return message.payload.note ?? "Shipping updated"
-    case "receipt":
-      return message.payload.note ?? "Payment received"
-    case "message":
-      return message.payload.note
-    case "payment_proof":
-      return "Payment proof shared"
-    default:
-      return "Order update"
-  }
 }
 
 const MESSAGE_TYPE_LABELS: Record<string, string> = {

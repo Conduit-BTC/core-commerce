@@ -13,23 +13,19 @@ export interface RelayPolicyFinding {
 
 // Existing shared policy owners; feature modules must consume their interfaces.
 const configuredGrantOwners = new Set([
-  "packages/core/src/protocol/account-network-local-state.ts",
-  "packages/core/src/protocol/account-storage-relay-policy.ts",
-  "packages/core/src/protocol/relay-planner.ts",
-  "packages/core/src/protocol/private-message-routing.ts",
-  "packages/core/src/protocol/owner-relay-list-evidence.ts",
-  "packages/core/src/protocol/account-network-mutation.ts",
-  "packages/core/src/protocol/relay-publish.ts",
+  "packages/core/src/engine/account/account-network-local-state.ts",
+  "packages/core/src/engine/runtime/relay-planner.ts",
+  "packages/core/src/engine/messaging/private-message-routing.ts",
+  "packages/core/src/engine/runtime/owner-relay-list-evidence.ts",
+  "packages/core/src/engine/account/account-network-mutation.ts",
+  "packages/core/src/engine/runtime/relay-publish.ts",
 ])
 // Exact adapters, rather than a directory-wide exemption for raw transports.
 const transports = new Map([
-  ["packages/core/src/protocol/relay-reader.ts", "WebSocket"],
-  ["packages/core/src/protocol/relay-writer.ts", "WebSocket"],
-  ["packages/core/src/protocol/relay-executor.ts", "WebSocket"],
-  ["packages/core/src/protocol/ndk.ts", "NDK"],
+  ["packages/core/src/platform-web/relay/relay-reader.ts", "WebSocket"],
+  ["packages/core/src/platform-web/relay/relay-writer.ts", "WebSocket"],
+  ["packages/core/src/platform-web/relay/relay-executor.ts", "WebSocket"],
   ["scripts/smoke/nip42_protected_read.ts", "WebSocket"],
-  ["scripts/dev/seed_products.ts", "NDK"],
-  ["scripts/publish_nip89_handlers.ts", "NDK"],
 ])
 
 export function inspectRelayPolicy(
@@ -155,10 +151,7 @@ export function inspectRelayPolicy(
       }
       if (ts.isNewExpression(node) && ts.isIdentifier(node.expression)) {
         const name = aliases.get(node.expression.text) ?? node.expression.text
-        if (
-          ["WebSocket", "NDK"].includes(name) &&
-          transports.get(path) !== name
-        )
+        if (["WebSocket"].includes(name) && transports.get(path) !== name)
           add(
             node,
             "transport-owner",

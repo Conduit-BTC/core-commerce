@@ -10,6 +10,7 @@ import {
   getFollowPubkeys,
   getPublicFeedReadScopeKey,
   type PublicReadScope,
+  resolvePerspectiveAuthorPubkeys,
   getCachedMarketplaceProducts,
   getCachedMerchantStorefront,
   getCachedProductDetail,
@@ -27,9 +28,8 @@ import {
   type Product,
   useAuth,
   useConduitSession,
-} from "@conduit/core"
-import {
-  DEFAULT_MARKET_CATALOG_SOURCE,
+  config,
+  getDefaultCatalogSource,
   getCatalogAuthorKey,
   getCatalogAuthorPubkeys,
   getProductCatalogQueryKey,
@@ -38,18 +38,14 @@ import {
   isPerspectiveMarketplaceRead,
   refreshProductCatalogSources,
   retainedFollowSnapshotSupersedesLive,
-  resolvePerspectiveAuthorPubkeys,
   type PerspectiveAuthorSource,
   type ProductCatalogSourceMode,
   type ProductCatalogReadInput,
-} from "../lib/productCatalogRead"
-import { MARKET_MERCHANT_PUBKEYS } from "../lib/marketMerchants"
-import { getProductSourceRelayHintsByPubkey } from "../lib/clientHydration"
-import {
   createProgressiveCatalogQuery,
   hasAuthoritativeQuerySnapshot,
   selectProgressiveProductFrontier,
-} from "../lib/progressiveProductFrontier"
+  getProductSourceRelayHintsByPubkey,
+} from "@conduit/core"
 
 // One bounded progressive pass paints from cumulative callbacks while retaining
 // the wider catalog coverage previously reserved for a second full scan.
@@ -98,7 +94,7 @@ type ProgressiveListQuery =
       enabled?: boolean
     }
 
-export interface ProgressiveProductsResult {
+interface ProgressiveProductsResult {
   products: Product[]
   /** Retained cache records preserve signed metadata for local reconciliation. */
   cachedProductRecords: CommerceProductRecord[]
@@ -241,7 +237,7 @@ export function useProgressiveProducts(
   const perspectiveMarketplaceRead = isPerspectiveMarketplaceRead(input)
   const catalogSource: ProductCatalogSourceMode =
     input.scope === "marketplace"
-      ? (input.catalogSource ?? DEFAULT_MARKET_CATALOG_SOURCE)
+      ? (input.catalogSource ?? getDefaultCatalogSource())
       : "following"
   const perspectivePubkey =
     input.scope === "marketplace" && !input.merchantPubkey
@@ -254,7 +250,7 @@ export function useProgressiveProducts(
   const usesPerspectiveGraph =
     input.scope === "marketplace" && !!perspectivePubkey
   const firstDegreeDiscoveryEnabled =
-    queryEnabled && usesPerspectiveGraph && catalogSource !== "conduit"
+    queryEnabled && usesPerspectiveGraph && catalogSource !== "curated"
   const networkEnabled =
     input.scope !== "marketplace" || input.networkEnabled !== false
   const streamsNetwork =
@@ -262,7 +258,9 @@ export function useProgressiveProducts(
   const rawSeedAuthorPubkeys =
     input.scope === "marketplace"
       ? (input.seedAuthorPubkeys ??
-        (catalogSource === "conduit" ? MARKET_MERCHANT_PUBKEYS : undefined))
+        (catalogSource === "curated"
+          ? config.catalog.curatedMerchantPubkeys
+          : undefined))
       : undefined
   const seededAuthors = useMemo(
     () =>
@@ -338,7 +336,7 @@ export function useProgressiveProducts(
   const fallbackPerspectiveAuthors = useMemo(
     () =>
       usesPerspectiveGraph && !seededAuthors
-        ? MARKET_MERCHANT_PUBKEYS
+        ? config.catalog.curatedMerchantPubkeys
         : undefined,
     [seededAuthors, usesPerspectiveGraph]
   )
@@ -419,7 +417,7 @@ export function useProgressiveProducts(
         : "loading"
 
   const personalizedAuthorCount =
-    usingFallbackPerspective || catalogSource === "conduit"
+    usingFallbackPerspective || catalogSource === "curated"
       ? 0
       : (firstDegreeAuthors?.filter((pubkey) => !fallbackAuthorSet.has(pubkey))
           .length ?? 0)
@@ -830,7 +828,7 @@ export function useProgressiveProductDetail(
   }
 }
 
-export function isProductDetailInitialLoading({
+function isProductDetailInitialLoading({
   product,
   cachePending,
   networkPending,

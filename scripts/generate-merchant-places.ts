@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { gzipSync } from "node:zlib"
 import { format, resolveConfig } from "prettier"
-import { SHIPPING_COUNTRIES } from "../packages/core/src/protocol/countries"
+import { SHIPPING_COUNTRIES } from "../packages/core/src/protocol/shipping/countries"
 
 // Usage: bun scripts/generate-merchant-places.ts cities500.zip admin1CodesASCII.txt admin2Codes.txt
 const [citiesPath, admin1Path, admin2Path] = process.argv.slice(2)
@@ -121,7 +121,8 @@ const statesSource = `// Generated from GeoNames admin1CodesASCII.txt and cities
   null,
   2
 )} as const\n`
-const statesPath = "apps/merchant/src/lib/usListingAreaStates.ts"
+const statesPath =
+  "packages/core/src/protocol/catalog/us-listing-area-states.ts"
 writeFileSync(
   statesPath,
   await format(statesSource, {

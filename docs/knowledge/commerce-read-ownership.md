@@ -39,8 +39,7 @@ propagation. Account changes and cancellation remain admission boundaries.
 Private inbox ownership, signer leases, encrypted historical readers, recovery
 witness/source checks and persisted uncertain attempts remain with their
 existing owners. This read cleanup changes no stored schema, record retention,
-provider execution or reconciliation authority. See
-[Checkout router cleanup boundary](checkout-router-cleanup-boundary.md).
+provider execution or reconciliation authority.
 
 ## Validation scope
 

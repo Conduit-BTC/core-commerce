@@ -1,7 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router"
 import {
   Bug,
-  CalendarDays,
   ChevronDown,
   CreditCard,
   ExternalLink,
@@ -35,6 +34,7 @@ import {
   getProfileDisplayLabel,
   useAuth,
   useProfile,
+  useMerchantReadinessState,
 } from "@conduit/core"
 import {
   Avatar,
@@ -57,18 +57,11 @@ import {
   cn,
 } from "@conduit/ui"
 
-import { useMerchantReadinessState } from "../hooks/useMerchantReadinessContext"
 import { SignerSwitch } from "./SignerSwitch"
 import { MerchantProjectTip } from "./MerchantProjectTip"
 
 type CommerceNavRoute =
-  | "/"
-  | "/products"
-  | "/events"
-  | "/orders"
-  | "/wallet"
-  | "/shipping"
-  | "/messages"
+  "/" | "/products" | "/orders" | "/wallet" | "/shipping" | "/messages"
 
 type MerchantInternalNavRoute = CommerceNavRoute | "/about"
 
@@ -82,7 +75,6 @@ type CommerceNavItem = {
 const commerceNavItems: CommerceNavItem[] = [
   { to: "/", label: "Home", icon: Store },
   { to: "/products", label: "Products", icon: Package },
-  { to: "/events", label: "Events", icon: CalendarDays },
   { to: "/orders", label: "Orders", icon: ShoppingBag },
   { to: "/wallet", label: "Wallets", icon: CreditCard, hasReadiness: true },
   { to: "/shipping", label: "Shipping", icon: Truck, hasReadiness: true },
@@ -115,7 +107,7 @@ export function MerchantBrandLockup() {
       >
         <img
           src="/images/logo/merchant-logo-full.svg"
-          alt="Conduit"
+          alt={config.app.name}
           width={386}
           height={115}
           className="h-8 w-[6.75rem] max-w-none object-left"
@@ -133,7 +125,7 @@ function MerchantLogoLink({ className }: { className?: string }) {
   return (
     <Link
       to="/"
-      aria-label="Conduit Merchant home"
+      aria-label={`${config.app.name} Merchant home`}
       className={cn(
         "inline-flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
         className
@@ -306,7 +298,7 @@ function AccountMenuLink({
   )
 }
 
-export function MerchantAccountMenu() {
+function MerchantAccountMenu() {
   const { pubkey, status, disconnect, authGeneration, method } = useAuth()
   const authGenerationRef = useRef(authGeneration)
   const [open, setOpen] = useState(false)
@@ -425,7 +417,7 @@ function ReportBugLink({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
-export function MerchantMobileNav() {
+function MerchantMobileNav() {
   const [open, setOpen] = useState(false)
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
@@ -452,7 +444,9 @@ export function MerchantMobileNav() {
         showCloseButton={false}
         className="h-dvh w-[min(320px,calc(100vw-1rem))] min-[420px]:w-[360px] gap-0 overflow-hidden border-y-0 border-l-0 border-r border-[var(--border)] bg-[var(--surface-dialog)] p-0"
       >
-        <SheetTitle className="sr-only">Conduit Merchant navigation</SheetTitle>
+        <SheetTitle className="sr-only">
+          {config.app.name} Merchant navigation
+        </SheetTitle>
         <MerchantNavigationPanel
           headerAction={
             <SheetClose asChild>

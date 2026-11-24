@@ -6,21 +6,21 @@ import {
   readRetainedOwnerRelayList,
   reconcileOwnerRelayListEvidence,
   resolveOwnerRelayList,
-} from "../packages/core/src/protocol/owner-relay-list-evidence"
+} from "../packages/core/src/internal"
 import {
   __resetInboxDeclarationCache,
   primeInboxDeclarationEvidence,
   readRetainedInboxDeclarationEvidence,
   resolveInboxDeclaration,
-} from "../packages/core/src/protocol/private-message-routing"
+} from "../packages/core/src/internal"
 import {
   createInMemoryInboxDeclarationEvidenceRepository,
   mergeInboxDeclarationEvidence,
-} from "../packages/core/src/protocol/inbox-declaration-evidence"
-import { admitPublicEvent } from "../packages/core/src/protocol/verified-public-event"
-import { filterEligibleAccountRelayTargets } from "../packages/core/src/protocol/account-network-local-state"
-import * as ownerStore from "../packages/core/src/protocol/owner-relay-list-evidence-store"
-import * as inboxStore from "../packages/core/src/protocol/private-message-retained-evidence"
+} from "../packages/core/src/internal"
+import { admitPublicEvent } from "../packages/core/src/internal"
+import { filterEligibleAccountRelayTargets } from "../packages/core/src/internal"
+import * as ownerStore from "../packages/core/src/engine/runtime/owner-relay-list-evidence-store"
+import * as inboxStore from "../packages/core/src/engine/messaging/private-message-retained-evidence"
 
 const firstRelay = "wss://first.retained-evidence.test"
 const nextRelay = "wss://next.retained-evidence.test"

@@ -1,0 +1,135 @@
+import type { Product } from "./model"
+import { normalizePublicMediaUrl } from "../network/network-target-safety"
+
+type ListingAvailabilityState = "active" | "hidden" | "unsupported"
+
+interface ListingAvailabilityReason {
+  code:
+    | "merchant_hidden"
+    | "missing_market_image"
+    | "invalid_price"
+    | "unsupported_product_type"
+  label: string
+  detail: string
+  merchantAction: string
+}
+
+export interface ListingAvailabilityEvaluation {
+  state: ListingAvailabilityState
+  reasons: ListingAvailabilityReason[]
+  marketVisible: boolean
+  purchasable: boolean
+}
+
+interface ListingAvailabilityContext {
+  /** Commerce must establish a reachable parent/child group first. */
+  variationGroupRole?: "parent" | "variation"
+  /** Another member of the prepared group can supply the card image. */
+  hasGroupImage?: boolean
+}
+
+function hasMarketVisibleListingImage(
+  product: Pick<Product, "images">
+): boolean {
+  return product.images.some(
+    (image) => normalizePublicMediaUrl(image.url) !== null
+  )
+}
+
+/** Structural display/checkout capability only; no content-policy assessment. */
+export function evaluateListingAvailability(
+  product: Product,
+  context: ListingAvailabilityContext = {}
+): ListingAvailabilityEvaluation {
+  const reasons: ListingAvailabilityReason[] = []
+  if (product.visibility !== "public") {
+    reasons.push({
+      code: "merchant_hidden",
+      label: "Hidden by merchant",
+      detail: "This listing is not marked public by the merchant.",
+      merchantAction: "Publish the listing as public to include it in Market.",
+    })
+  }
+  if (!context.hasGroupImage && !hasMarketVisibleListingImage(product)) {
+    reasons.push({
+      code: "missing_market_image",
+      label: "Missing Market image",
+      detail:
+        "Market listings need at least one usable http or https image URL.",
+      merchantAction:
+        "Add a valid image URL to display this listing in Market.",
+    })
+  }
+  // A variable parent is never bought itself; its variations carry the prices.
+  if (product.priceEvidenceMalformed && product.type !== "variable") {
+    reasons.push({
+      code: "invalid_price",
+      label: "Invalid price",
+      detail: "This listing does not have one valid price tag.",
+      merchantAction: "Publish the listing again with a price.",
+    })
+  }
+  const supportedVariationGroupRole =
+    (product.type === "variable" && context.variationGroupRole === "parent") ||
+    (product.type === "variation" && context.variationGroupRole === "variation")
+  if (product.type !== "simple" && !supportedVariationGroupRole) {
+    reasons.push({
+      code: "unsupported_product_type",
+      label: "Unsupported listing structure",
+      detail:
+        "This listing needs a supported product type or a complete variation group.",
+      merchantAction:
+        "Publish a simple listing or complete its variation group.",
+    })
+  }
+  const state: ListingAvailabilityState = reasons.some(
+    (reason) => reason.code === "unsupported_product_type"
+  )
+    ? "unsupported"
+    : reasons.length > 0
+      ? "hidden"
+      : "active"
+  return {
+    state,
+    reasons,
+    marketVisible: state === "active",
+    purchasable: state === "active",
+  }
+}
+
+export function isListingMarketVisible(
+  evaluation: Pick<ListingAvailabilityEvaluation, "marketVisible">
+): boolean {
+  return evaluation.marketVisible
+}
+
+export function getListingAvailabilityDisplay(
+  evaluation: Pick<ListingAvailabilityEvaluation, "state" | "reasons">
+): {
+  label: string
+  summary: string
+  merchantAction: string
+  tone: "success" | "warning" | "error" | "info" | "neutral"
+} {
+  if (evaluation.state === "active") {
+    return {
+      label: "Active",
+      summary: "Public listing with supported structure and a usable image.",
+      merchantAction: "No action needed.",
+      tone: "success",
+    }
+  }
+  const primary =
+    evaluation.reasons.find((reason) =>
+      evaluation.state === "unsupported"
+        ? reason.code === "unsupported_product_type"
+        : reason.code !== "unsupported_product_type"
+    ) ?? evaluation.reasons[0]
+  return {
+    label: evaluation.state === "unsupported" ? "Unsupported" : "Hidden",
+    summary: primary?.detail ?? "This listing is unavailable in Market.",
+    merchantAction:
+      primary?.merchantAction ?? "Update the listing before publishing.",
+    tone: evaluation.state === "unsupported" ? "error" : "warning",
+  }
+}

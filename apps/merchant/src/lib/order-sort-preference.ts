@@ -1,4 +1,4 @@
-import type { MerchantOrderSort } from "./order-phase"
+import type { MerchantOrderSort } from "@conduit/core"
 
 const STORAGE_KEY = "conduit:merchant:order-sort:v1"
 

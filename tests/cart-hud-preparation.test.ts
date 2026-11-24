@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test"
 import { createRequire } from "node:module"
-import { isCartHudPreparationEnabled } from "../apps/market/src/lib/cart-hud"
+import { isCartHudPreparationEnabled } from "@conduit/core"
 import {
   merchantLnurlPreflightQueryOptions,
   merchantCartAvailabilityQueryKey,
-} from "../apps/market/src/hooks/useCartReadiness"
+} from "../packages/core/src/react/useCartReadiness"
 
 const { QueryClient, QueryObserver } = createRequire(
   new URL("../apps/market/package.json", import.meta.url)
@@ -15,13 +15,11 @@ test("HUD preparation leases cannot join or cancel the cart and checkout query o
   const ordinaryStock = merchantCartAvailabilityQueryKey(
     "merchant",
     ["product"],
-    [],
     "account"
   )
   const hudStock = merchantCartAvailabilityQueryKey(
     "merchant",
     ["product"],
-    [],
     "account",
     "hud-route-account"
   )

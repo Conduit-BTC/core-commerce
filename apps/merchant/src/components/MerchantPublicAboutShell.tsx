@@ -1,3 +1,4 @@
+import { config } from "@conduit/core"
 import { TanStackRouterDevtools } from "@tanstack/router-devtools"
 import { useEffect, type ReactNode } from "react"
 
@@ -16,7 +17,7 @@ export function MerchantPublicAboutShell({
   fullBleed?: boolean
 }) {
   useEffect(() => {
-    document.title = `${pageTitle} | Conduit Merchant`
+    document.title = `${pageTitle} | ${config.app.name} Merchant`
   }, [pageTitle])
 
   return (
@@ -27,7 +28,7 @@ export function MerchantPublicAboutShell({
         <div className="mx-auto flex w-full max-w-[1280px] items-center px-4 py-4 sm:px-6 lg:px-8">
           <a
             href="/"
-            aria-label="Conduit Merchant home"
+            aria-label={`${config.app.name} Merchant home`}
             className="inline-flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           >
             <MerchantBrandLockup />

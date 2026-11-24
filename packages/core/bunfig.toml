@@ -1,0 +1,15 @@
+# Mirrors the root bunfig.toml, which bun does not read when a command is run
+# from this folder. Keep the two in step.
+
+[install]
+# dependency-cruiser loads an optional TypeScript compiler by package name.
+# Resolve it from the declared root pin instead of a phantom fallback alias.
+# Preserve isolated workspace SDK paths used by source and offline tests.
+hoistPattern = ["@types/*"]
+# Hold newly-published npm versions for three days to reduce exposure to
+# fast-moving malicious package compromises. Existing bun.lock entries are
+# unchanged; this only affects new resolution.
+minimumReleaseAge = 259200
+
+[test]
+preload = ["../../scripts/support/configure_core.ts"]

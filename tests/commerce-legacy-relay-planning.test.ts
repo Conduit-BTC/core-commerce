@@ -1,28 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
 import { IDBKeyRange, indexedDB } from "fake-indexeddb"
-import { config } from "../packages/core/src/config"
+import { config } from "@conduit/core"
 import { ConduitDB } from "../packages/core/src/db"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
   planLegacyDirectMessageRead,
-} from "../packages/core/src/protocol/commerce"
-import { CommerceInbox } from "../packages/core/src/protocol/commerce-inbox"
-import { CommerceInboxStore } from "../packages/core/src/protocol/commerce-inbox-store"
+} from "../packages/core/src/internal"
+import { CommerceInbox } from "../packages/core/src/internal"
+import { CommerceInboxStore } from "../packages/core/src/platform-web/storage-dexie/commerce-inbox-store"
 import {
   createInMemoryOwnerRelayListEvidenceRepository,
   __resetOwnerRelayListEvidenceForTests,
-} from "../packages/core/src/protocol/owner-relay-list-evidence"
+} from "../packages/core/src/internal"
+import { getProtectedReadAuthorization } from "../packages/core/src/internal"
 import {
-  getProtectedReadAuthorization,
   installProtectedReadSigner,
   __resetProtectedReadSigner,
-} from "../packages/core/src/protocol/protected-read-authorization"
-import type { NostrKeySigner } from "../packages/core/src/protocol/nostr-event-signer"
-import type { InboxDeclarationResolution } from "../packages/core/src/protocol/private-message-routing"
-import { admitPublicEvent } from "../packages/core/src/protocol/verified-public-event"
-import { parseRelayListEvent } from "../packages/core/src/protocol/relay-list"
+} from "../packages/core/src/engine/account/protected-read-authorization"
+import type { NostrKeySigner } from "../packages/core/src/internal"
+import type { InboxDeclarationResolution } from "../packages/core/src/internal"
+import { admitPublicEvent } from "../packages/core/src/internal"
+import { parseRelayListEvent } from "../packages/core/src/internal"
 
 const secret = new Uint8Array(32).fill(25)
 const principal = getPublicKey(secret)

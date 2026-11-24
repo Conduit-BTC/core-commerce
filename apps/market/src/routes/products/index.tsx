@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { ChevronDown, X } from "lucide-react"
-import { normalizePubkey, pubkeyToNpub } from "@conduit/core"
+import {
+  normalizePubkey,
+  pubkeyToNpub,
+  normalizeFacetValues,
+  type MarketBrowseSearch,
+  type MarketBrowseSortOption,
+  getDefaultCatalogSource,
+  MERCHANT_PAGE_SIZE,
+  useShopperPricing,
+} from "@conduit/core"
 import {
   Badge,
   Button,
@@ -19,27 +28,16 @@ import {
   ProductGridCardSkeleton,
 } from "../../components/ProductGridCard"
 import {
-  MARKET_SOURCE_OPTIONS,
   MarketBrowseNavigation,
+  parseMarketSource,
 } from "../../components/MarketBrowseNavigation"
 import { ResolvedProductGridCard } from "../../components/ResolvedProductGridCard"
 import { SellerCard } from "../../components/SellerCard"
-import { useShopperPricing } from "../../hooks/useShopperPricing"
 import { useMarketBrowseModel } from "../../hooks/useMarketBrowseModel"
-import { normalizeFacetValues } from "../../lib/facets"
 import {
-  MERCHANT_PAGE_SIZE,
   MERCHANT_SEARCH_PREVIEW_SIZE,
   PRODUCT_PAGE_SIZE as PAGE_SIZE,
 } from "../../lib/clientHydration"
-import {
-  type MarketBrowseSearch,
-  type MarketBrowseSortOption,
-} from "../../lib/marketBrowseModel"
-import {
-  DEFAULT_MARKET_CATALOG_SOURCE,
-  type ProductCatalogSourceMode,
-} from "../../lib/productCatalogRead"
 
 const SORT_OPTIONS: Array<{
   value: MarketBrowseSortOption
@@ -51,7 +49,7 @@ const SORT_OPTIONS: Array<{
   { value: "price_desc", label: "Price: High to Low" },
 ]
 
-export type ProductSearch = MarketBrowseSearch
+type ProductSearch = MarketBrowseSearch
 
 export const Route = createFileRoute("/products/")({
   component: ProductsPage,
@@ -75,11 +73,7 @@ export const Route = createFileRoute("/products/")({
       )
         ? (raw.sort as MarketBrowseSortOption)
         : undefined,
-      source: MARKET_SOURCE_OPTIONS.includes(
-        raw.source as ProductCatalogSourceMode
-      )
-        ? (raw.source as ProductCatalogSourceMode)
-        : undefined,
+      source: parseMarketSource(raw.source),
       tag: tags.length > 0 ? Array.from(new Set(tags)) : undefined,
       ...(authRequired ? { authRequired } : {}),
     }
@@ -152,7 +146,7 @@ function ProductsPage() {
 
   const browseModel = useMarketBrowseModel({
     btcUsdRate,
-    catalogSource: search.source ?? DEFAULT_MARKET_CATALOG_SOURCE,
+    catalogSource: search.source ?? getDefaultCatalogSource(),
     search,
     storeMenuOpen: merchantMenuOpen,
     visibleMerchantCount,
@@ -358,8 +352,7 @@ function ProductsPage() {
         connected={connected}
         onSelectSource={(source) =>
           updateSearch({
-            source:
-              source === DEFAULT_MARKET_CATALOG_SOURCE ? undefined : source,
+            source: source === getDefaultCatalogSource() ? undefined : source,
           })
         }
       />

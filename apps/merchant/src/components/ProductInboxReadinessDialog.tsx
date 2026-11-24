@@ -9,9 +9,12 @@ import {
   AlertDialogTitle,
   Button,
 } from "@conduit/ui"
-import { getProductInboxPublishGuidance } from "../lib/productInboxReadiness"
+import {
+  getProductInboxPublishGuidance,
+  getProductInboxSetupProgress,
+} from "../lib/productInboxReadiness"
 
-export interface ProductInboxReadinessDialogProps {
+interface ProductInboxReadinessDialogProps {
   checking: boolean
   error?: string | null
   onKeepEditing: () => void
@@ -19,6 +22,8 @@ export interface ProductInboxReadinessDialogProps {
   onRetry: () => void
   onSetup: () => void
   open: boolean
+  /** Automatic setup is running; publishing continues when it succeeds. */
+  settingUp?: boolean
   status: InboxDeclarationStatus
 }
 
@@ -30,10 +35,14 @@ export function ProductInboxReadinessDialog({
   onRetry,
   onSetup,
   open,
+  settingUp = false,
   status,
 }: ProductInboxReadinessDialogProps) {
-  const guidance = getProductInboxPublishGuidance(status)
-  const actionDisabled = guidance.action === "retry" && checking
+  const guidance = settingUp
+    ? getProductInboxSetupProgress()
+    : getProductInboxPublishGuidance(status)
+  const actionDisabled =
+    guidance.action === "wait" || (guidance.action === "retry" && checking)
   const action =
     guidance.action === "setup"
       ? onSetup
@@ -78,7 +87,7 @@ export function ProductInboxReadinessDialog({
           <Button type="button" variant="ghost" onClick={onKeepEditing}>
             Keep editing
           </Button>
-          {guidance.action !== "continue" ? (
+          {guidance.action !== "continue" && guidance.action !== "wait" ? (
             <Button type="button" variant="outline" onClick={onPublish}>
               Publish anyway
             </Button>

@@ -9,7 +9,7 @@ const primaryClassName =
   "h-12 w-full rounded-[var(--radius-md)] text-base font-semibold"
 const tabClassName = "min-h-11 min-w-0 gap-1 px-1 text-sm whitespace-normal"
 
-export function BunkerSignerConnection({
+function BunkerSignerConnection({
   bunkerUri,
   onBunkerChange,
   onSubmitBunker,

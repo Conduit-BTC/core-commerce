@@ -2,7 +2,7 @@ import { Smartphone } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Button } from "./Button"
 import { ClaveConnectButton } from "./ClaveConnectButton"
-import { AMBER_INSTALL_URL, androidSignerConnectUrl } from "./signer-platform"
+import { AMBER_INSTALL_URL, androidSignerConnectUrl } from "@conduit/core"
 
 export type SignerApp = "clave" | "amber"
 const primaryClassName =

@@ -9,10 +9,13 @@ import { KeyRound } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import {
+  config,
   buildBugReportUrl,
   getClientErrorMessage,
   useAuth,
   useNip07Availability,
+  MerchantReadinessProvider,
+  MerchantPaymentAutomationProvider,
 } from "@conduit/core"
 import {
   ErrorPage,
@@ -28,8 +31,6 @@ import {
   MerchantWorkspaceHeader,
 } from "../components/MerchantHeader"
 import { MerchantPublicAboutShell } from "../components/MerchantPublicAboutShell"
-import { MerchantReadinessProvider } from "../hooks/useMerchantReadinessContext"
-import { MerchantPaymentAutomationProvider } from "../hooks/useMerchantPaymentAutomation"
 import { isMerchantPublicAboutPath } from "../lib/publicRoutes"
 
 export const Route = createRootRoute({
@@ -157,7 +158,7 @@ function MerchantProductRoot({ pathname }: { pathname: string }) {
       : signerWorkspaceAvailable || signerRestoring || deviceWalletRoute
         ? getPageTitle(pathname)
         : "Connect"
-    document.title = `${title} | Conduit Merchant`
+    document.title = `${title} | ${config.app.name} Merchant`
   }, [
     deviceWalletRoute,
     isNotFound,
@@ -368,18 +369,18 @@ function ConnectGate() {
       <main
         ref={connectGateRef}
         tabIndex={-1}
-        aria-label="Sign in to Conduit"
+        aria-label={`Sign in to ${config.app.name}`}
         className="mx-auto flex min-h-dvh w-full max-w-4xl items-center justify-center px-4 pb-20 pt-8 outline-none sm:px-6 lg:px-8"
       >
         <SignerConnectPanel
           logoSrc="/images/logo/merchant-logo-full.svg"
-          title="Sign in to Conduit"
+          title={`Sign in to ${config.app.name}`}
           description="Open your merchant workspace."
           unlockLabel="Your merchant workspace"
           unlockItems={[
             "Create your store and start publishing products.",
             "Handle orders, customer messages, and product comments in one place.",
-            "Sell through Conduit, your own storefront, and beyond.",
+            `Sell through ${config.app.name}, your own storefront, and beyond.`,
           ]}
           error={error}
           authUrl={authUrl}
@@ -440,9 +441,6 @@ function ConnectGate() {
 function getPageTitle(pathname: string): string {
   if (pathname === "/") return "Dashboard"
   if (pathname === "/products") return "Products"
-  if (pathname === "/events" || pathname.startsWith("/events/")) {
-    return "Events"
-  }
   if (pathname === "/orders") return "Orders"
   if (pathname === "/messages") return "Messages"
   if (pathname === "/profile") return "Profile"

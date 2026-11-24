@@ -1,3 +1,7 @@
+import {
+  getProductSelectionForAxisValue,
+  type MarketProductFamily,
+} from "@conduit/core"
 import type { Product } from "@conduit/core"
 import {
   Select,
@@ -7,11 +11,7 @@ import {
   SelectValue,
   cn,
 } from "@conduit/ui"
-import {
-  getProductSelectionForAxisValue,
-  getProductVariationSelectorModel,
-  type MarketProductFamily,
-} from "../lib/productVariations"
+import { getProductVariationSelectorModel } from "../lib/productVariations"
 
 interface ProductVariationSelectorProps {
   family: MarketProductFamily

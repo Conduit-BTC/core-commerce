@@ -3,12 +3,20 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   fetchMerchantShippingPolicy,
   publishMerchantShippingPolicy,
-  SHIPPING_COUNTRIES,
   SUPPORTED_PRODUCT_PRICE_CURRENCIES,
   useAuth,
   withdrawMerchantShippingPolicy,
   type ShippingPolicy,
   type ShippingPolicyRevision,
+  buildShippingPolicyFromDraft,
+  changeShippingPolicyOrigin,
+  createShippingPolicyDraft,
+  shippingPolicyToDraft,
+  type ShippingPolicyDraft,
+  getShippingWeightUnitPreference,
+  saveShippingWeightUnitPreference,
+  SHIPPING_WEIGHT_UNITS,
+  type ShippingWeightUnit,
 } from "@conduit/core"
 import {
   AlertDialog,
@@ -28,27 +36,9 @@ import {
   SelectValue,
   SignedActionStatus,
 } from "@conduit/ui"
-import {
-  buildShippingPolicyFromDraft,
-  changeShippingPolicyOrigin,
-  createShippingPolicyDraft,
-  shippingPolicyToDraft,
-  type ShippingPolicyDraft,
-} from "../lib/shippingPolicyForm"
 
-import {
-  getShippingWeightUnitPreference,
-  saveShippingWeightUnitPreference,
-  SHIPPING_WEIGHT_UNITS,
-  type ShippingWeightUnit,
-} from "../lib/shippingWeightUnits"
 import { ShippingTableEditor } from "./ShippingTableEditor"
-import { ShippingPolicyPreview } from "./ShippingPolicyPreview"
-
-const countryOptions = SHIPPING_COUNTRIES.map((country) => ({
-  value: country.code,
-  label: country.name,
-}))
+import { countryOptions, ShippingPolicyPreview } from "./ShippingPolicyPreview"
 
 function errorMessage(error: unknown): string {
   if (

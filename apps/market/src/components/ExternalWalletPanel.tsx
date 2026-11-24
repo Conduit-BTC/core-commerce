@@ -1,17 +1,29 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
+import {
+  config,
   decodeLightningInvoiceMetadata,
   getOrderPublicZapSigner,
   type BtcUsdRateQuote,
   type ShopperPricePreference,
+  type OrderViewModel,
 } from "@conduit/core"
-import { Button } from "@conduit/ui"
-import type { OrderViewModel } from "../lib/order-view"
-import { InvoicePayment } from "./InvoicePayment"
+import { Button, InvoicePayment } from "@conduit/ui"
 
-/** External-wallet QR fallback (CND-120): shown when payment is manual_required. */
+/**
+ * External-wallet QR fallback (CND-120): shown when payment is manual_required,
+ * or with the unclear attempt's own invoice. `walletPayment` is the connected
+ * wallet option for a merchant invoice; without `onMarkPaid` no report is offered.
+ * The unclear attempt's invoice is reportable only until it expires.
+ */
 export function ExternalWalletPanel({
   vm,
+  walletPayment,
   onMarkPaid,
   onBeforeInvoiceUse,
   onPrepareMerchantInvoice,
@@ -25,7 +37,8 @@ export function ExternalWalletPanel({
   pricing,
 }: {
   vm: OrderViewModel
-  onMarkPaid: () => void
+  walletPayment?: ReactNode
+  onMarkPaid?: () => void
   onBeforeInvoiceUse: () => boolean
   onPrepareMerchantInvoice: () => Promise<void>
   onRenewExpiredInvoice?: () => Promise<void>
@@ -155,6 +168,8 @@ export function ExternalWalletPanel({
       ? merchantInvoice.canReport
       : invoiceExpired
   const invoiceCanRenew = invoiceExpired && !!onRenewExpiredInvoice
+  const reportUnavailableInvoice =
+    vm.paymentStatus === "ambiguous" ? undefined : onMarkPaid
   const invoiceError =
     merchantInvoice?.status === "blocked"
       ? merchantInvoice.reason
@@ -190,14 +205,16 @@ export function ExternalWalletPanel({
             Get a new invoice
           </Button>
         )}
-        {publicReceiptInvoice && <div className="mt-4">{receiptNotice}</div>}
-        {invoiceCanReport && (
+        {publicReceiptInvoice && reportUnavailableInvoice && (
+          <div className="mt-4">{receiptNotice}</div>
+        )}
+        {invoiceCanReport && reportUnavailableInvoice && (
           <div className="mt-4 space-y-2">
             <Button
               variant="outline"
               className="h-10 px-4 text-sm"
               disabled={busy}
-              onClick={onMarkPaid}
+              onClick={reportUnavailableInvoice}
             >
               Report a payment already made
             </Button>
@@ -228,7 +245,7 @@ export function ExternalWalletPanel({
         </h2>
         <p className="mt-1 text-pretty text-sm text-[var(--text-secondary)]">
           {publicReceiptInvoice
-            ? "Use one payment option below. Conduit will keep checking for the matching receipt."
+            ? `Use one payment option below. ${config.app.name} will keep checking for the matching receipt.`
             : "Choose one option below, then return here after your wallet confirms payment."}
         </p>
         {guestSession && (
@@ -236,6 +253,7 @@ export function ExternalWalletPanel({
             Return to this tab after paying.
           </p>
         )}
+        {walletPayment}
         <InvoicePayment
           key={invoice}
           invoice={invoice}
@@ -246,21 +264,23 @@ export function ExternalWalletPanel({
           onBeforeInvoiceUse={canUseInvoice}
         />
       </section>
-      <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
-        {publicReceiptInvoice && receiptNotice}
-        <Button
-          variant="outline"
-          className={`${publicReceiptInvoice ? "mt-3" : ""} h-10 w-full px-4 text-sm`}
-          disabled={busy}
-          onClick={onMarkPaid}
-        >
-          Report payment to merchant
-        </Button>
-        <p className="mt-2 text-xs text-[var(--text-secondary)]">
-          Report only after your wallet confirms this payment. The merchant
-          still verifies settlement.
-        </p>
-      </section>
+      {onMarkPaid && (
+        <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
+          {publicReceiptInvoice && receiptNotice}
+          <Button
+            variant="outline"
+            className={`${publicReceiptInvoice ? "mt-3" : ""} h-10 w-full px-4 text-sm`}
+            disabled={busy}
+            onClick={onMarkPaid}
+          >
+            Report payment to merchant
+          </Button>
+          <p className="mt-2 text-xs text-[var(--text-secondary)]">
+            Report only after your wallet confirms this payment. The merchant
+            still verifies settlement.
+          </p>
+        </section>
+      )}
     </div>
   )
 }

@@ -1,0 +1,109 @@
+// The checkout's order attempt: the buyer identity it is sent under, the
+// recovery marker cleared once the order is safe in Orders, and the lookup
+// for a saved order that blocks a new one. The checkout screen's own bodies
+// over a CheckoutScope.
+import type { CartPurchaseGroup } from "../../../protocol/cart/cart-model"
+import { hasCheckoutPaymentProgress } from "../../../protocol/checkout/checkout-order-attempt"
+import {
+  forgetCheckoutOrderAttempt,
+  listCheckoutOrderAttemptIds,
+} from "../../../platform-web/storage/checkout-order-attempt-store"
+import { listSessionGuestOrderIds } from "../../../platform-web/storage/guest-order-identity-store"
+import {
+  getOrderLifecycle,
+  listOrderLifecycles,
+  patchOrderLifecycle,
+} from "../../../platform-web/storage-dexie/order-lifecycle"
+import { findCheckoutOrderRecovery } from "../checkout-order-attempt"
+import { getSessionGuestOrderSigningIdentity } from "../guest-order-identity"
+import type { BuyerOrderSigningIdentity } from "../order-publish"
+import type { CheckoutScope } from "./scope"
+
+/** The signed-in buyer's signing identity; null, with the signer message shown, when the signer is not ready. */
+export function getCheckoutBuyerIdentity(
+  scope: CheckoutScope
+): BuyerOrderSigningIdentity | null {
+  const {
+    signedBuyerPubkey,
+    signer,
+    authSignerReadiness,
+    signerBlockedMessage,
+    setError,
+  } = scope
+  if (!signedBuyerPubkey || !signer || authSignerReadiness !== "ready") {
+    if (signerBlockedMessage) setError(signerBlockedMessage)
+    return null
+  }
+  return { kind: "signed_in", pubkey: signedBuyerPubkey, signer }
+}
+
+/**
+ * The accepted order no longer needs checkout recovery: clear its marker and
+ * forget the attempt, unless the buyer session changed on the way.
+ */
+export async function resolveCheckoutOrderAttempt(
+  scope: CheckoutScope,
+  orderId: string,
+  isCurrent: () => boolean = scope.shouldContinueBuyerSession
+): Promise<void> {
+  if (!isCurrent()) {
+    throw new Error(
+      "The accepted order remains recoverable because the buyer session changed."
+    )
+  }
+  const resolved = await patchOrderLifecycle(orderId, {
+    checkoutRecoveryPending: false,
+  })
+  if (!resolved) {
+    throw new Error("The accepted order recovery state could not be saved.")
+  }
+  if (!isCurrent()) {
+    await patchOrderLifecycle(orderId, { checkoutRecoveryPending: true })
+    throw new Error(
+      "The accepted order remains recoverable because the buyer session changed."
+    )
+  }
+  forgetCheckoutOrderAttempt(orderId)
+}
+
+/** Resolve the attempt once the payment has made progress; false when it has not. */
+export async function resolveCheckoutOrderAttemptAfterPaymentProgress(
+  scope: CheckoutScope,
+  orderId: string
+): Promise<boolean> {
+  const current = await getOrderLifecycle(orderId).catch(() => undefined)
+  if (!current || !hasCheckoutPaymentProgress(current)) return false
+  await resolveCheckoutOrderAttempt(scope, orderId)
+  return true
+}
+
+/**
+ * A saved order this purchase must be continued from, if any: the remembered
+ * checkout attempts, this tab's guest orders and the buyer's saved orders.
+ */
+export function findCheckoutOrderRecoveryForPurchase({
+  purchase: selectedPurchase,
+  accountPubkey,
+  nowMs: now,
+}: {
+  purchase: CartPurchaseGroup | undefined
+  accountPubkey: string | null
+  nowMs: number
+}) {
+  return findCheckoutOrderRecovery(
+    {
+      purchase: selectedPurchase,
+      accountPubkey,
+      nowMs: now,
+    },
+    {
+      listAttemptIds: (nowMs) => listCheckoutOrderAttemptIds(undefined, nowMs),
+      listGuestIds: (nowMs) => listSessionGuestOrderIds(undefined, nowMs),
+      getGuestPubkey: (orderId, nowMs) =>
+        getSessionGuestOrderSigningIdentity(orderId, undefined, nowMs)
+          ?.pubkey ?? null,
+      getOrder: getOrderLifecycle,
+      listBuyerOrders: listOrderLifecycles,
+    }
+  )
+}

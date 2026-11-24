@@ -57,9 +57,8 @@ The cleanup keeps implementation ownership below compatibility facades:
   `private-message-retained-evidence.ts`; transport and publishing stay in their
   original modules, with compatibility reexports for existing callers. These
   moves preserve the same caches, authorization checks and persistence behavior.
-- [Commerce planning](commerce-relay-planning.md),
-  [shipping schemas](shipping-schema-ownership.md) and
-  [settlement models](checkout-spark-settlement-module-ownership.md) document the
+- [Commerce planning](commerce-relay-planning.md) and
+  [shipping schemas](shipping-schema-ownership.md) document the
   remaining dependency boundaries and their offline characterization checks.
 
 Shared Core and UI source currently uses relative internal imports. If a shared

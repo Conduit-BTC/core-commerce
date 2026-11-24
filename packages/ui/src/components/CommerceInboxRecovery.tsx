@@ -1,5 +1,6 @@
 import { useState } from "react"
 import {
+  config,
   commerceMessageSearchText,
   type CommerceInboxSnapshot,
   type DecodedCommerceMessage,
@@ -116,11 +117,11 @@ export function CommerceInboxRecovery({
           return (
             <p key={transport}>
               {transport === "nip17" ? "Encrypted" : "Legacy"}:{" "}
-              {counts.opened ?? 0} opened · {counts.machine ?? 0} machine
-              records · {counts.malformed ?? 0} malformed · {counts.queued ?? 0}{" "}
-              queued · {counts.waiting_for_signer ?? 0} waiting for signer ·{" "}
-              {counts.opening ?? 0} opening · {counts.invalid_envelope ?? 0}{" "}
-              invalid envelopes · {counts.unsupported ?? 0} unsupported ·{" "}
+              {counts.opened ?? 0} opened · {counts.malformed ?? 0} malformed ·{" "}
+              {counts.queued ?? 0} queued · {counts.waiting_for_signer ?? 0}{" "}
+              waiting for signer · {counts.opening ?? 0} opening ·{" "}
+              {counts.invalid_envelope ?? 0} invalid envelopes ·{" "}
+              {counts.unsupported ?? 0} unsupported ·{" "}
               {(counts.permission_declined ?? 0) +
                 (counts.provider_unavailable ?? 0) +
                 (counts.retryable_failure ?? 0) +
@@ -239,7 +240,7 @@ export function CommerceInboxRecovery({
                       {record.fields.messageType ?? "Unknown commerce type"} ·{" "}
                       {record.protocol === "open_markets"
                         ? "Open Markets"
-                        : "Conduit"}{" "}
+                        : config.app.name}{" "}
                       · {record.status}
                     </p>
                     <p className="break-all">

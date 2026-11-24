@@ -327,7 +327,7 @@ export function FormExample() {
             </Field>
             <label className="flex min-h-11 items-center gap-3 text-sm">
               <Checkbox defaultChecked />
-              Offer pickup at the market
+              Offer free shipping
             </label>
             <ActionRow>
               <Button type="submit">Save sample product</Button>
@@ -387,25 +387,25 @@ export function Overlays() {
         <ActionRow>
           <Dialog>
             <DialogTrigger asChild>
-              <Button>Edit pickup details</Button>
+              <Button>Edit shipping details</Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Edit pickup details</DialogTitle>
+                <DialogTitle>Edit shipping details</DialogTitle>
                 <DialogDescription>
                   Update the sample instructions. This dialog has intentionally
                   long content to test a phone viewport and scrolling.
                 </DialogDescription>
               </DialogHeader>
               <Field
-                label="Pickup instructions"
-                description="Tell the customer where to go."
+                label="Shipping instructions"
+                description="Tell the customer what to expect."
               >
                 {(props) => (
                   <Textarea
                     {...props}
                     rows={6}
-                    defaultValue="Community hall, north entrance. Please use the accessible ground-floor door beside the courtyard. Bring the order reference to the collection desk."
+                    defaultValue="Orders ship every Saturday in recyclable packaging. Tracking details are sent as soon as the parcel is collected. Contact the store with the order reference if a parcel is delayed."
                   />
                 )}
               </Field>
@@ -415,7 +415,7 @@ export function Overlays() {
                 </DialogClose>
                 <DialogClose asChild>
                   <Button
-                    onClick={() => setMessage("Sample pickup details saved")}
+                    onClick={() => setMessage("Sample shipping details saved")}
                   >
                     Save details
                   </Button>
@@ -436,8 +436,8 @@ export function Overlays() {
               </SheetHeader>
               <StatusPill variant="success">Confirmed paid</StatusPill>
               <StatePanel
-                title="Ready for pickup"
-                description="Colombia whole-bean coffee, 340 g. Community hall, north entrance. The detail surface retains full product and fulfillment information."
+                title="Ready to ship"
+                description="Colombia whole-bean coffee, 340 g. Ships Saturday. The detail surface retains full product and fulfillment information."
               />
               <SheetFooter>
                 <SheetClose asChild>

@@ -1,7 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { Search } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { PROFILE_SEARCH_MIN_QUERY_LENGTH } from "@conduit/core"
+import {
+  PROFILE_SEARCH_MIN_QUERY_LENGTH,
+  getDefaultCatalogSource,
+  type ProductCatalogSourceMode,
+  MERCHANT_PAGE_SIZE,
+} from "@conduit/core"
 import {
   Avatar,
   AvatarFallback,
@@ -11,8 +16,8 @@ import {
   Input,
 } from "@conduit/ui"
 import {
-  MARKET_SOURCE_OPTIONS,
   MarketBrowseNavigation,
+  parseMarketSource,
 } from "../components/MarketBrowseNavigation"
 import { MerchantAvatarFallback } from "../components/MerchantIdentity"
 import { SellerCard } from "../components/SellerCard"
@@ -24,10 +29,8 @@ import {
   getAccountSuggestionLabel,
   getAccountSuggestionTarget,
 } from "../lib/accountSearch"
-import type { ProductCatalogSourceMode } from "../lib/productCatalogRead"
-import { MERCHANT_PAGE_SIZE } from "../lib/clientHydration"
 
-export interface MerchantsSearch {
+interface MerchantsSearch {
   source?: ProductCatalogSourceMode
   q?: string
 }
@@ -36,11 +39,7 @@ export function validateMerchantsSearch(
   raw: Record<string, unknown>
 ): MerchantsSearch {
   return {
-    source: MARKET_SOURCE_OPTIONS.includes(
-      raw.source as ProductCatalogSourceMode
-    )
-      ? (raw.source as ProductCatalogSourceMode)
-      : undefined,
+    source: parseMarketSource(raw.source),
     q: typeof raw.q === "string" && raw.q.trim() ? raw.q : undefined,
   }
 }
@@ -56,7 +55,7 @@ function MerchantsPage() {
   const [visibleSellerCount, setVisibleSellerCount] =
     useState(MERCHANT_PAGE_SIZE)
   const directory = useSellerDirectory({
-    catalogSource: search.source ?? "combined",
+    catalogSource: search.source ?? getDefaultCatalogSource(),
     query: search.q ?? "",
     accountSearchSettleMs: 0,
     visibleSellerCount,
@@ -119,7 +118,9 @@ function MerchantsPage() {
         source={directory.effectiveSource}
         connected={directory.connected}
         onSelectSource={(source) =>
-          updateSearch({ source: source === "combined" ? undefined : source })
+          updateSearch({
+            source: source === getDefaultCatalogSource() ? undefined : source,
+          })
         }
       />
 
