@@ -44,27 +44,17 @@ import {
   patchOrderLifecycle,
   pubkeyToNpub,
   resolveWalletPaymentInstance,
-  validateAddressConsistency,
   useAuth,
   useConduitSession,
   usePrivateInboxSetup,
   useProfile,
-  type AddressValidityResult,
   type CommercePriceLike,
   type OrderAddressValidity,
-  type OrderGuestContact,
-  type OrderLifecycleItem,
-  type OrderShippingZoneEligibility,
   type StagedOrderLifecycleInput,
-  type NwcConnection,
-  type NwcGetInfoResult,
   type Profile,
   type PricingRateInput,
   type ShopperPriceDisplay,
   type ShopperPriceDisplayOptions,
-  type ShippingAddressSchema,
-  type WalletDescriptor,
-  type WalletNetwork,
   getCartShippingDestinationEligibility,
   getCartShippingOptionCoordinates,
   getCartShippingOptionsAvailable,
@@ -78,12 +68,7 @@ import {
   isCartProductAvailabilityBlocking,
   type CartAvailabilityReadDecision,
   type CartProductAvailability,
-  buildShippingAddressFromForm,
-  isFastCheckoutEligible,
-  isFastCheckoutInputPending,
   getFastCheckoutUnavailableReasons,
-  getInvoiceCheckoutUnavailableReasons,
-  getShippingCheckoutState,
   getShippingStepBlockingMessage,
   getShippingRegionRequirement,
   getValidationErrorFields,
@@ -94,7 +79,6 @@ import {
   validateShippingFields,
   type ShippingFormState,
   type ShippingFieldKey,
-  type ShippingCheckoutState,
   type ShippingValidationError,
   getMerchantPaymentLud16,
   getMerchantPaymentProfileState,
@@ -121,7 +105,6 @@ import {
   createSessionGuestOrderSigningIdentity,
   getSessionGuestOrderSigningIdentity,
   listSessionGuestOrderIds,
-  getNwcPaymentReadiness,
   getKnownWalletPaymentConstraint,
   type WalletPaymentConstraint,
   buildCheckoutPricingIntent,
@@ -129,7 +112,6 @@ import {
   buildZapRequestContent,
   getCheckoutPublicZapSigner,
   getCheckoutZapTargetAddress,
-  getLnurlReadyForCheckoutPayment,
   getCheckoutShippingCost,
   getCheckoutZapVisibility,
   isCheckoutPublicZapMode,
@@ -158,6 +140,24 @@ import {
   type MerchantCartRefreshResult,
   getCartAvailabilityBlockingMessage,
   getCartAvailabilityVerificationMessage,
+  SHIPPING_VALIDATION_FIELDS,
+  isValidationField,
+  validateCheckoutDetails,
+  buildShippingAddress,
+  getShippingZoneEligibilityForItems,
+  buildContactNote,
+  buildBuyerNote,
+  buildGuestContact,
+  computeAddressValidity,
+  buildLifecycleItems,
+  getCheckoutEvidenceCheckingLabel,
+  type CheckoutStep,
+  deriveCheckoutEligibility,
+  deriveCheckoutAutoZapState,
+  type CheckoutPricingRefreshState,
+  getCheckoutWalletState,
+  type WalletBalanceState,
+  type WalletBudgetState,
 } from "@conduit/core"
 import {
   Avatar,
@@ -189,12 +189,6 @@ import { CheckoutMerchantPaymentNotice } from "../components/CheckoutMerchantPay
 import { SignerSwitch } from "../components/SignerSwitch"
 import { useWallets } from "@conduit/core/react/useWallets"
 import {
-  type NwcSessionBalanceState,
-  type NwcSessionBudgetState,
-  type NwcSessionSnapshot,
-} from "@conduit/core/wallets/nwc/buyer-nwc-session"
-import {
-  getCheckoutEvidenceCheckingLabel,
   SHIPPING_EMAIL_ERROR_ID,
   SHIPPING_PHONE_ERROR_ID,
   shippingFieldLabel,
@@ -208,8 +202,6 @@ type PriceFormatter = (
   options?: ShopperPriceDisplayOptions
 ) => ShopperPriceDisplay
 
-type CheckoutStep = "shipping" | "payment" | "signing" | "sending"
-
 type CheckoutSearch = {
   merchant?: string
   purchase?: string
@@ -221,9 +213,6 @@ type CheckoutMode = "checkout" | "order_first" | CheckoutZapMode
 /** Priced "ok" intent — the only shape we proceed to payment with. */
 const CHECKOUT_PRICE_REFRESH_TIMEOUT_MS = 5_000
 const CHECKOUT_PRICE_REFRESH_RETRY_MS = 30_000
-
-type CheckoutPricingRefreshState =
-  "ready" | "refreshing" | "stale_retryable" | "unavailable"
 
 function getCheckoutPaymentTargetDescription(input: {
   target: CheckoutPaymentTarget
@@ -268,129 +257,6 @@ function withoutOrderFirstHint(message: string): string {
     (text, hint) => text.replace(hint, ""),
     message
   )
-}
-
-const SHIPPING_VALIDATION_FIELDS: ShippingFieldKey[] = [
-  "country",
-  "firstName",
-  "lastName",
-  "street",
-  "postalCode",
-  "city",
-  "state",
-  "phone",
-  "email",
-]
-
-function isValidationField(
-  field: keyof ShippingFormState
-): field is ShippingFieldKey {
-  return SHIPPING_VALIDATION_FIELDS.includes(field as ShippingFieldKey)
-}
-
-type WalletConnectionStatus =
-  | "disconnected"
-  | "connecting"
-  | "connected"
-  | "pay-capable"
-  | "unsupported"
-  | "unreachable"
-  | "error"
-
-type WalletBalanceState = NwcSessionBalanceState
-type WalletBudgetState = NwcSessionBudgetState
-
-interface CheckoutWalletState {
-  status: WalletConnectionStatus
-  connection: NwcConnection | null
-  info: NwcGetInfoResult | null
-  balance: WalletBalanceState
-  budget: WalletBudgetState
-}
-
-function getCheckoutWalletState(input: {
-  wallet: WalletDescriptor | null
-  nwcSnapshot: NwcSessionSnapshot | null | undefined
-  configuredNetwork: WalletNetwork
-}): CheckoutWalletState {
-  // Every connected wallet is NWC and gets its snapshot with its descriptor.
-  if (
-    !input.wallet ||
-    input.wallet.providerId !== "nwc" ||
-    !input.nwcSnapshot
-  ) {
-    return {
-      status: "disconnected",
-      connection: null,
-      info: null,
-      balance: emptyCheckoutWalletBalance("unavailable"),
-      budget: emptyCheckoutWalletBudget("unavailable"),
-    }
-  }
-  return {
-    status: getCheckoutNwcStatus(
-      input.nwcSnapshot,
-      input.wallet.network,
-      input.configuredNetwork
-    ),
-    connection: input.nwcSnapshot.connection,
-    info: input.nwcSnapshot.info,
-    balance: input.nwcSnapshot.balance,
-    budget: input.nwcSnapshot.budget,
-  }
-}
-
-function getCheckoutNwcStatus(
-  snapshot: NwcSessionSnapshot,
-  walletNetwork: WalletNetwork,
-  configuredNetwork: WalletNetwork
-): WalletConnectionStatus {
-  switch (snapshot.status) {
-    case "reachable": {
-      const readiness = getNwcPaymentReadiness({
-        snapshot,
-        walletNetwork,
-        configuredNetwork,
-      })
-      return readiness.ready ? "pay-capable" : "error"
-    }
-    case "warming":
-      return "connecting"
-    case "unsupported":
-      return "unsupported"
-    case "unreachable":
-      return "unreachable"
-    case "error":
-      return "error"
-    case "disconnected":
-      return "disconnected"
-  }
-}
-
-function emptyCheckoutWalletBalance(
-  status: Extract<WalletBalanceState["status"], "checking" | "unavailable">
-): WalletBalanceState {
-  return {
-    status,
-    balanceMsats: null,
-    fetchedAt: null,
-    error: null,
-  }
-}
-
-function emptyCheckoutWalletBudget(
-  status: Extract<WalletBudgetState["status"], "unavailable">
-): WalletBudgetState {
-  return {
-    status,
-    usedMsats: null,
-    totalMsats: null,
-    remainingMsats: null,
-    renewsAt: null,
-    renewalPeriod: null,
-    fetchedAt: null,
-    error: null,
-  }
 }
 
 const COUNTRY_COMBOBOX_OPTIONS = SHIPPING_COUNTRIES.map((country) => ({
@@ -1457,6 +1323,14 @@ function CheckoutPage() {
     [checkoutItems]
   )
   const isShippingCheckout = fulfillmentLane === "shipping"
+  const checkoutForm = {
+    shipping,
+    note,
+    isGuestCheckout,
+    isShippingCheckout,
+    isAllDigital,
+    guestContactRequirements,
+  }
   const checkoutAvailability = {
     availabilityByProductId:
       selectedMerchantReadiness?.availabilityByProductId ?? emptyAvailability,
@@ -1703,34 +1577,6 @@ function CheckoutPage() {
     void refreshCheckoutPricing(false)
   }, [pricingPreviewIsStale, pricingRefreshFailedAt, refreshCheckoutPricing])
 
-  const destinationEligibility = !isShippingCheckout
-    ? ({ eligible: true } as const)
-    : getCartShippingDestinationEligibility(
-        {
-          country: shipping.country,
-          subdivision: shipping.state,
-          postalCode: shipping.postalCode,
-        },
-        checkoutItems
-      )
-
-  const shippingCheckoutState: ShippingCheckoutState = getShippingCheckoutState(
-    {
-      isAllDigital: !isShippingCheckout,
-      shippingLookupPending: shippingOptionsIsFetching,
-      physicalItemsMissingShippingZone,
-      shippingOptionsAvailable,
-      destinationEligibility,
-    }
-  )
-
-  const shippingEligibleForFastCheckout =
-    shippingCheckoutState === "not_required" ||
-    shippingCheckoutState === "allowed"
-
-  // Merchant shipping-zone coverage recorded on the order lifecycle. Distinct
-  // from buyer-input address validity (CND-127); `null` eligibility is unknown.
-  const currentAddressValidity = computeAddressValidity(buildShippingAddress())
   const shippingRegionRequirement = getShippingRegionRequirement(
     shipping.country
   )
@@ -1752,83 +1598,46 @@ function CheckoutPage() {
     weblnAvailable,
     walletTargetStale: selectedPaymentTargetIsStale,
   })
-  const canTrySelectedNwcWallet =
-    paymentPathEnabled &&
-    selectedWallet?.providerId === "nwc" &&
-    !!wallet.connection &&
-    wallet.status === "pay-capable" &&
-    !walletPaymentConstraint
-  const canAttemptLightningPayment =
-    paymentPathEnabled &&
-    !wallets.loading &&
-    !isGuestCheckout &&
-    !selectedPaymentTargetIsStale &&
-    (selectedPaymentTarget.type === "wallet"
-      ? canTrySelectedNwcWallet
-      : selectedPaymentTarget.type === "webln"
-        ? weblnAvailable
-        : false)
-  const requiresPublicZap = isCheckoutPublicZapMode(selectedZapMode)
-  const lnurlReadyForSelectedPayment =
-    getLnurlReadyForCheckoutPayment({
-      visibility: zapVisibility,
-      lnurlPayAvailable,
-      lnurlAllowsNostr,
-    }) &&
-    (!requiresPublicZap || publicZapPolicy.publicZapsAllowed)
-  const lnurlAmountReady =
-    pricingPreview.status === "ok" &&
-    !!lnurlPayMetadata &&
-    pricingPreview.totalMsats >= lnurlPayMetadata.minSendable &&
-    pricingPreview.totalMsats <= lnurlPayMetadata.maxSendable
-  const fastEligibilityInput = {
-    walletPayCapable: !isGuestCheckout && canAttemptLightningPayment,
+  const {
+    shippingCheckoutState,
+    shippingEligibleForFastCheckout,
+    currentAddressValidity,
+    canAttemptLightningPayment,
+    requiresPublicZap,
+    fastEligibilityInput,
+    fastEligible,
+    firstFastUnavailableReason,
+    manualInvoiceEligible,
+    directCheckoutEligible,
+    pricingOnlyFastCheckoutBlocker,
+    showFastCheckoutSurface,
+  } = deriveCheckoutEligibility({
+    form: checkoutForm,
+    checkoutItems,
+    shippingOptionsIsFetching,
+    physicalItemsMissingShippingZone,
+    shippingOptionsAvailable,
+    paymentPathEnabled,
+    selectedWallet,
+    wallet,
+    walletPaymentConstraint,
+    wallets,
+    selectedPaymentTarget,
+    selectedPaymentTargetIsStale,
+    weblnAvailable,
+    selectedZapMode,
+    zapVisibility,
+    lnurlPayAvailable,
+    lnurlAllowsNostr,
+    lnurlPayMetadata,
+    publicZapPolicy,
+    pricingPreview,
+    pricingPreviewIsStale,
     merchantLud16,
-    merchantProfileLoading: merchantTrust.profileEvidenceState === "loading",
-    merchantProfileUnavailable:
-      merchantTrust.profileEvidenceState === "unavailable",
-    lnurlAllowsNostr: lnurlReadyForSelectedPayment,
-    lnurlAmountWithinRange: lnurlAmountReady,
-    requiresNostrZap: requiresPublicZap,
-    pricingReady: paymentPathEnabled,
-    shippingEligible: shippingEligibleForFastCheckout,
-    shippingState: shippingCheckoutState,
-    shippingPriced: checkoutShippingCost.status !== "manual",
-    addressValidForDirectPayment: currentAddressValidity.canDirectPay,
-  }
-  // Paying at checkout is one of the two flows. When the app does not offer
-  // it (`payNowOffered` false) none of the eligibility values below is ever
-  // true, so no pay-now control is rendered and an armed zap out is declined.
-  const fastEligible =
-    payNowOffered &&
-    paymentPathEnabled &&
-    isFastCheckoutEligible(fastEligibilityInput)
-  const usesManualInvoice =
-    isGuestCheckout || selectedPaymentTarget.type === "manual"
-  const getSelectedPaymentUnavailableReasons = usesManualInvoice
-    ? getInvoiceCheckoutUnavailableReasons
-    : getFastCheckoutUnavailableReasons
-  const fastUnavailableReasons =
-    getSelectedPaymentUnavailableReasons(fastEligibilityInput)
-  const firstFastUnavailableReason = fastUnavailableReasons[0]
-  const manualInvoiceEligible =
-    payNowOffered &&
-    paymentPathEnabled &&
-    !wallets.loading &&
-    usesManualInvoice &&
-    getInvoiceCheckoutUnavailableReasons(fastEligibilityInput).length === 0
-  const directCheckoutEligible = fastEligible || manualInvoiceEligible
-  const fastUnavailableReasonsWithoutPricing =
-    getSelectedPaymentUnavailableReasons({
-      ...fastEligibilityInput,
-      pricingReady: true,
-    })
-  const pricingOnlyFastCheckoutBlocker =
-    payNowOffered &&
-    pricingPreviewIsStale &&
-    fastUnavailableReasonsWithoutPricing.length === 0
-  const showFastCheckoutSurface =
-    directCheckoutEligible || pricingOnlyFastCheckoutBlocker
+    merchantTrust,
+    checkoutShippingCost,
+    payNowOffered,
+  })
   const addressStatusMessage = (() => {
     if (currentAddressValidity.status === "not_required") {
       return "This cart does not require delivery details."
@@ -1878,19 +1687,6 @@ function CheckoutPage() {
         return "Zap out is unavailable for this postal code. You can still send the order first."
     }
   })()
-
-  function validateCheckoutDetails(
-    nextShipping: ShippingFormState
-  ): ShippingValidationError[] {
-    if (isAllDigital) {
-      return isGuestCheckout
-        ? validateGuestContactFields(nextShipping, guestContactRequirements)
-        : []
-    }
-    return isGuestCheckout
-      ? validateGuestShippingFields(nextShipping, guestContactRequirements)
-      : validateShippingFields(nextShipping)
-  }
 
   async function assertCheckoutItemsAvailable(
     checkoutMode: CheckoutMode,
@@ -1980,7 +1776,7 @@ function CheckoutPage() {
     }
     setShipping(next)
     writeCheckoutShippingSession(next, undefined, undefined, draftOwnerIdentity)
-    setShippingErrors(validateCheckoutDetails(next))
+    setShippingErrors(validateCheckoutDetails(checkoutForm, next))
     if (isValidationField(field)) {
       markShippingFieldTouched(field)
     }
@@ -2059,167 +1855,6 @@ function CheckoutPage() {
       setError(null)
     }
   }, [error, shippingAttempted, shippingErrors.length])
-
-  // ─── Build shipping address from form state ──────────────────────────────
-
-  function buildShippingAddress(): ShippingAddressSchema | undefined {
-    if (!isShippingCheckout) return undefined
-    return buildShippingAddressFromForm(shipping)
-  }
-
-  function getShippingZoneEligibilityForItems(
-    items: CartItem[]
-  ): OrderShippingZoneEligibility {
-    if (getCartFulfillmentLane(items) !== "shipping") {
-      return "not_required"
-    }
-    const eligibility = getCartShippingDestinationEligibility(
-      {
-        country: shipping.country,
-        subdivision: shipping.state,
-        postalCode: shipping.postalCode,
-      },
-      items
-    )
-    return eligibility.eligible === true
-      ? "eligible"
-      : eligibility.eligible === false
-        ? "ineligible"
-        : "unknown"
-  }
-
-  function buildContactNote(): string | undefined {
-    const lines = [
-      note.trim() || undefined,
-      shipping.phone.trim() ? `Phone: ${shipping.phone.trim()}` : undefined,
-      shipping.email.trim() ? `Email: ${shipping.email.trim()}` : undefined,
-    ].filter(Boolean) as string[]
-    return lines.length > 0 ? lines.join("\n") : undefined
-  }
-
-  function buildBuyerNote(): string | undefined {
-    return note.trim() || undefined
-  }
-
-  function buildGuestContact(): OrderGuestContact | undefined {
-    if (!isGuestCheckout) return undefined
-    const email = shipping.email.trim()
-    const phone = shipping.phone.trim()
-    if (!email) return undefined
-    return { ...(email ? { email } : {}), ...(phone ? { phone } : {}) }
-  }
-
-  /**
-   * Address validity gate (CND-127). Digital-only orders never require an
-   * address. For physical orders we run the local, offline consistency check;
-   * the caller blocks direct payment when the result is blocking.
-   */
-  function computeAddressValidity(
-    addr: ShippingAddressSchema | undefined
-  ): AddressValidityResult {
-    if (!isShippingCheckout || !addr) {
-      return {
-        status: "not_required",
-        level: "not_required",
-        issues: [],
-        warnings: [],
-        normalized: {
-          name: "",
-          street: "",
-          city: "",
-          postalCode: "",
-          country: "",
-        },
-        canSubmitOrder: true,
-        canDirectPay: true,
-        profiledCountry: true,
-      }
-    }
-    return validateAddressConsistency({
-      name: addr.name,
-      street: addr.street,
-      city: addr.city,
-      state: addr.state,
-      postalCode: addr.postalCode,
-      country: addr.country,
-      email: shipping.email,
-      phone: shipping.phone,
-    })
-  }
-
-  function buildLifecycleItems(
-    items: Array<{
-      productId: string
-      familyProductId?: string
-      selectedSpecifications?: Array<{ key: string; value: string }>
-      title?: string
-      format: "physical" | "digital"
-      quantity: number
-      priceAtPurchase: number
-      currency: string
-      shippingCostSats?: number
-      shippingPolicyQuote?: CartItem["shippingPolicyQuote"]
-      shippingAllocatedCostSats?: number
-      shippingOptionId?: string
-      shippingOptionDTag?: string
-      shippingCountryRules?: Array<{
-        code: string
-        restrictTo: string[]
-        exclude: string[]
-      }>
-      sourcePrice?: {
-        amount: number
-        currency: string
-        normalizedCurrency: string
-      }
-      sourceShippingCost?: {
-        amount: number
-        currency: string
-        normalizedCurrency: string
-      }
-      fulfillment?: CartItem["fulfillment"]
-    }>
-  ): OrderLifecycleItem[] {
-    return items.map((item) => {
-      return {
-        productId: item.productId,
-        familyProductId: item.familyProductId,
-        selectedSpecifications: item.selectedSpecifications?.map(
-          (specification) => ({ ...specification })
-        ),
-        title: item.title,
-        format: item.format,
-        quantity: item.quantity,
-        priceAtPurchase: item.priceAtPurchase,
-        currency: item.currency,
-        shippingCostSats: item.shippingCostSats,
-        shippingPolicyQuote: item.shippingPolicyQuote,
-        shippingAllocatedCostSats: item.shippingAllocatedCostSats,
-        shippingOptionId: item.shippingOptionId,
-        shippingOptionDTag: item.shippingOptionDTag,
-        shippingCountryRules: item.shippingCountryRules?.map((rule) => ({
-          code: rule.code,
-          restrictTo: [...rule.restrictTo],
-          exclude: [...rule.exclude],
-        })),
-        sourcePrice: item.sourcePrice
-          ? {
-              amount: item.sourcePrice.amount,
-              currency: item.sourcePrice.currency,
-              normalizedCurrency: item.sourcePrice.normalizedCurrency,
-            }
-          : undefined,
-        sourceShippingCost: item.sourceShippingCost
-          ? {
-              amount: item.sourceShippingCost.amount,
-              currency: item.sourceShippingCost.currency,
-              normalizedCurrency: item.sourceShippingCost.normalizedCurrency,
-            }
-          : undefined,
-        fulfillment: item.fulfillment,
-      }
-    })
-  }
 
   // ─── Order-first path (existing flow) ───────────────────────────────────
 
@@ -2316,8 +1951,8 @@ function CheckoutPage() {
             ? undefined
             : checkoutPricing.shippingCost.totalSats,
         shippingCostStatus: checkoutPricing.shippingCost.status,
-        shippingAddress: buildShippingAddress(),
-        note: buildContactNote(),
+        shippingAddress: buildShippingAddress(checkoutForm),
+        note: buildContactNote(checkoutForm),
         createdAt: orderCreatedAt,
       }
       const validatedPayload = orderSchema.parse(payload)
@@ -2349,8 +1984,11 @@ function CheckoutPage() {
         ...validatedPayload,
       })
 
-      const shippingAddress = buildShippingAddress()
-      const addressValidity = computeAddressValidity(shippingAddress)
+      const shippingAddress = buildShippingAddress(checkoutForm)
+      const addressValidity = computeAddressValidity(
+        checkoutForm,
+        shippingAddress
+      )
       const orderLifecycle: StagedOrderLifecycleInput = {
         orderId,
         claimedReferralSource: getCheckoutReferralClaim(
@@ -2375,10 +2013,11 @@ function CheckoutPage() {
         totalMsats: orderTotalSats * 1000,
         currency: "SATS",
         shippingAddress: shippingAddress ?? undefined,
-        contactNote: buildContactNote(),
+        contactNote: buildContactNote(checkoutForm),
         guestContact: undefined,
         addressValidity: addressValidity.status as OrderAddressValidity,
         shippingZoneEligibility: getShippingZoneEligibilityForItems(
+          checkoutForm,
           authoritativeCheckoutItems
         ),
       }
@@ -2657,8 +2296,11 @@ function CheckoutPage() {
       // Address validity gate (CND-127): block zap-out only on hard input
       // errors. Local confidence gaps are shown as warnings that buyers can
       // consciously override.
-      const shippingAddress = buildShippingAddress()
-      const addressValidity = computeAddressValidity(shippingAddress)
+      const shippingAddress = buildShippingAddress(checkoutForm)
+      const addressValidity = computeAddressValidity(
+        checkoutForm,
+        shippingAddress
+      )
       if (!addressValidity.canDirectPay) {
         throw new Error(
           addressValidity.issues[0]?.message ??
@@ -2732,7 +2374,10 @@ function CheckoutPage() {
         )
       }
       const authoritativeShippingZoneEligibility =
-        getShippingZoneEligibilityForItems(authoritativeCheckoutItems)
+        getShippingZoneEligibilityForItems(
+          checkoutForm,
+          authoritativeCheckoutItems
+        )
       const pricingIntent = buildCheckoutPricingIntent(
         authoritativeCheckoutItems,
         freshPricingRate
@@ -2805,7 +2450,7 @@ function CheckoutPage() {
       const buyerIdentityKind = guestIdentity
         ? ("guest_ephemeral" as const)
         : ("signed_in" as const)
-      const guestContact = buildGuestContact()
+      const guestContact = buildGuestContact(checkoutForm)
       if (guestIdentity && !guestContact) {
         throw new Error("Email is required for guest checkout.")
       }
@@ -2823,7 +2468,9 @@ function CheckoutPage() {
         shippingCostStatus: checkoutPricing.shippingCost.status,
         shippingAddress,
         guestContact,
-        note: guestIdentity ? buildBuyerNote() : buildContactNote(),
+        note: guestIdentity
+          ? buildBuyerNote(checkoutForm)
+          : buildContactNote(checkoutForm),
         createdAt: orderCreatedAt,
         pricingQuote: checkoutPricing.quote,
       }
@@ -2916,7 +2563,7 @@ function CheckoutPage() {
         shippingAddress: guestIdentity
           ? undefined
           : (shippingAddress ?? undefined),
-        contactNote: guestIdentity ? undefined : buildContactNote(),
+        contactNote: guestIdentity ? undefined : buildContactNote(checkoutForm),
         guestContact: undefined,
         addressValidity: addressValidity.status as OrderAddressValidity,
         shippingZoneEligibility: authoritativeShippingZoneEligibility,
@@ -3111,35 +2758,26 @@ function CheckoutPage() {
     selectedPurchase?.id,
   ])
 
-  // The HUD arms zap out from capability-only readiness, so checkout is the
-  // first place the merchant payment endpoint is known. Wait while that answer
-  // is still resolving, then explain the decline instead of stalling silently.
-  const autoZapInputsResolving = isFastCheckoutInputPending({
-    authPending,
-    walletConnecting: wallets.loading || wallet.status === "connecting",
-    merchantProfileLoading: merchantTrust.profileEvidenceState === "loading",
-    lnurlProbing,
-    privateZapFallbackPending:
-      !isGuestCheckout &&
-      lnurlPayAvailable &&
-      !lnurlAllowsNostr &&
-      isCheckoutPublicZapMode(selectedZapMode),
-    shippingLookupPending: shippingOptionsIsFetching,
-    shippingState: shippingCheckoutState,
-    availabilityChecking: checkoutAvailability.isChecking,
-    pricingRefreshing: pricingRefreshState === "refreshing",
-  })
-  // Today a buyer who cannot pay at checkout sends the order first. An app
-  // that does not offer that flow has nothing to fall back to, so checkout is
-  // blocked with the reason payment is unavailable. Never set while both
-  // flows are offered.
-  const checkoutFlowBlockingMessage =
-    !orderFirstOffered &&
-    !directCheckoutEligible &&
-    !pricingOnlyFastCheckoutBlocker &&
-    !autoZapInputsResolving
-      ? `This order cannot be completed right now: payment at checkout is unavailable. ${firstFastUnavailableReason ?? ""}`.trim()
-      : null
+  const { autoZapInputsResolving, checkoutFlowBlockingMessage } =
+    deriveCheckoutAutoZapState({
+      authPending,
+      wallets,
+      wallet,
+      merchantTrust,
+      lnurlProbing,
+      isGuestCheckout,
+      lnurlPayAvailable,
+      lnurlAllowsNostr,
+      selectedZapMode,
+      shippingOptionsIsFetching,
+      shippingCheckoutState,
+      checkoutAvailability,
+      pricingRefreshState,
+      orderFirstOffered,
+      directCheckoutEligible,
+      pricingOnlyFastCheckoutBlocker,
+      firstFastUnavailableReason,
+    })
 
   useEffect(() => {
     if (

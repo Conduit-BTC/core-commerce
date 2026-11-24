@@ -25,10 +25,3 @@ export function shippingFieldLabel(field: ShippingFieldKey): string {
       return "Phone"
   }
 }
-
-export function getCheckoutEvidenceCheckingLabel(input: {
-  availabilityChecking: boolean
-}): string | null {
-  if (input.availabilityChecking) return "Checking product availability"
-  return null
-}

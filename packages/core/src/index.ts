@@ -236,6 +236,25 @@ export {
 } from "./protocol/catalog/variation-selection"
 export { type CheckoutAuthorizationResult } from "./protocol/checkout/checkout-authorization"
 export {
+  type CheckoutPricingRefreshState,
+  deriveCheckoutAutoZapState,
+  deriveCheckoutEligibility,
+} from "./protocol/checkout/checkout-eligibility"
+export {
+  type CheckoutStep,
+  SHIPPING_VALIDATION_FIELDS,
+  buildBuyerNote,
+  buildContactNote,
+  buildGuestContact,
+  buildLifecycleItems,
+  buildShippingAddress,
+  computeAddressValidity,
+  getCheckoutEvidenceCheckingLabel,
+  getShippingZoneEligibilityForItems,
+  isValidationField,
+  validateCheckoutDetails,
+} from "./protocol/checkout/checkout-form"
+export {
   type CheckoutImportError,
   type CheckoutImportPreparation,
 } from "./protocol/checkout/checkout-intent-import"
@@ -725,6 +744,9 @@ export {
   getCheckoutReferralClaim,
 } from "./engine/shop/checkout-referral"
 export {
+  type WalletBalanceState,
+  type WalletBudgetState,
+  getCheckoutWalletState,
   initializeCheckoutShippingSession,
   readCheckoutShippingCapabilityInitialization,
 } from "./engine/shop/checkout-session/index"

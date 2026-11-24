@@ -1,5 +1,5 @@
 # @conduit/core
-# 681 names: 511 value, 166 type, 4 value+type
+# 699 names: 525 value, 170 type, 4 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AcceptedOrderNotice
@@ -32,6 +32,8 @@ type       CheckoutImportError
 type       CheckoutImportPreparation
 type       CheckoutPaymentTarget
 type       CheckoutPaymentTargetOption
+type       CheckoutPricingRefreshState
+type       CheckoutStep
 type       CheckoutZapMode
 type       CommerceInboxSnapshot
 type       CommercePriceLike
@@ -166,6 +168,7 @@ type       PublishWithPlannerResult
 value      RECOMMENDED_MAX_PRODUCT_TAG_COUNT
 value      RECOMMENDED_MIN_PRODUCT_TAG_COUNT
 value      SHIPPING_COUNTRIES
+value      SHIPPING_VALIDATION_FIELDS
 value      SHIPPING_WEIGHT_UNITS
 value      SHOPPER_PAYMENT_RAILS
 value      SHOPPER_PRESET_PASSWORD_MAX_BYTES
@@ -205,6 +208,8 @@ type       SignerPlatform
 type       StagedOrderLifecycleInput
 type       StorefrontFollowSaveState
 value      US_LISTING_AREA_STATES
+type       WalletBalanceState
+type       WalletBudgetState
 type       WalletDescriptor
 type       WalletNetwork
 type       WalletPaymentConstraint
@@ -219,8 +224,12 @@ value      authorizeCurrentCheckoutItems
 value      baselineRolesFromRows
 value      bindCheckoutReferral
 value      buildBugReportUrl
+value      buildBuyerNote
 value      buildCheckoutPricingIntent
+value      buildContactNote
 value      buildDefaultZapContent
+value      buildGuestContact
+value      buildLifecycleItems
 value      buildLocalProductDeliveryNotice
 value      buildLocalProductQueueFailureNotice
 value      buildLocalProductRetryNotice
@@ -233,6 +242,7 @@ value      buildProductShippingMetadata
 value      buildProductTagCatalog
 value      buildProfileDetailsUpdatePayload
 value      buildQueuedProductDeletionNotice
+value      buildShippingAddress
 value      buildShippingAddressFromForm
 value      buildShippingPolicyFromDraft
 value      buildZapRequestContent
@@ -257,6 +267,7 @@ value      clearStagedCheckoutIntent
 value      commerceMessageSearchText
 value      compareCommercePrices
 value      compileProductFulfillmentIntent
+value      computeAddressValidity
 value      conduitBuildInfo
 value      config
 value      consumeHudZapIntent
@@ -275,6 +286,8 @@ value      decodeLightningInvoiceMetadata
 value      deleteRetiredBrowserDatabases
 value      deliverQueuedProductDeletion
 value      deliverSignedProductWriteBundle
+value      deriveCheckoutAutoZapState
+value      deriveCheckoutEligibility
 value      deriveMerchantCheckoutCapability
 value      deriveProtectedReadPresentationState
 value      deriveStorefrontFollowControl
@@ -335,12 +348,14 @@ value      getCatalogAuthorKey
 value      getCatalogAuthorPubkeys
 value      getCategoryFacetOptions
 value      getCategorySuggestionOptions
+value      getCheckoutEvidenceCheckingLabel
 value      getCheckoutOrderPaymentTarget
 value      getCheckoutPaymentTargetOptions
 value      getCheckoutPaymentTargetValue
 value      getCheckoutPublicZapSigner
 value      getCheckoutReferralClaim
 value      getCheckoutShippingCost
+value      getCheckoutWalletState
 value      getCheckoutZapTargetAddress
 value      getCheckoutZapVisibility
 value      getClientErrorMessage
@@ -444,6 +459,7 @@ value      getShippingOptionsByCoordinates
 value      getShippingRegionRequirement
 value      getShippingStepBlockingMessage
 value      getShippingWeightUnitPreference
+value      getShippingZoneEligibilityForItems
 value      getShopperCardPriceDisplay
 value      getShopperPreferencesSaveBlockers
 value      getShopperPresetPasswordError
@@ -505,6 +521,7 @@ value      isSellerDirectoryUnavailable
 value      isShippingComplete
 value      isStorefrontFollowScopeEqual
 value      isUsdCurrencyCode
+value      isValidationField
 value      limitAccountMatches
 value      listCheckoutOrderAttemptIds
 value      listOrderLifecycles
@@ -673,6 +690,7 @@ value      useTimeBoundaryNow
 value      useUnreadDirectMessageCount
 value      useUpdateProfile
 value      validateAddressConsistency
+value      validateCheckoutDetails
 value      validateGuestContactFields
 value      validateGuestShippingFields
 value      validateLightningInvoiceForPayment
