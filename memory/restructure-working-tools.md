@@ -15,3 +15,5 @@ Added 2026-11-23 for the app-logic move (same process, same division of work): `
 
 Since 2026-11-23 the tools are also the branch `restructure-tools` of the repo (see [[vm-workspace]]); the scripts take the repo from the current directory or `REPO`, not from a fixed path. Model routing used in practice that day: Opus 5.5 at high for mechanical moves, Fable at xhigh for storage, payment, checkout and stock moves; when Fable credits ran low the owner asked to stop using Fable, so the remaining template and documentation work is to be done on Opus, keeping Fable for money-path changes.
 
+
+Staging trap (hit twice on 2026-11-24): when a sub-task used `git mv`, the old path is gone from both index and work tree, so a `git add <old path> ...` aborts the WHOLE add with "pathspec did not match", and a following `git commit` then records only the staged rename (HEAD content). Always run `git diff --cached --name-status -M` before committing a staged set, chain with `&&`, and prefer `git add -A -- <dirs>` with exclusions over naming deleted paths. Recovery if it happens before push: `git reset --soft HEAD~N && git reset`, then restage.
