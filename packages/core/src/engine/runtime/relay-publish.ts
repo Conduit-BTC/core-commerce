@@ -48,6 +48,7 @@ import {
   mergeRelayTargets,
   relayTargetsFromUrls,
   selectRelayTargets,
+  type RelayGrant,
   type RelayTarget,
 } from "../../protocol/network/relay-authority"
 import { createDefaultAccountNetworkRoutingPolicy } from "../../protocol/network/account-network-routing-policy"
@@ -55,6 +56,13 @@ import { createDefaultAccountNetworkRoutingPolicy } from "../../protocol/network
 const STANDARD_PUBLISH_TIMEOUT_MS = 5_000
 const CRITICAL_PUBLISH_TIMEOUT_MS = 10_000
 const CRITICAL_RETRY_PUBLISH_TIMEOUT_MS = 15_000
+/** Grants for a URL learned from somebody else's event (inbox, relay list, hint). */
+const FOREIGN_RELAY_GRANTS: ReadonlySet<RelayGrant["kind"]> = new Set([
+  "recipient_nip17",
+  "remote_nip65",
+  "public_hint",
+  "source_delivery",
+])
 
 export interface PublishWithPlannerInput {
   intent: RelayWriteIntent
@@ -859,8 +867,14 @@ async function resolveRelayPublishTargets(input: {
           }),
         ])
   const candidateTargets = mergeRelayTargets(input.relayTargets ?? [])
+  // Only configuration or the owner's own signed lists may name a private or
+  // ws:// relay. A URL learned from somebody else's event must be public wss.
   const candidateTargetUrls = new Set(
-    candidateTargets.map((target) => target.url)
+    candidateTargets
+      .filter((target) =>
+        target.grants.some((grant) => !FOREIGN_RELAY_GRANTS.has(grant.kind))
+      )
+      .map((target) => target.url)
   )
   const safeCandidateRelayUrls = candidateRelayUrls.filter((url) => {
     const normalized = tryNormalizeRelayUrl(url)
