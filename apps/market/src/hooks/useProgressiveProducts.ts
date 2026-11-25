@@ -401,7 +401,12 @@ export function useProgressiveProducts(
         : undefined,
       retainedFirstDegreeSnapshot?.event
     )
-  const firstDegreeAuthors = firstDegreeResolution.authorPubkeys
+  // A curated source with an empty seller list (a new shop's) is an empty
+  // catalog: resolved, with no sellers, not still resolving.
+  const firstDegreeAuthors =
+    catalogSource === "curated" && rawSeedAuthorPubkeys?.length === 0
+      ? []
+      : firstDegreeResolution.authorPubkeys
   const usingFallbackPerspective = firstDegreeResolution.source === "fallback"
   const fallbackAuthorCount = fallbackPerspectiveAuthors?.length ?? 0
   const fallbackAuthorSet = useMemo(

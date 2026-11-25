@@ -128,7 +128,8 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
 10. **Shop template and `AGENTS.md`** — built 2026-11-23 (`0f3f1f31`).
     `bun scripts/templates/create_shop.ts <dir>` generates a standalone
     project from the buyer app with core as a built package;
-    `bun run template:check` builds and scans one. Store settings are in
+    `bun run template:check` builds and scans both templates (shared
+    generator `scripts/templates/template_project.ts`). Store settings are in
     `apps/market/shop.config.ts`. Orders and new private inboxes use the
     template's default relay since the inbox ruling (`c806a868`).
 11. **Owner rulings of 2026-11-23** — done 2026-11-23: one inbox relay with
@@ -158,6 +159,15 @@ shortest path, with the codebase getting smaller. Trimmed scope for the week:
     `index.html` filled from the store name, a neutral logo and placeholder
     legal pages. `template:check` fails on visible Conduit branding. Gate
     753 tests; order runs in dev, built and template modes unchanged.
+14. **Seller template and `AGENTS.md`** — built 2026-11-24 (branch
+    `sell-template`). `bun scripts/templates/create_sell.ts <dir>` generates
+    a standalone seller project from `apps/merchant`; its store settings
+    are in `apps/merchant/sell.config.ts` (Conduit's values) and
+    `templates/sell/sell.config.ts` (generic). The shop template's output
+    is byte-identical to before. A full order ran between a generated shop
+    and a generated seller project on a local relay
+    (`TEMPLATE=1 SELL_TEMPLATE=1 order-run-all.sh <label>`): same result as
+    the apps (stock 5 to 3, every step, messages both ways).
 
 ## Checks
 
@@ -245,9 +255,8 @@ local relay, and `BUILT=1` runs it against built apps).
 
 ### Owner's to-do list, in order
 
-1. **Seller template** (required, owner 2026-11-24): a `templates/sell`
-   starter with `AGENTS.md`, the counterpart of the shop template, generated
-   from `apps/merchant` the same way and passing the same checks.
+1. **Seller template** (required, owner 2026-11-24): done 2026-11-24, see
+   step 14.
 2. Testing, fixes and security updates (including a repeat of the
    real-payment run and the Dependabot updates once PR #19 is merged).
 3. **Invert the template source**, only once the owner confirms everything

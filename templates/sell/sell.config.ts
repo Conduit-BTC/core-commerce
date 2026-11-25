@@ -1,0 +1,77 @@
+// Store settings for this seller app: the one file a store owner edits.
+//
+// src/env.ts passes the default export to @conduit/core when the app starts,
+// and reads `sellerApp` (below) for this app's own settings. Every key is
+// written out; change a value, save, and reload (the dev server) or rebuild.
+// Core checks the values at start-up and stops with a message naming the
+// setting if one is not allowed. vite.config.ts also reads app.name and
+// app.sellerAppUrl for the page title and social-card tags in index.html.
+//
+// Pairing with a shop: buyers order in a shop (a storefront project); this
+// app receives those orders. Give the `app` block the same values here and in
+// the shop's shop.config.ts. The order notice a shop sends names the store
+// ("<name> Market") and links to this app's address; this app recognises the
+// notice only when its name, client tag and addresses match.
+//
+// The relays, the Lightning network and other deployment values are not here:
+// they come from the environment (.env), see src/env.ts.
+import type { ConduitSettingsInput } from "@conduit/core/config"
+
+const settings: ConduitSettingsInput = {
+  app: {
+    // The store's name: page titles ("Orders | <name> Merchant"), headings
+    // and notices. Any non-empty text. The same as the shop's app.name.
+    name: "My Shop",
+    // The shop's public address (your storefront) once it is deployed, an
+    // http(s) origin such as "https://shop.example.com". Product share links
+    // and buyer profile links point there. null: those links stay on this
+    // app's own address, where they do not open a product page.
+    shopUrl: null,
+    // This seller app's own address once it is deployed, an http(s) origin
+    // such as "https://sell.example.com". The order notices your shop sends
+    // link to its order page; set the shop's app.sellerAppUrl to the same
+    // value. Also the canonical and social-card URL in index.html.
+    // null: no address (notices carry no link).
+    sellerAppUrl: null,
+    // The value put in the Nostr `client` tag of the events this app writes:
+    // letters, digits, ".", "_" or "-". The same as the shop's clientTag.
+    // Left out, it is the store name in lowercase with "-" between words
+    // ("my-shop").
+    clientTag: "my-shop",
+  },
+  tips: {
+    // Off: no "Leave a Tip" entry and no tip can be prepared. To turn tips
+    // on, set enabled: true and say where tips go: the Lightning address
+    // ("name@example.com") and the Nostr public key (64-character lowercase
+    // hex) of the recipient, usually the store owner. Core stops at start-up
+    // when tips are on and either is missing.
+    enabled: false,
+    lightningAddress: null,
+    recipientPubkey: null,
+    // The public note a signed-in shopper's tip posts (a public zap). Left
+    // out, as here, it is "Supporting <app.name>.".
+    // message: "Supporting My Shop.",
+  },
+}
+
+export default settings
+
+/** Settings of this seller app that core does not read. */
+export interface SellerAppSettings {
+  /**
+   * The d-tag of this app's NIP-89 handler. VITE_NIP89_MERCHANT_D_TAG
+   * overrides it; null: core's default, the client tag followed by
+   * "-merchant".
+   */
+  nip89HandlerDTag: string | null
+  /** One more link at the end of the menu, opened in a new tab. null: none. */
+  menuLink: { href: string; label: string } | null
+}
+
+export const sellerApp: SellerAppSettings = {
+  // null: "my-shop-merchant" (the client tag followed by "-merchant").
+  nip89HandlerDTag: null,
+  // For example your storefront:
+  // { href: "https://shop.example.com/", label: "Your shop" }
+  menuLink: null,
+}

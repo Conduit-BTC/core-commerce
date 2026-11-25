@@ -13,7 +13,8 @@ function ZapoutsPage() {
         {config.app.name} no longer signs anonymous public zap messages or
         verifies this feed. Existing receipts on Nostr have not been deleted.
         Your order history remains available, and guests can still pay privately
-        and tip Conduit with Lightning.
+        {config.tips.enabled ? ` and tip ${config.app.name}` : ""} with
+        Lightning.
       </p>
       <Link to="/orders" className="text-primary-400 underline">
         View your orders

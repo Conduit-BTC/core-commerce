@@ -110,6 +110,12 @@ export interface ConduitConfig {
   tips: {
     /** Whether the apps show the "Leave a Tip" entry. */
     enabled: boolean
+    /** The Lightning address tips are paid to; never null when enabled. */
+    lightningAddress: string | null
+    /** The tip recipient's Nostr public key (hex); never null when enabled. */
+    recipientPubkey: string | null
+    /** The public note of a signed-in shopper's zap. */
+    message: string
   }
 }
 

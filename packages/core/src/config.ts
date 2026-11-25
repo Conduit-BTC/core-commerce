@@ -9,6 +9,7 @@ import {
   type RelayBucketConfig,
 } from "./protocol/network/app-relay-registry"
 import { HEX_64 as HEX_PUBKEY_PATTERN } from "./protocol/kernel/hex"
+import { isValidLud16Address } from "./protocol/checkout/lightning-invoice"
 import { conduitBuildInfo, normalizeRepositoryUrl } from "./build-info"
 
 // Configuration for @conduit/core.
@@ -23,9 +24,9 @@ import { conduitBuildInfo, normalizeRepositoryUrl } from "./build-info"
 // relays instead.
 //
 // The store settings (`ConduitSettingsInput`: store name and links, catalog,
-// checkout, tips) are plain values an app writes in code, not environment
-// variables. Each has a neutral default, so an app passes only the ones it
-// changes.
+// checkout, tips and their recipient) are plain values an app writes in code,
+// not environment variables. Each has a neutral default, so an app passes
+// only the ones it changes.
 
 export {
   APP_RELAY_REGISTRY_VERSION,
@@ -503,11 +504,29 @@ export interface ConduitSettingsInput {
   }
   tips?: {
     /**
-     * Whether the apps show the "Leave a Tip" entry (tips go to the fixed
-     * project address in core, not to the store). When false no tip can be
-     * prepared. Default true.
+     * Whether the apps show the "Leave a Tip" entry. When true,
+     * `lightningAddress` and `recipientPubkey` are required. When false no tip
+     * can be prepared. Default false.
      */
     enabled?: boolean
+    /**
+     * The Lightning address tips are paid to, "name@domain" (LUD-16): the
+     * pay request is read from https://<domain>/.well-known/lnurlp/<name>.
+     * Default: none.
+     */
+    lightningAddress?: string | null
+    /**
+     * The tip recipient's Nostr public key, 64-character lowercase hex. A
+     * signed-in shopper's tip is a public zap: the zap request names this
+     * key, and the thank-you waits for a zap receipt that names it too.
+     * Default: none.
+     */
+    recipientPubkey?: string | null
+    /**
+     * The public note of a signed-in shopper's zap, shown to them before
+     * they tip. Default "Supporting <app.name>.".
+     */
+    message?: string
   }
 }
 
@@ -769,10 +788,59 @@ function resolveConduitSettings(
         ),
       },
     },
-    tips: {
-      enabled: resolveBooleanSetting(input.tips?.enabled, "tips.enabled", true),
-    },
+    tips: resolveTipSettings(input.tips, name.trim()),
   }
+}
+
+/** The `tips` block: off by default; turned on, it needs a recipient. */
+function resolveTipSettings(
+  input: ConduitSettingsInput["tips"],
+  storeName: string
+): ConduitConfig["tips"] {
+  const enabled = resolveBooleanSetting(input?.enabled, "tips.enabled", false)
+  const rawAddress: unknown = input?.lightningAddress
+  const lightningAddress =
+    rawAddress === undefined ||
+    rawAddress === null ||
+    (typeof rawAddress === "string" && !rawAddress.trim())
+      ? null
+      : typeof rawAddress === "string" && isValidLud16Address(rawAddress)
+        ? rawAddress.trim().toLowerCase()
+        : undefined
+  if (lightningAddress === undefined) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} tips.lightningAddress must be a Lightning address such as "tips@example.com", not ${JSON.stringify(rawAddress)}.`
+    )
+  }
+  const rawPubkey: unknown = input?.recipientPubkey
+  const recipientPubkey =
+    rawPubkey === undefined || rawPubkey === null || rawPubkey === ""
+      ? null
+      : typeof rawPubkey === "string" && HEX_PUBKEY_PATTERN.test(rawPubkey)
+        ? rawPubkey
+        : undefined
+  if (recipientPubkey === undefined) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} tips.recipientPubkey must be a 64-character lowercase hex public key, not ${JSON.stringify(rawPubkey)}.`
+    )
+  }
+  const message: unknown = input?.message ?? `Supporting ${storeName}.`
+  if (typeof message !== "string" || !message.trim()) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} tips.message must be a non-empty string, not ${JSON.stringify(message)}.`
+    )
+  }
+  if (enabled && !lightningAddress) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} tips.lightningAddress is required when tips.enabled is true: the Lightning address tips are paid to.`
+    )
+  }
+  if (enabled && !recipientPubkey) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} tips.recipientPubkey is required when tips.enabled is true: the Nostr public key of the tip recipient.`
+    )
+  }
+  return { enabled, lightningAddress, recipientPubkey, message: message.trim() }
 }
 
 /**

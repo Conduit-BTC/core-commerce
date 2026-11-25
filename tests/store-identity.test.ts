@@ -1,18 +1,33 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
+import {
+  finalizeEvent,
+  generateSecretKey,
+  getPublicKey,
+} from "nostr-tools/pure"
 import marketSettings from "../apps/market/shop.config"
+import merchantSettings, { sellerApp } from "../apps/merchant/sell.config"
 import { parseMarketSource } from "../apps/market/src/components/MarketBrowseNavigation"
 import {
+  conduitAppConfigInput,
   config,
   defineConduitConfig,
+  type ConduitAppEnv,
   type ConduitSettingsInput,
 } from "../packages/core/src/config"
 import { inferConduitAppOrigin } from "../packages/core/src/engine/catalog/app-links"
+import { prepareGuestProjectTip } from "../packages/core/src/engine/shop/guest-project-tip"
+import { prepareProjectTip } from "../packages/core/src/engine/shop/project-tip"
+import type { NostrEventSigner } from "../packages/core/src/engine/ports/nostr-event-signer"
 import {
   getConduitNip89AppDefinition,
   getOrderCompanionRules,
 } from "../packages/core/src/engine/runtime/nip89-app-identity"
 import { buildAnonZapCheckoutContent } from "../packages/core/src/protocol/checkout/anon-zap-checkout"
+import {
+  PROJECT_TIP_AMOUNTS_SATS,
+  PROJECT_TIP_MIN_SATS,
+} from "../packages/core/src/protocol/checkout/project-tip-authorization"
 import {
   getOrderCompanionCopy,
   getOrderCompanionNotificationContentOrderId,
@@ -23,8 +38,10 @@ import {
 
 const network = { defaultRelay: "wss://relay.shop.example" }
 const original = { ...config }
+const originalFetch = globalThis.fetch
 afterEach(() => {
   Object.assign(config, original)
+  globalThis.fetch = originalFetch
 })
 const useSettings = (settings: ConduitSettingsInput) =>
   Object.assign(config, defineConduitConfig({ network, ...settings }))
@@ -42,6 +59,14 @@ const conduitApp = {
     "conduit-merchant-signet.pages.dev",
   ],
 }
+// Where tips went when core held them as constants (before 2026-11-24).
+const conduitTips = {
+  enabled: true,
+  lightningAddress: "receiver@conduit.cash",
+  recipientPubkey:
+    "9d92077c5e35af76f7b1cd84738000b7bafb43d20b0a26c18fe29fa838d27146",
+  message: "Supporting Conduit's open market mission.",
+}
 
 describe("store identity settings", () => {
   test("core's defaults name no brand", () => {
@@ -56,6 +81,13 @@ describe("store identity settings", () => {
     })
     expect(resolved.nip89MarketDTag).toBe("my-shop")
     expect(resolved.nip89MerchantDTag).toBe("my-shop-merchant")
+    // Tips are off and go nowhere until the store names a recipient.
+    expect(resolved.tips).toEqual({
+      enabled: false,
+      lightningAddress: null,
+      recipientPubkey: null,
+      message: "Supporting My Shop.",
+    })
     expect(JSON.stringify(resolved)).not.toMatch(/conduit/i)
 
     useSettings({})
@@ -75,21 +107,68 @@ describe("store identity settings", () => {
 
   test("the first-party apps write Conduit's identity out in full", () => {
     expect(marketSettings.app).toEqual(conduitApp)
-    // The seller app writes the same values (apps/merchant/src/env.ts).
+    expect(marketSettings.tips).toEqual(conduitTips)
+    // The seller app writes the same values (apps/merchant/sell.config.ts).
+    expect(merchantSettings).toEqual({
+      app: conduitApp,
+      tips: conduitTips,
+    })
+    expect(sellerApp).toEqual({
+      nip89HandlerDTag: "conduit-merchant",
+      menuLink: { href: "https://conduit.market/", label: "conduit.market" },
+    })
+  })
+
+  test("the seller app resolves as it did before sell.config.ts", () => {
+    // apps/merchant/src/env.ts with no environment set, before and after the
+    // settings moved to sell.config.ts.
+    const env: ConduitAppEnv = {
+      mode: "",
+      e2eRelayUrl: "",
+      e2ePublicZapReceiptHints: "",
+      relayUrl: "",
+      defaultRelayUrl: "",
+      secondInboxRelayUrl: "",
+      defaultRelays: "",
+      appWriteRelayUrls: "",
+      publicRelayUrls: "",
+      commerceRelayUrls: "",
+      cacheApiUrl: "",
+      lightningNetwork: "",
+      deploymentProfile: "",
+      dmCompatibilityOrderRouting: "",
+      nip89RelayHint: "",
+      nip89MarketPubkey: "",
+      nip89MerchantPubkey: "",
+      nip89MarketDTag: "",
+      nip89MerchantDTag: "",
+      checkoutPricingPolicy: "",
+      runtimeHostname: null,
+    }
+    const before = defineConduitConfig(
+      conduitAppConfigInput({
+        ...env,
+        nip89MerchantDTag: "conduit-merchant",
+        // Tips were on by default then, to core's fixed recipient.
+        settings: { app: conduitApp, tips: conduitTips },
+      })
+    )
+    const after = defineConduitConfig(
+      conduitAppConfigInput({
+        ...env,
+        nip89MerchantDTag: sellerApp.nip89HandlerDTag || "",
+        settings: merchantSettings,
+      })
+    )
+    expect(after).toEqual(before)
+    expect(after.nip89MerchantDTag).toBe("conduit-merchant")
+    // env.ts passes both.
     const merchantEnv = readFileSync(
       new URL("../apps/merchant/src/env.ts", import.meta.url),
       "utf8"
     )
-    for (const value of [
-      conduitApp.name,
-      conduitApp.shopUrl,
-      conduitApp.sellerAppUrl,
-      conduitApp.clientTag,
-      ...conduitApp.previewHostPairs.flat(),
-      ...conduitApp.stagingHosts,
-      "conduit-merchant",
-    ])
-      expect(merchantEnv).toContain(JSON.stringify(value))
+    expect(merchantEnv).toContain("settings: sellSettings,")
+    expect(merchantEnv).toContain("sellerApp.nip89HandlerDTag ||")
   })
 
   test("under Conduit's settings the apps read as before", () => {
@@ -172,5 +251,99 @@ describe("store identity settings", () => {
     expect(parseMarketSource("conduit")).toBe("curated")
     expect(parseMarketSource("curated")).toBe("curated")
     expect(parseMarketSource("everyone")).toBeUndefined()
+  })
+  test("under Conduit's tip settings a tip goes where it went before", async () => {
+    useSettings({ app: conduitApp, tips: conduitTips })
+    expect(PROJECT_TIP_MIN_SATS).toBe(100)
+    expect(PROJECT_TIP_AMOUNTS_SATS).toEqual([111, 1_111, 11_111])
+
+    // The pay request is the LUD-16 address of receiver@conduit.cash.
+    const payRequest = "https://conduit.cash/.well-known/lnurlp/receiver"
+    const receiptKey = generateSecretKey()
+    const requests: string[] = []
+    globalThis.fetch = (async (input) => {
+      const url = String(input)
+      requests.push(url)
+      if (url === payRequest) {
+        return Response.json({
+          tag: "payRequest",
+          callback: "https://conduit.cash/lnurlp/receiver/invoice",
+          minSendable: 1_000,
+          maxSendable: 100_000_000_000,
+          metadata: "[]",
+          allowsNostr: true,
+          nostrPubkey: getPublicKey(receiptKey),
+        })
+      }
+      // Stop at the invoice: the request is what this test reads.
+      return Response.json({ status: "ERROR", reason: "test stop" })
+    }) as typeof fetch
+
+    await expect(prepareGuestProjectTip(111)).rejects.toThrow()
+    expect(requests[0]).toBe(payRequest)
+    expect(new URL(requests[1]!).searchParams.has("nostr")).toBe(false)
+
+    requests.length = 0
+    const shopperKey = generateSecretKey()
+    const signer = {
+      getPublicKey: async () => getPublicKey(shopperKey),
+      signEvent: async (draft: Parameters<typeof finalizeEvent>[0]) =>
+        finalizeEvent(draft, shopperKey),
+    } as unknown as NostrEventSigner
+    await expect(
+      prepareProjectTip({ amountSats: 1_111, signer })
+    ).rejects.toThrow()
+    expect(requests[0]).toBe(payRequest)
+    const zapRequest = JSON.parse(
+      new URL(requests[1]!).searchParams.get("nostr")!
+    ) as { content: string; tags: string[][] }
+    expect(zapRequest.content).toBe("Supporting Conduit's open market mission.")
+    expect(zapRequest.tags.filter((tag) => tag[0] === "p")).toEqual([
+      ["p", "9d92077c5e35af76f7b1cd84738000b7bafb43d20b0a26c18fe29fa838d27146"],
+    ])
+    expect(zapRequest.tags).toContainEqual(["amount", "1111000"])
+  })
+
+  test("tips stay off without a recipient, and turning them on without one stops start-up", () => {
+    expect(defineConduitConfig({ network }).tips.enabled).toBe(false)
+    expect(() =>
+      defineConduitConfig({ network, tips: { enabled: true } })
+    ).toThrow(
+      "@conduit/core config: tips.lightningAddress is required when tips.enabled is true"
+    )
+    expect(() =>
+      defineConduitConfig({
+        network,
+        tips: { enabled: true, lightningAddress: "tips@shop.example" },
+      })
+    ).toThrow(
+      "@conduit/core config: tips.recipientPubkey is required when tips.enabled is true"
+    )
+    expect(() =>
+      defineConduitConfig({
+        network,
+        tips: { lightningAddress: "https://shop.example/tips" },
+      })
+    ).toThrow(
+      '@conduit/core config: tips.lightningAddress must be a Lightning address such as "tips@example.com", not "https://shop.example/tips".'
+    )
+    expect(() =>
+      defineConduitConfig({
+        network,
+        tips: { recipientPubkey: "A".repeat(64) },
+      })
+    ).toThrow(
+      `@conduit/core config: tips.recipientPubkey must be a 64-character lowercase hex public key, not "${"A".repeat(64)}".`
+    )
+    expect(() =>
+      defineConduitConfig({ network, tips: { message: "  " } })
+    ).toThrow(
+      '@conduit/core config: tips.message must be a non-empty string, not "  ".'
+    )
+    // Turned off, no tip is prepared even with a recipient.
+    expect(
+      defineConduitConfig({ network, tips: { ...conduitTips, enabled: false } })
+        .tips
+    ).toEqual({ ...conduitTips, enabled: false })
   })
 })

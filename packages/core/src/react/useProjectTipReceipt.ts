@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react"
-import {
-  PROJECT_TIP_RECIPIENT_PUBKEY,
-  type PreparedProjectTip,
-} from "../engine/shop/project-tip"
+import { config } from "../config"
+import type { PreparedProjectTip } from "../engine/shop/project-tip"
 import { waitForZapReceipt } from "../engine/wallet/lightning-network"
 
 /** Observe only the exact prepared tip while its invoice is available. */
@@ -20,6 +18,9 @@ export function useProjectTipReceipt(
       confirmedRequestId === tip.zapRequestId
     )
       return
+    // The key the zap request named: the app's tip recipient.
+    const recipientPubkey = config.tips.recipientPubkey
+    if (!recipientPubkey) return
     const zapRequestId = tip.zapRequestId
     const lnurlNostrPubkey = tip.lnurlNostrPubkey
     let active = true
@@ -30,7 +31,7 @@ export function useProjectTipReceipt(
         const receipt = await waitForZapReceipt({
           zapRequestId,
           requestCreatedAt: tip.requestCreatedAt,
-          recipientPubkey: PROJECT_TIP_RECIPIENT_PUBKEY,
+          recipientPubkey,
           expectedAmountMsats: tip.amountMsats,
           expectedLnurl: tip.lnurl,
           expectedInvoice: tip.invoice,

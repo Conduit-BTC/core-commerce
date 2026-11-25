@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react"
 import { Copy, ExternalLink, Heart, QrCode } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import {
+  config,
   DEFAULT_PRICING_RATE_MAX_AGE_MS,
   formatApproxUsdFromSats,
   getCashAppLightningUrl,
@@ -9,7 +10,6 @@ import {
   isPricingRateQuoteFresh,
   normalizeLightningInvoice,
   PROJECT_TIP_AMOUNTS_SATS,
-  PROJECT_TIP_MESSAGE,
   PROJECT_TIP_MIN_SATS,
   validateLightningInvoiceForPayment,
   validateProjectTipAmount,
@@ -561,8 +561,8 @@ export function ProjectTip({
               <div className="space-y-1 text-xs text-[var(--text-secondary)]">
                 <p>
                   {(tip ? tip.zapRequestId === null : anonymous)
-                    ? "A Lightning tip to Conduit. No public zap message is posted."
-                    : "A public zap to Conduit · Signed with your Nostr account"}
+                    ? `A Lightning tip to ${config.app.name}. No public zap message is posted.`
+                    : `A public zap to ${config.app.name} · Signed with your Nostr account`}
                 </p>
                 {!(tip ? tip.zapRequestId === null : anonymous) && (
                   <details>
@@ -570,7 +570,7 @@ export function ProjectTip({
                       What gets posted?
                     </summary>
                     <p className="text-pretty">
-                      Your public note: “{PROJECT_TIP_MESSAGE}” Tips are
+                      Your public note: “{config.tips.message}” Tips are
                       separate from orders.
                     </p>
                   </details>

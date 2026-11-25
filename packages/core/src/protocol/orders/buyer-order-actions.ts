@@ -2,7 +2,10 @@
 // buyer, and the guards those actions re-check before they touch storage.
 import type { CheckoutZapMode } from "../checkout/checkout-payment"
 import { requiresAcceptedOrderPaymentContinuation } from "../checkout/checkout-order-attempt"
-import { hasUnexpiredUnclearInvoice } from "../checkout/order-payment-rules"
+import {
+  hasUnclearInvoice,
+  hasUnexpiredUnclearInvoice,
+} from "../checkout/order-payment-rules"
 import type { OrderLifecycle, OrderPaymentTarget } from "../checkout/model"
 import {
   getOrderPublicZapSigner,
@@ -159,14 +162,18 @@ export function deriveBuyerOrderActions({
   const showAmbiguousPayment = vm.paymentStatus === "ambiguous"
   // Only the invoice the unclear attempt used: it settles once, so paying it
   // again cannot double-charge. No new invoice is fetched from this state.
-  const showUnclearInvoice =
+  // Offered for payment until it expires; a payment made to it can be
+  // reported after that too, as a manual invoice's can.
+  const unclearInvoice =
     generalPaymentRetryEligible &&
     showAmbiguousPayment &&
     !!lifecycle &&
     vm.invoice === lifecycle.invoice &&
-    hasUnexpiredUnclearInvoice(lifecycle, nowSeconds)
+    hasUnclearInvoice(lifecycle)
+  const showUnclearInvoice =
+    unclearInvoice && hasUnexpiredUnclearInvoice(lifecycle!, nowSeconds)
   const showExternalWallet =
-    showUnclearInvoice ||
+    unclearInvoice ||
     (manualInvoiceAccess !== "closed" &&
       manualInvoiceAccess !== "report_only" &&
       manualInvoiceAccess !== "receipt_only" &&

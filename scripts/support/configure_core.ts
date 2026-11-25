@@ -4,8 +4,8 @@
 //
 // It applies the first-party Conduit settings with the same VITE_* overrides
 // the apps accept, read from the process environment, and the apps' identity
-// (name, addresses, client tag) from the buyer app's store settings; core's
-// own defaults are neutral.
+// (name, addresses, client tag) and tip settings from the buyer app's store
+// settings; core's own defaults are neutral (tips off).
 import { configureConduitApp } from "../../packages/core/src/config"
 import marketSettings from "../../apps/market/shop.config"
 
@@ -33,5 +33,5 @@ configureConduitApp({
   nip89MerchantDTag: env("VITE_NIP89_MERCHANT_D_TAG") || "conduit-merchant",
   checkoutPricingPolicy: env("VITE_CHECKOUT_PRICING_POLICY"),
   runtimeHostname: null,
-  settings: { app: marketSettings.app },
+  settings: { app: marketSettings.app, tips: marketSettings.tips },
 })

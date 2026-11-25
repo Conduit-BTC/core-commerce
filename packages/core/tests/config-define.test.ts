@@ -155,7 +155,12 @@ describe("store settings", () => {
         flows: ["pay_now", "order_first"],
         guest: { enabled: true, requirePhone: false },
       },
-      tips: { enabled: true },
+      tips: {
+        enabled: false,
+        lightningAddress: null,
+        recipientPubkey: null,
+        message: "Supporting My Shop.",
+      },
     }
     for (const resolved of [
       defineConduitConfig({ network }),
@@ -209,7 +214,12 @@ describe("store settings", () => {
         flows: ["order_first"],
         guest: { enabled: false, requirePhone: true },
       },
-      tips: { enabled: false },
+      tips: {
+        enabled: false,
+        lightningAddress: null,
+        recipientPubkey: null,
+        message: "Supporting Corner Shop.",
+      },
     }
     const pick = (resolved: ReturnType<typeof defineConduitConfig>) => ({
       app: resolved.app,
