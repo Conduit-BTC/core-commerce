@@ -90,6 +90,7 @@ export type StagedOrderLifecycleInput = Pick<
   | "guestContact"
   | "addressValidity"
   | "shippingZoneEligibility"
+  | "checkoutPurchase"
   | "createdAt"
 >
 

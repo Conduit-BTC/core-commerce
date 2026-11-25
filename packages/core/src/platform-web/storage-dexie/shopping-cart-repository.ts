@@ -22,6 +22,7 @@ import {
   type CartLine,
   type CartMutationResult,
   type CartPersistenceMode,
+  type CartPurchaseBatches,
   type CartPurchaseClaim,
   type CartQuantityBatch,
   type CartRepositorySnapshot,
@@ -506,7 +507,7 @@ export function subscribeToCartRepository(listener: () => void): () => void {
 export async function mutateCartWithFactory(
   createMutation: () => RecordMutation,
   requireProductEvidence = true,
-  purchase?: CartPurchaseClaim
+  purchase?: CartPurchaseBatches
 ): Promise<CartMutationResult> {
   await initializeCartRepository()
   return enqueue(async () => {
@@ -629,9 +630,9 @@ function writeWaitingRemovals(entries: WaitingRemoval[]): void {
  * again, else on a later resume or load. Batches added while in memory were
  * never stored. The order flow does not wait on the write.
  */
-function keepPurchaseRemoved(purchase: CartPurchaseClaim): void {
+function keepPurchaseRemoved(purchase: CartPurchaseBatches): void {
   const fork = memoryFork
-  if (!fork) return
+  if (!fork || !isFromCart(purchase, fork.migratedAt)) return
   const batches = purchase.allocations.flatMap(({ lineId, batches }) =>
     batches
       .map((batch) => batchKey(lineId, batch.id))
@@ -863,7 +864,8 @@ export async function captureCartPurchase(
 ): Promise<CartPurchaseClaim> {
   return enqueue(async () => {
     const record = await readCurrentRecord()
-    if (snapshot.persistenceMode === "persistent") {
+    const stored = snapshot.persistenceMode === "persistent"
+    if (stored) {
       // Capture may observe a newer commit before this tab's live-query
       // notification arrives. Retain that exact batch identity so a later
       // persistence failure can consume the reviewed purchase in memory.
@@ -887,6 +889,7 @@ export async function captureCartPurchase(
     return {
       purchaseId,
       reviewFingerprint,
+      ...(stored ? { cartMigratedAt: record.migratedAt } : {}),
       allocations: record.lines
         .filter((line) => lineIds.has(line.id))
         .map((line) => ({
@@ -897,12 +900,23 @@ export async function captureCartPurchase(
   })
 }
 
-/** Remove a placed order's purchase: exactly the batches captured for it. */
+/** The batches were taken from this cart, or from no stored cart in particular. */
+function isFromCart(purchase: CartPurchaseBatches, migratedAt: number) {
+  return (purchase.cartMigratedAt ?? migratedAt) === migratedAt
+}
+
+/**
+ * Remove a placed order's purchase: exactly the batches captured for it, and
+ * only from the cart they were captured from. Batches already gone are a
+ * no-op, so consuming the same purchase again removes nothing.
+ */
 export function consumeCartPurchase(
-  claim: CartPurchaseClaim
+  claim: CartPurchaseBatches
 ): Promise<CartMutationResult> {
   return mutateCartWithFactory(
-    () => (record) => removeAllocatedBatches(record, claim.allocations),
+    () => (record) =>
+      isFromCart(claim, record.migratedAt) &&
+      removeAllocatedBatches(record, claim.allocations),
     false,
     claim
   )

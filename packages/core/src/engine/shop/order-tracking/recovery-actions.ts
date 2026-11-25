@@ -1,22 +1,23 @@
 // Accepted-order recovery for the buyer: finish saving an accepted order
 // (consume its cart purchase), retry the saved order delivery, and continue
 // payment for an accepted checkout that never started paying.
-import { forgetCheckoutOrderAttempt } from "../../../platform-web/storage/checkout-order-attempt-store"
-import {
-  getOrderLifecycle,
-  patchOrderLifecycle,
-} from "../../../platform-web/storage-dexie/order-lifecycle"
+import { getOrderLifecycle } from "../../../platform-web/storage-dexie/order-lifecycle"
 import {
   groupCartPurchases,
   type CartItem,
 } from "../../../protocol/cart/cart-model"
-import type { CartPurchaseClaim } from "../../../protocol/cart/cart-repository-rules"
+import type {
+  CartPurchaseBatches,
+  CartPurchaseClaim,
+} from "../../../protocol/cart/cart-repository-rules"
 import {
   doesCartMatchOrderAttempt,
   hasCheckoutPaymentProgress,
   requiresAcceptedOrderPaymentContinuation,
 } from "../../../protocol/checkout/checkout-order-attempt"
+import type { OrderLifecycle } from "../../../protocol/checkout/model"
 import { retryOrderRelayDelivery } from "../../runtime/order-relay-delivery"
+import { resolveCheckoutOrderAttempt } from "../checkout-session/order-attempt"
 import {
   retryBuyerOrderPayment,
   type BuyerOrderScope,
@@ -30,7 +31,20 @@ export interface BuyerOrderCart {
     purchaseId: string,
     items: CartItem[]
   ) => Promise<CartPurchaseClaim>
-  consumePurchase: (claim: CartPurchaseClaim) => Promise<unknown>
+  consumePurchase: (claim: CartPurchaseBatches) => Promise<unknown>
+}
+
+/** The cart purchase that buys what the order bought, captured; null if none. */
+async function captureMatchingPurchase(
+  cart: BuyerOrderCart,
+  lifecycle: OrderLifecycle
+): Promise<CartPurchaseClaim | null> {
+  const matching = groupCartPurchases(cart.items).find(
+    (purchase) =>
+      purchase.merchantPubkey === lifecycle.merchantPubkey &&
+      doesCartMatchOrderAttempt(purchase.items, lifecycle.items)
+  )
+  return matching ? cart.capturePurchase(matching.id, matching.items) : null
 }
 
 export async function finishAcceptedOrderRecovery(
@@ -48,39 +62,25 @@ export async function finishAcceptedOrderRecovery(
   if (!scope.shouldContinueBuyerSession()) {
     throw new Error("The buyer session changed. Reopen this order to continue.")
   }
-  const matchingPurchase = groupCartPurchases(cart.items).find(
-    (purchase) =>
-      purchase.merchantPubkey === lifecycle.merchantPubkey &&
-      doesCartMatchOrderAttempt(purchase.items, lifecycle.items)
-  )
-  if (matchingPurchase) {
-    const claim = await cart.capturePurchase(
-      matchingPurchase.id,
-      matchingPurchase.items
-    )
+  // The batches checkout saved name exactly this order's purchase: consuming
+  // them once checkout has removes nothing, and an identical purchase put in
+  // the cart since stays. A record without them matches lines by content.
+  const purchase =
+    lifecycle.checkoutPurchase ??
+    (await captureMatchingPurchase(cart, lifecycle))
+  if (purchase) {
     if (!scope.shouldContinueBuyerSession()) {
       throw new Error(
         "The buyer session changed. Reopen this order to continue."
       )
     }
-    await cart.consumePurchase(claim)
+    await cart.consumePurchase(purchase)
   }
-  if (!scope.shouldContinueBuyerSession()) {
-    throw new Error("The buyer session changed. Reopen this order to continue.")
-  }
-  const resolved = await patchOrderLifecycle(lifecycle.orderId, {
-    checkoutRecoveryPending: false,
-  })
-  if (!resolved) {
-    throw new Error("The accepted order recovery state could not be saved.")
-  }
-  if (!scope.shouldContinueBuyerSession()) {
-    await patchOrderLifecycle(lifecycle.orderId, {
-      checkoutRecoveryPending: true,
-    })
-    throw new Error("The buyer session changed. Reopen this order to continue.")
-  }
-  forgetCheckoutOrderAttempt(lifecycle.orderId)
+  // The session check above is the last one: nothing is awaited between it
+  // and the consume (or, with no purchase, the clear), and once the purchase
+  // is consumed the marker goes as well, so it never points at a purchase
+  // that left the cart.
+  await resolveCheckoutOrderAttempt(lifecycle.orderId)
   await scope.refreshLifecycles()
 }
 

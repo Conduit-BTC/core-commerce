@@ -2,7 +2,9 @@ import { config } from "../../config"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import { AccountNetworkMutationError } from "../../protocol/network/account-network-mutation"
 import {
-  publishAccountNetworkMutation,
+  publishAccountNetworkMutationHoldingLock,
+  withAccountMutationLock,
+  type AccountLockRequest,
   type AccountNetworkMutationDependencies,
   type ReviewedAccountNetworkMutation,
 } from "./account-network-mutation"
@@ -53,20 +55,11 @@ export interface EnsurePrivateInboxDependencies {
   resolveOptions?: ResolveInboxDeclarationOptions
   reconcile?: typeof reconcileAccountNetworkPreferences
   reconcileOptions?: ReconcileAccountNetworkPreferencesOptions
-  publish?: typeof publishAccountNetworkMutation
+  /** Runs inside the account's Network mutation lock. */
+  publish?: typeof publishAccountNetworkMutationHoldingLock
   mutation?: AccountNetworkMutationDependencies
   /** The lock the browser's tabs share; defaults to Web Locks. */
-  requestLock?: <T>(name: string, run: () => Promise<T>) => Promise<T>
-}
-
-/** Web Locks across this browser's tabs; without them, this tab's run alone. */
-function requestBrowserLock<T>(
-  name: string,
-  run: () => Promise<T>
-): Promise<T> {
-  return typeof navigator !== "undefined" && navigator.locks
-    ? navigator.locks.request(name, run)
-    : run()
+  requestLock?: AccountLockRequest
 }
 
 interface EnsurePrivateInboxInput {
@@ -202,7 +195,7 @@ async function runEnsurePrivateInbox(
 
     // Step 3: the existing Network publish path signs, stages and delivers.
     const result = await (
-      dependencies.publish ?? publishAccountNetworkMutation
+      dependencies.publish ?? publishAccountNetworkMutationHoldingLock
     )({
       reviewed: reviewPrivateInboxSetup(reconciliation, inboxRelayUrls),
       authenticatedPubkey: pubkey,
@@ -264,8 +257,9 @@ const inFlight = new Map<string, Promise<EnsurePrivateInboxOutcome>>()
  * mutation path, listing the app's default private inbox relays. Incomplete
  * lookups, signed-empty and malformed declarations are never published over.
  * Concurrent calls for one account share a single run and one signer request.
- * The browser's tabs take turns: a tab that waited finds the declaration the
- * other tab staged (shared storage) and signs nothing.
+ * The whole run, lookup included, holds the account's Network mutation lock,
+ * which the browser's tabs and Network settings share: a run that waited
+ * finds the declaration staged meanwhile (shared storage) and signs nothing.
  */
 export function ensurePrivateInbox(
   input: EnsurePrivateInboxInput
@@ -279,9 +273,10 @@ export function ensurePrivateInbox(
   }
   const running = inFlight.get(pubkey)
   if (running) return running
-  const requestLock = input.dependencies?.requestLock ?? requestBrowserLock
-  const run = requestLock(`conduit:private-inbox-setup:${pubkey}`, () =>
-    runEnsurePrivateInbox(pubkey, input)
+  const run = withAccountMutationLock(
+    pubkey,
+    input.dependencies?.requestLock,
+    () => runEnsurePrivateInbox(pubkey, input)
   )
     .catch((): EnsurePrivateInboxOutcome => ({
       status: "failed",

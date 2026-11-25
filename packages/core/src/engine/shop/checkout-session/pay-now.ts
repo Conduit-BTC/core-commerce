@@ -2,7 +2,10 @@
 // (saved wallet, browser wallet or a manual invoice), for a signed-in buyer, a
 // guest with an email, or a zap out armed in the cart HUD. The checkout
 // screen's own body over a CheckoutScope.
-import type { CartPurchaseClaim } from "../../../protocol/cart/cart-repository-rules"
+import {
+  getStoredPurchaseBatches,
+  type CartPurchaseClaim,
+} from "../../../protocol/cart/cart-repository-rules"
 import { getCartFulfillmentLane } from "../../../protocol/cart/cart-model"
 import {
   buildBuyerNote,
@@ -516,6 +519,7 @@ export async function payCheckoutNow(
       guestContact: undefined,
       addressValidity: addressValidity.status as OrderAddressValidity,
       shippingZoneEligibility: authoritativeShippingZoneEligibility,
+      checkoutPurchase: getStoredPurchaseBatches(purchaseClaim),
     }
 
     const orderDelivery = await publishOrderWithinRelayTimeLimit(

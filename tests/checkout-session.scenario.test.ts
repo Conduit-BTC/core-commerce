@@ -62,7 +62,7 @@ import {
   runOrderPayment,
   type BuyerOrderCart,
   type CartItem,
-  type CartPurchaseClaim,
+  type CartPurchaseBatches,
   type CheckoutAvailabilityRefresh,
   type CheckoutPaymentTarget,
   type CheckoutScope,
@@ -298,14 +298,20 @@ type Trace = string[]
 function recordingCart(items: CartItem[], trace: Trace) {
   const record = {
     captured: [] as Array<{ purchaseId: string; items: CartItem[] }>,
-    consumed: [] as CartPurchaseClaim[],
+    consumed: [] as CartPurchaseBatches[],
   }
   const cart: BuyerOrderCart = {
     items,
     capturePurchase: async (purchaseId, purchaseItems) => {
       trace.push("capture")
       record.captured.push({ purchaseId, items: purchaseItems })
-      return { purchaseId, reviewFingerprint: "reviewed", allocations: [] }
+      // A purchase read from the stored cart.
+      return {
+        purchaseId,
+        reviewFingerprint: "reviewed",
+        cartMigratedAt: 1,
+        allocations: [],
+      }
     },
     consumePurchase: async (claim) => {
       trace.push("consume")
@@ -928,6 +934,11 @@ describe("T1 pay now with a saved wallet", () => {
     })
     expect(lifecycle.pricingQuote).toBeUndefined()
     expect(lifecycle.shippingAddress).toBeUndefined()
+    // Known issues 17: the order keeps the batches captured for it.
+    expect(lifecycle.checkoutPurchase).toEqual({
+      cartMigratedAt: 1,
+      allocations: [],
+    })
 
     expect(payment.runs).toHaveLength(1)
     expect(payment.runs[0]).toMatchObject({
@@ -1377,6 +1388,11 @@ describe("T2 pay later, signed in, physical, address covered", () => {
         "Leave at the door\nPhone: +12175550100\nEmail: ada@example.com",
     })
     expect(lifecycle.paymentTarget).toBeUndefined()
+    // Known issues 17: the order keeps the batches captured for it.
+    expect(lifecycle.checkoutPurchase).toEqual({
+      cartMigratedAt: 1,
+      allocations: [],
+    })
     expect(publisher.calls[0]!.rumor.tags).toContainEqual([
       "shipping",
       mugOption.id,

@@ -259,7 +259,7 @@ export {
   getCartPublicZapPolicy,
   groupCartPurchases,
 } from "./protocol/cart/cart-model"
-export type { CartPurchaseClaim } from "./protocol/cart/cart-repository-rules"
+export type { CartPurchaseBatches } from "./protocol/cart/cart-repository-rules"
 export { hasExactLiveProductAvailabilityEvidence } from "./protocol/catalog/commerce-read-model"
 export { evaluateListingAvailability } from "./protocol/catalog/listing-availability"
 export type {

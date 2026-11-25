@@ -1,7 +1,10 @@
 // Order first ("Send order"): the order goes to the merchant without a
 // payment; the merchant answers with an invoice in Orders. The checkout
 // screen's own body over a CheckoutScope.
-import type { CartPurchaseClaim } from "../../../protocol/cart/cart-repository-rules"
+import {
+  getStoredPurchaseBatches,
+  type CartPurchaseClaim,
+} from "../../../protocol/cart/cart-repository-rules"
 import {
   buildContactNote,
   buildLifecycleItems,
@@ -227,6 +230,7 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
         checkoutForm,
         authoritativeCheckoutItems
       ),
+      checkoutPurchase: getStoredPurchaseBatches(purchaseClaim),
     }
 
     setStep("sending")

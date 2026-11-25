@@ -39,10 +39,31 @@ export type CartRepositorySnapshot = {
 export type CartPurchaseClaim = {
   purchaseId: string
   reviewFingerprint: string
+  /**
+   * The stored cart the batches were read from (its `migratedAt`): batch ids
+   * are unique only within one stored cart. Absent for a purchase from this
+   * tab's in-memory cart, whose ids another tab may store too.
+   */
+  cartMigratedAt?: number
   allocations: Array<{
     lineId: string
     batches: CartQuantityBatch[]
   }>
+}
+
+/** What consuming a purchase removes: exactly these batches of that cart. */
+export type CartPurchaseBatches = Pick<
+  CartPurchaseClaim,
+  "cartMigratedAt" | "allocations"
+>
+
+/** The batches an order keeps to consume later: only a stored cart's name it. */
+export function getStoredPurchaseBatches(
+  claim: CartPurchaseClaim
+): CartPurchaseBatches | undefined {
+  return claim.cartMigratedAt === undefined
+    ? undefined
+    : { cartMigratedAt: claim.cartMigratedAt, allocations: claim.allocations }
 }
 
 /**

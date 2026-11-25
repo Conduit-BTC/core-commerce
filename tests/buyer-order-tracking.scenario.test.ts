@@ -35,10 +35,12 @@ import {
   decodeLightningInvoiceMetadata,
   deriveBuyerOrderActions,
   deriveOrderHeaderStatus,
+  listCheckoutOrderAttemptIds,
   parseOrderMessageRumorEvent,
   payBuyerMerchantInvoice,
   payCheckoutInvoice,
   prepareBuyerMerchantInvoice,
+  rememberCheckoutOrderAttempt,
   renewExpiredBuyerInvoice,
   reportBuyerExternalPayment,
   reportPriorExpiredBuyerInvoice,
@@ -51,7 +53,6 @@ import {
   type BuyerOrderScope,
   type BuyerPaymentChoice,
   type CartItem,
-  type CartPurchaseClaim,
   type OrderLifecycle,
   type OrderPaymentAddressUpdate,
   type OrderPaymentDependencies,
@@ -232,7 +233,7 @@ function realManualRail(
 function cartWith(items: CartItem[]) {
   const record = {
     captured: [] as Array<{ purchaseId: string; items: CartItem[] }>,
-    consumed: [] as CartPurchaseClaim[],
+    consumed: [] as unknown[],
   }
   const cart: BuyerOrderCart = {
     items,
@@ -565,24 +566,46 @@ describe("T4 continue an accepted checkout", () => {
     expect(events.refreshes).toBe(1)
   })
 
-  it("PINNED: a buyer session that ends right after the recovery is saved puts the recovery back, but the cart purchase is already consumed", async () => {
+  it("known issues 17: a buyer session that ends right after the cart purchase is consumed still clears the recovery, so it never points at a purchase that left the cart (was pinned: the recovery was put back)", async () => {
     const f = await acceptedUnpaidOrder()
+    rememberCheckoutOrderAttempt(f.context.orderId)
     const { cart, record } = cartWith([CART_ITEM])
-    // The recovery checks the session four times: before capture, after
-    // capture, after consume, after saving. Fail the fourth.
-    let checksAfterConsume = -1
+    // The buyer session is current until the purchase is consumed.
+    let consumed = false
     const consume = cart.consumePurchase
     cart.consumePurchase = async (claim) => {
       await consume(claim)
-      checksAfterConsume = 0
+      consumed = true
     }
     const { scope, events } = await renderOrder(f.context.orderId, {
       deps: f.dependencies,
-      session: () => {
-        if (checksAfterConsume < 0) return true
-        checksAfterConsume += 1
-        return checksAfterConsume < 2
-      },
+      session: () => !consumed,
+    })
+
+    await continueAcceptedBuyerCheckout(scope, choose(WALLET), cart)
+
+    const saved = await f.saved()
+    expect(saved?.paymentStatus).toBe("paid")
+    expect(saved?.checkoutRecoveryPending).toBe(false)
+    expect(record.consumed).toHaveLength(1)
+    expect(listCheckoutOrderAttemptIds()).not.toContain(f.context.orderId)
+    expect(events.refreshes).toBe(1)
+  })
+
+  it("a buyer session that ends before the consume leaves the purchase and the recovery for the next visit", async () => {
+    const f = await acceptedUnpaidOrder()
+    rememberCheckoutOrderAttempt(f.context.orderId)
+    const { cart, record } = cartWith([CART_ITEM])
+    // The buyer session is current until the purchase is captured.
+    let captured = false
+    const capture = cart.capturePurchase
+    cart.capturePurchase = async (purchaseId, items) => {
+      captured = true
+      return capture(purchaseId, items)
+    }
+    const { scope, events } = await renderOrder(f.context.orderId, {
+      deps: f.dependencies,
+      session: () => !captured,
     })
 
     await expect(
@@ -590,11 +613,11 @@ describe("T4 continue an accepted checkout", () => {
     ).rejects.toThrow(
       "The buyer session changed. Reopen this order to continue."
     )
-    expect(checksAfterConsume).toBe(2)
     const saved = await f.saved()
     expect(saved?.paymentStatus).toBe("paid")
     expect(saved?.checkoutRecoveryPending).toBe(true)
-    expect(record.consumed).toHaveLength(1)
+    expect(record.consumed).toHaveLength(0)
+    expect(listCheckoutOrderAttemptIds()).toContain(f.context.orderId)
     expect(events.refreshes).toBe(0)
   })
 
