@@ -2,35 +2,35 @@
 # Request specialist review explicitly for critical security, payment, auth,
 # privacy, data-loss, release-authority, or architecture risks. Explain the
 # concrete risk and the decision or validation needed.
-* @ericfj2140 @JamesTsetsekas
+* @ericfj2140
 
 # Require maintainer review for repository automation, dependency, and deploy
 # surfaces that can affect CI execution, preview publishing, or shipped builds.
 
-.github/** @ericfj2140 @JamesTsetsekas
-package.json @ericfj2140 @JamesTsetsekas
-bun.lock @ericfj2140 @JamesTsetsekas
-apps/*/package.json @ericfj2140 @JamesTsetsekas
-packages/*/package.json @ericfj2140 @JamesTsetsekas
-.env.example @ericfj2140 @JamesTsetsekas
-apps/*/.env.production @ericfj2140 @JamesTsetsekas
-scripts/smoke/** @ericfj2140 @JamesTsetsekas
-packages/ui/src/components/ProductLegal*.tsx @ericfj2140 @JamesTsetsekas
-packages/ui/src/components/ProductLegalVersion.ts @ericfj2140 @JamesTsetsekas
-packages/ui/src/components/ProductPrivacyPolicy.tsx @ericfj2140 @JamesTsetsekas
-packages/ui/src/components/ProductTermsOfService.tsx @ericfj2140 @JamesTsetsekas
-packages/ui/src/legal/** @ericfj2140 @JamesTsetsekas
-LICENSE @ericfj2140 @JamesTsetsekas
+.github/** @ericfj2140
+package.json @ericfj2140
+bun.lock @ericfj2140
+apps/*/package.json @ericfj2140
+packages/*/package.json @ericfj2140
+.env.example @ericfj2140
+apps/*/.env.production @ericfj2140
+scripts/smoke/** @ericfj2140
+packages/ui/src/components/ProductLegal*.tsx @ericfj2140
+packages/ui/src/components/ProductLegalVersion.ts @ericfj2140
+packages/ui/src/components/ProductPrivacyPolicy.tsx @ericfj2140
+packages/ui/src/components/ProductTermsOfService.tsx @ericfj2140
+packages/ui/src/legal/** @ericfj2140
+LICENSE @ericfj2140
 
 # Imported account secrets and shared authority/input changes need focused review.
-packages/core/src/platform-web/signers/local-key/** @ericfj2140 @JamesTsetsekas
-packages/core/src/react/AuthContext.tsx @ericfj2140 @JamesTsetsekas
-packages/core/src/platform-web/signers/auth-connect.ts @ericfj2140 @JamesTsetsekas
-packages/core/src/protocol/identity/auth-connection.ts @ericfj2140 @JamesTsetsekas
-packages/core/src/protocol/identity/auth-session*.ts @ericfj2140 @JamesTsetsekas
-packages/core/src/platform-web/storage/auth-session-store.ts @ericfj2140 @JamesTsetsekas
-packages/core/src/engine/account/auth-session*.ts @ericfj2140 @JamesTsetsekas
-packages/core/src/engine/account/session-signer.ts @ericfj2140 @JamesTsetsekas
-packages/ui/src/components/LocalKeyImportForm.tsx @ericfj2140 @JamesTsetsekas
-packages/ui/src/components/SignerSwitch.tsx @ericfj2140 @JamesTsetsekas
-apps/*/src/components/SignerSwitch.tsx @ericfj2140 @JamesTsetsekas
+packages/core/src/platform-web/signers/local-key/** @ericfj2140
+packages/core/src/react/AuthContext.tsx @ericfj2140
+packages/core/src/platform-web/signers/auth-connect.ts @ericfj2140
+packages/core/src/protocol/identity/auth-connection.ts @ericfj2140
+packages/core/src/protocol/identity/auth-session*.ts @ericfj2140
+packages/core/src/platform-web/storage/auth-session-store.ts @ericfj2140
+packages/core/src/engine/account/auth-session*.ts @ericfj2140
+packages/core/src/engine/account/session-signer.ts @ericfj2140
+packages/ui/src/components/LocalKeyImportForm.tsx @ericfj2140
+packages/ui/src/components/SignerSwitch.tsx @ericfj2140
+apps/*/src/components/SignerSwitch.tsx @ericfj2140
