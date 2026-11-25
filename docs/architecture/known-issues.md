@@ -90,11 +90,20 @@ say `apps/`). Summary, so the sections can be read as history:
   empty author list returning every cached row; observers notified before
   the write commits; unchanged order relay rows rewritten, and the
   session-change error at delivery start.
-- Next to fix (no decision needed): `fetchMerchantShippingSettings`
-  reporting a deleted row as retained; the follow-list save reading before
-  its try block; an account-network row failing normalisation inside the live
-  subscription; a stage with no publish targets throwing a plain Error; a
-  complete recent inbox window writing no range row.
+- Fixed 2026-11-26 (known-issues-9): `fetchMerchantShippingSettings`
+  reporting a deleted row as retained; the best-effort follow-list save
+  failing on its first read; an account-network row throwing inside the live
+  subscription; the untyped no-publish-targets error; a complete recent
+  inbox window writing no range row (seeded as partial; writing
+  `source_eose` instead would count a recent read as history proof, an
+  owner decision).
+- Next to fix: a listing job marked delivered once one relay has every
+  event (other pending pairs drop out); `recordPrivateDelivery` saving relays
+  outside the plan as successful; the inbox cut-over readback and the batch
+  merge disagreeing on unverifiable stored rows; the account-network
+  mutation repository reading outside its transaction; a saved paid
+  confirmation asked for with another delivery mode throwing (near the money
+  path); the inbox redistribution plain Error.
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
