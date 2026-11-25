@@ -76,6 +76,19 @@ price lookups (BTC/USD rate) still go to public price services.
    local relay with the same `sell.config.ts` / `shop.config.ts` `app`
    values, sign in there with a second throwaway key, and order the product.
 
+Pay-now orders on a local relay: a shop's "Hold to zap out" is a public zap,
+whose receipt (kind 9735) your Lightning address provider publishes to the
+relays named in the zap request, and a provider cannot reach a local relay.
+This app never reads receipts; the shop does. When the buyer paid with a
+wallet connected in the shop, the shop sends you a payment proof at once:
+check that your wallet received the amount, then press Confirm payment. When
+they paid from an outside wallet, the shop waits for the receipt, so no proof
+comes and Confirm payment is not offered (a guest's order gets Confirm
+payment received once you accept it). The automatic check (your wallet
+connection looking up the invoice) confirms your own invoices, but a pay-now
+order only when it is priced in sats and the invoice equals its subtotal. On
+public relays the receipt arrives normally.
+
 Delete `.local-relay/` to start from an empty relay.
 
 ## Pairing with a shop
@@ -99,7 +112,11 @@ seller app reads them there. For a shop and this app to pair:
   its address. Until then the shop's notice has no link and this app shows
   it as an ordinary message; orders still work.
 - Product share links and buyer profile links in this app point at
-  `app.shopUrl`.
+  `app.shopUrl`. Without it the Products page shows no Share buttons, only a
+  hint naming the setting. Locally the paired ports give working links
+  without it: the shop on 3000 (its `bun run dev`) and this app on 3001. In
+  mock mode `app.shopUrl` is never used: links go only to a shop on the
+  paired port.
 
 ## Map
 
@@ -143,7 +160,7 @@ the setting if one is not allowed.
 | Setting                      | Values                                 | Effect                                                                                                                                                                                                      |
 | ---------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `app.name`                   | non-empty text (default `"My Shop"`)   | Store name in the page title and social cards (`"<name> Merchant"`), page titles (`"<page> \| <name> Merchant"`), sign-in screen, notices, About page, legal placeholders. Same as the shop's.              |
-| `app.shopUrl`                | an http(s) origin, or `null` (default) | Your storefront's address. Product share links and buyer profile links point there; `null` leaves them on this app's own address.                                                                           |
+| `app.shopUrl`                | an http(s) origin, or `null` (default) | Your storefront's address. Product share links and buyer profile links point there. `null`: Products shows no Share buttons, only a hint naming this setting. Locally, see "Pairing with a shop".           |
 | `app.sellerAppUrl`           | an http(s) origin, or `null` (default) | This app's own address. Canonical and social-card URLs. The shop's order notices link here (set the shop's `sellerAppUrl` to the same value).                                                               |
 | `app.clientTag`              | letters, digits, `.`, `_`, `-`         | The Nostr `client` tag of events this app writes; the default NIP-89 d-tag is this followed by `-merchant`. Default: `app.name` in lowercase with `-` between words. Same as the shop's.                    |
 | `app.previewHostPairs`       | `[shop host, seller app host]` pairs   | Preview deployments of the shop and this app; links between the two stay within a pair. Default none; leave it out unless you deploy both.                                                                  |

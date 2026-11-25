@@ -77,6 +77,17 @@ price lookups (BTC/USD rate) still go to public price services.
    `bun -e 'import { generateSecretKey, nip19 } from "nostr-tools"; console.log(nip19.nsecEncode(generateSecretKey()))'`
    and paste it in Sign In.
 
+Pay-now orders on a local relay: "Hold to zap out" pays a public zap, whose
+receipt (kind 9735) the seller's Lightning address provider publishes to the
+relays named in the zap request, and a provider cannot reach a local relay.
+When the buyer pays with a wallet connected in the shop, the shop sends the
+seller a payment proof at once, and the seller confirms the order by hand
+(Confirm payment) after checking that their wallet received the amount. A
+payment from an outside wallet waits for the receipt, so on a local relay no
+proof reaches the seller. Invoices the seller sends after an order are
+confirmed automatically when the seller's wallet connection sees them paid.
+On public relays the receipt arrives normally.
+
 Delete `.local-relay/` to start from an empty relay.
 
 ## Pairing with a seller app
@@ -96,6 +107,8 @@ to pair:
   `<sellerAppUrl>/orders?order=<id>`. The seller app recognises the notice
   (and keeps it out of its Messages) only when the name, client tag and
   addresses match its own settings.
+- Locally the two pair by port without any address set: this shop on 3000
+  (`bun run dev`) and the seller app on 3001.
 - `app.sellerAppUrl` is empty (`null`) in this template until the seller
   app has its address. Without it the notice has no link, and the seller
   app shows it as an ordinary message. Orders still work: the order itself
