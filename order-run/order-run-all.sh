@@ -41,7 +41,7 @@ else
 (cd apps/merchant && VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 exec bunx vite --mode mock --port 3001 --host 127.0.0.1 --strictPort > $R/merchant-vite.log 2>&1) & P2=$!
 (cd apps/market && VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 exec bunx vite --mode mock --port 3000 --host 127.0.0.1 --strictPort > $R/market-vite.log 2>&1) & P3=$!
 fi
-for i in $(seq 1 40); do curl -s -o /dev/null http://127.0.0.1:3001/ && curl -s -o /dev/null http://127.0.0.1:3000/ && ss -ltn | grep -q ':7777' && break; read -t 1 < /dev/null; done
+for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:3001/ && curl -s -o /dev/null http://127.0.0.1:3000/ && ss -ltn | grep -q ':7777' && break; sleep 1; done
 run(){ app=$1; step=$2; label=$3; echo "$label|$app|$step|$CLICK" >> $R/order.txt; echo "### $label"; bun $R/step.ts $app $R/steps/$step.ts $label 2>&1 | grep -vE '^inputs:|^buttons:|^  (input|button|select|textarea):|^headings:|^blocked' | cut -c1-${4:-600} | head -8; }
 run merchant signin m1
 PUBLISH=1 run merchant m-shipping m2
