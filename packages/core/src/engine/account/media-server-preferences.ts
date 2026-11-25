@@ -41,6 +41,7 @@ import {
   type PublishWithPlannerInput,
 } from "../runtime/relay-publish"
 import {
+  getOwnerSelectedReadWriteRelayUrls,
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
 } from "../runtime/relay-settings"
@@ -689,6 +690,7 @@ interface ResolvedMediaServerReadPlan {
   authenticatedPubkey: string | null
 }
 
+/** The owner's relay settings with its relay-list evidence; a signer change is thrown, other failures read as none. */
 async function readOwnerRelayAuthority(
   owner: string,
   dependencies: ReadMediaServerPreferencesDependencies
@@ -706,16 +708,7 @@ async function readOwnerRelayAuthority(
     })
     return {
       snapshot,
-      readRelayUrls: normalizeOwnerSelectedRelayUrls(
-        snapshot.settings.entries.flatMap((entry) =>
-          entry.readEnabled ? [entry.url] : []
-        )
-      ),
-      writeRelayUrls: normalizeOwnerSelectedRelayUrls(
-        snapshot.settings.entries.flatMap((entry) =>
-          entry.writeEnabled ? [entry.url] : []
-        )
-      ),
+      ...getOwnerSelectedReadWriteRelayUrls(snapshot.settings),
     }
   } catch (error) {
     if (dependencies.shouldContinue?.() === false) {

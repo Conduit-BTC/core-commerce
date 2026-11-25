@@ -56,10 +56,11 @@ import {
   useMerchantLnurlPreflight,
   type MerchantCartRefreshResult,
 } from "./useCartReadiness"
+import { useCheckoutPricingPreview } from "./useCheckoutPricingPreview"
 import type { CheckoutSession } from "./useCheckoutSession"
 import { useMerchantTrustContext } from "./useMerchantTrustContext"
 
-/** Priced "ok" intent — the only shape we proceed to payment with. */
+/** After a failed automatic price refresh, the next one waits this long. */
 const CHECKOUT_PRICE_REFRESH_RETRY_MS = 30_000
 
 export type CheckoutOffer = ReturnType<typeof useCheckoutOffer>
@@ -259,10 +260,7 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     () => getCheckoutShippingCost(checkoutItems, btcUsdRate),
     [btcUsdRate, checkoutItems]
   )
-  const pricingPreview = useMemo(
-    () => buildCheckoutPricingIntent(checkoutItems, btcUsdRate, Date.now()),
-    [btcUsdRate, checkoutItems]
-  )
+  const pricingPreview = useCheckoutPricingPreview(checkoutItems, btcUsdRate)
   const paymentPathEnabled = pricingPreview.status === "ok"
   const hasUnpricedCheckoutItems = pricingPreview.status !== "ok"
   const merchantTrust = useMerchantTrustContext({
@@ -287,12 +285,8 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     lud16: merchantLud16,
     lnurlStatus: lnurlPreflight.status,
   })
-  const guestZapMode: CheckoutZapMode = "private_checkout"
-  const selectedZapMode = hasShippingPolicyQuote
-    ? "private_checkout"
-    : isGuestCheckout
-      ? guestZapMode
-      : zapMode
+  const selectedZapMode: CheckoutZapMode =
+    hasShippingPolicyQuote || isGuestCheckout ? "private_checkout" : zapMode
 
   const zapVisibility = getCheckoutZapVisibility(selectedZapMode)
   const zapContentEditable = isPublicZapContentEditable(

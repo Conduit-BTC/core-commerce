@@ -143,6 +143,53 @@ export function normalizeSecureOrIsolatedE2eRelayUrls(
   return normalizeSecureRelayUrls(relayUrls)
 }
 
+/**
+ * The relays among `relayUrls` a read or a publish may use: secure ones (or
+ * the isolated E2E relay) and any the account owner selected, normalized,
+ * each once, in order.
+ */
+export function applyOwnerRelayTransportAuthority(
+  relayUrls: readonly string[],
+  ownerSelectedRelayUrls: readonly string[]
+): string[] {
+  const ownerSelected = new Set(
+    normalizeOwnerSelectedRelayUrls(ownerSelectedRelayUrls)
+  )
+  const remotelyEligible = new Set(
+    normalizeSecureOrIsolatedE2eRelayUrls(relayUrls)
+  )
+  const accepted: string[] = []
+  const seen = new Set<string>()
+  for (const rawRelayUrl of relayUrls) {
+    const normalized = tryNormalizeRelayUrl(rawRelayUrl)
+    if (!normalized.ok || seen.has(normalized.url)) continue
+    if (
+      !remotelyEligible.has(normalized.url) &&
+      !ownerSelected.has(normalized.url)
+    ) {
+      continue
+    }
+    seen.add(normalized.url)
+    accepted.push(normalized.url)
+  }
+  return accepted
+}
+
+/** The relays the owner turned on for reading and for writing in Network settings. */
+export function getOwnerSelectedReadWriteRelayUrls(
+  settings: { entries: readonly RelaySettingsEntry[] } | undefined
+): { readRelayUrls: string[]; writeRelayUrls: string[] } {
+  const entries = settings?.entries ?? []
+  return {
+    readRelayUrls: normalizeOwnerSelectedRelayUrls(
+      entries.flatMap((entry) => (entry.readEnabled ? [entry.url] : []))
+    ),
+    writeRelayUrls: normalizeOwnerSelectedRelayUrls(
+      entries.flatMap((entry) => (entry.writeEnabled ? [entry.url] : []))
+    ),
+  }
+}
+
 /** Preserve only the exact configured loopback in explicit mock E2E mode. */
 export function normalizePublicOrIsolatedE2eRelayHints(
   relayUrls: readonly string[]

@@ -1053,7 +1053,7 @@ describe("T1 pay now with a saved wallet", () => {
     expect(scope.paymentInFlight.current).toBe(false)
   })
 
-  it("PINNED: when the buyer session changes right after a relay accepts the order, checkout stops: nothing is consumed or paid, and the lock is released", async () => {
+  it("PINNED: when the buyer session changes right after a relay accepts the order, checkout stops: nothing is consumed or paid, the lock is released and the shipping draft is cleared (known issues 14; was kept)", async () => {
     let current = true
     const trace: Trace = []
     const publisher = orderPublisher(trace, "accept", () => {
@@ -1081,8 +1081,8 @@ describe("T1 pay now with a saved wallet", () => {
     expect(scope.paymentInFlight.current).toBe(false)
     expect((await saved(orderId))?.checkoutRecoveryPending).toBe(true)
     expect(attempts()).toContain(orderId)
-    // The shipping draft is cleared only after the session check.
-    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBe("{}")
+    // The next buyer session in this tab must not inherit the address.
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBeNull()
   })
 })
 
@@ -1228,6 +1228,29 @@ describe("known issues 6: pay now's shipping draft after a failure", () => {
     ])
     expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBeNull()
     expect(events.navigations).toHaveLength(1)
+  })
+
+  it("clears the draft when the buyer session changed as well (known issues 14; was kept)", async () => {
+    let current = true
+    const trace: Trace = []
+    const { scope, events } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed", () => {
+        current = false
+      }),
+      session: () => current,
+    })
+    sessionStore.setItem(SHIPPING_DRAFT_KEY, "{}")
+
+    await payCheckoutNow(scope)
+
+    expect(events.errors.at(-1)).toBe(
+      "A delivery relay accepted this order, but the buyer session changed. Switch back and continue it from Orders."
+    )
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBeNull()
+    expect(events.navigations).toHaveLength(0)
   })
 
   it("keeps the draft when no relay accepted the order", async () => {

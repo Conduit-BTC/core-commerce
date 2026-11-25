@@ -56,7 +56,7 @@ import {
   type CommerceInbox,
   type CommerceInboxSnapshot,
 } from "../messaging/commerce-inbox"
-import type { CachedOrderMessage, CachedProfile, StoredMessage } from "../../db"
+import type { CachedOrderMessage, CachedProfile } from "../../db"
 import { config } from "../../config"
 import { configuredRelayTargets } from "../account/account-network-local-state"
 import {
@@ -469,20 +469,6 @@ type CommerceTestOverrides = ProductCacheTestOverrides & {
     principalPubkey: string
   ) => Promise<CachedOrderMessage[]>
   putCachedOrderMessages?: (rows: CachedOrderMessage[]) => Promise<void>
-  getCachedDirectMessages?: (
-    principalPubkey: string
-  ) => Promise<StoredMessage[]>
-  putCachedDirectMessages?: (rows: StoredMessage[]) => Promise<void>
-  deleteCachedDirectMessages?: (ids: string[]) => Promise<void>
-  persistProtectedInboxMessages?: (
-    orderRows: CachedOrderMessage[],
-    directRows: StoredMessage[],
-    assertAuthority: () => void
-  ) => Promise<void>
-  persistLegacyDirectMessages?: (
-    rows: StoredMessage[],
-    assertAuthority: () => void
-  ) => Promise<void>
   resolveInboxRelayUrls?: (principalPubkey: string) => Promise<string[]>
   markDirectMessagesRead?: (
     principalPubkey: string,

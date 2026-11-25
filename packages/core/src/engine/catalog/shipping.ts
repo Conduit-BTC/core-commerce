@@ -39,7 +39,10 @@ import type { RelayTarget } from "../../protocol/network/relay-authority"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../account/network-preferences"
 import { getRelayLists } from "../runtime/relay-list"
 import { planRelayReads } from "../runtime/relay-planner"
-import { normalizeOwnerSelectedRelayUrls } from "../runtime/relay-settings"
+import {
+  getOwnerSelectedReadWriteRelayUrls,
+  normalizeOwnerSelectedRelayUrls,
+} from "../runtime/relay-settings"
 import type { ConduitAppId } from "../../protocol/kernel"
 import { appendConduitClientTag } from "../runtime/nip89-app-identity"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
@@ -1094,6 +1097,7 @@ type ShippingOwnerRelayAuthority = {
   writeRelayUrls: string[]
 }
 
+/** As shopper trust's, read only when the account is the signed-in one; null on any failure. */
 async function readShippingOwnerRelayAuthority(
   options: ShippingOptionReadOptions
 ): Promise<ShippingOwnerRelayAuthority | null> {
@@ -1119,16 +1123,7 @@ async function readShippingOwnerRelayAuthority(
       authenticatedPubkey,
       settings: snapshot.settings,
       signedRelayListAuthoritative: snapshot.signedRelayListAuthoritative,
-      readRelayUrls: normalizeOwnerSelectedRelayUrls(
-        snapshot.settings.entries.flatMap((entry) =>
-          entry.readEnabled ? [entry.url] : []
-        )
-      ),
-      writeRelayUrls: normalizeOwnerSelectedRelayUrls(
-        snapshot.settings.entries.flatMap((entry) =>
-          entry.writeEnabled ? [entry.url] : []
-        )
-      ),
+      ...getOwnerSelectedReadWriteRelayUrls(snapshot.settings),
     }
   } catch {
     return null

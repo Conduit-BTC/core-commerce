@@ -36,7 +36,7 @@ import { type RelayListResolutionState } from "../../protocol/network/relay-list
 import { planRelayReads } from "../runtime/relay-planner"
 import { mergeRelayTargets } from "../../protocol/network/relay-authority"
 import { publishWithPlanner } from "../runtime/relay-publish"
-import { normalizeOwnerSelectedRelayUrls } from "../runtime/relay-settings"
+import { getOwnerSelectedReadWriteRelayUrls } from "../runtime/relay-settings"
 import {
   fetchSignedEventsFanoutDetailed,
   type RelayReadSourceStatus,
@@ -486,7 +486,7 @@ async function preserveStrongestOwnFollowList(
       sourceRelayUrls:
         observedOwnerFrontier?.sourceRelayUrls ?? read.eventSourceRelayUrls,
       state: "observed",
-      cachedAt: Date.now(),
+      cachedAt: now(),
     }
     const strongest = chooseStrongestOwnContactListSnapshot(
       retained,
@@ -601,16 +601,10 @@ export async function readLatestFollowLists(
           normalizedAccountPubkey,
           options
         )
-  const ownerReadRelayUrls = normalizeOwnerSelectedRelayUrls(
-    ownerSettingsSnapshot?.settings.entries.flatMap((entry) =>
-      entry.readEnabled ? [entry.url] : []
-    ) ?? []
-  )
-  const ownerWriteRelayUrls = normalizeOwnerSelectedRelayUrls(
-    ownerSettingsSnapshot?.settings.entries.flatMap((entry) =>
-      entry.writeEnabled ? [entry.url] : []
-    ) ?? []
-  )
+  const {
+    readRelayUrls: ownerReadRelayUrls,
+    writeRelayUrls: ownerWriteRelayUrls,
+  } = getOwnerSelectedReadWriteRelayUrls(ownerSettingsSnapshot?.settings)
   const relayListReadPlan =
     options.readScope === "public_feed"
       ? getPublicFeedReadPlan()

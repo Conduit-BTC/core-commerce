@@ -537,14 +537,14 @@ export async function payCheckoutNow(
     )
     startOrderPostAcceptanceWork = orderDelivery.startPostAcceptanceWork ?? null
     orderDelivered = true
+    // Merchant delivery ends the contact draft's lifetime.
+    clearCheckoutShippingSession()
 
     if (!shouldContinueBuyerSession()) {
       throw new Error(
         "Order delivery stopped after relay acceptance because the buyer session changed."
       )
     }
-
-    clearCheckoutShippingSession()
 
     // Payment continues on the focused surface after the durable first ACK.
     // The non-interactive rails run in the background.
@@ -621,6 +621,9 @@ export async function payCheckoutNow(
       stagedOrderReadFailed || shouldPreserveCheckoutOrderAttempt(e)
     const acceptedOrder =
       orderDelivered || stagedOrder?.orderDeliveryStatus === "sent"
+    // The order is on a relay, as on success: its delivery details leave the
+    // checkout draft, whichever buyer session is current now.
+    if (acceptedOrder && publishedOrderId) clearCheckoutShippingSession()
     const buyerSessionCurrent = shouldContinueBuyerSession()
     if (acceptedOrder && publishedOrderId && !buyerSessionCurrent) {
       setError(
@@ -637,9 +640,6 @@ export async function payCheckoutNow(
     // sending a second order for this purchase, even if it is still in the
     // cart because consuming it failed here.
     if (acceptedOrder && publishedOrderId) {
-      // The order is on a relay and the session is current, as on success:
-      // its delivery details no longer belong in the checkout draft.
-      clearCheckoutShippingSession()
       if (purchaseClaim && !purchaseConsumeStarted)
         await cart.consumePurchase(purchaseClaim).catch(() => {})
       paymentInFlightRef.current = false

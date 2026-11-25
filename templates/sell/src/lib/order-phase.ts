@@ -97,6 +97,5 @@ export function getMerchantConversationStatusDisplay(
   }
   if (state.accepted) return getOrderStatusDisplay("accepted")
   if (state.invoiceSent) return getOrderStatusDisplay("invoiced")
-  if (status !== "pending") return getOrderStatusDisplay(state.status)
   return getOrderStatusDisplay(state.status)
 }

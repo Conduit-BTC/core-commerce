@@ -2,7 +2,7 @@
 // submit validation with focus on the first invalid field, the private inbox
 // setup, the checkout scope rebuilt every render, order first (placeOrder)
 // and pay now (payNow) over the checkout workflow, and the zap out armed in
-// the cart HUD: its intent read once, and the gate that starts pay now.
+// the cart HUD: each intent read once, and the gate that starts pay now.
 //
 // The checkout screen calls this hook last. payNowRef is written during
 // render, so the zap out gate calls the latest payNow. paymentInFlightRef is
@@ -11,7 +11,6 @@
 // stable, so each deps array is the one the screen had; the lint rule cannot
 // see that across hooks and is silenced on those lines.
 import { useEffect } from "react"
-import { config } from "../config"
 import {
   payCheckoutNow,
   placeCheckoutOrder,
@@ -170,12 +169,6 @@ export function useCheckoutActions(
 
   function validateCheckoutDetailsForSubmit(): boolean {
     if (!requiresCheckoutDetailsStep) return true
-    if (checkoutEvidenceIsChecking) {
-      setError(
-        `Wait while ${config.app.name} checks current product and fulfillment evidence.`
-      )
-      return false
-    }
     if (checkoutAvailabilityMessage) {
       setError(checkoutAvailabilityMessage)
       return false
@@ -321,15 +314,9 @@ export function useCheckoutActions(
   // ─── Fast zap path ───────────────────────────────────────────────────────
 
   /**
-   * Reuses the shared LNURL preflight result while it is inside its lease and
-   * bound to the same Lightning address; otherwise fetches fresh metadata.
-   * The payment attempt therefore refetches only when the cached evidence is
-   * absent, expired, or changed rather than unconditionally at every layer.
-   */
-  /**
    * Payment-time metadata read. Reuses the shared preflight cache entry while
-   * it is fresh and otherwise makes one direct request with no retry, so the
-   * amount-range and public-zap checks below always run on current metadata.
+   * it is fresh and otherwise makes one direct request with no retry, so pay
+   * now's amount-range and public-zap checks run on current metadata.
    */
   async function getFreshLnurlMetadata(
     lud16: string
@@ -349,13 +336,16 @@ export function useCheckoutActions(
   ): Promise<void> => payCheckoutNow(checkoutScope, zapAuthorization)
 
   payNowRef.current = payNow
+  // An armed zap out is taken once (consumeHudZapIntent forgets it), so a
+  // new one starts its own attempt, even on this mounted checkout.
   useEffect(() => {
-    if (search.intent !== "zap" || autoZapStartedRef.current) return
+    if (search.intent !== "zap") return
     const authorization = consumeHudZapIntent(
       selectedMerchant,
       selectedPurchase?.id
     )
     if (authorization) {
+      autoZapStartedRef.current = false
       autoZapAuthorizationGenerationRef.current = authGeneration
       setAutoZapAuthorization(authorization)
     }
@@ -398,14 +388,13 @@ export function useCheckoutActions(
     })
 
   useEffect(() => {
+    if (!autoZapAuthorization || autoZapStartedRef.current) return
+    // A lost signer or another sign-in drops an armed zap out at once, even
+    // while checkout is still resolving what it needs to pay.
     if (
-      !autoZapAuthorization ||
-      autoZapStartedRef.current ||
-      autoZapInputsResolving
+      !signerConnected ||
+      autoZapAuthorizationGenerationRef.current !== authGeneration
     ) {
-      return
-    }
-    if (!signerConnected) {
       autoZapAuthorizationGenerationRef.current = null
       setAutoZapAuthorization(null)
       setError(
@@ -413,14 +402,7 @@ export function useCheckoutActions(
       )
       return
     }
-    if (autoZapAuthorizationGenerationRef.current !== authGeneration) {
-      autoZapAuthorizationGenerationRef.current = null
-      setAutoZapAuthorization(null)
-      setError(
-        "Signer recovery interrupted zap out. Review checkout and hold again after reconnecting."
-      )
-      return
-    }
+    if (autoZapInputsResolving) return
     if (hasUnavailableCheckoutItems) {
       setAutoZapAuthorization(null)
       setError(

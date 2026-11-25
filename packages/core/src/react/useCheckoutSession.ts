@@ -1,7 +1,8 @@
 // The buyer's checkout session: the signer session and its fences, the cart
 // and the purchase being checked out, prices and presets, the saved wallets
 // and the payment choice, the checkout form and step, the shipping draft and
-// its owner, the referral binding and the saved-order recovery lookup.
+// its owner, the referral binding and the saved-order recovery lookup
+// (useCheckoutOrderRecovery).
 //
 // The checkout screen calls this hook first, then useCheckoutOffer and
 // useCheckoutActions; the effects keep the order they had in the screen.
@@ -20,7 +21,6 @@ import {
 } from "../engine/shop/checkout-payment-target"
 import { getCheckoutReferralClaim } from "../engine/shop/checkout-referral"
 import {
-  findCheckoutOrderRecoveryForPurchase,
   getCheckoutWalletState,
   initializeCheckoutShippingSession,
   type CheckoutNavigate,
@@ -50,6 +50,7 @@ import type { CheckoutPaymentTarget } from "../protocol/checkout/payment-rails"
 import { useAuth } from "./AuthContext"
 import { useConduitSession } from "./ConduitSessionContext"
 import { useCart } from "./useCart"
+import { useCheckoutOrderRecovery } from "./useCheckoutOrderRecovery"
 import { usePrivateInboxSetup } from "./usePrivateInboxSetup"
 import { useShopperPresets } from "./useShopperPresets"
 import { useShopperPricing } from "./useShopperPricing"
@@ -240,23 +241,6 @@ export function useCheckoutSession({
   }, [connect])
 
   useEffect(() => {
-    const authorityChanged =
-      autoZapAuthorizationGenerationRef.current !== null &&
-      autoZapAuthorizationGenerationRef.current !== authGeneration
-    if (
-      !accountPubkey ||
-      !autoZapAuthorization ||
-      (signerConnected && !authorityChanged)
-    )
-      return
-    autoZapAuthorizationGenerationRef.current = null
-    setAutoZapAuthorization(null)
-    setError(
-      "Signer recovery interrupted zap out. Review checkout and hold again after reconnecting."
-    )
-  }, [accountPubkey, authGeneration, autoZapAuthorization, signerConnected])
-
-  useEffect(() => {
     if (authPending) return
 
     const preset = getIdentityBoundShippingPreset(
@@ -397,79 +381,20 @@ export function useCheckoutSession({
     authGeneration,
     getCheckoutReferralScope,
   ])
-  const checkoutRecoveryScope = `${authGeneration}:${search.merchant ?? "none"}:${search.purchase ?? "none"}:${selectedPurchase?.id ?? "none"}:${cart.mutationSequence}`
-  const [checkoutRecoveryResolution, setCheckoutRecoveryResolution] = useState<{
-    scope: string
-    blockingMessage: string | null
-  } | null>(null)
-  const checkoutRecoveryIsChecking =
-    checkoutRecoveryResolution?.scope !== checkoutRecoveryScope
-  const checkoutRecoveryBlockingMessage =
-    checkoutRecoveryResolution?.scope === checkoutRecoveryScope
-      ? checkoutRecoveryResolution.blockingMessage
-      : null
-
-  useEffect(() => {
-    if (!cart.hydrated || authPending || paymentInFlightRef.current) return
-    if (!accountPubkey && !isGuestCheckout) return
-    let active = true
-    const resolveRecovery = async (): Promise<void> => {
-      const now = Date.now()
-      const found = await findCheckoutOrderRecoveryForPurchase({
-        purchase: selectedPurchase,
-        accountPubkey,
-        nowMs: now,
-      })
-      if (!active || authGenerationRef.current !== authGeneration) return
-      if (paymentInFlightRef.current) return
-      if (!found) {
-        setCheckoutRecoveryResolution({
-          scope: checkoutRecoveryScope,
-          blockingMessage: null,
-        })
-        return
-      }
-      const blockingMessage = found.ownsOrder
-        ? "A saved order must be continued in Orders before creating another order."
-        : "This cart has a saved order under another buyer session. Switch back to that session and recover it in Orders."
-      setCheckoutRecoveryResolution({
-        scope: checkoutRecoveryScope,
-        blockingMessage,
-      })
-      if (found.ownsOrder) {
-        void navigate({
-          to: "/orders",
-          search: {
-            order: found.order.orderId,
-            counterparty: found.order.merchantPubkey,
-          },
-          replace: true,
-        })
-      }
-    }
-    void resolveRecovery().catch(() => {
-      if (!active || authGenerationRef.current !== authGeneration) return
-      const blockingMessage =
-        "Order recovery state could not be checked. Reload before creating another order."
-      setCheckoutRecoveryResolution({
-        scope: checkoutRecoveryScope,
-        blockingMessage,
-      })
-      setError(blockingMessage)
+  const { checkoutRecoveryIsChecking, checkoutRecoveryBlockingMessage } =
+    useCheckoutOrderRecovery({
+      cartHydrated: cart.hydrated,
+      authPending,
+      accountPubkey,
+      isGuestCheckout,
+      authGeneration,
+      authGenerationRef,
+      paymentInFlightRef,
+      search,
+      selectedPurchase,
+      navigate,
+      setError,
     })
-    return () => {
-      active = false
-    }
-  }, [
-    accountPubkey,
-    authGeneration,
-    authPending,
-    cart.hydrated,
-    checkoutRecoveryScope,
-    isGuestCheckout,
-    navigate,
-    selectedPurchase,
-  ])
 
   return {
     search,

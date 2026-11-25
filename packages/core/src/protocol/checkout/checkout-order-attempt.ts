@@ -11,34 +11,35 @@ export type OrderAttemptLine = {
   quantity: number
 }
 
-function normalizedOrderAttemptLines(
+/** The lines as one string: lines with the same key buy the same things. */
+export function getOrderAttemptLinesKey(
   items: readonly OrderAttemptLine[]
-): string[] {
-  return items
-    .map((item) =>
-      JSON.stringify({
-        productId: item.productId,
-        familyProductId: item.familyProductId ?? null,
-        selectedSpecifications: [...(item.selectedSpecifications ?? [])].sort(
-          (left, right) =>
-            `${left.key}\u0000${left.value}`.localeCompare(
-              `${right.key}\u0000${right.value}`
-            )
-        ),
-        quantity: item.quantity,
-      })
-    )
-    .sort()
+): string {
+  return JSON.stringify(
+    items
+      .map((item) =>
+        JSON.stringify({
+          productId: item.productId,
+          familyProductId: item.familyProductId ?? null,
+          selectedSpecifications: [...(item.selectedSpecifications ?? [])].sort(
+            (left, right) =>
+              `${left.key}\u0000${left.value}`.localeCompare(
+                `${right.key}\u0000${right.value}`
+              )
+          ),
+          quantity: item.quantity,
+        })
+      )
+      .sort()
+  )
 }
 
 export function doesCartMatchOrderAttempt(
   cartItems: readonly OrderAttemptLine[],
   orderItems: readonly OrderAttemptLine[]
 ): boolean {
-  const cart = normalizedOrderAttemptLines(cartItems)
-  const order = normalizedOrderAttemptLines(orderItems)
   return (
-    cart.length === order.length && cart.every((line, i) => line === order[i])
+    getOrderAttemptLinesKey(cartItems) === getOrderAttemptLinesKey(orderItems)
   )
 }
 

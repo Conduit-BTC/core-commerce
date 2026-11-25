@@ -25,7 +25,7 @@ import {
 } from "./relay-time-limit"
 import type { CheckoutScope } from "./scope"
 
-type CheckoutMode = "checkout" | "order_first" | CheckoutZapMode
+type CheckoutMode = "order_first" | CheckoutZapMode
 
 export const CHECKOUT_PRICE_REFRESH_TIMEOUT_MS = 5_000
 
