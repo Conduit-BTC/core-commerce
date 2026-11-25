@@ -374,70 +374,70 @@ async function persistOwnContactListSnapshot(
   }
 ): Promise<AdmittedOwnContactListSnapshot> {
   const normalized = cloneOwnContactListSnapshot(snapshot)
-  const currentBeforeTransaction =
-    followListTestOverrides.loadOwnContactListSnapshot
-      ? await followListTestOverrides.loadOwnContactListSnapshot(
-          normalized.pubkey
-        )
-      : await loadOwnContactListSnapshotRow(normalized.pubkey)
-  const currentAdmission = currentBeforeTransaction
-    ? await admitPublicEvent(currentBeforeTransaction.event)
-    : null
-  const chooseAfterBaseCheck = (
-    current: CachedOwnContactListSnapshot | undefined
-  ): AdmittedOwnContactListSnapshot => {
-    if (
-      !!current !== !!currentBeforeTransaction ||
-      (current &&
-        currentBeforeTransaction &&
-        (currentAdmission?.status === "verified"
-          ? !sameSignedPublicEvent(currentAdmission.event, current.event)
-          : JSON.stringify(current) !==
-            JSON.stringify(currentBeforeTransaction)))
-    ) {
-      throw new ReplaceablePublishSafetyError(
-        "Refusing to replace follow-list evidence changed during verification."
-      )
-    }
-    if (
-      currentAdmission?.status === "unavailable" ||
-      currentAdmission?.status === "cancelled"
-    ) {
-      throw new FollowListEvidenceUnavailableError()
-    }
-    // Reuse only the admitted signed object. Sources, state, and timestamps
-    // belong to the row inside this transaction, including concurrent commits.
-    // A stable conclusively invalid row can be repaired by valid live evidence.
-    const admittedCurrent =
-      current && currentAdmission?.status === "verified"
-        ? { ...current, event: currentAdmission.event }
-        : undefined
-    const validCurrent = isValidOwnContactListSnapshot(
-      admittedCurrent,
-      normalized.pubkey
-    )
-      ? admittedCurrent
-      : undefined
-    if (validCurrent && options.expectedBaseEvent === null) {
-      throw new ReplaceablePublishSafetyError(
-        "Refusing to publish an initial follow list because a durable owner snapshot appeared after the read."
-      )
-    }
-    if (validCurrent && options.expectedBaseEvent) {
-      const strongestBeforeUpdate = selectLatestFollowListEvent([
-        validCurrent.event,
-        options.expectedBaseEvent,
-      ])
-      if (strongestBeforeUpdate?.id !== options.expectedBaseEvent.id) {
+  try {
+    const currentBeforeTransaction =
+      followListTestOverrides.loadOwnContactListSnapshot
+        ? await followListTestOverrides.loadOwnContactListSnapshot(
+            normalized.pubkey
+          )
+        : await loadOwnContactListSnapshotRow(normalized.pubkey)
+    const currentAdmission = currentBeforeTransaction
+      ? await admitPublicEvent(currentBeforeTransaction.event)
+      : null
+    const chooseAfterBaseCheck = (
+      current: CachedOwnContactListSnapshot | undefined
+    ): AdmittedOwnContactListSnapshot => {
+      if (
+        !!current !== !!currentBeforeTransaction ||
+        (current &&
+          currentBeforeTransaction &&
+          (currentAdmission?.status === "verified"
+            ? !sameSignedPublicEvent(currentAdmission.event, current.event)
+            : JSON.stringify(current) !==
+              JSON.stringify(currentBeforeTransaction)))
+      ) {
         throw new ReplaceablePublishSafetyError(
-          "Refusing to publish a follow-list replacement because the durable owner snapshot changed after the read."
+          "Refusing to replace follow-list evidence changed during verification."
         )
       }
+      if (
+        currentAdmission?.status === "unavailable" ||
+        currentAdmission?.status === "cancelled"
+      ) {
+        throw new FollowListEvidenceUnavailableError()
+      }
+      // Reuse only the admitted signed object. Sources, state, and timestamps
+      // belong to the row inside this transaction, including concurrent commits.
+      // A stable conclusively invalid row can be repaired by valid live evidence.
+      const admittedCurrent =
+        current && currentAdmission?.status === "verified"
+          ? { ...current, event: currentAdmission.event }
+          : undefined
+      const validCurrent = isValidOwnContactListSnapshot(
+        admittedCurrent,
+        normalized.pubkey
+      )
+        ? admittedCurrent
+        : undefined
+      if (validCurrent && options.expectedBaseEvent === null) {
+        throw new ReplaceablePublishSafetyError(
+          "Refusing to publish an initial follow list because a durable owner snapshot appeared after the read."
+        )
+      }
+      if (validCurrent && options.expectedBaseEvent) {
+        const strongestBeforeUpdate = selectLatestFollowListEvent([
+          validCurrent.event,
+          options.expectedBaseEvent,
+        ])
+        if (strongestBeforeUpdate?.id !== options.expectedBaseEvent.id) {
+          throw new ReplaceablePublishSafetyError(
+            "Refusing to publish a follow-list replacement because the durable owner snapshot changed after the read."
+          )
+        }
+      }
+      return chooseStrongestOwnContactListSnapshot(validCurrent, normalized)
     }
-    return chooseStrongestOwnContactListSnapshot(validCurrent, normalized)
-  }
 
-  try {
     let chosen: AdmittedOwnContactListSnapshot
     if (followListTestOverrides.putOwnContactListSnapshot) {
       const current = followListTestOverrides.loadOwnContactListSnapshot

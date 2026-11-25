@@ -55,6 +55,7 @@ import type {
 } from "../ports/owner-relay-list-evidence-repository"
 import { createDexieOwnerRelayListEvidenceRepository } from "../../platform-web/storage-dexie/owner-relay-list-evidence-repository"
 import { assertTimestamp } from "../../protocol/network/account-network-local-state"
+import { AccountNetworkMutationError } from "../../protocol/network/account-network-mutation"
 
 const MAX_OWNER_NETWORK_DISCOVERY_RELAYS = 8
 
@@ -565,7 +566,10 @@ export function applyOwnerRelayListDistributionStage(
     input.publishRelayUrls
   )
   if (publishRelayUrls.length === 0) {
-    throw new Error("Owner relay-list pending work requires publish targets")
+    throw new AccountNetworkMutationError(
+      "no_publish_targets",
+      "Owner relay-list pending work requires publish targets"
+    )
   }
   const relayOutcomes = normalizeRelayOutcomes(
     publishRelayUrls,

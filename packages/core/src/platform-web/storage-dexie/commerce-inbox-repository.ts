@@ -58,9 +58,10 @@ export function reconcileRecentHistoryTransaction(
   return this.store.database.transaction("rw", ranges, async () => {
     this.assertCurrent()
     const stored = await ranges.get(id)
-    if (stored?.recentReadKey === recentReadKey || (!stored && !restart)) return
+    if (stored?.recentReadKey === recentReadKey) return
     // A changed capped/incomplete window may conceal a gap above the saved
     // cursor. Revisit from the top; unchanged windows preserve paging progress.
+    // A first window seeds the source's range row, complete or not.
     await ranges.put({
       ...(stored ?? {
         id,
@@ -68,7 +69,7 @@ export function reconcileRecentHistoryTransaction(
         relayUrl,
         status: "partial" as const,
         observedAt: Date.now(),
-        observedCount: 0,
+        observedCount: result.events.length,
         historyAttempted: false,
       }),
       ...(restart

@@ -258,18 +258,16 @@ export async function fetchMerchantShippingSettings(
       )
     const latest = selectMerchantShippingEvent(admitted.events, owner)
     if (!latest) {
-      // Another tab may have retained a revision while this read was pending.
+      // Another tab may have retained or removed a revision while this read
+      // was pending; answer from what is stored now.
       try {
         const stored = await loadMerchantShippingSettingsEvidenceRow(
           owner,
           evidenceDb
         )
-        if (stored) {
-          retained = await admitMerchantShippingEvidence(
-            stored.signedEvent,
-            owner
-          )
-        }
+        retained = stored
+          ? await admitMerchantShippingEvidence(stored.signedEvent, owner)
+          : null
       } catch (error) {
         return shippingEvidenceReadFailure(error)
       }
