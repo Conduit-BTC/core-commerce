@@ -45,12 +45,23 @@ say `apps/`). Summary, so the sections can be read as history:
   3. A buyer's payment secret making the merchant side paid (logged under
      the payment evidence change).
   4. The display copies blocked by the root name list.
-- Next to fix (no decision needed): one failed confirmation publish stops
-  the rest of a `verifyMerchantPaymentCandidates` pass; `findCandidate`
-  does not check the order id; `hasAcceptedInvoiceInEncryptedHistory`
-  compares invoices exactly; the seller app's NWC relay message; the image
-  URL https hint; checkout-link spec tags always reading "changed"; one
-  malformed cart line hiding the whole cart.
+- Fixed 2026-11-26 (known-issues-3): one failed paid-update publish
+  stopping a whole `verifyMerchantPaymentCandidates` pass; `findCandidate`
+  not checking the order id; `hasAcceptedInvoiceInEncryptedHistory`
+  comparing exactly; one malformed cart line hiding the cart (now set aside
+  and kept; nothing tells the user yet); checkout-link spec tags always
+  reading "changed"; the seller app's raw NWC relay error; the image URL
+  https hint only after typing; dev servers bound to the LAN; "Some recent
+  order updates may be missing" staying up after every send (the app's own
+  queued copy waited for the next 30 s read).
+- Next to fix (no decision needed): one failed background inbox read keeps
+  the notice up until a manual Retry (`react/useCommerceInbox.ts`); the
+  seller Orders page has no first-read hold (`useMerchantOrders.ts`); after
+  a failed cart write a purchase removes lines only in memory; the two seller
+  Lightning-address normalisers differ; `installCheckoutIntentPurchase`
+  returns "unchanged" after refreshing.
+- Decision for the owner (new): tell the shopper when a cart line could not
+  be read and was set aside?
 
 ## Triage (2026-11-23)
 
