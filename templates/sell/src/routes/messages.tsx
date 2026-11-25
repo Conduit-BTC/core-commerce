@@ -142,8 +142,9 @@ function MessagesWorkspace() {
   const optimisticMessages = optimisticMessageQueue.messages
   const removeOptimisticMessage = optimisticMessageQueue.remove
 
-  // Network settings is the only surface that publishes or repairs the
-  // NIP-17 inbox declaration; this route only reflects readiness (CND-208).
+  // Network settings publishes and repairs the NIP-17 inbox declaration, and
+  // publishing a product sets one up for a seller who has none; this route
+  // only reflects readiness (CND-208).
   const dmReadiness = useInboxDeclaration(accountPubkey, {
     enabled: signerConnected && session.relaySettingsReady,
     relayScope: session.relayScope,

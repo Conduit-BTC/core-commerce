@@ -41,30 +41,21 @@ export function getCheckoutBuyerIdentity(
 }
 
 /**
- * The accepted order no longer needs checkout recovery: clear its marker and
- * forget the attempt, unless the buyer session changed on the way.
+ * The accepted order's cart purchase is consumed, so checkout recovery has
+ * nothing left to do: clear its marker and forget the attempt. Callers check
+ * the buyer session before they consume (a change there leaves both the
+ * purchase and the marker for Orders); once consumed, the marker goes
+ * whatever the session is now, so it never points at a purchase that left
+ * the cart.
  */
 export async function resolveCheckoutOrderAttempt(
-  scope: CheckoutScope,
-  orderId: string,
-  isCurrent: () => boolean = scope.shouldContinueBuyerSession
+  orderId: string
 ): Promise<void> {
-  if (!isCurrent()) {
-    throw new Error(
-      "The accepted order remains recoverable because the buyer session changed."
-    )
-  }
   const resolved = await patchOrderLifecycle(orderId, {
     checkoutRecoveryPending: false,
   })
   if (!resolved) {
     throw new Error("The accepted order recovery state could not be saved.")
-  }
-  if (!isCurrent()) {
-    await patchOrderLifecycle(orderId, { checkoutRecoveryPending: true })
-    throw new Error(
-      "The accepted order remains recoverable because the buyer session changed."
-    )
   }
   forgetCheckoutOrderAttempt(orderId)
 }
@@ -114,12 +105,11 @@ export function subscribeCheckoutHandOffs(
 
 /** Resolve the attempt once the payment has made progress; false when it has not. */
 export async function resolveCheckoutOrderAttemptAfterPaymentProgress(
-  scope: CheckoutScope,
   orderId: string
 ): Promise<boolean> {
   const current = await getOrderLifecycle(orderId).catch(() => undefined)
   if (!current || !hasCheckoutPaymentProgress(current)) return false
-  await resolveCheckoutOrderAttempt(scope, orderId)
+  await resolveCheckoutOrderAttempt(orderId)
   return true
 }
 

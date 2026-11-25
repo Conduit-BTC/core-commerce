@@ -590,7 +590,7 @@ export async function payCheckoutNow(
       (scope.deps?.runOrderPayment ?? runOrderPayment)(serviceCtx).then(
         async () => {
           await purchaseCleanup
-          await resolveCheckoutOrderAttemptAfterPaymentProgress(scope, orderId)
+          await resolveCheckoutOrderAttemptAfterPaymentProgress(orderId)
         }
       )
     )

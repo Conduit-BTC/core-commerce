@@ -116,8 +116,6 @@ export interface CheckoutScope {
   /** LNURL-pay metadata for the address, from the shared cache while fresh. */
   getFreshLnurlMetadata: (lud16: string) => Promise<LnurlPayMetadata>
   hasWebLN: () => boolean
-  /** Shows a reviewed rate on the next render; authorizes nothing. */
-  showReviewedRate: (rate: PricingRateInput) => void
   /** Marks the shipping options read stale so the screen reads them again. */
   refreshShippingOptions: () => void
   navigate: CheckoutNavigate

@@ -359,8 +359,9 @@ function MessagesWorkspace() {
 
   const activeTab = search.tab ?? "merchants"
 
-  // Network settings is the only surface that publishes or repairs the
-  // NIP-17 inbox declaration; this route only reflects readiness (CND-208).
+  // Network settings publishes and repairs the NIP-17 inbox declaration, and
+  // checkout sets one up for a signed-in buyer who has none; this route only
+  // reflects readiness (CND-208).
   const dmReadiness = useInboxDeclaration(accountPubkey, {
     enabled: signerConnected && session.relaySettingsReady,
     relayScope: session.relayScope,

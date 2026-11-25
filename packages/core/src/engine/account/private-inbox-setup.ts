@@ -55,6 +55,18 @@ export interface EnsurePrivateInboxDependencies {
   reconcileOptions?: ReconcileAccountNetworkPreferencesOptions
   publish?: typeof publishAccountNetworkMutation
   mutation?: AccountNetworkMutationDependencies
+  /** The lock the browser's tabs share; defaults to Web Locks. */
+  requestLock?: <T>(name: string, run: () => Promise<T>) => Promise<T>
+}
+
+/** Web Locks across this browser's tabs; without them, this tab's run alone. */
+function requestBrowserLock<T>(
+  name: string,
+  run: () => Promise<T>
+): Promise<T> {
+  return typeof navigator !== "undefined" && navigator.locks
+    ? navigator.locks.request(name, run)
+    : run()
 }
 
 interface EnsurePrivateInboxInput {
@@ -252,6 +264,8 @@ const inFlight = new Map<string, Promise<EnsurePrivateInboxOutcome>>()
  * mutation path, listing the app's default private inbox relays. Incomplete
  * lookups, signed-empty and malformed declarations are never published over.
  * Concurrent calls for one account share a single run and one signer request.
+ * The browser's tabs take turns: a tab that waited finds the declaration the
+ * other tab staged (shared storage) and signs nothing.
  */
 export function ensurePrivateInbox(
   input: EnsurePrivateInboxInput
@@ -265,9 +279,22 @@ export function ensurePrivateInbox(
   }
   const running = inFlight.get(pubkey)
   if (running) return running
-  const run = runEnsurePrivateInbox(pubkey, input).finally(() => {
-    if (inFlight.get(pubkey) === run) inFlight.delete(pubkey)
-  })
+  const requestLock = input.dependencies?.requestLock ?? requestBrowserLock
+  const run = requestLock(`conduit:private-inbox-setup:${pubkey}`, () =>
+    runEnsurePrivateInbox(pubkey, input)
+  )
+    .catch((): EnsurePrivateInboxOutcome => ({
+      status: "failed",
+      message: "The private inbox could not be set up.",
+    }))
+    .finally(() => {
+      if (inFlight.get(pubkey) === run) inFlight.delete(pubkey)
+    })
   inFlight.set(pubkey, run)
   return run
+}
+
+/** Forget this tab's running setups, as another tab would see them (tests). */
+export function __resetPrivateInboxSetupForTests(): void {
+  inFlight.clear()
 }

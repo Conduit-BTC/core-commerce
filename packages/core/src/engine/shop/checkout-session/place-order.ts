@@ -270,12 +270,14 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
       search: { order: orderId, counterparty: selectedMerchant },
       replace: true,
     })
-    // On failure the durable recovery marker remains available in Orders.
+    // The session check above is the last one: nothing is awaited between it
+    // and the consume, and once the purchase is consumed the marker goes as
+    // well. On failure the durable recovery marker remains available in Orders.
     trackCheckoutHandOff(
       orderId,
       (async () => {
         if (purchaseClaim) await cart.consumePurchase(purchaseClaim)
-        await resolveCheckoutOrderAttempt(scope, orderId)
+        await resolveCheckoutOrderAttempt(orderId)
       })()
     )
   } catch (e) {
@@ -313,9 +315,7 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
           )
         : true
       if (consumed)
-        await resolveCheckoutOrderAttempt(scope, publishedOrderId).catch(
-          () => {}
-        )
+        await resolveCheckoutOrderAttempt(publishedOrderId).catch(() => {})
       paymentInFlightRef.current = false
 
       void navigate({

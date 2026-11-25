@@ -36,8 +36,7 @@ export const CHECKOUT_PRICE_REFRESH_TIMEOUT_MS = 5_000
 export async function assertCheckoutItemsAvailable(
   scope: CheckoutScope,
   checkoutMode: CheckoutMode,
-  rateInput: PricingRateInput = scope.rateQuery.data ?? null,
-  rateEvidenceRefresh?: { reviewedRateInput: PricingRateInput }
+  rateInput: PricingRateInput = scope.rateQuery.data ?? null
 ): Promise<Extract<CheckoutAuthorizationResult, { status: "ok" }>> {
   const {
     rawCheckoutItems,
@@ -94,12 +93,6 @@ export async function assertCheckoutItemsAvailable(
         relayTimeoutMs
       ),
     rateInput,
-    ...(rateEvidenceRefresh
-      ? {
-          allowPricingRateEvidenceRefresh: true,
-          reviewedRateInput: rateEvidenceRefresh.reviewedRateInput,
-        }
-      : {}),
     destination: {
       country: shipping.country,
       subdivision: shipping.state,
@@ -107,11 +100,6 @@ export async function assertCheckoutItemsAvailable(
     },
   })
   if (authorization.status === "changed") {
-    if (rateEvidenceRefresh && rateInput && typeof rateInput === "object") {
-      // Show the refreshed price that needs review on the next render.
-      // This display refresh does not authorize a payment or save a quote.
-      scope.showReviewedRate(rateInput)
-    }
     scope.refreshShippingOptions()
 
     throw new Error(

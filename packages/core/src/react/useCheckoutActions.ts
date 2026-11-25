@@ -17,7 +17,6 @@ import {
   type CheckoutScope,
 } from "../engine/shop/checkout-session/index"
 import { consumeHudZapIntent } from "../engine/shop/hud-zap-intent"
-import { getBtcUsdRateQueryKey } from "../platform-web/rates/btc-usd-rate"
 import { writeCheckoutShippingSession } from "../platform-web/storage/checkout-session-store"
 import { deriveCheckoutAutoZapState } from "../protocol/checkout/checkout-eligibility"
 import {
@@ -298,9 +297,6 @@ export function useCheckoutActions(
     ensureBuyerPrivateInbox,
     getFreshLnurlMetadata,
     hasWebLN,
-    showReviewedRate: (rate) => {
-      queryClient.setQueryData(getBtcUsdRateQueryKey(), rate)
-    },
     refreshShippingOptions: () => {
       void queryClient.invalidateQueries({
         queryKey: ["canonicalShippingOptions"],

@@ -1,9 +1,10 @@
-import { defaultClientConditions, defineConfig } from "vite"
+import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react-swc"
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite"
 import { resolve } from "path"
 import { fileURLToPath } from "node:url"
 import { createConduitBuildContract } from "../../scripts/vite/build_info.ts"
+import { coreResolveConditions } from "../../scripts/vite/core_conditions.ts"
 import { createRepositoryContributorsPlugin } from "../../scripts/vite/repository_contributors.ts"
 import { createThemeBootstrapPlugin } from "../../scripts/vite/theme_bootstrap.ts"
 
@@ -20,13 +21,9 @@ export default defineConfig(({ command }) => ({
     buildContract.deploymentManifestPlugin,
   ],
   resolve: {
-    // A build consumes @conduit/core as the built package (packages/core/dist,
-    // through the "conduit-built" condition in its exports map), the way an
-    // app outside this repository would. The dev server reads its source.
-    conditions:
-      command === "build"
-        ? ["conduit-built", ...defaultClientConditions]
-        : [...defaultClientConditions],
+    // A build consumes @conduit/core as built (packages/core/dist) and stops
+    // when it is missing; the dev server reads its source.
+    conditions: coreResolveConditions(command),
     dedupe: ["react", "react-dom"],
     alias: {
       "@": resolve(appDir, "./src"),

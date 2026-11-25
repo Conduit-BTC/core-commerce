@@ -12,6 +12,7 @@ import {
   __resetAccountNetworkMutationLocksForTests,
   __resetInboxDeclarationCache,
   __resetOwnerRelayListEvidenceForTests,
+  __resetPrivateInboxSetupForTests,
   admitPublicEvent,
   createInMemoryAccountNetworkLocalStateRepository,
   createInMemoryAccountNetworkMutationRepository,
@@ -237,6 +238,56 @@ describe("ensurePrivateInbox", () => {
 
     expect(first.status).toBe("created")
     expect(second).toEqual(first)
+    expect(test.signed).toHaveLength(1)
+  })
+
+  it("known issues 16: two tabs at once take turns; the second finds the first's declaration and signs nothing (was: each tab signed one)", async () => {
+    const test = harness()
+    // The tabs' shared lock: each run starts once the one before it ended.
+    const tails = new Map<string, Promise<unknown>>()
+    const requestLock = <T>(name: string, run: () => Promise<T>) => {
+      const next = (tails.get(name) ?? Promise.resolve()).then(run, run)
+      tails.set(
+        name,
+        next.catch(() => undefined)
+      )
+      return next
+    }
+    const dependencies = { ...test.dependencies, requestLock }
+    // The first tab's signer prompt stays open until the second tab started.
+    let atSigner!: () => void
+    const signing = new Promise<void>((resolve) => (atSigner = resolve))
+    let approve!: () => void
+    const approved = new Promise<void>((resolve) => (approve = resolve))
+    const firstTabSigner: NostrEventSigner = {
+      ...test.signer,
+      signEvent: async (event) => {
+        atSigner()
+        await approved
+        return test.signer.signEvent(event)
+      },
+    }
+
+    const first = ensurePrivateInbox({
+      pubkey,
+      signer: firstTabSigner,
+      dependencies,
+    })
+    await signing
+    // Another tab shares no run with this one.
+    __resetPrivateInboxSetupForTests()
+    const second = ensurePrivateInbox({
+      pubkey,
+      signer: test.signer,
+      dependencies,
+    })
+    approve()
+
+    expect((await first).status).toBe("created")
+    expect(await second).toEqual({
+      status: "already_ready",
+      relayUrls: [relayA],
+    })
     expect(test.signed).toHaveLength(1)
   })
 

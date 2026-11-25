@@ -10,6 +10,7 @@ export {
 } from "./engine/account/account-network-mutation"
 export { readLatestFollowLists } from "./engine/account/follows"
 export {
+  __resetPrivateInboxSetupForTests,
   defaultPrivateInboxRelayUrls,
   ensurePrivateInbox,
   type EnsurePrivateInboxDependencies,
@@ -132,10 +133,7 @@ export {
   RelayPublishDiagnosticsError,
 } from "./engine/runtime/relay-publish"
 export { authorizeCurrentCheckoutItems } from "./engine/shop/checkout-authorization"
-export {
-  findCheckoutOrderRecoveryForPurchase,
-  resolveCheckoutOrderAttempt,
-} from "./engine/shop/checkout-session/order-attempt"
+export { findCheckoutOrderRecoveryForPurchase } from "./engine/shop/checkout-session/order-attempt"
 export { payCheckoutNow } from "./engine/shop/checkout-session/pay-now"
 export { placeCheckoutOrder } from "./engine/shop/checkout-session/place-order"
 export type {

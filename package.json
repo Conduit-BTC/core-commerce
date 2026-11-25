@@ -58,7 +58,7 @@
     "lint": "bun run --filter './packages/*' --filter './templates/*' lint",
     "telemetry:check": "bun scripts/ci/check_telemetry_policy.ts",
     "relay:check": "bun scripts/ci/check_relay_policy.ts",
-    "smoke:nip42": "bun scripts/smoke/nip42_protected_read.ts",
+    "smoke:nip42": "MODE=mock VITE_E2E_RELAY_URL=ws://127.0.0.1:17842 bun scripts/smoke/nip42_protected_read.ts",
     "test": "bun test",
     "clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules templates/*/node_modules",
     "dev:ui": "bun run --filter @conduit/template-shop dev:ui",

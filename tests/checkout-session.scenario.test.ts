@@ -59,7 +59,6 @@ import {
   placeCheckoutOrder,
   prepareCartFulfillment,
   rememberCheckoutOrderAttempt,
-  resolveCheckoutOrderAttempt,
   runOrderPayment,
   type BuyerOrderCart,
   type CartItem,
@@ -777,9 +776,6 @@ function render(options: RenderOptions) {
       return LNURL_METADATA
     },
     hasWebLN: () => false,
-    showReviewedRate: () => {
-      throw new Error("No scenario reviews a refreshed rate.")
-    },
     refreshShippingOptions: () => {
       events.shippingRefreshes += 1
     },
@@ -1879,9 +1875,8 @@ describe("T7 an interrupted checkout found on reload", () => {
     expect(scope.paymentInFlight.current).toBe(false)
   })
 
-  it("PINNED: when the session changes while the recovery marker is cleared, the marker is put back after the cart was already consumed", async () => {
+  it("known issues 16: when the session changes once the cart was consumed, the marker is cleared all the same, so it never points at a purchase that left the cart (was pinned: the marker was put back)", async () => {
     let consumed = false
-    let checksAfterConsume = 0
     const trace: Trace = []
     const cart: BuyerOrderCart = {
       items: [cartItem(ebook)],
@@ -1899,31 +1894,25 @@ describe("T7 an interrupted checkout found on reload", () => {
       items: [cartItem(ebook)],
       listings: [ebook],
       cart,
-      session: () => {
-        if (!consumed) return true
-        checksAfterConsume += 1
-        return checksAfterConsume === 1
-      },
+      // The buyer session is current until the purchase is consumed.
+      session: () => !consumed,
     })
 
     await placeCheckoutOrder(scope)
     const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
-    await eventually(() => expect(checksAfterConsume).toBe(2))
     await eventually(async () => {
-      expect((await saved(orderId))?.checkoutRecoveryPending).toBe(true)
+      expect((await saved(orderId))?.checkoutRecoveryPending).toBe(false)
     })
     expect(trace).toEqual(["consume"])
-    expect(attempts()).toContain(orderId)
-
-    // The same rule, called directly: a session change between the two checks.
-    let calls = 0
-    await expect(
-      resolveCheckoutOrderAttempt(scope, orderId, () => ++calls === 1)
-    ).rejects.toThrow(
-      "The accepted order remains recoverable because the buyer session changed."
-    )
-    expect((await saved(orderId))?.checkoutRecoveryPending).toBe(true)
-    expect(attempts()).toContain(orderId)
+    expect(attempts()).not.toContain(orderId)
+    // The same lines put in the cart again are a new purchase: this order
+    // does not block it, and Orders would not consume it.
+    const found = await findCheckoutOrderRecoveryForPurchase({
+      purchase: scope.selectedPurchase,
+      accountPubkey: BUYER,
+      nowMs: Date.now(),
+    })
+    expect(found?.order.orderId).not.toBe(orderId)
   })
 })
 
