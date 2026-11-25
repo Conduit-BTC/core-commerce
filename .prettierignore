@@ -9,8 +9,7 @@ bun.lock
 **/*.gen.ts
 **/routeTree.gen.ts
 # Generated compact GeoNames place indexes and source manifest.
-apps/merchant/public/places/**/*.json
 templates/sell/public/places/**/*.json
-# Conduit's overlay copies apps/merchant/index.html byte for byte (bun run
-# conduit:check); that file predates the formatting rules.
+# Conduit's overlay holds apps/merchant/index.html as it was (apps-archive);
+# that file predates the formatting rules.
 conduit/sell/index.html

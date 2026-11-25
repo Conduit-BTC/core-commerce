@@ -1057,7 +1057,7 @@ function notConfiguredError(key: string): Error {
   return new Error(
     `@conduit/core is not configured: config.${key} was read before configure() was called. ` +
       "Call configure(defineConduitConfig({ ... })) from the first module the app's entry file imports " +
-      "(see apps/market/src/env.ts). Tests and scripts get a configured core from scripts/support/configure_core.ts " +
+      "(see templates/shop/src/env.ts). Tests and scripts get a configured core from scripts/support/configure_core.ts " +
       "(preloaded by `bun test` through bunfig.toml)."
   )
 }
