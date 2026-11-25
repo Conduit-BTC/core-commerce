@@ -35,6 +35,9 @@ type SwappedTable =
   | "commerceInboxKeys"
   | "productListingOutbox"
   | "localProductWriteIntents"
+  | "productDeletionOutbox"
+  | "localProductWriteFrontiers"
+  | "products"
 
 /**
  * Swap the inventory, stock checkpoint, tombstone and inbox-key tables (plus

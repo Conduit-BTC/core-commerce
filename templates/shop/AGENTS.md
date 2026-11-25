@@ -60,7 +60,8 @@ to other devices on your network (a phone, say), add `--host`:
   each side can find the other's inbox) and messages for inboxes on those
   relays.
 - `VITE_LIGHTNING_NETWORK`: `mainnet` (default), `signet`, `testnet` or
-  `mock`. `.env.mock` sets `mock` for `--mode mock`.
+  `mock`. `.env.mock` sets `mock` for `--mode mock`. Any other value stops
+  the app at start-up with an error naming the setting.
 - `VITE_E2E_RELAY_URL`: mock mode only. When set to a loopback `ws://`
   relay with `--mode mock`, every read and write goes to that relay alone.
 - `VITE_APP_VERSION`, `VITE_SOURCE_URL`: optional, shown on the About page.

@@ -637,6 +637,9 @@ export async function payCheckoutNow(
     // sending a second order for this purchase, even if it is still in the
     // cart because consuming it failed here.
     if (acceptedOrder && publishedOrderId) {
+      // The order is on a relay and the session is current, as on success:
+      // its delivery details no longer belong in the checkout draft.
+      clearCheckoutShippingSession()
       if (purchaseClaim && !purchaseConsumeStarted)
         await cart.consumePurchase(purchaseClaim).catch(() => {})
       paymentInFlightRef.current = false

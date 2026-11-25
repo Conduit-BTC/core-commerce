@@ -1,8 +1,9 @@
 /**
- * What two seller-app surfaces say (2026-11-25 paid-run findings): the
+ * What some seller-app surfaces say (2026-11-25 paid-run findings): the
  * header's account name for a seller with no profile yet
- * (`templates/sell/src/components/MerchantHeader.tsx`), and the dashboard's
- * order cards (`templates/sell/src/lib/order-phase.ts`).
+ * (`templates/sell/src/components/MerchantHeader.tsx`), the dashboard's
+ * order cards (`templates/sell/src/lib/order-phase.ts`), and the Orders
+ * page's "Awaiting invoice" card (`useMerchantOrders`).
  */
 import { describe, expect, it } from "bun:test"
 import {
@@ -10,6 +11,7 @@ import {
   type ParsedOrderMessage,
 } from "../packages/core/src/internal"
 import { formatNpub } from "../packages/core/src/protocol/kernel/format"
+import { isMerchantConversationAwaitingInvoice } from "../packages/core/src/protocol/orders/merchant-order-phase"
 import { buildMerchantConversationSummaries } from "../packages/core/src/protocol/orders/order-conversation-projections"
 import { getMerchantAccountName } from "../templates/sell/src/components/MerchantHeader"
 import { getDashboardOrderCounts } from "../templates/sell/src/lib/order-phase"
@@ -110,5 +112,33 @@ describe("the seller dashboard's order cards", () => {
       paidFulfill: 1,
       emptyNote: null,
     })
+  })
+})
+
+describe("the Orders page's Awaiting invoice card", () => {
+  it("counts only open, unpaid orders with no invoice, not closed or shipped ones", () => {
+    const conversations = buildMerchantConversationSummaries(
+      [
+        placed("new"),
+        placed("accepted"),
+        status("accepted", "accepted"),
+        placed("cancelled"),
+        status("cancelled", "cancelled"),
+        placed("complete"),
+        status("complete", "complete"),
+        placed("delivered"),
+        status("delivered", "delivered"),
+        placed("shipped"),
+        status("shipped", "shipped"),
+      ],
+      merchant
+    )
+    expect(conversations).toHaveLength(6)
+    expect(
+      conversations
+        .filter(isMerchantConversationAwaitingInvoice)
+        .map((conversation) => conversation.orderId)
+        .sort()
+    ).toEqual(["accepted", "new"])
   })
 })

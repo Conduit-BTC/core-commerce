@@ -402,6 +402,32 @@ describe("first-party app configuration", () => {
     ).toEqual(CANONICAL_ZAP_PUBLIC_RELAYS)
   })
 
+  test("accepts only the four Lightning networks and names the setting otherwise", () => {
+    for (const network of ["mainnet", "signet", "testnet", "mock"] as const) {
+      expect(firstParty({ lightningNetwork: network }).lightningNetwork).toBe(
+        network
+      )
+    }
+    for (const typo of ["mainet", "Mainnet", "mocks", "regtest", "true"]) {
+      expect(() => firstParty({ lightningNetwork: typo })).toThrow(
+        `@conduit/core config: lightningNetwork must be one of "mainnet", "signet", "testnet", "mock", not ${JSON.stringify(typo)}. ` +
+          "An app reads it from its environment (VITE_LIGHTNING_NETWORK); leave it unset for mainnet."
+      )
+    }
+    expect(() =>
+      defineConduitConfig({
+        network: { defaultRelay: "wss://relay.shop.example" },
+        lightningNetwork: "livenet" as unknown as "mainnet",
+      })
+    ).toThrow(/lightningNetwork must be one of/)
+    expect(firstParty({ lightningNetwork: " mock " }).lightningNetwork).toBe(
+      "mock"
+    )
+    expect(firstParty({ lightningNetwork: "" }).lightningNetwork).toBe(
+      "mainnet"
+    )
+  })
+
   test("maps the Lightning network, pricing policy and compatibility lane", () => {
     expect(firstParty({ lightningNetwork: "mock" }).lightningNetwork).toBe(
       "mock"

@@ -600,9 +600,35 @@ const CHECKOUT_FLOWS = Object.keys({
   pay_now: true,
   order_first: true,
 } satisfies Record<ConduitCheckoutFlow, true>) as ConduitCheckoutFlow[]
+type LightningNetwork = ConduitConfig["lightningNetwork"]
+const LIGHTNING_NETWORKS = Object.keys({
+  mainnet: true,
+  signet: true,
+  testnet: true,
+  mock: true,
+} satisfies Record<LightningNetwork, true>) as LightningNetwork[]
 
 function quotedList(values: readonly string[]): string {
   return values.map((value) => JSON.stringify(value)).join(", ")
+}
+
+/**
+ * The money mode. Unset or "" is mainnet; any other value must be one of the
+ * four modes, so a misspelt value stops the app instead of running it in a
+ * mode nobody chose.
+ */
+function resolveLightningNetwork(value: unknown): LightningNetwork {
+  const network = typeof value === "string" ? value.trim() : value
+  if (network === undefined || network === null || network === "") {
+    return "mainnet"
+  }
+  if (!LIGHTNING_NETWORKS.includes(network as LightningNetwork)) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} lightningNetwork must be one of ${quotedList(LIGHTNING_NETWORKS)}, not ${JSON.stringify(value)}. ` +
+        "An app reads it from its environment (VITE_LIGHTNING_NETWORK); leave it unset for mainnet."
+    )
+  }
+  return network as LightningNetwork
 }
 
 function resolveBooleanSetting(
@@ -992,7 +1018,7 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
     dmCompatibilityOrderRoutingEnabled,
     zapRelayUrls: uniqueConfiguredRelayUrls(zapPublicRelays),
     cacheApiUrl: input.cacheApiUrl?.trim() || null,
-    lightningNetwork: input.lightningNetwork || "mainnet",
+    lightningNetwork: resolveLightningNetwork(input.lightningNetwork),
     nip89RelayHint:
       uniqueConfiguredRelayUrls([network.nip89RelayHint ?? ""])[0] ??
       uniqueConfiguredRelayUrls(registryUrls((relay) => relay.write))[0] ??
@@ -1198,8 +1224,8 @@ export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
       additionalCommerceRelays: parseRelayList(env.commerceRelayUrls),
       nip89RelayHint: env.nip89RelayHint,
     },
-    lightningNetwork: (env.lightningNetwork ||
-      "mainnet") as ConduitConfig["lightningNetwork"],
+    // Checked by defineConduitConfig, which names the variable on a bad value.
+    lightningNetwork: env.lightningNetwork as LightningNetwork,
     cacheApiUrl: env.cacheApiUrl,
     checkoutPricingPolicy:
       env.checkoutPricingPolicy === "invoice-historical-1pct-v1"

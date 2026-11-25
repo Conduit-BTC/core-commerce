@@ -21,9 +21,8 @@ import type { MerchantOrderAuthority } from "../engine/merchant/fulfilment/index
 import { prepareProtectedReadRefreshState } from "../engine/runtime/protected-read-state"
 import { getProductImageCandidates } from "../protocol/catalog/product-event"
 import {
-  getMerchantConversationCommunication,
-  getMerchantOrderSummary,
   isMerchantConversationActiveFulfillment,
+  isMerchantConversationAwaitingInvoice,
   isMerchantGuestOrder,
 } from "../protocol/orders/merchant-order-phase"
 import { hasWebLN } from "../wallets/webln/webln"
@@ -336,22 +335,7 @@ export function useMerchantOrders() {
   }, [orderProductsQuery.data])
 
   const awaitingInvoiceCount = useMemo(
-    () =>
-      conversations.filter((conversation) => {
-        const summary = getMerchantOrderSummary(conversation)
-        if (
-          getMerchantConversationCommunication(conversation) !==
-          "nostr_replyable"
-        ) {
-          return false
-        }
-        return (
-          !summary.invoiceSent &&
-          !summary.paymentProofReceived &&
-          !summary.externalPaymentReportReceived &&
-          !summary.paymentConfirmed
-        )
-      }).length,
+    () => conversations.filter(isMerchantConversationAwaitingInvoice).length,
     [conversations]
   )
   const activeFulfillmentCount = useMemo(

@@ -1204,6 +1204,49 @@ describe("known issues 5: a failure after a relay accepted the order", () => {
   })
 })
 
+describe("known issues 6: pay now's shipping draft after a failure", () => {
+  it("clears the draft when the failure comes after a relay accepted the order, as success does", async () => {
+    const trace: Trace = []
+    const { scope, events } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed"),
+    })
+    sessionStore.setItem(SHIPPING_DRAFT_KEY, "{}")
+    sessionStore.onRemove = (key) => {
+      if (key === SHIPPING_DRAFT_KEY) trace.push("draft cleared")
+    }
+
+    await payCheckoutNow(scope)
+
+    expect(trace.slice(-4)).toEqual([
+      "publish",
+      "draft cleared",
+      "consume",
+      "navigate",
+    ])
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBeNull()
+    expect(events.navigations).toHaveLength(1)
+  })
+
+  it("keeps the draft when no relay accepted the order", async () => {
+    const trace: Trace = []
+    const { scope } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      trace,
+      publisher: orderPublisher(trace, "write_started"),
+    })
+    sessionStore.setItem(SHIPPING_DRAFT_KEY, "{}")
+
+    await payCheckoutNow(scope)
+
+    expect(trace).toContain("publish")
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBe("{}")
+  })
+})
+
 // --- T2 ----------------------------------------------------------------------
 
 describe("T2 pay later, signed in, physical, address covered", () => {

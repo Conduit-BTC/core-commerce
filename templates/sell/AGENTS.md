@@ -54,7 +54,8 @@ to other devices on your network (a phone, say), add `--host`:
 - `VITE_SECOND_INBOX_RELAY_URL` (optional): one more `wss://` relay URL
   that new private inboxes list beside the default relay.
 - `VITE_LIGHTNING_NETWORK`: `mainnet` (default), `signet`, `testnet` or
-  `mock`. `.env.mock` sets `mock` for `--mode mock`.
+  `mock`. `.env.mock` sets `mock` for `--mode mock`. Any other value stops
+  the app at start-up with an error naming the setting.
 - `VITE_E2E_RELAY_URL`: mock mode only. When set to a loopback `ws://`
   relay with `--mode mock`, every read and write goes to that relay alone.
 - `VITE_NIP89_MERCHANT_D_TAG` (optional): overrides

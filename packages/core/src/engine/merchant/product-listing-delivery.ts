@@ -49,22 +49,34 @@ import type {
 const DEFAULT_RETRY_DELAY_MS = 30_000
 const MAX_PAIR_DELIVERY_CONCURRENCY = 6
 
+/**
+ * Run every item, at most `limit` at a time. A failing item does not stop the
+ * others; the first failure is thrown only once every item has settled, so no
+ * pair is still publishing or writing its outcome after the caller has the
+ * result and the delivery lock is released.
+ */
 async function runWithConcurrency<T>(
   items: readonly T[],
   limit: number,
   operation: (item: T, index: number) => Promise<void>
 ): Promise<void> {
   let nextIndex = 0
+  const failures: unknown[] = []
   const workerCount = Math.min(Math.max(1, limit), items.length)
   await Promise.all(
     Array.from({ length: workerCount }, async () => {
       while (nextIndex < items.length) {
         const index = nextIndex
         nextIndex += 1
-        await operation(items[index]!, index)
+        try {
+          await operation(items[index]!, index)
+        } catch (error) {
+          failures.push(error)
+        }
       }
     })
   )
+  if (failures.length > 0) throw failures[0]
 }
 
 /**

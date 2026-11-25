@@ -11,9 +11,11 @@ export async function repairSupersededStagedProductWrite(input: {
   listingJobId: string
   shouldContinue?: () => boolean
 }): Promise<void> {
-  await withMerchantStockLock(input.merchantPubkey, async () => {
+  // Saved jobs and the storage step use the trimmed, lowercase hex key.
+  const merchantPubkey = input.merchantPubkey.trim().toLowerCase()
+  await withMerchantStockLock(merchantPubkey, async () => {
     const job = await getProductListingOutboxRowForListingJob(input)
-    if (!job || job.merchantPubkey !== input.merchantPubkey) {
+    if (!job || job.merchantPubkey !== merchantPubkey) {
       throw new Error("Staged product delivery was not found for this merchant")
     }
     const affected = new Set(
@@ -21,8 +23,7 @@ export async function repairSupersededStagedProductWrite(input: {
         event.tags
           .filter(([name]) => name === "d")
           .map(
-            ([, value]) =>
-              `${EVENT_KINDS.PRODUCT}:${input.merchantPubkey}:${value}`
+            ([, value]) => `${EVENT_KINDS.PRODUCT}:${merchantPubkey}:${value}`
           )
       )
     )
@@ -36,11 +37,14 @@ export async function repairSupersededStagedProductWrite(input: {
     }
     if (
       new PendingProductStockDeliveryStore()
-        .getPersistedForMerchant(input.merchantPubkey)
+        .getPersistedForMerchant(merchantPubkey)
         .some((pending) => affected.has(pending.adjustment.addressId))
     ) {
       throw new Error("A signed stock update still needs reconciliation")
     }
-    await retireSupersededStagedProductWriteFromLocalEvidence(input)
+    await retireSupersededStagedProductWriteFromLocalEvidence({
+      ...input,
+      merchantPubkey,
+    })
   })
 }
