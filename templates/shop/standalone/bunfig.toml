@@ -1,0 +1,5 @@
+[install]
+# Hold newly published npm versions for three days before installing them,
+# to reduce exposure to fast-moving malicious package releases. Existing
+# bun.lock entries are not affected; this only applies to new resolution.
+minimumReleaseAge = 259200
