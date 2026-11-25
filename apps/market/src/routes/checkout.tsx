@@ -763,6 +763,14 @@ function CheckoutPage() {
 
   const flowCopy = (message: string): string =>
     orderFirstOffered ? message : withoutOrderFirstHint(message)
+  // A send or pay is running: the action buttons say so, beside the error slot.
+  const sendInProgress = step === "signing" || step === "sending"
+  const sendingLabel = (
+    <>
+      <SpinnerIcon className="h-4 w-4 animate-spin" />
+      Sending order…
+    </>
+  )
   const publicZapPolicyMessage =
     publicZapPolicy.disabledProductIds.length > 0
       ? "At least one product in this cart does not allow public zaps, so checkout will use a private invoice."
@@ -1857,16 +1865,22 @@ function CheckoutPage() {
                           : "Release to zap out"
                       }
                     >
-                      <LightningIcon className="h-4 w-4" />
-                      {isGuestCheckout
-                        ? "Hold to send order and show invoice"
-                        : selectedPaymentTargetIsStale
-                          ? "Choose how to pay"
-                          : selectedPaymentTarget.type === "manual"
+                      {sendInProgress ? (
+                        sendingLabel
+                      ) : (
+                        <>
+                          <LightningIcon className="h-4 w-4" />
+                          {isGuestCheckout
                             ? "Hold to send order and show invoice"
-                            : canAttemptLightningPayment
-                              ? "Hold to zap out"
-                              : "Hold to send order and review payment"}
+                            : selectedPaymentTargetIsStale
+                              ? "Choose how to pay"
+                              : selectedPaymentTarget.type === "manual"
+                                ? "Hold to send order and show invoice"
+                                : canAttemptLightningPayment
+                                  ? "Hold to zap out"
+                                  : "Hold to send order and review payment"}
+                        </>
+                      )}
                     </HoldToReleaseButton>
                   )}
                   {isGuestCheckout &&
@@ -1882,8 +1896,14 @@ function CheckoutPage() {
                         }
                         onClick={() => void payNow()}
                       >
-                        <OrderIcon className="h-4 w-4" />
-                        Send order
+                        {sendInProgress ? (
+                          sendingLabel
+                        ) : (
+                          <>
+                            <OrderIcon className="h-4 w-4" />
+                            Send order
+                          </>
+                        )}
                       </Button>
                     )}
                   {pricingOnlyFastCheckoutBlocker &&
@@ -1945,14 +1965,20 @@ function CheckoutPage() {
                       }
                       onClick={placeOrder}
                     >
-                      <OrderIcon className="h-4 w-4" />
-                      {checkoutEvidenceCheckingLabel
-                        ? checkoutEvidenceCheckingLabel
-                        : hasUnavailableCheckoutItems
-                          ? "Update cart quantities"
-                          : hasUnpricedCheckoutItems
-                            ? "Price unavailable"
-                            : "Send order"}
+                      {sendInProgress ? (
+                        sendingLabel
+                      ) : (
+                        <>
+                          <OrderIcon className="h-4 w-4" />
+                          {checkoutEvidenceCheckingLabel
+                            ? checkoutEvidenceCheckingLabel
+                            : hasUnavailableCheckoutItems
+                              ? "Update cart quantities"
+                              : hasUnpricedCheckoutItems
+                                ? "Price unavailable"
+                                : "Send order"}
+                        </>
+                      )}
                     </Button>
                   )}
                 </div>

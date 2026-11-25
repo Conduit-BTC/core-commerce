@@ -1,0 +1,108 @@
+// Time limits on checkout's relay steps. A press on Send order or Hold to zap
+// out must end on Orders, with a message, or in a visible state that itself
+// ends; a relay that keeps a connection open and never answers would
+// otherwise hold checkout on "Sending your order…" for good.
+import {
+  BuyerOrderPublishError,
+  type BuyerMessageDeliveryResult,
+} from "../../../protocol/orders/order-publish-rules"
+import { stageOrderRelayDelivery } from "../../runtime/order-relay-delivery"
+import type { CheckoutScope } from "./scope"
+
+/** Above every bound a working relay step has (a read ends within about 31 s). */
+export const CHECKOUT_RELAY_TIMEOUT_MS = 60_000
+
+export const CHECKOUT_RELAY_TIMEOUT_MESSAGE =
+  "Couldn't reach a relay; the order was not sent. Check your connection and try again."
+
+export function checkoutRelayTimeoutMs(scope: CheckoutScope): number {
+  return scope.deps?.relayTimeoutMs ?? CHECKOUT_RELAY_TIMEOUT_MS
+}
+
+/**
+ * `work`'s result, or `onTimeout()`'s once `timeoutMs` pass first. `work` is
+ * not cancelled; a later failure of it is dropped.
+ */
+export async function withinRelayTimeLimit<T>(
+  work: Promise<T>,
+  onTimeout: () => T | Promise<T>,
+  timeoutMs: number
+): Promise<T> {
+  void work.catch(() => {})
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const limit = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), timeoutMs)
+  })
+  try {
+    const first = await Promise.race([work.then((value) => ({ value })), limit])
+    return first ? first.value : await onTimeout()
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Throws the relay timeout message: the order was not sent. */
+export function relayTimedOut(): never {
+  throw new Error(CHECKOUT_RELAY_TIMEOUT_MESSAGE)
+}
+
+type OrderPublishGate = {
+  shouldContinue: () => boolean
+  stageOrderRelayDeliveryFn: typeof stageOrderRelayDelivery
+}
+
+/**
+ * The order publish under the relay time limit. Core's publish hands the
+ * order to a relay only after staging it (`onRecipientPrepared`), and the
+ * staging runs through the gate given here. When the limit passes before
+ * staging began, the gate refuses to stage from then on and the session
+ * check fails, so this order never reaches a relay and "not sent" is true;
+ * the buyer may send again without a duplicate. When staging began first,
+ * the order may already be on a relay: the limit waits for the local staging
+ * to settle and then fails as a staged order, which checkout routes to the
+ * staged-order recovery path, never to a fresh retry. `stage` is a test seam.
+ */
+export async function publishOrderWithinRelayTimeLimit(
+  publish: (gate: OrderPublishGate) => Promise<BuyerMessageDeliveryResult>,
+  {
+    shouldContinue,
+    timeoutMs,
+    forgetAttempt,
+    stage = stageOrderRelayDelivery,
+  }: {
+    shouldContinue: () => boolean
+    timeoutMs: number
+    /** Drops a remembered checkout attempt (forgetCheckoutOrderAttempt). */
+    forgetAttempt: (orderId: string) => void
+    stage?: typeof stageOrderRelayDelivery
+  }
+): Promise<BuyerMessageDeliveryResult> {
+  let timedOut = false
+  let staging: Promise<unknown> | null = null
+  return withinRelayTimeLimit(
+    publish({
+      shouldContinue: () => (!timedOut || staging !== null) && shouldContinue(),
+      stageOrderRelayDeliveryFn: (input, options) => {
+        if (timedOut) {
+          // Never staged, so never sent: drop the attempt core just remembered.
+          forgetAttempt(input.lifecycle.orderId)
+          relayTimedOut()
+        }
+        const staged = stage(input, options)
+        staging = staged
+        return staged
+      },
+    }),
+    async () => {
+      timedOut = true
+      if (!staging) relayTimedOut()
+      await staging.catch(() => {})
+      throw new BuyerOrderPublishError(
+        "No relay confirmed the order in time.",
+        "write_started",
+        null
+      )
+    },
+    timeoutMs
+  )
+}

@@ -66,6 +66,12 @@ import {
   getCheckoutBuyerIdentity,
   resolveCheckoutOrderAttemptAfterPaymentProgress,
 } from "./order-attempt"
+import {
+  checkoutRelayTimeoutMs,
+  publishOrderWithinRelayTimeLimit,
+  relayTimedOut,
+  withinRelayTimeLimit,
+} from "./relay-time-limit"
 import type { CheckoutScope } from "./scope"
 
 /**
@@ -134,6 +140,9 @@ export async function payCheckoutNow(
   // guest identity is created.
   if (!payNowOffered || signInRequiredForCheckout) return
   if (!selectedMerchant || !selectedPurchase || checkoutItems.length === 0) {
+    setError(
+      "This purchase is no longer in your cart. Go back to the cart and try again."
+    )
     return
   }
   if (!validateCheckoutDetailsForSubmit()) return
@@ -187,9 +196,10 @@ export async function payCheckoutNow(
     return
   }
   // Synchronous re-entrancy guard: a double-clicked "Zap out" must not publish
-  // the order twice (CND-89).
+  // the order twice (CND-89). The buttons say a send is running.
   if (paymentInFlightRef.current) return
   paymentInFlightRef.current = true
+  const relayTimeoutMs = checkoutRelayTimeoutMs(scope)
 
   setError(null)
   setStep("sending")
@@ -234,18 +244,20 @@ export async function payCheckoutNow(
 
     const checkoutMode = requestedCheckoutMode
     const requiresPublicZap = isCheckoutPublicZapMode(checkoutMode)
-    const refreshedProfileResult = await (
-      scope.deps?.getProfiles ?? getProfiles
-    )({
-      pubkeys: [selectedMerchant],
-      accountPubkey: signedBuyerPubkey,
-      authenticatedPubkey: signedBuyerPubkey,
-      skipCache: true,
-      requireCompleteEvidence: true,
-      evidenceScope: "payment",
-      priority: "visible",
-      shouldContinue: () => authGenerationRef.current === authGeneration,
-    })
+    const refreshedProfileResult = await withinRelayTimeLimit(
+      (scope.deps?.getProfiles ?? getProfiles)({
+        pubkeys: [selectedMerchant],
+        accountPubkey: signedBuyerPubkey,
+        authenticatedPubkey: signedBuyerPubkey,
+        skipCache: true,
+        requireCompleteEvidence: true,
+        evidenceScope: "payment",
+        priority: "visible",
+        shouldContinue: () => authGenerationRef.current === authGeneration,
+      }),
+      relayTimedOut,
+      relayTimeoutMs
+    )
     const refreshedProfileState = getMerchantPaymentProfileState({
       isLoading: false,
       isFetching: false,
@@ -271,8 +283,14 @@ export async function payCheckoutNow(
         "The merchant's current profile does not include a Lightning address. You can still send the order first."
       )
     }
-    // Guest orders use a one-time key and are answered out of band.
-    if (connectedBuyerIdentity) await ensureBuyerPrivateInbox()
+    // Guest orders use a one-time key and are answered out of band. Best
+    // effort: past the limit the order goes on without the inbox.
+    if (connectedBuyerIdentity)
+      await withinRelayTimeLimit(
+        ensureBuyerPrivateInbox(),
+        () => undefined,
+        relayTimeoutMs
+      )
     const currentLnurlMetadata =
       await getFreshLnurlMetadata(currentMerchantLud16)
     const freshPricingRate = await getFreshPricingRateInput(
@@ -496,15 +514,26 @@ export async function payCheckoutNow(
       shippingZoneEligibility: authoritativeShippingZoneEligibility,
     }
 
-    const orderDelivery = await (
-      scope.deps?.publishBuyerOrderMessage ?? publishBuyerOrderMessage
-    )(orderRumor, selectedMerchant, buyerIdentity, {
-      accountPubkey: signedBuyerPubkey,
-      authenticatedPubkey: signedBuyerPubkey,
-      ...(authMethod ? { relayAuthMethod: authMethod } : {}),
-      shouldContinue: shouldContinueBuyerSession,
-      orderLifecycle,
-    })
+    const orderDelivery = await publishOrderWithinRelayTimeLimit(
+      (gate) =>
+        (scope.deps?.publishBuyerOrderMessage ?? publishBuyerOrderMessage)(
+          orderRumor,
+          selectedMerchant,
+          buyerIdentity,
+          {
+            accountPubkey: signedBuyerPubkey,
+            authenticatedPubkey: signedBuyerPubkey,
+            ...(authMethod ? { relayAuthMethod: authMethod } : {}),
+            orderLifecycle,
+            ...gate,
+          }
+        ),
+      {
+        shouldContinue: shouldContinueBuyerSession,
+        timeoutMs: relayTimeoutMs,
+        forgetAttempt: forgetCheckoutOrderAttempt,
+      }
+    )
     startOrderPostAcceptanceWork = orderDelivery.startPostAcceptanceWork ?? null
     orderDelivered = true
 

@@ -18,6 +18,11 @@ import {
 import type { PricingRateInput } from "../../../protocol/pricing"
 import { getShippingOptionsByCoordinates } from "../../catalog/shipping"
 import { authorizeCurrentCheckoutItems } from "../checkout-authorization"
+import {
+  checkoutRelayTimeoutMs,
+  relayTimedOut,
+  withinRelayTimeLimit,
+} from "./relay-time-limit"
 import type { CheckoutScope } from "./scope"
 
 type CheckoutMode = "checkout" | "order_first" | CheckoutZapMode
@@ -43,7 +48,12 @@ export async function assertCheckoutItemsAvailable(
     availability: checkoutAvailability,
   } = scope
   const { shipping } = scope.form
-  const refreshResult = await checkoutAvailability.refresh()
+  const relayTimeoutMs = checkoutRelayTimeoutMs(scope)
+  const refreshResult = await withinRelayTimeLimit(
+    checkoutAvailability.refresh(),
+    relayTimedOut,
+    relayTimeoutMs
+  )
   if (refreshResult.decision.status === "unverified") {
     throw new Error(
       getCartAvailabilityVerificationMessage(
@@ -71,14 +81,18 @@ export async function assertCheckoutItemsAvailable(
     rawItems: rawCheckoutItems,
     refreshedProducts: refreshResult.products,
     readShippingOptions: (coordinates) =>
-      (
-        scope.deps?.getShippingOptionsByCoordinates ??
-        getShippingOptionsByCoordinates
-      )(coordinates, {
-        accountPubkey: draftOwnerIdentity,
-        authenticatedPubkey: signedBuyerPubkey,
-        shouldContinue: shouldContinueBuyerSession,
-      }),
+      withinRelayTimeLimit(
+        (
+          scope.deps?.getShippingOptionsByCoordinates ??
+          getShippingOptionsByCoordinates
+        )(coordinates, {
+          accountPubkey: draftOwnerIdentity,
+          authenticatedPubkey: signedBuyerPubkey,
+          shouldContinue: shouldContinueBuyerSession,
+        }),
+        relayTimedOut,
+        relayTimeoutMs
+      ),
     rateInput,
     ...(rateEvidenceRefresh
       ? {

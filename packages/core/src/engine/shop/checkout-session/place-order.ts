@@ -32,6 +32,11 @@ import {
   getCheckoutBuyerIdentity,
   resolveCheckoutOrderAttempt,
 } from "./order-attempt"
+import {
+  checkoutRelayTimeoutMs,
+  publishOrderWithinRelayTimeLimit,
+  withinRelayTimeLimit,
+} from "./relay-time-limit"
 import type { CheckoutScope } from "./scope"
 
 /** Send the order without paying; Orders takes over once a relay accepts it. */
@@ -62,6 +67,9 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
   // The app does not offer the order-first flow (config.checkout.flows).
   if (!orderFirstOffered) return
   if (!selectedMerchant || !selectedPurchase || checkoutItems.length === 0) {
+    setError(
+      "This purchase is no longer in your cart. Go back to the cart and try again."
+    )
     return
   }
   if (!validateCheckoutDetailsForSubmit()) return
@@ -72,7 +80,10 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
     )
     return
   }
-  if (!signedBuyerPubkey) return
+  if (!signedBuyerPubkey) {
+    setError("Connect your signer to send this order. Nothing was sent.")
+    return
+  }
   const buyerIdentity = getCheckoutBuyerIdentity(scope)
   if (!buyerIdentity) return
   if (checkoutEvidenceIsChecking) {
@@ -81,8 +92,10 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
     )
     return
   }
+  // A send is already running; the buttons say so ("Sending order…").
   if (paymentInFlightRef.current) return
   paymentInFlightRef.current = true
+  const relayTimeoutMs = checkoutRelayTimeoutMs(scope)
 
   let publishedOrderId: string | null = null
   let orderDelivered = false
@@ -94,7 +107,12 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
   setStep("signing")
 
   try {
-    await ensureBuyerPrivateInbox()
+    // Best effort: past the limit the order goes on without the inbox.
+    await withinRelayTimeLimit(
+      ensureBuyerPrivateInbox(),
+      () => undefined,
+      relayTimeoutMs
+    )
     const freshPricingRate = await getFreshPricingRateInput(
       scope,
       checkoutItems
@@ -212,15 +230,26 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
 
     setStep("sending")
 
-    const delivery = await (
-      scope.deps?.publishBuyerOrderMessage ?? publishBuyerOrderMessage
-    )(rumor, selectedMerchant, buyerIdentity, {
-      accountPubkey: signedBuyerPubkey,
-      authenticatedPubkey: signedBuyerPubkey,
-      ...(authMethod ? { relayAuthMethod: authMethod } : {}),
-      shouldContinue: shouldContinueBuyerSession,
-      orderLifecycle,
-    })
+    const delivery = await publishOrderWithinRelayTimeLimit(
+      (gate) =>
+        (scope.deps?.publishBuyerOrderMessage ?? publishBuyerOrderMessage)(
+          rumor,
+          selectedMerchant,
+          buyerIdentity,
+          {
+            accountPubkey: signedBuyerPubkey,
+            authenticatedPubkey: signedBuyerPubkey,
+            ...(authMethod ? { relayAuthMethod: authMethod } : {}),
+            orderLifecycle,
+            ...gate,
+          }
+        ),
+      {
+        shouldContinue: shouldContinueBuyerSession,
+        timeoutMs: relayTimeoutMs,
+        forgetAttempt: forgetCheckoutOrderAttempt,
+      }
+    )
     startOrderPostAcceptanceWork = delivery.startPostAcceptanceWork ?? null
     orderDelivered = true
     // Merchant delivery ends the contact draft's lifetime.
