@@ -1,5 +1,5 @@
 # @conduit/core
-# 604 names: 454 value, 146 type, 4 value+type
+# 608 names: 456 value, 148 type, 4 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AcceptedOrderNotice
@@ -36,6 +36,7 @@ type       CommerceResult
 type       ConduitBrowserLocation
 value      ConduitSessionProvider
 type       CountryOption
+type       CurrentUser
 value      DEFAULT_CHECKOUT_SHIPPING
 value      DEFAULT_PRICING_RATE_MAX_AGE_MS
 value      DEFAULT_PRODUCT_PRICE_CURRENCY
@@ -49,6 +50,7 @@ type       FollowListResult
 value      INVOICE_CURRENCY_OPTIONS
 type       InboxDeclarationStatus
 type       ListingAvailabilityEvaluation
+type       LoginActions
 value      MARKET_SEARCH_QUERY_POLICY
 value      MARKET_SEARCH_SETTLE_MS
 value      MAX_PRODUCT_IMAGE_CANDIDATES
@@ -568,8 +570,10 @@ value      useCheckoutOffer
 value      useCheckoutSession
 value      useCommerceInbox
 value      useConduitSession
+value      useCurrentUser
 value      useDisplayBtcUsdRate
 value      useInboxDeclaration
+value      useLoginActions
 value      useMerchantLnurlPreflight
 value      useMerchantOrder
 value      useMerchantOrderActions

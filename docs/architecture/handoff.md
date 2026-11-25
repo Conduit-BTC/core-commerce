@@ -266,9 +266,9 @@ local relay, and `BUILT=1` runs it against built apps).
 
 ## Open questions for the owner
 
-- Sign-in: decided 2026-11-24, option (a): a thin facade with mkstack's
-  hook names over the single stored session. No list of logins, no account
-  switcher, nothing new stored. Not yet built.
+- Sign-in: decided 2026-11-24, option (a); built 2026-11-25
+  (`packages/core/src/react/login.ts`: `useCurrentUser`, `useLoginActions`
+  over `useAuth`; documented in both templates' `AGENTS.md`).
 - The other refactor (`conduit-refactor`): stopped by the owner (2026-11-24).
   Its notes are still used as leads for the triage items; its code is not
   adopted.

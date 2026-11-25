@@ -169,6 +169,58 @@ fixes them; they are not settings. Do not rename or configure them: a
 renamed one breaks orders and shipping with every other app and with the
 data already on relays.
 
+## Sign-in
+
+One account is signed in at a time. Core keeps that one session in the
+browser and nothing else: no list of accounts, no account switcher. Two
+hooks from `@conduit/core` carry mkstack's names and shapes; both are a thin
+layer over `useAuth` and hold no state of their own.
+
+- `useCurrentUser()` returns `{ user, metadata }`. `user` is
+  `{ pubkey, signer }` while signed in and `undefined` otherwise; `signer`
+  is the session's own signer (`signEvent`, `encryptNip44`, ...).
+  `metadata` is the account's profile from `useProfile` (`name`,
+  `displayName`, `picture`, ...), `undefined` when signed out.
+- `useLoginActions()` returns four actions, each a promise: `extension()`
+  (NIP-07 browser extension), `bunker(uri)` (NIP-46 `bunker://` URI),
+  `nsec(input)` (local key) and `logout()`. Unlike mkstack, `nsec` takes the
+  `<input>` element that holds the key, not the key text: core reads and
+  clears it, so the key never sits in a variable or in React state. To sign
+  in as another account, `logout()` first.
+
+```tsx
+import { useCurrentUser, useLoginActions } from "@conduit/core"
+
+function AccountButton() {
+  const { user, metadata } = useCurrentUser()
+  const { extension, logout } = useLoginActions()
+  if (!user)
+    return (
+      <button onClick={() => void extension().catch(() => undefined)}>
+        Sign in
+      </button>
+    )
+  return (
+    <button onClick={() => void logout().catch(() => undefined)}>
+      Sign out {metadata?.displayName ?? metadata?.name ?? ""}
+    </button>
+  )
+}
+```
+
+`useAuth` stays for everything else: `status`, `error` (a failed action
+sets it) and `signerReadiness`; the Nostr Connect QR flow
+(`connect({ method: "nip46", nip46Flow: "nostrconnect" })`,
+`nostrConnectUri`); the signer's approval link (`authUrl`); restoring a
+session (`connect({ mode: "restore" })`); pasting a key from the clipboard
+(`pasteLocalKey`). The sign-in screen (`src/components/SignerSwitch.tsx`)
+uses `useAuth` directly.
+
+Sign-in secrets (an nsec, a `bunker://` URI) are never logged, shown,
+put in React state, a URL or an error report, or written anywhere
+(`localStorage`, files, the repository). Hand them straight to the action;
+do not store a list of accounts or keys yourself.
+
 ## Recipes
 
 Each was checked to typecheck and build (`bun run check`). After any recipe,
