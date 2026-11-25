@@ -97,13 +97,19 @@ say `apps/`). Summary, so the sections can be read as history:
   inbox window writing no range row (seeded as partial; writing
   `source_eose` instead would count a recent read as history proof, an
   owner decision).
-- Next to fix: a listing job marked delivered once one relay has every
-  event (other pending pairs drop out); `recordPrivateDelivery` saving relays
-  outside the plan as successful; the inbox cut-over readback and the batch
-  merge disagreeing on unverifiable stored rows; the account-network
-  mutation repository reading outside its transaction; a saved paid
-  confirmation asked for with another delivery mode throwing (near the money
-  path); the inbox redistribution plain Error.
+- Fixed 2026-11-26 (known-issues-10): a delivered listing job dropping its
+  other relay pairs (now retried; backoff in batch 11); private delivery
+  records keeping relays outside the plan; the inbox cut-over readback and
+  the merge disagreeing on unverifiable rows (absent everywhere now); the
+  account-network mutation repository reading outside its transaction; the
+  paid confirmation delivery-mode error (accurate now; a different mode is
+  not legitimate for one order); the inbox redistribution plain Error.
+- Next to fix: backoff or a cap for delivered listings' remaining relay
+  pairs; `acceptMerchantOrder` reading each product row three times, two
+  outside a transaction (near the stock path); two checks that can never
+  fire in `retryPrivateDeliveries` and the heartbeat; the shipping outbox
+  snapshot scanning whole tables; local profile search scanning only the
+  first 5,000 cached profiles.
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
