@@ -54,12 +54,21 @@ say `apps/`). Summary, so the sections can be read as history:
   https hint only after typing; dev servers bound to the LAN; "Some recent
   order updates may be missing" staying up after every send (the app's own
   queued copy waited for the next 30 s read).
-- Next to fix (no decision needed): one failed background inbox read keeps
-  the notice up until a manual Retry (`react/useCommerceInbox.ts`); the
-  seller Orders page has no first-read hold (`useMerchantOrders.ts`); after
-  a failed cart write a purchase removes lines only in memory; the two seller
-  Lightning-address normalisers differ; `installCheckoutIntentPurchase`
-  returns "unchanged" after refreshing.
+- Fixed 2026-11-26 (known-issues-4): one failed background inbox read
+  keeping the notice up until Retry; no first-read hold on the seller Orders
+  page; after a failed cart write a purchase removing lines only in memory
+  (now removed from the stored cart by batch identity once storage works);
+  `installCheckoutIntentPurchase` returning "unchanged" after writing. The
+  two seller Lightning-address normalisers were already one rule
+  (`9825d471`; the shop's `normalizeMerchantLnurlAddress` is an identical
+  copy).
+- Next to fix (no decision needed): order summary mixes sats and msats and
+  keeps `accepted`/`paymentConfirmed` after a cancellation
+  (`order-summary.ts`); pay-now's failure branch after relay acceptance
+  neither clears the recovery marker nor starts payment (pinned T1); order
+  delivery durability (`recordPrivateDelivery` claim checks); a relay
+  accepting after the 60 s limit; listing delivery's concurrent relay pairs
+  after a failure.
 - Decision for the owner (new): tell the shopper when a cart line could not
   be read and was set aside?
 
