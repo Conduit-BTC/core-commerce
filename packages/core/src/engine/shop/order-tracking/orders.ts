@@ -4,7 +4,7 @@
 // order session.
 import { clearSessionGuestOrderSigningIdentity } from "../../../platform-web/storage/guest-order-identity-store"
 import {
-  getOrderLifecycleRow,
+  getOrderLifecycle,
   listOrderLifecycles,
   pruneExpiredGuestOrderData,
 } from "../../../platform-web/storage-dexie/order-lifecycle"
@@ -66,7 +66,7 @@ export async function loadBuyerOrderLifecycles({
     )
   }
   if (!orderId || !guestIdentity) return []
-  const lifecycle = await getOrderLifecycleRow(orderId)
+  const lifecycle = await getOrderLifecycle(orderId)
   if (!lifecycle || lifecycle.buyerPubkey !== guestIdentity.pubkey) return []
   return [await reconcileOrderPaymentForDisplay(lifecycle)]
 }

@@ -48,6 +48,7 @@ import {
 } from "../../protocol/checkout/order-lifecycle-rules"
 import {
   getPaymentSecretEvidence,
+  getRecoveredPaymentSecret,
   hasUnclearInvoice,
 } from "../../protocol/checkout/order-payment-rules"
 import { validateLightningInvoiceForPayment } from "../../engine/wallet/lightning-network"
@@ -1408,8 +1409,8 @@ export async function reconcileInterruptedOrderPayment(
             proofDeliveryStatus,
             invoice: attempt.invoice,
             paymentHash: attempt.paymentHash,
-            preimage: attempt.preimage,
-            paymentEvidence: getPaymentSecretEvidence(
+            ...getRecoveredPaymentSecret(
+              lifecycle,
               attempt.invoice,
               attempt.preimage
             ),
@@ -1612,8 +1613,8 @@ export async function reconcileLegacyInterruptedOrderPayment(
             proofDeliveryStatus,
             invoice: attempt.invoice,
             paymentHash: attempt.paymentHash,
-            preimage: attempt.preimage,
-            paymentEvidence: getPaymentSecretEvidence(
+            ...getRecoveredPaymentSecret(
+              lifecycle,
               attempt.invoice,
               attempt.preimage
             ),
@@ -1764,8 +1765,4 @@ export async function pruneExpiredGuestOrderData(
     }
   )
   return orderIds.length
-}
-
-export function getOrderLifecycleRow(orderId: string) {
-  return db.orderLifecycles.get(orderId)
 }

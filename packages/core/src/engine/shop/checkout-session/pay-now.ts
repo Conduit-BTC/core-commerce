@@ -154,10 +154,13 @@ export async function payCheckoutNow(
     )
     return
   }
-  const connectedBuyerIdentity = signedBuyerPubkey
-    ? getCheckoutBuyerIdentity(scope)
-    : null
-  if (signedBuyerPubkey && !connectedBuyerIdentity) return
+  // A guest key only for a guest checkout (nobody signed in, guest checkout
+  // on). Anyone else needs a ready signer: an account whose signer is
+  // disconnected or still loading gets the signer message, never a guest key.
+  const connectedBuyerIdentity = isGuestCheckout
+    ? null
+    : getCheckoutBuyerIdentity(scope)
+  if (!isGuestCheckout && !connectedBuyerIdentity) return
   if (checkoutEvidenceIsChecking) {
     setError(
       `Wait while ${config.app.name} checks current product and fulfillment evidence.`
@@ -386,9 +389,9 @@ export async function payCheckoutNow(
     const orderId = crypto.randomUUID()
     publishedOrderId = orderId
 
-    const guestIdentity = connectedBuyerIdentity
-      ? null
-      : createSessionGuestOrderSigningIdentity(orderId, selectedMerchant)
+    const guestIdentity = isGuestCheckout
+      ? createSessionGuestOrderSigningIdentity(orderId, selectedMerchant)
+      : null
     guestOrderIdToClear = guestIdentity ? orderId : null
     const buyerIdentity = guestIdentity ?? connectedBuyerIdentity
     if (!buyerIdentity) throw new Error("Buyer order identity is unavailable.")

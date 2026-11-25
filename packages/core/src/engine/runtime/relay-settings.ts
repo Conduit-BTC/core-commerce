@@ -146,12 +146,14 @@ export function normalizeSecureOrIsolatedE2eRelayUrls(
 /**
  * The relays among `relayUrls` a read or a publish may use: secure ones (or
  * the isolated E2E relay) and any the account owner selected, normalized,
- * each once, in order.
+ * each once, in order. Anything but a list is no relays, and an entry that
+ * is not a string is skipped.
  */
 export function applyOwnerRelayTransportAuthority(
   relayUrls: readonly string[],
   ownerSelectedRelayUrls: readonly string[]
 ): string[] {
+  if (!Array.isArray(relayUrls)) return []
   const ownerSelected = new Set(
     normalizeOwnerSelectedRelayUrls(ownerSelectedRelayUrls)
   )
@@ -161,6 +163,7 @@ export function applyOwnerRelayTransportAuthority(
   const accepted: string[] = []
   const seen = new Set<string>()
   for (const rawRelayUrl of relayUrls) {
+    if (typeof rawRelayUrl !== "string") continue
     const normalized = tryNormalizeRelayUrl(rawRelayUrl)
     if (!normalized.ok || seen.has(normalized.url)) continue
     if (

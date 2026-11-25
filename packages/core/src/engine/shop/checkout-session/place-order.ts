@@ -291,6 +291,9 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
       stagedOrderReadFailed || shouldPreserveCheckoutOrderAttempt(e)
     const acceptedOrder =
       orderDelivered || stagedOrder?.orderDeliveryStatus === "sent"
+    // The order is on a relay, as on success: its delivery details leave the
+    // checkout draft, whichever buyer session is current now.
+    if (acceptedOrder && publishedOrderId) clearCheckoutShippingSession()
     const buyerSessionCurrent = shouldContinueBuyerSession()
     if (acceptedOrder && publishedOrderId && !buyerSessionCurrent) {
       setError(

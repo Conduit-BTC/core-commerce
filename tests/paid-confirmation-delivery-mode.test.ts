@@ -17,6 +17,9 @@
  * another account, different tags or contents (same order, invoice and
  * amount), and so on. What is refused is unchanged.
  *
+ * Known issues batch 15 (item 4): the rule that a wallet confirmation must
+ * carry evidence "merchant_wallet" had no test of its own.
+ *
  * The real inbox store on in-memory IndexedDB, with a signer holding a
  * throwaway key. Nothing is published.
  */
@@ -192,3 +195,38 @@ test.each(refusals)(
     )
   }
 )
+
+test("a wallet confirmation must carry evidence merchant_wallet: the merchant's own confirmation, no evidence or an unknown value is refused before anything is saved", async () => {
+  const { store, database } = openStore()
+  for (const evidence of [
+    "merchant_confirmation",
+    undefined,
+    "payment_secret",
+  ]) {
+    const input = confirmation("buyer_and_self")
+    const refusal = await getPaidInvoiceConfirmationRumor(
+      {
+        ...input,
+        payload: {
+          status: "paid",
+          ...(evidence === undefined ? {} : { evidence }),
+        },
+      },
+      store,
+      () => {}
+    ).then(
+      () => "returned",
+      (error: Error) => error.message
+    )
+    expect(refusal).toBe("Invalid paid invoice confirmation intent")
+    expect(await database.commerceInboxDeliveries.count()).toBe(0)
+  }
+
+  const saved = await getPaidInvoiceConfirmationRumor(
+    confirmation("buyer_and_self"),
+    store,
+    () => {}
+  )
+  expect(JSON.parse(saved.content).evidence).toBe("merchant_wallet")
+  expect(await database.commerceInboxDeliveries.count()).toBe(1)
+})

@@ -928,4 +928,48 @@ describe("the buyer's record: payment_secret where its own payment is recorded w
     expect((await stored(zapped.orderId))?.paymentStatus).toBe("paid")
     expect((await stored(zapped.orderId))?.paymentEvidence).toBeUndefined()
   })
+
+  it("known issues 15: a recovery from a saved attempt with no checked value keeps a payment_secret already recorded for the invoice, and its value (was: both emptied); still paid either way", async () => {
+    const { invoice, paymentHash, preimage } = paidInvoice(25)
+    const zapRequestId = "f".repeat(64)
+    const recorded = {
+      preimage,
+      paymentEvidence: "payment_secret",
+      zapRequestId,
+    } as const
+    // Receipt-only: the exact zap receipt and no value; or a value that does not check.
+    const attempts = [
+      { invoice, paymentHash, zapRequestId, zapReceiptId: "d".repeat(64) },
+      { invoice, paymentHash, preimage: WRONG_VALUE },
+    ]
+    for (const saved of attempts) {
+      const interrupted = await claimedWithInvoice(invoice)
+      await testDb.orderLifecycles.update(interrupted.orderId, recorded)
+      await testDb.paymentAttempts.put(attemptFor(interrupted, saved))
+      expect(
+        (await reconcileInterruptedOrderPayment(interrupted.orderId, "claim-1"))
+          .status
+      ).toBe("restored_paid")
+
+      const legacy = await seed({
+        paymentStatus: "paying",
+        invoiceStatus: "received",
+        invoice,
+        ...recorded,
+        updatedAt: Date.now() - LEGACY_ORDER_PAYMENT_RECOVERY_GRACE_MS - 1,
+      })
+      await testDb.paymentAttempts.put(attemptFor(legacy, saved))
+      expect(
+        (await reconcileLegacyInterruptedOrderPayment(legacy.orderId)).status
+      ).toBe("restored_paid")
+
+      for (const orderId of [interrupted.orderId, legacy.orderId]) {
+        expect(await stored(orderId)).toMatchObject({
+          paymentStatus: "paid",
+          preimage,
+          paymentEvidence: "payment_secret",
+        })
+      }
+    }
+  })
 })

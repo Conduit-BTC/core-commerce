@@ -1270,6 +1270,73 @@ describe("known issues 6: pay now's shipping draft after a failure", () => {
   })
 })
 
+describe("known issues 15: order first's shipping draft after a failure, as pay now", () => {
+  it("clears the draft when the failure comes after a relay accepted the order (was kept)", async () => {
+    const trace: Trace = []
+    const { scope, events } = render({
+      items: [cartItem(notebook)],
+      listings: [notebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed"),
+    })
+    sessionStore.setItem(SHIPPING_DRAFT_KEY, "{}")
+    sessionStore.onRemove = (key) => {
+      if (key === SHIPPING_DRAFT_KEY) trace.push("draft cleared")
+    }
+
+    await placeCheckoutOrder(scope)
+
+    expect(trace.slice(-4)).toEqual([
+      "publish",
+      "draft cleared",
+      "consume",
+      "navigate",
+    ])
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBeNull()
+    expect(events.navigations).toHaveLength(1)
+  })
+
+  it("clears the draft when the buyer session changed as well (was kept)", async () => {
+    let current = true
+    const trace: Trace = []
+    const { scope, events, cart } = render({
+      items: [cartItem(notebook)],
+      listings: [notebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed", () => {
+        current = false
+      }),
+      session: () => current,
+    })
+    sessionStore.setItem(SHIPPING_DRAFT_KEY, "{}")
+
+    await placeCheckoutOrder(scope)
+
+    expect(events.errors.at(-1)).toBe(
+      "A merchant relay accepted this order, but checkout stopped because the buyer session changed. Switch back to the original session and open Orders; do not submit another order."
+    )
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBeNull()
+    expect(cart!.consumed).toHaveLength(0)
+    expect(events.navigations).toHaveLength(0)
+  })
+
+  it("keeps the draft when no relay accepted the order", async () => {
+    const trace: Trace = []
+    const { scope } = render({
+      items: [cartItem(notebook)],
+      listings: [notebook],
+      trace,
+      publisher: orderPublisher(trace, "write_started"),
+    })
+    sessionStore.setItem(SHIPPING_DRAFT_KEY, "{}")
+
+    await placeCheckoutOrder(scope)
+
+    expect(trace).toContain("publish")
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBe("{}")
+  })
+})
+
 // --- T2 ----------------------------------------------------------------------
 
 describe("T2 pay later, signed in, physical, address covered", () => {
@@ -1470,6 +1537,53 @@ describe("T3 guest with an email only", () => {
     expect(publisher.calls).toHaveLength(0)
     expect(events.trace).toEqual([])
     expect(listSessionGuestOrderIds()).toEqual(guestOrdersBefore)
+  })
+
+  it("known issues 15: a signed-in account whose signer is unavailable or still loading is stopped with the signer message before anything is read, captured or sent; no guest key (was: a guest key, and the order went out under it when the form carried an email)", async () => {
+    const unavailable =
+      "Your Nostr account is connected, but its signer is unavailable. Reconnect it before sending this order. Nothing will be sent or paid until you reconnect."
+    const notReady =
+      "Your signer is not ready. Reconnect it, then try again. Nothing was sent."
+    const signerStates: Array<[Partial<CheckoutScope>, string]> = [
+      [
+        {
+          authSignerReadiness: "unavailable",
+          signerBlockedMessage: unavailable,
+        },
+        unavailable,
+      ],
+      [
+        { authSignerReadiness: "pending", signerBlockedMessage: null },
+        notReady,
+      ],
+    ]
+    for (const [signerState, message] of signerStates) {
+      for (const formShowsGuestFields of [false, true]) {
+        const { scope, events, publisher, cart } = render({
+          items: [cartItem(ebook)],
+          listings: [ebook],
+          shipping: { email: "buyer@example.com" },
+        })
+        const guestOrdersBefore = listSessionGuestOrderIds()
+
+        // The screen passes no signed pubkey or signer until the signer is ready.
+        await payCheckoutNow({
+          ...scope,
+          signedBuyerPubkey: null,
+          signer: null,
+          ...signerState,
+          form: { ...scope.form, isGuestCheckout: formShowsGuestFields },
+        })
+
+        expect(events.errors).toEqual([message])
+        expect(events.steps).toEqual([])
+        expect(events.trace).toEqual([])
+        expect(publisher.calls).toHaveLength(0)
+        expect(cart!.captured).toHaveLength(0)
+        expect(listSessionGuestOrderIds()).toEqual(guestOrdersBefore)
+        expect(scope.paymentInFlight.current).toBe(false)
+      }
+    }
   })
 })
 

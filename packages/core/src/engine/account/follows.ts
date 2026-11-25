@@ -148,20 +148,6 @@ type ObservedOwnFollowList = {
 
 const observedOwnFollowLists = new Map<string, ObservedOwnFollowList>()
 
-interface FollowListTestOverrides {
-  getAccountSigner?: typeof getAccountSigner
-  readLatestFollowLists?: typeof readLatestFollowLists
-  publishWithPlanner?: typeof publishWithPlanner
-  loadOwnContactListSnapshot?: (
-    pubkey: string
-  ) => Promise<CachedOwnContactListSnapshot | undefined>
-  putOwnContactListSnapshot?: (
-    snapshot: CachedOwnContactListSnapshot
-  ) => Promise<void>
-}
-
-const followListTestOverrides: FollowListTestOverrides = {}
-
 function throwIfFollowReadAborted(signal?: AbortSignal): void {
   if (!signal?.aborted) return
   const error = new Error("The operation was aborted.")
@@ -267,9 +253,7 @@ async function loadOwnContactListSnapshot(
 ): Promise<AdmittedOwnContactListSnapshot | undefined> {
   let stored: CachedOwnContactListSnapshot | undefined
   try {
-    stored = followListTestOverrides.loadOwnContactListSnapshot
-      ? await followListTestOverrides.loadOwnContactListSnapshot(pubkey)
-      : await loadOwnContactListSnapshotRow(pubkey)
+    stored = await loadOwnContactListSnapshotRow(pubkey)
   } catch {
     stored = undefined
   }
@@ -367,12 +351,9 @@ async function persistOwnContactListSnapshot(
 ): Promise<AdmittedOwnContactListSnapshot> {
   const normalized = cloneOwnContactListSnapshot(snapshot)
   try {
-    const currentBeforeTransaction =
-      followListTestOverrides.loadOwnContactListSnapshot
-        ? await followListTestOverrides.loadOwnContactListSnapshot(
-            normalized.pubkey
-          )
-        : await loadOwnContactListSnapshotRow(normalized.pubkey)
+    const currentBeforeTransaction = await loadOwnContactListSnapshotRow(
+      normalized.pubkey
+    )
     const currentAdmission = currentBeforeTransaction
       ? await admitPublicEvent(currentBeforeTransaction.event)
       : null
@@ -430,21 +411,10 @@ async function persistOwnContactListSnapshot(
       return chooseStrongestOwnContactListSnapshot(validCurrent, normalized)
     }
 
-    let chosen: AdmittedOwnContactListSnapshot
-    if (followListTestOverrides.putOwnContactListSnapshot) {
-      const current = followListTestOverrides.loadOwnContactListSnapshot
-        ? await followListTestOverrides.loadOwnContactListSnapshot(
-            normalized.pubkey
-          )
-        : undefined
-      chosen = chooseAfterBaseCheck(current)
-      await followListTestOverrides.putOwnContactListSnapshot(chosen)
-    } else {
-      chosen = await persistOwnContactListSnapshotTransaction(
-        normalized,
-        chooseAfterBaseCheck
-      )
-    }
+    const chosen = await persistOwnContactListSnapshotTransaction(
+      normalized,
+      chooseAfterBaseCheck
+    )
     return rememberOwnContactListSnapshot(chosen)
   } catch (error) {
     if (options.required) throw error
@@ -1097,13 +1067,11 @@ export async function publishContactListUpdate({
     throw new Error("Cannot update a follow list with an invalid pubkey")
   }
 
-  const readSigner =
-    followListTestOverrides.getAccountSigner ?? getAccountSigner
-  const signer = readSigner()
+  const signer = getAccountSigner()
   if (!signer) throw new Error("Signer not connected")
 
   const assertCurrentSignerSession = () => {
-    if (readSigner() !== signer || isSessionCurrent?.() === false) {
+    if (getAccountSigner() !== signer || isSessionCurrent?.() === false) {
       throw new Error("Signer session changed while updating the follow list")
     }
   }
@@ -1114,9 +1082,7 @@ export async function publishContactListUpdate({
   }
   assertCurrentSignerSession()
 
-  const readFollowLists =
-    followListTestOverrides.readLatestFollowLists ?? readLatestFollowLists
-  const existing = await readFollowLists(
+  const existing = await readLatestFollowLists(
     {
       pubkeys: [normalizedOwnerPubkey],
       authenticatedPubkey: normalizedOwnerPubkey,
@@ -1138,8 +1104,6 @@ export async function publishContactListUpdate({
   const ownerRead = existing.authors.find(
     (candidate) => candidate.pubkey === normalizedOwnerPubkey
   )
-  const publishEvent =
-    followListTestOverrides.publishWithPlanner ?? publishWithPlanner
   const replaceableSafety = {
     contactList: {
       enforceMinimumPubkeys: false,
@@ -1152,7 +1116,7 @@ export async function publishContactListUpdate({
   ): Promise<string[]> => {
     assertCurrentSignerSession()
     assertSafeReplaceablePublish(event, replaceableSafety)
-    const result = await publishEvent(event, {
+    const result = await publishWithPlanner(event, {
       intent: "author_event",
       authorPubkey: normalizedOwnerPubkey,
       authenticatedPubkey: normalizedOwnerPubkey,
