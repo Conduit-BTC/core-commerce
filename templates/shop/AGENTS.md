@@ -82,9 +82,10 @@ receipt (kind 9735) the seller's Lightning address provider publishes to the
 relays named in the zap request, and a provider cannot reach a local relay.
 When the buyer pays with a wallet connected in the shop, the shop sends the
 seller a payment proof at once, and the seller confirms the order by hand
-(Confirm payment) after checking that their wallet received the amount. A
-payment from an outside wallet waits for the receipt, so on a local relay no
-proof reaches the seller. Invoices the seller sends after an order are
+(Confirm payment) after checking that their wallet received the amount. After
+a payment from an outside wallet no proof goes out on its own (the shop waits
+for the receipt); the buyer presses "Report payment to merchant" on the order,
+and the seller can then confirm it. Invoices the seller sends after an order are
 confirmed automatically when the seller's wallet connection sees them paid.
 On public relays the receipt arrives normally.
 

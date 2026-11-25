@@ -735,10 +735,12 @@ automatically by the seller's wallet, decline, accept, cancel and reopen
   The owner's wallets are coinos, whose missing payment secret is listed in
   the 2026-11-24 run. Next run: capture the shop's order record and try a
   second NWC provider.
-- Open, needs a decision: on a local relay a signed-in buyer who pays a
-  pay-now order from an outside wallet leaves the seller with no Confirm
-  action (the shop waits for a zap receipt a provider cannot publish to a
-  local relay). Documented in both templates' `AGENTS.md`.
+- Not tested yet: on a local relay a pay-now order paid from an outside
+  wallet (not the wallet connected in the shop) sends no proof on its own,
+  because the shop waits for a zap receipt a provider cannot publish to a
+  local relay. The buyer's "Report payment to merchant" button covers it
+  (the seller gets Confirm payment once the report arrives); try it in the
+  next paid run. Documented in both templates' `AGENTS.md`.
 - Open: a signer that takes over 60 s to approve the order gets the relay
   time-limit message (nothing was sent, so it is safe; the reason given is
   wrong). If a relay accepts an order after the limit, the buyer's own copy
