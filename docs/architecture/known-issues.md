@@ -110,10 +110,10 @@ Not a bug:
 
 ## From the order run after the core split (2026-11-23)
 
-- In mock mode, after the merchant confirms payment by hand, the buyer's order
-  progress says "Payment sent: Payment of 4,300 sats was sent over Lightning"
-  and shows "Sending receipt to merchant" as in progress, although the buyer
-  never paid.
+- Fixed 2026-11-25 (#28): in mock mode, after the merchant confirms payment
+  by hand, the buyer's order progress said "Payment sent: Payment of 4,300
+  sats was sent over Lightning" and showed "Sending receipt to merchant" as
+  in progress, although the buyer never paid.
 - On an isolated local relay the buyer app's home page, with its default
   "Following + Conduit" perspective, shows "Products couldn't be loaded. Retry
   to check again." The merchant storefront and product pages load.
@@ -249,9 +249,9 @@ Small:
   order as paid; only the merchant's wallet check or manual confirmation
   does. Letting a matching payment secret count on the merchant's side would
   also accept the order and consume stock, so it was left for a decision.
-- In mock mode the buyer's timeline says "Payment sent … COMPLETE" and
-  "Sending receipt to merchant: IN PROGRESS" although the buyer never paid,
-  which now sits next to "Paid: confirmed by the merchant".
+- Fixed 2026-11-25 (#28): in mock mode the buyer's timeline said "Payment
+  sent … COMPLETE" and "Sending receipt to merchant: IN PROGRESS" although
+  the buyer never paid, next to "Paid: confirmed by the merchant".
 - An order that is paid only because of a shipping update or a shipped or
   delivered status shows no evidence line; neither does one paid from the
   buyer's proof with no local record.
@@ -706,3 +706,56 @@ shipping and completion all worked with real money. Found:
     them would break orders between apps.
 - Reads still allow private `wss` hosts for foreign read grants; every
   production read source filters to public hosts first.
+
+## From the real-payment run (2026-11-25)
+
+Run from `main` (with `@getalby/sdk` 9) with the owner's wallets on a
+controlled relay, 21-sat orders, first with Conduit's apps, then with a
+generated shop and seller template pair (shop on port 3000, seller app on
+3001, the pair the code links). Pay now, merchant invoice confirmed
+automatically by the seller's wallet, decline, accept, cancel and reopen
+(stock 4, 3, 4, 3), shipping and completion all worked in both. Found:
+
+- Fixed (#28): "Sending receipt to merchant" stayed in progress on every
+  completed order; the shop now shows "Payment confirmed" and "No receipt
+  needed" when the merchant's confirmation is the only evidence.
+- Fixed (#28): Send order (and Hold to zap out) could end with no message
+  (silent stops; relay steps with no time limit). Now each stop says why,
+  the buttons read "Sending order…", and relay steps end after 60 s with
+  "Couldn't reach a relay; the order was not sent", without any chance of a
+  second order.
+- Fixed (run-findings-2): the seller app's product Share button vanished
+  with no hint when `app.shopUrl` is unset (the template default), and in
+  mock mode it linked to the live shop; mock mode now never links to a
+  configured live app, and the Products page names the setting.
+- Open, to check in the next paid run: the shop's own wallet payments were
+  not recorded as paid (the NWC `pay_invoice` reply carried no payment
+  secret, or came after the 60 s wallet limit), so the attempt stayed
+  unclear and no receipt was sent; the seller's wallet confirmed instead.
+  The owner's wallets are coinos, whose missing payment secret is listed in
+  the 2026-11-24 run. Next run: capture the shop's order record and try a
+  second NWC provider.
+- Open, needs a decision: on a local relay a signed-in buyer who pays a
+  pay-now order from an outside wallet leaves the seller with no Confirm
+  action (the shop waits for a zap receipt a provider cannot publish to a
+  local relay). Documented in both templates' `AGENTS.md`.
+- Open: a signer that takes over 60 s to approve the order gets the relay
+  time-limit message (nothing was sent, so it is safe; the reason given is
+  wrong). If a relay accepts an order after the limit, the buyer's own copy
+  and the companion notice are not started.
+- Open: the order header still shows "Merchant confirmation / Waiting for
+  merchant" on a paid order (see the triage list); a receipt marked "retry
+  needed" still asks for a resend after the merchant confirmed.
+- Open: on the seller app, a buyer profile link with no shop address is a
+  relative `/npub…` path the seller app has no route for.
+- Open: test files are not type-checked by any gate or CI step. The root
+  `tsconfig.json` reports about 6,900 errors (no `include`, no JSX setting,
+  no Bun types); keeping tests checked needs a tests tsconfig and
+  `@types/bun`.
+- Open, held for the owner (2026-11-26): the curated seller list takes only
+  hex keys, lives in its own data file rather than `shop.config.ts`, and a
+  new template shop shows no products until it is filled (list its paired
+  seller by default, or an empty state saying where to add sellers).
+- Test procedure: browser tabs left open across relay restarts re-send their
+  saved messages to the new relay on the same port; close the tabs and clear
+  `localhost` site data between runs.
