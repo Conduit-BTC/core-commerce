@@ -16,7 +16,8 @@ function walk(path: string) {
       sources.push({ path: file, content: readFileSync(file, "utf8") })
   }
 }
-for (const root of ["apps", "packages", "scripts", "tests"]) walk(root)
+for (const root of ["templates", "conduit", "packages", "scripts", "tests"])
+  walk(root)
 const findings = inspectRelayPolicy(sources)
 for (const finding of findings)
   console.error(

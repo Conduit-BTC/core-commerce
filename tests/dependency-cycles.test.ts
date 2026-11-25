@@ -180,7 +180,7 @@ test("CLI reports failures without accepting or overwriting its baseline", () =>
   const cli = resolve("scripts/ci/check_dependency_cycles.ts")
   try {
     mkdirSync(join(directory, "packages/core/src"), { recursive: true })
-    mkdirSync(join(directory, "apps"))
+    mkdirSync(join(directory, "templates"))
     mkdirSync(join(directory, "scripts/ci"), { recursive: true })
     writeFileSync(
       join(directory, "packages/core/package.json"),

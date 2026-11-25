@@ -2,7 +2,7 @@ import { defineConfig } from "vite"
 import { resolve } from "node:path"
 import { createRequire } from "node:module"
 const appRequire = createRequire(
-  resolve(import.meta.dirname, "../../apps/market/package.json")
+  resolve(import.meta.dirname, "../../templates/shop/package.json")
 )
 export default defineConfig({
   root: resolve(import.meta.dirname),

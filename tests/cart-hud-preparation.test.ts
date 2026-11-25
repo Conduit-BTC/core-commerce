@@ -7,7 +7,7 @@ import {
 } from "../packages/core/src/react/useCartReadiness"
 
 const { QueryClient, QueryObserver } = createRequire(
-  new URL("../apps/market/package.json", import.meta.url)
+  new URL("../templates/shop/package.json", import.meta.url)
 )("@tanstack/react-query")
 
 test("HUD preparation leases cannot join or cancel the cart and checkout query owners", () => {

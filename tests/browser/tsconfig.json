@@ -1,5 +1,5 @@
 {
-  "extends": "../../apps/market/tsconfig.json",
+  "extends": "../../templates/shop/tsconfig.json",
   "compilerOptions": {
     "composite": false,
     "noEmit": true,
@@ -11,17 +11,17 @@
       "@conduit/core/*": ["../../packages/core/src/*"],
       "@conduit/ui": ["../../packages/ui/src"],
       "@conduit/ui/*": ["../../packages/ui/src/*"],
-      "react": ["../../apps/market/node_modules/@types/react"],
-      "react/*": ["../../apps/market/node_modules/@types/react/*"],
-      "react-dom/*": ["../../apps/market/node_modules/@types/react-dom/*"],
+      "react": ["../../templates/shop/node_modules/@types/react"],
+      "react/*": ["../../templates/shop/node_modules/@types/react/*"],
+      "react-dom/*": ["../../templates/shop/node_modules/@types/react-dom/*"],
       "@tanstack/react-query": [
-        "../../apps/market/node_modules/@tanstack/react-query"
+        "../../templates/shop/node_modules/@tanstack/react-query"
       ]
     }
   },
   "include": [
     "./*.ts",
-    "../../apps/market/src/vite-env.d.ts",
+    "../../templates/shop/src/vite-env.d.ts",
     "../../playwright.config.ts"
   ]
 }

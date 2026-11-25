@@ -78,7 +78,7 @@ for (const line of unzipped.stdout.split("\n")) {
   } else byCountry.get(code)?.push(row)
 }
 
-const output = "apps/merchant/public/places"
+const output = "templates/sell/public/places"
 mkdirSync(output, { recursive: true })
 rmSync(join(output, "US.json"), { force: true })
 rmSync(join(output, "US"), { recursive: true, force: true })

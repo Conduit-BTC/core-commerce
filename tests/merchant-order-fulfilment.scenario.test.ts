@@ -2,7 +2,7 @@
  * Scenario tests: the seller's order workflow in
  * `packages/core/src/engine/merchant/fulfilment` and the order view in
  * `packages/core/src/protocol/orders/merchant-order-view.ts`, copied from the
- * merchant Orders screen (`apps/merchant/src/routes/orders.tsx`) ahead of the
+ * merchant Orders screen (`templates/sell/src/routes/orders.tsx`) ahead of the
  * screen switching to them.
  *
  * Each scenario renders the order as the screen does (conversation, accepted

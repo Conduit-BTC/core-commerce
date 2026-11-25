@@ -3,7 +3,7 @@ import { prepareGuestProjectTip } from "../packages/core/src/internal"
 import { makeSignedBolt11Fixture } from "./support/signed-bolt11-fixture"
 
 // The pay request of the tip address the test preload configures
-// (receiver@conduit.cash, from apps/market/shop.config.ts).
+// (receiver@conduit.cash, Conduit's tip address in conduit/sell/sell.config.ts).
 const PAY_REQUEST_URL = "https://conduit.cash/.well-known/lnurlp/receiver"
 
 const originalFetch = globalThis.fetch

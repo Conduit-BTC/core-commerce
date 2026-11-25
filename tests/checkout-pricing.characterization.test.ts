@@ -1,6 +1,6 @@
 /**
  * Characterisation tests: checkout totals
- * (`buildCheckoutPricingIntent` in `apps/market/src/lib/checkout-payment.ts`).
+ * (`buildCheckoutPricingIntent` in `templates/shop/src/lib/checkout-payment.ts`).
  *
  * These pin what the code does today, ahead of the restructure (map step 0d).
  * They describe current behaviour; they do not judge it. Only the sats-priced

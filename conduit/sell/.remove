@@ -1,0 +1,5 @@
+# Paths the sell template source has and Conduit's app does not;
+# scripts/conduit/make_apps.ts deletes them. One path per line.
+.env.example
+AGENTS.md
+README.md

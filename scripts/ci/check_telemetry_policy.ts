@@ -138,7 +138,7 @@ export function checkTelemetryPolicy(repoRoot: string): string[] {
   if (existsSync(join(repoRoot, "apps/posthog-proxy/package.json"))) {
     errors.push("Retired PostHog proxy workspace must not be restored.")
   }
-  for (const root of ["apps", "packages"]) {
+  for (const root of ["templates", "conduit", "packages"]) {
     for (const path of walkFiles(join(repoRoot, root), (file) =>
       /\.(?:ts|tsx|js|jsx|html|jsonc)$/.test(file)
     )) {

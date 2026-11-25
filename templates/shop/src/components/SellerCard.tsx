@@ -1,0 +1,53 @@
+import { Link } from "@tanstack/react-router"
+import {
+  formatNpub,
+  pubkeyToNpub,
+  type MerchantIdentityView,
+} from "@conduit/core"
+import { Badge } from "@conduit/ui"
+import { DeferredMerchantAvatar } from "./DeferredMerchantAvatar"
+
+/**
+ * One discovered storefront. The name is muted until its profile resolves, so
+ * a pending identity never reads as a confirmed store name.
+ */
+export function SellerCard({
+  pubkey,
+  identity,
+  listingCount,
+}: {
+  pubkey: string
+  identity: MerchantIdentityView
+  listingCount: number
+}) {
+  return (
+    <Link
+      to="/$identityRef"
+      params={{ identityRef: pubkeyToNpub(pubkey) }}
+      className="flex h-full items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-3 transition-colors hover:border-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+    >
+      <DeferredMerchantAvatar
+        picture={identity.picture}
+        className="size-11 shrink-0"
+        fallbackClassName="bg-transparent"
+      />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span
+          className={
+            identity.status === "resolved"
+              ? "truncate font-medium text-[var(--text-primary)]"
+              : "truncate font-medium text-[var(--text-muted)]"
+          }
+        >
+          {identity.displayName}
+        </span>
+        <span className="truncate text-xs text-[var(--text-muted)]">
+          {formatNpub(pubkey, 6)}
+        </span>
+      </span>
+      <Badge variant="secondary" className="shrink-0 text-[10px]">
+        {listingCount} {listingCount === 1 ? "listing" : "listings"}
+      </Badge>
+    </Link>
+  )
+}

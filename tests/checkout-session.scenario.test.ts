@@ -1,7 +1,7 @@
 /**
  * Scenario tests: the buyer checkout's send and pay workflow in
  * `packages/core/src/engine/shop/checkout-session`, copied from the checkout
- * screen (`apps/market/src/routes/checkout.tsx`) ahead of the screen
+ * screen (`templates/shop/src/routes/checkout.tsx`) ahead of the screen
  * switching to it.
  *
  * Each scenario renders the checkout the way the screen does (prepared

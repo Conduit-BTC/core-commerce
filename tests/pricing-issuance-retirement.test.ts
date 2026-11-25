@@ -22,7 +22,8 @@ describe("pricing issuance retirement", () => {
     const violations: string[] = []
     const scanned = new Set<string>()
     for (const pattern of [
-      "apps/*/src/**/*.{ts,tsx,js,jsx}",
+      "templates/*/src/**/*.{ts,tsx,js,jsx}",
+      "conduit/*/src/**/*.{ts,tsx,js,jsx}",
       "packages/*/src/**/*.{ts,tsx,js,jsx}",
     ]) {
       for await (const path of new Bun.Glob(pattern).scan({ cwd: root })) {
@@ -32,7 +33,7 @@ describe("pricing issuance retirement", () => {
         }
       }
     }
-    expect(scanned.has("apps/market/src/routes/checkout.tsx")).toBe(true)
+    expect(scanned.has("templates/shop/src/routes/checkout.tsx")).toBe(true)
     expect(
       scanned.has("packages/core/src/platform-web/rates/btc-usd-rate.ts")
     ).toBe(true)

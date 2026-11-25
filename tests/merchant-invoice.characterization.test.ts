@@ -1,6 +1,6 @@
 /**
  * Characterisation tests: the merchant's invoice module
- * (`apps/merchant/src/lib/merchant-invoice.ts`).
+ * (`templates/sell/src/lib/merchant-invoice.ts`).
  *
  * These pin what the code does today, ahead of the restructure (map step 0d).
  * They describe current behaviour; they do not judge it. Tests whose name

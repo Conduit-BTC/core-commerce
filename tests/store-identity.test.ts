@@ -1,13 +1,13 @@
-import { afterEach, describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, mock, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import {
   finalizeEvent,
   generateSecretKey,
   getPublicKey,
 } from "nostr-tools/pure"
-import marketSettings from "../apps/market/shop.config"
-import merchantSettings, { sellerApp } from "../apps/merchant/sell.config"
-import { parseMarketSource } from "../apps/market/src/components/MarketBrowseNavigation"
+import merchantSettings, { sellerApp } from "../conduit/sell/sell.config"
+import conduitCuratedSellers from "../conduit/shop/src/data/market-merchants.json"
+import { parseMarketSource } from "../templates/shop/src/components/MarketBrowseNavigation"
 import {
   conduitAppConfigInput,
   config,
@@ -20,7 +20,7 @@ import {
   getIdentityUrl,
   getProductUrl,
 } from "../packages/core/src/engine/catalog/market-links"
-import { getProductShareHint } from "../apps/merchant/src/lib/productShareLink"
+import { getProductShareHint } from "../templates/sell/src/lib/productShareLink"
 import { prepareGuestProjectTip } from "../packages/core/src/engine/shop/guest-project-tip"
 import { prepareProjectTip } from "../packages/core/src/engine/shop/project-tip"
 import type { NostrEventSigner } from "../packages/core/src/engine/ports/nostr-event-signer"
@@ -39,7 +39,15 @@ import {
 } from "../packages/core/src/protocol/messaging/private-message"
 
 // The store's name, addresses and client tag: neutral in core, Conduit's
-// written out by the first-party apps.
+// written out by Conduit's apps (their settings are in the conduit/ overlay).
+
+// Conduit's shop settings import the curated seller list through
+// src/lib/marketMerchants.ts, which the overlay leaves to the template: in
+// Conduit's made app it reads the overlay's list.
+mock.module("../conduit/shop/src/lib/marketMerchants", () => ({
+  MARKET_MERCHANT_PUBKEYS: conduitCuratedSellers,
+}))
+const { default: marketSettings } = await import("../conduit/shop/shop.config")
 
 const network = { defaultRelay: "wss://relay.shop.example" }
 const original = { ...config }
@@ -113,7 +121,7 @@ describe("store identity settings", () => {
   test("the first-party apps write Conduit's identity out in full", () => {
     expect(marketSettings.app).toEqual(conduitApp)
     expect(marketSettings.tips).toEqual(conduitTips)
-    // The seller app writes the same values (apps/merchant/sell.config.ts).
+    // The seller app writes the same values (conduit/sell/sell.config.ts).
     expect(merchantSettings).toEqual({
       app: conduitApp,
       tips: conduitTips,
@@ -125,7 +133,7 @@ describe("store identity settings", () => {
   })
 
   test("the seller app resolves as it did before sell.config.ts", () => {
-    // apps/merchant/src/env.ts with no environment set, before and after the
+    // The seller app's src/env.ts with no environment set, before and after the
     // settings moved to sell.config.ts.
     const env: ConduitAppEnv = {
       mode: "",
@@ -169,7 +177,7 @@ describe("store identity settings", () => {
     expect(after.nip89MerchantDTag).toBe("conduit-merchant")
     // env.ts passes both.
     const merchantEnv = readFileSync(
-      new URL("../apps/merchant/src/env.ts", import.meta.url),
+      new URL("../templates/sell/src/env.ts", import.meta.url),
       "utf8"
     )
     expect(merchantEnv).toContain("settings: sellSettings,")

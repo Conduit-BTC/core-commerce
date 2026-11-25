@@ -229,7 +229,7 @@ describe("wire format: the buyer's order message", () => {
   })
 
   it("round-trips through the tags checkout writes: p, type, order, amount, currency, item", () => {
-    // Rebuilt as apps/market/src/routes/checkout.tsx assembles it.
+    // Rebuilt as templates/shop/src/routes/checkout.tsx assembles it.
     const event = rumor({
       from: buyer,
       to: merchant,
@@ -367,7 +367,7 @@ describe("wire format: the buyer's payment proof", () => {
   })
 
   it("round-trips through the tags the market app writes: p, type, order, amount, currency, rail", () => {
-    // Tags as apps/market/src/lib/order-publish.ts buildPaymentProofRumor writes them.
+    // Tags as templates/shop/src/lib/order-publish.ts buildPaymentProofRumor writes them.
     const body = buildLightningPaymentProofMessage({
       orderId: "order-1",
       action: "invoice",

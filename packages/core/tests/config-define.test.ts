@@ -34,8 +34,8 @@ const emptyEnv: ConduitAppEnv = {
 }
 const firstParty = (env: Partial<ConduitAppEnv> = {}) =>
   defineConduitConfig(conduitAppConfigInput({ ...emptyEnv, ...env }))
-// The identity the first-party apps write out (apps/market/shop.config.ts,
-// apps/merchant/src/env.ts); core's own defaults are neutral.
+// The identity Conduit's apps write out (conduit/shop/shop.config.ts,
+// conduit/sell/sell.config.ts); core's own defaults are neutral.
 const conduitApp = {
   name: "Conduit",
   shopUrl: "https://shop.conduit.market",

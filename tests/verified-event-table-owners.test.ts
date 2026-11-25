@@ -23,7 +23,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 }
 
 test("only the admission owner imports the verified-event table", () => {
-  const importers = ["apps", "packages", "scripts", "tests"]
+  const importers = ["templates", "conduit", "packages", "scripts", "tests"]
     .flatMap((dir) => sourceFiles(join(root, dir)))
     .filter((path) =>
       /from\s+["'][^"']*verified-event-table["']|import\(\s*["'][^"']*verified-event-table["']/.test(

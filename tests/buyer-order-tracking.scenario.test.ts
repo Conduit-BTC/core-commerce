@@ -1,7 +1,7 @@
 /**
  * Scenario tests: the buyer's order actions in
  * `packages/core/src/engine/shop/order-tracking`, copied from the Orders
- * screen (`apps/market/src/routes/orders.tsx`) ahead of the screen switching
+ * screen (`templates/shop/src/routes/orders.tsx`) ahead of the screen switching
  * to them.
  *
  * Each scenario builds the order as the screen renders it (view-model and
@@ -60,7 +60,7 @@ import {
   type PrivateMessageEvent,
 } from "../packages/core/src/internal"
 import * as orderPublish from "../packages/core/src/engine/shop/order-publish"
-import { buildOrderTimeline } from "../apps/market/src/lib/order-view"
+import { buildOrderTimeline } from "../templates/shop/src/lib/order-view"
 import {
   fixture,
   installOrderPaymentTestDb,

@@ -7,7 +7,7 @@ import type {
   EnsurePrivateInboxOutcome,
   InboxDeclarationStatus,
 } from "../packages/core/src/internal"
-import { getOrderReplyInboxNotice } from "../apps/market/src/lib/order-reply-inbox-notice"
+import { getOrderReplyInboxNotice } from "../templates/shop/src/lib/order-reply-inbox-notice"
 
 const statuses: InboxDeclarationStatus[] = [
   "loading",

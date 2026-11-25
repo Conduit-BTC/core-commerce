@@ -1,0 +1,2 @@
+export const PRODUCT_PAGE_SIZE = 12
+export const MERCHANT_SEARCH_PREVIEW_SIZE = 6

@@ -1,0 +1,77 @@
+import { config, type InboxDeclarationStatus } from "@conduit/core"
+
+type ProductInboxGuidanceAction = "continue" | "retry" | "setup" | "wait"
+
+interface ProductInboxPublishGuidance {
+  action: ProductInboxGuidanceAction
+  actionLabel: string
+  body: string
+  title: string
+}
+
+// A function: the product name comes from configuration, which is not
+// available while modules are imported.
+export function getProductInboxSetupProgress(): ProductInboxPublishGuidance {
+  return {
+    action: "wait",
+    actionLabel: "Setting up...",
+    title: "Setting up your private inbox",
+    body: `Buyers send orders as encrypted private messages. Your account has no private inbox yet, so ${config.app.name} is adding one on its default relays. Your signer may ask you to approve one relay list. The product is published next.`,
+  }
+}
+
+export function getProductInboxPublishGuidance(
+  status: InboxDeclarationStatus
+): ProductInboxPublishGuidance {
+  switch (status) {
+    case "ready":
+      return {
+        action: "continue",
+        actionLabel: "Publish product",
+        title: "Private inbox ready",
+        body: "Your signed private inbox is ready for encrypted orders and messages.",
+      }
+    case "loading":
+      return {
+        action: "retry",
+        actionLabel: "Checking...",
+        title: "Checking your private inbox",
+        body: "We are checking whether buyers and other clients can find the relays you use for encrypted orders and messages.",
+      }
+    case "not_observed":
+      return {
+        action: "setup",
+        actionLabel: "Set up private inbox",
+        title: "Set up your private inbox",
+        body: "We did not find a signed private inbox declaration on the shared discovery relays. Set one up so buyers and other clients know where to deliver encrypted orders and messages.",
+      }
+    case "signed_empty":
+      return {
+        action: "setup",
+        actionLabel: "Restore private inbox",
+        title: "Restore your private inbox",
+        body: "Your signed private inbox currently lists no relays. Restore it so buyers and other clients know where to deliver encrypted orders and messages.",
+      }
+    case "malformed":
+      return {
+        action: "setup",
+        actionLabel: "Repair private inbox",
+        title: "Repair your private inbox",
+        body: "Your signed private inbox declaration does not contain a usable relay. Repair it for more reliable encrypted order and message delivery.",
+      }
+    case "lookup_partial":
+      return {
+        action: "retry",
+        actionLabel: "Retry check",
+        title: "Private inbox check incomplete",
+        body: "Some discovery relays did not respond. This does not mean your setup is missing. Retry the check, or publish this product now.",
+      }
+    case "lookup_unavailable":
+      return {
+        action: "retry",
+        actionLabel: "Retry check",
+        title: "Private inbox could not be checked",
+        body: "No discovery relay completed the check. This does not mean your setup is missing. Retry when your connection recovers, or publish this product now.",
+      }
+  }
+}

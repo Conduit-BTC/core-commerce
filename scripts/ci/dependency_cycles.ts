@@ -15,7 +15,7 @@ export type CycleBaseline = {
   coreSelfImports: string[]
 }
 const normalize = (path: string) => path.replaceAll("\\", "/")
-const firstParty = (path: string) => /^(apps|packages)\//.test(path)
+const firstParty = (path: string) => /^(templates|packages)\//.test(path)
 
 /** Eager and literal dynamic imports both participate; type-erased imports do not. */
 export function findRuntimeCycles(graph: ICruiseResult): RuntimeCycle[] {
@@ -149,7 +149,7 @@ export function collectCoreSelfImports(root = "packages/core/src"): string[] {
 
 /** Discover current workspace packages so a new app cannot silently evade CI. */
 export function discoverDependencyProjects(
-  roots = ["packages", "apps"]
+  roots = ["packages", "templates"]
 ): string[] {
   return roots
     .flatMap((root) =>
