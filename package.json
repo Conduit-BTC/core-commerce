@@ -91,7 +91,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.2.8",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.0",
+    "lint-staged": "^17.6.2",
     "nostr-tools": "2.26.1",
     "prettier": "^3.10.1",
     "typescript": "6.0.3",
