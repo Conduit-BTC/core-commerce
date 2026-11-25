@@ -19,6 +19,13 @@ updates:
       semver-patch-days: 1
       semver-minor-days: 3
       semver-major-days: 14
+    ignore:
+      # The build and typecheck already run TypeScript 7 as `@typescript/native`.
+      # The plain `typescript` package stays on 6.x for typescript-eslint, which
+      # needs TypeScript's JavaScript API (not in 7.x). Remove this once
+      # typescript-eslint supports TypeScript 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       ui-leaf-dependencies:
         applies-to: version-updates
