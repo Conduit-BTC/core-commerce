@@ -91,49 +91,63 @@ type CheckoutSearch = {
   intent?: "zap"
 }
 
+/** A message with its fallback, as the checkout hooks render it. */
+type CheckoutMessage = Parameters<
+  ReturnType<typeof useCheckoutActions>["renderCheckoutMessage"]
+>[0]
+
 function getCheckoutPaymentTargetDescription(input: {
   target: CheckoutPaymentTarget
   zapMode: CheckoutZapMode
   walletConstraint: WalletPaymentConstraint | null
   weblnAvailable: boolean
   walletTargetStale: boolean
-}): string {
+}): CheckoutMessage {
   const invoiceDescription =
     input.zapMode === "public_zap_as_shopper"
       ? `${config.app.name} will deliver the order and request a shopper-signed public zap invoice.`
       : `${config.app.name} will deliver the order and request a private LNURL invoice.`
 
+  const text = (sentence: string): CheckoutMessage => ({
+    text: `${invoiceDescription} ${sentence}`,
+    fallback: null,
+  })
   if (input.target.type === "manual") {
-    return `${invoiceDescription} The invoice will be shown for manual payment.`
+    return text("The invoice will be shown for manual payment.")
   }
   if (input.target.type === "webln") {
-    return input.weblnAvailable
-      ? `${invoiceDescription} Your selected browser wallet will ask you to approve the payment.`
-      : `${invoiceDescription} The selected browser wallet is unavailable now. The payment will remain retryable from Orders.`
+    return text(
+      input.weblnAvailable
+        ? "Your selected browser wallet will ask you to approve the payment."
+        : "The selected browser wallet is unavailable now. The payment will remain retryable from Orders."
+    )
   }
   if (input.walletTargetStale) {
-    return `${invoiceDescription} The previously selected saved wallet is unavailable. Choose another payment target before zap out. You can still send the order first.`
+    return {
+      ...text(
+        "The previously selected saved wallet is unavailable. Choose another payment target before zap out."
+      ),
+      fallback: "meanwhile",
+    }
   }
   if (input.walletConstraint) {
-    return `${invoiceDescription} Only the selected saved wallet will be used, and it cannot pay this total until the issue below is resolved.`
+    return text(
+      "Only the selected saved wallet will be used, and it cannot pay this total until the issue below is resolved."
+    )
   }
-  return `${invoiceDescription} Only the selected saved wallet will be used for this payment attempt.`
+  return text(
+    "Only the selected saved wallet will be used for this payment attempt."
+  )
 }
 
-// Sentences on this screen that point the buyer to the order-first flow.
-// `withoutOrderFirstHint` drops them from a message for an app that does not
-// offer that flow (config.checkout.flows).
-const ORDER_FIRST_HINTS = [
-  " You can still send the order first.",
-  " You can send the order first.",
-  " Send the order first.",
-]
-
-function withoutOrderFirstHint(message: string): string {
-  return ORDER_FIRST_HINTS.reduce(
-    (text, hint) => text.replace(hint, ""),
-    message
-  )
+/** Paying at checkout, named as the selected target does it. */
+function payAtCheckoutAction(
+  target: CheckoutPaymentTarget,
+  isGuestCheckout: boolean
+): { title: string; subject: string } {
+  return isGuestCheckout || target.type === "manual"
+    ? { title: "Pay the invoice with Lightning", subject: "Paying the invoice" }
+    : { title: "Zap out with Lightning", subject: "Zap out" }
 }
 
 const COUNTRY_COMBOBOX_OPTIONS = SHIPPING_COUNTRIES.map((country) => ({
@@ -759,10 +773,10 @@ function CheckoutPage() {
     placeOrder,
     payNow,
     checkoutFlowBlockingMessage,
+    renderCheckoutMessage: say,
   } = actions
 
-  const flowCopy = (message: string): string =>
-    orderFirstOffered ? message : withoutOrderFirstHint(message)
+  const payAction = payAtCheckoutAction(selectedPaymentTarget, isGuestCheckout)
   // A send or pay is running: the action buttons say so, beside the error slot.
   const sendInProgress = step === "signing" || step === "sending"
   const sendingLabel = (
@@ -823,24 +837,36 @@ function CheckoutPage() {
     }
     return "Address format looks plausible. Deliverability is not verified."
   })()
-  const shippingStatusMessage = (() => {
+  const shippingStatusMessage = ((): CheckoutMessage => {
+    const status = (text: string) => ({ text, fallback: null })
+    const blocked = (text: string) => ({ text, fallback: "blocked" as const })
     switch (shippingCheckoutState) {
       case "not_required":
-        return "This cart does not require shipping."
+        return status("This cart does not require shipping.")
       case "loading":
-        return "Checking signed shipping terms before direct payment is offered."
+        return status(
+          "Checking signed shipping terms before direct payment is offered."
+        )
       case "missing_product_zone":
-        return "Shipping needs coordination with the merchant for one or more products. You can send the order first."
+        return blocked(
+          "Shipping needs coordination with the merchant for one or more products."
+        )
       case "no_published_rule":
-        return "The signed shipping terms could not be resolved. You can still send the order first."
+        return blocked("The signed shipping terms could not be resolved.")
       case "allowed":
-        return currentAddressValidity.canDirectPay
-          ? "The signed shipping terms cover this destination."
-          : "Shipping may cover this destination, but address validity still needs attention."
+        return status(
+          currentAddressValidity.canDirectPay
+            ? "The signed shipping terms cover this destination."
+            : "Shipping may cover this destination, but address validity still needs attention."
+        )
       case "country_unsupported":
-        return "Zap out is unavailable for this destination. You can still send the order first."
+        return blocked(
+          `${payAction.subject} is unavailable for this destination.`
+        )
       case "postal_restricted":
-        return "Zap out is unavailable for this postal code. You can still send the order first."
+        return blocked(
+          `${payAction.subject} is unavailable for this postal code.`
+        )
     }
   })()
 
@@ -1509,7 +1535,7 @@ function CheckoutPage() {
                             <div className="font-medium text-[var(--text-primary)]">
                               Shipping
                             </div>
-                            <div>{flowCopy(shippingStatusMessage)}</div>
+                            <div>{say(shippingStatusMessage)}</div>
                           </div>
                         </div>
                       </div>
@@ -1637,9 +1663,10 @@ function CheckoutPage() {
                             className="mt-1 h-4 w-4 shrink-0 text-[var(--text-secondary)]"
                           />
                           <span>
-                            {flowCopy(
-                              "Choose another payment target before zap out. You can still send the order first."
-                            )}
+                            {say({
+                              text: "Choose another payment target before zap out.",
+                              fallback: "meanwhile",
+                            })}
                           </span>
                         </div>
                       )}
@@ -1674,13 +1701,13 @@ function CheckoutPage() {
                         <div className="text-sm font-medium text-[var(--text-primary)]">
                           {pricingOnlyFastCheckoutBlocker
                             ? "Refreshing Lightning total"
-                            : "Zap out with Lightning"}
+                            : payAction.title}
                         </div>
                       </div>
                       <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
                         {pricingOnlyFastCheckoutBlocker
                           ? `The cart total is visible, but direct payment needs a fresh conversion before funds can move. ${config.app.name} is refreshing it now.`
-                          : flowCopy(selectedPaymentTargetDescription)}
+                          : say(selectedPaymentTargetDescription)}
                       </p>
                       {!isGuestCheckout &&
                         selectedWallet &&
@@ -1817,12 +1844,9 @@ function CheckoutPage() {
                     role="alert"
                     className="mt-5 rounded-[var(--radius-md)] border border-error/30 bg-error/10 p-3 text-sm text-[var(--text-primary)]"
                   >
-                    {flowCopy(
-                      error ||
-                        checkoutRecoveryBlockingMessage ||
-                        checkoutFlowBlockingMessage ||
-                        ""
-                    )}
+                    {error ||
+                      checkoutRecoveryBlockingMessage ||
+                      checkoutFlowBlockingMessage}
                   </div>
                 )}
                 {!error && signerBlockedMessage && (

@@ -298,3 +298,32 @@ export function deriveCheckoutAutoZapState(input: CheckoutAutoZapInput) {
       : null
   return { autoZapInputsResolving, checkoutFlowBlockingMessage }
 }
+
+/**
+ * A checkout message and what it offers besides paying at checkout:
+ * "blocked", paying at checkout cannot go on for this order as it stands;
+ * "meanwhile", it can once the message's condition clears; null, nothing.
+ */
+export interface CheckoutMessage {
+  text: string
+  fallback: "blocked" | "meanwhile" | null
+}
+
+/**
+ * The message as the buyer reads it. Where the app offers order first, a
+ * fallback points to it; otherwise a blocked order says it cannot be paid at
+ * checkout, and a passing condition needs no sentence.
+ */
+export function checkoutMessageText(
+  message: CheckoutMessage,
+  orderFirstOffered: boolean
+): string {
+  const fallback = !message.fallback
+    ? null
+    : orderFirstOffered
+      ? "You can still send the order first."
+      : message.fallback === "blocked"
+        ? "This order cannot be paid at checkout until that changes."
+        : null
+  return fallback ? `${message.text} ${fallback}` : message.text
+}

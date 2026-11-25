@@ -1653,12 +1653,28 @@ export async function publishAccountNetworkMutationHoldingLock(
   })
 }
 
-export async function retryAccountNetworkMutation(input: {
+type RetryAccountNetworkMutationInput = {
   pubkey: string
   authenticatedPubkey?: string | null
   kind?: AccountNetworkSignedKind
   dependencies?: AccountNetworkMutationDependencies
-}): Promise<AccountNetworkMutationResult> {
+}
+
+/** Deliver the exact staged bytes again. Never signs. */
+export async function retryAccountNetworkMutation(
+  input: RetryAccountNetworkMutationInput
+): Promise<AccountNetworkMutationResult> {
+  return await withAccountMutationLock(
+    input.pubkey,
+    input.dependencies?.requestLock,
+    () => retryAccountNetworkMutationHoldingLock(input)
+  )
+}
+
+/** The same retry, for a caller already inside `withAccountMutationLock`. */
+export async function retryAccountNetworkMutationHoldingLock(
+  input: RetryAccountNetworkMutationInput
+): Promise<AccountNetworkMutationResult> {
   const pubkey = requireMutationAccountPubkey(input.pubkey)
   const authenticatedPubkey = matchingAuthenticatedPubkey(
     pubkey,
@@ -1667,37 +1683,34 @@ export async function retryAccountNetworkMutation(input: {
   const dependencies = input.dependencies ?? {}
   const repository =
     dependencies.repository ?? dexieAccountNetworkMutationRepository
-  const { requestLock } = dependencies
-  return await withAccountMutationLock(pubkey, requestLock, async () => {
-    const initial = await repository.get(pubkey)
-    const kinds = input.kind
-      ? [input.kind]
-      : ([
-          ...(initial.ownerRelayList?.pendingDistribution
-            ? [EVENT_KINDS.RELAY_LIST]
-            : []),
-          ...(initial.inboxDeclaration?.pendingDistribution
-            ? [EVENT_KINDS.PRIVATE_MESSAGE_RELAYS]
-            : []),
-        ] as AccountNetworkSignedKind[])
-    if (kinds.length === 0) {
-      throw new AccountNetworkMutationError(
-        "missing_pending_distribution",
-        "No exact signed Network event is waiting to be retried."
-      )
-    }
-    let snapshot = initial
-    for (const kind of kinds) {
-      snapshot = await deliverPendingKind({
-        pubkey,
-        authenticatedPubkey,
-        kind,
-        repository,
-        dependencies,
-      })
-    }
-    return resultFromSnapshot(snapshot, kinds, false)
-  })
+  const initial = await repository.get(pubkey)
+  const kinds = input.kind
+    ? [input.kind]
+    : ([
+        ...(initial.ownerRelayList?.pendingDistribution
+          ? [EVENT_KINDS.RELAY_LIST]
+          : []),
+        ...(initial.inboxDeclaration?.pendingDistribution
+          ? [EVENT_KINDS.PRIVATE_MESSAGE_RELAYS]
+          : []),
+      ] as AccountNetworkSignedKind[])
+  if (kinds.length === 0) {
+    throw new AccountNetworkMutationError(
+      "missing_pending_distribution",
+      "No exact signed Network event is waiting to be retried."
+    )
+  }
+  let snapshot = initial
+  for (const kind of kinds) {
+    snapshot = await deliverPendingKind({
+      pubkey,
+      authenticatedPubkey,
+      kind,
+      repository,
+      dependencies,
+    })
+  }
+  return resultFromSnapshot(snapshot, kinds, false)
 }
 
 /**

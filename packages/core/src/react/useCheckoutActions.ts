@@ -18,7 +18,11 @@ import {
 } from "../engine/shop/checkout-session/index"
 import { consumeHudZapIntent } from "../engine/shop/hud-zap-intent"
 import { writeCheckoutShippingSession } from "../platform-web/storage/checkout-session-store"
-import { deriveCheckoutAutoZapState } from "../protocol/checkout/checkout-eligibility"
+import {
+  checkoutMessageText,
+  deriveCheckoutAutoZapState,
+  type CheckoutMessage,
+} from "../protocol/checkout/checkout-eligibility"
 import {
   SHIPPING_VALIDATION_FIELDS,
   isValidationField,
@@ -464,5 +468,11 @@ export function useCheckoutActions(
     payNow,
     autoZapInputsResolving,
     checkoutFlowBlockingMessage,
+    /**
+     * A message as the buyer reads it: its fallback points to order first
+     * only where the app offers that flow (config.checkout.flows).
+     */
+    renderCheckoutMessage: (message: CheckoutMessage) =>
+      checkoutMessageText(message, orderFirstOffered),
   }
 }

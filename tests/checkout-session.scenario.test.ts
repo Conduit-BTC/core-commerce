@@ -30,6 +30,7 @@ import {
   armHudZapIntent,
   buildCheckoutPricingIntent,
   buildOrderViewModel,
+  checkoutMessageText,
   consumeHudZapIntent,
   db,
   DEFAULT_CHECKOUT_SHIPPING,
@@ -2032,6 +2033,71 @@ describe("T8 checkout flows and the armed zap out", () => {
         nowMs: createdAt + 30_001,
       })
     ).toBe("expired")
+  })
+})
+
+describe("known issues 18: pay now's pointer to order first follows the flows the app offers", () => {
+  /** What pay now says when `change` stops it; nothing is sent. */
+  async function said(
+    orderFirstOffered: boolean,
+    change: Partial<CheckoutScope>
+  ): Promise<string | null | undefined> {
+    const { scope, events, publisher } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      orderFirstOffered,
+    })
+    await payCheckoutNow({ ...scope, ...change })
+    expect(publisher.calls).toHaveLength(0)
+    return events.errors.at(-1)
+  }
+
+  it("both flows: unchanged; pay now only: a blocked order says it cannot be paid at checkout, and a wait says nothing more (was: 'You can still send the order first.' from core in both, removed only by the screen matching its wording)", async () => {
+    const stale = { selectedPaymentTargetIsStale: true }
+    const unconfirmed = {
+      merchantTrust: { profileEvidenceState: "unavailable" as const },
+    }
+    expect(await said(true, stale)).toBe(
+      "The previously selected wallet is unavailable. Choose another payment target before zap out. You can still send the order first."
+    )
+    expect(await said(false, stale)).toBe(
+      "The previously selected wallet is unavailable. Choose another payment target before zap out."
+    )
+    expect(await said(true, unconfirmed)).toBe(
+      "The merchant payment profile could not be confirmed from relays. You can still send the order first."
+    )
+    expect(await said(false, unconfirmed)).toBe(
+      "The merchant payment profile could not be confirmed from relays. This order cannot be paid at checkout until that changes."
+    )
+  })
+
+  it("one renderer for the screen's messages and core's", () => {
+    const reason = "Shipping needs coordination with the merchant."
+    const wait = "Choose another payment target before zap out."
+    expect(
+      [true, false].map((orderFirstOffered) => [
+        checkoutMessageText(
+          { text: reason, fallback: "blocked" },
+          orderFirstOffered
+        ),
+        checkoutMessageText(
+          { text: wait, fallback: "meanwhile" },
+          orderFirstOffered
+        ),
+        checkoutMessageText({ text: wait, fallback: null }, orderFirstOffered),
+      ])
+    ).toEqual([
+      [
+        `${reason} You can still send the order first.`,
+        `${wait} You can still send the order first.`,
+        wait,
+      ],
+      [
+        `${reason} This order cannot be paid at checkout until that changes.`,
+        wait,
+        wait,
+      ],
+    ])
   })
 })
 

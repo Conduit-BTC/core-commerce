@@ -24,7 +24,10 @@ import {
   deriveCheckoutEligibility,
   type CheckoutPricingRefreshState,
 } from "../protocol/checkout/checkout-eligibility"
-import { getCheckoutEvidenceCheckingLabel } from "../protocol/checkout/checkout-form"
+import {
+  getCheckoutEvidenceCheckingLabel,
+  validateCheckoutDetails,
+} from "../protocol/checkout/checkout-form"
 import { getConfiguredAppOrigins } from "../engine/runtime/nip89-app-identity"
 import {
   buildCheckoutPricingIntent,
@@ -35,11 +38,6 @@ import {
   isPublicZapContentEditable,
   type CheckoutZapMode,
 } from "../protocol/checkout/checkout-payment"
-import {
-  validateGuestContactFields,
-  validateGuestShippingFields,
-  validateShippingFields,
-} from "../protocol/checkout/checkout-validation"
 import {
   getMerchantPaymentLud16,
   getMerchantPaymentReadiness,
@@ -240,16 +238,9 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
   const requiresGuestEmail = isGuestCheckout
   const requiresGuestPhone =
     isGuestCheckout && guestContactRequirements.requirePhone
-  const liveShippingErrors = (() => {
-    if (isAllDigital) {
-      return isGuestCheckout
-        ? validateGuestContactFields(shipping, guestContactRequirements)
-        : []
-    }
-    return isGuestCheckout
-      ? validateGuestShippingFields(shipping, guestContactRequirements)
-      : validateShippingFields(shipping)
-  })()
+  // The same check a field edit runs (useCheckoutActions), on the form as
+  // rendered; submit reads it.
+  const liveShippingErrors = validateCheckoutDetails(checkoutForm, shipping)
 
   const physicalItemsMissingShippingZone =
     isShippingCheckout && hasPhysicalItemsMissingShippingZone(checkoutItems)

@@ -284,6 +284,7 @@ export {
   type OrderStockAdjustment,
 } from "./protocol/catalog/product-stock"
 export {
+  checkoutMessageText,
   deriveCheckoutAutoZapState,
   deriveCheckoutEligibility,
 } from "./protocol/checkout/checkout-eligibility"

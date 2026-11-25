@@ -2,10 +2,13 @@ import { config } from "../../config"
 import { EVENT_KINDS } from "../../protocol/kernel"
 import { AccountNetworkMutationError } from "../../protocol/network/account-network-mutation"
 import {
+  dexieAccountNetworkMutationRepository,
   publishAccountNetworkMutationHoldingLock,
+  retryAccountNetworkMutationHoldingLock,
   withAccountMutationLock,
   type AccountLockRequest,
   type AccountNetworkMutationDependencies,
+  type AccountNetworkMutationResult,
   type ReviewedAccountNetworkMutation,
 } from "./account-network-mutation"
 import {
@@ -15,6 +18,7 @@ import {
 import { type InboxDeclarationResolution } from "../../protocol/messaging/inbox-declaration-resolution"
 import { resolveInboxDeclaration } from "../messaging/private-message-routing"
 import { normalizeOwnerSelectedRelayUrls } from "../runtime/relay-settings"
+import type { NetworkPreferenceRelayOutcome } from "../../protocol/network/model"
 import {
   NostrSignerError,
   type NostrEventSigner,
@@ -28,9 +32,16 @@ import {
 /** NIP-17 recommends a small inbox set; Network settings enforces the same cap. */
 const MAX_DEFAULT_PRIVATE_INBOX_RELAYS = 3
 
+/**
+ * How long a setup waits for an earlier list to be sent again: the lookup it
+ * comes before took up to about 9 s (3 s to connect, 6 s to read).
+ */
+const PENDING_DELIVERY_WAIT_MS = 9_000
+
 export type EnsurePrivateInboxOutcome =
   | { status: "already_ready"; relayUrls: string[] }
   | {
+      /** Signed by this run, or by an earlier one no relay had accepted. */
       status: "created"
       relayUrls: string[]
       eventId: string
@@ -60,6 +71,8 @@ export interface EnsurePrivateInboxDependencies {
   mutation?: AccountNetworkMutationDependencies
   /** The lock the browser's tabs share; defaults to Web Locks. */
   requestLock?: AccountLockRequest
+  /** Defaults to `PENDING_DELIVERY_WAIT_MS`. */
+  pendingDeliveryWaitMs?: number
 }
 
 interface EnsurePrivateInboxInput {
@@ -149,12 +162,98 @@ function reviewPrivateInboxSetup(
   }
 }
 
+/** A relay acknowledged the declaration, or returned it when read back. */
+function acceptedByARelay(
+  outcomes: readonly NetworkPreferenceRelayOutcome[]
+): boolean {
+  return outcomes.some(
+    (outcome) =>
+      outcome.publishStatus === "acked" || outcome.readbackStatus === "observed"
+  )
+}
+
+function stagedOutcome(
+  result: AccountNetworkMutationResult,
+  relayUrls: readonly string[]
+): EnsurePrivateInboxOutcome {
+  const checkpoint = result.checkpoints.find(
+    (candidate) => candidate.kind === EVENT_KINDS.PRIVATE_MESSAGE_RELAYS
+  )
+  if (!checkpoint) {
+    return {
+      status: "failed",
+      message: "The private inbox declaration was not staged.",
+    }
+  }
+  return {
+    status: "created",
+    relayUrls: [...relayUrls],
+    eventId: checkpoint.signedEvent.id,
+    delivered:
+      !checkpoint.pending || acceptedByARelay(checkpoint.relayOutcomes),
+  }
+}
+
 async function runEnsurePrivateInbox(
   pubkey: string,
-  input: EnsurePrivateInboxInput
+  input: EnsurePrivateInboxInput,
+  /** Answers the caller before the run (and its lock) ends; first answer wins. */
+  answer: (outcome: EnsurePrivateInboxOutcome) => void
 ): Promise<EnsurePrivateInboxOutcome> {
   const dependencies = input.dependencies ?? {}
+  const mutation: AccountNetworkMutationDependencies = {
+    shouldContinue: input.shouldContinue,
+    ...dependencies.mutation,
+    onPhase: (phase) => {
+      if (phase === "awaiting_signatures") input.onSignatureRequest?.()
+      dependencies.mutation?.onPhase?.(phase)
+    },
+  }
   try {
+    // Step 0: a list signed earlier that no relay accepted yet (relays down,
+    // or the tab closed) is the account's list. Deliver its exact stored
+    // bytes again; never sign another. Storage that cannot be read holds
+    // nothing to deliver, and the lookup goes on as before. Past the wait
+    // the caller hears "not delivered" and the retry stops at its next step,
+    // leaving the list pending for the next setup.
+    const staged = await (
+      mutation.repository ?? dexieAccountNetworkMutationRepository
+    )
+      .get(pubkey)
+      .then(
+        (snapshot) => snapshot.inboxDeclaration,
+        () => undefined
+      )
+    const stagedOutcomes = staged?.pendingDistribution?.relayOutcomes
+    if (staged && stagedOutcomes && !acceptedByARelay(stagedOutcomes)) {
+      let waiting = true
+      const timer = setTimeout(() => {
+        waiting = false
+        answer({
+          status: "created",
+          relayUrls: [...staged.current.secureRelayUrls],
+          eventId: staged.current.signedEvent.id,
+          delivered: false,
+        })
+      }, dependencies.pendingDeliveryWaitMs ?? PENDING_DELIVERY_WAIT_MS)
+      try {
+        const result = await retryAccountNetworkMutationHoldingLock({
+          pubkey,
+          authenticatedPubkey: pubkey,
+          kind: EVENT_KINDS.PRIVATE_MESSAGE_RELAYS,
+          dependencies: {
+            ...mutation,
+            shouldContinue: () =>
+              waiting && mutation.shouldContinue?.() !== false,
+          },
+        })
+        invalidateInboxDeclaration(pubkey)
+        return stagedOutcome(result, staged.current.secureRelayUrls)
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+
     // Step 1: the ordinary cached lookup answers the common ready case.
     const observed = await (
       dependencies.resolveInbox ?? resolveInboxDeclaration
@@ -200,35 +299,10 @@ async function runEnsurePrivateInbox(
       reviewed: reviewPrivateInboxSetup(reconciliation, inboxRelayUrls),
       authenticatedPubkey: pubkey,
       signer: input.signer,
-      dependencies: {
-        shouldContinue: input.shouldContinue,
-        ...dependencies.mutation,
-        onPhase: (phase) => {
-          if (phase === "awaiting_signatures") input.onSignatureRequest?.()
-          dependencies.mutation?.onPhase?.(phase)
-        },
-      },
+      dependencies: mutation,
     })
     invalidateInboxDeclaration(pubkey)
-    const checkpoint = result.checkpoints.find(
-      (candidate) => candidate.kind === EVENT_KINDS.PRIVATE_MESSAGE_RELAYS
-    )
-    if (!checkpoint) {
-      return {
-        status: "failed",
-        message: "The private inbox declaration was not staged.",
-      }
-    }
-    return {
-      status: "created",
-      relayUrls: inboxRelayUrls,
-      eventId: checkpoint.signedEvent.id,
-      delivered:
-        !checkpoint.pending ||
-        checkpoint.relayOutcomes.some(
-          (outcome) => outcome.publishStatus === "acked"
-        ),
-    }
+    return stagedOutcome(result, inboxRelayUrls)
   } catch (error) {
     if (
       error instanceof NostrSignerError &&
@@ -260,6 +334,9 @@ const inFlight = new Map<string, Promise<EnsurePrivateInboxOutcome>>()
  * The whole run, lookup included, holds the account's Network mutation lock,
  * which the browser's tabs and Network settings share: a run that waited
  * finds the declaration staged meanwhile (shared storage) and signs nothing.
+ * A staged declaration no relay has accepted yet is delivered again, as it
+ * was signed, before any lookup; the caller waits for that no longer than the
+ * lookup took. Calls in this tab until the run ends get the same answer.
  */
 export function ensurePrivateInbox(
   input: EnsurePrivateInboxInput
@@ -273,20 +350,24 @@ export function ensurePrivateInbox(
   }
   const running = inFlight.get(pubkey)
   if (running) return running
-  const run = withAccountMutationLock(
-    pubkey,
-    input.dependencies?.requestLock,
-    () => runEnsurePrivateInbox(pubkey, input)
+  let answer!: (outcome: EnsurePrivateInboxOutcome) => void
+  const answered = new Promise<EnsurePrivateInboxOutcome>((resolve) => {
+    answer = resolve
+  })
+  void withAccountMutationLock(pubkey, input.dependencies?.requestLock, () =>
+    runEnsurePrivateInbox(pubkey, input, answer)
   )
     .catch((): EnsurePrivateInboxOutcome => ({
       status: "failed",
       message: "The private inbox could not be set up.",
     }))
-    .finally(() => {
-      if (inFlight.get(pubkey) === run) inFlight.delete(pubkey)
+    .then((outcome) => {
+      // The run ended: the next call starts a new one.
+      if (inFlight.get(pubkey) === answered) inFlight.delete(pubkey)
+      answer(outcome)
     })
-  inFlight.set(pubkey, run)
-  return run
+  inFlight.set(pubkey, answered)
+  return answered
 }
 
 /** Forget this tab's running setups, as another tab would see them (tests). */

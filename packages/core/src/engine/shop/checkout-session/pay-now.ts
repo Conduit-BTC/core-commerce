@@ -17,6 +17,10 @@ import {
   getShippingZoneEligibilityForItems,
 } from "../../../protocol/checkout/checkout-form"
 import {
+  checkoutMessageText,
+  type CheckoutMessage,
+} from "../../../protocol/checkout/checkout-eligibility"
+import {
   buildCheckoutPricingIntent,
   getCheckoutPublicZapSigner,
   getCheckoutZapVisibility,
@@ -78,6 +82,11 @@ import {
 } from "./relay-time-limit"
 import type { CheckoutScope } from "./scope"
 
+const PROFILE_UNCONFIRMED: CheckoutMessage = {
+  text: "The merchant payment profile could not be confirmed from relays.",
+  fallback: "blocked",
+}
+
 /**
  * Fast zap / direct payment. Publishes the order, creates the durable order
  * lifecycle record, hands payment to the route-independent service, and
@@ -106,6 +115,7 @@ export async function payCheckoutNow(
     shouldContinueBuyerSession,
     getCheckoutReferralScope,
     payNowOffered,
+    orderFirstOffered,
     signInRequiredForCheckout,
     isGuestCheckout,
     checkoutRecoveryIsChecking,
@@ -139,6 +149,9 @@ export async function payCheckoutNow(
   const { shippingEligibleForFastCheckout, fastEligibilityInput } =
     scope.eligibility
   const { shipping } = scope.form
+  // What the buyer reads, with order first offered where the app has it.
+  const say = (message: CheckoutMessage) =>
+    checkoutMessageText(message, orderFirstOffered)
   // The app does not offer the pay-now flow (config.checkout.flows), or
   // guest checkout is off and nobody is signed in: nothing is sent and no
   // guest identity is created.
@@ -172,7 +185,10 @@ export async function payCheckoutNow(
   }
   if (selectedPaymentTargetIsStale) {
     setError(
-      "The previously selected wallet is unavailable. Choose another payment target before zap out. You can still send the order first."
+      say({
+        text: "The previously selected wallet is unavailable. Choose another payment target before zap out.",
+        fallback: "meanwhile",
+      })
     )
     return
   }
@@ -192,9 +208,14 @@ export async function payCheckoutNow(
   if (webLnAvailableNow !== weblnAvailable) setWeblnAvailable(webLnAvailableNow)
   if (merchantTrust.profileEvidenceState !== "available") {
     setError(
-      merchantTrust.profileEvidenceState === "loading"
-        ? `Wait while ${config.app.name} checks the merchant payment profile. You can still send the order first.`
-        : "The merchant payment profile could not be confirmed from relays. You can still send the order first."
+      say(
+        merchantTrust.profileEvidenceState === "loading"
+          ? {
+              text: `Wait while ${config.app.name} checks the merchant payment profile.`,
+              fallback: "meanwhile",
+            }
+          : PROFILE_UNCONFIRMED
+      )
     )
     return
   }
@@ -220,7 +241,10 @@ export async function payCheckoutNow(
 
     if (checkoutShippingCost.status === "manual") {
       throw new Error(
-        "Shipping cost is coordinated with the merchant for one or more items. Send the order first."
+        say({
+          text: "Shipping cost is coordinated with the merchant for one or more items.",
+          fallback: "blocked",
+        })
       )
     }
 
@@ -281,13 +305,14 @@ export async function payCheckoutNow(
       ),
     })
     if (refreshedProfileState !== "available") {
-      throw new Error(
-        "The merchant payment profile could not be confirmed from relays. You can still send the order first."
-      )
+      throw new Error(say(PROFILE_UNCONFIRMED))
     }
     if (!currentMerchantLud16) {
       throw new Error(
-        "The merchant's current profile does not include a Lightning address. You can still send the order first."
+        say({
+          text: "The merchant's current profile does not include a Lightning address.",
+          fallback: "blocked",
+        })
       )
     }
     // Guest orders use a one-time key and are answered out of band. Best
