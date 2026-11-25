@@ -34,6 +34,7 @@ import {
   db,
   decodeLightningInvoiceMetadata,
   deriveBuyerOrderActions,
+  deriveOrderHeaderStatus,
   parseOrderMessageRumorEvent,
   payBuyerMerchantInvoice,
   payCheckoutInvoice,
@@ -60,6 +61,14 @@ import {
   type PrivateMessageEvent,
 } from "../packages/core/src/internal"
 import * as orderPublish from "../packages/core/src/engine/shop/order-publish"
+import type { CommerceInboxSnapshot } from "../packages/core/src/engine/messaging/commerce-inbox"
+import { projectCommerceInbox } from "../packages/core/src/engine/catalog/commerce"
+import {
+  deriveProtectedReadPresentationState,
+  holdProtectedReadStateWhileOpening,
+  isCommerceInboxFirstReadRunning,
+} from "../packages/core/src/engine/runtime/protected-read-state"
+import { getProtectedInboxNoticePresentation } from "../packages/ui/src/protected-inbox-presentation"
 import { buildOrderTimeline } from "../templates/shop/src/lib/order-view"
 import {
   fixture,
@@ -1494,5 +1503,261 @@ describe("T12 the order progress once the merchant's wallet confirms payment", (
       title: "Payment confirmed",
       subtitle: "The merchant confirmed the payment.",
     })
+  })
+})
+
+// --- T13 -------------------------------------------------------------------
+
+describe("T13 what the order says once the merchant confirms (2026-11-25 paid-run findings)", () => {
+  it("paid in the app with the receipt sent: the header waits for the merchant, then says the merchant confirmed once it marks the order paid", async () => {
+    const f = await fixture()
+    await runOrderPayment(f.context, f.dependencies)
+    expect(await f.saved()).toMatchObject({
+      paymentStatus: "paid",
+      proofDeliveryStatus: "sent",
+    })
+
+    const waiting = await renderOrder(f.context.orderId, { messages: [] })
+    expect(deriveOrderHeaderStatus(waiting.view)).toMatchObject({
+      primaryLabel: "Merchant confirmation",
+      detailLabel: "Waiting for merchant",
+      showSpinner: true,
+    })
+
+    const { view, row } = await timelineOf(f.context.orderId, [
+      merchantPaid(f.context.orderId),
+    ])
+    expect(deriveOrderHeaderStatus(view)).toEqual({
+      tone: "info",
+      primaryLabel: "In progress",
+      detailLabel: "Merchant confirmed",
+      actionNeeded: false,
+      showSpinner: false,
+    })
+    expect(row("merchant_confirmation").status).toBe("complete")
+  })
+
+  it("a receipt that needs a retry: resend is offered until the merchant confirms the payment, then the receipt is not needed and never claimed delivered", async () => {
+    const f = await fixture({
+      publish: async () => {
+        throw new Error("relay down")
+      },
+    })
+    await runOrderPayment(f.context, f.dependencies)
+    expect(await f.saved()).toMatchObject({
+      paymentStatus: "paid",
+      proofDeliveryStatus: "retry_needed",
+    })
+
+    const before = await renderOrder(f.context.orderId, { messages: [] })
+    expect(before.flags.showResendProof).toBe(true)
+    expect(before.view.actionNeeded).toBe(true)
+    expect(deriveOrderHeaderStatus(before.view)).toMatchObject({
+      primaryLabel: "Paid",
+      detailLabel: "Receipt delivery incomplete",
+    })
+
+    const messages = [merchantPaid(f.context.orderId)]
+    const after = await renderOrder(f.context.orderId, { messages })
+    expect(after.view.proofDeliveryStatus).toBe("retry_needed")
+    expect(after.flags.showResendProof).toBe(false)
+    expect(after.view.actionNeeded).toBe(false)
+    expect(deriveOrderHeaderStatus(after.view)).toMatchObject({
+      primaryLabel: "In progress",
+      detailLabel: "Merchant confirmed",
+      actionNeeded: false,
+    })
+    const { row } = await timelineOf(f.context.orderId, messages)
+    expect(row("receipt")).toEqual({
+      key: "receipt",
+      status: "complete",
+      title: "No receipt needed",
+      subtitle:
+        "The merchant has confirmed the payment, so the receipt does not need to be resent.",
+    })
+  })
+
+  it("the invoice step names where the invoice came from: the Lightning address provider for pay now, the merchant for pay later", async () => {
+    const payNow = await fixture()
+    await runOrderPayment(payNow.context, payNow.dependencies)
+    expect(
+      (await timelineOf(payNow.context.orderId, [])).row("invoice")
+    ).toEqual({
+      key: "invoice",
+      status: "complete",
+      title: "Invoice received",
+      subtitle: "The merchant's Lightning address provider issued the invoice.",
+    })
+
+    // Pay now with an outside wallet: the invoice comes from the same place.
+    const external = await fixture({
+      lifecycle: {
+        checkoutMode: "external_wallet",
+        invoiceStatus: "manual_required",
+        paymentStatus: "manual_required",
+        invoice: invoiceFixture(91),
+      },
+    })
+    expect(
+      (await timelineOf(external.context.orderId, [])).row("invoice").subtitle
+    ).toBe("The merchant's Lightning address provider issued the invoice.")
+
+    const { f } = await invoicedPayLaterOrder()
+    expect(
+      (
+        await timelineOf(f.context.orderId, [
+          merchantInvoice(f.context.orderId, invoiceFixture(92)),
+        ])
+      ).row("invoice")
+    ).toMatchObject({
+      status: "complete",
+      title: "Invoice received",
+      subtitle: "Merchant returned a Lightning invoice.",
+    })
+  })
+})
+
+// --- T14 -------------------------------------------------------------------
+
+/** The buyer's inbox right after checkout, holding the order just sent. */
+function inboxAfterCheckout(
+  orderId: string,
+  diagnostics: Partial<CommerceInboxSnapshot["diagnostics"]>,
+  rest: Partial<CommerceInboxSnapshot> = {}
+): CommerceInboxSnapshot {
+  sequence += 1
+  const sent = parseOrderMessageRumorEvent({
+    id: sequence.toString(16).padStart(64, "0"),
+    pubkey: BUYER,
+    created_at: 1_700_000_000 + sequence,
+    content: JSON.stringify({
+      id: orderId,
+      merchantPubkey: MERCHANT,
+      buyerPubkey: BUYER,
+      items: [{ ...ORDER_ITEM, format: "digital" }],
+      subtotal: 100,
+      currency: "SATS",
+      createdAt: 1,
+    }),
+    tags: [
+      ["p", MERCHANT],
+      ["type", "order"],
+      ["order", orderId],
+    ],
+  } as never)
+  return {
+    sourceRelays: [],
+    decryptFailures: [],
+    legacyDecryptFailures: [],
+    directMessages: [],
+    orderMessages: [sent],
+    externalRecords: [],
+    unreadIds: new Set(),
+    pending: false,
+    ...rest,
+    diagnostics: {
+      states: {},
+      transportStates: { nip17: {}, nip04: {} },
+      sources: [],
+      historyRanges: [],
+      received: 0,
+      observedAt: null,
+      coverage: "unavailable",
+      authentication: null,
+      historyUnresolved: 0,
+      outgoingPending: 0,
+      legacyReceived: 0,
+      clientSealMetadataAccepted: 0,
+      storageUnavailable: false,
+      ...diagnostics,
+    },
+  }
+}
+
+/** The Orders screen's read state for the snapshot, as useBuyerOrders derives it. */
+function ordersReadState(snapshot: CommerceInboxSnapshot, error?: unknown) {
+  const { data, meta } = projectCommerceInbox(snapshot, BUYER).buyer
+  expect(data).toHaveLength(1)
+  return {
+    // What the screen showed before: the read state alone.
+    before: deriveProtectedReadPresentationState({
+      visibleCount: data.length,
+      error,
+      meta,
+    }),
+    now: deriveProtectedReadPresentationState({
+      visibleCount: data.length,
+      firstReadRunning: isCommerceInboxFirstReadRunning(snapshot),
+      error,
+      meta,
+    }),
+  }
+}
+
+describe("T14 the order page right after checkout says nothing is missing while the inbox is still reading or opening (2026-11-25 paid-run finding)", () => {
+  it("the inbox's first read of the session is still running: no 'may be missing' notice; a read that failed still shows it", () => {
+    const reading = inboxAfterCheckout(crypto.randomUUID(), {})
+    const states = ordersReadState(reading)
+    expect(states.before).toBe("cached")
+    expect(
+      getProtectedInboxNoticePresentation({
+        state: "cached",
+        subject: "orders",
+      })?.message
+    ).toBe("Showing saved orders. Some recent order updates may be missing.")
+    // The Orders screen shows no inbox notice while the state is pending.
+    expect(states.now).toBe("pending")
+
+    expect(ordersReadState(reading, new Error("relay read failed")).now).toBe(
+      "cached"
+    )
+    const partial = inboxAfterCheckout(crypto.randomUUID(), {
+      observedAt: Date.now(),
+      coverage: "partial",
+    })
+    expect(ordersReadState(partial).now).toBe("cached")
+  })
+
+  it("the inbox is opening this tab's own sent copy: the state from before the opening stands; a failed opening still shows", () => {
+    const orderId = crypto.randomUUID()
+    const read = { observedAt: Date.now(), coverage: "complete" as const }
+    const settled = ordersReadState(inboxAfterCheckout(orderId, read)).now
+    expect(settled).toBe("complete")
+
+    const opening = inboxAfterCheckout(
+      orderId,
+      { ...read, states: { opened: 1, waiting_for_signer: 1 } },
+      { pending: true }
+    )
+    const current = ordersReadState(opening).now
+    expect(current).toBe("cached")
+    expect(
+      holdProtectedReadStateWhileOpening({
+        opening: opening.pending,
+        settled,
+        current,
+      })
+    ).toBe("complete")
+    // Nothing settled yet (the opening began before the first state): pending.
+    expect(
+      holdProtectedReadStateWhileOpening({
+        opening: true,
+        settled: null,
+        current,
+      })
+    ).toBe("pending")
+
+    const failed = inboxAfterCheckout(
+      orderId,
+      { ...read, states: { opened: 1, permission_declined: 1 } },
+      { decryptFailures: [{ wrapId: "f".repeat(64), reason: "nip44_failed" }] }
+    )
+    expect(
+      holdProtectedReadStateWhileOpening({
+        opening: failed.pending,
+        settled,
+        current: ordersReadState(failed).now,
+      })
+    ).toBe("cached")
   })
 })

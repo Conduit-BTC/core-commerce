@@ -5,7 +5,10 @@ import {
 } from "../../platform-web/storage-dexie/merchant-acceptance-privacy"
 import { verifySignedEventBatches } from "../../platform-web/relay/relay-reader"
 import { merchantOrderAcceptanceBindings } from "../../protocol/orders/merchant-order-acceptance-bindings"
-import { matchesMerchantOrderAcceptance } from "../../protocol/orders/merchant-order-acceptance"
+import {
+  isInventoryPublicationPending,
+  matchesMerchantOrderAcceptance,
+} from "../../protocol/orders/merchant-order-acceptance"
 import type { MerchantInventoryAcceptedOrder } from "../../db"
 import { normalizeCurrencyIdentity } from "../../protocol/pricing"
 import { recoverMerchantInventoryProduct } from "./merchant-inventory-recovery"
@@ -30,6 +33,7 @@ import {
   type MerchantInventoryPriorStockAdjustment,
 } from "../../platform-web/storage-dexie/merchant-inventory"
 import {
+  bulkGetMerchantInventoryProductRows,
   getMerchantInventoryAcceptedOrderRowByOrderId,
   getMerchantInventoryAcceptedOrderRowForOrder,
   getMerchantInventoryProductRowForOrderItem,
@@ -131,6 +135,18 @@ export async function readMerchantAcceptedOrder(input: {
   )
     throw new Error("Order ID has conflicting accepted terms.")
   return saved
+}
+
+/** Whether a listing revision the accepted order's stock left is still undelivered. */
+export async function hasUnpublishedAcceptedInventory(
+  accepted: Pick<MerchantInventoryAcceptedOrder, "items">
+): Promise<boolean> {
+  const products = await bulkGetMerchantInventoryProductRows(
+    accepted.items.map((item) => item.productCoordinate)
+  )
+  return products.some((product) =>
+    product?.publicationJobs.some(isInventoryPublicationPending)
+  )
 }
 
 /** Cancel releases the order's accepted stock on this device; reopen reserves it again. */

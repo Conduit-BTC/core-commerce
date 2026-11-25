@@ -1,4 +1,4 @@
-import { config, getProductUrl } from "@conduit/core"
+import { config, getIdentityUrl, getProductUrl } from "@conduit/core"
 
 /** The shop's page for a product, or null when no shop address is known. */
 export function getShareableProductUrl(
@@ -10,6 +10,16 @@ export function getShareableProductUrl(
   } catch {
     return null
   }
+}
+
+/**
+ * The shop's profile page for an account, or null when no shop address is
+ * known: core then gives a path on this site, and the seller app has no
+ * route for it.
+ */
+export function getShopIdentityUrl(pubkey: string): string | null {
+  const url = getIdentityUrl(pubkey)
+  return url.startsWith("/") ? null : url
 }
 
 /**

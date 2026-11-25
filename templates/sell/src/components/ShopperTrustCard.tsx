@@ -7,10 +7,10 @@ import {
   type ShopperTrustEvidence,
   type ShopperTrustSignal,
   type ShopperTrustSignalState,
-  getIdentityUrl,
 } from "@conduit/core"
 import { Button, StatusPill, type StatusPillProps } from "@conduit/ui"
 import { useId } from "react"
+import { getShopIdentityUrl } from "../lib/productShareLink"
 import { BuyerAvatar } from "./OrderListItem"
 
 type StatusTone = NonNullable<StatusPillProps["variant"]>
@@ -220,6 +220,7 @@ export function ShopperTrustCard({
     evidenceSignals.length === 0 ||
     evidenceSignals.every(({ state }) => state === "unavailable")
   const titleId = useId()
+  const identityUrl = getShopIdentityUrl(shopperPubkey)
 
   return (
     <section
@@ -249,14 +250,21 @@ export function ShopperTrustCard({
           decorative
         />
         <div className="min-w-0 flex-1">
-          <a
-            href={getIdentityUrl(shopperPubkey)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block truncate text-sm font-medium text-[var(--text-primary)] underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-          >
-            {buyerName}
-          </a>
+          {identityUrl ? (
+            <a
+              href={identityUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block truncate text-sm font-medium text-[var(--text-primary)] underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            >
+              {buyerName}
+            </a>
+          ) : (
+            // No shop address: no page to link to; the short npub follows.
+            <p className="truncate text-sm font-medium text-[var(--text-primary)]">
+              {buyerName}
+            </p>
+          )}
           <p className="truncate text-xs text-[var(--text-muted)]">
             {formatNpub(shopperPubkey, 8)}
           </p>

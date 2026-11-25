@@ -13,7 +13,10 @@ import { useQuery } from "@tanstack/react-query"
 import { clearProtectedReadAuthenticationSuppression } from "../engine/account/protected-read-authorization"
 import {
   deriveProtectedReadPresentationState,
+  holdProtectedReadStateWhileOpening,
+  isCommerceInboxFirstReadRunning,
   prepareProtectedReadRefreshState,
+  type ProtectedReadPresentationState,
 } from "../engine/runtime/protected-read-state"
 import { getSessionGuestOrderSigningIdentity } from "../engine/shop/guest-order-identity"
 import {
@@ -163,11 +166,37 @@ export function useBuyerOrders({
     [messagesQuery.data]
   )
   const messagesMeta = messagesQuery.data?.meta
-  const protectedOrdersReadState = deriveProtectedReadPresentationState({
+  // Right after checkout the inbox is often still on its first read, or
+  // opening the copies of what this tab just sent: neither is a missing
+  // order update, so neither says so (2026-11-25 paid-run finding).
+  const currentReadState = deriveProtectedReadPresentationState({
     visibleCount: conversations.length,
     pending: signerConnected && messagesQuery.isPending,
+    firstReadRunning:
+      signerConnected && isCommerceInboxFirstReadRunning(inbox.snapshot),
     error: messagesQuery.error,
     meta: messagesMeta,
+  })
+  const opening =
+    signerConnected && !!inbox.snapshot?.pending && !messagesQuery.error
+  const [settledReadState, setSettledReadState] = useState<{
+    buyerPubkey: string | null
+    state: ProtectedReadPresentationState
+  } | null>(null)
+  useEffect(() => {
+    if (!opening)
+      setSettledReadState({
+        buyerPubkey: activeBuyerPubkey,
+        state: currentReadState,
+      })
+  }, [activeBuyerPubkey, currentReadState, opening])
+  const protectedOrdersReadState = holdProtectedReadStateWhileOpening({
+    opening,
+    settled:
+      settledReadState?.buyerPubkey === activeBuyerPubkey
+        ? settledReadState.state
+        : null,
+    current: currentReadState,
   })
   const ordersRefreshState = prepareProtectedReadRefreshState({
     protectedReadState: protectedOrdersReadState,

@@ -69,6 +69,49 @@ export async function resolveCheckoutOrderAttempt(
   forgetCheckoutOrderAttempt(orderId)
 }
 
+/** Orders whose checkout, in this tab, is still finishing its own hand-off. */
+const handOffs = new Set<string>()
+const handOffListeners = new Set<(orderId: string) => void>()
+
+function notifyHandOff(orderId: string): void {
+  for (const listener of handOffListeners) listener(orderId)
+}
+
+/**
+ * The checkout's own work once a relay accepted the order: consume the cart
+ * purchase and clear the recovery marker (for pay now, after the payment
+ * made progress). Orders holds back the recovery actions that marker offers
+ * until this settles, then shows them only if the marker is still set. A
+ * failure of `work` is dropped here; the marker stays for Orders.
+ */
+export function trackCheckoutHandOff(
+  orderId: string,
+  work: Promise<unknown>
+): void {
+  handOffs.add(orderId)
+  notifyHandOff(orderId)
+  void work
+    .catch(() => {})
+    .finally(() => {
+      handOffs.delete(orderId)
+      notifyHandOff(orderId)
+    })
+}
+
+export function isCheckoutHandOffRunning(orderId: string): boolean {
+  return handOffs.has(orderId)
+}
+
+/** Called with the order id whenever a hand-off starts or settles. */
+export function subscribeCheckoutHandOffs(
+  listener: (orderId: string) => void
+): () => void {
+  handOffListeners.add(listener)
+  return () => {
+    handOffListeners.delete(listener)
+  }
+}
+
 /** Resolve the attempt once the payment has made progress; false when it has not. */
 export async function resolveCheckoutOrderAttemptAfterPaymentProgress(
   scope: CheckoutScope,

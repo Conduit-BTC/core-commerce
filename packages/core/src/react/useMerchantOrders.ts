@@ -42,7 +42,8 @@ import { useProfiles } from "./useProfiles"
  * The seller order query keys, shared by the seller order hooks. The
  * `merchantProducts` keys are also written by the merchant Products screen;
  * `allOrderProducts`, `acceptedInventoryForOrder` and `pendingInvoices` are
- * prefixes of the keys above them.
+ * prefixes of the keys above them (`acceptedInventoryForOrder` of both
+ * accepted-inventory keys).
  */
 export const merchantOrderQueryKeys = {
   orderProducts: (
@@ -81,6 +82,17 @@ export const merchantOrderQueryKeys = {
     orderId: string | undefined,
     orderMessageId: string | undefined
   ) => ["merchant-accepted-inventory", merchantPubkey, orderId, orderMessageId],
+  acceptedInventoryPublication: (
+    merchantPubkey: string | null,
+    orderId: string | undefined,
+    acceptedAt: number | undefined
+  ) => [
+    "merchant-accepted-inventory",
+    merchantPubkey,
+    orderId,
+    "publication",
+    acceptedAt,
+  ],
   acceptedInventoryForOrder: (merchantPubkey: string, orderId: string) => [
     "merchant-accepted-inventory",
     merchantPubkey,

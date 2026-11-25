@@ -187,9 +187,34 @@ const TIMELINE_COPY: Record<
   },
 }
 
+/**
+ * A pay-now invoice is fetched at checkout from the merchant's Lightning
+ * address provider; the merchant itself sends only a pay-later invoice.
+ */
+const LIGHTNING_ADDRESS_INVOICE_COPY: Record<
+  "complete" | "active" | "waiting",
+  RowCopy
+> = {
+  complete: {
+    title: "Invoice received",
+    subtitle: "The merchant's Lightning address provider issued the invoice.",
+  },
+  active: {
+    title: "Requesting invoice",
+    subtitle:
+      "Requesting an invoice from the merchant's Lightning address provider.",
+  },
+  waiting: {
+    title: "Invoice",
+    subtitle:
+      "An invoice will be requested from the merchant's Lightning address provider.",
+  },
+}
+
 function copyFor(
   key: OrderTimelineRowKey,
-  status: StatusStepperRowStatus
+  status: StatusStepperRowStatus,
+  vm: Pick<OrderViewModel, "checkoutMode">
 ): RowCopy {
   const state =
     status === "complete"
@@ -197,6 +222,12 @@ function copyFor(
       : status === "waiting"
         ? "waiting"
         : "active"
+  if (
+    key === "invoice" &&
+    (vm.checkoutMode === "private_checkout" ||
+      vm.checkoutMode === "external_wallet")
+  )
+    return LIGHTNING_ADDRESS_INVOICE_COPY[state]
   return TIMELINE_COPY[key][state]
 }
 
@@ -215,6 +246,15 @@ function isPaidOnMerchantConfirmationOnly(vm: OrderViewModel): boolean {
   )
 }
 
+/** A receipt that needs a retry is not needed once the merchant confirmed the payment. */
+function isReceiptRetryUnneeded(vm: OrderViewModel): boolean {
+  return (
+    vm.merchantPaymentConfirmed &&
+    (vm.proofDeliveryStatus === "retry_needed" ||
+      vm.proofDeliveryStatus === "failed")
+  )
+}
+
 /**
  * Map the merged view-model into the seven timeline row statuses. Pure so it can
  * be unit-tested against each lifecycle/merchant combination.
@@ -225,6 +265,7 @@ function computeOrderTimelineStatuses(
   const paid = isBuyerOrderPaid(vm)
   const merchantConfirmed = isMerchantOrderAccepted({
     status: vm.merchantStatus,
+    paid: vm.merchantPaymentConfirmed,
   })
   const shipped =
     vm.merchantStatus === "shipped" ||
@@ -268,6 +309,7 @@ function computeOrderTimelineStatuses(
   let receipt: StatusStepperRowStatus = "waiting"
   if (vm.proofDeliveryStatus === "sent") receipt = "complete"
   else if (vm.proofDeliveryStatus === "pending") receipt = "in_progress"
+  else if (isReceiptRetryUnneeded(vm)) receipt = "complete"
   else if (
     vm.proofDeliveryStatus === "retry_needed" ||
     vm.proofDeliveryStatus === "failed"
@@ -320,7 +362,7 @@ export function buildOrderTimeline(
         : TIMELINE_ROW_ORDER.filter((key) => key !== "fulfillment")
   return rowOrder.map((key) => {
     const status = statuses[key]
-    const copy = copyFor(key, status)
+    const copy = copyFor(key, status, vm)
     let title = copy.title
     let subtitle = copy.subtitle
     if (key === "invoice" && vm.flow === "prepaid") {
@@ -358,6 +400,11 @@ export function buildOrderTimeline(
       title = "No receipt needed"
       subtitle =
         "No payment proof was sent; the merchant has confirmed the payment."
+    } else if (key === "receipt" && isReceiptRetryUnneeded(vm)) {
+      // It may or may not have reached the merchant; it is not claimed.
+      title = "No receipt needed"
+      subtitle =
+        "The merchant has confirmed the payment, so the receipt does not need to be resent."
     }
     if (key === "fulfillment" && vm.tracking?.number) {
       subtitle = `Tracking: ${vm.tracking.number}`

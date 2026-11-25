@@ -83,6 +83,7 @@ import {
   publishOrderWithinRelayTimeLimit,
 } from "../packages/core/src/engine/shop/checkout-session/relay-time-limit"
 import { assertStagedOrderLifecycleMatchesRumor } from "../packages/core/src/engine/shop/order-publish"
+import { isCheckoutHandOffRunning } from "../packages/core/src/engine/shop/checkout-session/order-attempt"
 import { stageOrderRelayDelivery } from "../packages/core/src/engine/runtime/order-relay-delivery"
 import type { WalletDescriptor } from "../packages/core/src/engine/wallet/index"
 import {
@@ -1917,6 +1918,30 @@ describe("T9 every press ends: a message, Orders, or a send that says so (paid-r
     expect(attempts()).not.toContain(orderId)
   })
 
+  it("a signer that never approves the order is inside the same limit: the message names the signer as well as the relay", async () => {
+    // Core signs the order inside the publish, before staging, so a signer
+    // that never answers stops the publish where this publisher waits.
+    for (const press of [placeCheckoutOrder, payCheckoutNow]) {
+      const publisher = hangingPublisher("before_staging")
+      const { scope, events } = render({
+        items: [cartItem(ebook)],
+        listings: [ebook],
+        publisher,
+      })
+      scope.deps = { ...scope.deps, relayTimeoutMs: RELAY_LIMIT_MS }
+
+      await press(scope)
+
+      expect(events.errors).toEqual([
+        null,
+        "Your signer or the relay didn't answer in time; the order was not sent. Try again.",
+      ])
+      expect(publisher.calls).toHaveLength(1)
+      expect(events.navigations).toHaveLength(0)
+      publisher.release()
+    }
+  })
+
   it("an order publish that staged the order and then never answers: the recovery message and Orders, never a fresh retry", async () => {
     for (const [press, listing] of [
       [placeCheckoutOrder, ebook],
@@ -1993,5 +2018,139 @@ describe("T9 every press ends: a message, Orders, or a send that says so (paid-r
     expect(stagingDone).toBe(true)
     expect(error).toBeInstanceOf(BuyerOrderPublishError)
     expect(shouldPreserveCheckoutOrderAttempt(error)).toBe(true)
+  })
+})
+
+// --- T10 ---------------------------------------------------------------------
+
+/** The recovery actions the Orders screen offers for a saved order right now. */
+async function ordersRecoveryFlags(orderId: string) {
+  const lifecycle = await saved(orderId)
+  const flags = deriveBuyerOrderActions({
+    vm: buildOrderViewModel({ orderId, merchantPubkey: MERCHANT, lifecycle }),
+    lifecycle,
+    conversationMessages: undefined,
+    checkoutHandOffRunning: isCheckoutHandOffRunning(orderId),
+  })
+  return {
+    marker: lifecycle?.checkoutRecoveryPending,
+    finish: flags.showFinishAcceptedOrderRecovery,
+    continuePayment: flags.showContinueAcceptedCheckout,
+  }
+}
+
+/** A promise and the function that settles it. */
+function gate() {
+  let open!: () => void
+  const opened = new Promise<void>((resolve) => {
+    open = resolve
+  })
+  return { opened, open }
+}
+
+describe("T10 the hand-off to Orders (2026-11-25 paid-run finding)", () => {
+  it("pay later: while checkout consumes the cart and clears its marker, Orders offers no recovery; once done, none is needed", async () => {
+    const consume = gate()
+    const { cart: recording } = recordingCart([cartItem(mug)], [])
+    const { scope, publisher } = render({
+      items: [cartItem(mug)],
+      shippingOptions: [mugOption],
+      listings: [mug],
+      shipping: US_ADDRESS,
+      cart: {
+        ...recording,
+        consumePurchase: async (claim) => {
+          await consume.opened
+          await recording.consumePurchase(claim)
+        },
+      },
+    })
+
+    await placeCheckoutOrder(scope)
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+
+    // Orders opens on the order while checkout is still handing it over.
+    expect(isCheckoutHandOffRunning(orderId)).toBe(true)
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: false,
+      continuePayment: false,
+    })
+
+    consume.open()
+    await eventually(() =>
+      expect(isCheckoutHandOffRunning(orderId)).toBe(false)
+    )
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: false,
+      finish: false,
+      continuePayment: false,
+    })
+  })
+
+  it("when the hand-off fails, the marker stays and Orders offers to finish saving the order", async () => {
+    const { scope, publisher } = render({
+      items: [cartItem(mug)],
+      shippingOptions: [mugOption],
+      listings: [mug],
+      shipping: US_ADDRESS,
+      cart: {
+        items: [cartItem(mug)],
+        capturePurchase: async (purchaseId) => ({
+          purchaseId,
+          reviewFingerprint: "reviewed",
+          allocations: [],
+        }),
+        consumePurchase: async () => {
+          throw new Error("The cart could not be saved.")
+        },
+      },
+    })
+
+    await placeCheckoutOrder(scope)
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+
+    await eventually(() =>
+      expect(isCheckoutHandOffRunning(orderId)).toBe(false)
+    )
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: true,
+      continuePayment: false,
+    })
+  })
+
+  it("pay now: while the payment starts, Orders offers no Continue payment; a payment that never started offers it after", async () => {
+    const payment = gate()
+    const { scope, publisher } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      runOrderPayment: async () => {
+        await payment.opened
+        return undefined as never
+      },
+    })
+
+    await payCheckoutNow(scope)
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+
+    expect(isCheckoutHandOffRunning(orderId)).toBe(true)
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: false,
+      continuePayment: false,
+    })
+
+    // This fake payment never asked for an invoice: no progress, so the
+    // checkout leaves the marker and Orders offers to continue the payment.
+    payment.open()
+    await eventually(() =>
+      expect(isCheckoutHandOffRunning(orderId)).toBe(false)
+    )
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: false,
+      continuePayment: true,
+    })
   })
 })

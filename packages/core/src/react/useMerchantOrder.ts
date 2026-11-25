@@ -20,7 +20,10 @@ import {
   type MerchantFulfilmentStores,
   type MerchantOrderScope,
 } from "../engine/merchant/fulfilment/index"
-import { readMerchantAcceptedOrder } from "../engine/merchant/merchant-order-acceptance"
+import {
+  hasUnpublishedAcceptedInventory,
+  readMerchantAcceptedOrder,
+} from "../engine/merchant/merchant-order-acceptance"
 import type { PublishMerchantOrderMessageResult } from "../engine/merchant/merchant-order-publish"
 import { getLocalProductStockRecoveryForOrder } from "../platform-web/storage-dexie/local-product-stock"
 import { buildLocalProductRetryNotice } from "../protocol/catalog/product-delivery-notice"
@@ -283,6 +286,19 @@ export function useMerchantOrder(
     (!!acceptedInventoryQuery.data && !acceptedInventory)
   const inventoryAcceptanceReady =
     acceptedInventoryQuery.isSuccess && !inventoryAcceptanceConflict
+  // Whether a listing revision the accepted stock left is still undelivered.
+  // Read again after every stock move (the accepted-inventory refresh) and,
+  // while one is pending, every few seconds until its delivery settles.
+  const acceptedInventoryPublicationQuery = useQuery({
+    queryKey: merchantOrderQueryKeys.acceptedInventoryPublication(
+      pubkey,
+      selected?.orderId,
+      acceptedInventory?.acceptedAt
+    ),
+    queryFn: () => hasUnpublishedAcceptedInventory(acceptedInventory!),
+    enabled: !!pubkey && !!acceptedInventory,
+    refetchInterval: (query) => (query.state.data ? 5_000 : false),
+  })
   const [inventoryNotice, setInventoryNotice] = useState("")
   const selectedOrderCurrency =
     selectedOrderMessage?.type === "order"
@@ -392,6 +408,10 @@ export function useMerchantOrder(
     inventoryAcceptanceConflict,
     inventoryAcceptanceReady,
     paymentConfirmationTarget,
+    // An unreadable state keeps the retry available.
+    acceptedInventoryUnpublished:
+      acceptedInventoryPublicationQuery.data ??
+      acceptedInventoryPublicationQuery.isError,
   })
   const { merchantOrderState, canSendInvoice, selectedInvoiceScope } = orderView
 

@@ -20,7 +20,10 @@ import {
   getIdentityUrl,
   getProductUrl,
 } from "../packages/core/src/engine/catalog/market-links"
-import { getProductShareHint } from "../templates/sell/src/lib/productShareLink"
+import {
+  getProductShareHint,
+  getShopIdentityUrl,
+} from "../templates/sell/src/lib/productShareLink"
 import { prepareGuestProjectTip } from "../packages/core/src/engine/shop/guest-project-tip"
 import { prepareProjectTip } from "../packages/core/src/engine/shop/project-tip"
 import type { NostrEventSigner } from "../packages/core/src/engine/ports/nostr-event-signer"
@@ -286,6 +289,22 @@ describe("store identity settings", () => {
       "Set the shop address (app.shopUrl in the store settings) to get share links for your products."
     )
     expect(hint).not.toMatch(/conduit/i)
+  })
+
+  test("the seller app links a profile only when the shop address is known (2026-11-25 paid-run finding)", () => {
+    const pubkey = "a".repeat(64)
+    // No shop address: core's path is one the seller app has no route for.
+    useSettings({})
+    expect(getIdentityUrl(pubkey)).toMatch(/^\/npub1/)
+    expect(getShopIdentityUrl(pubkey)).toBeNull()
+
+    useSettings({ app: conduitApp })
+    expect(getShopIdentityUrl(pubkey)).toBe(
+      `https://shop.conduit.market/${getIdentityUrl(pubkey).split("/").at(-1)}`
+    )
+    expect(getShopIdentityUrl(pubkey)).toMatch(
+      /^https:\/\/shop\.conduit\.market\/npub1/
+    )
   })
 
   test("rejects addresses and client tags it cannot use", () => {

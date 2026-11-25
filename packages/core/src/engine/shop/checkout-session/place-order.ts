@@ -31,6 +31,7 @@ import {
 import {
   getCheckoutBuyerIdentity,
   resolveCheckoutOrderAttempt,
+  trackCheckoutHandOff,
 } from "./order-attempt"
 import {
   checkoutRelayTimeoutMs,
@@ -269,12 +270,14 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
       search: { order: orderId, counterparty: selectedMerchant },
       replace: true,
     })
-    void (async () => {
-      if (purchaseClaim) await cart.consumePurchase(purchaseClaim)
-      await resolveCheckoutOrderAttempt(scope, orderId)
-    })().catch(() => {
-      // The durable recovery marker remains available in Orders.
-    })
+    // On failure the durable recovery marker remains available in Orders.
+    trackCheckoutHandOff(
+      orderId,
+      (async () => {
+        if (purchaseClaim) await cart.consumePurchase(purchaseClaim)
+        await resolveCheckoutOrderAttempt(scope, orderId)
+      })()
+    )
   } catch (e) {
     void startOrderPostAcceptanceWork?.()
     let stagedOrderReadFailed = false

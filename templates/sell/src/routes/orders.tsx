@@ -580,6 +580,7 @@ function OrdersWorkspace() {
     canRequestPaymentOutOfBand,
     actionView,
     paymentConfirmationSelection,
+    acceptanceRetryNeeded,
   } = order.view
   const {
     stockAdjustments,
@@ -903,13 +904,16 @@ function OrdersWorkspace() {
                           ? "Reserved stock is released on this device. Retries never release it again."
                           : "Accepted inventory is saved on this device. Retries never consume it again.")}
                     </p>
-                    <Button
-                      variant="outline"
-                      disabled={retryInventoryMutation.isPending}
-                      onClick={() => retryInventoryMutation.mutate()}
-                    >
-                      Retry acceptance publication
-                    </Button>
+                    {acceptanceRetryNeeded ||
+                    retryInventoryMutation.isPending ? (
+                      <Button
+                        variant="outline"
+                        disabled={retryInventoryMutation.isPending}
+                        onClick={() => retryInventoryMutation.mutate()}
+                      >
+                        Retry acceptance publication
+                      </Button>
+                    ) : null}
                     {retryInventoryMutation.error ? (
                       <p
                         role="alert"

@@ -4,6 +4,7 @@ import type {
   MerchantInventoryPublicationJob,
 } from "../../protocol/catalog"
 import type { MerchantInventoryAcceptedOrder } from "../../protocol/orders"
+import { isInventoryPublicationPending } from "../../protocol/orders/merchant-order-acceptance"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
@@ -639,10 +640,7 @@ export async function resumeMerchantInventoryPublication(input: {
     .toArray()
   const pending = products.reduce(
     (sum, record) =>
-      sum +
-      record.publicationJobs.filter(
-        (work) => work.state !== "delivered" && work.state !== "superseded"
-      ).length,
+      sum + record.publicationJobs.filter(isInventoryPublicationPending).length,
     0
   )
   return { signed, delivered, pending }

@@ -2,7 +2,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 import {
   clearProtectedReadAuthenticationSuppression,
-  loadReceivedOrSentOrderMessageRows,
   deriveProtectedReadPresentationState,
   getCachedMerchantConversationList,
   getCachedMerchantStorefront,
@@ -11,8 +10,6 @@ import {
   selectProtectedReadRows,
   useAuth,
   useProfiles,
-  type ParsedOrderMessage,
-  getMerchantConversationQueue,
   isMerchantGuestOrder,
   type OrderQueueTab,
   parseMerchantAuthHandoffSearch,
@@ -51,6 +48,7 @@ import {
   resolveDashboardPresetRange,
   type DashboardRangePreset,
 } from "../lib/dashboard-charts"
+import { getDashboardOrderCounts } from "../lib/order-phase"
 import { useDisplayBtcUsdRate } from "@conduit/core"
 
 export const Route = createFileRoute("/")({
@@ -60,8 +58,6 @@ export const Route = createFileRoute("/")({
 
 type MerchantDashboardStats = {
   listings: number
-  openOrders: number
-  latestOrders: ParsedOrderMessage[]
 }
 
 async function fetchDashboardStats(
@@ -78,8 +74,7 @@ async function fetchDashboardStats(
     sort: "updated_at_desc",
     includeMarketHidden: true,
   })
-  const base = await fetchDashboardStatsFromCacheOnly(pubkey)
-  return { ...base, listings: storefront.data.length }
+  return { listings: storefront.data.length }
 }
 
 async function fetchCachedDashboardStats(
@@ -90,64 +85,20 @@ async function fetchCachedDashboardStats(
     sort: "updated_at_desc",
     includeMarketHidden: true,
   })
-  const base = await fetchDashboardStatsFromCacheOnly(pubkey)
-  return { ...base, listings: storefront.data.length }
-}
-
-async function fetchDashboardStatsFromCacheOnly(
-  pubkey: string
-): Promise<Omit<MerchantDashboardStats, "listings"> & { listings: number }> {
-  const cachedMessages = await loadReceivedOrSentOrderMessageRows(pubkey)
-
-  const parsedMessages = cachedMessages.flatMap((row) => {
-    try {
-      return [JSON.parse(row.rawContent) as ParsedOrderMessage]
-    } catch {
-      return []
-    }
-  })
-
-  const byOrder = new Map<string, ParsedOrderMessage[]>()
-  for (const message of parsedMessages) {
-    const bucket = byOrder.get(message.orderId) ?? []
-    bucket.push(message)
-    byOrder.set(message.orderId, bucket)
-  }
-
-  let openOrders = 0
-  for (const messages of byOrder.values()) {
-    // Only orders received as the merchant; skip orders placed as a buyer
-    // (the buyer sends the `order`, so a self-sent order is a buyer order).
-    const orderMessage = messages.find((message) => message.type === "order")
-    if (orderMessage && orderMessage.senderPubkey === pubkey) continue
-
-    openOrders += 1
-  }
-
-  const latestOrders = [...parsedMessages]
-    .filter(
-      (message) =>
-        message.type === "order" && message.recipientPubkey === pubkey
-    )
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 5)
-
-  return {
-    listings: 0,
-    openOrders,
-    latestOrders,
-  }
+  return { listings: storefront.data.length }
 }
 
 function StatCard({
   label,
   value,
+  note,
   icon: Icon,
   to,
   search,
 }: {
   label: string
   value: number | null
+  note?: string | null
   icon: LucideIcon
   to: "/products" | "/orders"
   search?: { queue?: OrderQueueTab }
@@ -166,6 +117,11 @@ function StatCard({
           <div className="mt-3 text-3xl font-semibold tracking-tight text-[var(--text-primary)] tabular-nums">
             {value ?? "—"}
           </div>
+          {note ? (
+            <div className="mt-1 text-sm text-[var(--text-secondary)]">
+              {note}
+            </div>
+          ) : null}
         </div>
         <span
           data-dashboard-stat-icon
@@ -373,16 +329,10 @@ function DashboardPage() {
     () => allConversations.slice(0, 5),
     [allConversations]
   )
-  const queueCounts = useMemo(() => {
-    let verifyPayment = 0
-    let paidFulfill = 0
-    for (const conversation of allConversations) {
-      const queue = getMerchantConversationQueue(conversation)
-      if (queue === "verify_payment") verifyPayment += 1
-      if (queue === "paid_fulfill") paidFulfill += 1
-    }
-    return { verifyPayment, paidFulfill }
-  }, [allConversations])
+  const queueCounts = useMemo(
+    () => getDashboardOrderCounts(allConversations),
+    [allConversations]
+  )
   const chartData = useMemo<DashboardChartDataByCard>(() => {
     const now = Date.now()
     const cache = new Map<
@@ -469,7 +419,12 @@ function DashboardPage() {
           value={
             !signerConnected || conversationReadUncertain
               ? null
-              : (stats?.openOrders ?? 0)
+              : queueCounts.open
+          }
+          note={
+            !signerConnected || conversationReadUncertain
+              ? null
+              : queueCounts.emptyNote
           }
           icon={ShoppingBag}
           to="/orders"

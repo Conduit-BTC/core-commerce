@@ -12,8 +12,14 @@ import type { CheckoutScope } from "./scope"
 /** Above every bound a working relay step has (a read ends within about 31 s). */
 export const CHECKOUT_RELAY_TIMEOUT_MS = 60_000
 
+/**
+ * The order publish's limit also covers the signer's approval of the order:
+ * the order is signed inside the publish, before it is staged, and staging is
+ * what the no-duplicate guarantee below turns on. A signer slower than the
+ * limit ends here too, so the message names both.
+ */
 export const CHECKOUT_RELAY_TIMEOUT_MESSAGE =
-  "Couldn't reach a relay; the order was not sent. Check your connection and try again."
+  "Your signer or the relay didn't answer in time; the order was not sent. Try again."
 
 export function checkoutRelayTimeoutMs(scope: CheckoutScope): number {
   return scope.deps?.relayTimeoutMs ?? CHECKOUT_RELAY_TIMEOUT_MS

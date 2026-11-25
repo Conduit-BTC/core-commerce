@@ -302,6 +302,21 @@ function AccountMenuLink({
   )
 }
 
+/**
+ * The account menu's name: the profile's name, the short npub once the
+ * profile read settled without one, a loader label until then.
+ */
+export function getMerchantAccountName(
+  profileQuery: Pick<ReturnType<typeof useProfile>, "data" | "lookupSettled">,
+  pubkey: string
+): string {
+  return getProfileDisplayLabel(profileQuery.data, pubkey, {
+    lookupSettled: profileQuery.lookupSettled,
+    pendingLabel: "Loading profile",
+    chars: 6,
+  })
+}
+
 function MerchantAccountMenu() {
   const { pubkey, status, disconnect, authGeneration, method } = useAuth()
   const authGenerationRef = useRef(authGeneration)
@@ -316,16 +331,15 @@ function MerchantAccountMenu() {
     accountPubkey: authenticatedPubkey,
     authenticatedPubkey,
     shouldContinue: () => authGenerationRef.current === authGeneration,
+    // Settle after the first read: a seller with no profile yet is shown by
+    // npub, not "Loading profile" for good (the default retries forever).
+    maxUnresolvedRefetches: 1,
   })
 
   if (!pubkey || status !== "connected") return <SignerSwitch />
 
   const profile = profileQuery.data
-  const displayName = getProfileDisplayLabel(profile, pubkey, {
-    lookupSettled: !profileQuery.isPlaceholderData,
-    pendingLabel: "Loading profile",
-    chars: 6,
-  })
+  const displayName = getMerchantAccountName(profileQuery, pubkey)
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>

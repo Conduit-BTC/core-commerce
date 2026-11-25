@@ -75,6 +75,7 @@ import {
   type StockDeliveryUpdate,
 } from "../packages/core/src/internal"
 import { buildMerchantConversationSummaries } from "../packages/core/src/protocol/orders/order-conversation-projections"
+import { hasUnpublishedAcceptedInventory } from "../packages/core/src/engine/merchant/merchant-order-acceptance"
 import { parsePrivateOrderProductFields } from "../packages/core/src/protocol/catalog/product-event"
 import type { CommerceProductRecord } from "../packages/core/src/protocol/catalog/product-selection"
 import {
@@ -446,6 +447,10 @@ async function render(orderId: string, options: RenderOptions = {}) {
     readFailed || (!!row && !acceptedInventory)
   const inventoryAcceptanceReady = !readFailed && !inventoryAcceptanceConflict
   const orderSummary = selected ? getMerchantOrderSummary(selected) : null
+  // The screen's publication read for the accepted stock.
+  const acceptedInventoryUnpublished = acceptedInventory
+    ? await hasUnpublishedAcceptedInventory(acceptedInventory)
+    : false
   const view = deriveMerchantOrderView({
     merchantPubkey: merchant,
     selected,
@@ -454,6 +459,7 @@ async function render(orderId: string, options: RenderOptions = {}) {
     inventoryAcceptanceConflict,
     inventoryAcceptanceReady,
     paymentConfirmationTarget: options.paymentConfirmationTarget ?? null,
+    acceptedInventoryUnpublished,
   })
   const scope: MerchantOrderScope = {
     merchantPubkey: merchant,
@@ -1436,6 +1442,58 @@ describe("T7 retrying the acceptance publication", () => {
     await expect(
       retryMerchantAcceptancePublication((await render(orderId)).scope)
     ).rejects.toThrow("The saved acceptance is unavailable.")
+  })
+})
+
+describe("T7b when the screen offers the acceptance retry (2026-11-25 paid-run finding)", () => {
+  const retryOffered = async (orderId: string) =>
+    (await render(orderId)).view.acceptanceRetryNeeded
+
+  it("is not offered before acceptance, nor once the listing and the acceptance are both published", async () => {
+    const { orderId } = await placeOrder([{ quantity: 2 }])
+    expect(await retryOffered(orderId)).toBe(false)
+    await accept(orderId)
+    expect((await render(orderId)).acceptedInventory).toBeDefined()
+    expect(await retryOffered(orderId)).toBe(false)
+  })
+
+  it("is offered when telling the buyer failed, and no longer once the retry told the buyer", async () => {
+    const { orderId } = await placeOrder([{ quantity: 2 }])
+    world.publishFails = true
+    await accept(orderId)
+    expect(await retryOffered(orderId)).toBe(true)
+
+    world.publishFails = false
+    await retryMerchantAcceptancePublication((await render(orderId)).scope)
+    expect(await retryOffered(orderId)).toBe(false)
+  })
+
+  it("is offered while the listing revision is undelivered, and no longer once the retry delivered it", async () => {
+    const { orderId } = await placeOrder([{ quantity: 2 }])
+    world.publishProductResult = false
+    await accept(orderId)
+    expect(statusMessages()).toHaveLength(1)
+    expect(await retryOffered(orderId)).toBe(true)
+
+    world.publishProductResult = true
+    await retryMerchantAcceptancePublication((await render(orderId)).scope)
+    expect(await retryOffered(orderId)).toBe(false)
+  })
+
+  it("is not offered for an acceptance made by confirming payment: paid tells the buyer, and no accepted is ever sent", async () => {
+    const { orderId } = await placeOrder([{ quantity: 2 }])
+    const { view, selected, selectedOrder, scope } = await render(orderId)
+    await confirmMerchantOrderPayment(scope, {
+      merchantPubkey: merchant,
+      buyerPubkey: selected!.buyerPubkey,
+      orderId,
+      delivery: view.operationalDelivery,
+      order: selectedOrder,
+    })
+    expect(statusMessages().map((input) => input.payload)).toEqual([
+      { status: "paid", evidence: "merchant_confirmation" },
+    ])
+    expect(await retryOffered(orderId)).toBe(false)
   })
 })
 

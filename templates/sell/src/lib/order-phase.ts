@@ -9,6 +9,7 @@ import {
   type OrderQueueTab,
   type MerchantOrderSort,
   isMerchantGuestOrder,
+  getMerchantConversationQueue,
   getMerchantConversationState,
 } from "@conduit/core"
 
@@ -43,6 +44,32 @@ export function getMerchantBuyerDisplayName(
 ): string {
   if (isMerchantGuestOrder(conversation)) return "Guest shopper"
   return getProfileName(profile) || formatNpub(conversation.buyerPubkey, 8)
+}
+
+/**
+ * The dashboard's order cards, from the conversations the Orders screen
+ * lists. An order is open until it is closed (cancelled, complete, delivered
+ * or refund requested).
+ */
+export function getDashboardOrderCounts(
+  conversations: readonly MerchantConversationSummary[]
+) {
+  let open = 0
+  let verifyPayment = 0
+  let paidFulfill = 0
+  for (const conversation of conversations) {
+    const queue = getMerchantConversationQueue(conversation)
+    if (queue !== "closed") open += 1
+    if (queue === "verify_payment") verifyPayment += 1
+    if (queue === "paid_fulfill") paidFulfill += 1
+  }
+  return {
+    open,
+    verifyPayment,
+    paidFulfill,
+    /** Said under the open count when there are no orders at all. */
+    emptyNote: conversations.length === 0 ? "No orders yet" : null,
+  }
 }
 
 export function getMerchantConversationStatusDisplay(

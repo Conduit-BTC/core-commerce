@@ -1,5 +1,9 @@
 import { getOrderPublicZapSigner } from "../checkout/order-lifecycle-rules"
-import { isMerchantOrderPaid, type OrderFlow } from "./order-status"
+import {
+  isMerchantOrderAccepted,
+  isMerchantOrderPaid,
+  type OrderFlow,
+} from "./order-status"
 import { normalizeLightningInvoice } from "../checkout/lightning-invoice"
 import { hasUnclearInvoice } from "../checkout/order-payment-rules"
 import type { BuyerConversationSummary } from "./order-conversation-summary"
@@ -114,6 +118,8 @@ export interface OrderViewModel {
 
   // Merchant-driven state, observed from the conversation.
   merchantStatus: KnownOrderStatus | null
+  /** The merchant's paid status message (by hand or from its wallet) is observed. */
+  merchantPaymentConfirmed: boolean
   /** Exact cancellation proven corrected within the observed message set. */
   reopenedCancellationId?: string
   tracking: {
@@ -433,9 +439,14 @@ export function deriveOrderHeaderStatus(vm: OrderViewModel): OrderHeaderStatus {
     }
   }
   if (paid) {
+    // The progress's "Merchant confirmation" step by the same rule: the
+    // merchant's paid message, or a paid, accepted or processing status.
+    // Once it confirmed, a receipt that needs a retry is not needed.
     if (
-      vm.merchantStatus === "processing" ||
-      vm.merchantStatus === "accepted"
+      isMerchantOrderAccepted({
+        status: vm.merchantStatus,
+        paid: vm.merchantPaymentConfirmed,
+      })
     ) {
       return {
         tone: "info",
@@ -457,22 +468,16 @@ export function deriveOrderHeaderStatus(vm: OrderViewModel): OrderHeaderStatus {
         showSpinner: false,
       }
     }
-    if (vm.proofDeliveryStatus === "sent") {
-      if (vm.buyerIdentityKind === "guest_ephemeral") {
-        return {
-          tone: "success",
-          primaryLabel: "Receipt sent",
-          detailLabel: "Merchant follow-up uses phone and email",
-          actionNeeded: false,
-          showSpinner: false,
-        }
-      }
+    if (
+      vm.proofDeliveryStatus === "sent" &&
+      vm.buyerIdentityKind === "guest_ephemeral"
+    ) {
       return {
-        tone: "info",
-        primaryLabel: "Merchant confirmation",
-        detailLabel: "Waiting for merchant",
+        tone: "success",
+        primaryLabel: "Receipt sent",
+        detailLabel: "Merchant follow-up uses phone and email",
         actionNeeded: false,
-        showSpinner: true,
+        showSpinner: false,
       }
     }
     return {

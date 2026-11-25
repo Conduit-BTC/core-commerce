@@ -23,7 +23,6 @@ import {
   profileFormToUpdatePayload,
   profileToFormValues,
   isProfileComplete,
-  getIdentityUrl,
 } from "@conduit/core"
 import {
   PageLayout,
@@ -40,6 +39,7 @@ import {
   cn,
 } from "@conduit/ui"
 import { requireAuth } from "../lib/auth"
+import { getShopIdentityUrl } from "../lib/productShareLink"
 
 export const Route = createFileRoute("/profile")({
   beforeLoad: () => {
@@ -149,7 +149,8 @@ function ProfilePage() {
   const complete = isProfileComplete(profileData)
   const displayName = profileData?.displayName || profileData?.name
   const npub = accountPubkey ? pubkeyToNpub(accountPubkey) : ""
-  const storefrontUrl = accountPubkey ? getIdentityUrl(accountPubkey) : ""
+  // No shop address: no link (the npub is shown under Pubkey).
+  const storefrontUrl = accountPubkey ? getShopIdentityUrl(accountPubkey) : null
   const savedProfileForm = useMemo(
     () => (profileData ? profileToFormValues(profileData) : EMPTY_PROFILE_FORM),
     [profileData]

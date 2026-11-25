@@ -65,6 +65,7 @@ import {
 import {
   getCheckoutBuyerIdentity,
   resolveCheckoutOrderAttemptAfterPaymentProgress,
+  trackCheckoutHandOff,
 } from "./order-attempt"
 import {
   checkoutRelayTimeoutMs,
@@ -581,12 +582,15 @@ export async function payCheckoutNow(
       },
     }
 
-    void (scope.deps?.runOrderPayment ?? runOrderPayment)(serviceCtx)
-      .then(async () => {
-        await purchaseCleanup
-        await resolveCheckoutOrderAttemptAfterPaymentProgress(scope, orderId)
-      })
-      .catch(() => {})
+    trackCheckoutHandOff(
+      orderId,
+      (scope.deps?.runOrderPayment ?? runOrderPayment)(serviceCtx).then(
+        async () => {
+          await purchaseCleanup
+          await resolveCheckoutOrderAttemptAfterPaymentProgress(scope, orderId)
+        }
+      )
+    )
 
     void purchaseCleanup.catch(() => {
       // Orders retains the accepted-order recovery marker if cleanup fails.
