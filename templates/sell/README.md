@@ -17,6 +17,9 @@ cp .env.example .env     # set VITE_DEFAULT_RELAY_URL (the same as your shop's)
 bun run dev              # http://localhost:3001
 ```
 
+The dev server answers on this machine only. To open it from another device
+on your network (a phone, say), run `bun run dev --host`.
+
 To try it without real money, run `bun run relay` and `bun run dev:mock`
 with `VITE_E2E_RELAY_URL=ws://127.0.0.1:7777` in `.env`, and sign in with a
 throwaway key. `bun run check` typechecks and builds; `dist/` is a static

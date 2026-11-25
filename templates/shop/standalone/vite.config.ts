@@ -110,6 +110,7 @@ export default defineConfig(({ mode }) => {
       noContributors(),
     ],
     resolve: { dedupe: ["react", "react-dom"] },
-    server: { port: 3000, host: true },
+    // This machine only; `bun run dev --host` opens it to the network.
+    server: { port: 3000 },
   }
 })

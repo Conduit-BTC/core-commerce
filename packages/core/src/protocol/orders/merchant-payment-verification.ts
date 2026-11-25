@@ -27,6 +27,8 @@ export type MerchantPaymentVerificationResult = {
   checked: number
   verified: number
   lookupFailures: number
+  /** One per paid update that could not be sent; each is retried next pass. */
+  publishErrors: unknown[]
 }
 
 /** A Lightning address trimmed and lower-cased, or null when it is not valid. */
@@ -67,10 +69,15 @@ function findCandidate(
     return null
   }
 
-  const messages = conversation.messages ?? []
+  // Only this order's messages: a proof or invoice from another order must
+  // never confirm this one.
+  const messages = (conversation.messages ?? []).filter(
+    (message) => message.orderId === conversation.orderId
+  )
   const order = messages.find(
     (message) =>
       message.type === "order" &&
+      message.payload.id === conversation.orderId &&
       message.senderPubkey === conversation.buyerPubkey &&
       message.recipientPubkey === conversation.merchantPubkey
   )

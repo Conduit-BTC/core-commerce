@@ -10,13 +10,15 @@
  * here against an in-memory store, a simulated invoice source and a recorded
  * publish call. Invoices are real signed BOLT11 strings. No browser.
  */
-import { describe, expect, it } from "bun:test"
+import { describe, expect, it, spyOn } from "bun:test"
 import {
   RelayPublishDiagnosticsError,
   type PublishMerchantOrderMessageInput,
   loadMerchantInvoiceReceivingAuthority,
   type CreateMerchantInvoiceInput,
 } from "../packages/core/src/internal"
+import { createDefaultMerchantInvoiceModule } from "../packages/core/src/engine/merchant/merchant-invoice"
+import * as inbox from "../packages/core/src/engine/messaging/commerce-inbox"
 import {
   MemoryStore,
   NOW,
@@ -346,6 +348,55 @@ describe("delivery failures and retries", () => {
     await expect(h.module.createAndDeliver(input)).rejects.toThrow(
       alreadyAccepted
     )
+  })
+
+  it("the encrypted history check matches the invoice whatever its letter case, as the other invoice checks do (BOLT11 is case-insensitive)", async () => {
+    const h = harness({
+      publish: async () => {
+        throw new Error("signer unavailable")
+      },
+    })
+    const input = request()
+    const invoice = (input.source as { invoice: string }).invoice
+    await h.module.createAndDeliver(input).catch(() => undefined)
+    const history = (copy: string) => ({
+      assertCurrent: () => {},
+      store: {
+        projections: async () => [
+          {
+            projection: {
+              kind: "order",
+              message: {
+                type: "payment_request",
+                orderId: input.orderId,
+                senderPubkey: merchant,
+                recipientPubkey: buyer,
+                payload: { invoice: copy },
+              },
+            },
+          },
+        ],
+      },
+    })
+    const getOwner = spyOn(inbox, "getCommerceInbox")
+    try {
+      // The module the seller app uses, with its own history check.
+      const module = createDefaultMerchantInvoiceModule(h.store)
+      getOwner.mockReturnValue(history(invoice) as never)
+      expect(await module.getStatus(scope(input))).toEqual({
+        state: "accepted_unrecorded",
+      })
+      getOwner.mockReturnValue(history(` ${invoice.toUpperCase()}\n`) as never)
+      expect(await module.getStatus(scope(input))).toEqual({
+        state: "accepted_unrecorded",
+      })
+      getOwner.mockReturnValue(history(invoiceFixture({ fill: 8 })) as never)
+      expect(await module.getStatus(scope(input))).toEqual({
+        state: "pending",
+      })
+    } finally {
+      getOwner.mockRestore()
+    }
   })
 
   it("a delivered invoice whose final local write fails is reported as delivered with a checkpoint failure, and the record stays 'delivery_unknown'", async () => {

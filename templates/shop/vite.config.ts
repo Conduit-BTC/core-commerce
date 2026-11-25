@@ -42,8 +42,9 @@ export default defineConfig(({ command }) => ({
       ),
     },
   },
+  // This machine only; `vite --host` (`bun run dev --host`) opens it to
+  // the network.
   server: {
     port: 3000,
-    host: true,
   },
 }))

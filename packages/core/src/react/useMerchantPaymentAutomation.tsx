@@ -303,18 +303,31 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
       if (authGenerationRef.current !== authGeneration) return
 
       const allLookupsFailed = result.lookupFailures > 0 && result.checked === 0
+      // A failed paid update no longer stops the others; it is shown as the
+      // pass's error, as before, and is tried again on the next pass.
+      const [publishError] = result.publishErrors
       setRun({
-        status: allLookupsFailed ? "error" : "complete",
+        status:
+          allLookupsFailed || result.publishErrors.length > 0
+            ? "error"
+            : "complete",
         checked,
         verified,
         ...(allLookupsFailed
           ? { message: "The wallet could not check pending invoices." }
-          : localHistoryUnavailable > 0
+          : result.publishErrors.length > 0
             ? {
                 message:
-                  "Paid updates were sent, but some could not be saved on this device. Do not send them again.",
+                  publishError instanceof Error
+                    ? publishError.message
+                    : "Automatic payment verification stopped.",
               }
-            : {}),
+            : localHistoryUnavailable > 0
+              ? {
+                  message:
+                    "Paid updates were sent, but some could not be saved on this device. Do not send them again.",
+                }
+              : {}),
       })
       if (verified > 0) {
         try {

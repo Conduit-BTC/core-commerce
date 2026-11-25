@@ -465,6 +465,11 @@ export class CommerceInbox {
     }
     this.lastPaint = Date.now()
     this.emit()
+    // A send stores its own copy straight into the store, outside any read,
+    // so nothing started opening it: it waited for the next read (up to 30 s)
+    // while the view counted it as an update not yet opened ("Some recent
+    // order updates may be missing"). Open it now, as a read would.
+    if (states.queued) this.kick()
   }
   async ingest(
     event: SignedNostrEvent,

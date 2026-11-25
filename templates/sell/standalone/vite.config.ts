@@ -114,6 +114,7 @@ export default defineConfig(({ mode }) => {
     ],
     resolve: { dedupe: ["react", "react-dom"] },
     // Port 3001, so a shop on 3000 can run beside it.
-    server: { port: 3001, host: true },
+    // This machine only; `bun run dev --host` opens it to the network.
+    server: { port: 3001 },
   }
 })

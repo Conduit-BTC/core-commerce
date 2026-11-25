@@ -639,6 +639,8 @@ async function hasAcceptedInvoiceInEncryptedHistory(
   owner.assertCurrent()
   const projections = await owner.store.projections()
   owner.assertCurrent()
+  // BOLT11 is case-insensitive; compare as the other invoice checks do.
+  const invoice = saved.invoice.trim().toLowerCase()
   return projections.some(({ projection }) => {
     if (projection.kind !== "order") return false
     const message = projection.message
@@ -647,7 +649,7 @@ async function hasAcceptedInvoiceInEncryptedHistory(
       message.orderId === saved.orderId &&
       message.senderPubkey === saved.merchantPubkey &&
       message.recipientPubkey === saved.buyerPubkey &&
-      message.payload.invoice === saved.invoice
+      message.payload.invoice.trim().toLowerCase() === invoice
     )
   })
 }

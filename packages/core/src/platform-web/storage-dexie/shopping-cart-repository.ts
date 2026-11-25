@@ -240,27 +240,49 @@ function parseStoredRecord(value: StoredShoppingCart): CanonicalCartRecord {
     throw new Error("Unsupported or malformed canonical cart record")
   }
 
+  const { lines } = splitStoredLines(value.lines)
+  return { ...value, id: CART_RECORD_ID, version: CART_RECORD_VERSION, lines }
+}
+
+/**
+ * The stored lines this tab can read, and the rest: a malformed line, or one
+ * repeating an earlier line's id or product, is left out of the cart and of
+ * checkout instead of hiding every other line.
+ */
+function splitStoredLines(values: readonly unknown[]): {
+  lines: CartLine[]
+  unreadable: unknown[]
+} {
   const lineIds = new Set<string>()
   const lineKeys = new Set<string>()
   const lines: CartLine[] = []
-  for (const candidate of value.lines) {
+  const unreadable: unknown[] = []
+  for (const candidate of values) {
     const line = parseStoredLine(candidate)
-    if (!line || lineIds.has(line.id)) {
-      throw new Error("Malformed canonical cart line")
-    }
-    const lineKey = JSON.stringify([
-      getCartItemKey(line.item),
-      getCartLineFulfillmentId(line.item),
-    ])
-    if (lineKeys.has(lineKey)) {
-      throw new Error("Duplicate canonical cart line")
+    const lineKey =
+      line &&
+      JSON.stringify([
+        getCartItemKey(line.item),
+        getCartLineFulfillmentId(line.item),
+      ])
+    if (!line || !lineKey || lineIds.has(line.id) || lineKeys.has(lineKey)) {
+      unreadable.push(candidate)
+      continue
     }
     lineIds.add(line.id)
     lineKeys.add(lineKey)
     lines.push(line)
   }
+  return { lines, unreadable }
+}
 
-  return { ...value, id: CART_RECORD_ID, version: CART_RECORD_VERSION, lines }
+/** Every write keeps the stored lines this tab cannot read, byte for byte. */
+function keepUnreadableLines(
+  record: CanonicalCartRecord | StoredShoppingCart,
+  stored: StoredShoppingCart
+): StoredShoppingCart {
+  const { unreadable } = splitStoredLines(stored.lines)
+  return { ...record, lines: [...record.lines, ...unreadable] }
 }
 
 function cloneRecord(record: CanonicalCartRecord): CanonicalCartRecord {
@@ -495,9 +517,12 @@ export async function mutateCartWithFactory(
             record.revision += 1
             record.updatedAt = Date.now()
             await db.shoppingCarts.put(
-              requireProductEvidence
-                ? record
-                : preserveStoredProductEvidence(record, stored)
+              keepUnreadableLines(
+                requireProductEvidence
+                  ? record
+                  : preserveStoredProductEvidence(record, stored),
+                stored
+              )
             )
           }
           after = materializeLines(record.lines)
@@ -575,7 +600,7 @@ export async function installCheckoutIntentPurchase(
       return { status: "invalid_purchase" }
     }
     try {
-      const outcome = await withCanonicalRecord(async (record) => {
+      const outcome = await withCanonicalRecord(async (record, stored) => {
         if (record.revision !== expectedRevision)
           return { status: "revision_conflict" } as const
         const merchant = incoming[0]!.merchantPubkey
@@ -647,7 +672,7 @@ export async function installCheckoutIntentPurchase(
         }
         record.revision += 1
         record.updatedAt = Date.now()
-        await db.shoppingCarts.put(record)
+        await db.shoppingCarts.put(keepUnreadableLines(record, stored))
         const purchase = groupCartPurchases(
           materializeLines(record.lines)
         ).find((group) => group.merchantPubkey === merchant)

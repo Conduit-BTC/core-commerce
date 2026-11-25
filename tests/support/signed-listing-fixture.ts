@@ -121,6 +121,8 @@ export async function signedListing(input: {
   format: "physical" | "digital"
   stock?: number
   revision?: number
+  /** Spec tags on a simple listing: they describe it, nothing to select. */
+  specifications?: Array<{ key: string; value: string }>
 }) {
   const at = createdAt + (input.revision ?? 0)
   const product = productSchema.parse({
@@ -131,6 +133,7 @@ export async function signedListing(input: {
     currency: "SATS",
     format: input.format,
     stock: input.stock,
+    specifications: input.specifications,
     ...(input.format === "physical"
       ? {
           shippingOptionId: getProductShippingOptionAddress(
@@ -155,7 +158,10 @@ export async function signedListing(input: {
   return { product: parseProductEvent(admission.event), event: admission.event }
 }
 
-/** The cart line a buyer gets by adding `quantity` of a listing. */
+/**
+ * The cart line a buyer gets by adding `quantity` of a listing (the product
+ * page and a checkout link build it the same way).
+ */
 export function cartItem(listing: SignedListing, quantity = 1): CartItem {
   return { ...createCartItemFromProduct(listing.product), quantity }
 }

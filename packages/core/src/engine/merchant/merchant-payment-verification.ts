@@ -104,14 +104,22 @@ export async function verifyMerchantPaymentCandidates({
     )
   }
 
+  const publishErrors: unknown[] = []
   for (const match of matches) {
     if (paymentHashCounts.get(match.paymentHash) !== 1) continue
-    await publishConfirmation(match.candidate)
+    try {
+      await publishConfirmation(match.candidate)
+    } catch (error) {
+      // One order's failed publish must not hold back the others. It stays
+      // out of confirmedEvidence, so the next pass tries it again.
+      publishErrors.push(error)
+      continue
+    }
     confirmedEvidence.add(getMerchantPaymentEvidenceKey(match.candidate))
     verified += 1
   }
 
-  return { checked, verified, lookupFailures }
+  return { checked, verified, lookupFailures, publishErrors }
 }
 
 function isNwcSettlementMatch(

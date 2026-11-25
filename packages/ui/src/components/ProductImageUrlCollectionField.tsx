@@ -185,6 +185,7 @@ export function ProductImageUrlCollectionField({
     !!normalizePublicMediaUrl(rows.at(-1)?.url.trim() ?? "")
   const missingRequiredImage = showRequiredError && rows.length === 0
   const requiredErrorId = `${id}-required-error`
+  const urlHelpId = `${id}-url-help`
 
   useEffect(() => {
     imagesRef.current = [...images]
@@ -482,6 +483,15 @@ export function ProductImageUrlCollectionField({
         Product images
       </legend>
 
+      {rows.length > 0 ? (
+        <p
+          id={urlHelpId}
+          className="text-pretty text-xs leading-5 text-[var(--text-muted)]"
+        >
+          Use a public image link that starts with https://.
+        </p>
+      ) : null}
+
       <div className="grid gap-3">
         {rows.map((image, index) => {
           const inputId = `${id}-${index}`
@@ -559,7 +569,7 @@ export function ProductImageUrlCollectionField({
                 placeholder="https://"
                 value={image.url}
                 aria-invalid={!!error}
-                aria-describedby={error ? errorId : undefined}
+                aria-describedby={error ? `${urlHelpId} ${errorId}` : urlHelpId}
                 onChange={(event) => updateUrl(index, event.target.value)}
               />
               {error ? (

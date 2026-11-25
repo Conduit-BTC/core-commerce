@@ -27,6 +27,10 @@ bun run dev                   # http://localhost:3001, real relays, real money
 bun run check                 # route tree, typecheck, production build
 ```
 
+The dev servers (`dev`, `dev:mock`) answer on this machine only. To open one
+to other devices on your network (a phone, say), add `--host`:
+`bun run dev --host`.
+
 | Command             | What it does                                                     |
 | ------------------- | ---------------------------------------------------------------- |
 | `bun run dev`       | Dev server on port 3001 (a shop's dev server uses 3000).         |

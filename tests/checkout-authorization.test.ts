@@ -8,10 +8,14 @@
  * Triage 4: the rebuild binds each line to the fresh signed listing (price,
  * currency, sats, source price and the signed event), and refuses a listing
  * whose signed price evidence is missing or malformed.
+ * Known issues batch 3: a simple listing with spec tags that entered the cart
+ * through a checkout link always read "changed" (the import kept the specs,
+ * the rebuild dropped them).
  */
 import { beforeAll, describe, expect, it } from "bun:test"
 import {
   authorizeCurrentCheckoutItems,
+  createCartItemFromProduct,
   type CartItem,
   type Product,
 } from "../packages/core/src/internal"
@@ -23,7 +27,22 @@ import {
 
 const withStock: Record<number, SignedListing> = {}
 let repriced: SignedListing
+const specs = [
+  { key: "material", value: "cotton" },
+  { key: "size", value: "M" },
+]
+let withSpecs: SignedListing
+let withSpecsRepriced: SignedListing
 beforeAll(async () => {
+  const shirt = {
+    dTag: "shirt",
+    title: "Shirt",
+    format: "digital",
+    stock: 5,
+    specifications: specs,
+  } as const
+  withSpecs = await signedListing({ ...shirt, price: 100 })
+  withSpecsRepriced = await signedListing({ ...shirt, price: 120, revision: 1 })
   for (const [revision, stock] of [5, 3, 2, 1, 0].entries()) {
     withStock[stock] = await signedListing({
       dTag: "ebook",
@@ -110,5 +129,31 @@ describe("Triage 4: lines are bound to the fresh signed listing", () => {
       priceEvidenceMalformed: true,
     }
     expect((await authorize(items, malformed)).status).toBe("changed")
+  })
+})
+
+describe("a simple listing with spec tags, added through a checkout link", () => {
+  // What the checkout link import puts in the cart for each listing.
+  const linkLine = (listing: SignedListing): CartItem => ({
+    ...createCartItemFromProduct(listing.product),
+    quantity: 1,
+  })
+
+  it("the listing carries its spec tags", () => {
+    expect(withSpecs.product.type).toBe("simple")
+    expect(withSpecs.product.specifications).toEqual(specs)
+  })
+
+  it("unchanged since it was added: ok", async () => {
+    const result = await authorize([linkLine(withSpecs)], withSpecs.product)
+    expect(result.status).toBe("ok")
+  })
+
+  it("its signed price changed: still refused", async () => {
+    const result = await authorize(
+      [linkLine(withSpecs)],
+      withSpecsRepriced.product
+    )
+    expect(result.status).toBe("changed")
   })
 })

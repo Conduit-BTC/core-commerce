@@ -64,14 +64,6 @@ export function cartItemInputFromProductSelection(
 ): Omit<CartItem, "quantity"> {
   return {
     ...createCartItemFromProduct(selectedProduct, fulfillment),
-    familyProductId:
-      selectedProduct.type === "variation"
-        ? selectedProduct.parentProductId
-        : undefined,
-    selectedSpecifications:
-      selectedProduct.type === "variation"
-        ? [...selectedProduct.specifications]
-        : undefined,
     image: getProductSelectionImages(product, selectedProduct)[0]?.url,
   }
 }
