@@ -4,5 +4,6 @@
 - [Churn analysis method](conduit-mono-churn-analysis-method.md) — git command that matches the Devin summary, plus comparison pitfalls
 - [No test data on public relays](no-test-data-on-public-relays.md) — payment tests on a controlled relay only; deletion is not erasure
 - [Shortest path, refactor first](shortest-path-refactor-first.md) — no extra test-writing or borrowing; shrink the code; test after; one-week scope; model and effort rules for sub-tasks
-- [VM workspace](vm-workspace.md) — work runs on throwaway VMs; code on `restructure`, tools and notes on `restructure-tools`; setup steps for a new machine
+- [VM workspace](vm-workspace.md) — work runs on throwaway VMs; code on `main` + PR branches, tools and notes on `restructure-tools`; setup steps for a new machine
 - [Restructure working tools](restructure-working-tools.md) — scratch tools in ~/core-commerce-tools (checks, transaction fingerprint, Dexie audit, browser loader) and how sub-tasks were briefed and reviewed
+- [Repo direction and to-do order](repo-direction-and-todo-order.md) — seller template required first; invert template source only after owner confirms

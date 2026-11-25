@@ -11,10 +11,13 @@ const ROOT = process.cwd()
 const req = createRequire(ROOT + "/package.json")
 const { chromium } = req("@playwright/test") as typeof import("@playwright/test")
 const [app, stepFile, label = "step"] = process.argv.slice(2)
-const PORT = app === "merchant" ? 5301 : 5302
+const PORT = app === "merchant" ? 3001 : 3000
 const DIR = dirname(import.meta.path)
 const OUT = join(DIR, "out"); mkdirSync(OUT, { recursive: true })
-const context = await chromium.launchPersistentContext(join(DIR, `profile-${app}`), { headless: true, serviceWorkers: "block", viewport: { width: 1280, height: 900 } })
+// RECORD=1 saves a video and a Playwright trace of this step under out/video and out/trace.
+const RECORD = process.env.RECORD === "1"
+const context = await chromium.launchPersistentContext(join(DIR, `profile-${app}`), { headless: true, serviceWorkers: "block", viewport: { width: 1280, height: 900 }, ...(RECORD ? { recordVideo: { dir: join(OUT, "video", label), size: { width: 1280, height: 900 } } } : {}) })
+if (RECORD) await context.tracing.start({ screenshots: true, snapshots: true, title: `${app} ${label}` })
 const external = new Set<string>(), sockets = new Set<string>(), pageErrors: string[] = [], consoleErrors: string[] = []
 await context.route("**/*", (route) => {
   const u = new URL(route.request().url())
@@ -67,5 +70,6 @@ if (consoleErrors.length) console.log("console errors:", [...new Set(consoleErro
 const nonLocal = [...sockets].filter((u) => !u.includes("127.0.0.1"))
 if (nonLocal.length) console.log("NON-LOCAL SOCKETS:", nonLocal.join(", "))
 if (external.size) console.log("blocked external HTTP origins:", [...external].join(", "))
+if (RECORD) { mkdirSync(join(OUT, "trace"), { recursive: true }); await context.tracing.stop({ path: join(OUT, "trace", `${label}-${app}.zip`) }) }
 await context.close()
 process.exit(failed ? 1 : 0)
