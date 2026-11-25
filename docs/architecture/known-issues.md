@@ -104,12 +104,16 @@ say `apps/`). Summary, so the sections can be read as history:
   account-network mutation repository reading outside its transaction; the
   paid confirmation delivery-mode error (accurate now; a different mode is
   not legitimate for one order); the inbox redistribution plain Error.
-- Next to fix: backoff or a cap for delivered listings' remaining relay
-  pairs; `acceptMerchantOrder` reading each product row three times, two
-  outside a transaction (near the stock path); two checks that can never
-  fire in `retryPrivateDeliveries` and the heartbeat; the shipping outbox
-  snapshot scanning whole tables; local profile search scanning only the
-  first 5,000 cached profiles.
+- Fixed 2026-11-26 (known-issues-11): no backoff or cap for a delivered
+  listing's missed relay pairs (30 s doubling to 30 min, settled after 10
+  attempts); `acceptMerchantOrder` reading rows three times and tombstones
+  per item; two checks that could never fire.
+- Next to fix: a deletion job whose relays are no longer allowed stays due
+  every pass (writing a lease each time); the shipping outbox snapshot
+  scanning whole tables; local profile search scanning only the first 5,000
+  cached profiles; tombstone reads verifying shipping rows they discard;
+  duplicate helpers across the account-network, catalog and relay-list
+  files.
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
