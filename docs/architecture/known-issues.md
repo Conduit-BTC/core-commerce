@@ -4,6 +4,54 @@ Bugs and rough edges found during the restructure and deliberately not fixed
 yet. Money-path items are in `money-path-findings.md` and are not repeated
 here.
 
+## Status review (2026-11-26)
+
+Every open bullet below was checked against the code after the inversion
+(templates are the source; paths below say `templates/` where the bullets
+say `apps/`). Summary, so the sections can be read as history:
+
+- Fixed since logged (in addition to bullets marked Fixed): the merchant's
+  automatic check now matches pay-now invoices from the buyer's proof; local
+  builds pair ports 3000/3001 and mock mode never links to live apps;
+  checkout authorization rejects a stock change (a title-only change still
+  passes); wallet messages use `app.name`; the merged copies listed under
+  "Copies left apart" and the dead-code lists; cancel releases stock (T2);
+  manual confirmation publishes stock (T4).
+- Fixed 2026-11-26 (known-issues-2): "Retry acceptance publication"
+  outside the order action lock; a listing publish failure during
+  acceptance swallowed (T7); the accepted-inventory notice on the next
+  order; every invoice error shown as the generic message (T3); refreshes of
+  query keys nothing reads; NWC relay disconnects shown raw and the wallet
+  stuck "Unavailable"; 2-3 wallet requests per visit; "Used for spending at
+  checkout".
+- Gone (the code is removed): `bindCartItemsToFreshProductPricing`, the
+  buyer Orders screen's direct table reads, `fetchDashboardStatsFromCacheOnly`,
+  `legacy/`, `storeCachedDirectMessages`, `bumpAuthRevision`; shipping no
+  longer counts as paid.
+- Duplicates folded into the triage list or the run sections: the coinos
+  payment secret, real-wallet proof verification, `app.name` in static
+  titles, the other refactor's notes.
+- Decisions for the owner:
+  1. `canMerchantIssueOrderInvoice` ignores `invoiceSent`, so a second
+     invoice can go out (for example from another device). Options: (a)
+     separate "can create" from "show the invoice panel" and block a new
+     invoice while the last sent one is unexpired (recommended); (b) block
+     once any was sent; (c) leave it.
+  2. An NWC "empty wallet" error code the app does not recognise shows the
+     payment as unclear. Recommended: capture coinos's code in the next paid
+     run and treat it as a refusal if it is one; meanwhile show the wallet's
+     code on the unclear state. Matching on the word "insufficient" risks a
+     second payment while one is in flight.
+  3. A buyer's payment secret making the merchant side paid (logged under
+     the payment evidence change).
+  4. The display copies blocked by the root name list.
+- Next to fix (no decision needed): one failed confirmation publish stops
+  the rest of a `verifyMerchantPaymentCandidates` pass; `findCandidate`
+  does not check the order id; `hasAcceptedInvoiceInEncryptedHistory`
+  compares invoices exactly; the seller app's NWC relay message; the image
+  URL https hint; checkout-link spec tags always reading "changed"; one
+  malformed cart line hiding the whole cart.
+
 ## Triage (2026-11-23)
 
 **Update 2026-11-24:** items 1 to 9 are fixed at the owner's ruling (see
