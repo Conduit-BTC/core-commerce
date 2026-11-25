@@ -17,6 +17,11 @@ export default defineConfig({
       "bun node_modules/vite/bin/vite.js --config tests/browser/vite.config.ts",
     url: "http://127.0.0.1:4318/public-feeds.html",
     reuseExistingServer: false,
+    // Starts in well under a second locally; CI runners have twice taken over
+    // the default 60 s. The output is kept so a slow start shows its cause.
+    timeout: 180_000,
+    stdout: "pipe",
+    stderr: "pipe",
   },
   outputDir: "test-results/browser",
 })

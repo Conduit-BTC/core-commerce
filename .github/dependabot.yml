@@ -16,7 +16,9 @@ updates:
       timezone: "America/Los_Angeles"
     open-pull-requests-limit: 100
     cooldown:
-      semver-patch-days: 1
+      # Matches bunfig.toml minimumReleaseAge (3 days): a younger version cannot
+      # be installed, so an earlier update would always fail.
+      semver-patch-days: 3
       semver-minor-days: 3
       semver-major-days: 14
     ignore:
