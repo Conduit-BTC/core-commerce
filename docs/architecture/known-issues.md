@@ -121,10 +121,27 @@ say `apps/`). Summary, so the sections can be read as history:
   VersionError until reload); whether and how to prune the profile cache;
   `listPendingIds` still reads every outbox row (no index marks a finished
   job).
-- Next to fix: duplicate helpers across the account-network, catalog,
-  shipping, kernel and relay-list files; `waitForZapReceipt` overrunning
-  its timeout; `getOrderStatusDisplay` returning a shared entry by
-  reference.
+- Fixed 2026-11-26 (known-issues-13): `waitForZapReceipt` overrunning its
+  timeout (every read and pause now ends at the deadline); `getOrderStatusDisplay`
+  returning the shared entry; a refused saved paid update reported as
+  "binding changed" whatever the reason (each reason is named now); duplicate
+  pubkey normalisers, timestamp assertions, signed-event comparisons, clones
+  and tombstone selectors (merged; the two different `uniqueStrings` renamed
+  `uniqueTrimmedStrings` and `sortedUniqueStrings`); `buildDefaultZapContent`'s
+  unused parameters; an unreachable return; a redundant tags guard;
+  `getMerchantOrderDeliveryRecipients` (no caller, removed); the cut-off
+  comment; `Skeleton.tsx` formatting; the relay map printed in production
+  builds (dev only now).
+- Decision for the owner (new): a saved paid update is refused, and never
+  sent, when the seller app's client or NIP-89 tag settings changed between
+  staging and the retry ("has different tags from this update"). Options:
+  re-stage it with the current tags, or keep refusing (the guard is kept).
+- Next to fix: the checkout screen leftovers (pay now's session change
+  keeping the address, a second consume after a rejected navigation, a
+  second `?intent=zap` ignored, a quote that never goes stale with time, the
+  recovery lookup on every cart change, double checks, dead bits) and small
+  engine items (`preserveStrongestOwnFollowList` time stamp, identical relay
+  authority bodies, identical status branches, unread test overrides).
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
