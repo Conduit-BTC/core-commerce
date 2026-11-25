@@ -177,12 +177,27 @@ say `apps/`). Summary, so the sections can be read as history:
   saved). Options: (a) leave it and say so in the config doc (recommended);
   (b) "Sign in to leave a tip" when guest checkout is off; (c) a separate
   `tips.guest.enabled`.
-- Next to fix: Orders' `finishAcceptedOrderRecovery` (same consume-then-
-  recheck flaw, pinned T4); pay now's marker matching cart lines by content;
-  the per-tab Network mutation lock; storage keys left after the database is
-  emptied; small storage leftovers. Later: the pay-now-only "zap out" text
-  and the exact-wording sentence removal (a structured message with its
-  fallback).
+- Fixed 2026-11-26 (known-issues-17): Orders' `finishAcceptedOrderRecovery`
+  putting the recovery back after the purchase was consumed (pinned T4
+  updated); Orders consuming an identical purchase added again (the order
+  now saves the captured cart batches and Orders consumes exactly those;
+  older markers keep the content match); the per-tab Network mutation lock
+  (a Web Lock per account shared with the inbox setup; a Network settings
+  review that waited while another tab staged is refused before signing with
+  the existing "evidence changed" error); `recoverMerchantInventoryProduct`
+  reading its database twice; `dedupeUrls` (merged into `uniqueRelayUrls`).
+  Checked, no change needed: every browser-storage key that refers to
+  database rows behaves when the database is empty.
+- Decisions for the owner (new): a stale Network settings review made after
+  another tab finished (not overlapping) still replaces the newer lists, as
+  before; refusing it would need a new rule comparing the review's own
+  starting point. Checkout still blocks an identical purchase re-added while
+  a pay-now marker is pending ("continue from Orders"); binding that block
+  to the saved batches would treat it as a new purchase.
+- Next to fix: inbox setup signing a new list while an earlier one is still
+  undelivered (the setup only sees relays); the pay-now-only "zap out" text
+  and the exact-wording sentence removal; the checkout link import's
+  missing test; `validateCheckoutDetails` repeating the live field check.
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
