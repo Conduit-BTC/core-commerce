@@ -70,11 +70,27 @@ say `apps/`). Summary, so the sections can be read as history:
   a saved acknowledged outcome; a relay accepting after the 60 s limit (the
   buyer's own copy and companion notice now start in that tab; not if the
   tab closed first).
-- Next to fix (no decision needed): the seller's "Awaiting invoice" count
-  includes cancelled and completed orders (`useMerchantOrders.ts`); listing
-  delivery's concurrent relay pairs after a failure; pay now's
-  accepted-order failure branch leaves the shipping draft in session
-  storage.
+- Fixed 2026-11-26 (known-issues-6): `VITE_LIGHTNING_NETWORK` not
+  validated (a typo now stops start-up; it used to select a mode where
+  nothing could be paid); the "Awaiting invoice" count including cancelled
+  and completed orders; listing delivery releasing its lock while other
+  relay pairs still ran; staged repair comparing the merchant key exactly;
+  pay now's accepted-order failure branch keeping the shipping draft.
+- Not a bug: `refund_requested` counts only from the merchant because
+  `status_update` is the merchant's state change; a buyer refund request
+  would be a new feature (the buyer copy "Refund requested / Awaiting
+  merchant response" reads oddly for a merchant-set status).
+- Next to fix (no decision needed): each pending stock delivery store has
+  its own in-memory fallback; deletion delivery drops a non-ACK outcome when
+  its lease is lost; an order delivery retry with no admissible relay still
+  takes the lease; `CommerceInboxStore.deleteRecords` outside a
+  transaction; the outbox insert race surfacing a raw `ConstraintError`.
+- Decision for the owner (new): a stuck paired-deletion stage can never be
+  repaired (refused by design in `local-product-write.ts`). Options: retire
+  both halves only when a newer delivered revision covers every deleted
+  coordinate (safe, rarely applies); send the deletion alone (may delete
+  coordinates another device re-listed); drop both (products stay live while
+  the seller app hides them); keep refusing and add a manual path in the UI.
 - Decision for the owner (new): `accepted` and `paymentConfirmed` in the
   order summary stay true after a cancellation, as the status rules intend
   (recommended: keep; making them false hides a refund owed and changes the
