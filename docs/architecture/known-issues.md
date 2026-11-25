@@ -163,10 +163,26 @@ say `apps/`). Summary, so the sections can be read as history:
   message; order first does not. No Conduit seller screen reads it; another
   seller app could. Options: send it in both, or in neither. Coordinated
   shipping stays out of the message either way (a 0 could read as free).
-- Next to fix: order first consuming the cart before clearing the recovery
-  marker (pinned T7); the dead rate-evidence branch and `isCurrent`; two
-  tabs each signing an inbox list; stale inbox comments; the silent
-  fallback to core's source; `smoke:nip42`.
+- Fixed 2026-11-26 (known-issues-16): order first consuming the cart
+  before clearing the recovery marker (the marker is cleared once the
+  purchase is consumed; pinned T7 updated); the dead rate-evidence branch,
+  `showReviewedRate` and `isCurrent` (removed); two tabs each signing an inbox
+  list at checkout (a Web Lock per account; one signature); two stale inbox
+  comments; an app build silently bundling core's source when
+  `packages/core/dist` is missing (the build now stops with one line; the
+  Cloudflare build must build core first, as `build:production` does);
+  `smoke:nip42` (mock mode against its own local test relay; passes).
+- Decision for the owner (new): tips from signed-out visitors ignore
+  `checkout.guest.enabled` (a plain LNURL invoice, nothing collected or
+  saved). Options: (a) leave it and say so in the config doc (recommended);
+  (b) "Sign in to leave a tip" when guest checkout is off; (c) a separate
+  `tips.guest.enabled`.
+- Next to fix: Orders' `finishAcceptedOrderRecovery` (same consume-then-
+  recheck flaw, pinned T4); pay now's marker matching cart lines by content;
+  the per-tab Network mutation lock; storage keys left after the database is
+  emptied; small storage leftovers. Later: the pay-now-only "zap out" text
+  and the exact-wording sentence removal (a structured message with its
+  fallback).
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
