@@ -135,6 +135,19 @@ export function getConfiguredAppOrigins(
   }
 }
 
+/**
+ * Mock mode: mock payments or the local test relay. The configured app
+ * addresses are then the live apps, which cannot see this data.
+ */
+export function isLocalTestMode(
+  cfg: Pick<
+    ConduitConfig,
+    "lightningNetwork" | "e2eRelayIsolationEnabled"
+  > = config
+): boolean {
+  return cfg.lightningNetwork === "mock" || cfg.e2eRelayIsolationEnabled
+}
+
 /** What marks the buyer app's order notifications under the configuration. */
 export function getOrderCompanionRules(
   cfg: Nip89Config = config

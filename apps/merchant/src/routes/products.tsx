@@ -62,7 +62,6 @@ import {
   getProductShippingMeasurements,
   getListingAreaForPublication,
   resolveListingArea,
-  getProductUrl,
   canonicalizeProductShippingCost,
   formatProductAmountInput,
   getProductAmountInputMode,
@@ -188,6 +187,10 @@ import {
 } from "@conduit/core"
 import { getProductSignerRequestMessage } from "../lib/product-publishing"
 import {
+  getProductShareHint,
+  getShareableProductUrl,
+} from "../lib/productShareLink"
+import {
   getProductFamilyStockDisplay,
   getProductStockDisplay,
 } from "../lib/productStock"
@@ -232,17 +235,6 @@ type ProductDeliveryRetryState =
   | { action: "delete"; payload: ProductDeleteMutationPayload }
 
 type ProductSort = "updated_desc" | "title_asc" | "price_asc" | "price_desc"
-
-function getShareableProductUrl(
-  productAddressId: string,
-  sourceRelayUrls: readonly string[]
-): string | null {
-  try {
-    return getProductUrl(productAddressId, sourceRelayUrls)
-  } catch {
-    return null
-  }
-}
 
 function createEmptyProductForm(
   usePresetShippingZone = true,
@@ -3038,6 +3030,16 @@ function ProductsPage() {
               No listings match the current search or category filter.
             </div>
           )}
+
+        {visibleProducts.some(
+          (item) =>
+            item.availability.marketVisible &&
+            !getShareableProductUrl(item.addressId, item.sourceRelayUrls)
+        ) && (
+          <p className="text-xs leading-5 text-[var(--text-muted)]">
+            {getProductShareHint()}
+          </p>
+        )}
 
         <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visibleProducts.map((item) => {

@@ -6,7 +6,10 @@ import {
   isConduitAppOrigin,
   isConduitMarketOrigin,
 } from "../../protocol/kernel/app-links"
-import { getConfiguredAppOrigins } from "../runtime/nip89-app-identity"
+import {
+  getConfiguredAppOrigins,
+  isLocalTestMode,
+} from "../runtime/nip89-app-identity"
 
 const CLOUDFLARE_PAGES_BRANCH_ALIAS_MAX_LENGTH = 28
 
@@ -40,7 +43,9 @@ function replaceHostSuffix(
 /**
  * Resolve the paired Market or Merchant origin for the current deployment:
  * the current origin when it is one, the paired preview or local host, or
- * else the store setting's URL (null when that is not set).
+ * else the store setting's URL (null when that is not set). In mock mode
+ * (mock payments or the local test relay) the store setting is the live app,
+ * which cannot see this data, so it is never the answer: null instead.
  */
 export function inferConduitAppOrigin(
   target: ConduitAppTarget,
@@ -50,7 +55,8 @@ export function inferConduitAppOrigin(
   deploymentBranch?: string
 ): string | null {
   const origins = getConfiguredAppOrigins()
-  if (!location) return origins[target]
+  const fallback = isLocalTestMode() ? null : origins[target]
+  if (!location) return fallback
 
   const { hostname, protocol, port } = location
   const currentOrigin = `${protocol}//${hostname}${port ? `:${port}` : ""}`
@@ -76,7 +82,7 @@ export function inferConduitAppOrigin(
     }
   }
 
-  return origins[target]
+  return fallback
 }
 
 /** Build a stable Market product URL from a kind-30402 address coordinate. */

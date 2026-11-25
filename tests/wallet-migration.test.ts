@@ -332,9 +332,15 @@ describe("legacy NWC wallet migration", () => {
       "migrated",
     ])
     await expect(firstRegistry.list()).resolves.toHaveLength(1)
-    expect(new Set(results.map((result) => result.wallet.id))).toEqual(
-      new Set(["wallet-tab-a"])
-    )
+    expect(
+      new Set(
+        results.map((result) =>
+          result.status === "migrated" || result.status === "already_migrated"
+            ? result.wallet.id
+            : result.status
+        )
+      )
+    ).toEqual(new Set(["wallet-tab-a"]))
     expect(values.has("conduit:buyer-wallet-nwc")).toBeFalse()
   })
 

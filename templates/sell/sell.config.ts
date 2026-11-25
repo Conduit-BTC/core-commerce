@@ -24,8 +24,11 @@ const settings: ConduitSettingsInput = {
     name: "My Shop",
     // The shop's public address (your storefront) once it is deployed, an
     // http(s) origin such as "https://shop.example.com". Product share links
-    // and buyer profile links point there. null: those links stay on this
-    // app's own address, where they do not open a product page.
+    // and buyer profile links point there. null: the Products page shows no
+    // Share buttons, only a hint naming this setting, and buyer profile links
+    // stay on this app's own address. Locally the paired ports give working
+    // links without it: the shop on 3000 (its `bun run dev`) and this app on
+    // 3001. Mock mode never uses it, only a shop on the paired local port.
     shopUrl: null,
     // This seller app's own address once it is deployed, an http(s) origin
     // such as "https://sell.example.com". The order notices your shop sends
