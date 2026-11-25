@@ -201,6 +201,21 @@ function copyFor(
 }
 
 /**
+ * Paid on the merchant's word alone: its paid status (by hand or from its
+ * wallet) is the only evidence, and this app never started a payment receipt.
+ * Every buyer path that records a payment of its own starts one, so a receipt
+ * that never started was never sent.
+ */
+function isPaidOnMerchantConfirmationOnly(vm: OrderViewModel): boolean {
+  return (
+    isBuyerOrderPaid(vm) &&
+    vm.proofDeliveryStatus === "not_started" &&
+    (vm.paymentEvidence === "merchant_wallet" ||
+      vm.paymentEvidence === "merchant_confirmation")
+  )
+}
+
+/**
  * Map the merged view-model into the seven timeline row statuses. Pure so it can
  * be unit-tested against each lifecycle/merchant combination.
  */
@@ -258,6 +273,8 @@ function computeOrderTimelineStatuses(
     vm.proofDeliveryStatus === "failed"
   )
     receipt = "retry_needed"
+  // None was sent and none is needed: the merchant confirmed the payment.
+  else if (isPaidOnMerchantConfirmationOnly(vm)) receipt = "complete"
   else if (paid) receipt = "in_progress"
 
   // 5. Merchant confirmation
@@ -294,6 +311,7 @@ export function buildOrderTimeline(
     `${sats.toLocaleString()} sats`
 ): StatusStepperRow[] {
   const statuses = computeOrderTimelineStatuses(vm)
+  const merchantConfirmedOnly = isPaidOnMerchantConfirmationOnly(vm)
   const rowOrder: readonly OrderTimelineRowKey[] =
     vm.buyerIdentityKind === "guest_ephemeral"
       ? TIMELINE_ROW_ORDER.slice(0, 4)
@@ -323,12 +341,23 @@ export function buildOrderTimeline(
         subtitle =
           "We couldn't confirm this payment moved. Check your wallet, then message the merchant before retrying."
       }
+    } else if (key === "payment" && merchantConfirmedOnly) {
+      // This app holds no payment of its own, so it does not say one was sent.
+      title = "Payment confirmed"
+      subtitle =
+        vm.paymentEvidence === "merchant_wallet"
+          ? "The merchant's wallet confirmed the payment."
+          : "The merchant confirmed the payment."
     } else if (
       key === "payment" &&
       status === "complete" &&
       typeof vm.totalSats === "number"
     ) {
       subtitle = `Payment of ${formatSats(vm.totalSats)} was sent over Lightning.`
+    } else if (key === "receipt" && merchantConfirmedOnly) {
+      title = "No receipt needed"
+      subtitle =
+        "No payment proof was sent; the merchant has confirmed the payment."
     }
     if (key === "fulfillment" && vm.tracking?.number) {
       subtitle = `Tracking: ${vm.tracking.number}`

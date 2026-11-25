@@ -60,6 +60,7 @@ import {
   type PrivateMessageEvent,
 } from "../packages/core/src/internal"
 import * as orderPublish from "../packages/core/src/engine/shop/order-publish"
+import { buildOrderTimeline } from "../apps/market/src/lib/order-view"
 import {
   fixture,
   installOrderPaymentTestDb,
@@ -1381,5 +1382,116 @@ describe("T11 report a payment made to an unclear order's invoice", () => {
         .status
     ).toBe("preserved")
     expect(await f.saved()).toEqual(reported)
+  })
+})
+
+// --- T12 -------------------------------------------------------------------
+
+/** The merchant's paid status for one order; `evidence` as its app sends it. */
+function merchantPaid(
+  orderId: string,
+  evidence?: "merchant_wallet"
+): ParsedOrderMessage {
+  sequence += 1
+  return parseOrderMessageRumorEvent({
+    id: sequence.toString(16).padStart(64, "0"),
+    pubkey: MERCHANT,
+    created_at: 1_700_000_000 + sequence,
+    content: JSON.stringify({ status: "paid", ...(evidence && { evidence }) }),
+    tags: [
+      ["p", BUYER],
+      ["type", "status_update"],
+      ["order", orderId],
+      ["status", "paid"],
+    ],
+  } as never)
+}
+
+/** The Orders screen's progress rows for the order, by key. */
+async function timelineOf(orderId: string, messages: ParsedOrderMessage[]) {
+  const { view } = await renderOrder(orderId, { messages })
+  const rows = buildOrderTimeline(view, (sats) => `${sats} sats`)
+  return { view, row: (key: string) => rows.find((row) => row.key === key)! }
+}
+
+describe("T12 the order progress once the merchant's wallet confirms payment", () => {
+  it("with a delivered receipt: the wallet paid the merchant invoice in the app, and the receipt step is complete", async () => {
+    const { f, invoice, scope } = await invoicedPayLaterOrder()
+    await payBuyerMerchantInvoice(scope, choose(WALLET))
+    expect(f.calls.proofs).toHaveLength(1)
+
+    const { view, row } = await timelineOf(f.context.orderId, [
+      merchantInvoice(f.context.orderId, invoice),
+      merchantPaid(f.context.orderId, "merchant_wallet"),
+    ])
+
+    expect(view.paymentEvidence).toBe("payment_secret")
+    expect(row("payment")).toMatchObject({
+      status: "complete",
+      title: "Payment sent",
+      subtitle: "Payment of 100 sats was sent over Lightning.",
+    })
+    expect(row("receipt")).toMatchObject({
+      status: "complete",
+      title: "Receipt sent to merchant",
+      subtitle: "Payment proof was delivered over Nostr.",
+    })
+    expect(row("merchant_confirmation").status).toBe("complete")
+  })
+
+  it("without a receipt: the wallet's answer was unclear, so the app sent none; once the merchant's wallet confirms, nothing spins and no receipt or payment is claimed", async () => {
+    const { f, invoice, scope } = await invoicedPayLaterOrder(async () => {
+      throw new Error(
+        "NWC pay_invoice response did not include a payment proof."
+      )
+    })
+    await payBuyerMerchantInvoice(scope, choose(WALLET)).catch(() => {})
+    // The app recorded no payment of its own and sent no receipt.
+    expect(f.calls.invoicesPaid).toEqual([invoice])
+    expect(f.calls.proofs).toHaveLength(0)
+    expect(await f.saved()).toMatchObject({
+      paymentStatus: "ambiguous",
+      proofDeliveryStatus: "not_started",
+    })
+
+    const { view, row } = await timelineOf(f.context.orderId, [
+      merchantInvoice(f.context.orderId, invoice),
+      merchantPaid(f.context.orderId, "merchant_wallet"),
+    ])
+
+    expect(view.paymentEvidence).toBe("merchant_wallet")
+    expect(row("receipt")).toMatchObject({
+      status: "complete",
+      title: "No receipt needed",
+      subtitle:
+        "No payment proof was sent; the merchant has confirmed the payment.",
+    })
+    expect(row("payment")).toMatchObject({
+      status: "complete",
+      title: "Payment confirmed",
+      subtitle: "The merchant's wallet confirmed the payment.",
+    })
+    expect(row("merchant_confirmation").status).toBe("complete")
+  })
+
+  it("the buyer never paid and the merchant confirmed by hand (the mock-mode known issue): no payment sent and no receipt spinner", async () => {
+    const { f, invoice } = await invoicedPayLaterOrder()
+    expect(f.calls.invoicesPaid).toHaveLength(0)
+
+    const { view, row } = await timelineOf(f.context.orderId, [
+      merchantInvoice(f.context.orderId, invoice),
+      merchantPaid(f.context.orderId),
+    ])
+
+    expect(view.paymentEvidence).toBe("merchant_confirmation")
+    expect(row("receipt")).toMatchObject({
+      status: "complete",
+      title: "No receipt needed",
+    })
+    expect(row("payment")).toMatchObject({
+      status: "complete",
+      title: "Payment confirmed",
+      subtitle: "The merchant confirmed the payment.",
+    })
   })
 })
