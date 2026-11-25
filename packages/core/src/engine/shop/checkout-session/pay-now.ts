@@ -632,9 +632,13 @@ export async function payCheckoutNow(
     }
     // Once the order is delivered, later failures (like local lifecycle
     // persistence) must not return the buyer to a retry path that republishes.
+    // Orders pays it: until a payment makes progress the recovery marker
+    // stays, offering Continue payment there and keeping checkout from
+    // sending a second order for this purchase, even if it is still in the
+    // cart because consuming it failed here.
     if (acceptedOrder && publishedOrderId) {
       if (purchaseClaim && !purchaseConsumeStarted)
-        await cart.consumePurchase(purchaseClaim)
+        await cart.consumePurchase(purchaseClaim).catch(() => {})
       paymentInFlightRef.current = false
 
       void navigate({

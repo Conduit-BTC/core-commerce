@@ -330,11 +330,16 @@ type PublishCall = {
  * The order publish as core runs it, without relays: the rumor is prepared
  * and checked against the lifecycle snapshot, the attempt is remembered, the
  * row is staged, then a relay accepts it (`accept`). `not_staged` fails
- * before staging; `write_started` fails after staging, with nothing accepted.
+ * before staging; `write_started` fails after staging, with nothing accepted;
+ * `accepted_then_failed` fails after the relay's acceptance was saved.
  */
 function orderPublisher(
   trace: Trace,
-  mode: "accept" | "not_staged" | "write_started" = "accept",
+  mode:
+    | "accept"
+    | "not_staged"
+    | "write_started"
+    | "accepted_then_failed" = "accept",
   afterAccept: () => void = () => {}
 ) {
   const calls: PublishCall[] = []
@@ -410,6 +415,13 @@ function orderPublisher(
       phase: deriveOrderLifecyclePhase(accepted),
     })
     afterAccept()
+    if (mode === "accepted_then_failed") {
+      throw new BuyerOrderPublishError(
+        "The order's local copy could not be saved.",
+        "accepted_committed",
+        null
+      )
+    }
     return {
       buyerSelfCopyError: null,
       localCacheError: null,
@@ -1071,6 +1083,124 @@ describe("T1 pay now with a saved wallet", () => {
     expect(attempts()).toContain(orderId)
     // The shipping draft is cleared only after the session check.
     expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBe("{}")
+  })
+})
+
+describe("known issues 5: a failure after a relay accepted the order", () => {
+  /** A cart whose purchase cannot be consumed: it stays in the cart. */
+  function unconsumableCart(items: CartItem[], trace: Trace): BuyerOrderCart {
+    return {
+      items,
+      capturePurchase: async (purchaseId) => ({
+        purchaseId,
+        reviewFingerprint: "reviewed",
+        allocations: [],
+      }),
+      consumePurchase: async () => {
+        trace.push("consume failed")
+        throw new Error("The cart could not be saved.")
+      },
+    }
+  }
+
+  it("pay now: Orders opens on the order with Continue payment, nothing is paid from checkout, the purchase is consumed once and the lock is released", async () => {
+    const trace: Trace = []
+    const { scope, events, cart, publisher } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed"),
+    })
+
+    await payCheckoutNow(scope)
+
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+    expect(trace).toEqual([
+      "profile",
+      "inbox",
+      "lnurl",
+      "availability",
+      "capture",
+      "publish",
+      "consume",
+      "navigate",
+    ])
+    expect(cart!.consumed).toHaveLength(1)
+    expect(events.runs).toHaveLength(0)
+    expect(scope.paymentInFlight.current).toBe(false)
+    expect(events.navigations.map((entry) => entry.options.search)).toEqual([
+      { order: orderId, counterparty: MERCHANT, focus: "payment" },
+    ])
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: false,
+      continuePayment: true,
+    })
+    expect(attempts()).toContain(orderId)
+  })
+
+  it("pay now: when consuming the purchase fails as well, the press still ends on Orders with Continue payment, and checkout finds the order for the purchase still in the cart (was: the failure escaped, the lock stayed held and Orders never opened)", async () => {
+    const trace: Trace = []
+    const { scope, events, publisher } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed"),
+      cart: unconsumableCart([cartItem(ebook)], trace),
+    })
+
+    await payCheckoutNow(scope)
+
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+    expect(trace.slice(-2)).toEqual(["consume failed", "navigate"])
+    expect(events.runs).toHaveLength(0)
+    expect(scope.paymentInFlight.current).toBe(false)
+    expect(events.navigations.map((entry) => entry.options.search)).toEqual([
+      { order: orderId, counterparty: MERCHANT, focus: "payment" },
+    ])
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: false,
+      continuePayment: true,
+    })
+    const found = await findCheckoutOrderRecoveryForPurchase({
+      purchase: scope.selectedPurchase,
+      accountPubkey: BUYER,
+      nowMs: Date.now(),
+    })
+    expect(found?.order.orderId).toBe(orderId)
+  })
+
+  it("order first: when consuming the purchase fails, the press ends on Orders, the marker stays and Orders offers to finish saving the order (was: the failure escaped and the lock stayed held)", async () => {
+    const trace: Trace = []
+    const { scope, events, publisher } = render({
+      items: [cartItem(notebook)],
+      listings: [notebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed"),
+      cart: unconsumableCart([cartItem(notebook)], trace),
+    })
+
+    await placeCheckoutOrder(scope)
+
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+    expect(trace.slice(-2)).toEqual(["consume failed", "navigate"])
+    expect(scope.paymentInFlight.current).toBe(false)
+    expect(events.navigations.map((entry) => entry.options.search)).toEqual([
+      { order: orderId, counterparty: MERCHANT },
+    ])
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: true,
+      continuePayment: false,
+    })
+    expect(attempts()).toContain(orderId)
+    const found = await findCheckoutOrderRecoveryForPurchase({
+      purchase: scope.selectedPurchase,
+      accountPubkey: BUYER,
+      nowMs: Date.now(),
+    })
+    expect(found?.order.orderId).toBe(orderId)
   })
 })
 
@@ -2018,6 +2148,49 @@ describe("T9 every press ends: a message, Orders, or a send that says so (paid-r
     expect(stagingDone).toBe(true)
     expect(error).toBeInstanceOf(BuyerOrderPublishError)
     expect(shouldPreserveCheckoutOrderAttempt(error)).toBe(true)
+  })
+
+  it("known issues 5: a relay that accepts the order after the limit: the buyer's own copy and the companion notice start then (were never started)", async () => {
+    const relayAccepts = gate()
+    let postAcceptanceStarts = 0
+    const published = publishOrderWithinRelayTimeLimit(
+      async (limitGate) => {
+        await limitGate.stageOrderRelayDeliveryFn(
+          {} as Parameters<typeof stageOrderRelayDelivery>[0]
+        )
+        await relayAccepts.opened
+        return {
+          buyerSelfCopyError: null,
+          localCacheError: null,
+          deliveryRoute: "declared_inbox",
+          companionNotification: Promise.resolve("sent"),
+          startPostAcceptanceWork: async () => {
+            postAcceptanceStarts += 1
+            return {
+              buyerSelfCopyError: null,
+              localCacheError: null,
+              companionNotification: "sent",
+            }
+          },
+        }
+      },
+      {
+        shouldContinue: () => true,
+        timeoutMs: RELAY_LIMIT_MS,
+        forgetAttempt: () => {},
+        stage: (async () =>
+          ({}) as Awaited<
+            ReturnType<typeof stageOrderRelayDelivery>
+          >) as typeof stageOrderRelayDelivery,
+      }
+    )
+
+    const error = await published.catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(BuyerOrderPublishError)
+    expect(postAcceptanceStarts).toBe(0)
+
+    relayAccepts.open()
+    await eventually(() => expect(postAcceptanceStarts).toBe(1))
   })
 })
 

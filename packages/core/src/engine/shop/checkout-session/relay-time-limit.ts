@@ -66,7 +66,10 @@ type OrderPublishGate = {
  * the buyer may send again without a duplicate. When staging began first,
  * the order may already be on a relay: the limit waits for the local staging
  * to settle and then fails as a staged order, which checkout routes to the
- * staged-order recovery path, never to a fresh retry. `stage` is a test seam.
+ * staged-order recovery path, never to a fresh retry. A relay that accepts
+ * the order later, while this tab still runs the publish, starts its
+ * post-acceptance work then (the buyer's own copy and the companion notice),
+ * as checkout would have. `stage` is a test seam.
  */
 export async function publishOrderWithinRelayTimeLimit(
   publish: (gate: OrderPublishGate) => Promise<BuyerMessageDeliveryResult>,
@@ -85,23 +88,25 @@ export async function publishOrderWithinRelayTimeLimit(
 ): Promise<BuyerMessageDeliveryResult> {
   let timedOut = false
   let staging: Promise<unknown> | null = null
+  const work = publish({
+    shouldContinue: () => (!timedOut || staging !== null) && shouldContinue(),
+    stageOrderRelayDeliveryFn: (input, options) => {
+      if (timedOut) {
+        // Never staged, so never sent: drop the attempt core just remembered.
+        forgetAttempt(input.lifecycle.orderId)
+        relayTimedOut()
+      }
+      const staged = stage(input, options)
+      staging = staged
+      return staged
+    },
+  })
   return withinRelayTimeLimit(
-    publish({
-      shouldContinue: () => (!timedOut || staging !== null) && shouldContinue(),
-      stageOrderRelayDeliveryFn: (input, options) => {
-        if (timedOut) {
-          // Never staged, so never sent: drop the attempt core just remembered.
-          forgetAttempt(input.lifecycle.orderId)
-          relayTimedOut()
-        }
-        const staged = stage(input, options)
-        staging = staged
-        return staged
-      },
-    }),
+    work,
     async () => {
       timedOut = true
       if (!staging) relayTimedOut()
+      void work.then((late) => late.startPostAcceptanceWork?.()).catch(() => {})
       await staging.catch(() => {})
       throw new BuyerOrderPublishError(
         "No relay confirmed the order in time.",

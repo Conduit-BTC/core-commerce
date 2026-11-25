@@ -930,17 +930,19 @@ function OrdersWorkspace() {
                   acceptedOrderNotice.orderId === selected.orderId && (
                     <MerchantOrderSendNotice notice={acceptedOrderNotice} />
                   )}
-                <div className="xl:hidden">
-                  <OrderItemsCard
-                    items={orderSummary.items}
-                    productLookup={productLookup}
-                    itemSubtotal={orderSummary.itemSubtotal}
-                    shippingCostSats={orderSummary.shippingCostSats}
-                    shippingCostStatus={orderSummary.shippingCostStatus}
-                    total={orderSummary.subtotal}
-                    currency={orderSummary.currency}
-                  />
-                </div>
+                {selectedOrderMessage && (
+                  <div className="xl:hidden">
+                    <OrderItemsCard
+                      items={orderSummary.items}
+                      productLookup={productLookup}
+                      itemSubtotal={orderSummary.itemSubtotal}
+                      shippingCostSats={orderSummary.shippingCostSats}
+                      shippingCostStatus={orderSummary.shippingCostStatus}
+                      total={orderSummary.subtotal}
+                      currency={orderSummary.currency}
+                    />
+                  </div>
+                )}
 
                 <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_320px]">
                   <div className="min-w-0 space-y-4">
@@ -1593,17 +1595,19 @@ function OrdersWorkspace() {
                   </div>
 
                   <div className="space-y-4">
-                    <div className="hidden xl:block">
-                      <OrderItemsCard
-                        items={orderSummary.items}
-                        productLookup={productLookup}
-                        itemSubtotal={orderSummary.itemSubtotal}
-                        shippingCostSats={orderSummary.shippingCostSats}
-                        shippingCostStatus={orderSummary.shippingCostStatus}
-                        total={orderSummary.subtotal}
-                        currency={orderSummary.currency}
-                      />
-                    </div>
+                    {selectedOrderMessage && (
+                      <div className="hidden xl:block">
+                        <OrderItemsCard
+                          items={orderSummary.items}
+                          productLookup={productLookup}
+                          itemSubtotal={orderSummary.itemSubtotal}
+                          shippingCostSats={orderSummary.shippingCostSats}
+                          shippingCostStatus={orderSummary.shippingCostStatus}
+                          total={orderSummary.subtotal}
+                          currency={orderSummary.currency}
+                        />
+                      </div>
+                    )}
 
                     {isGuestOrder ? (
                       <section className={panelCard}>
@@ -1805,22 +1809,24 @@ function OrdersWorkspace() {
                               label="Copy buyer pubkey"
                             />
                           </DetailRow>
-                          <DetailRow label="Total">
-                            <span>
-                              {formatMerchantOrderAmount(
-                                orderSummary.subtotal,
-                                orderSummary.currency
-                              )}
-                            </span>
-                          </DetailRow>
                           {selectedOrderMessage && (
-                            <DetailRow label="Ordered">
-                              <span>
-                                {new Date(
-                                  selectedOrderMessage.createdAt
-                                ).toLocaleString()}
-                              </span>
-                            </DetailRow>
+                            <>
+                              <DetailRow label="Total">
+                                <span>
+                                  {formatMerchantOrderAmount(
+                                    orderSummary.subtotal,
+                                    orderSummary.currency
+                                  )}
+                                </span>
+                              </DetailRow>
+                              <DetailRow label="Ordered">
+                                <span>
+                                  {new Date(
+                                    selectedOrderMessage.createdAt
+                                  ).toLocaleString()}
+                                </span>
+                              </DetailRow>
+                            </>
                           )}
                         </div>
                       )}

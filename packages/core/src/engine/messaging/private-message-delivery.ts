@@ -140,12 +140,13 @@ async function stagePrivateDelivery(
   return logicalId
 }
 
+/** Merge a leg's outcome into the saved job, for the claim's holder `owner`. */
 async function recordPrivateDelivery(
   store: CommerceInboxStore,
   id: string,
   eventId: string,
   delivery: PublishWithPlannerResult | null,
-  options: { holdClaim?: boolean } = {}
+  owner: string
 ): Promise<void> {
   // Encryption stays outside the IndexedDB transaction. Compare the cipher
   // revision inside it so parallel leg outcomes merge with the latest job.
@@ -157,15 +158,14 @@ async function recordPrivateDelivery(
     const job = await store.open<PrivateDeliveryJob>(row.value, id)
     const leg = job.legs.find((candidate) => candidate.event.id === eventId)
     if (!leg) throw new Error("Private delivery bytes changed")
-    leg.delivery = delivery ?? leg.delivery
-    leg.acknowledged = [
-      ...new Set([
-        ...leg.acknowledged,
-        ...(delivery?.successfulRelayUrls ?? []).filter((relay) =>
-          leg.relayUrls.includes(relay)
-        ),
-      ]),
-    ]
+    const acknowledgedNow = (delivery?.successfulRelayUrls ?? []).filter(
+      (relay) => leg.relayUrls.includes(relay)
+    )
+    // An outcome no relay acknowledged (an exact replay, say) never replaces
+    // a saved one that a relay did.
+    if (delivery && (acknowledgedNow.length || !leg.acknowledged.length))
+      leg.delivery = delivery
+    leg.acknowledged = [...new Set([...leg.acknowledged, ...acknowledgedNow])]
     leg.failed = leg.relayUrls.filter(
       (relay) => !leg.acknowledged.includes(relay)
     )
@@ -174,10 +174,8 @@ async function recordPrivateDelivery(
       store,
       row,
       value,
-      options,
-      job,
-      eventId,
-      delivery
+      owner,
+      job
     )
     if (committed) return
   }
@@ -213,6 +211,7 @@ async function holdPrivateDeliveryClaim(store: CommerceInboxStore, id: string) {
     })
   }, 10_000)
   return {
+    owner,
     assertCurrent,
     release: async () => {
       clearInterval(heartbeat)
@@ -374,9 +373,13 @@ export async function retryPrivateDeliveries(
             relayAuthentication,
             requireAck: false,
             onSettled: async (delivery) => {
-              await recordPrivateDelivery(store, id, leg.event.id, delivery, {
-                holdClaim: true,
-              })
+              await recordPrivateDelivery(
+                store,
+                id,
+                leg.event.id,
+                delivery,
+                claim.owner
+              )
               if (delivery) attempts.set(leg.event.id, delivery)
             },
           })
@@ -1991,10 +1994,14 @@ async function stageAndPublishPrivateLeg(
       },
       onSettled: async (delivery) => {
         await input.onSettled?.(delivery)
-        if (store && id)
-          await recordPrivateDelivery(store, id, leg.event.id, delivery, {
-            holdClaim: true,
-          })
+        if (store && id && claim)
+          await recordPrivateDelivery(
+            store,
+            id,
+            leg.event.id,
+            delivery,
+            claim.owner
+          )
       },
     })
   } catch (error) {

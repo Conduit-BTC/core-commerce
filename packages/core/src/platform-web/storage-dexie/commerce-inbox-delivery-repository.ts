@@ -61,20 +61,21 @@ export function stagePrivateDeliveryTransaction(
   )
 }
 
+/**
+ * Save a leg's outcome for the claim's holder only. The claim is left as it
+ * is: only its holder releases it, once its whole attempt has ended.
+ */
 export function recordPrivateDeliveryTransaction(
   store: CommerceInboxStore,
   row: InboxTransportDeliveryRow,
   value: InboxCipher,
-  options: { holdClaim?: boolean },
+  owner: string,
   job: {
     legs: ReadonlyArray<{
-      event: { id: string }
       relayUrls: readonly string[]
       acknowledged: readonly string[]
     }>
-  },
-  eventId: string,
-  delivery: { successfulRelayUrls: readonly string[] } | null
+  }
 ) {
   return store.database.transaction(
     "rw",
@@ -84,6 +85,10 @@ export function recordPrivateDeliveryTransaction(
       const current = await store.database.commerceInboxDeliveries.get(row.id)
       assertInboxTransportDeliveryRow(current)
       if (!current) throw new Error("Private delivery stage is missing")
+      if (current.claim?.owner !== owner)
+        throw new Error(
+          "Private delivery ownership changed; retry the saved delivery"
+        )
       if (
         current.value.nonce.some(
           (byte, index) => byte !== row.value.nonce[index]
@@ -92,12 +97,6 @@ export function recordPrivateDeliveryTransaction(
         return false
       await store.database.commerceInboxDeliveries.update(row.id, {
         value,
-        claim:
-          !options.holdClaim &&
-          (job.legs.at(-1)?.event.id === eventId ||
-            !delivery?.successfulRelayUrls.length)
-            ? undefined
-            : current.claim,
         state: job.legs.every((l) =>
           l.relayUrls.every((relay) => l.acknowledged.includes(relay))
         )

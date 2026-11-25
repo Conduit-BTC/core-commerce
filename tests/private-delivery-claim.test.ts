@@ -1,0 +1,235 @@
+/**
+ * Known issues batch 5 (item 3): the saved delivery of a private message
+ * (order statuses, invoices, proofs and their own copies) is written by the
+ * tab that holds its claim, and only that tab may release the claim.
+ *
+ * Found in the storage step: a tab that had lost the claim mid-publish still
+ * wrote its outcome into the row; recording a leg with no acknowledgement
+ * released the claim for the whole job unless the caller asked to hold it;
+ * an exact replay that no relay acknowledged replaced the saved, acknowledged
+ * outcome.
+ *
+ * The real store and retry on in-memory IndexedDB, with a signer holding a
+ * throwaway key. The relay publish is a fake; nothing leaves the machine.
+ */
+import { afterEach, describe, expect, it } from "bun:test"
+import { finalizeEvent, generateSecretKey, getPublicKey } from "nostr-tools"
+import * as nip44 from "nostr-tools/nip44"
+import { IDBKeyRange, indexedDB } from "fake-indexeddb"
+import { ConduitDB } from "../packages/core/src/db"
+import {
+  getProtectedReadAuthorization,
+  type NostrKeySigner,
+} from "../packages/core/src/internal"
+import { CommerceInboxStore } from "../packages/core/src/platform-web/storage-dexie/commerce-inbox-store"
+import {
+  getCommerceInboxDeliveryRow,
+  recordPrivateDeliveryTransaction,
+  stagePrivateDeliveryTransaction,
+} from "../packages/core/src/platform-web/storage-dexie/commerce-inbox-delivery-repository"
+import {
+  installProtectedReadSigner,
+  __resetProtectedReadSigner,
+} from "../packages/core/src/engine/account/protected-read-authorization"
+import { retryPrivateDeliveries } from "../packages/core/src/engine/messaging/private-message-delivery"
+import type { PublishWithPlannerResult } from "../packages/core/src/engine/runtime/relay-publish"
+import type { InboxDeclarationResolution } from "../packages/core/src/protocol/messaging/inbox-declaration-resolution"
+import type { InboxTransportDeliveryRow } from "../packages/core/src/protocol/messaging/inbox-store-model"
+
+const secret = new Uint8Array(32).fill(43)
+const principal = getPublicKey(secret)
+const recipient = getPublicKey(new Uint8Array(32).fill(44))
+const RELAY = "wss://relay-a.invalid"
+const databases: ConduitDB[] = []
+
+afterEach(async () => {
+  for (const database of databases.splice(0)) await database.delete()
+  __resetProtectedReadSigner()
+})
+
+function openStore() {
+  const key = (pubkey: string) => nip44.getConversationKey(secret, pubkey)
+  const signer = {
+    authMethod: "local",
+    pubkey: principal,
+    getPublicKey: async () => principal,
+    signEvent: async (event) => finalizeEvent(event, secret),
+    encryptNip44: async (pubkey, plaintext) =>
+      nip44.encrypt(plaintext, key(pubkey)),
+    decryptNip44: async (pubkey, ciphertext) =>
+      nip44.decrypt(ciphertext, key(pubkey)),
+    decryptLegacy: async () => {
+      throw new Error("Unexpected legacy decryption")
+    },
+  } as NostrKeySigner
+  installProtectedReadSigner(signer, principal, () => true)
+  const authorization = getProtectedReadAuthorization(principal)
+  if (!authorization) throw new Error("Fixture authority missing")
+  const database = new ConduitDB(`delivery-claim-${crypto.randomUUID()}`, {
+    indexedDB,
+    IDBKeyRange,
+  })
+  databases.push(database)
+  return { store: new CommerceInboxStore(authorization, database), database }
+}
+
+function outcome(
+  status: "acked" | "timed_out",
+  relayUrl = RELAY
+): PublishWithPlannerResult {
+  return {
+    plan: {} as PublishWithPlannerResult["plan"],
+    attemptedRelayUrls: [relayUrl],
+    successfulRelayUrls: status === "acked" ? [relayUrl] : [],
+    failedRelayUrls: status === "acked" ? [] : [relayUrl],
+    relayAttempts: [{ relayUrl, attempt: 1, status }],
+    relayFailureMessages: {},
+  }
+}
+
+/** A saved one-leg send to `recipient` on RELAY, claimed by nobody now. */
+async function stageSend(
+  store: CommerceInboxStore,
+  database: ConduitDB,
+  saved: { acknowledged: boolean }
+) {
+  const event = finalizeEvent(
+    {
+      kind: 1059,
+      created_at: 1_800_000_000,
+      tags: [["p", recipient]],
+      content: "sealed",
+    },
+    generateSecretKey()
+  )
+  const rumorId = crypto.randomUUID()
+  const logicalId = `delivery:${rumorId}`
+  const job = {
+    rumorId,
+    senderPubkey: principal,
+    createdAt: 1,
+    legs: [
+      {
+        recipientPubkey: recipient,
+        event,
+        relayUrls: [RELAY],
+        ownerSelectedRelayUrls: [],
+        compatibility: false,
+        acknowledged: saved.acknowledged ? [RELAY] : [],
+        failed: saved.acknowledged ? [] : [RELAY],
+        ...(saved.acknowledged ? { delivery: outcome("acked") } : {}),
+      },
+    ],
+  }
+  await stagePrivateDeliveryTransaction(
+    store,
+    logicalId,
+    await store.seal(job, logicalId)
+  )
+  await database.commerceInboxDeliveries.update(store.key(logicalId), {
+    state: saved.acknowledged ? "accepted" : "failed",
+    claim: { owner: "an earlier attempt", expiresAt: Date.now() - 1 },
+  })
+  return logicalId
+}
+
+async function savedRow(store: CommerceInboxStore, logicalId: string) {
+  return (await getCommerceInboxDeliveryRow(
+    store,
+    logicalId
+  )) as InboxTransportDeliveryRow
+}
+
+async function savedLeg(store: CommerceInboxStore, logicalId: string) {
+  const job = await store.open<{
+    legs: Array<{ acknowledged: string[]; delivery?: PublishWithPlannerResult }>
+  }>((await savedRow(store, logicalId)).value, logicalId)
+  return job.legs[0]!
+}
+
+const declared = (async (pubkey: string) => ({
+  pubkey,
+  state: "declared",
+  relayUrls: [RELAY],
+  stale: false,
+  fetchedAt: Date.now(),
+})) as unknown as (pubkey: string) => Promise<InboxDeclarationResolution>
+
+describe("known issues 5: the saved delivery of a private message", () => {
+  it("a tab that lost the claim mid-publish writes nothing into the row (was: it wrote its job and state over the new holder's)", async () => {
+    const { store, database } = openStore()
+    const logicalId = await stageSend(store, database, { acknowledged: false })
+    const before = await savedRow(store, logicalId)
+
+    const retry = retryPrivateDeliveries(principal, {
+      shouldContinue: () => true,
+      store,
+      onlyId: logicalId,
+      resolveDeclaration: declared,
+      publishFn: async () => {
+        // Another tab takes the claim while this tab's publish is out.
+        await database.commerceInboxDeliveries.update(store.key(logicalId), {
+          claim: { owner: "another tab", expiresAt: Date.now() + 60_000 },
+        })
+        return outcome("acked")
+      },
+    })
+
+    await expect(retry).rejects.toThrow("Private delivery ownership changed")
+    const after = await savedRow(store, logicalId)
+    expect(after.state).toBe("failed")
+    expect(after.value.nonce).toEqual(before.value.nonce)
+    expect(after.claim?.owner).toBe("another tab")
+  })
+
+  it("recording a leg that no relay acknowledged leaves the holder's claim (was: released for the whole job unless the caller asked to hold it)", async () => {
+    const { store, database } = openStore()
+    const logicalId = await stageSend(store, database, { acknowledged: false })
+    const owner = "this attempt"
+    await database.commerceInboxDeliveries.update(store.key(logicalId), {
+      claim: { owner, expiresAt: Date.now() + 60_000 },
+    })
+    const row = await savedRow(store, logicalId)
+    // The first of two legs, with no acknowledgement and no delivery.
+    const job = {
+      legs: [
+        { event: { id: "first" }, relayUrls: [RELAY], acknowledged: [] },
+        { event: { id: "second" }, relayUrls: [RELAY], acknowledged: [] },
+      ],
+    }
+
+    const committed = await recordPrivateDeliveryTransaction(
+      store,
+      row,
+      await store.seal(job, logicalId),
+      owner,
+      job
+    )
+
+    expect(committed).toBe(true)
+    expect((await savedRow(store, logicalId)).claim?.owner).toBe(owner)
+  })
+
+  it("an exact replay that no relay acknowledged keeps the saved acknowledged outcome (was: it replaced it with the empty one)", async () => {
+    const { store, database } = openStore()
+    const logicalId = await stageSend(store, database, { acknowledged: true })
+
+    await retryPrivateDeliveries(principal, {
+      shouldContinue: () => true,
+      store,
+      onlyId: logicalId,
+      replayAcknowledged: true,
+      resolveDeclaration: declared,
+      publishFn: async () => outcome("timed_out"),
+    })
+
+    const leg = await savedLeg(store, logicalId)
+    expect(leg.acknowledged).toEqual([RELAY])
+    expect(leg.delivery?.successfulRelayUrls).toEqual([RELAY])
+    expect(leg.delivery?.relayAttempts?.[0]?.status).toBe("acked")
+    const row = await savedRow(store, logicalId)
+    expect(row.state).toBe("accepted")
+    // The replay's claim was released by the replay itself, at its end.
+    expect(row.claim).toBeUndefined()
+  })
+})

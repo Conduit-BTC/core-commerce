@@ -301,8 +301,18 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
       return
     }
     if (acceptedOrder && publishedOrderId) {
-      if (purchaseClaim) await cart.consumePurchase(purchaseClaim)
-      await resolveCheckoutOrderAttempt(scope, publishedOrderId).catch(() => {})
+      // As the hand-off: the marker is cleared only once the purchase is
+      // consumed; otherwise Orders offers to finish saving the order.
+      const consumed = purchaseClaim
+        ? await cart.consumePurchase(purchaseClaim).then(
+            () => true,
+            () => false
+          )
+        : true
+      if (consumed)
+        await resolveCheckoutOrderAttempt(scope, publishedOrderId).catch(
+          () => {}
+        )
       paymentInFlightRef.current = false
 
       void navigate({

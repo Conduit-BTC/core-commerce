@@ -43,6 +43,7 @@ import {
   invoiceFixture,
   realPreimages,
 } from "../../../tests/support/order-payment-fixture"
+import { makeSignedBolt11Fixture } from "../../../tests/support/signed-bolt11-fixture"
 
 const buyer = "b".repeat(64)
 const merchant = "a".repeat(64)
@@ -1352,10 +1353,45 @@ describe("order status: what the summary says about payment", () => {
     expect(s.invoiceCurrency).toBe("SATS")
   })
 
-  it("a history with no order message reports zero subtotal in USD", () => {
+  it("known issues 5: the invoice amount is in sats only: an invoice of part of a sat in part of a sat, a message amount only when it names sats or msats (was the invoice's msats, or the message's amount in any unit)", () => {
+    const invoice = (payload: Record<string, unknown>) =>
+      summary([
+        orderMessage(),
+        parse(merchantRumor("payment_request", payload)),
+      ])
+    const amount = (s: ReturnType<typeof summary>) => [
+      s.invoiceAmount,
+      s.invoiceCurrency,
+    ]
+    // 21,500 msats: the invoice wins over the message's 100.
+    const partSat = makeSignedBolt11Fixture({ hrp: "lnbc215n" })
+    expect(amount(invoice({ invoice: partSat, amount: 100 }))).toEqual([
+      21.5,
+      "SATS",
+    ])
+    const wholeSats = makeSignedBolt11Fixture({ hrp: "lnbc1000n" })
+    expect(amount(invoice({ invoice: wholeSats }))).toEqual([100, "SATS"])
+    // An invoice without an amount: the message's amount, by its unit.
+    const noAmount = "lnbc1second"
+    expect(
+      amount(invoice({ invoice: noAmount, amount: 21_000, currency: "msat" }))
+    ).toEqual([21, "SATS"])
+    expect(
+      amount(invoice({ invoice: noAmount, amount: 21, currency: "sat" }))
+    ).toEqual([21, "SATS"])
+    expect(
+      amount(invoice({ invoice: noAmount, amount: 10, currency: "USD" }))
+    ).toEqual([null, null])
+    expect(amount(invoice({ invoice: noAmount, amount: 100 }))).toEqual([
+      null,
+      null,
+    ])
+  })
+
+  it("known issues 5: a history with no order message reports zero subtotal and no currency (was USD, which the seller's order screen showed as the total)", () => {
     const s = summary([status("paid")])
     expect(s.subtotal).toBe(0)
-    expect(s.currency).toBe("USD")
+    expect(s.currency).toBe("")
     expect(s.items).toEqual([])
     expect(s.itemSubtotal).toBeNull()
   })
