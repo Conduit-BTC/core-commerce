@@ -76,6 +76,7 @@ import {
   bolt11PaymentSecretField,
   makeSignedBolt11Fixture,
 } from "./support/signed-bolt11-fixture"
+import { stubFetch } from "./support/fetch-stub"
 
 installOrderPaymentTestDb()
 
@@ -91,10 +92,10 @@ beforeAll(() => {
       throw new Error("Real sockets are forbidden in buyer order scenarios")
     }
   } as unknown as typeof WebSocket
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     unexpectedNetwork++
     throw new Error("Real fetch is forbidden in buyer order scenarios")
-  }) as unknown as typeof fetch
+  })
 })
 afterEach(() => {
   expect(unexpectedNetwork).toBe(0)
@@ -472,7 +473,7 @@ describe("T2 the merchant changed the payment address", () => {
 // --- T3 --------------------------------------------------------------------
 
 describe("T3 refund requested, and cancelled", () => {
-  for (const status of ["refund_requested", "cancelled"]) {
+  for (const status of ["refund_requested", "cancelled"] as const) {
     it(`${status}: no new payment and no invoice use; a payment already made can still be reported`, async () => {
       const f = await fixture({
         pay: async () => ({

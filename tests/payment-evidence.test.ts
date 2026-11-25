@@ -190,7 +190,10 @@ describe("the merchant's status message schema", () => {
   })
 
   it("keeps each kind a merchant may state", () => {
-    for (const evidence of ["merchant_wallet", "merchant_confirmation"]) {
+    for (const evidence of [
+      "merchant_wallet",
+      "merchant_confirmation",
+    ] as const) {
       expect(
         statusUpdateMessageSchema.parse({ status: "paid", evidence }).evidence
       ).toBe(evidence)

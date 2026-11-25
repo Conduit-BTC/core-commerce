@@ -102,6 +102,7 @@ import {
   usOnlyShippingOption,
   type SignedListing,
 } from "./support/signed-listing-fixture"
+import { stubFetch } from "./support/fetch-stub"
 
 installOrderPaymentTestDb()
 
@@ -157,10 +158,10 @@ beforeAll(() => {
       throw new Error("Real sockets are forbidden in checkout scenarios")
     }
   } as unknown as typeof WebSocket
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     unexpectedNetwork++
     throw new Error("Real fetch is forbidden in checkout scenarios")
-  }) as unknown as typeof fetch
+  })
 })
 beforeEach(() => {
   localStore.clear()
@@ -1794,7 +1795,8 @@ function hangingPublisher(stopAt: "before_staging" | "after_staging") {
     }
     return never()
   }) as Publish
-  return { publish, calls, release, outcome }
+  // It never reaches acceptance, so it never starts the post-acceptance work.
+  return { publish, calls, release, outcome, postAcceptanceStarts: 0 }
 }
 
 describe("T9 every press ends: a message, Orders, or a send that says so (paid-run finding 2)", () => {

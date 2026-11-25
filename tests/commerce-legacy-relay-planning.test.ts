@@ -23,6 +23,7 @@ import type { NostrKeySigner } from "../packages/core/src/internal"
 import type { InboxDeclarationResolution } from "../packages/core/src/internal"
 import { admitPublicEvent } from "../packages/core/src/internal"
 import { parseRelayListEvent } from "../packages/core/src/internal"
+import { stubFetch } from "./support/fetch-stub"
 
 const secret = new Uint8Array(32).fill(25)
 const principal = getPublicKey(secret)
@@ -43,9 +44,9 @@ beforeEach(() => {
     corePublicFallbackRelayUrls: ["wss://generic.legacy-planning.test"],
     e2eRelayIsolationEnabled: false,
   })
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     throw new Error("External fetch forbidden")
-  }) as typeof fetch
+  })
   globalThis.WebSocket = class {
     constructor() {
       throw new Error("External socket forbidden")
@@ -129,7 +130,7 @@ async function openInbox() {
 
 const declaration: InboxDeclarationResolution = {
   pubkey: principal,
-  state: "missing",
+  state: "not_observed",
   relayUrls: [],
   stale: false,
   fetchedAt: 1,

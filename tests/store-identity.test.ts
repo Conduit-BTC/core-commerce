@@ -37,6 +37,7 @@ import {
   getOrderCompanionCopy,
   getOrderCompanionNotificationContentOrderId,
 } from "../packages/core/src/protocol/messaging/private-message"
+import { stubFetch } from "./support/fetch-stub"
 
 // The store's name, addresses and client tag: neutral in core, Conduit's
 // written out by Conduit's apps (their settings are in the conduit/ overlay).
@@ -333,7 +334,7 @@ describe("store identity settings", () => {
     const payRequest = "https://conduit.cash/.well-known/lnurlp/receiver"
     const receiptKey = generateSecretKey()
     const requests: string[] = []
-    globalThis.fetch = (async (input) => {
+    globalThis.fetch = stubFetch(async (input) => {
       const url = String(input)
       requests.push(url)
       if (url === payRequest) {
@@ -349,7 +350,7 @@ describe("store identity settings", () => {
       }
       // Stop at the invoice: the request is what this test reads.
       return Response.json({ status: "ERROR", reason: "test stop" })
-    }) as typeof fetch
+    })
 
     await expect(prepareGuestProjectTip(111)).rejects.toThrow()
     expect(requests[0]).toBe(payRequest)

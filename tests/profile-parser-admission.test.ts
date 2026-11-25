@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
 import { parseProfileEvent } from "../packages/core/src/internal"
-import type { VerifiedNostrEvent } from "../packages/core/src/internal"
 import { admitFixture } from "./helpers/public-event"
 
 const key = new Uint8Array(32).fill(31)
@@ -19,7 +18,8 @@ test("profile parser preserves signed admission before projection", async () => 
     },
     key
   )
-  expect(() => parseProfileEvent(signed as VerifiedNostrEvent)).toThrow(
+  // @ts-expect-error A signed event that was never admitted: the parser must refuse it.
+  expect(() => parseProfileEvent(signed)).toThrow(
     "Profile event must be admitted"
   )
   const admitted = await admitFixture(signed)
@@ -32,6 +32,6 @@ test("profile parser preserves signed admission before projection", async () => 
     parseProfileEvent({
       ...admitted,
       content: JSON.stringify({ name: "Changed bytes" }),
-    } as VerifiedNostrEvent)
+    })
   ).toThrow("Profile event must be admitted")
 })

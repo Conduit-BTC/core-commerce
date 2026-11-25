@@ -27,6 +27,7 @@ import {
   type CommerceProductRecord,
   type MarketplaceProductsQuery,
 } from "../src/internal"
+import { stubFetch } from "../../../tests/support/fetch-stub"
 
 type ListingEvent = ReturnType<typeof listing>
 type Snapshot = Awaited<ReturnType<typeof getMarketplaceProducts>>
@@ -167,10 +168,10 @@ function rankedQuery(
 
 beforeAll(async () => {
   // Guards precede database setup so setup itself cannot reach a network.
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     networkAttempts++
     throw new Error("External fetch forbidden in marketplace fixtures")
-  }) as typeof fetch
+  })
   globalThis.WebSocket = class {
     constructor() {
       networkAttempts++

@@ -18,6 +18,7 @@ import {
 } from "../src/platform-web/rates/btc-usd-rate"
 import { PRICING_PROVIDER_URLS } from "../src/platform-web/rates/common-rate-provider"
 import type { BtcUsdRateQuote } from "../src"
+import { stubFetch } from "../../../tests/support/fetch-stub"
 
 const ECONOMIC_STORAGE = "conduit:btc-usd-rate"
 const DISPLAY_STORAGE = "conduit:btc-usd-display-rate"
@@ -71,7 +72,7 @@ afterEach(() => {
 function publicPrices(
   options: { primaryDown?: boolean; allDown?: boolean } = {}
 ) {
-  globalThis.fetch = (async (input) => {
+  globalThis.fetch = stubFetch(async (input) => {
     const url = String(input)
     calls.push(url)
     if (options.allDown) return new Response("Unavailable", { status: 503 })
@@ -89,7 +90,7 @@ function publicPrices(
         rates: { EUR: 0.9 },
       })
     return new Response("Unavailable", { status: 503 })
-  }) as typeof fetch
+  })
 }
 
 function renderRate(client: QueryClient, useRate = useDisplayBtcUsdRate) {

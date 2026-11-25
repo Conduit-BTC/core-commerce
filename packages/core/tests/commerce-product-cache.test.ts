@@ -8,6 +8,7 @@ import {
   it,
   spyOn,
 } from "bun:test"
+import Dexie from "dexie"
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
 import { admitPublicEvent } from "../src/internal"
@@ -31,6 +32,7 @@ import {
   getCachedExactProductRecords,
   retainObservedProductDeletions,
 } from "../src/engine/catalog/product-cache"
+import { stubFetch } from "../../../tests/support/fetch-stub"
 
 const testDb = new ConduitDB(`product-cache-${crypto.randomUUID()}`, {
   indexedDB,
@@ -92,10 +94,10 @@ function deferred<T>() {
 }
 
 beforeAll(async () => {
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     networkAttempts++
     throw new Error("External fetch forbidden in product-cache tests")
-  }) as typeof fetch
+  })
   globalThis.WebSocket = class {
     constructor() {
       networkAttempts++
@@ -284,9 +286,11 @@ describe("commerce product cache owner", () => {
       ])
     )
     await cacheSignedProductListingEvent(listing("unrelated"))
-    const scan = spyOn(db.products, "toArray").mockImplementation(async () => {
-      throw new Error("Exact reads must not scan the whole product table")
-    })
+    const scan = spyOn(db.products, "toArray").mockImplementation(() =>
+      Dexie.Promise.reject(
+        new Error("Exact reads must not scan the whole product table")
+      )
+    )
     try {
       const records = await getCachedExactProductRecords([coordinate("parent")])
       expect(records.map((record) => record.addressId).sort()).toEqual(

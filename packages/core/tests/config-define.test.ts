@@ -139,9 +139,13 @@ describe("store settings", () => {
   const network = { defaultRelay: "wss://relay.shop.example" }
   const merchantA = "a".repeat(64)
   const merchantB = "0123456789abcdef".repeat(4)
+  type StoreSettings = Pick<
+    ReturnType<typeof defineConduitConfig>,
+    "app" | "catalog" | "checkout" | "tips"
+  >
 
   test("every setting has a neutral default", () => {
-    const expected = {
+    const expected: StoreSettings = {
       app: {
         name: "My Shop",
         shopUrl: null,
@@ -196,7 +200,7 @@ describe("store settings", () => {
       },
       tips: { enabled: false },
     } as const
-    const expected = {
+    const expected: StoreSettings = {
       app: {
         name: "Corner Shop",
         shopUrl: null,
@@ -221,7 +225,9 @@ describe("store settings", () => {
         message: "Supporting Corner Shop.",
       },
     }
-    const pick = (resolved: ReturnType<typeof defineConduitConfig>) => ({
+    const pick = (
+      resolved: ReturnType<typeof defineConduitConfig>
+    ): StoreSettings => ({
       app: resolved.app,
       catalog: resolved.catalog,
       checkout: resolved.checkout,

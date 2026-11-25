@@ -20,6 +20,7 @@ import {
 } from "../src/internal"
 import { parseRelayListEvent } from "../src/internal"
 import { admitPublicEvent } from "../src/internal"
+import { stubFetch } from "../../../tests/support/fetch-stub"
 
 const testDb = new ConduitDB(`profile-reads-${crypto.randomUUID()}`, {
   indexedDB,
@@ -122,10 +123,10 @@ beforeEach(async () => {
     commerceDiscoveryRelayUrls: [relay],
     appBackplaneRelayUrls: [relay],
   })
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     networkAttempts++
     throw new Error("External fetch forbidden in profile fixtures")
-  }) as typeof fetch
+  })
   globalThis.WebSocket = class {
     constructor() {
       networkAttempts++
@@ -416,6 +417,7 @@ describe("commerce profile reads", () => {
                 ]
               : []),
           ],
+          eventSourceRelayUrls: {},
         }),
       })
       const result = await getProfiles({

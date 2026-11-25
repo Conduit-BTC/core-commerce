@@ -12,6 +12,7 @@ import {
   validateGuestShippingFields,
   type ShippingFormState,
 } from "../src/protocol/checkout/checkout-validation"
+import { stubFetch } from "../../../tests/support/fetch-stub"
 
 // What core does with the store settings an app passes in. The settings
 // themselves (defaults, validation) are covered in config-define.test.ts.
@@ -127,10 +128,10 @@ describe("catalog.defaultSource", () => {
 describe("tips.enabled", () => {
   test("off, no tip is prepared and nothing is requested or signed", async () => {
     const requests: string[] = []
-    globalThis.fetch = (async (input) => {
+    globalThis.fetch = stubFetch(async (input) => {
       requests.push(String(input))
       throw new Error("no request expected")
-    }) as typeof fetch
+    })
     const signerCalls: string[] = []
     const signer = {
       getPublicKey: async () => {

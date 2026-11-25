@@ -21,6 +21,7 @@ import {
   type PublicRelayReadSocket,
 } from "../packages/core/src/internal"
 import { admitFixture } from "./helpers/public-event"
+import { stubFetch } from "./support/fetch-stub"
 
 const fixtureKey = new Uint8Array(32).fill(7)
 const merchant = getPublicKey(fixtureKey)
@@ -114,10 +115,10 @@ beforeEach(async () => {
     appReadRelayUrls: [app],
     corePublicFallbackRelayUrls: [app],
   })
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     blockedNetworkAttempts++
     throw new Error("Real fetch forbidden in offline fixture")
-  }) as typeof fetch
+  })
   globalThis.WebSocket = FixtureSocket as unknown as typeof WebSocket
   const relayList = parseRelayListEvent(
     await admitFixture(

@@ -1016,7 +1016,7 @@ describe("merchant inventory: first-use recovery (recoverMerchantInventoryProduc
       state: "unsafe_conflict",
       coverage: "unavailable",
       reason: "invalid_product",
-    }
+    } as const
     const valid = listing("widget", { stock: 1 })
     expect(await recover({ ...valid, sig: "0".repeat(128) })).toEqual(conflict)
     expect(await recover(listing("widget", { key: otherKey }))).toEqual(

@@ -88,6 +88,7 @@ import {
   signInMerchant,
 } from "./support/merchant-inventory-fixture"
 import { NOW, accepted, harness } from "./support/merchant-invoice-fixture"
+import { admitFixture } from "./helpers/public-event"
 import { invoiceFixture, realPreimages } from "./support/order-payment-fixture"
 import {
   bolt11PaymentHashField,
@@ -97,6 +98,7 @@ import {
   bolt11PaymentSecretField,
   makeSignedBolt11Fixture,
 } from "./support/signed-bolt11-fixture"
+import { stubFetch } from "./support/fetch-stub"
 
 const testDb = installMerchantInventoryTestDb([
   "productListingOutbox",
@@ -122,10 +124,10 @@ beforeAll(() => {
       throw new Error("Real sockets are forbidden in seller order scenarios")
     }
   } as unknown as typeof WebSocket
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     unexpectedNetwork++
     throw new Error("Real fetch is forbidden in seller order scenarios")
-  }) as unknown as typeof fetch
+  })
   // The stock lock is a Web Lock in the browser; bun has none.
   Object.defineProperty(navigatorWithLocks, "locks", {
     configurable: true,
@@ -336,8 +338,8 @@ function fromBuyer(
 }
 
 /** A listing the product read returns, as the screen's order product query does. */
-function offer(name: string, stock: number, type?: string[]) {
-  const event = listing(name, { stock, type })
+async function offer(name: string, stock: number, type?: string[]) {
+  const event = await admitFixture(listing(name, { stock, type }))
   const record: CommerceProductRecord = {
     product: {
       ...parsePrivateOrderProductFields(event),
@@ -353,19 +355,22 @@ function offer(name: string, stock: number, type?: string[]) {
 }
 
 /** A fresh order the buyer placed, with fresh product names. */
-function placeOrder(
+async function placeOrder(
   items: Array<{ quantity: number; stock?: number; physical?: boolean }>,
   overrides: Partial<OrderSchema> = {}
 ) {
   const orderId = `order-${crypto.randomUUID()}`
   const names = items.map((_, index) => `widget-${orderId}-${index}`)
-  const offers = items.map((item, index) =>
-    offer(
-      names[index]!,
-      item.stock ?? 5,
-      item.physical ? ["type", "simple", "physical"] : undefined
+  const offers = []
+  for (const [index, item] of items.entries()) {
+    offers.push(
+      await offer(
+        names[index]!,
+        item.stock ?? 5,
+        item.physical ? ["type", "simple", "physical"] : undefined
+      )
     )
-  )
+  }
   const placed = order(
     orderId,
     items.map((item, index) => ({
@@ -529,7 +534,7 @@ async function accept(orderId: string) {
 
 describe("T1 accepting an order", () => {
   it("reserves stock, republishes the listing with the new stock, then tells the buyer", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const before = await render(orderId)
     expect(actionsOf(before.view)).toEqual(["cancel", "accept"])
 
@@ -565,7 +570,7 @@ describe("T1 accepting an order", () => {
   })
 
   it("refuses a second order action while the first is running", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const { scope } = await render(orderId)
     const first = advanceMerchantOrderStatus(scope, { nextStatus: "accepted" })
     await expect(
@@ -579,7 +584,7 @@ describe("T1 accepting an order", () => {
   })
 
   it("when telling the buyer fails, the acceptance stands and the action resolves without a delivery", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     world.publishFails = true
     const result = await accept(orderId)
     expect(result.delivery).toBeUndefined()
@@ -592,7 +597,7 @@ describe("T1 accepting an order", () => {
   })
 
   it("PINNED: a session change after the stock is reserved fails the action, but the stock stays reserved", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const { scope } = await render(orderId, {
       onRefreshAcceptedInventory: () => {
         world.fence.action = false
@@ -617,7 +622,7 @@ describe("T1 accepting an order", () => {
 
 describe("T2 declining, cancelling, refund requested and reopening", () => {
   it("declining a pending order publishes cancelled and reserves nothing", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const { view, scope } = await render(orderId)
     const decline = view.actionView.destructiveActions[0]!
     expect(decline.label).toBe("Decline order")
@@ -630,7 +635,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("cancelling an accepted order releases the reserved stock, republishes the listing with it, then publishes cancelled", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     const { view, scope } = await render(orderId)
     expect(view.actionView.destructiveActions[0]!.label).toBe("Cancel order")
@@ -655,7 +660,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("a cancel releases once: a second cancel after a failed message, the acceptance retry and a reload release nothing more", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     world.publishFails = true
     expect(
@@ -685,7 +690,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("when republishing the released stock fails, the release stands and the acceptance retry publishes it", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     const resume = world.deps.resumeAcceptedOrderPublication!
     world.deps.resumeAcceptedOrderPublication = async () => {
@@ -708,7 +713,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("reopening a cancelled accepted order reserves its stock again, once, before publishing the reopen", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     await advanceMerchantOrderStatus((await render(orderId)).scope, {
       nextStatus: "cancelled",
@@ -741,7 +746,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("reopening when the released stock was sold meanwhile is refused as acceptance is, and publishes nothing", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     await advanceMerchantOrderStatus((await render(orderId)).scope, {
       nextStatus: "cancelled",
@@ -770,7 +775,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("declining a pending order and reopening it to pending reserve and release nothing", async () => {
-    const accepted = placeOrder([{ quantity: 2 }])
+    const accepted = await placeOrder([{ quantity: 2 }])
     await accept(accepted.orderId)
     const name = accepted.names[0]!
     const pendingId = `order-${crypto.randomUUID()}`
@@ -795,7 +800,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("a refund-requested order offers no action and no stock adjustment", async () => {
-    const { orderId, offers } = placeOrder([{ quantity: 2 }])
+    const { orderId, offers } = await placeOrder([{ quantity: 2 }])
     await merchantStatus(orderId, "refund_requested")
     const { selected, orderSummary, acceptedInventory, view } =
       await render(orderId)
@@ -821,7 +826,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("a cancelled order offers only reopen, which publishes the earlier status with the cancellation it reopens", async () => {
-    const { orderId } = placeOrder([{ quantity: 1 }])
+    const { orderId } = await placeOrder([{ quantity: 1 }])
     await merchantStatus(orderId, "cancelled")
     const cancellationId = history(orderId).at(-1)!.id
     const { view, scope } = await render(orderId)
@@ -885,7 +890,7 @@ const invoiceRequests = () =>
 
 describe("T3 sending and resending an invoice", () => {
   it("sends one payment request and saves it as sent; resending sends the same invoice again", async () => {
-    const { orderId } = placeOrder([{ quantity: 1 }])
+    const { orderId } = await placeOrder([{ quantity: 1 }])
     await accept(orderId)
     const { view, scope } = await render(orderId)
     expect(view.canSendInvoice).toBe(true)
@@ -923,7 +928,7 @@ describe("T3 sending and resending an invoice", () => {
   })
 
   it("PINNED: a second invoice, a guest order and an ineligible order all fail with the source's generic message, and nothing is sent", async () => {
-    const { orderId } = placeOrder([{ quantity: 1 }])
+    const { orderId } = await placeOrder([{ quantity: 1 }])
     await accept(orderId)
     await createMerchantOrderInvoice(
       (await render(orderId)).scope,
@@ -941,7 +946,7 @@ describe("T3 sending and resending an invoice", () => {
       )
     ).rejects.toThrow(MANUAL_ERROR)
 
-    const guest = placeOrder([{ quantity: 1 }], {
+    const guest = await placeOrder([{ quantity: 1 }], {
       buyerIdentityKind: "guest_ephemeral",
       guestContact: { email: "buyer@example.com" },
     })
@@ -957,7 +962,7 @@ describe("T3 sending and resending an invoice", () => {
       )
     ).rejects.toThrow(MANUAL_ERROR)
 
-    const pending = placeOrder([{ quantity: 1 }])
+    const pending = await placeOrder([{ quantity: 1 }])
     const pendingView = await render(pending.orderId)
     expect(pendingView.view.canSendInvoice).toBe(false)
     await expect(
@@ -973,7 +978,7 @@ describe("T3 sending and resending an invoice", () => {
   })
 
   it("after a failed first send the invoice stays pending, and resending delivers the same bytes", async () => {
-    const { orderId } = placeOrder([{ quantity: 1 }])
+    const { orderId } = await placeOrder([{ quantity: 1 }])
     await accept(orderId)
     const invoice = bolt11()
     world.invoicePublishFails = true
@@ -1001,7 +1006,7 @@ describe("T3 sending and resending an invoice", () => {
   })
 
   it("a failed resend shows one fixed message", async () => {
-    const { orderId } = placeOrder([{ quantity: 1 }])
+    const { orderId } = await placeOrder([{ quantity: 1 }])
     await accept(orderId)
     await expect(
       resendMerchantOrderInvoice((await render(orderId)).scope)
@@ -1020,7 +1025,7 @@ const paidMessages = () =>
 
 describe("T4 confirming payment by hand", () => {
   it("publishes paid with the merchant's confirmation and reserves nothing again", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     await createMerchantOrderInvoice(
       (await render(orderId)).scope,
@@ -1048,7 +1053,7 @@ describe("T4 confirming payment by hand", () => {
   })
 
   it("on an order not yet accepted, confirming payment reserves stock and republishes the listing at once, as acceptance does, but sends no acceptance", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     // A payment secret that hashes to the invoice (triage 9: the merchant
     // side checks it; a placeholder value is no longer evidence).
     const paidInvoice = invoiceFixture(51)
@@ -1099,7 +1104,7 @@ describe("T4 confirming payment by hand", () => {
   })
 
   it("when that listing publish fails, the confirmation still publishes paid, the notice says it needs retry, and the acceptance retry publishes it", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const resume = world.deps.resumeAcceptedOrderPublication!
     world.deps.resumeAcceptedOrderPublication = async () => {
       throw new Error("Signer unavailable")
@@ -1130,7 +1135,7 @@ describe("T4 confirming payment by hand", () => {
   })
 
   it("cancelling after that confirmation releases the stock it reserved and republishes the listing", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const { view, selected, selectedOrder, scope } = await render(orderId)
     await confirmMerchantOrderPayment(scope, {
       merchantPubkey: merchant,
@@ -1155,7 +1160,7 @@ describe("T4 confirming payment by hand", () => {
   })
 
   it("refuses a confirmation captured for another account, and stores nothing", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const { view, selected, selectedOrder } = await render(orderId)
     const { scope } = await render(orderId, { account: "c".repeat(64) })
     await expect(
@@ -1177,7 +1182,7 @@ describe("T4 confirming payment by hand", () => {
 
 describe("T5 payment confirmed by the merchant's wallet", () => {
   async function walletPaid(physical: boolean) {
-    const { orderId } = placeOrder([{ quantity: 1, physical }])
+    const { orderId } = await placeOrder([{ quantity: 1, physical }])
     await merchantStatus(orderId, "accepted")
     // As the payment automation provider publishes it.
     await publishMerchantWalletPaymentConfirmation(
@@ -1229,7 +1234,7 @@ describe("T6 shipping and delivery", () => {
   }
 
   it("an unpaid order cannot be shipped or completed, and nothing is sent", async () => {
-    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    const { orderId } = await placeOrder([{ quantity: 1, physical: true }])
     await merchantStatus(orderId, "accepted")
     const sent = world.published.length
     const { scope } = await render(orderId)
@@ -1245,7 +1250,7 @@ describe("T6 shipping and delivery", () => {
   })
 
   it("a paid order sends the trimmed tracking, then offers Mark delivered, which completes it", async () => {
-    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    const { orderId } = await placeOrder([{ quantity: 1, physical: true }])
     await merchantStatus(orderId, "accepted")
     await merchantStatus(orderId, "paid", { evidence: "merchant_confirmation" })
     const { view, scope } = await render(orderId)
@@ -1279,7 +1284,7 @@ describe("T6 shipping and delivery", () => {
   })
 
   it("a message needs a reply inbox and text, then goes to the buyer", async () => {
-    const { orderId } = placeOrder([{ quantity: 1 }])
+    const { orderId } = await placeOrder([{ quantity: 1 }])
     const { scope } = await render(orderId)
     await expect(sendMerchantOrderNote(scope, "   ")).rejects.toThrow(
       "Message is required"
@@ -1288,7 +1293,7 @@ describe("T6 shipping and delivery", () => {
     expect(result.content).toBe("  On its way  ")
     expect(world.published.at(-1)!.payload).toEqual({ note: "On its way" })
 
-    const guest = placeOrder([{ quantity: 1 }], {
+    const guest = await placeOrder([{ quantity: 1 }], {
       buyerIdentityKind: "guest_ephemeral",
       guestContact: { email: "buyer@example.com" },
     })
@@ -1318,7 +1323,7 @@ describe("T6b shipped by another client without paid (triage 7)", () => {
     } as PublishMerchantOrderMessageInput)
 
   it("a 'shipped' status with no paid status is not paid: only payment confirmation is offered and completing is refused", async () => {
-    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    const { orderId } = await placeOrder([{ quantity: 1, physical: true }])
     await accept(orderId)
     await merchantStatus(orderId, "shipped")
     const sent = world.published.length
@@ -1332,7 +1337,9 @@ describe("T6b shipped by another client without paid (triage 7)", () => {
   })
 
   it("confirming payment on an order shipped without paid makes it paid and offers the shipping step again, without reserving stock again", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 1, physical: true }])
+    const { orderId, names } = await placeOrder([
+      { quantity: 1, physical: true },
+    ])
     await accept(orderId)
     const stockAfterAccept = await inventoryStock(names[0]!)
     await merchantStatus(orderId, "shipped")
@@ -1356,7 +1363,7 @@ describe("T6b shipped by another client without paid (triage 7)", () => {
   })
 
   it("a shipping update with no paid status is not paid: no shipping form, and completing is refused", async () => {
-    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    const { orderId } = await placeOrder([{ quantity: 1, physical: true }])
     await accept(orderId)
     await foreignShipping(orderId)
     const sent = world.published.length
@@ -1370,7 +1377,7 @@ describe("T6b shipped by another client without paid (triage 7)", () => {
   })
 
   it("paid, then shipped from another client, stays paid and completes", async () => {
-    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    const { orderId } = await placeOrder([{ quantity: 1, physical: true }])
     await accept(orderId)
     await merchantStatus(orderId, "paid", { evidence: "merchant_confirmation" })
     await merchantStatus(orderId, "shipped")
@@ -1386,7 +1393,7 @@ describe("T6b shipped by another client without paid (triage 7)", () => {
 
 describe("T7 retrying the acceptance publication", () => {
   it("PINNED: a failed listing publish during acceptance is swallowed; the notice still says saved", async () => {
-    const { orderId } = placeOrder([{ quantity: 2 }])
+    const { orderId } = await placeOrder([{ quantity: 2 }])
     world.publishProductResult = false
     await accept(orderId)
     expect(world.revisions).toHaveLength(1)
@@ -1396,7 +1403,7 @@ describe("T7 retrying the acceptance publication", () => {
   })
 
   it("republishes the same signed revision, debits nothing, and sends the same acceptance again", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     world.publishProductResult = false
     await accept(orderId)
     const firstRevision = world.revisions[0]!
@@ -1416,7 +1423,7 @@ describe("T7 retrying the acceptance publication", () => {
   })
 
   it("does not tell the buyer again once the order is paid", async () => {
-    const { orderId } = placeOrder([{ quantity: 2 }])
+    const { orderId } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     await merchantStatus(orderId, "paid", { evidence: "merchant_confirmation" })
     const sent = world.published.length
@@ -1425,7 +1432,7 @@ describe("T7 retrying the acceptance publication", () => {
   })
 
   it("refuses without a saved acceptance", async () => {
-    const { orderId } = placeOrder([{ quantity: 2 }])
+    const { orderId } = await placeOrder([{ quantity: 2 }])
     await expect(
       retryMerchantAcceptancePublication((await render(orderId)).scope)
     ).rejects.toThrow("The saved acceptance is unavailable.")
@@ -1436,7 +1443,7 @@ describe("T7 retrying the acceptance publication", () => {
 
 describe("T8 recovery after a reload", () => {
   it("an accepted inventory row without an accepted message makes the order accepted and hides stock adjustments", async () => {
-    const { orderId, placed, offers } = placeOrder([{ quantity: 2 }])
+    const { orderId, placed, offers } = await placeOrder([{ quantity: 2 }])
     await commitMerchantOrderInventory((await render(orderId)).scope, placed)
     expect(history(orderId).filter((m) => m.type !== "order")).toEqual([])
 
@@ -1482,7 +1489,7 @@ describe("T8 recovery after a reload", () => {
 
   /** An order accepted by message only, with a signed stock update saved for each line. */
   async function legacyStockUpdates() {
-    const { orderId, names, offers } = placeOrder([
+    const { orderId, names, offers } = await placeOrder([
       { quantity: 2 },
       { quantity: 1 },
     ])

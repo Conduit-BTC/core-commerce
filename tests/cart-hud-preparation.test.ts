@@ -5,6 +5,7 @@ import {
   merchantLnurlPreflightQueryOptions,
   merchantCartAvailabilityQueryKey,
 } from "../packages/core/src/react/useCartReadiness"
+import { stubFetch } from "./support/fetch-stub"
 
 const { QueryClient, QueryObserver } = createRequire(
   new URL("../templates/shop/package.json", import.meta.url)
@@ -41,7 +42,7 @@ test("HUD preparation leases cannot join or cancel the cart and checkout query o
 test("HUD payment preflight starts only after explicit expansion in the current route/account scope", async () => {
   const originalFetch = globalThis.fetch
   let requests = 0
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     requests++
     return new Response(
       JSON.stringify({
@@ -53,7 +54,7 @@ test("HUD payment preflight starts only after explicit expansion in the current 
       }),
       { headers: { "content-type": "application/json" } }
     )
-  }) as typeof fetch
+  })
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -101,7 +102,7 @@ test("withdrawing HUD intent fences an LNURL preflight waiting in the shared lim
   let requests = 0
   let currentIntent = true
   const canceledQuery = new AbortController()
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     requests++
     await new Promise<void>((resolve) => release.push(resolve))
     return new Response(
@@ -113,7 +114,7 @@ test("withdrawing HUD intent fences an LNURL preflight waiting in the shared lim
         metadata: JSON.stringify([["text/plain", "Queue fixture"]]),
       })
     )
-  }) as typeof fetch
+  })
   const requestsSettled = Promise.allSettled([
     ...Array.from({ length: 4 }, (_, index) =>
       merchantLnurlPreflightQueryOptions(
