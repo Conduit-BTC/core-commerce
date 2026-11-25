@@ -16,6 +16,11 @@ import {
   type ConduitSettingsInput,
 } from "../packages/core/src/config"
 import { inferConduitAppOrigin } from "../packages/core/src/engine/catalog/app-links"
+import {
+  getIdentityUrl,
+  getProductUrl,
+} from "../packages/core/src/engine/catalog/market-links"
+import { getProductShareHint } from "../apps/merchant/src/lib/productShareLink"
 import { prepareGuestProjectTip } from "../packages/core/src/engine/shop/guest-project-tip"
 import { prepareProjectTip } from "../packages/core/src/engine/shop/project-tip"
 import type { NostrEventSigner } from "../packages/core/src/engine/ports/nostr-event-signer"
@@ -58,7 +63,7 @@ const conduitApp = {
     "conduit-market-signet.pages.dev",
     "conduit-merchant-signet.pages.dev",
   ],
-}
+} satisfies ConduitSettingsInput["app"]
 // Where tips went when core held them as constants (before 2026-11-24).
 const conduitTips = {
   enabled: true,
@@ -213,6 +218,65 @@ describe("store identity settings", () => {
         port: "",
       })
     ).toBe("https://sell.conduit.market")
+  })
+
+  test("in mock mode links never fall back to the configured live apps", () => {
+    const product = `30402:${"a".repeat(64)}:product-1`
+    const at = (port: string) => ({
+      hostname: "localhost",
+      protocol: "http:",
+      port,
+    })
+    // Live settings: an unpaired local seller app links to the live shop.
+    useSettings({ app: conduitApp })
+    expect(inferConduitAppOrigin("market", at("5301"))).toBe(
+      "https://shop.conduit.market"
+    )
+    expect(getProductShareHint()).toContain("app.shopUrl")
+
+    // Mock payments, or the local test relay on its own: the live shop cannot
+    // see this data, so no link and the hint names the paired ports.
+    for (const mock of [
+      { lightningNetwork: "mock" as const },
+      { e2eRelayIsolationEnabled: true },
+    ]) {
+      Object.assign(config, defineConduitConfig({ network, app: conduitApp }))
+      Object.assign(config, mock)
+      expect(inferConduitAppOrigin("market", at("5301"))).toBeNull()
+      expect(inferConduitAppOrigin("merchant", at("5302"))).toBeNull()
+      expect(inferConduitAppOrigin("market", undefined)).toBeNull()
+      expect(() => getProductUrl(product)).toThrow()
+      expect(getProductShareHint()).toContain("shop 3000, seller app 3001")
+      // The current origin, a paired local port and a preview pair still work.
+      expect(inferConduitAppOrigin("market", at("3000"))).toBe(
+        "http://localhost:3000"
+      )
+      expect(inferConduitAppOrigin("market", at("3001"))).toBe(
+        "http://localhost:3000"
+      )
+      expect(
+        inferConduitAppOrigin("market", {
+          hostname: "branch.conduit-merchant-33n.pages.dev",
+          protocol: "https:",
+          port: "",
+        })
+      ).toBe("https://branch.conduit-market-coo.pages.dev")
+    }
+  })
+
+  test("with no shop address the seller app has no share link and shows the hint", () => {
+    useSettings({})
+    const product = `30402:${"a".repeat(64)}:product-1`
+    const unpaired = { hostname: "localhost", protocol: "http:", port: "5301" }
+    expect(inferConduitAppOrigin("market", unpaired)).toBeNull()
+    // In the browser getProductUrl reads window.location; here there is none.
+    expect(() => getProductUrl(product)).toThrow()
+    expect(getIdentityUrl("a".repeat(64))).toMatch(/^\/npub1/)
+    const hint = getProductShareHint()
+    expect(hint).toBe(
+      "Set the shop address (app.shopUrl in the store settings) to get share links for your products."
+    )
+    expect(hint).not.toMatch(/conduit/i)
   })
 
   test("rejects addresses and client tags it cannot use", () => {
