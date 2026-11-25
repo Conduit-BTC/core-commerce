@@ -108,12 +108,23 @@ say `apps/`). Summary, so the sections can be read as history:
   listing's missed relay pairs (30 s doubling to 30 min, settled after 10
   attempts); `acceptMerchantOrder` reading rows three times and tombstones
   per item; two checks that could never fire.
-- Next to fix: a deletion job whose relays are no longer allowed stays due
-  every pass (writing a lease each time); the shipping outbox snapshot
-  scanning whole tables; local profile search scanning only the first 5,000
-  cached profiles; tombstone reads verifying shipping rows they discard;
-  duplicate helpers across the account-network, catalog and relay-list
-  files.
+- Fixed 2026-11-26 (known-issues-12): a deletion job with no allowed relay
+  staying due and taking a lease each pass; the shipping outbox reading
+  frontier rows twice and loading the whole table for pending ids; local
+  profile search stopping at 5,000 profiles; tombstone reads verifying
+  shipping rows; the seller lookup loading whole rows.
+- Decision for the owner (security, new): the old `conduit` IndexedDB
+  database is never deleted and still holds wallet credentials. Deleting it
+  after a successful migration (or on sign-out) is recommended.
+- Decisions for the owner (new, minor): a `version(2)` schema bump to index
+  write intents by shipping event id (the first schema bump; old tabs get a
+  VersionError until reload); whether and how to prune the profile cache;
+  `listPendingIds` still reads every outbox row (no index marks a finished
+  job).
+- Next to fix: duplicate helpers across the account-network, catalog,
+  shipping, kernel and relay-list files; `waitForZapReceipt` overrunning
+  its timeout; `getOrderStatusDisplay` returning a shared entry by
+  reference.
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
