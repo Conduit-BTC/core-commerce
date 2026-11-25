@@ -2,6 +2,7 @@ import type { ProductListingOutboxRepository } from "../../engine/ports/product-
 import type { ProductDeletionDeliveryJob } from "../../protocol/catalog"
 import {
   cloneJob,
+  isCurrentProductWriteRevision,
   isProductListingEventReplayEligible,
   isRetryableStatus,
   relayTargetsMatch,
@@ -12,6 +13,14 @@ import {
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import { db } from "./database"
 import { readCurrentProductWriteRevision } from "./local-product-coordinate-lock"
+
+/** The device's current revision of this listing's coordinate. */
+export function readCurrentListingRevision(event: SignedPublicNostrEvent) {
+  const dTag = event.tags.find(([name]) => name === "d")?.[1]
+  return readCurrentProductWriteRevision(
+    `${event.kind}:${event.pubkey}:${dTag}`
+  )
+}
 
 const dexieProductListingOutboxRepository: ProductListingOutboxRepository = {
   async claimReplayAttempt(id, eventId, relayUrl, timestamp) {
@@ -34,15 +43,13 @@ const dexieProductListingOutboxRepository: ProductListingOutboxRepository = {
           !isProductListingEventReplayEligible(job, eventId)
         )
           return null
-        const dTag = event.tags.find(([name]) => name === "d")?.[1]
-        const current = await readCurrentProductWriteRevision(
-          `${event.kind}:${event.pubkey}:${dTag}`
-        )
+        // The engine checks this for every repository; here it is atomic
+        // with the claim.
         if (
-          current.eventId !== eventId ||
-          current.eventCreatedAt !== event.created_at ||
-          current.exactEventDeleted ||
-          event.created_at <= current.deletionCreatedAt
+          !isCurrentProductWriteRevision(
+            await readCurrentListingRevision(event),
+            event
+          )
         )
           return null
         const pair = job.relayDelivery.find(

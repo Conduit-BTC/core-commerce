@@ -1826,9 +1826,10 @@ async function fetchPublicProductRecordsProgressive(
   })
   const merged = new Map<string, SignedPublicNostrEvent>()
   const recordsByEventId = new Map<string, CommerceProductRecord>()
+  // An empty author list reads every author here, so it needs every deletion.
   const initialDeletionTimestamps = await getLocalProductDeletionTimestamps(
     undefined,
-    query.authors
+    query.authors?.length ? query.authors : undefined
   )
   const shouldExpandRelayHints =
     query.authors && query.authors.length > BROAD_AUTHOR_HINT_LIMIT

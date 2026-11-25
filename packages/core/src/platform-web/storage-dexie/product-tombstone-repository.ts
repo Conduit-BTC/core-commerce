@@ -1,7 +1,10 @@
 import { liveQuery } from "dexie"
 import type { CachedProductTombstone } from "../../protocol/catalog"
 import { selectCachedProductTombstoneUpdates } from "../../protocol/catalog/cached-product-tombstone"
-import type { SignedPublicNostrEvent } from "../../protocol/kernel"
+import {
+  sameSignedPublicEvent,
+  type SignedPublicNostrEvent,
+} from "../../protocol/kernel"
 import { selectShippingTombstoneUpdates } from "../../protocol/shipping/cached-shipping-tombstone"
 import { db } from "./database"
 
@@ -13,6 +16,35 @@ export function getExactEventProductTombstoneRow(
   event: Pick<SignedPublicNostrEvent, "pubkey" | "id">
 ) {
   return db.productTombstones.get(`e:${event.pubkey}:${event.id}`)
+}
+
+// Compared by value: the prior rows carry re-verified copies of the signed
+// events, whose properties need not be in the stored order.
+function sameTombstone(
+  stored: CachedProductTombstone,
+  prior: CachedProductTombstone
+): boolean {
+  const storedUrls = stored.sourceRelayUrls
+  const priorUrls = prior.sourceRelayUrls
+  return (
+    stored.id === prior.id &&
+    stored.pubkey === prior.pubkey &&
+    stored.addressId === prior.addressId &&
+    stored.eventId === prior.eventId &&
+    stored.deletedAt === prior.deletedAt &&
+    stored.deletionEventId === prior.deletionEventId &&
+    stored.observedLocally === prior.observedLocally &&
+    stored.cachedAt === prior.cachedAt &&
+    (storedUrls === undefined
+      ? priorUrls === undefined
+      : priorUrls !== undefined &&
+        storedUrls.length === priorUrls.length &&
+        storedUrls.every((url, index) => url === priorUrls[index])) &&
+    (stored.signedEvent === undefined
+      ? prior.signedEvent === undefined
+      : prior.signedEvent !== undefined &&
+        sameSignedPublicEvent(stored.signedEvent, prior.signedEvent))
+  )
 }
 
 export function storeCachedShippingTombstonesTransaction(
@@ -28,7 +60,10 @@ export function storeCachedShippingTombstonesTransaction(
     const existingRows = (await db.productTombstones.bulkGet(ids)).filter(
       (row): row is CachedProductTombstone => row !== undefined
     )
-    if (JSON.stringify(existingRows) !== JSON.stringify(priorRows))
+    if (
+      existingRows.length !== priorRows.length ||
+      existingRows.some((row, index) => !sameTombstone(row, priorRows[index]!))
+    )
       throw new Error("Fixed shipping deletion evidence changed during read")
     const rowsToStore = selectShippingTombstoneUpdates(
       rows,

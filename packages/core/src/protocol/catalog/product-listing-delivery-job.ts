@@ -76,6 +76,27 @@ export function isProductListingEventReplayEligible(
   )
 }
 
+/** The device's selected revision of one product coordinate. */
+export interface ProductWriteRevision {
+  eventId: string | null
+  eventCreatedAt: number | null
+  deletionCreatedAt: number
+  exactEventDeleted: boolean
+}
+
+/** Only the coordinate's current, undeleted revision may be published. */
+export function isCurrentProductWriteRevision(
+  current: ProductWriteRevision,
+  event: Pick<SignedPublicNostrEvent, "id" | "created_at">
+): boolean {
+  return (
+    current.eventId === event.id &&
+    current.eventCreatedAt === event.created_at &&
+    !current.exactEventDeleted &&
+    event.created_at > current.deletionCreatedAt
+  )
+}
+
 export function isRetryableStatus(
   status: ProductListingRelayDeliveryStatus
 ): boolean {

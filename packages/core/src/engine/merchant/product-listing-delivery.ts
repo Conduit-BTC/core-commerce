@@ -22,12 +22,14 @@ import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import {
   cloneJob,
   cloneRelayTargets,
+  isCurrentProductWriteRevision,
   isProductListingEventReplayEligible,
   isRetryableStatus,
   relayTargetsMatch,
   shippingPrerequisitesMatch,
   signedEventsMatch,
   startedDeliveryAttempt,
+  type ProductWriteRevision,
 } from "../../protocol/catalog/product-listing-delivery-job"
 import { cloneSignedEvent } from "../../protocol/catalog/product-deletion-delivery-job"
 import {
@@ -37,7 +39,10 @@ import {
   isTerminalRecoverableProductListingJob,
 } from "../../protocol/catalog/product-listing-delivery-family"
 import type { ProductListingOutboxRepository } from "../ports/product-listing-outbox-repository"
-import { dexieProductListingOutboxRepository } from "../../platform-web/storage-dexie/product-listing-outbox-repository"
+import {
+  dexieProductListingOutboxRepository,
+  readCurrentListingRevision,
+} from "../../platform-web/storage-dexie/product-listing-outbox-repository"
 import { getProductDeletionOutboxRow } from "../../platform-web/storage-dexie/product-deletion-outbox-repository"
 import { loadLocalProductWriteIntentRowsByListingJob } from "../../platform-web/storage-dexie/local-product-write-intent-repository"
 import { getLocalProductShippingOutboxRow } from "../../platform-web/storage-dexie/product-shipping-outbox-repository"
@@ -122,6 +127,10 @@ export interface ProductListingDeliveryOptions {
   >
   now?: () => number
   retryDelayMs?: number
+  /** The device's current revision of a listing's coordinate; local storage by default. */
+  readCurrentListingRevision?: (
+    event: SignedPublicNostrEvent
+  ) => Promise<ProductWriteRevision>
   isCompanionDeletionDurable?: (
     eventId: string,
     listingJobId: string
@@ -602,10 +611,18 @@ async function markDeliveryRunStarted(
 async function markDeliveryAttemptStarted(
   repository: ProductListingOutboxRepository,
   id: string,
-  eventId: string,
+  event: SignedPublicNostrEvent,
   relayUrl: string,
-  timestamp: number
+  timestamp: number,
+  options: ProductListingDeliveryOptions
 ): Promise<ProductListingDeliveryJob | null> {
+  // Every repository goes through this check. Dexie's claim repeats it in
+  // the same transaction as the claim.
+  const readRevision =
+    options.readCurrentListingRevision ?? readCurrentListingRevision
+  if (!isCurrentProductWriteRevision(await readRevision(event), event))
+    return null
+  const eventId = event.id
   if (repository.claimReplayAttempt)
     return repository.claimReplayAttempt(id, eventId, relayUrl, timestamp)
   return repository.update(id, (current) => {
@@ -757,9 +774,10 @@ async function deliverProductListingJobUnlocked(
       const current = await markDeliveryAttemptStarted(
         repository,
         id,
-        event.id,
+        event,
         target.relayUrl,
-        getNow(options)
+        getNow(options),
+        options
       )
       if (!current) return
       if (

@@ -16,7 +16,8 @@ export function createOrderRelayDeliveryRepository(
         const current = await database.orderLifecycles.get(orderId)
         if (!current) return undefined
         const next = updater(current)
-        await database.orderLifecycles.put(next)
+        // An updater returns the row it was given when nothing changes.
+        if (next !== current) await database.orderLifecycles.put(next)
         return next
       }),
     stage: async (record, assertCompatible) =>

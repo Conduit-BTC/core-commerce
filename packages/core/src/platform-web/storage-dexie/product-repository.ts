@@ -61,7 +61,7 @@ export function observeReadmittedCachedProductRows(
 /**
  * `selection.selectedRows` is written inside the transaction, before the
  * write, so the caller sees the selected rows whether or not the write
- * succeeds.
+ * succeeds. The caller tells revision observers once the write has settled.
  */
 export function storeCachedProductsTransaction(
   helpers: {
@@ -69,7 +69,6 @@ export function storeCachedProductsTransaction(
       rows: CachedProduct[],
       existingRows: CachedProduct[]
     ) => CachedProduct[]
-    retainLocalProductRevisionEvidence: (rows: CachedProduct[]) => void
   },
   ids: string[],
   expected: string,
@@ -77,14 +76,12 @@ export function storeCachedProductsTransaction(
   admittedRows: CachedProduct[],
   selection: { selectedRows: CachedProduct[] }
 ) {
-  const { selectCachedProductUpdates, retainLocalProductRevisionEvidence } =
-    helpers
+  const { selectCachedProductUpdates } = helpers
   return db.transaction("rw", db.products, async () => {
     const current = await db.products.bulkGet(ids)
     if (JSON.stringify(current) !== expected) return false
     const rowsToStore = selectCachedProductUpdates(rows, admittedRows)
     selection.selectedRows = [...admittedRows, ...rowsToStore]
-    retainLocalProductRevisionEvidence(selection.selectedRows)
     if (rowsToStore.length > 0) await db.products.bulkPut(rowsToStore)
     return true
   })

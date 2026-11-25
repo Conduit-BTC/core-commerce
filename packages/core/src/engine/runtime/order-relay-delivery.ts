@@ -487,16 +487,21 @@ export async function beginOrderRelayDeliveryAttempt(
     now?: () => number
   } = {}
 ): Promise<BegunOrderRelayDeliveryAttempt> {
-  if (input.shouldContinue?.() === false) {
-    throw new Error("Order delivery cancelled because the session changed.")
-  }
+  const sessionChanged = () =>
+    new Error("Order delivery cancelled because the session changed.")
+  if (input.shouldContinue?.() === false) throw sessionChanged()
   const repository = options.repository ?? dexieRepository
   const timestamp = (options.now ?? Date.now)()
   const relayUrls = [...new Set(input.relayUrls)]
   let acquired = false
   let skippedAcknowledgedTargets = false
+  let sessionChangedDuringUpdate = false
   const generationsByRelay: Record<string, number> = {}
   const lifecycle = await repository.update(input.orderId, (current) => {
+    if (input.shouldContinue?.() === false) {
+      sessionChangedDuringUpdate = true
+      return current
+    }
     const delivery = current.orderRelayDelivery
     const activeOtherLease =
       delivery?.deliveryLeaseOwner &&
@@ -505,7 +510,6 @@ export async function beginOrderRelayDeliveryAttempt(
     if (
       !delivery ||
       !hasValidOrderRelayRoutingAuthority(delivery, current.merchantPubkey) ||
-      input.shouldContinue?.() === false ||
       current.buyerPubkey !== input.buyerPubkey ||
       activeOtherLease ||
       isGuestOrderDataExpired(current, timestamp) ||
@@ -578,6 +582,7 @@ export async function beginOrderRelayDeliveryAttempt(
     }
   })
 
+  if (sessionChangedDuringUpdate) throw sessionChanged()
   if (
     !lifecycle?.orderRelayDelivery ||
     (!acquired && !skippedAcknowledgedTargets)

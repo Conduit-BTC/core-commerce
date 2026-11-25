@@ -306,8 +306,11 @@ async function loadRawCachedProducts(
 
   // Perspective catalog reads scope to a known author set; hit the `pubkey`
   // index instead of scanning + filtering the whole products table in JS.
-  if (authorPubkeys && authorPubkeys.length > 0) {
-    return await loadCachedProductRowsByAuthorPubkeys(authorPubkeys)
+  // An empty author set selects nothing.
+  if (authorPubkeys) {
+    return authorPubkeys.length > 0
+      ? await loadCachedProductRowsByAuthorPubkeys(authorPubkeys)
+      : []
   }
 
   return await loadAllCachedProductRows()
@@ -401,7 +404,6 @@ async function storeCachedProducts(rows: CachedProduct[]): Promise<void> {
         ...existingRows.filter((row) => ids.has(row.id)),
         ...rowsToStore,
       ]
-      retainLocalProductRevisionEvidence(selectedRows)
       if (rowsToStore.length > 0)
         await productCacheTestOverrides.putCachedProducts(rowsToStore)
     } else {
@@ -418,7 +420,7 @@ async function storeCachedProducts(rows: CachedProduct[]): Promise<void> {
         const selection = { selectedRows }
         try {
           stored = await storeCachedProductsTransaction(
-            { selectCachedProductUpdates, retainLocalProductRevisionEvidence },
+            { selectCachedProductUpdates },
             ids,
             expected,
             rows,
@@ -431,6 +433,9 @@ async function storeCachedProducts(rows: CachedProduct[]): Promise<void> {
       }
       if (!stored) throw new Error("Product cache changed during verification")
     }
+    // Observers hear of a revision only once it is stored. A failed write
+    // still reaches them below, as retained failed-save evidence.
+    retainLocalProductRevisionEvidence(selectedRows)
     for (const row of selectedRows) {
       const pending = volatileProductRevisionRows.get(row.id)
       if (pending && shouldReplaceCachedProduct(pending, row)) {
@@ -600,8 +605,10 @@ async function loadRawCachedProductTombstones(
     return await loadCachedProductTombstoneRowsByMerchantPubkey(merchantPubkey)
   }
 
-  if (authorPubkeys && authorPubkeys.length > 0) {
-    return await loadCachedProductTombstoneRowsByAuthorPubkeys(authorPubkeys)
+  if (authorPubkeys) {
+    return authorPubkeys.length > 0
+      ? await loadCachedProductTombstoneRowsByAuthorPubkeys(authorPubkeys)
+      : []
   }
 
   return await loadAllCachedProductTombstoneRows()

@@ -15,6 +15,7 @@ import {
   type ProductListingRelayPublisher,
 } from "../packages/core/src/engine/merchant/product-listing-delivery"
 import { startedDeliveryAttempt } from "../packages/core/src/protocol/catalog/product-listing-delivery-job"
+import type { SignedPublicNostrEvent } from "../packages/core/src/protocol/kernel"
 import { listing, merchant } from "./support/merchant-inventory-fixture"
 
 // Two of the configured app write relays (scripts/support/configure_core.ts).
@@ -74,6 +75,13 @@ test("one failing relay pair waits for the others before the job reports and rel
     repository: outbox.repository,
     accountNetworkLocalStateRepository: { get: async () => undefined },
     ownerRelayListEvidenceRepository: { get: async () => undefined },
+    // The listing is the device's current revision.
+    readCurrentListingRevision: async (event: SignedPublicNostrEvent) => ({
+      eventId: event.id,
+      eventCreatedAt: event.created_at,
+      deletionCreatedAt: -1,
+      exactEventDeleted: false,
+    }),
   }
 
   const run = deliverProductListingJob(job.id, publisher, options).then(
