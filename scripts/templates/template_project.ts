@@ -128,12 +128,6 @@ export const FORBIDDEN = [
 // Conduit branding and fails `bun run template:check`. Each entry is removed
 // from a line before the line is checked, in this order.
 export const BRAND_ALLOWED: Array<[RegExp, string]> = [
-  // Owner ruling pending: the tip feature pays Conduit's fixed address. The
-  // template turns tips off (tips.enabled: false in shop.config.ts).
-  [
-    /receiver@conduit\.cash|https:\/\/conduit\.cash\/\.well-known\/lnurlp\/receiver|Supporting Conduit's open market mission\.|Conduit's Lightning address is not accepting public zaps\.|A Lightning tip to Conduit\.|A public zap to Conduit|tip Conduit with Lightning/g,
-    "tip recipient (tips are off in the template)",
-  ],
   [/@conduit\//g, "package names: @conduit/core, @conduit/ui"],
   [/\bconduit-core\b/g, "the vendored core folder"],
   [/virtual:conduit-repository-contributors/g, "a build-time module id"],

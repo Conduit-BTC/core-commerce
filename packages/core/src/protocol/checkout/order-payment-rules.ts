@@ -175,17 +175,26 @@ export interface OrderReceiptObservationOptions {
 }
 
 /**
- * An unclear payment's own invoice, still unexpired: the buyer may pay it
- * externally and report that payment (owner rulings 2026-11-24).
+ * An unclear payment's own invoice: the buyer may report a payment made to
+ * it, before or after it expires, as a manual invoice's report is accepted
+ * (owner rulings 2026-11-24).
+ */
+export function hasUnclearInvoice(
+  lifecycle: Pick<OrderLifecycle, "paymentStatus" | "invoice">
+): boolean {
+  return lifecycle.paymentStatus === "ambiguous" && !!lifecycle.invoice
+}
+
+/**
+ * An unclear payment's own invoice, still unexpired: offered to the buyer
+ * for external payment.
  */
 export function hasUnexpiredUnclearInvoice(
   lifecycle: Pick<OrderLifecycle, "paymentStatus" | "invoice">,
   nowSeconds = Math.floor(Date.now() / 1_000)
 ): boolean {
-  if (lifecycle.paymentStatus !== "ambiguous" || !lifecycle.invoice) {
-    return false
-  }
-  const expiresAt = decodeLightningInvoiceMetadata(lifecycle.invoice).expiresAt
+  if (!hasUnclearInvoice(lifecycle)) return false
+  const expiresAt = decodeLightningInvoiceMetadata(lifecycle.invoice!).expiresAt
   return expiresAt !== null && expiresAt > nowSeconds
 }
 
@@ -197,7 +206,7 @@ export function canSubmitExternalPaymentReport(
     !!lifecycle.invoice &&
     lifecycle.phase !== "completed" &&
     (lifecycle.paymentStatus === "manual_required" ||
-      hasUnexpiredUnclearInvoice(lifecycle)) &&
+      hasUnclearInvoice(lifecycle)) &&
     lifecycle.proofDeliveryStatus === "not_started"
   )
 }

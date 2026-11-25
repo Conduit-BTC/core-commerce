@@ -143,7 +143,7 @@ describe("tips.enabled", () => {
       },
     } as unknown as NostrEventSigner
 
-    withSettings({ tips: { enabled: false } })
+    withSettings({ tips: { ...original.tips, enabled: false } })
     await expect(prepareGuestProjectTip(100)).rejects.toThrow(
       "Tips are turned off."
     )

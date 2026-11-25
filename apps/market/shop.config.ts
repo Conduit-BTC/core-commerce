@@ -64,9 +64,15 @@ const settings: ConduitSettingsInput = {
     },
   },
   tips: {
-    // true: the "Leave a Tip" entry is shown (tips go to the Conduit
-    // project). false: no tip entry and no tip can be prepared.
+    // true: the "Leave a Tip" entry is shown. false: no tip entry and no tip
+    // can be prepared.
     enabled: true,
+    // Where tips go: the Conduit project's Lightning address and Nostr key.
+    lightningAddress: "receiver@conduit.cash",
+    recipientPubkey:
+      "9d92077c5e35af76f7b1cd84738000b7bafb43d20b0a26c18fe29fa838d27146",
+    // The public note of a signed-in shopper's zap.
+    message: "Supporting Conduit's open market mission.",
   },
 }
 

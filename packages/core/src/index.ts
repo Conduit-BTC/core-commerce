@@ -273,7 +273,6 @@ export { type CheckoutPaymentTarget } from "./protocol/checkout/payment-rails"
 export { getProductPaymentSetupState } from "./protocol/checkout/product-payment-setup"
 export {
   PROJECT_TIP_AMOUNTS_SATS,
-  PROJECT_TIP_MESSAGE,
   PROJECT_TIP_MIN_SATS,
   validateProjectTipAmount,
 } from "./protocol/checkout/project-tip-authorization"

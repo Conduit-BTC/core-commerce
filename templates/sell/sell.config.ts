@@ -40,10 +40,17 @@ const settings: ConduitSettingsInput = {
     clientTag: "my-shop",
   },
   tips: {
-    // true: the "Leave a Tip" entry is shown. Tips go to the fixed address
-    // of the project that publishes core, not to this store.
-    // false: no tip entry and no tip can be prepared.
+    // Off: no "Leave a Tip" entry and no tip can be prepared. To turn tips
+    // on, set enabled: true and say where tips go: the Lightning address
+    // ("name@example.com") and the Nostr public key (64-character lowercase
+    // hex) of the recipient, usually the store owner. Core stops at start-up
+    // when tips are on and either is missing.
     enabled: false,
+    lightningAddress: null,
+    recipientPubkey: null,
+    // The public note a signed-in shopper's tip posts (a public zap). Left
+    // out, as here, it is "Supporting <app.name>.".
+    // message: "Supporting My Shop.",
   },
 }
 

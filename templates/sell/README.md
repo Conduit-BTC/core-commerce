@@ -53,7 +53,7 @@ order notices link to this app's order page and are recognised here.
 - The terms of service and privacy policy pages are placeholders. A store
   must publish its own before taking orders: replace
   `src/routes/terms-of-service.tsx` and `src/routes/privacy-policy.tsx`.
-- Tips are off. Turned on, they go to the fixed address of the project that
-  publishes core, not to the store.
+- Tips are off. To turn them on, give the recipient's Lightning address and
+  Nostr public key in the `tips` settings (see `AGENTS.md`).
 - No lockfile is shipped; `bun install` resolves the newest versions the
   ranges in `package.json` allow.

@@ -688,12 +688,15 @@ shipping and completion all worked with real money. Found:
   design); the merchant's share link points at `shop.conduit.market`
   (the merchant app keeps Conduit's addresses by the owner's ruling).
 - From the template rebrand (`b4b5857f`), open for the owner:
-  - Tips still pay Conduit's fixed address with Conduit's text. The template
-    turns tips off; a recipient setting, or dropping tips from the
-    template, is the owner's call.
-  - The template ships Conduit's curated seller list
-    (`src/data/market-merchants.json`), so a new shop shows Conduit's sellers
-    under "curated" until the owner edits it.
+  - Fixed 2026-11-24: tips pay the store's own recipient (`tips.*`
+    settings, off by default; the apps set Conduit's); the shop template
+    ships an empty curated list, and an empty list now shows an empty
+    catalog instead of loading forever (not yet clicked through in a
+    browser).
+  - The tip dialog and the seller app keep mission copy without the word
+    "Conduit" ("Help us build a more open market.", "Support the
+    project."); tips are off in the templates.
+  - A new shop's empty catalog reads only "No product listings found yet."
   - A template shop's order notification has no seller-app link (no
     `sellerAppUrl` by default), so Conduit's merchant app shows it as an
     ordinary message, not a machine notification. The order itself arrives

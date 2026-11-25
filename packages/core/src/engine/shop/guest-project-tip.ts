@@ -1,24 +1,20 @@
-import { config } from "../../config"
 import {
   fetchLnurlInvoice,
   fetchLnurlPayMetadata,
 } from "../../wallets/lightning-address/lnurl"
-import {
-  PROJECT_TIP_LIGHTNING_ADDRESS,
-  validateProjectTipAmount,
-} from "../../protocol/checkout/project-tip-authorization"
+import { validateProjectTipAmount } from "../../protocol/checkout/project-tip-authorization"
 import { isValidLightningInvoice } from "../../protocol/checkout/lightning-invoice"
 import { validateLightningInvoiceForPayment } from "../wallet/lightning-network"
-import type { PreparedProjectTip } from "./project-tip"
+import { getProjectTipRecipient, type PreparedProjectTip } from "./project-tip"
 
 /** Guest tips are ordinary Lightning payments, without a public zap message. */
 export async function prepareGuestProjectTip(
   amountSats: number
 ): Promise<PreparedProjectTip> {
-  // The app's `tips.enabled` setting: off, no tip is prepared.
-  if (!config.tips.enabled) throw new Error("Tips are turned off.")
+  // The app's `tips` settings: off, no tip is prepared.
+  const { lightningAddress } = getProjectTipRecipient()
   const amountMsats = validateProjectTipAmount(amountSats)
-  const metadata = await fetchLnurlPayMetadata(PROJECT_TIP_LIGHTNING_ADDRESS)
+  const metadata = await fetchLnurlPayMetadata(lightningAddress)
   if (
     amountMsats < metadata.minSendable ||
     amountMsats > metadata.maxSendable

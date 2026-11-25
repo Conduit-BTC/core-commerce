@@ -12,18 +12,26 @@ import type {
   NostrEventSigner,
   UnsignedNostrEvent,
 } from "../ports/nostr-event-signer"
-import {
-  PROJECT_TIP_LIGHTNING_ADDRESS,
-  PROJECT_TIP_MESSAGE,
-  PROJECT_TIP_RECIPIENT_PUBKEY,
-  validateProjectTipAmount,
-} from "../../protocol/checkout"
+import { validateProjectTipAmount } from "../../protocol/checkout"
 import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "../../protocol/kernel"
 
-export { PROJECT_TIP_RECIPIENT_PUBKEY } from "../../protocol/checkout"
+/**
+ * The tip recipient from the app's `tips` settings. Throws when tips are off;
+ * core refuses to start with tips on and no recipient.
+ */
+export function getProjectTipRecipient(): {
+  lightningAddress: string
+  recipientPubkey: string
+  message: string
+} {
+  const { enabled, lightningAddress, recipientPubkey, message } = config.tips
+  if (!enabled || !lightningAddress || !recipientPubkey)
+    throw new Error("Tips are turned off.")
+  return { lightningAddress, recipientPubkey, message }
+}
 
 function validateProjectTipMetadata(
   metadata: LnurlPayMetadata,
@@ -39,7 +47,9 @@ function validateProjectTipMetadata(
     }
   }
   if (!metadata.allowsNostr || !validReceiptPubkey) {
-    throw new Error("Conduit's Lightning address is not accepting public zaps.")
+    throw new Error(
+      `${config.app.name}'s Lightning address is not accepting public zaps.`
+    )
   }
   if (
     amountMsats < metadata.minSendable ||
@@ -53,6 +63,8 @@ function validateProjectTipMetadata(
 
 function buildProjectTipRequest(input: {
   senderPubkey: string
+  recipientPubkey: string
+  message: string
   amountMsats: number
   lnurl: string
   relayUrls: readonly string[]
@@ -74,9 +86,9 @@ function buildProjectTipRequest(input: {
     kind: EVENT_KINDS.ZAP_REQUEST,
     pubkey: senderPubkey,
     created_at: createdAt,
-    content: PROJECT_TIP_MESSAGE,
+    content: input.message,
     tags: [
-      ["p", PROJECT_TIP_RECIPIENT_PUBKEY],
+      ["p", input.recipientPubkey],
       ["amount", String(input.amountMsats)],
       ["lnurl", input.lnurl],
       ["relays", ...input.relayUrls],
@@ -114,15 +126,17 @@ export async function prepareProjectTip(input: {
   amountSats: number
   signer: NostrEventSigner
 }): Promise<PreparedProjectTip> {
-  // The app's `tips.enabled` setting: off, no tip is prepared.
-  if (!config.tips.enabled) throw new Error("Tips are turned off.")
+  // The app's `tips` settings: off, no tip is prepared.
+  const recipient = getProjectTipRecipient()
   const amountMsats = validateProjectTipAmount(input.amountSats)
-  const metadata = await fetchLnurlPayMetadata(PROJECT_TIP_LIGHTNING_ADDRESS)
+  const metadata = await fetchLnurlPayMetadata(recipient.lightningAddress)
   validateProjectTipMetadata(metadata, amountMsats)
   const senderPubkey = await input.signer.getPublicKey()
   const relayUrls = [...config.zapRelayUrls].slice(0, 8)
   const draft = buildProjectTipRequest({
     senderPubkey,
+    recipientPubkey: recipient.recipientPubkey,
+    message: recipient.message,
     amountMsats,
     lnurl: metadata.lnurl,
     relayUrls,

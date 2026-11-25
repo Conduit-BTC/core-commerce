@@ -95,6 +95,9 @@ seller app reads them there. For a shop and this app to pair:
   keeps it out of Messages) only when the name, client tag and addresses
   match its own settings; otherwise it shows as an ordinary message. The
   order itself arrives either way.
+- `app.sellerAppUrl` is empty (`null`) in both templates until this app has
+  its address. Until then the shop's notice has no link and this app shows
+  it as an ordinary message; orders still work.
 - Product share links and buyer profile links in this app point at
   `app.shopUrl`.
 
@@ -137,17 +140,20 @@ seller app reads them there. For a shop and this app to pair:
 Core checks every value when the app starts and stops with a message naming
 the setting if one is not allowed.
 
-| Setting                      | Values                                 | Effect                                                                                                                                                                                         |
-| ---------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app.name`                   | non-empty text (default `"My Shop"`)   | Store name in the page title and social cards (`"<name> Merchant"`), page titles (`"<page> \| <name> Merchant"`), sign-in screen, notices, About page, legal placeholders. Same as the shop's. |
-| `app.shopUrl`                | an http(s) origin, or `null` (default) | Your storefront's address. Product share links and buyer profile links point there; `null` leaves them on this app's own address.                                                              |
-| `app.sellerAppUrl`           | an http(s) origin, or `null` (default) | This app's own address. Canonical and social-card URLs. The shop's order notices link here (set the shop's `sellerAppUrl` to the same value).                                                  |
-| `app.clientTag`              | letters, digits, `.`, `_`, `-`         | The Nostr `client` tag of events this app writes; the default NIP-89 d-tag is this followed by `-merchant`. Default: `app.name` in lowercase with `-` between words. Same as the shop's.       |
-| `app.previewHostPairs`       | `[shop host, seller app host]` pairs   | Preview deployments of the shop and this app; links between the two stay within a pair. Default none; leave it out unless you deploy both.                                                     |
-| `app.stagingHosts`           | host names                             | Staging deployments, for a deployment check of the validated-order compatibility lane. Default none; leave it out.                                                                             |
-| `tips.enabled`               | `true` / `false` (`false` here)        | Whether the "Leave a Tip" entry is shown. Tips go to the fixed address of the project that publishes core, not to this store.                                                                  |
-| `sellerApp.nip89HandlerDTag` | text, or `null` (default)              | The d-tag of this app's NIP-89 handler. `null`: `<clientTag>-merchant`. `VITE_NIP89_MERCHANT_D_TAG` overrides it.                                                                              |
-| `sellerApp.menuLink`         | `{ href, label }`, or `null` (default) | One more link at the end of the menu, opened in a new tab (for example your storefront).                                                                                                       |
+| Setting                      | Values                                 | Effect                                                                                                                                                                                                      |
+| ---------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app.name`                   | non-empty text (default `"My Shop"`)   | Store name in the page title and social cards (`"<name> Merchant"`), page titles (`"<page> \| <name> Merchant"`), sign-in screen, notices, About page, legal placeholders. Same as the shop's.              |
+| `app.shopUrl`                | an http(s) origin, or `null` (default) | Your storefront's address. Product share links and buyer profile links point there; `null` leaves them on this app's own address.                                                                           |
+| `app.sellerAppUrl`           | an http(s) origin, or `null` (default) | This app's own address. Canonical and social-card URLs. The shop's order notices link here (set the shop's `sellerAppUrl` to the same value).                                                               |
+| `app.clientTag`              | letters, digits, `.`, `_`, `-`         | The Nostr `client` tag of events this app writes; the default NIP-89 d-tag is this followed by `-merchant`. Default: `app.name` in lowercase with `-` between words. Same as the shop's.                    |
+| `app.previewHostPairs`       | `[shop host, seller app host]` pairs   | Preview deployments of the shop and this app; links between the two stay within a pair. Default none; leave it out unless you deploy both.                                                                  |
+| `app.stagingHosts`           | host names                             | Staging deployments, for a deployment check of the validated-order compatibility lane. Default none; leave it out.                                                                                          |
+| `tips.enabled`               | `true` / `false` (`false` here)        | Whether the "Leave a Tip" entry is shown (menu, and on a completed order). `true` needs `tips.lightningAddress` and `tips.recipientPubkey`; without them core stops at start-up naming the missing setting. |
+| `tips.lightningAddress`      | `"name@domain"`, or `null` (default)   | The Lightning address tips are paid to (its pay request is `https://<domain>/.well-known/lnurlp/<name>`).                                                                                                   |
+| `tips.recipientPubkey`       | 64-character lowercase hex, or `null`  | The Nostr public key of the tip recipient. A tip here is a public zap signed by the seller and naming this key; the thank-you waits for a zap receipt that names it.                                        |
+| `tips.message`               | non-empty text                         | The public note the tip posts, shown before tipping. Default `"Supporting <app.name>."`.                                                                                                                    |
+| `sellerApp.nip89HandlerDTag` | text, or `null` (default)              | The d-tag of this app's NIP-89 handler. `null`: `<clientTag>-merchant`. `VITE_NIP89_MERCHANT_D_TAG` overrides it.                                                                                           |
+| `sellerApp.menuLink`         | `{ href, label }`, or `null` (default) | One more link at the end of the menu, opened in a new tab (for example your storefront).                                                                                                                    |
 
 `catalog` and `checkout` settings exist in core but are the shop's; this
 app does not read them.
@@ -167,6 +173,16 @@ app does not read them.
 | Menu                 | `commerceNavItems` and `InformationNavLinks` in `src/components/MerchantHeader.tsx`; the extra link is `sellerApp.menuLink`.                                                                                                                                                            |
 | About page           | `src/routes/about.tsx` (text, protocol list) and `src/ui/components/AboutPagePanel.tsx` (layout); the repository comes from `VITE_SOURCE_URL`.                                                                                                                                          |
 | Legal pages          | `src/routes/privacy-policy.tsx`, `src/routes/terms-of-service.tsx`: placeholders saying the store has not published its policy or terms yet. Replace them with the store's own before taking orders.                                                                                    |
+
+### Protocol names are not branding
+
+Some names in core look like the brand but are the shared data format every
+shop and seller app read and write: tag names and d-tags such as
+`conduit_shipping_table`, `conduit-shipping-policy`, the `conduit` order
+extension tag and the `conduit-order-notification` message subject. Core
+fixes them; they are not settings. Do not rename or configure them: a
+renamed one breaks orders and shipping with every other app and with the
+data already on relays.
 
 ## What the screens use from core
 
@@ -279,6 +295,12 @@ example `--brand-purple`, which drives `--primary-500`).
 **Publish your terms and privacy policy.** Replace the placeholder pages in
 `src/routes/terms-of-service.tsx` and `src/routes/privacy-policy.tsx`. They
 render without the header; keep links out of them as plain `<a href>`.
+
+**Turn tips on.** In `sell.config.ts` set `tips.enabled: true`,
+`tips.lightningAddress` to the Lightning address that receives them and
+`tips.recipientPubkey` to the recipient's Nostr public key (hex), and
+optionally `tips.message`. Tips go only there; core has no tip address of
+its own.
 
 **Add a page.** Create `src/routes/<name>.tsx`:
 

@@ -19,7 +19,9 @@ import { Button, InvoicePayment } from "@conduit/ui"
  * External-wallet QR fallback (CND-120): shown when payment is manual_required,
  * or with the unclear attempt's own invoice. `walletPayment` is the connected
  * wallet option for a merchant invoice; without `onMarkPaid` no report is offered.
- * The unclear attempt's invoice is reportable only until it expires.
+ * The unclear attempt's invoice is offered for payment until it expires and is
+ * never renewed; a payment made to it can be reported after expiry, as a
+ * manual invoice's can.
  */
 export function ExternalWalletPanel({
   vm,
@@ -167,9 +169,10 @@ export function ExternalWalletPanel({
     merchantInvoice?.status === "blocked"
       ? merchantInvoice.canReport
       : invoiceExpired
-  const invoiceCanRenew = invoiceExpired && !!onRenewExpiredInvoice
-  const reportUnavailableInvoice =
-    vm.paymentStatus === "ambiguous" ? undefined : onMarkPaid
+  const invoiceCanRenew =
+    invoiceExpired &&
+    !!onRenewExpiredInvoice &&
+    vm.paymentStatus !== "ambiguous"
   const invoiceError =
     merchantInvoice?.status === "blocked"
       ? merchantInvoice.reason
@@ -205,16 +208,16 @@ export function ExternalWalletPanel({
             Get a new invoice
           </Button>
         )}
-        {publicReceiptInvoice && reportUnavailableInvoice && (
+        {publicReceiptInvoice && onMarkPaid && (
           <div className="mt-4">{receiptNotice}</div>
         )}
-        {invoiceCanReport && reportUnavailableInvoice && (
+        {invoiceCanReport && onMarkPaid && (
           <div className="mt-4 space-y-2">
             <Button
               variant="outline"
               className="h-10 px-4 text-sm"
               disabled={busy}
-              onClick={reportUnavailableInvoice}
+              onClick={onMarkPaid}
             >
               Report a payment already made
             </Button>

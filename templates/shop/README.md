@@ -45,7 +45,10 @@ and rules.
 - The terms of service and privacy policy pages are placeholders. A store
   must publish its own before taking orders: replace
   `src/routes/terms-of-service.tsx` and `src/routes/privacy-policy.tsx`.
-- Tips are off. Turned on, they go to the fixed address of the project that
-  publishes core, not to the store.
+- The curated seller list (`src/data/market-merchants.json`) is empty, so a
+  visitor who is not signed in sees no products until you fill it (see
+  "Fill the curated seller list" in `AGENTS.md`).
+- Tips are off. To turn them on, give the recipient's Lightning address and
+  Nostr public key in the `tips` settings (see `AGENTS.md`).
 - No lockfile is shipped; `bun install` resolves the newest versions the
   ranges in `package.json` allow.

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from "bun:test"
-import {
-  PROJECT_TIP_PAY_REQUEST_URL,
-  prepareGuestProjectTip,
-} from "../packages/core/src/internal"
+import { prepareGuestProjectTip } from "../packages/core/src/internal"
 import { makeSignedBolt11Fixture } from "./support/signed-bolt11-fixture"
+
+// The pay request of the tip address the test preload configures
+// (receiver@conduit.cash, from apps/market/shop.config.ts).
+const PAY_REQUEST_URL = "https://conduit.cash/.well-known/lnurlp/receiver"
 
 const originalFetch = globalThis.fetch
 const calls: string[] = []
@@ -28,7 +29,7 @@ function provider(
   globalThis.fetch = (async (input) => {
     const url = String(input)
     calls.push(url)
-    if (url === PROJECT_TIP_PAY_REQUEST_URL) {
+    if (url === PAY_REQUEST_URL) {
       return Response.json({
         tag: "payRequest",
         callback:

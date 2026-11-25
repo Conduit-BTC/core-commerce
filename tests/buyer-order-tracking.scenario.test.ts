@@ -931,7 +931,9 @@ describe("T9 pay an unclear order's invoice externally", () => {
     const { flags } = await renderOrder(f.context.orderId)
     expect(flags.showAmbiguousPayment).toBe(true)
     expect(flags.showUnclearInvoice).toBe(false)
-    expect(flags.showExternalWallet).toBe(false)
+    // The external wallet panel stays, showing the invoice expired: no QR,
+    // no renewal, only the report of a payment already made (T11).
+    expect(flags.showExternalWallet).toBe(true)
     expect(flags.showRetryPayment).toBe(false)
   })
 
@@ -1273,7 +1275,7 @@ describe("T11 report a payment made to an unclear order's invoice", () => {
     expect(await f.saved()).toEqual(reported)
   })
 
-  it("an expired invoice is not offered, and a report of it is refused", async () => {
+  it("an expired invoice is not offered, and a report of it is accepted as an expired manual invoice's is: one proof", async () => {
     const f = await fixture({
       lifecycle: {
         invoiceStatus: "received",
@@ -1285,25 +1287,99 @@ describe("T11 report a payment made to an unclear order's invoice", () => {
     const before = (await f.saved())!
     const { scope, flags } = await renderOrder(f.context.orderId)
     expect(flags.showUnclearInvoice).toBe(false)
-    expect(flags.showExternalWallet).toBe(false)
-    expect(canSubmitExternalPaymentReport(before)).toBe(false)
-    expect(
-      await recordProofs(() => reportBuyerExternalPayment(scope))
-    ).toHaveLength(0)
-    expect(await f.saved()).toEqual(before)
+    expect(flags.showExternalWallet).toBe(true)
+    expect(canSubmitExternalPaymentReport(before)).toBe(true)
+    const proofs = await recordProofs(() => reportBuyerExternalPayment(scope))
 
-    // A report that reaches storage just after its invoice expired.
+    // A manual invoice that expired unpaid (T7's order), reported the same
+    // way: the ordinary report, accepted after expiry.
+    const { f: manual } = await expiredManualInvoiceOrder()
+    expect(canSubmitExternalPaymentReport((await manual.saved())!)).toBe(true)
+    const manualScope = (await renderOrder(manual.context.orderId)).scope
+    const manualProofs = await recordProofs(() =>
+      reportBuyerExternalPayment(manualScope)
+    )
+
+    expect(proofs).toHaveLength(1)
+    expect(manualProofs).toHaveLength(1)
+    expect(proofs[0]).toMatchObject({
+      orderId: f.context.orderId,
+      action: "external_invoice",
+      invoice: before.invoice,
+      source: "external",
+      verification: { state: "needs_merchant_verification" },
+    })
+    const sameProof = (proof: Record<string, unknown> | undefined) => ({
+      ...proof,
+      orderId: null,
+      invoice: null,
+      note: null,
+    })
+    expect(sameProof(proofs[0])).toEqual(sameProof(manualProofs[0]))
+    const reported = (await f.saved())!
+    const manualReported = (await manual.saved())!
+    expect(reported).toMatchObject({
+      paymentStatus: "paid",
+      proofDeliveryStatus: "sent",
+      invoice: before.invoice,
+    })
+    for (const key of [
+      "paymentStatus",
+      "proofDeliveryStatus",
+      "phase",
+      "preimage",
+      "lastError",
+      "proofDeliveryClaimId",
+    ] as const) {
+      expect(reported[key]).toEqual(manualReported[key])
+    }
+    expect(f.calls.invoicesRequested).toHaveLength(0)
+    expect(f.calls.invoicesPaid).toHaveLength(0)
+
+    // A report that reaches storage the second its invoice expires.
     const { f: late, unclear } = await unclearOrder()
     const expiresAt = decodeLightningInvoiceMetadata(
       unclear.invoice!
     ).expiresAt!
+    const claim = await claimExternalOrderPaymentProof(
+      late.context.orderId,
+      "late",
+      { nowMs: expiresAt * 1_000 }
+    )
+    expect(claim.status).toBe("claimed")
+    expect(claim.lifecycle).toMatchObject({
+      paymentStatus: "paid",
+      proofDeliveryStatus: "pending",
+      proofDeliveryClaimId: "late",
+      invoice: unclear.invoice,
+    })
+  })
+
+  it("after expiry, reported twice, or from two tabs, sends one proof", async () => {
+    const f = await fixture({
+      lifecycle: {
+        invoiceStatus: "received",
+        paymentStatus: "ambiguous",
+        invoice: expiredInvoice(47),
+        lastError: "Unrecognised wallet response.",
+      },
+    })
+    const tabA = await renderOrder(f.context.orderId)
+    const tabB = await renderOrder(f.context.orderId)
+    const proofs = await recordProofs(async () => {
+      await Promise.all([
+        reportBuyerExternalPayment(tabA.scope),
+        reportBuyerExternalPayment(tabB.scope),
+      ])
+      await reportBuyerExternalPayment(tabA.scope)
+    })
+    expect(proofs).toHaveLength(1)
+    const reported = (await f.saved())!
+    expect(reported.paymentStatus).toBe("paid")
     expect(
-      (
-        await claimExternalOrderPaymentProof(late.context.orderId, "late", {
-          nowMs: expiresAt * 1_000,
-        })
-      ).status
+      (await claimExternalOrderPaymentProof(f.context.orderId, "other-tab"))
+        .status
     ).toBe("preserved")
-    expect(await late.saved()).toEqual(unclear)
+    expect(await f.saved()).toEqual(reported)
   })
 })

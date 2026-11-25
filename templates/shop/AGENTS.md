@@ -10,7 +10,7 @@ sellers, keep a cart per seller, and send orders as encrypted Nostr messages;
 payment is over Lightning (pay at checkout, or pay the seller's invoice after
 ordering). It is a buyer app as a standalone project. Sellers use a separate
 seller app, which is not part of this project: the seller template is its
-counterpart (see "Pairing with a shop" in its `AGENTS.md`).
+counterpart (see "Pairing with a seller app" below).
 
 - React 19, TanStack Router (file-based routes) and TanStack Query, Vite,
   Tailwind CSS 4, TypeScript. Package manager and script runner: `bun`.
@@ -79,25 +79,47 @@ price lookups (BTC/USD rate) still go to public price services.
 
 Delete `.local-relay/` to start from an empty relay.
 
+## Pairing with a seller app
+
+This shop and a seller app (made from the seller template) are two projects
+that work as one store. They meet on Nostr: the shop sends each order to
+the seller's private inbox, and the seller app reads it there. For the two
+to pair:
+
+- Same `app` block in both settings files: `app.name`, `app.clientTag`,
+  `app.shopUrl`, `app.sellerAppUrl` (and `app.previewHostPairs` if you use
+  them). This shop's `sellerAppUrl` is the seller app's address; the seller
+  app's `shopUrl` is this shop's address.
+- Same `VITE_DEFAULT_RELAY_URL` in both `.env` files.
+- Beside each order the shop sends the seller a notice: "A new order was
+  sent to you through `<name>` Market." with a link to
+  `<sellerAppUrl>/orders?order=<id>`. The seller app recognises the notice
+  (and keeps it out of its Messages) only when the name, client tag and
+  addresses match its own settings.
+- `app.sellerAppUrl` is empty (`null`) in this template until the seller
+  app has its address. Without it the notice has no link, and the seller
+  app shows it as an ordinary message. Orders still work: the order itself
+  reaches the seller's inbox either way.
+
 ## Map
 
-| Path                             | Holds                                                                                                     |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `shop.config.ts`                 | The store settings (below). The file a store owner edits.                                                 |
-| `src/env.ts`                     | Turns `.env` into core's configuration; passes `shop.config.ts`. First import of `src/main.tsx`.          |
-| `src/main.tsx`                   | Entry: providers, order delivery resume, cache pruning. Leave its logic alone.                            |
-| `src/routes/`                    | One file per page (TanStack Router file routes). `__root.tsx` is the layout: header, footer, titles.      |
-| `src/routeTree.gen.ts`           | Generated. Never edit; `bun run routes` rewrites it.                                                      |
-| `src/components/`                | Storefront components: header, product cards, cart bar, wallet and payment panels.                        |
-| `src/hooks/`                     | Storefront hooks, including the product feed hooks (`useProgressiveProducts.ts`).                         |
-| `src/lib/`                       | Storefront helpers and screen text rules.                                                                 |
-| `src/data/market-merchants.json` | The curated seller list (hex public keys).                                                                |
-| `src/styles/index.css`           | App-level CSS (Tailwind entry).                                                                           |
-| `src/ui/`                        | The component kit: `components/`, `theme/`, `styles/`, `assets/`, `tailwind.preset.js`. Yours to restyle. |
-| `public/`                        | Logo, icons, web manifest, placeholder images.                                                            |
-| `index.html`                     | The page shell. Title, description and social-card tags are added by `shopHead()` in `vite.config.ts`.    |
-| `scripts/`                       | `generate-routes.ts`, `local-relay.ts`, `sample-product.ts`.                                              |
-| `vendor/conduit-core/`           | Built `@conduit/core`. Never edit.                                                                        |
+| Path                             | Holds                                                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `shop.config.ts`                 | The store settings (below). The file a store owner edits.                                                     |
+| `src/env.ts`                     | Turns `.env` into core's configuration; passes `shop.config.ts`. First import of `src/main.tsx`.              |
+| `src/main.tsx`                   | Entry: providers, order delivery resume, cache pruning. Leave its logic alone.                                |
+| `src/routes/`                    | One file per page (TanStack Router file routes). `__root.tsx` is the layout: header, footer, titles.          |
+| `src/routeTree.gen.ts`           | Generated. Never edit; `bun run routes` rewrites it.                                                          |
+| `src/components/`                | Storefront components: header, product cards, cart bar, wallet and payment panels.                            |
+| `src/hooks/`                     | Storefront hooks, including the product feed hooks (`useProgressiveProducts.ts`).                             |
+| `src/lib/`                       | Storefront helpers and screen text rules.                                                                     |
+| `src/data/market-merchants.json` | The curated seller list (hex public keys). Empty (`[]`) in this template; see "Fill the curated seller list". |
+| `src/styles/index.css`           | App-level CSS (Tailwind entry).                                                                               |
+| `src/ui/`                        | The component kit: `components/`, `theme/`, `styles/`, `assets/`, `tailwind.preset.js`. Yours to restyle.     |
+| `public/`                        | Logo, icons, web manifest, placeholder images.                                                                |
+| `index.html`                     | The page shell. Title, description and social-card tags are added by `shopHead()` in `vite.config.ts`.        |
+| `scripts/`                       | `generate-routes.ts`, `local-relay.ts`, `sample-product.ts`.                                                  |
+| `vendor/conduit-core/`           | Built `@conduit/core`. Never edit.                                                                            |
 
 ### Settings (`shop.config.ts`)
 
@@ -112,12 +134,15 @@ the setting if one is not allowed.
 | `app.clientTag`                  | letters, digits, `.`, `_`, `-`              | The value put in the Nostr `client` tag of events the shop writes, and the d-tag of its NIP-89 handler. Default: `app.name` in lowercase with `-` between words (`"my-shop"`).                                          |
 | `app.previewHostPairs`           | `[shop host, seller app host]` pairs        | Preview deployments of the shop and its seller app; links between the two stay within a pair. Default none; leave it out unless you deploy both.                                                                        |
 | `app.stagingHosts`               | host names                                  | Staging deployments, for a deployment check of the validated-order compatibility lane. Default none; leave it out.                                                                                                      |
-| `catalog.defaultSource`          | `"following"`, `"curated"`, `"combined"`    | The product source the products page starts on: followed sellers, the curated list, or both. Shoppers can switch.                                                                                                       |
-| `catalog.curatedMerchantPubkeys` | hex public keys                             | The curated sellers; read from `src/data/market-merchants.json`.                                                                                                                                                        |
+| `catalog.defaultSource`          | `"following"`, `"curated"`, `"combined"`    | The product source a signed-in shopper starts on: followed sellers, the curated list, or both (`"combined"` here). Signed-in shoppers can switch. A visitor who is not signed in always sees the curated list.          |
+| `catalog.curatedMerchantPubkeys` | hex public keys                             | The curated sellers; read from `src/data/market-merchants.json`, empty here. While it is empty, the curated list shows "No product listings found yet."                                                                 |
 | `checkout.flows`                 | one or both of `"pay_now"`, `"order_first"` | Which checkout flows are offered. Without `"pay_now"` a guest cannot check out and is asked to sign in.                                                                                                                 |
 | `checkout.guest.enabled`         | `true` / `false`                            | Whether a signed-out visitor may check out as a guest.                                                                                                                                                                  |
 | `checkout.guest.requirePhone`    | `true` / `false`                            | Whether a guest must give a phone number as well as an email.                                                                                                                                                           |
-| `tips.enabled`                   | `true` / `false` (`false` here)             | Whether the "Leave a Tip" entry is shown. Tips go to the fixed address of the project that publishes core, not to this store.                                                                                           |
+| `tips.enabled`                   | `true` / `false` (`false` here)             | Whether the "Leave a Tip" entry is shown (footer, and on a paid order). `true` needs `tips.lightningAddress` and `tips.recipientPubkey`; without them core stops at start-up naming the missing setting.                |
+| `tips.lightningAddress`          | `"name@domain"`, or `null` (default)        | The Lightning address tips are paid to (its pay request is `https://<domain>/.well-known/lnurlp/<name>`).                                                                                                               |
+| `tips.recipientPubkey`           | 64-character lowercase hex, or `null`       | The Nostr public key of the tip recipient. A signed-in shopper's tip is a public zap naming this key; the thank-you waits for a zap receipt that names it.                                                              |
+| `tips.message`                   | non-empty text                              | The public note a signed-in shopper's tip posts, shown before they tip. Default `"Supporting <app.name>."`.                                                                                                             |
 
 ### Branding: where it lives
 
@@ -133,6 +158,16 @@ the setting if one is not allowed.
 | About page           | `src/routes/about.tsx` (text, protocol list) and `src/ui/components/AboutPagePanel.tsx` (layout); the repository comes from `VITE_SOURCE_URL`.                                                                   |
 | Legal pages          | `src/routes/privacy-policy.tsx`, `src/routes/terms-of-service.tsx`: placeholders saying the store has not published its policy or terms yet. Replace them with the store's own before taking orders.             |
 | Footer               | `LegalFooter` in `src/ui/components/LegalFooter.tsx`, filled in `RootShell` in `src/routes/__root.tsx`.                                                                                                          |
+
+### Protocol names are not branding
+
+Some names in core look like the brand but are the shared data format every
+shop and seller app read and write: tag names and d-tags such as
+`conduit_shipping_table`, `conduit-shipping-policy`, the `conduit` order
+extension tag and the `conduit-order-notification` message subject. Core
+fixes them; they are not settings. Do not rename or configure them: a
+renamed one breaks orders and shipping with every other app and with the
+data already on relays.
 
 ## Recipes
 
@@ -154,8 +189,17 @@ brand variables at the top of `src/ui/styles/theme.css` (for example
 render without the header and footer; keep links out of them as plain
 `<a href>`.
 
-**Show only a curated list of sellers.** Put their 64-character lowercase hex
-public keys in `src/data/market-merchants.json` (a JSON array) and set
+**Fill the curated seller list.** The list is empty in this template, so a
+visitor who is not signed in sees "No product listings found yet." on the
+products page, and a signed-in shopper sees the sellers they follow. Put
+the sellers' 64-character lowercase hex public keys in
+`src/data/market-merchants.json` as a JSON array (an `npub1...` key must be
+converted to hex first), for example
+`["<64-char hex public key>", "<64-char hex public key>"]`. Core checks each
+key at start-up. Visitors then see those sellers' listings, and the default
+`"combined"` source shows them beside the sellers a shopper follows.
+
+**Show only a curated list of sellers.** Fill the list (above) and set
 `catalog.defaultSource: "curated"`. A signed-in shopper can still switch
 to "Following" on the products page (`MARKET_SOURCE_OPTIONS` in
 `src/components/MarketBrowseNavigation.tsx`).
@@ -165,9 +209,12 @@ to "Following" on the products page (`MARKET_SOURCE_OPTIONS` in
 **Offer one checkout flow.** `checkout.flows: ["pay_now"]` or
 `["order_first"]`. With only `"order_first"`, guests cannot order.
 
-**Tips.** Off in this template. `tips.enabled: true` shows the "Leave a Tip"
-entry; tips go to the fixed address of the project that publishes core, not
-to this store.
+**Turn tips on.** In `shop.config.ts` set `tips.enabled: true`,
+`tips.lightningAddress` to the Lightning address that receives them and
+`tips.recipientPubkey` to the recipient's Nostr public key (hex), and
+optionally `tips.message`. Tips go only there; core has no tip address of
+its own. Use the same values in the seller app's `sell.config.ts` if it
+should offer tips too.
 
 **Add a page.** Create `src/routes/<name>.tsx`:
 

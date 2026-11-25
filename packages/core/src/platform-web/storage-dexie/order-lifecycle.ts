@@ -48,7 +48,7 @@ import {
 } from "../../protocol/checkout/order-lifecycle-rules"
 import {
   getPaymentSecretEvidence,
-  hasUnexpiredUnclearInvoice,
+  hasUnclearInvoice,
 } from "../../protocol/checkout/order-payment-rules"
 import { validateLightningInvoiceForPayment } from "../../engine/wallet/lightning-network"
 import { createRetainedSelectedProfileContext } from "../../engine/account/profile-cache"
@@ -1135,8 +1135,9 @@ export async function claimExternalOrderPaymentProof(
         !priorEvidence &&
         !!lifecycle.invoice &&
         (lifecycle.paymentStatus === "manual_required" ||
-          // The unclear attempt's own invoice, for this total, while unexpired.
-          (hasUnexpiredUnclearInvoice(lifecycle, Math.floor(now / 1_000)) &&
+          // The unclear attempt's own invoice, for this total, expired or
+          // not (as above: a manual invoice's report has no expiry limit).
+          (hasUnclearInvoice(lifecycle) &&
             activeReplacementValidation?.ok === true &&
             !!activeReplacementHash &&
             activeReplacementHash.toLowerCase() ===

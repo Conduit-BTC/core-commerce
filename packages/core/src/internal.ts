@@ -330,7 +330,6 @@ export {
   type CheckoutPaymentTarget,
 } from "./protocol/checkout/payment-rails"
 export { getProductPaymentSetupState } from "./protocol/checkout/product-payment-setup"
-export { PROJECT_TIP_PAY_REQUEST_URL } from "./protocol/checkout/project-tip-authorization"
 export type { CachedProfile } from "./protocol/identity/model"
 export {
   parseProfileEvent,

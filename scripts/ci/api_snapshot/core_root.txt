@@ -1,5 +1,5 @@
 # @conduit/core
-# 605 names: 455 value, 146 type, 4 value+type
+# 604 names: 454 value, 146 type, 4 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AcceptedOrderNotice
@@ -97,7 +97,6 @@ type       OrderViewModel
 value      PROFILE_FIELD_MAX_LENGTHS
 value      PROFILE_SEARCH_MIN_QUERY_LENGTH
 value      PROJECT_TIP_AMOUNTS_SATS
-value      PROJECT_TIP_MESSAGE
 value      PROJECT_TIP_MIN_SATS
 type       ParsedDirectMessage
 type       ParsedOrderMessage
