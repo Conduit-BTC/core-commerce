@@ -80,11 +80,20 @@ say `apps/`). Summary, so the sections can be read as history:
   `status_update` is the merchant's state change; a buyer refund request
   would be a new feature (the buyer copy "Refund requested / Awaiting
   merchant response" reads oddly for a merchant-set status).
-- Next to fix (no decision needed): each pending stock delivery store has
-  its own in-memory fallback; deletion delivery drops a non-ACK outcome when
-  its lease is lost; an order delivery retry with no admissible relay still
-  takes the lease; `CommerceInboxStore.deleteRecords` outside a
-  transaction; the outbox insert race surfacing a raw `ConstraintError`.
+- Fixed 2026-11-26 (known-issues-7): separate in-memory stock delivery
+  fallbacks; deletion delivery dropping a non-ACK outcome after a lost
+  lease; an order delivery retry with no usable relay taking the lease;
+  `CommerceInboxStore.deleteRecords` outside a transaction; the outbox
+  insert race surfacing a raw `ConstraintError`.
+- Next to fix (no decision needed): the shipping tombstone write compares
+  rows as JSON text (`product-tombstone-repository.ts`); the current-revision
+  check exists only in Dexie's `claimReplayAttempt`; an empty author list
+  returns every cached row (`product-cache.ts`); `storeCachedProducts`
+  notifies observers before the write commits; the order relay repository
+  writes unchanged rows.
+- Decision for the owner (new): when a saved order's relays can no longer be
+  used (the seller moved inbox relays), Retry now says nothing was sent, but
+  gives no next step (contact the seller, order again, or wait).
 - Decision for the owner (new): a stuck paired-deletion stage can never be
   repaired (refused by design in `local-product-write.ts`). Options: retire
   both halves only when a newer delivered revision covers every deleted
