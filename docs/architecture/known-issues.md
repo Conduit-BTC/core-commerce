@@ -53,10 +53,11 @@ Fix before launch: the template carries Conduit's identity:
     legal and About pages, or about 40 messages inside core.
 
 Fix later: everything else in the sections below. The display ones the
-owner's users will notice first: "Retry acceptance publication" always shown,
-"Waiting for merchant" after confirmation, the mock-mode "Payment sent"
-timeline, "Loading profile" forever without a profile, and the empty
-"Open orders" card on the seller dashboard.
+owner's users will notice first (all fixed 2026-11-25, see below):
+"Retry acceptance publication" always shown, "Waiting for merchant" after
+confirmation, the mock-mode "Payment sent" timeline, "Loading profile"
+forever without a profile, and the empty "Open orders" card on the seller
+dashboard.
 
 Resolved since they were logged:
 
@@ -90,21 +91,25 @@ Not a bug:
   be verified, because coinos returned an internal ID instead of a payment
   secret. It still needs a run with a wallet that returns one.
 - The buyer is not told when their receipt carried no verifiable proof.
-- "Retry acceptance publication" is always shown on an accepted order.
-- The buyer's order header says "Waiting for merchant" after the merchant has
-  confirmed.
-- Pay-now says "Merchant returned a Lightning invoice" when the Lightning
-  address provider did.
-- "Some recent order updates may be missing" and "Finish order recovery" flash
-  right after a successful payment.
+- Fixed 2026-11-25 (known-issues-1): "Retry acceptance publication" is always shown on an accepted order
+  (now only while the acceptance message or a stock revision is undelivered).
+- Fixed 2026-11-25 (known-issues-1): the buyer's order header says "Waiting for merchant" after the
+  merchant has confirmed.
+- Fixed 2026-11-25 (known-issues-1): pay-now says "Merchant returned a Lightning invoice" when the
+  Lightning address provider did.
+- Fixed 2026-11-25 (known-issues-1): "Some recent order updates may be missing" and "Finish order
+  recovery" flash right after a successful payment (hidden during the first
+  inbox read and the checkout hand-off, per tab; another tab still shows
+  them during the hand-off).
 - The order notification links to `sell.conduit.market` from a local build.
 - The Lightning address is published lowercased.
 - The product form only says an image URL must be https once one is typed.
 - The buyer app sends 2 to 3 wallet requests on each visit to cart, checkout
   or orders.
 - The merchant wallet card says "Used for spending at checkout".
-- The merchant header shows "Loading profile" indefinitely when no profile
-  exists.
+- Fixed 2026-11-25 (known-issues-1): the merchant header shows "Loading profile" indefinitely when no
+  profile exists (it now shows the short npub, which then appears twice in
+  the header).
 - The market dev server binds to the LAN by default.
 - One load of the merchant Orders page hung past 30 seconds; not reproduced.
 
@@ -219,8 +224,9 @@ Small:
 
 ## From the settings and export steps (2026-11-23)
 
-- The seller dashboard's "Open orders" card is computed from `orderMessages`,
-  a table nothing writes any more; on current data the count is 0.
+- Fixed 2026-11-25 (known-issues-1): the seller dashboard's "Open orders" card is computed from
+  `orderMessages`, a table nothing writes any more; on current data the count
+  is 0.
 - `fetchDashboardStatsFromCacheOnly` throws if a cached row's content is the
   JSON text `null`.
 - `getOrderLifecycle` and `getOrderLifecycleRow` do the same thing; the buyer
@@ -741,19 +747,21 @@ automatically by the seller's wallet, decline, accept, cancel and reopen
   local relay. The buyer's "Report payment to merchant" button covers it
   (the seller gets Confirm payment once the report arrives); try it in the
   next paid run. Documented in both templates' `AGENTS.md`.
-- Open: a signer that takes over 60 s to approve the order gets the relay
-  time-limit message (nothing was sent, so it is safe; the reason given is
-  wrong). If a relay accepts an order after the limit, the buyer's own copy
-  and the companion notice are not started.
-- Open: the order header still shows "Merchant confirmation / Waiting for
-  merchant" on a paid order (see the triage list); a receipt marked "retry
-  needed" still asks for a resend after the merchant confirmed.
-- Open: on the seller app, a buyer profile link with no shop address is a
-  relative `/npub…` path the seller app has no route for.
-- Open: test files are not type-checked by any gate or CI step. The root
-  `tsconfig.json` reports about 6,900 errors (no `include`, no JSX setting,
-  no Bun types); keeping tests checked needs a tests tsconfig and
-  `@types/bun`.
+- Fixed 2026-11-25 (known-issues-1): a signer that takes over 60 s got the relay message; it now reads
+  "Your signer or the relay didn't answer in time; the order was not sent."
+  Still open: if a relay accepts an order after the limit, the buyer's own
+  copy and the companion notice are not started.
+- Fixed 2026-11-25 (known-issues-1): the order header showed "Waiting for merchant" on a paid order; a
+  receipt marked "retry needed" asked for a resend after the merchant
+  confirmed.
+- Fixed 2026-11-25 (known-issues-1): on the seller app, a buyer profile link with no shop address was a
+  relative `/npub…` path with no route (now plain text).
+- Fixed 2026-11-25 (#31): test files are type-checked (`bun run
+typecheck:tests`, in CI); `template:check` and `conduit:check` run in CI.
+- Open: the hooks wiring the new display rules (the first-read hold, the
+  hand-off subscription, the 5 s re-read for the acceptance retry) has no
+  test (no DOM in `bun test`); the rules behind them are tested. The next
+  browser run should look at the Orders pages right after checkout.
 - Open, held for the owner (2026-11-26): the curated seller list takes only
   hex keys, lives in its own data file rather than `shop.config.ts`, and a
   new template shop shows no products until it is filled (list its paired
