@@ -163,7 +163,7 @@ interface AccountNetworkLocalMutationDependencies {
 
 const accountMutationTails = new Map<string, Promise<void>>()
 
-function requireAccountPubkey(pubkey: string): string {
+function requireMutationAccountPubkey(pubkey: string): string {
   const normalized = normalizeOwnerRelayListPubkey(pubkey)
   if (!normalized) {
     throw new AccountNetworkMutationError(
@@ -180,7 +180,7 @@ function matchingAuthenticatedPubkey(
 ): string | null {
   if (!authenticatedPubkey) return null
   try {
-    const normalized = requireAccountPubkey(authenticatedPubkey)
+    const normalized = requireMutationAccountPubkey(authenticatedPubkey)
     return normalized === pubkey ? normalized : null
   } catch {
     return null
@@ -302,7 +302,7 @@ function normalizeAuthenticatedOwnerInboxRelayUrls(
   resolution: InboxDeclarationResolution,
   relayUrls: readonly string[]
 ): string[] {
-  if (requireAccountPubkey(resolution.pubkey) !== accountPubkey) {
+  if (requireMutationAccountPubkey(resolution.pubkey) !== accountPubkey) {
     throw new AccountNetworkMutationError(
       "evidence_changed",
       "Private inbox evidence belongs to another account."
@@ -524,7 +524,7 @@ export function reviewAccountNetworkMutation(
   reconciliation: AccountNetworkPreferencesReconciliation,
   requestedAction: AccountNetworkMutationAction
 ): ReviewedAccountNetworkMutation {
-  const pubkey = requireAccountPubkey(reconciliation.projection.pubkey)
+  const pubkey = requireMutationAccountPubkey(reconciliation.projection.pubkey)
   const action = normalizeAction(requestedAction)
   const currentRelayPreferences = reconciliation.ownerRelayList.preferences
   const desiredRelayPreferences = relayPreferencesFromAction(action)
@@ -838,7 +838,7 @@ export const dexieAccountNetworkMutationRepository =
     cloneSnapshot,
     inboxRestageRelayUrls,
     normalizeAccountNetworkLocalState,
-    normalizePubkey: requireAccountPubkey,
+    normalizePubkey: requireMutationAccountPubkey,
   })
 
 export function createInMemoryAccountNetworkMutationRepository(
@@ -849,12 +849,12 @@ export function createInMemoryAccountNetworkMutationRepository(
 ): AccountNetworkMutationRepository {
   const snapshots = new Map(
     initial.map(({ pubkey, snapshot }) => [
-      requireAccountPubkey(pubkey),
+      requireMutationAccountPubkey(pubkey),
       cloneSnapshot(snapshot),
     ])
   )
   const getSnapshot = (pubkey: string): AccountNetworkMutationSnapshot => {
-    const normalized = requireAccountPubkey(pubkey)
+    const normalized = requireMutationAccountPubkey(pubkey)
     const snapshot = snapshots.get(normalized)
     return snapshot
       ? cloneSnapshot(snapshot)
@@ -867,7 +867,7 @@ export function createInMemoryAccountNetworkMutationRepository(
       return await admitMutationSnapshot(getSnapshot(pubkey))
     },
     async stage(input) {
-      const normalized = requireAccountPubkey(input.pubkey)
+      const normalized = requireMutationAccountPubkey(input.pubkey)
       const checkpoints = await admitStagedCheckpoints(input.checkpoints)
       const current = await admitMutationSnapshot(getSnapshot(normalized))
       const next = applyStageToSnapshot(current, {
@@ -879,7 +879,7 @@ export function createInMemoryAccountNetworkMutationRepository(
       return cloneSnapshot(next)
     },
     async restageInboxDistribution(input) {
-      const normalized = requireAccountPubkey(input.pubkey)
+      const normalized = requireMutationAccountPubkey(input.pubkey)
       const current = await admitMutationSnapshot(getSnapshot(normalized))
       if (!current.inboxDeclaration) {
         throw new AccountNetworkMutationError(
@@ -905,7 +905,7 @@ export function createInMemoryAccountNetworkMutationRepository(
       return cloneSnapshot(current)
     },
     async recordOutcomes(input) {
-      const normalized = requireAccountPubkey(input.pubkey)
+      const normalized = requireMutationAccountPubkey(input.pubkey)
       const current = await admitMutationSnapshot(getSnapshot(normalized))
       if (input.kind === EVENT_KINDS.RELAY_LIST) {
         const pending = current.ownerRelayList?.pendingDistribution
@@ -1562,7 +1562,7 @@ export async function publishAccountNetworkMutation(input: {
   signer?: NostrEventSigner
   dependencies?: AccountNetworkMutationDependencies
 }): Promise<AccountNetworkMutationResult> {
-  const pubkey = requireAccountPubkey(input.reviewed.pubkey)
+  const pubkey = requireMutationAccountPubkey(input.reviewed.pubkey)
   const authenticatedPubkey = matchingAuthenticatedPubkey(
     pubkey,
     input.authenticatedPubkey
@@ -1586,7 +1586,7 @@ export async function retryAccountNetworkMutation(input: {
   kind?: AccountNetworkSignedKind
   dependencies?: AccountNetworkMutationDependencies
 }): Promise<AccountNetworkMutationResult> {
-  const pubkey = requireAccountPubkey(input.pubkey)
+  const pubkey = requireMutationAccountPubkey(input.pubkey)
   const authenticatedPubkey = matchingAuthenticatedPubkey(
     pubkey,
     input.authenticatedPubkey
@@ -1635,7 +1635,7 @@ export async function reorderAccountNetworkRelays(input: {
   relayUrls: readonly string[]
   dependencies?: AccountNetworkLocalMutationDependencies
 }): Promise<AccountNetworkLocalState> {
-  const pubkey = requireAccountPubkey(input.pubkey)
+  const pubkey = requireMutationAccountPubkey(input.pubkey)
   const dependencies = input.dependencies ?? {}
   const repository =
     dependencies.repository ?? dexieAccountNetworkLocalStateRepository
@@ -1655,7 +1655,7 @@ export async function recordAccountNetworkRelayScans(input: {
   relayScans: readonly RelayScanResult[]
   dependencies?: AccountNetworkLocalMutationDependencies
 }): Promise<AccountNetworkLocalState> {
-  const pubkey = requireAccountPubkey(input.pubkey)
+  const pubkey = requireMutationAccountPubkey(input.pubkey)
   const dependencies = input.dependencies ?? {}
   const repository =
     dependencies.repository ?? dexieAccountNetworkLocalStateRepository
@@ -1674,7 +1674,7 @@ export async function redistributeAccountNetworkInboxDeclaration(input: {
   authenticatedPubkey?: string | null
   dependencies?: AccountNetworkMutationDependencies
 }): Promise<AccountNetworkMutationResult> {
-  const pubkey = requireAccountPubkey(input.pubkey)
+  const pubkey = requireMutationAccountPubkey(input.pubkey)
   const authenticatedPubkey = matchingAuthenticatedPubkey(
     pubkey,
     input.authenticatedPubkey

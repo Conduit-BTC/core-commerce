@@ -1194,6 +1194,12 @@ export interface ConduitAppEnv {
   /** `window.location.hostname` in a browser, null elsewhere. */
   runtimeHostname: string | null
   /**
+   * Print the relay map to the browser console. The apps pass
+   * `import.meta.env.DEV`, so only the dev server prints it, never a built
+   * app. Default: off.
+   */
+  printRelayMap?: boolean
+  /**
    * Store settings, written in the app's code and passed through as they
    * are. Not read from the environment. Default: every setting's default.
    */
@@ -1257,11 +1263,13 @@ export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
 }
 
 /**
- * Configure core for an app that uses the preset, from its raw environment and
- * print the relay map to the browser console.
+ * Configure core for an app that uses the preset, from its raw environment,
+ * and in dev builds (`printRelayMap`) print the relay map to the browser
+ * console.
  */
 export function configureConduitApp(env: ConduitAppEnv): ConduitConfig {
   const resolved = configure(defineConduitConfig(conduitAppConfigInput(env)))
+  if (!env.printRelayMap) return resolved
   logRelayDebugConfig({
     codeDefaults: uniqueConfiguredRelayUrls(CANONICAL_DEFAULT_RELAYS),
     envSources: [

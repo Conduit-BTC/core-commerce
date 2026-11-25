@@ -11,6 +11,7 @@ import { getConfiguredIsolatedE2eRelayUrl } from "../runtime/relay-settings"
 import { tryNormalizeRelayUrl } from "../../protocol/network"
 import {
   isValidSignedPublicNostrEvent,
+  sameSignedPublicEvent,
   type SignedPublicNostrEvent,
 } from "../../protocol/kernel"
 import { getProductListingDeliveryJobId } from "../../protocol/catalog/product-listing-delivery-family"
@@ -23,7 +24,6 @@ import {
   cloneJob,
   listingCoordinate,
   sameRelayPlan,
-  sameSignedEvent,
 } from "../../protocol/shipping/local-product-shipping-job"
 import type {
   CommittedProductShippingDelivery,
@@ -343,7 +343,10 @@ async function deliverProductShippingJob(
           }
           if (
             context.intent.id !== initialContext.intent.id ||
-            !sameSignedEvent(context.shippingJob.signedEvent, immutableEvent) ||
+            !sameSignedPublicEvent(
+              context.shippingJob.signedEvent,
+              immutableEvent
+            ) ||
             !sameRelayPlan(context.shippingJob.relayUrls, immutableTargets)
           ) {
             throw new Error("Signed shipping delivery intent changed")

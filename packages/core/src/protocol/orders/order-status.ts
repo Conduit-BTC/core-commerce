@@ -401,8 +401,9 @@ export function getOrderStatusDisplay(
   status: string | null | undefined
 ): OrderStatusDisplay {
   const normalized = normalizeStatus(status)
+  // A copy, so a caller that changes it cannot change the shared table.
   return isKnownOrderStatus(normalized)
-    ? ORDER_STATUS_DISPLAYS[normalized]
+    ? { ...ORDER_STATUS_DISPLAYS[normalized] }
     : { tone: "neutral", label: titleCase(status ?? "") }
 }
 

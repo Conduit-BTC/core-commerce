@@ -36,14 +36,16 @@ import {
 } from "../../protocol/network/network-preference-delivery"
 import { type SignedPublicNostrEvent } from "../../protocol/kernel"
 import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
-import { isVerifiedNostrEvent } from "../../protocol/kernel"
+import {
+  isVerifiedNostrEvent,
+  sameSignedPublicEvent,
+} from "../../protocol/kernel"
 import {
   OwnerRelayListEvidenceUnavailableError,
   cloneRecord,
   normalizeOwnerRelayListPubkey,
   OwnerRelayListDistributionConflictError,
-  cloneOwnerEventEvidence,
-  cloneOwnerPendingDistribution,
+  cloneKeepingSignedEvent,
   resolutionFromRecord,
   type StageOwnerRelayListDistributionInput,
   type OwnerRelayListResolution,
@@ -135,23 +137,6 @@ function normalizeDistributionRelayUrls(
   return normalized
 }
 
-function sameSignedEvent(
-  left: SignedPublicNostrEvent | undefined,
-  right: SignedPublicNostrEvent | undefined
-): boolean {
-  return Boolean(
-    left &&
-    right &&
-    left.id === right.id &&
-    left.pubkey === right.pubkey &&
-    left.created_at === right.created_at &&
-    left.kind === right.kind &&
-    left.content === right.content &&
-    left.sig === right.sig &&
-    JSON.stringify(left.tags) === JSON.stringify(right.tags)
-  )
-}
-
 function normalizeRelayOutcomes(
   publishRelayUrls: readonly string[],
   outcomes: readonly NetworkPreferenceRelayOutcome[]
@@ -204,7 +189,7 @@ function normalizePendingDistribution(
   if (!pending || !current) return undefined
   assertOwnerRelayListEvent(pubkey, pending.signedEvent)
   if (pending.signedEvent.id !== current.signedEvent.id) return undefined
-  if (!sameSignedEvent(pending.signedEvent, current.signedEvent)) {
+  if (!sameSignedPublicEvent(pending.signedEvent, current.signedEvent)) {
     throw new Error(
       "Owner relay-list pending bytes must match the retained frontier"
     )
@@ -350,7 +335,7 @@ function mergeSameEvent(
   candidate: OwnerRelayListEventEvidence
 ): OwnerRelayListEventEvidence {
   return {
-    ...cloneOwnerEventEvidence(current),
+    ...cloneKeepingSignedEvent(current),
     sourceRelayUrls: normalizeSourceRelayUrls([
       ...current.sourceRelayUrls,
       ...candidate.sourceRelayUrls,
@@ -371,14 +356,14 @@ function mergeEventEvidence(
   current: OwnerRelayListEventEvidence | undefined,
   candidate: OwnerRelayListEventEvidence
 ): OwnerRelayListEventEvidence {
-  if (!current) return cloneOwnerEventEvidence(candidate)
+  if (!current) return cloneKeepingSignedEvent(candidate)
   const comparison = compareAccountNetworkRevisions(
     candidate.signedEvent,
     current.signedEvent
   )
-  if (comparison < 0) return cloneOwnerEventEvidence(current)
+  if (comparison < 0) return cloneKeepingSignedEvent(current)
   if (comparison === 0) return mergeSameEvent(current, candidate)
-  return cloneOwnerEventEvidence(candidate)
+  return cloneKeepingSignedEvent(candidate)
 }
 
 function mergeLastUsableEvidence(
@@ -386,7 +371,7 @@ function mergeLastUsableEvidence(
   candidate: OwnerRelayListEventEvidence
 ): OwnerRelayListEventEvidence | undefined {
   if (candidate.state === "malformed") {
-    return current ? cloneOwnerEventEvidence(current) : undefined
+    return current ? cloneKeepingSignedEvent(current) : undefined
   }
   return mergeEventEvidence(current, candidate)
 }
@@ -491,10 +476,10 @@ export function applyOwnerRelayListEvidenceReconciliation(
     : undefined
   const lookup = createLookupEvidence(input.lookup)
   let current = retained?.current
-    ? cloneOwnerEventEvidence(retained.current)
+    ? cloneKeepingSignedEvent(retained.current)
     : undefined
   let lastUsable = retained?.lastUsable
-    ? cloneOwnerEventEvidence(retained.lastUsable)
+    ? cloneKeepingSignedEvent(retained.lastUsable)
     : undefined
   for (const observation of input.observations ?? []) {
     const candidate = eventEvidenceFromObservation(pubkey, observation, now)
@@ -816,7 +801,7 @@ function mergeEvidenceRecords(
     merged = applyOwnerRelayListEvidenceReconciliation(
       {
         ...merged,
-        pendingDistribution: cloneOwnerPendingDistribution(
+        pendingDistribution: cloneKeepingSignedEvent(
           candidate.pendingDistribution
         ),
       },

@@ -1,4 +1,4 @@
-// Product deletion delivery jobs: the exact clones and the signed-event comparison the outbox relies on.
+// Product deletion delivery jobs: the exact clones the outbox relies on.
 
 import type { SignedPublicNostrEvent, VerifiedNostrEvent } from "../kernel"
 import type {
@@ -49,26 +49,4 @@ export function cloneJob(
     relayPlan: cloneRelayPlan(job.relayPlan),
     relayDelivery: cloneRelayDelivery(job.relayDelivery),
   }
-}
-
-export function signedEventMatches(
-  left: SignedPublicNostrEvent,
-  right: SignedPublicNostrEvent
-): boolean {
-  return (
-    left.id === right.id &&
-    left.pubkey === right.pubkey &&
-    left.created_at === right.created_at &&
-    left.kind === right.kind &&
-    left.content === right.content &&
-    left.sig === right.sig &&
-    left.tags.length === right.tags.length &&
-    left.tags.every(
-      (tag, index) =>
-        tag.length === right.tags[index]?.length &&
-        tag.every(
-          (value, valueIndex) => value === right.tags[index]?.[valueIndex]
-        )
-    )
-  )
 }

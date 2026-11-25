@@ -42,6 +42,9 @@ export const conduitConfig = configureConduitApp({
   checkoutPricingPolicy: import.meta.env.VITE_CHECKOUT_PRICING_POLICY ?? "",
   runtimeHostname:
     typeof window === "undefined" ? null : window.location.hostname,
+  // The dev server prints the relay map to the browser console; a built app
+  // (vite build) does not.
+  printRelayMap: import.meta.env.DEV,
   // Store settings: name, addresses, client tag, tips. Edited in
   // sell.config.ts.
   settings: sellSettings,

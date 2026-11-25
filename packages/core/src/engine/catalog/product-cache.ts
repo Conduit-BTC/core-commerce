@@ -1,7 +1,7 @@
 import type { CachedProduct, CachedProductTombstone } from "../../db"
 import {
   selectCachedProductTombstoneUpdates,
-  uniqueStrings,
+  uniqueTrimmedStrings,
 } from "../../protocol/catalog/cached-product-tombstone"
 import {
   bulkGetCachedProductRows,
@@ -234,7 +234,7 @@ function fromCachedProduct(row: CachedProduct): CommerceProductRecord {
     cachedAddress.dTag === row.dTag
       ? row.dTag
       : null
-  const sourceRelayUrls = uniqueStrings([
+  const sourceRelayUrls = uniqueTrimmedStrings([
     ...(row.sourceRelayUrls ?? []),
     ...(volatileProductSourceRelayUrls.get(product.id) ?? []),
   ])
@@ -364,7 +364,7 @@ function selectCachedProductUpdates(
     const candidateWins = shouldReplaceCachedProduct(existing, row)
     const winner = candidateWins ? row : existing
     const loser = candidateWins ? existing : row
-    const sourceRelayUrls = uniqueStrings([
+    const sourceRelayUrls = uniqueTrimmedStrings([
       ...(winner.sourceRelayUrls ?? []),
       ...(loser.sourceRelayUrls ?? []),
     ])
@@ -483,7 +483,7 @@ async function flushVolatileProductSourceRelayUrls(
       {
         row: {
           ...row,
-          sourceRelayUrls: uniqueStrings([
+          sourceRelayUrls: uniqueTrimmedStrings([
             ...(row.sourceRelayUrls ?? []),
             ...pendingRelayUrls,
           ]),
@@ -1046,11 +1046,11 @@ export async function cacheSignedProductListingEvent(
   const [record] = dedupeProductEvents([event])
   if (!record) throw new Error("Could not parse signed product listing event")
 
-  const sourceRelayUrls = uniqueStrings(record.sourceRelayUrls ?? [])
+  const sourceRelayUrls = uniqueTrimmedStrings(record.sourceRelayUrls ?? [])
   if (sourceRelayUrls.length > 0) {
     volatileProductSourceRelayUrls.set(
       record.addressId,
-      uniqueStrings([
+      uniqueTrimmedStrings([
         ...(volatileProductSourceRelayUrls.get(record.addressId) ?? []),
         ...sourceRelayUrls,
       ])
@@ -1163,7 +1163,7 @@ export async function getCachedExactProductRecords(
   knownRecords: readonly CommerceProductRecord[] = []
 ): Promise<CommerceProductRecord[]> {
   const targets = new Set(productIds)
-  const authors = uniqueStrings(
+  const authors = uniqueTrimmedStrings(
     productIds.flatMap((id) => {
       const coordinate = parseProductAddressCoordinate(id)
       return coordinate ? [coordinate.authorPubkey] : []
@@ -1206,7 +1206,7 @@ export async function getCachedExactProductRecords(
   }
   // Keep reading prior context IDs even after a sibling changes parent/type;
   // its newer signed row must supersede the retained family membership.
-  const readIds = uniqueStrings([
+  const readIds = uniqueTrimmedStrings([
     ...productIds,
     ...knownRecords.map((record) => record.addressId),
   ])
@@ -1239,7 +1239,7 @@ export async function getCachedExactProductRecords(
   const contextRows = [...direct]
   if (parentIds.size > 0) {
     const missingParents = [...parentIds].filter((id) => !readIds.includes(id))
-    const familyAuthors = uniqueStrings(
+    const familyAuthors = uniqueTrimmedStrings(
       [...parentIds].map(
         (id) => parseProductAddressCoordinate(id)!.authorPubkey
       )
@@ -1264,7 +1264,7 @@ export async function cacheProductRecords(
 ): Promise<void> {
   if (records.length === 0) return
   const recordsWithVolatileProvenance = records.map((record) => {
-    const sourceRelayUrls = uniqueStrings([
+    const sourceRelayUrls = uniqueTrimmedStrings([
       ...(record.sourceRelayUrls ?? []),
       ...(volatileProductSourceRelayUrls.get(record.addressId) ?? []),
     ])

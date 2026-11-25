@@ -11,6 +11,7 @@ import {
 import { EVENT_KINDS, type SignedPublicNostrEvent } from "../../protocol/kernel"
 import {
   fetchPublicEvents,
+  PublicRelayReadCancelledError,
   type PublicRelayReadOptions,
 } from "../../platform-web/relay/relay-reader"
 import { relayTargetsFromUrls } from "../../protocol/network/relay-authority"
@@ -93,8 +94,7 @@ export async function waitForZapReceipt({
   receiptNotAfterSeconds?: number
   timeoutMs?: number
 }): Promise<SignedPublicNostrEvent | null> {
-  const startedAt = Date.now()
-  const stopAt = startedAt + Math.max(0, timeoutMs)
+  const stopAt = Date.now() + Math.max(0, timeoutMs)
   // Receipt hints may come from a provider. Bound and secure them before
   // granting an account-scoped public observation read; receipt matching below
   // remains the payment proof boundary.
@@ -108,51 +108,74 @@ export async function waitForZapReceipt({
           kind: "public_hint",
           operation: "read",
         })
+  // Every read and pause ends at the deadline, so the wait does too; a
+  // timeout of 0 reads nothing.
+  const deadline = new AbortController()
+  const deadlineTimer = setTimeout(
+    () => deadline.abort(),
+    Math.max(0, timeoutMs)
+  )
 
-  do {
-    const events = (await fetchPublicEvents(
-      {
-        kinds: [EVENT_KINDS.ZAP_RECEIPT],
-        authors: [lnurlNostrPubkey],
-        "#p": [recipientPubkey],
-        since: Math.max(0, requestCreatedAt - 5),
-        ...(receiptNotAfterSeconds !== undefined
-          ? { until: receiptNotAfterSeconds }
-          : {}),
-      },
-      {
-        relayUrls: receiptRelayUrls,
-        relayTargets: receiptRelayTargets,
-        accountPubkey,
-        accountNetworkLocalStateRepository,
-        shouldContinue,
-        connectTimeoutMs: 1_500,
-        fetchTimeoutMs: 2_000,
+  try {
+    while (Date.now() < stopAt) {
+      let events: SignedPublicNostrEvent[]
+      try {
+        events = (await fetchPublicEvents(
+          {
+            kinds: [EVENT_KINDS.ZAP_RECEIPT],
+            authors: [lnurlNostrPubkey],
+            "#p": [recipientPubkey],
+            since: Math.max(0, requestCreatedAt - 5),
+            ...(receiptNotAfterSeconds !== undefined
+              ? { until: receiptNotAfterSeconds }
+              : {}),
+          },
+          {
+            relayUrls: receiptRelayUrls,
+            relayTargets: receiptRelayTargets,
+            accountPubkey,
+            accountNetworkLocalStateRepository,
+            shouldContinue,
+            connectTimeoutMs: 1_500,
+            fetchTimeoutMs: 2_000,
+            signal: deadline.signal,
+          }
+        )) as SignedPublicNostrEvent[]
+      } catch (error) {
+        // Cut short by the deadline: keep what the relays that answered sent.
+        if (
+          !deadline.signal.aborted ||
+          shouldContinue?.() === false ||
+          !(error instanceof PublicRelayReadCancelledError)
+        )
+          throw error
+        events = error.result.events as SignedPublicNostrEvent[]
       }
-    )) as SignedPublicNostrEvent[]
 
-    const receipt = events.find((event) =>
-      validateZapReceiptEvent({
-        event,
-        zapRequestId,
-        requestCreatedAt,
-        recipientPubkey,
-        expectedAmountMsats,
-        expectedLnurl,
-        expectedInvoice,
-        lnurlNostrPubkey,
-        receiptNotAfterSeconds,
-      })
-    )
-    if (receipt) return receipt
-
-    const remainingMs = stopAt - Date.now()
-    if (remainingMs > 0) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, Math.min(800, remainingMs))
+      const receipt = events.find((event) =>
+        validateZapReceiptEvent({
+          event,
+          zapRequestId,
+          requestCreatedAt,
+          recipientPubkey,
+          expectedAmountMsats,
+          expectedLnurl,
+          expectedInvoice,
+          lnurlNostrPubkey,
+          receiptNotAfterSeconds,
+        })
       )
-    }
-  } while (Date.now() < stopAt)
+      if (receipt) return receipt
 
-  return null
+      const remainingMs = stopAt - Date.now()
+      if (remainingMs > 0) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(800, remainingMs))
+        )
+      }
+    }
+    return null
+  } finally {
+    clearTimeout(deadlineTimer)
+  }
 }

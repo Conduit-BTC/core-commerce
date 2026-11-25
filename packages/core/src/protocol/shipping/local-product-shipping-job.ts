@@ -1,4 +1,4 @@
-// Local product shipping jobs: the clone, the exact-event and relay-plan comparisons and the listing coordinate the outbox relies on.
+// Local product shipping jobs: the clone, the relay-plan comparison and the listing coordinate the outbox relies on.
 
 import { EVENT_KINDS, type SignedPublicNostrEvent } from "../kernel"
 import type { LocalProductShippingJob } from "./model"
@@ -7,21 +7,6 @@ export function cloneJob(
   job: LocalProductShippingJob
 ): LocalProductShippingJob {
   return structuredClone(job)
-}
-
-export function sameSignedEvent(
-  left: SignedPublicNostrEvent,
-  right: SignedPublicNostrEvent
-): boolean {
-  return (
-    left.id === right.id &&
-    left.pubkey === right.pubkey &&
-    left.created_at === right.created_at &&
-    left.kind === right.kind &&
-    left.content === right.content &&
-    left.sig === right.sig &&
-    JSON.stringify(left.tags) === JSON.stringify(right.tags)
-  )
 }
 
 export function sameRelayPlan(

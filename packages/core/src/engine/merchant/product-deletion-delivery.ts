@@ -12,7 +12,7 @@ import {
   isProductDeletedByNip09,
   validateProductDeletionEvent,
 } from "../../protocol/catalog/product-deletion"
-import { EVENT_KINDS } from "../../protocol/kernel"
+import { EVENT_KINDS, sameSignedPublicEvent } from "../../protocol/kernel"
 import {
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,
@@ -40,7 +40,6 @@ import {
   cloneJob,
   cloneRelayPlan,
   cloneSignedEvent,
-  signedEventMatches,
 } from "../../protocol/catalog/product-deletion-delivery-job"
 import type { ProductDeletionOutboxRepository } from "../ports/product-deletion-outbox-repository"
 import { dexieProductDeletionOutboxRepository } from "../../platform-web/storage-dexie/product-deletion-outbox-repository"
@@ -532,7 +531,7 @@ function sameProductDeletionImmutableIntent(
   prepared: ProductDeletionDeliveryJob
 ): boolean {
   return (
-    signedEventMatches(existing.signedEvent, prepared.signedEvent) &&
+    sameSignedPublicEvent(existing.signedEvent, prepared.signedEvent) &&
     relayPlanMatches(existing.relayPlan, prepared.relayPlan) &&
     existing.companionListingJobId === prepared.companionListingJobId
   )
@@ -1075,7 +1074,7 @@ async function deliverProductDeletionJobUnlocked(
       }
       const exactSignedEvent = cloneSignedEvent(current.signedEvent)
       await assertSignedDeletionEvent(exactSignedEvent)
-      if (!signedEventMatches(exactSignedEvent, claimed.signedEvent)) {
+      if (!sameSignedPublicEvent(exactSignedEvent, claimed.signedEvent)) {
         throw new Error(
           "Product deletion delivery job signed event is immutable"
         )

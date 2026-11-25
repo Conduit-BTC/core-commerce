@@ -301,22 +301,19 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
   )
   const shopperZapContentEditable =
     publicZapPolicy.effectiveZapMessagePolicy === "custom"
-  const merchantName = merchantTrust.merchantName
   const selectZapMode = useCallback(
     (nextMode: CheckoutZapMode) => {
       setZapMode(nextMode)
       setZapContent(
         buildDefaultZapContent({
           items: checkoutItems,
-          merchantName,
-          mode: nextMode,
           shopUrl: getConfiguredAppOrigins().market,
         })
       )
       setZapContentEdited(false)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-    [checkoutItems, merchantName]
+    [checkoutItems]
   )
 
   useEffect(() => {
@@ -324,13 +321,11 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     setZapContent(
       buildDefaultZapContent({
         items: checkoutItems,
-        merchantName,
-        mode: selectedZapMode,
         shopUrl: getConfiguredAppOrigins().market,
       })
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-  }, [checkoutItems, merchantName, selectedZapMode, zapContentEdited])
+  }, [checkoutItems, zapContentEdited])
 
   useEffect(() => {
     if (isGuestCheckout) return

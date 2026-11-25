@@ -25,7 +25,6 @@ import {
   extractOrderSummary,
   getEffectiveMerchantOrderStatus,
   getMerchantOrderActions,
-  getMerchantOrderDeliveryRecipients,
   getMerchantOrderReopenTransition,
   groupOrderConversationMessages,
   hasPaymentProofEvidence,
@@ -499,20 +498,6 @@ describe("wire format: merchant messages", () => {
       ["order", "order-1"],
       ["status", "accepted"],
     ])
-    expect(
-      getMerchantOrderDeliveryRecipients({
-        merchantPubkey: merchant,
-        buyerPubkey: buyer,
-        delivery: "buyer_and_self",
-      })
-    ).toEqual([buyer, merchant])
-    expect(
-      getMerchantOrderDeliveryRecipients({
-        merchantPubkey: merchant,
-        buyerPubkey: buyer,
-        delivery: "self_only",
-      })
-    ).toEqual([merchant])
   })
 
   it("status update: round-trips status, note and reopens; the parsed payload drops the envelope fields", () => {

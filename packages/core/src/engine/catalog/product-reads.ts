@@ -45,7 +45,7 @@ import {
   getProductRawEventLimit,
   sortProducts,
 } from "../../protocol/catalog/product-query"
-import { uniqueStrings } from "../../protocol/catalog/cached-product-tombstone"
+import { uniqueTrimmedStrings } from "../../protocol/catalog/cached-product-tombstone"
 
 /** Existing transport and facade metadata remain composed by commerce.ts. */
 export interface StorefrontReadDependencies {
@@ -623,7 +623,7 @@ export async function getProductDetail(
       const fetched = [...fetchedByEventId.values()]
       const localDeletionTimestamps = await getLocalProductDeletionTimestamps(
         undefined,
-        uniqueStrings(fetched.map((record) => record.product.pubkey))
+        uniqueTrimmedStrings(fetched.map((record) => record.product.pubkey))
       )
       const relayDeletionTimestamps =
         await fetchDeletionTimestampsForProductRecords(
@@ -758,7 +758,7 @@ export async function getCachedProductsByIds(
   const { createMeta, now } = dependencies
 
   const lookups = productIds.map(getProductLookupIds)
-  const authors = uniqueStrings(
+  const authors = uniqueTrimmedStrings(
     lookups.flatMap(({ address }) =>
       address?.kind === EVENT_KINDS.PRODUCT ? [address.pubkey] : []
     )
@@ -953,7 +953,7 @@ async function getRankedMarketplaceProducts(
   assertCurrent()
   const deletions = await getLocalProductDeletionTimestamps(
     undefined,
-    uniqueStrings(hits.map((record) => record.product.pubkey))
+    uniqueTrimmedStrings(hits.map((record) => record.product.pubkey))
   )
   const initialRecords = mergeCachedAndLiveProductRecords({
     cached,
@@ -1102,7 +1102,7 @@ export async function getMarketplaceProducts(
     const fetchedRecords = await fetchPublicProductRecords({
       readScope: query.readScope,
       retainRevisions: true,
-      authors: authorPubkeys ? uniqueStrings(authorPubkeys) : undefined,
+      authors: authorPubkeys ? uniqueTrimmedStrings(authorPubkeys) : undefined,
       authenticatedPubkey: query.authenticatedPubkey,
       accountPubkey: query.accountPubkey,
       signal: query.signal,
@@ -1341,7 +1341,7 @@ export async function getMarketplaceProductsProgressive(
       retainRevisions: true,
       authors:
         authorPubkeys && authorPubkeys.length > 0
-          ? uniqueStrings(authorPubkeys)
+          ? uniqueTrimmedStrings(authorPubkeys)
           : undefined,
       authenticatedPubkey: query.authenticatedPubkey,
       accountPubkey: query.accountPubkey,

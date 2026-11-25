@@ -75,7 +75,7 @@ import {
   hasCompleteLiveVariationGroupCoverage,
   type CommerceProductRecord,
 } from "../../protocol/catalog/product-selection"
-import { uniqueStrings } from "../../protocol/catalog/cached-product-tombstone"
+import { uniqueTrimmedStrings } from "../../protocol/catalog/cached-product-tombstone"
 import { parseAddress, getProductLookupIds } from "../shop/product-lookup-ids"
 import {
   __setProductCacheTestOverrides,
@@ -1245,8 +1245,10 @@ function contextualRelayHints(
   }
 
   return {
-    publicRelayUrls: uniqueStrings(publicRelayUrls),
-    authenticatedAuthorRelayUrls: uniqueStrings(authenticatedAuthorRelayUrls),
+    publicRelayUrls: uniqueTrimmedStrings(publicRelayUrls),
+    authenticatedAuthorRelayUrls: uniqueTrimmedStrings(
+      authenticatedAuthorRelayUrls
+    ),
   }
 }
 
@@ -1385,7 +1387,9 @@ async function fetchProductDeletionTimestamps(
     onReadCoverage?: (coverage: "complete" | "partial" | "unavailable") => void
   } = {}
 ): Promise<DeletionTimestamps> {
-  const authors = uniqueStrings(candidates.map((candidate) => candidate.pubkey))
+  const authors = uniqueTrimmedStrings(
+    candidates.map((candidate) => candidate.pubkey)
+  )
   if (authors.length === 0) {
     return await getLocalProductDeletionTimestamps()
   }
@@ -1398,10 +1402,10 @@ async function fetchProductDeletionTimestamps(
       const chunkCandidates = candidates.filter((candidate) =>
         authorSet.has(candidate.pubkey)
       )
-      const productEventIds = uniqueStrings(
+      const productEventIds = uniqueTrimmedStrings(
         chunkCandidates.map((candidate) => candidate.eventId)
       )
-      const productAddresses = uniqueStrings(
+      const productAddresses = uniqueTrimmedStrings(
         chunkCandidates.map((candidate) => candidate.addressId)
       )
       const sourceRelayHints = contextualRelayHints(
@@ -1442,14 +1446,14 @@ async function fetchProductDeletionTimestamps(
           approvedRelayUrls: deletionRelayPlan.relayUrls,
           allowApprovedPrivate: !!options.authenticatedPubkey,
         })
-      const sourceRelayUrls = uniqueStrings([
+      const sourceRelayUrls = uniqueTrimmedStrings([
         ...sourceRelayHints.publicRelayUrls,
         ...authenticatedOwnerSourceRelayUrls,
       ])
       const preferredDeletionRelayUrls =
         options.readScope === "public_feed"
           ? deletionRelayPlan.candidateRelayUrls
-          : uniqueStrings([
+          : uniqueTrimmedStrings([
               ...sourceRelayUrls,
               ...config.appBackplaneRelayUrls,
               ...deletionRelayPlan.relayUrls,
@@ -1576,7 +1580,7 @@ async function fetchProductDeletionTimestamps(
 
 async function fetchDeletionTimestampsForProductRecords(
   records: readonly CommerceProductRecord[],
-  authorPubkeys: readonly string[] = uniqueStrings(
+  authorPubkeys: readonly string[] = uniqueTrimmedStrings(
     records.map((record) => record.product.pubkey)
   ),
   accountPubkey?: string | null,
@@ -1592,7 +1596,7 @@ async function fetchDeletionTimestampsForProductRecords(
   return await fetchProductDeletionTimestamps(
     [
       ...recordCandidates,
-      ...uniqueStrings(authorPubkeys)
+      ...uniqueTrimmedStrings(authorPubkeys)
         .filter((authorPubkey) => !candidateAuthors.has(authorPubkey))
         .map((pubkey) => ({ pubkey })),
     ],
@@ -1742,7 +1746,7 @@ async function fetchPublicProductRecords(query: {
   const deletionTimestamps = query.localDeletionEvidenceOnly
     ? await getLocalProductDeletionTimestamps(
         undefined,
-        uniqueStrings(result.events.map((event) => event.pubkey))
+        uniqueTrimmedStrings(result.events.map((event) => event.pubkey))
       )
     : await fetchProductDeletionTimestamps(
         [
@@ -1808,7 +1812,10 @@ async function fetchPublicProductRecordsProgressive(
 
   const authorChunks =
     query.authors && query.authors.length > 0
-      ? chunkStrings(uniqueStrings(query.authors), PRODUCT_AUTHOR_CHUNK_SIZE)
+      ? chunkStrings(
+          uniqueTrimmedStrings(query.authors),
+          PRODUCT_AUTHOR_CHUNK_SIZE
+        )
       : [undefined]
   const relayPlan = await planCommerceReadRelayPlan({
     readScope: query.readScope,
@@ -2108,7 +2115,7 @@ async function fetchVariationGroupRecords(
   let transportDegraded = false
   let readCapped = false
   const extraRelayUrls = normalizePublicOrIsolatedE2eRelayHints(
-    uniqueStrings([...relayHints, ...(target.sourceRelayUrls ?? [])])
+    uniqueTrimmedStrings([...relayHints, ...(target.sourceRelayUrls ?? [])])
   ).slice(0, MAX_PRODUCT_RELAY_HINTS)
   const [parents, variations] = await Promise.all([
     target.product.type === "variation"
@@ -2193,7 +2200,7 @@ async function fetchVariationGroupRecordBatch(
       continue
     }
     const relayHints = normalizePublicOrIsolatedE2eRelayHints(
-      uniqueStrings([
+      uniqueTrimmedStrings([
         ...(relayHintsByParent.get(parentAddress) ?? []),
         ...(target.sourceRelayUrls ?? []),
       ])
@@ -2294,7 +2301,7 @@ async function fetchVariationGroupRecordBatch(
     compatibleFamilyBatches.values()
   ).flatMap((batch) =>
     chunkStrings(
-      uniqueStrings(batch.targets.map((target) => target.author)),
+      uniqueTrimmedStrings(batch.targets.map((target) => target.author)),
       PRODUCT_AUTHOR_CHUNK_SIZE
     ).map((authors) => {
       const authorSet = new Set(authors)
@@ -2311,11 +2318,13 @@ async function fetchVariationGroupRecordBatch(
   }
   const readTargets = async (batch: FamilyReadBatch): Promise<FamilyRead> => {
     const { targets: chunkTargets, relayPlan } = batch
-    const authors = uniqueStrings(chunkTargets.map((target) => target.author))
-    const parentAddresses = uniqueStrings(
+    const authors = uniqueTrimmedStrings(
+      chunkTargets.map((target) => target.author)
+    )
+    const parentAddresses = uniqueTrimmedStrings(
       chunkTargets.map((target) => target.parentAddress)
     )
-    const parentDTags = uniqueStrings(
+    const parentDTags = uniqueTrimmedStrings(
       chunkTargets.flatMap((target) =>
         target.target.product.type === "variation" ? [target.parentDTag] : []
       )
@@ -2362,7 +2371,7 @@ async function fetchVariationGroupRecordBatch(
           fetchOptions
         ).catch(() => null),
       ])
-      const consideredRelayUrls = uniqueStrings([
+      const consideredRelayUrls = uniqueTrimmedStrings([
         ...relayPlan.relayUrls,
         ...relayPlan.parkedRelayUrls,
       ])
@@ -2418,7 +2427,7 @@ async function fetchVariationGroupRecordBatch(
       }
 
       for (const target of chunkTargets) {
-        const relevantRelayHints = uniqueStrings([
+        const relevantRelayHints = uniqueTrimmedStrings([
           ...target.relayHints,
           ...relayPlan.hintRelayUrls,
         ]).filter(
@@ -2426,7 +2435,7 @@ async function fetchVariationGroupRecordBatch(
             options.readScope !== "public_feed" ||
             consideredRelayUrlSet.has(relayUrl)
         )
-        const expectedRelayUrls = uniqueStrings([
+        const expectedRelayUrls = uniqueTrimmedStrings([
           ...consideredRelayUrls,
           ...relevantRelayHints,
         ])
@@ -2648,7 +2657,9 @@ async function readProductsByIds(
     return result
   }
 
-  const authors = uniqueStrings(addresses.map((address) => address.pubkey))
+  const authors = uniqueTrimmedStrings(
+    addresses.map((address) => address.pubkey)
+  )
   const wanted = new Set(lookups.flatMap((lookup) => lookup.addressId ?? []))
   const persisted = await getCachedExactProductRecords(
     [...wanted],
@@ -2894,7 +2905,7 @@ async function readPreparedProductTargets(
     routeRelayHintsByAddress.set(
       addressId,
       normalizePublicOrIsolatedE2eRelayHints(
-        uniqueStrings([
+        uniqueTrimmedStrings([
           ...(routeRelayHintsByAddress.get(addressId) ?? []),
           ...address.relayHints,
         ])
@@ -2919,7 +2930,7 @@ async function readPreparedProductTargets(
         : []
     )
     target.relayHints = normalizePublicOrIsolatedE2eRelayHints(
-      uniqueStrings([
+      uniqueTrimmedStrings([
         ...(routeRelayHintsByAddress.get(target.addressId) ?? []),
         ...cachedRelayUrls,
       ])
@@ -2945,12 +2956,12 @@ async function readPreparedProductTargets(
         (target.relayHints.length === 0
           ? group.relayHints.length === 0
           : group.relayHints.length > 0) &&
-        uniqueStrings([...group.relayHints, ...target.relayHints]).length <=
-          MAX_PRODUCT_RELAY_HINTS
+        uniqueTrimmedStrings([...group.relayHints, ...target.relayHints])
+          .length <= MAX_PRODUCT_RELAY_HINTS
     )
     if (compatibleGroup) {
       compatibleGroup.targets.push(target)
-      compatibleGroup.relayHints = uniqueStrings([
+      compatibleGroup.relayHints = uniqueTrimmedStrings([
         ...compatibleGroup.relayHints,
         ...target.relayHints,
       ])
@@ -3100,13 +3111,13 @@ async function readPreparedProductTargets(
           // plans are compatible. Distinct source perspectives remain isolated
           // so one six-relay cap cannot discard another coordinate's only hint.
           const knownRelayHints = normalizePublicOrIsolatedE2eRelayHints(
-            uniqueStrings(targets.flatMap((target) => target.relayHints))
+            uniqueTrimmedStrings(targets.flatMap((target) => target.relayHints))
           )
           const result = await runFetchEventsFanoutWithDiagnostics(
             {
               kinds: [EVENT_KINDS.PRODUCT],
               authors: [author],
-              "#d": uniqueStrings(targets.map((target) => target.dTag)),
+              "#d": uniqueTrimmedStrings(targets.map((target) => target.dTag)),
             },
             {
               relayUrls: relayPlan.candidateRelayUrls,
@@ -3124,12 +3135,12 @@ async function readPreparedProductTargets(
               fetchTimeoutMs: 8_000,
             }
           )
-          const consideredRelayUrls = uniqueStrings([
+          const consideredRelayUrls = uniqueTrimmedStrings([
             ...relayPlan.relayUrls,
             ...relayPlan.parkedRelayUrls,
           ])
           const consideredRelayUrlSet = new Set(consideredRelayUrls)
-          const completeRelayHints = uniqueStrings([
+          const completeRelayHints = uniqueTrimmedStrings([
             ...knownRelayHints,
             ...relayPlan.hintRelayUrls,
           ]).filter(
@@ -3150,7 +3161,7 @@ async function readPreparedProductTargets(
                 target.addressId,
                 productAvailabilityCoverageFromFanout(
                   result,
-                  uniqueStrings([
+                  uniqueTrimmedStrings([
                     ...consideredRelayUrls,
                     ...target.relayHints,
                     ...relayPlan.hintRelayUrls,
@@ -3249,7 +3260,7 @@ async function readPreparedProductTargets(
       groupRelayHintsByParent.set(
         parentAddress,
         normalizePublicOrIsolatedE2eRelayHints(
-          uniqueStrings([
+          uniqueTrimmedStrings([
             ...(groupRelayHintsByParent.get(parentAddress) ?? []),
             ...(routeRelayHintsByAddress.get(target.addressId) ?? []),
             ...(target.sourceRelayUrls ?? []),

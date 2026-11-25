@@ -1,6 +1,6 @@
 // NIP-02 follow-list rules: p-tag extraction, latest-list selection, timestamp plausibility, social summary and update tags.
 import type { VerifiedNostrEvent } from "../kernel"
-import { normalizeHexPubkey } from "../kernel/replaceable-safety"
+import { normalizeHexPubkey } from "../kernel/pubkey"
 
 type FollowListEventLike = {
   id?: string

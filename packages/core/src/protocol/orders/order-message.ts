@@ -437,36 +437,30 @@ export function parseOrderMessageRumorEvent(
     return { ...messageBase(event, type, orderId), payload }
   }
 
-  if (type === "payment_proof") {
-    const payload = paymentProofMessageSchema.parse({
-      ...(json ?? {}),
-      version: getNumber(json?.version),
-      orderId,
-      rail: getTagValue(event.tags ?? [], "rail") ?? getString(json?.rail),
-      action: getString(json?.action),
-      amount:
-        parseNumericTag(event.tags ?? [], "amount") ?? getNumber(json?.amount),
-      amountMsats: getNumber(json?.amountMsats),
-      currency:
-        getTagValue(event.tags ?? [], "currency") ?? getString(json?.currency),
-      invoice: getString(json?.invoice),
-      preimage: getString(json?.preimage),
-      paymentHash: getString(json?.paymentHash),
-      feeMsats: getNumber(json?.feeMsats),
-      zapRequestId: getString(json?.zapRequestId),
-      zapReceiptId: getString(json?.zapReceiptId),
-      source: getString(json?.source),
-      proofDeliveryStatus: getString(json?.proofDeliveryStatus),
-      verification: normalizePaymentProofVerification(json?.verification),
-      note: getString(json?.note),
-    })
-    return { ...messageBase(event, type, orderId), payload }
-  }
-
-  return {
-    ...messageBase(event, type, orderId),
-    payload: json ?? { raw: event.content.trim() },
-  }
+  // Every other type returned above: this is a payment proof.
+  const payload = paymentProofMessageSchema.parse({
+    ...(json ?? {}),
+    version: getNumber(json?.version),
+    orderId,
+    rail: getTagValue(event.tags ?? [], "rail") ?? getString(json?.rail),
+    action: getString(json?.action),
+    amount:
+      parseNumericTag(event.tags ?? [], "amount") ?? getNumber(json?.amount),
+    amountMsats: getNumber(json?.amountMsats),
+    currency:
+      getTagValue(event.tags ?? [], "currency") ?? getString(json?.currency),
+    invoice: getString(json?.invoice),
+    preimage: getString(json?.preimage),
+    paymentHash: getString(json?.paymentHash),
+    feeMsats: getNumber(json?.feeMsats),
+    zapRequestId: getString(json?.zapRequestId),
+    zapReceiptId: getString(json?.zapReceiptId),
+    source: getString(json?.source),
+    proofDeliveryStatus: getString(json?.proofDeliveryStatus),
+    verification: normalizePaymentProofVerification(json?.verification),
+    note: getString(json?.note),
+  })
+  return { ...messageBase(event, type, orderId), payload }
 }
 
 export function buildLightningPaymentProofMessage(

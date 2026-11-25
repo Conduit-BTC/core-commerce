@@ -25,7 +25,10 @@ import {
 } from "../../protocol/network/network-preference-delivery"
 import { type SignedPublicNostrEvent } from "../../protocol/kernel"
 import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
-import { isVerifiedNostrEvent } from "../../protocol/kernel"
+import {
+  isVerifiedNostrEvent,
+  sameSignedPublicEvent,
+} from "../../protocol/kernel"
 import {
   normalizeOwnerSelectedRelayUrls,
   normalizeSecureOrIsolatedE2eRelayUrls,
@@ -39,9 +42,8 @@ import {
   INBOX_DECLARATION_CUTOVER_POLICY_VERSION,
   INBOX_DECLARATION_CUTOVER_GRACE_MS,
   InboxDeclarationDistributionConflictError,
-  cloneSignedEvent,
+  cloneUnlessVerified,
   cloneInboxDeclarationEventEvidence,
-  areSameSignedInboxDeclarationEvent,
   type StageInboxDeclarationDistributionInput,
 } from "../../protocol/network/inbox-declaration-evidence-record"
 import type {
@@ -51,6 +53,7 @@ import type {
 } from "../ports/inbox-declaration-evidence-repository"
 import { createDexieInboxDeclarationEvidenceRepository } from "../../platform-web/storage-dexie/inbox-declaration-evidence-repository"
 import { AccountNetworkMutationError } from "../../protocol/network/account-network-mutation"
+import { assertTimestamp } from "../../protocol/network/account-network-local-state"
 
 /**
  * Canonicalize durable evidence without granting relay-I/O authority. Every
@@ -90,12 +93,12 @@ function assertCanonicalStoredEventEvidence(
       "Retained shared inbox declaration sources must also be event sources"
     )
   }
-  const observedAt = assertLocalTimestamp(
+  const observedAt = assertTimestamp(
     evidence.observedAt,
     "Retained inbox declaration observedAt"
   )
   if (evidence.completeObservedAt !== undefined) {
-    const completeObservedAt = assertLocalTimestamp(
+    const completeObservedAt = assertTimestamp(
       evidence.completeObservedAt,
       "Retained inbox declaration completeObservedAt"
     )
@@ -112,14 +115,14 @@ export function cloneInboxDeclarationEvidenceRecord<
   T extends InboxDeclarationEvidenceRecord,
 >(record: T): T {
   const cloned = structuredClone(record)
-  cloned.current.signedEvent = cloneSignedEvent(record.current.signedEvent)
+  cloned.current.signedEvent = cloneUnlessVerified(record.current.signedEvent)
   if (cloned.lastUsable && record.lastUsable) {
-    cloned.lastUsable.signedEvent = cloneSignedEvent(
+    cloned.lastUsable.signedEvent = cloneUnlessVerified(
       record.lastUsable.signedEvent
     )
   }
   if (cloned.pendingDistribution && record.pendingDistribution) {
-    cloned.pendingDistribution.signedEvent = cloneSignedEvent(
+    cloned.pendingDistribution.signedEvent = cloneUnlessVerified(
       record.pendingDistribution.signedEvent
     )
   }
@@ -138,7 +141,7 @@ export function cloneInboxDeclarationEvidenceRecord<
       )
     }
   }
-  cloned.cachedAt = assertLocalTimestamp(
+  cloned.cachedAt = assertTimestamp(
     cloned.cachedAt,
     "Retained inbox declaration cachedAt"
   )
@@ -147,7 +150,7 @@ export function cloneInboxDeclarationEvidenceRecord<
   }
   if (cloned.pendingDistribution) {
     if (
-      !areSameSignedInboxDeclarationEvent(
+      !sameSignedPublicEvent(
         cloned.pendingDistribution.signedEvent,
         cloned.current.signedEvent
       )
@@ -184,7 +187,7 @@ export function cloneInboxDeclarationEvidenceRecord<
         cloned.pendingDistribution.relayOutcomes
       )
     }
-    cloned.pendingDistribution.stagedAt = assertLocalTimestamp(
+    cloned.pendingDistribution.stagedAt = assertTimestamp(
       cloned.pendingDistribution.stagedAt,
       "Inbox declaration distribution stagedAt"
     )
@@ -202,18 +205,11 @@ export function cloneInboxDeclarationEvidenceRecord<
   } as T
 }
 
-function assertLocalTimestamp(value: number, name: string): number {
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new Error(`${name} must be a non-negative integer timestamp`)
-  }
-  return value
-}
-
 function createLookupEvidence(
   input: MergeInboxDeclarationEvidenceInput["lookup"]
 ): InboxDeclarationLookupEvidence | undefined {
   if (!input) return undefined
-  const observedAt = assertLocalTimestamp(
+  const observedAt = assertTimestamp(
     input.observedAt,
     "Inbox declaration lookup observedAt"
   )
@@ -289,14 +285,14 @@ function createEventEvidence(
       : relayTags.length === 0
         ? "signed_empty"
         : "malformed"
-  const observedAt = assertLocalTimestamp(
+  const observedAt = assertTimestamp(
     input.observedAt ?? now(),
     "Inbox declaration observedAt"
   )
   const completeObservedAt =
     input.completeObservedAt === undefined
       ? undefined
-      : assertLocalTimestamp(
+      : assertTimestamp(
           input.completeObservedAt,
           "Inbox declaration completeObservedAt"
         )
@@ -305,7 +301,7 @@ function createEventEvidence(
       "Inbox declaration completeObservedAt cannot exceed observedAt"
     )
   }
-  const cachedAt = assertLocalTimestamp(
+  const cachedAt = assertTimestamp(
     input.cachedAt ?? observedAt,
     "Inbox declaration cachedAt"
   )
@@ -323,7 +319,7 @@ function createEventEvidence(
   }
   const latestLookup = createLookupEvidence(input.lookup)
   const base = {
-    signedEvent: cloneSignedEvent(input.signedEvent),
+    signedEvent: cloneUnlessVerified(input.signedEvent),
     sourceRelayUrls,
     sharedSourceRelayUrls,
     observedAt,
@@ -339,10 +335,7 @@ function createEventEvidence(
       )
     }
     if (
-      !areSameSignedInboxDeclarationEvent(
-        requestedPending.signedEvent,
-        input.signedEvent
-      )
+      !sameSignedPublicEvent(requestedPending.signedEvent, input.signedEvent)
     ) {
       throw new Error(
         "Pending inbox declaration distribution must match its signed frontier"
@@ -368,7 +361,7 @@ function createEventEvidence(
       )
     }
     pendingDistribution = {
-      signedEvent: cloneSignedEvent(input.signedEvent),
+      signedEvent: cloneUnlessVerified(input.signedEvent),
       publishRelayUrls,
       ...(requestedPending.confirmationRelayUrls
         ? {
@@ -386,7 +379,7 @@ function createEventEvidence(
             ),
           }
         : {}),
-      stagedAt: assertLocalTimestamp(
+      stagedAt: assertTimestamp(
         requestedPending.stagedAt ?? now(),
         "Inbox declaration distribution stagedAt"
       ),
@@ -536,7 +529,7 @@ function normalizeRelayOutcomes(
       [outcome.readbackAttemptedAt, "readbackAttemptedAt"],
       [outcome.observedAt, "observedAt"],
     ] as const) {
-      if (value !== undefined) assertLocalTimestamp(value, label)
+      if (value !== undefined) assertTimestamp(value, label)
     }
     return { ...outcome, relayUrl }
   })
@@ -581,7 +574,7 @@ function pendingForCurrent(
   return pending?.signedEvent.id === currentEventId
     ? {
         ...structuredClone(pending),
-        signedEvent: cloneSignedEvent(pending.signedEvent),
+        signedEvent: cloneUnlessVerified(pending.signedEvent),
       }
     : undefined
 }
@@ -667,10 +660,7 @@ function normalizeConfirmationAttempt(
   const stagedAt =
     attempt.stagedAt === undefined
       ? undefined
-      : assertLocalTimestamp(
-          attempt.stagedAt,
-          "Inbox cutover confirmation stagedAt"
-        )
+      : assertTimestamp(attempt.stagedAt, "Inbox cutover confirmation stagedAt")
   return {
     relayUrls,
     ...(completedRelayUrls.length > 0 ? { completedRelayUrls } : {}),
@@ -793,14 +783,14 @@ function normalizeCutoverRecovery(
   const readbackObservedAt =
     recovery.readbackObservedAt === undefined
       ? undefined
-      : assertLocalTimestamp(
+      : assertTimestamp(
           recovery.readbackObservedAt,
           "Inbox cutover readbackObservedAt"
         )
   const expiresAt =
     recovery.expiresAt === undefined
       ? undefined
-      : assertLocalTimestamp(recovery.expiresAt, "Inbox cutover expiresAt")
+      : assertTimestamp(recovery.expiresAt, "Inbox cutover expiresAt")
   if (
     (readbackObservedAt === undefined) !== (expiresAt === undefined) ||
     (readbackObservedAt !== undefined &&
@@ -1024,10 +1014,7 @@ function completesExactPendingReadback(
     )
   }
   if (
-    !areSameSignedInboxDeclarationEvent(
-      pending.signedEvent,
-      candidate.current.signedEvent
-    )
+    !sameSignedPublicEvent(pending.signedEvent, candidate.current.signedEvent)
   ) {
     return false
   }
@@ -1090,7 +1077,7 @@ function enrichSameEvent(
   // the staged distribution bytes are the restart contract and therefore own
   // the canonical current representation until shared confirmation clears it.
   if (pendingDistribution) {
-    current.signedEvent = cloneSignedEvent(pendingDistribution.signedEvent)
+    current.signedEvent = cloneUnlessVerified(pendingDistribution.signedEvent)
   }
 
   if (
@@ -1344,11 +1331,11 @@ function requireStagedCandidateWon(
   const pending = candidate.pendingDistribution
   if (
     !pending ||
-    !areSameSignedInboxDeclarationEvent(
+    !sameSignedPublicEvent(
       record.current.signedEvent,
       candidate.current.signedEvent
     ) ||
-    !areSameSignedInboxDeclarationEvent(
+    !sameSignedPublicEvent(
       record.pendingDistribution?.signedEvent,
       pending.signedEvent
     ) ||
@@ -1399,10 +1386,7 @@ export function applyInboxDeclarationDistributionRestage(
   assertValidDeclarationEvent(pubkey, input.signedEvent)
   if (
     existing.current.state !== "declared" ||
-    !areSameSignedInboxDeclarationEvent(
-      existing.current.signedEvent,
-      input.signedEvent
-    )
+    !sameSignedPublicEvent(existing.current.signedEvent, input.signedEvent)
   ) {
     throw new InboxDeclarationDistributionConflictError()
   }
@@ -1412,10 +1396,7 @@ export function applyInboxDeclarationDistributionRestage(
   const existingPending = existing.pendingDistribution
   if (
     existingPending &&
-    (!areSameSignedInboxDeclarationEvent(
-      existingPending.signedEvent,
-      input.signedEvent
-    ) ||
+    (!sameSignedPublicEvent(existingPending.signedEvent, input.signedEvent) ||
       !sameOrderedStrings(
         existingPending.publishRelayUrls,
         expectedPublishRelayUrls
@@ -1432,7 +1413,7 @@ export function applyInboxDeclarationDistributionRestage(
       "Inbox redistribution requires secure publish targets"
     )
   }
-  const stagedAt = assertLocalTimestamp(
+  const stagedAt = assertTimestamp(
     input.stagedAt ?? now(),
     "Inbox redistribution stagedAt"
   )
@@ -1447,7 +1428,7 @@ export function applyInboxDeclarationDistributionRestage(
       }))
   const next = cloneInboxDeclarationEvidenceRecord(existing)
   next.pendingDistribution = {
-    signedEvent: cloneSignedEvent(input.signedEvent),
+    signedEvent: cloneUnlessVerified(input.signedEvent),
     publishRelayUrls,
     confirmationRelayUrls: [...publishRelayUrls].sort(),
     relayOutcomes,
@@ -1455,10 +1436,7 @@ export function applyInboxDeclarationDistributionRestage(
   }
   next.cachedAt = Math.max(
     next.cachedAt,
-    assertLocalTimestamp(
-      input.cachedAt ?? stagedAt,
-      "Inbox redistribution cachedAt"
-    )
+    assertTimestamp(input.cachedAt ?? stagedAt, "Inbox redistribution cachedAt")
   )
   const recovery = next.cutoverRecoveries?.find(
     (candidate) =>
@@ -1544,7 +1522,7 @@ export function applyInboxDeclarationCutoverExclusions(
   const excluded = new Set(normalizeRetainedRelayUrls(excludedRelayUrls))
   const next = cloneInboxDeclarationEvidenceRecord(record)
   if (excluded.size === 0 || !next.cutoverRecoveries) return next
-  assertLocalTimestamp(excludedAt, "Inbox cutover exclusion observedAt")
+  assertTimestamp(excludedAt, "Inbox cutover exclusion observedAt")
   const cutoverRecoveries = next.cutoverRecoveries.map((recovery) => {
     const historicalRelayUrls = [
       ...recovery.relayUrls,
@@ -1575,7 +1553,7 @@ export function applyInboxDeclarationCutoverRecoveryReadback(
     observedAt: number
   }
 ): InboxDeclarationEvidenceRecord {
-  const observedAt = assertLocalTimestamp(
+  const observedAt = assertTimestamp(
     input.observedAt,
     "Inbox cutover readback observedAt"
   )

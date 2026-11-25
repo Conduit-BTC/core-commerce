@@ -33,7 +33,7 @@ import {
   BROAD_AUTHOR_HINT_LIMIT,
   type CommerceReadRelayPlan,
 } from "../../protocol/network/commerce-read-relay-plan"
-import { uniqueStrings } from "../../protocol/catalog/cached-product-tombstone"
+import { uniqueTrimmedStrings } from "../../protocol/catalog/cached-product-tombstone"
 
 interface CommerceRelayPlanningTestOverrides {
   getRelayLists?: typeof getRelayLists
@@ -65,7 +65,7 @@ function publicReadRelayUrls(): string[] {
 }
 
 function commerceFallbackRelayUrls(): string[] {
-  return uniqueStrings([
+  return uniqueTrimmedStrings([
     ...config.appBackplaneRelayUrls,
     ...config.commerceDiscoveryRelayUrls,
     ...config.corePublicFallbackRelayUrls,
@@ -276,17 +276,17 @@ export async function planCommerceReadRelayPlan(input: {
     approvedRelayUrls: plan.candidateRelayUrls,
     allowApprovedPrivate: !!input.authenticatedPubkey,
   })
-  const externalRelayHints = uniqueStrings([
+  const externalRelayHints = uniqueTrimmedStrings([
     ...publicExternalRelayHints,
     ...authenticatedAuthorRelayHints,
   ])
   const plannedRelayUrls = preferFallbackFirst
-    ? uniqueStrings([
+    ? uniqueTrimmedStrings([
         ...fallbackRelayUrls,
         ...externalRelayHints,
         ...plan.candidateRelayUrls,
       ])
-    : uniqueStrings([
+    : uniqueTrimmedStrings([
         ...externalRelayHints,
         ...plan.candidateRelayUrls,
         ...fallbackRelayUrls,

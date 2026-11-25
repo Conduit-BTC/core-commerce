@@ -15,7 +15,7 @@ import {
   prepareProductDeletionResolver,
   type ProductDeletionEvidence,
 } from "./product-deletion"
-import { uniqueStrings } from "./cached-product-tombstone"
+import { uniqueTrimmedStrings } from "./cached-product-tombstone"
 import { compareReplaceableEventFrontiers } from "../kernel"
 import { isVerifiedNostrEvent } from "../kernel"
 
@@ -532,7 +532,7 @@ export function mergeProductRecordSources(
   const loser = candidateWins ? existing : candidate
   return {
     ...winner,
-    sourceRelayUrls: uniqueStrings([
+    sourceRelayUrls: uniqueTrimmedStrings([
       ...(winner.sourceRelayUrls ?? []),
       ...(loser.sourceRelayUrls ?? []),
     ]),

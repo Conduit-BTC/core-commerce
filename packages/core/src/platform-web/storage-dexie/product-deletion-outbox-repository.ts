@@ -1,8 +1,6 @@
 import type { ProductDeletionOutboxRepository } from "../../engine/ports/product-deletion-outbox-repository"
-import {
-  cloneJob,
-  signedEventMatches,
-} from "../../protocol/catalog/product-deletion-delivery-job"
+import { cloneJob } from "../../protocol/catalog/product-deletion-delivery-job"
+import { sameSignedPublicEvent } from "../../protocol/kernel"
 import { db } from "./database"
 
 const dexieProductDeletionOutboxRepository: ProductDeletionOutboxRepository = {
@@ -37,7 +35,7 @@ const dexieProductDeletionOutboxRepository: ProductDeletionOutboxRepository = {
         throw new Error("Product deletion delivery job id is immutable")
       }
       if (
-        !signedEventMatches(next.signedEvent, current.signedEvent) ||
+        !sameSignedPublicEvent(next.signedEvent, current.signedEvent) ||
         next.companionListingJobId !== current.companionListingJobId
       ) {
         throw new Error("Product deletion delivery intent is immutable")

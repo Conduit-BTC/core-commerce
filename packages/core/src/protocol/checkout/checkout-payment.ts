@@ -375,8 +375,6 @@ export function buildCheckoutPricingIntent(
 
 export function buildDefaultZapContent(params: {
   items: CartItem[]
-  merchantName?: string
-  mode?: CheckoutZapMode
   /** The shop's public origin (store setting `app.shopUrl`). */
   shopUrl?: string | null
 }): string {

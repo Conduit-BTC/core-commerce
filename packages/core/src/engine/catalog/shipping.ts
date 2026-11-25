@@ -12,7 +12,7 @@ import type { CachedProductTombstone } from "../../protocol/catalog"
 import type { CachedShippingOptionFrontier } from "../../protocol/shipping"
 import {
   selectShippingTombstoneUpdates,
-  uniqueStrings,
+  sortedUniqueStrings,
 } from "../../protocol/shipping/cached-shipping-tombstone"
 import {
   bulkGetProductTombstoneRows,
@@ -332,7 +332,7 @@ function selectShippingOptionFrontierUpdates(
 
   const selectedRows: CachedShippingOptionFrontier[] = []
   const updatedRows: CachedShippingOptionFrontier[] = []
-  for (const coordinate of uniqueStrings(coordinates)) {
+  for (const coordinate of sortedUniqueStrings(coordinates)) {
     const existing = existingByCoordinate.get(coordinate)
     const existingEvents = existing
       ? validateCachedShippingOptionFrontier(existing)
@@ -392,7 +392,7 @@ function signedEventsFromShippingOptionFrontiers(
 function getVolatileShippingOptionFrontiers(
   coordinates: readonly string[]
 ): CachedShippingOptionFrontier[] {
-  return uniqueStrings(coordinates).flatMap((coordinate) => {
+  return sortedUniqueStrings(coordinates).flatMap((coordinate) => {
     const row = volatileShippingOptionFrontiers.get(coordinate)
     return row ? [row] : []
   })
@@ -500,7 +500,7 @@ async function mergeObservedShippingOptionFrontiers(
   const liveByCoordinate = new Map(
     liveRows.map((row) => [row.coordinate, row] as const)
   )
-  const retainedEventIds = uniqueStrings(
+  const retainedEventIds = sortedUniqueStrings(
     signedEventsFromShippingOptionFrontiers(selectedRows).map(
       (event) => event.id
     )
@@ -662,7 +662,7 @@ async function loadShippingDeletionFallback(): Promise<{
   }
 
   const events = new Map<string, SignedPublicNostrEvent>()
-  for (const key of uniqueStrings(eventKeys)) {
+  for (const key of sortedUniqueStrings(eventKeys)) {
     const raw = storage.getItem(key)
     // A concurrent writer may replace a pending snapshot with per-event keys,
     // or a migrator may remove a covered key. Never authorize from a torn
@@ -681,7 +681,7 @@ async function loadShippingDeletionFallback(): Promise<{
     events.set(event.id, event)
   }
 
-  for (const key of uniqueStrings(pendingKeys)) {
+  for (const key of sortedUniqueStrings(pendingKeys)) {
     const raw = storage.getItem(key)
     if (raw === null) {
       throw new Error("Fixed shipping deletion fallback changed during read")
@@ -709,7 +709,7 @@ async function loadShippingDeletionFallback(): Promise<{
     events: Array.from(events.values()).sort((a, b) =>
       a.id.localeCompare(b.id)
     ),
-    pendingKeys: uniqueStrings(pendingKeys),
+    pendingKeys: sortedUniqueStrings(pendingKeys),
   }
 }
 
@@ -731,7 +731,9 @@ function storeShippingDeletionFallback(
   }
 
   const events = signedDeletionEventsFromShippingTombstones(rows)
-  const expectedEventIds = uniqueStrings(rows.map((row) => row.deletionEventId))
+  const expectedEventIds = sortedUniqueStrings(
+    rows.map((row) => row.deletionEventId)
+  )
   if (
     events.length !== expectedEventIds.length ||
     events.some((event) => !expectedEventIds.includes(event.id))
@@ -765,10 +767,10 @@ function removeShippingDeletionFallback(
 ): void {
   const storage = getShippingDeletionFallbackStorage()
   if (!storage) return
-  for (const eventId of uniqueStrings(eventIds)) {
+  for (const eventId of sortedUniqueStrings(eventIds)) {
     storage.removeItem(`${SHIPPING_TOMBSTONE_FALLBACK_EVENT_PREFIX}${eventId}`)
   }
-  for (const key of uniqueStrings(pendingKeys)) {
+  for (const key of sortedUniqueStrings(pendingKeys)) {
     if (!key.startsWith(SHIPPING_TOMBSTONE_FALLBACK_PENDING_PREFIX)) {
       throw new Error("Invalid fixed shipping deletion fallback key")
     }
@@ -873,7 +875,9 @@ async function persistPrimaryShippingTombstones(
   rows: CachedProductTombstone[]
 ): Promise<void> {
   const events = signedDeletionEventsFromShippingTombstones(rows)
-  const expectedEventIds = uniqueStrings(rows.map((row) => row.deletionEventId))
+  const expectedEventIds = sortedUniqueStrings(
+    rows.map((row) => row.deletionEventId)
+  )
   if (
     events.length !== expectedEventIds.length ||
     events.some((event) => !expectedEventIds.includes(event.id))
@@ -892,7 +896,7 @@ async function persistPrimaryShippingTombstones(
   )
   await storeCachedShippingTombstones(rowsToPersist)
   const persistedRows = await loadPrimaryShippingTombstones(
-    uniqueStrings(rowsToPersist.map((row) => row.id))
+    sortedUniqueStrings(rowsToPersist.map((row) => row.id))
   )
   if (
     rowsToPersist.some(
@@ -911,7 +915,7 @@ async function storeCachedShippingTombstones(
 ): Promise<void> {
   if (rows.length === 0) return
   if (shippingTestOverrides.putCachedDeletionTombstones) {
-    const ids = uniqueStrings(rows.map((row) => row.id))
+    const ids = sortedUniqueStrings(rows.map((row) => row.id))
     const existingRows = shippingTestOverrides.getCachedDeletionTombstones
       ? await loadPrimaryShippingTombstones(ids)
       : []
@@ -925,7 +929,7 @@ async function storeCachedShippingTombstones(
     return
   }
 
-  const ids = uniqueStrings(rows.map((row) => row.id))
+  const ids = sortedUniqueStrings(rows.map((row) => row.id))
   const priorRows = await loadPrimaryShippingTombstones(ids)
   await storeCachedShippingTombstonesTransaction(
     { isValidCachedShippingTombstone },
@@ -1234,7 +1238,7 @@ export async function getShippingOptionsByCoordinatesDetailed(
         true
       )
       const signedEvents = retained.shippingEvents
-      const targetIds = uniqueStrings([
+      const targetIds = sortedUniqueStrings([
         ...coordinates.map(shippingTombstoneIdForAddress),
         ...signedEvents.map((event) =>
           shippingTombstoneIdForEvent(event.pubkey, event.id)
@@ -1450,7 +1454,7 @@ async function readShippingOptionsByCoordinates(
         relayUrls,
         SHIPPING_DELETION_READ_LIMIT
       )
-      const eventIds = uniqueStrings([
+      const eventIds = sortedUniqueStrings([
         ...retainedEventIds,
         ...observedShippingOptionEvents(
           observedShippingEvents,
@@ -1497,7 +1501,7 @@ async function readShippingOptionsByCoordinates(
   )
 
   const shippingEvents = batchResults.flatMap((result) => result.shippingEvents)
-  const deletionTargetIds = uniqueStrings([
+  const deletionTargetIds = sortedUniqueStrings([
     ...Array.from(requested, shippingTombstoneIdForAddress),
     ...batchResults.flatMap((result) =>
       result.deletionEventIds.map((eventId) =>

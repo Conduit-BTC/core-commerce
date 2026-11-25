@@ -12,6 +12,11 @@
  * still refused, now with an error that says why; the same request in the same
  * mode still returns the one saved confirmation.
  *
+ * Known issues batch 13 (item 3): every other refusal of a saved paid
+ * confirmation was still that catch-all message. Each now says why: unreadable,
+ * another account, different tags or contents (same order, invoice and
+ * amount), and so on. What is refused is unchanged.
+ *
  * The real inbox store on in-memory IndexedDB, with a signer holding a
  * throwaway key. Nothing is published.
  */
@@ -113,3 +118,77 @@ test("the same paid confirmation asked for in another delivery mode is refused w
   )
   expect(await database.commerceInboxDeliveries.toArray()).toEqual(saved)
 })
+
+const refusals: [
+  string,
+  (database: ConduitDB) => Promise<unknown>,
+  PublishMerchantOrderMessageInput,
+  string,
+][] = [
+  [
+    "different tags",
+    async () => undefined,
+    {
+      ...confirmation("buyer_and_self"),
+      tags: [
+        ["status", "paid"],
+        ["note", "later"],
+      ],
+    },
+    "has different tags from this update",
+  ],
+  [
+    "different contents",
+    async () => undefined,
+    {
+      ...confirmation("buyer_and_self"),
+      payload: { status: "paid", evidence: "merchant_wallet", note: "later" },
+    },
+    "has different contents from this update",
+  ],
+  [
+    "an unreadable record",
+    (database) =>
+      database.commerceInboxDeliveries.toCollection().modify((row) => {
+        row.value = { ...row.value, nonce: new Uint8Array(12) }
+      }),
+    confirmation("buyer_and_self"),
+    "could not be read",
+  ],
+  [
+    "another account's record",
+    (database) =>
+      database.commerceInboxDeliveries.toCollection().modify((row) => {
+        row.accountPubkey = "d".repeat(64)
+      }),
+    confirmation("buyer_and_self"),
+    "belongs to another account",
+  ],
+]
+
+test.each(refusals)(
+  "a saved paid confirmation refused for %s says why",
+  async (_name, change, input, reason) => {
+    const { store, database } = openStore()
+    await getPaidInvoiceConfirmationRumor(
+      confirmation("buyer_and_self"),
+      store,
+      () => {}
+    )
+    await change(database)
+
+    const refusal = await getPaidInvoiceConfirmationRumor(
+      input,
+      store,
+      () => {}
+    ).then(
+      () => "returned",
+      (error: Error) => error.message
+    )
+
+    // Was: "Saved paid confirmation binding changed" for every case.
+    expect(refusal).toBe(
+      `This order's saved paid update ${reason}, so it was not sent again.`
+    )
+  }
+)

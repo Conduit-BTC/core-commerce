@@ -7,8 +7,8 @@ import {
   cloneJob,
   listingCoordinate,
   sameRelayPlan,
-  sameSignedEvent,
 } from "../../protocol/shipping/local-product-shipping-job"
+import { sameSignedPublicEvent } from "../../protocol/kernel"
 import { db } from "./database"
 import { currentProductWriteRevision } from "./local-product-coordinate-lock"
 
@@ -109,7 +109,7 @@ export function createDexieProductShippingOutboxRepository(helpers: {
           if (!context) throw new Error("Shipping delivery job is missing")
           const current = context.shippingJob
           if (
-            !sameSignedEvent(current.signedEvent, expected.signedEvent) ||
+            !sameSignedPublicEvent(current.signedEvent, expected.signedEvent) ||
             !sameRelayPlan(current.relayUrls, expected.relayUrls) ||
             !current.relayUrls.includes(relayUrl)
           ) {

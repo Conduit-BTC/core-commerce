@@ -19,6 +19,7 @@ import type { OwnerRelayListEvidenceRepository } from "../runtime/owner-relay-li
 import { getConfiguredIsolatedE2eRelayUrl } from "../runtime/relay-settings"
 import { tryNormalizeRelayUrl } from "../../protocol/network"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
+import { normalizeHexPubkey } from "../../protocol/kernel/pubkey"
 import {
   cloneJob,
   cloneRelayTargets,
@@ -203,9 +204,9 @@ function normalizeShippingPrerequisiteIds(
   return ids
 }
 
-function normalizeMerchantPubkey(raw: string): string {
-  const normalized = raw.trim().toLowerCase()
-  if (!/^[0-9a-f]{64}$/.test(normalized)) {
+function requireMerchantPubkey(raw: string): string {
+  const normalized = normalizeHexPubkey(raw)
+  if (!normalized) {
     throw new Error("Product listing delivery requires a valid merchant pubkey")
   }
   return normalized
@@ -416,7 +417,7 @@ export function prepareProductListingDeliveryJob(
   input: PersistProductListingDeliveryInput,
   options: ProductListingDeliveryOptions = {}
 ): ProductListingDeliveryJob {
-  const merchantPubkey = normalizeMerchantPubkey(input.merchantPubkey)
+  const merchantPubkey = requireMerchantPubkey(input.merchantPubkey)
   assertSignedProductFamily({
     merchantPubkey,
     signedEvents: input.signedEvents,
@@ -952,7 +953,7 @@ export async function getRejectedProductListingDeliveries(
   merchantPubkey: string,
   options: ProductListingDeliveryOptions = {}
 ): Promise<ProductListingDeliveryJob[]> {
-  const normalizedPubkey = normalizeMerchantPubkey(merchantPubkey)
+  const normalizedPubkey = requireMerchantPubkey(merchantPubkey)
   const repository = getRepository(options)
   if (!repository.listFailed) {
     throw new Error("Product listing outbox cannot inspect failed jobs")

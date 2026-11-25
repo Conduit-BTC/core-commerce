@@ -1,6 +1,6 @@
 // Product listing delivery jobs: the exact clones, the immutable-intent comparisons and the replay-attempt step the outbox relies on.
 
-import type { SignedPublicNostrEvent } from "../kernel"
+import { sameSignedPublicEvent, type SignedPublicNostrEvent } from "../kernel"
 import type {
   ProductListingDeliveryJob,
   ProductListingRelayDeliveryStatus,
@@ -9,7 +9,6 @@ import type {
 import {
   cloneRelayDelivery,
   cloneSignedEvent,
-  signedEventMatches,
 } from "./product-deletion-delivery-job"
 
 export function cloneRelayTargets(
@@ -42,7 +41,7 @@ export function signedEventsMatch(
   return (
     left.length === right.length &&
     left.every((event, index) =>
-      right[index] ? signedEventMatches(event, right[index]) : false
+      right[index] ? sameSignedPublicEvent(event, right[index]) : false
     )
   )
 }

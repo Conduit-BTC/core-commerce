@@ -66,7 +66,8 @@ import {
   type MerchantTrustSocialSummary,
   type RetainedOwnFollowListSnapshot,
 } from "../../protocol/identity/follow-list"
-import { normalizeHexPubkey } from "../../protocol/kernel/replaceable-safety"
+import { normalizeHexPubkey } from "../../protocol/kernel/pubkey"
+import { cloneSignedEvent } from "../../protocol/catalog/product-deletion-delivery-job"
 
 export interface FollowListAuthorRead {
   pubkey: string
@@ -166,15 +167,6 @@ function throwIfFollowReadAborted(signal?: AbortSignal): void {
   const error = new Error("The operation was aborted.")
   error.name = "AbortError"
   throw error
-}
-
-function cloneSignedEvent(
-  event: SignedPublicNostrEvent
-): SignedPublicNostrEvent {
-  return {
-    ...event,
-    tags: event.tags.map((tag) => [...tag]),
-  }
 }
 
 function cloneOwnContactListSnapshot(
