@@ -136,12 +136,21 @@ say `apps/`). Summary, so the sections can be read as history:
   sent, when the seller app's client or NIP-89 tag settings changed between
   staging and the retry ("has different tags from this update"). Options:
   re-stage it with the current tags, or keep refusing (the guard is kept).
-- Next to fix: the checkout screen leftovers (pay now's session change
-  keeping the address, a second consume after a rejected navigation, a
-  second `?intent=zap` ignored, a quote that never goes stale with time, the
-  recovery lookup on every cart change, double checks, dead bits) and small
-  engine items (`preserveStrongestOwnFollowList` time stamp, identical relay
-  authority bodies, identical status branches, unread test overrides).
+- Fixed 2026-11-26 (known-issues-14): pay now keeping the buyer's address
+  in session storage after a session change (cleared once the order is on a
+  relay; pinned T1 updated); a second `?intent=zap` ignored; a quote never
+  going stale with time (a boundary at the rate's expiry; an open checkout
+  now refreshes the rate about every 5 minutes); the saved-order recovery
+  lookup on every cart change; the signer-lost zap out drop and the
+  evidence-checking test written twice; `CheckoutMode`'s `"checkout"`,
+  `guestZapMode` and orphan comments; `preserveStrongestOwnFollowList`'s
+  time stamp; the identical relay transport filters and owner relay list
+  reads (merged); an identical status branch; five unread test overrides.
+  Already fixed: the second consume after a rejected navigation (batch 5).
+- Next to fix: pay now sending as a guest when a signed-in account's signer
+  is not ready; order first keeping the shipping draft after an
+  accepted-then-failed publish; a receipt-only recovery write emptying
+  recorded evidence; small leftovers.
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
