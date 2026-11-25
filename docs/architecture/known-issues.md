@@ -62,13 +62,23 @@ say `apps/`). Summary, so the sections can be read as history:
   two seller Lightning-address normalisers were already one rule
   (`9825d471`; the shop's `normalizeMerchantLnurlAddress` is an identical
   copy).
-- Next to fix (no decision needed): order summary mixes sats and msats and
-  keeps `accepted`/`paymentConfirmed` after a cancellation
-  (`order-summary.ts`); pay-now's failure branch after relay acceptance
-  neither clears the recovery marker nor starts payment (pinned T1); order
-  delivery durability (`recordPrivateDelivery` claim checks); a relay
-  accepting after the 60 s limit; listing delivery's concurrent relay pairs
-  after a failure.
+- Fixed 2026-11-26 (known-issues-5): the order summary mixing sats and
+  msats and defaulting to USD; a cart failure after relay acceptance leaving
+  checkout stuck (the recovery marker and Continue payment were already the
+  right end state); private delivery records without a claim-owner check,
+  the claim released by a first leg, and an unacknowledged replay replacing
+  a saved acknowledged outcome; a relay accepting after the 60 s limit (the
+  buyer's own copy and companion notice now start in that tab; not if the
+  tab closed first).
+- Next to fix (no decision needed): the seller's "Awaiting invoice" count
+  includes cancelled and completed orders (`useMerchantOrders.ts`); listing
+  delivery's concurrent relay pairs after a failure; pay now's
+  accepted-order failure branch leaves the shipping draft in session
+  storage.
+- Decision for the owner (new): `accepted` and `paymentConfirmed` in the
+  order summary stay true after a cancellation, as the status rules intend
+  (recommended: keep; making them false hides a refund owed and changes the
+  buyer's actions).
 - Decision for the owner (new): tell the shopper when a cart line could not
   be read and was set aside?
 
