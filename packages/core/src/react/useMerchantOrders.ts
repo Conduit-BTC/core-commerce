@@ -65,14 +65,6 @@ export const merchantOrderQueryKeys = {
     "merchant-products-live",
     merchantPubkey ?? "none",
   ],
-  orderMessages: (merchantPubkey: string | null) => [
-    "merchant-order-messages",
-    merchantPubkey ?? "none",
-  ],
-  orderMessagesLive: (merchantPubkey: string | null) => [
-    "merchant-order-messages-live",
-    merchantPubkey ?? "none",
-  ],
   stockJournal: (
     merchantPubkey: string | null,
     orderId: string | undefined
@@ -370,17 +362,6 @@ export function useMerchantOrders() {
     [conversations]
   )
 
-  const invalidateOrderQueries = useCallback(async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: merchantOrderQueryKeys.orderMessages(pubkey),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: merchantOrderQueryKeys.orderMessagesLive(pubkey),
-      }),
-    ])
-  }, [pubkey, queryClient])
-
   const invalidateProductQueries = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({
@@ -434,7 +415,6 @@ export function useMerchantOrders() {
     productSearchIndex,
     awaitingInvoiceCount,
     activeFulfillmentCount,
-    invalidateOrderQueries,
     invalidateProductQueries,
   }
 }

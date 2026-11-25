@@ -130,9 +130,15 @@ const NWC_BALANCE_TIMEOUT_MS = 10_000
 const NWC_PAYMENT_RELAY_CONNECT_TIMEOUTS_MS = [10_000, 15_000, 20_000] as const
 /** A payment waits for a wallet refresh no longer than its last relay connect. */
 const NWC_PAYMENT_WARM_WAIT_MS = 20_000
+/** An unreachable wallet a screen shows is tried again after this long. */
+const NWC_REWARM_DELAY_MS = 15_000
+/** What the wallet shows when its relay cannot be reached. */
+const NWC_RELAY_UNREACHABLE_MESSAGE =
+  "Couldn't reach this wallet's relay. Trying again."
 
 let clientFactory: NwcSessionClientFactory = createSdkNwcClient
 let paymentWarmWaitMs = NWC_PAYMENT_WARM_WAIT_MS
+let rewarmDelayMs = NWC_REWARM_DELAY_MS
 
 export class BuyerNwcSession {
   private connection: NwcConnection | null = null
@@ -145,6 +151,7 @@ export class BuyerNwcSession {
   private version = 0
   private balanceRefreshVersion = 0
   private budgetRefreshVersion = 0
+  private rewarmTimer: ReturnType<typeof setTimeout> | null = null
 
   setConnection(connection: NwcConnection | null): NwcSessionSnapshot {
     const nextKey = connection ? getConnectionKey(connection) : null
@@ -153,6 +160,7 @@ export class BuyerNwcSession {
       return this.snapshot
     }
 
+    this.clearRewarm()
     this.resetClient()
     this.warmPromise = null
     this.balancePromise = null
@@ -349,9 +357,10 @@ export class BuyerNwcSession {
           status: "unreachable",
           connection: this.connection,
           lastWarmAt: Date.now(),
-          error: reason,
+          error: NWC_RELAY_UNREACHABLE_MESSAGE,
         }
         this.notify()
+        this.scheduleRewarm(this.version)
 
         return {
           status: "pre_publish_failed",
@@ -371,6 +380,7 @@ export class BuyerNwcSession {
   }
 
   close(): void {
+    this.clearRewarm()
     this.client?.close()
     this.client = null
     this.connection = null
@@ -382,6 +392,26 @@ export class BuyerNwcSession {
     this.budgetRefreshVersion += 1
     this.snapshot = disconnectedSnapshot()
     this.notify()
+  }
+
+  /**
+   * Freshness-aware balance read for route mounts: a balance and budget the
+   * wallet reported within `maxAgeMs` are reused instead of asking it again.
+   * A payment clears them, and an explicit refresh calls `refreshBalance`.
+   */
+  refreshBalanceIfStale(maxAgeMs: number): Promise<NwcSessionSnapshot> {
+    const { info, balance, budget } = this.snapshot
+    const fresh = (
+      state: NwcSessionBalanceState | NwcSessionBudgetState,
+      method: string
+    ) =>
+      !info?.methods.includes(method) ||
+      ((state.status === "available" || state.status === "unavailable") &&
+        state.fetchedAt !== null &&
+        Date.now() - state.fetchedAt <= maxAgeMs)
+    if (info && fresh(balance, "get_balance") && fresh(budget, "get_budget"))
+      return Promise.resolve(this.snapshot)
+    return this.refreshBalance()
   }
 
   refreshBalance(): Promise<NwcSessionSnapshot> {
@@ -482,7 +512,10 @@ export class BuyerNwcSession {
         balance: {
           ...this.snapshot.balance,
           status: "error",
-          error: getErrorMessage(error, "Could not refresh wallet balance."),
+          error: getNwcSessionErrorMessage(
+            error,
+            "Could not refresh wallet balance."
+          ),
         },
       }
       this.notify()
@@ -554,7 +587,10 @@ export class BuyerNwcSession {
         budget: {
           ...this.snapshot.budget,
           status: "error",
-          error: getErrorMessage(error, "Could not refresh wallet budget."),
+          error: getNwcSessionErrorMessage(
+            error,
+            "Could not refresh wallet budget."
+          ),
         },
       }
       this.notify()
@@ -608,12 +644,13 @@ export class BuyerNwcSession {
         balance: this.snapshot.balance,
         budget: this.snapshot.budget,
         lastWarmAt: Date.now(),
-        error: getErrorMessage(
+        error: getNwcSessionErrorMessage(
           error,
           "Wallet saved, but its NWC relay is currently unreachable."
         ),
       }
       this.notify()
+      this.scheduleRewarm(version)
     }
 
     return this.snapshot
@@ -675,6 +712,29 @@ export class BuyerNwcSession {
 
   private notify(): void {
     for (const listener of this.listeners) listener(this.snapshot)
+  }
+
+  /**
+   * A wallet left unreachable while a screen shows it is tried again, so it
+   * does not stay "Unavailable" until the page is reloaded. Nothing runs
+   * once no screen listens or the connection changed.
+   */
+  private scheduleRewarm(version: number): void {
+    if (this.rewarmTimer || this.listeners.size === 0) return
+    this.rewarmTimer = setTimeout(() => {
+      this.rewarmTimer = null
+      if (
+        this.version === version &&
+        this.snapshot.status === "unreachable" &&
+        this.listeners.size > 0
+      )
+        void this.warm()
+    }, rewarmDelayMs)
+  }
+
+  private clearRewarm(): void {
+    if (this.rewarmTimer) clearTimeout(this.rewarmTimer)
+    this.rewarmTimer = null
   }
 }
 
@@ -739,15 +799,35 @@ async function connectNwcRelays(
     timeoutMs
   )
 
-  await withTimeout(
-    Promise.any(
-      connection.relays.map((relay) =>
-        pool.ensureRelay!(relay, { connectionTimeout: timeoutMs })
-      )
-    ),
-    timeoutMs + 1_000,
-    "relay_connect"
-  )
+  try {
+    await withTimeout(
+      Promise.any(
+        connection.relays.map((relay) =>
+          pool.ensureRelay!(relay, { connectionTimeout: timeoutMs })
+        )
+      ),
+      timeoutMs + 1_000,
+      "relay_connect"
+    )
+  } catch {
+    // Promise.any's own message differs by browser ("No Promise in
+    // Promise.any was resolved", "All promises were rejected", or none).
+    throw new NwcRelayUnreachableError()
+  }
+}
+
+class NwcRelayUnreachableError extends Error {
+  constructor() {
+    super(NWC_RELAY_UNREACHABLE_MESSAGE)
+    this.name = "NwcRelayUnreachableError"
+  }
+}
+
+/** A wallet error as the wallet card shows it: never a raw transport message. */
+function getNwcSessionErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof NwcRelayUnreachableError || isNwcPrePublishError(error))
+    return NWC_RELAY_UNREACHABLE_MESSAGE
+  return getErrorMessage(error, fallback) || fallback
 }
 
 function parseGetBalanceMsats(result: Nip47GetBalanceResponse): number {
@@ -767,7 +847,8 @@ function parseGetBudgetState(
     !("used_budget" in result) ||
     !("total_budget" in result)
   ) {
-    return unavailableBudgetState()
+    // Read now: the wallet reports no budget for this connection.
+    return { ...unavailableBudgetState(), fetchedAt: Date.now() }
   }
 
   const usedMsats = readFiniteNumber(result, "used_budget")
@@ -944,5 +1025,8 @@ export const __buyerNwcSessionTestInternals = {
   },
   __setPaymentWarmWaitMs(ms: number | null): void {
     paymentWarmWaitMs = ms ?? NWC_PAYMENT_WARM_WAIT_MS
+  },
+  __setRewarmDelayMs(ms: number | null): void {
+    rewarmDelayMs = ms ?? NWC_REWARM_DELAY_MS
   },
 }

@@ -320,12 +320,6 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
         try {
           await Promise.all([
             queryClient.invalidateQueries({
-              queryKey: ["merchant-order-messages", pubkey],
-            }),
-            queryClient.invalidateQueries({
-              queryKey: ["merchant-order-messages-live", pubkey],
-            }),
-            queryClient.invalidateQueries({
               queryKey: ["merchant-conversations-live", pubkey],
             }),
             queryClient.invalidateQueries({

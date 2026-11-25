@@ -42,7 +42,9 @@ import {
 import {
   deriveMerchantOrderStockView,
   deriveMerchantOrderView,
+  getSelectedOrderNotice,
   normalizeInvoiceCurrencyChoice,
+  type MerchantOrderNotice,
   type MerchantReopenInput,
   type StockDeliveryState,
 } from "../protocol/orders/merchant-order-view"
@@ -102,7 +104,6 @@ export function useMerchantOrder(
     merchantProfileQuery,
     weblnAvailable,
     orderProductsQuery,
-    invalidateOrderQueries,
     invalidateProductQueries,
   } = orders
   const [orderDetailsOpen, setOrderDetailsOpen] = useState(false)
@@ -299,7 +300,8 @@ export function useMerchantOrder(
     enabled: !!pubkey && !!acceptedInventory,
     refetchInterval: (query) => (query.state.data ? 5_000 : false),
   })
-  const [inventoryNotice, setInventoryNotice] = useState("")
+  const [inventoryNotice, setInventoryNotice] =
+    useState<MerchantOrderNotice | null>(null)
   const selectedOrderCurrency =
     selectedOrderMessage?.type === "order"
       ? selectedOrderMessage.payload.currency
@@ -460,7 +462,12 @@ export function useMerchantOrder(
     sessionStockDecisionKeys,
     lock: orderActionLockRef,
     stores: fulfilmentStores,
-    setInventoryNotice,
+    setInventoryNotice: (message) =>
+      setInventoryNotice(
+        selectedStockDecisionId
+          ? { orderKey: selectedStockDecisionId, message }
+          : null
+      ),
     setStockDelivery,
     updateSessionStockDecisionKeys: setSessionStockDecisionKeys,
     flash,
@@ -476,7 +483,6 @@ export function useMerchantOrder(
         queryKey: merchantOrderQueryKeys.stockJournal(merchantPubkey, orderId),
       }),
     refreshProducts: invalidateProductQueries,
-    refreshOrderHistory: invalidateOrderQueries,
   }
 
   return {
@@ -490,7 +496,10 @@ export function useMerchantOrder(
     stockView,
     acceptedInventory,
     inventoryAcceptanceConflict,
-    inventoryNotice,
+    inventoryNotice: getSelectedOrderNotice(
+      inventoryNotice,
+      selectedStockDecisionId
+    ),
     acceptedOrderNotice,
     setAcceptedOrderNotice,
     acceptedInvoiceCheckpointFailure,

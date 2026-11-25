@@ -76,6 +76,7 @@ import {
 } from "../packages/core/src/internal"
 import { buildMerchantConversationSummaries } from "../packages/core/src/protocol/orders/order-conversation-projections"
 import { hasUnpublishedAcceptedInventory } from "../packages/core/src/engine/merchant/merchant-order-acceptance"
+import { getSelectedOrderNotice } from "../packages/core/src/protocol/orders/merchant-order-view"
 import { parsePrivateOrderProductFields } from "../packages/core/src/protocol/catalog/product-event"
 import type { CommerceProductRecord } from "../packages/core/src/protocol/catalog/product-selection"
 import {
@@ -494,9 +495,6 @@ async function render(orderId: string, options: RenderOptions = {}) {
     },
     refreshProducts: async () => {
       world.refreshes.push("products")
-    },
-    refreshOrderHistory: async () => {
-      world.refreshes.push("order-history")
     },
     deps: world.deps,
   }
@@ -933,7 +931,9 @@ describe("T3 sending and resending an invoice", () => {
     expect(world.invoiceStore.rows.size).toBe(1)
   })
 
-  it("PINNED: a second invoice, a guest order and an ineligible order all fail with the source's generic message, and nothing is sent", async () => {
+  // Was PINNED as "all fail with the source's generic message" (known issues
+  // batch 2): each refusal now says why; nothing is sent either way.
+  it("a second invoice, a guest order and an ineligible order are refused with their own reason, and nothing is sent", async () => {
     const { orderId } = await placeOrder([{ quantity: 1 }])
     await accept(orderId)
     await createMerchantOrderInvoice(
@@ -942,15 +942,13 @@ describe("T3 sending and resending an invoice", () => {
       manualForm(bolt11())
     )
     const sent = invoiceRequests().length
-    // The module says "An invoice was already sent for this order."; the
-    // merchant sees only the allowlisted message for the source.
     await expect(
       createMerchantOrderInvoice(
         (await render(orderId)).scope,
         "manual",
         manualForm(bolt11(8))
       )
-    ).rejects.toThrow(MANUAL_ERROR)
+    ).rejects.toThrow("An invoice was already sent for this order.")
 
     const guest = await placeOrder([{ quantity: 1 }], {
       buyerIdentityKind: "guest_ephemeral",
@@ -966,7 +964,9 @@ describe("T3 sending and resending an invoice", () => {
         "manual",
         manualForm(bolt11())
       )
-    ).rejects.toThrow(MANUAL_ERROR)
+    ).rejects.toThrow(
+      "This order has no confirmed Nostr reply inbox. Follow up using the contact details on the order."
+    )
 
     const pending = await placeOrder([{ quantity: 1 }])
     const pendingView = await render(pending.orderId)
@@ -977,7 +977,7 @@ describe("T3 sending and resending an invoice", () => {
         "manual",
         manualForm(bolt11())
       )
-    ).rejects.toThrow(MANUAL_ERROR)
+    ).rejects.toThrow("This order is not eligible for an invoice.")
 
     expect(invoiceRequests()).toHaveLength(sent)
     expect(world.invoiceStore.rows.size).toBe(1)
@@ -1398,14 +1398,62 @@ describe("T6b shipped by another client without paid (triage 7)", () => {
 // --- T7 ---------------------------------------------------------------------
 
 describe("T7 retrying the acceptance publication", () => {
-  it("PINNED: a failed listing publish during acceptance is swallowed; the notice still says saved", async () => {
+  // Was PINNED as "swallowed; the notice still says saved" (known issues
+  // batch 2): core keeps a refused listing publish for retry without
+  // throwing, so the notice never asked for the retry.
+  it("a listing publish that fails during acceptance or a cancel says it needs retry", async () => {
     const { orderId } = await placeOrder([{ quantity: 2 }])
     world.publishProductResult = false
     await accept(orderId)
     expect(world.revisions).toHaveLength(1)
     expect(world.notices).toEqual([
       "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
+      "Accepted locally. Inventory publication needs retry.",
     ])
+
+    await advanceMerchantOrderStatus((await render(orderId)).scope, {
+      nextStatus: "cancelled",
+    })
+    expect(world.notices.slice(-2)).toEqual([
+      "Reserved stock released on this device. Signing and delivery may still be pending.",
+      "Reserved stock released locally. Inventory publication needs retry.",
+    ])
+  })
+
+  it("a listing publish that succeeds adds no retry notice", async () => {
+    const { orderId } = await placeOrder([{ quantity: 2 }])
+    await accept(orderId)
+    expect(world.notices).toEqual([
+      "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
+    ])
+  })
+
+  it("takes the order action lock: refused while another action runs, and blocks one while it runs", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    world.publishProductResult = false
+    await accept(orderId)
+    world.publishProductResult = true
+
+    const busy = "Another order action is already in progress."
+    let [first, second] = [await render(orderId), await render(orderId)]
+    const cancelling = advanceMerchantOrderStatus(first.scope, {
+      nextStatus: "cancelled",
+    })
+    expect(
+      await failureOf(retryMerchantAcceptancePublication(second.scope))
+    ).toBe(busy)
+    await cancelling
+
+    ;[first, second] = [await render(orderId), await render(orderId)]
+    const retrying = retryMerchantAcceptancePublication(first.scope)
+    expect(
+      await failureOf(
+        advanceMerchantOrderStatus(second.scope, { nextStatus: "cancelled" })
+      )
+    ).toBe(busy)
+    await retrying
+    expect(world.lock.current).toBe(false)
+    expect(await inventoryStock(names[0]!)).toBe(5)
   })
 
   it("republishes the same signed revision, debits nothing, and sends the same acceptance again", async () => {
@@ -1425,7 +1473,7 @@ describe("T7 retrying the acceptance publication", () => {
     expect(again!.inventoryAcceptanceAt).toBe(first!.inventoryAcceptanceAt)
     expect(history(orderId).at(-1)!.id).toBe(firstAcceptance.id)
     expect(world.notices.at(-1)).toBe("Accepted inventory updates published.")
-    expect(world.refreshes.at(-1)).toBe("order-history")
+    expect(world.lock.current).toBe(false)
   })
 
   it("does not tell the buyer again once the order is paid", async () => {
@@ -1494,6 +1542,52 @@ describe("T7b when the screen offers the acceptance retry (2026-11-25 paid-run f
       { status: "paid", evidence: "merchant_confirmation" },
     ])
     expect(await retryOffered(orderId)).toBe(false)
+  })
+})
+
+describe("T7c the inventory notice belongs to its order (known issues batch 2)", () => {
+  it("an accept's notice shows on that order only, not on the next one selected", async () => {
+    const first = await placeOrder([{ quantity: 1 }])
+    const second = await placeOrder([{ quantity: 1 }])
+    // The screen keys a notice by the order its action ran on.
+    const keyOf = async (orderId: string) =>
+      `${merchant}:${(await render(orderId)).selected!.id}`
+    await accept(first.orderId)
+    const notice = {
+      orderKey: await keyOf(first.orderId),
+      message: world.notices.at(-1)!,
+    }
+
+    expect(getSelectedOrderNotice(notice, await keyOf(first.orderId))).toBe(
+      notice.message
+    )
+    expect(getSelectedOrderNotice(notice, await keyOf(second.orderId))).toBe("")
+    expect(getSelectedOrderNotice(notice, null)).toBe("")
+  })
+})
+
+describe("order refreshes (known issues batch 2)", () => {
+  // The Orders screen reads orders from the commerce inbox, which each
+  // publish writes to. The `merchant-order-messages(-live)` queries it used
+  // to refresh after every action had no reader, so the refreshes did nothing.
+  it("no shipping source refreshes the order message queries nothing reads", async () => {
+    const root = new URL("../", import.meta.url).pathname
+    const found: string[] = []
+    for (const pattern of [
+      "packages/*/src/**/*.{ts,tsx}",
+      "templates/*/src/**/*.{ts,tsx}",
+      "conduit/*/src/**/*.{ts,tsx}",
+    ]) {
+      for await (const path of new Bun.Glob(pattern).scan({ cwd: root })) {
+        if (
+          (await Bun.file(root + path).text()).includes(
+            "merchant-order-messages"
+          )
+        )
+          found.push(path)
+      }
+    }
+    expect(found).toEqual([])
   })
 })
 

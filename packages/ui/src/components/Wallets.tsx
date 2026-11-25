@@ -640,7 +640,7 @@ function WalletRow({
               {wallet.capabilities.includes("pay_invoice") ? (
                 isDefault ? (
                   <p className="text-sm text-[var(--text-secondary)]">
-                    Used for spending at checkout
+                    Default for spending
                   </p>
                 ) : (
                   <Button

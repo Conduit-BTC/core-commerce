@@ -437,3 +437,14 @@ export function isReopenConfirmationCurrent(
     currentReopenInput?.transition.payload.reopens ?? null
   return frozenCancellationId === currentCancellationId
 }
+
+/** An inventory notice, kept with the order whose action set it. */
+export type MerchantOrderNotice = { orderKey: string; message: string }
+
+/** The inventory notice to show for the selected order: only its own. */
+export function getSelectedOrderNotice(
+  notice: MerchantOrderNotice | null,
+  selectedOrderKey: string | null
+): string {
+  return notice && notice.orderKey === selectedOrderKey ? notice.message : ""
+}

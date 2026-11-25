@@ -36,8 +36,36 @@ const INVOICE_ACTION_ERROR_MESSAGES: Record<
     "Could not validate and send the pasted invoice. Check it and try again.",
 }
 
-function safeInvoiceActionError(source: MerchantInvoiceActionSource): Error {
-  return new Error(INVOICE_ACTION_ERROR_MESSAGES[source])
+/**
+ * Refusals this code writes itself, before or instead of asking a provider.
+ * They carry no invoice, address or credential, so the merchant sees them
+ * as they are; anything else becomes the source's message.
+ */
+const INVOICE_ACTION_REFUSALS = new Set([
+  "Merchant signer is not connected",
+  "No conversation selected",
+  "This order has no confirmed Nostr reply inbox. Follow up using the contact details on the order.",
+  "This order is not eligible for an invoice.",
+  "Amount must be greater than 0",
+  "Choose a receiving wallet in Wallets.",
+  "A valid profile Lightning address is required.",
+  "A browser wallet is not available.",
+  "The connected wallet must match the profile Lightning address.",
+  "Invoice is required.",
+  "An invoice was already sent for this order.",
+  "A saved invoice still needs delivery. Retry it before creating another.",
+  "The saved invoice was already accepted. Do not send it again.",
+  "The saved invoice has an unresolved delivery attempt. Check exact delivery recovery before sending again.",
+  "Another invoice action is already in progress.",
+])
+
+function safeInvoiceActionError(
+  source: MerchantInvoiceActionSource,
+  error: unknown
+): Error {
+  return error instanceof Error && INVOICE_ACTION_REFUSALS.has(error.message)
+    ? new Error(error.message)
+    : new Error(INVOICE_ACTION_ERROR_MESSAGES[source])
 }
 
 function resolveInvoiceSelection(
@@ -83,10 +111,10 @@ function resolveInvoiceSelection(
 }
 
 /**
- * Create the invoice from the chosen source, save it, then send it. Every
- * failure inside the lock becomes the source's allowlisted message, since
- * provider errors can carry invoices, addresses or credentials; the lock's
- * own refusal is not replaced.
+ * Create the invoice from the chosen source, save it, then send it. A
+ * refusal this code wrote is shown as it is; every other failure inside the
+ * lock becomes the source's message, since provider errors can carry
+ * invoices, addresses or credentials. The lock's own refusal is not replaced.
  */
 export function createMerchantOrderInvoice(
   scope: MerchantOrderScope,
@@ -109,7 +137,7 @@ export function createMerchantOrderInvoice(
       }
       assertBuyerHasNostrInbox(scope)
       if (!canSendInvoice) {
-        throw new Error("This order is not eligible for another invoice.")
+        throw new Error("This order is not eligible for an invoice.")
       }
       const amountSats = invoiceAmountSats ?? 0
       if (amountSats <= 0) {
@@ -126,11 +154,11 @@ export function createMerchantOrderInvoice(
         shouldContinue: () => isCurrentOrderAction(authority),
       })
       return { authority, invoiceScope, delivery }
-    } catch {
+    } catch (error) {
       // Provider errors can contain invoices, addresses, relay responses,
       // or wallet credentials. React Query retains errors, so only expose
       // an allowlisted content-free message at this boundary.
-      throw safeInvoiceActionError(source)
+      throw safeInvoiceActionError(source, error)
     }
   })
 }

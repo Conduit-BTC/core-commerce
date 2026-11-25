@@ -908,7 +908,7 @@ function OrdersWorkspace() {
                     retryInventoryMutation.isPending ? (
                       <Button
                         variant="outline"
-                        disabled={retryInventoryMutation.isPending}
+                        disabled={orderActionPending}
                         onClick={() => retryInventoryMutation.mutate()}
                       >
                         Retry acceptance publication

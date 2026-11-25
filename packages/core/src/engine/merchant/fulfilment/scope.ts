@@ -88,7 +88,6 @@ export interface MerchantOrderScope {
   ): Promise<void>
   refreshStockJournal(merchantPubkey: string, orderId: string): Promise<void>
   refreshProducts(): Promise<void>
-  refreshOrderHistory(): Promise<void>
   deps?: MerchantFulfilmentDependencies
 }
 
