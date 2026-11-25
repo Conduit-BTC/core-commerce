@@ -14,6 +14,7 @@ import {
   getCartReviewFingerprint,
   getMerchantAddedAt,
   materializeLines,
+  removeAllocatedBatches,
   sanitizeCartItemImage,
   selectCartItemSnapshot,
   takeId,
@@ -30,6 +31,7 @@ import {
 import type { StoredShoppingCart } from "../../protocol/cart/model"
 import { isRecord } from "../../protocol/kernel/replaceable-safety"
 import { admitPublicEvent } from "../relay/public-event-verification"
+import { getLocalStorage } from "../storage/browser-storage"
 import { markLegacyCutover } from "../storage/cart-store"
 import { db, subscribeToShoppingCartChanges } from "./database"
 
@@ -52,6 +54,19 @@ let resumeListenersInstalled = false
 let memoryRecord: CanonicalCartRecord | null = null
 let publishedRecord: CanonicalCartRecord | null = null
 let operationQueue: Promise<void> = Promise.resolve()
+/** The stored cart this tab's in-memory cart was taken from, and its batches. */
+let memoryFork: { migratedAt: number; batches: Set<string> } | null = null
+
+/**
+ * Batches bought from the in-memory cart that are still in the stored cart,
+ * kept in localStorage until a write takes them out, so a reload does not
+ * bring them back. Batch ids are never reused within one stored cart (its
+ * `migratedAt`), so these name exactly what was bought.
+ */
+type WaitingRemoval = { migratedAt: number; batches: string[] }
+const WAITING_REMOVALS_KEY = "conduit:cart-bought-batches:v1"
+const batchKey = (lineId: string, batchId: string) =>
+  JSON.stringify([lineId, batchId])
 
 function createEmptyRecord(migratedAt = Date.now()): CanonicalCartRecord {
   return {
@@ -398,7 +413,9 @@ function enqueue<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 async function refreshCanonical(): Promise<void> {
-  if (!snapshot.hydrated || snapshot.persistenceMode !== "persistent") return
+  if (!snapshot.hydrated) return
+  await removeWaitingFromStoredCart()
+  if (snapshot.persistenceMode !== "persistent") return
   try {
     publishRecord(await loadCanonicalRecord(), "persistent")
   } catch {
@@ -444,13 +461,14 @@ async function initialize(): Promise<void> {
       publishRecord(memoryRecord, "memory")
       return
     }
+    const current = (await removeWaitingFromStoredCart()) ?? record
     let restored: CanonicalCartRecord
     try {
-      restored = await restoreStoredRecord(record)
+      restored = await restoreStoredRecord(current)
     } catch (error) {
       if (!(error instanceof CartVerificationUnavailableError)) throw error
       // Keep the cart visible, with no action proof. Resume refresh can retry.
-      restored = parseStoredRecord(record)
+      restored = parseStoredRecord(current)
     }
     publishRecord(restored, "persistent")
     if (legacy.status !== "unsupported") {
@@ -487,7 +505,8 @@ export function subscribeToCartRepository(listener: () => void): () => void {
 
 export async function mutateCartWithFactory(
   createMutation: () => RecordMutation,
-  requireProductEvidence = true
+  requireProductEvidence = true,
+  purchase?: CartPurchaseClaim
 ): Promise<CartMutationResult> {
   await initializeCartRepository()
   return enqueue(async () => {
@@ -502,6 +521,7 @@ export async function mutateCartWithFactory(
         memoryRecord = record
         publishRecord(record, "memory")
       }
+      if (purchase) keepPurchaseRemoved(purchase)
       return { before, after: materializeLines(record.lines), changed }
     }
 
@@ -534,15 +554,7 @@ export async function mutateCartWithFactory(
       return { before, after, changed }
     } catch (error) {
       if (error instanceof CartVerificationUnavailableError) throw error
-      // Keep the cart usable in this tab without representing the fallback as
-      // durable or cross-tab safe.
-      unsubscribeFromCanonical?.()
-      unsubscribeFromCanonical = null
-      const record = cloneRecord(
-        publishedRecord ??
-          memoryRecord ??
-          createMemoryRecordFromSnapshot(snapshot.items)
-      )
+      const record = fallBackToMemory()
       before = materializeLines(record.lines)
       changed = mutation(record)
       if (changed) {
@@ -552,9 +564,137 @@ export async function mutateCartWithFactory(
       memoryRecord = record
       after = materializeLines(record.lines)
       publishRecord(record, "memory")
+      if (purchase) keepPurchaseRemoved(purchase)
       return { before, after, changed }
     }
   })
+}
+
+/**
+ * Storage failed: keep the cart usable in this tab, from the stored cart it
+ * showed last, without representing the fallback as durable or cross-tab
+ * safe. Which batches came from there is kept for purchases from it.
+ */
+function fallBackToMemory(): CanonicalCartRecord {
+  unsubscribeFromCanonical?.()
+  unsubscribeFromCanonical = null
+  if (publishedRecord && snapshot.persistenceMode === "persistent") {
+    memoryFork = {
+      migratedAt: publishedRecord.migratedAt,
+      batches: new Set(
+        publishedRecord.lines.flatMap((line) =>
+          line.batches.map((batch) => batchKey(line.id, batch.id))
+        )
+      ),
+    }
+  }
+  return cloneRecord(
+    publishedRecord ??
+      memoryRecord ??
+      createMemoryRecordFromSnapshot(snapshot.items)
+  )
+}
+
+function readWaitingRemovals(): WaitingRemoval[] {
+  try {
+    const raw = getLocalStorage()?.getItem(WAITING_REMOVALS_KEY)
+    const value: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(value)
+      ? value.filter(
+          (entry): entry is WaitingRemoval =>
+            isRecord(entry) &&
+            Number.isSafeInteger(entry.migratedAt) &&
+            Array.isArray(entry.batches) &&
+            entry.batches.every((key) => typeof key === "string")
+        )
+      : []
+  } catch {
+    return []
+  }
+}
+
+function writeWaitingRemovals(entries: WaitingRemoval[]): void {
+  try {
+    const storage = getLocalStorage()
+    if (entries.length === 0) storage?.removeItem(WAITING_REMOVALS_KEY)
+    else storage?.setItem(WAITING_REMOVALS_KEY, JSON.stringify(entries))
+  } catch {
+    // The queued write still tries a new entry once; later retries are lost.
+  }
+}
+
+/**
+ * A purchase from the in-memory cart: the bought batches that came from the
+ * stored cart are taken out of it too, next in the queue if storage works
+ * again, else on a later resume or load. Batches added while in memory were
+ * never stored. The order flow does not wait on the write.
+ */
+function keepPurchaseRemoved(purchase: CartPurchaseClaim): void {
+  const fork = memoryFork
+  if (!fork) return
+  const batches = purchase.allocations.flatMap(({ lineId, batches }) =>
+    batches
+      .map((batch) => batchKey(lineId, batch.id))
+      .filter((key) => fork.batches.has(key))
+  )
+  if (batches.length === 0) return
+  const entry = { migratedAt: fork.migratedAt, batches }
+  writeWaitingRemovals([...readWaitingRemovals(), entry])
+  void enqueue(() => removeWaitingFromStoredCart(entry))
+}
+
+/**
+ * Take the waiting bought batches out of the stored cart, whole: a batch
+ * never grows (an addition is a new batch), so it holds nothing that was not
+ * bought. Returns the stored value written, or null when nothing was written.
+ */
+async function removeWaitingFromStoredCart(
+  entry?: WaitingRemoval
+): Promise<StoredShoppingCart | null> {
+  const waiting = readWaitingRemovals()
+  const same = (other: WaitingRemoval) =>
+    JSON.stringify(other) === JSON.stringify(entry)
+  // localStorage may have refused the new entry; it is still tried once.
+  if (entry && !waiting.some(same)) waiting.push(entry)
+  if (waiting.length === 0) return null
+  let written: StoredShoppingCart | null
+  try {
+    written = await withCanonicalRecord(async (record, stored) => {
+      const bought = new Set(
+        waiting
+          .filter((removal) => removal.migratedAt === record.migratedAt)
+          .flatMap((removal) => removal.batches)
+      )
+      let changed = false
+      for (const line of record.lines) {
+        const kept = line.batches.filter(
+          (batch) => !bought.has(batchKey(line.id, batch.id))
+        )
+        changed ||= kept.length !== line.batches.length
+        line.batches = kept
+      }
+      if (!changed) return null
+      record.lines = record.lines.filter((line) => line.batches.length > 0)
+      record.revision += 1
+      record.updatedAt = Date.now()
+      const next = keepUnreadableLines(
+        preserveStoredProductEvidence(record, stored),
+        stored
+      )
+      await db.shoppingCarts.put(next)
+      return next
+    }, false)
+  } catch {
+    return null
+  }
+  // Done, or for a stored cart that has since been replaced.
+  const done = new Set(waiting.map((removal) => JSON.stringify(removal)))
+  writeWaitingRemovals(
+    readWaitingRemovals().filter(
+      (removal) => !done.has(JSON.stringify(removal))
+    )
+  )
+  return written
 }
 
 export function mutateObservedCart(
@@ -677,13 +817,17 @@ export async function installCheckoutIntentPurchase(
           materializeLines(record.lines)
         ).find((group) => group.merchantPubkey === merchant)
         return {
-          status: same ? "unchanged" : "installed",
+          status: same ? "refreshed" : "installed",
           purchaseId: purchase!.id,
           revision: record.revision,
           record,
         } as const
       })
-      if (outcome.status === "installed" || outcome.status === "unchanged") {
+      if (
+        outcome.status === "installed" ||
+        outcome.status === "refreshed" ||
+        outcome.status === "unchanged"
+      ) {
         publishRecord(outcome.record, "persistent")
         return {
           status: outcome.status,
@@ -707,9 +851,7 @@ async function readCurrentRecord(): Promise<CanonicalCartRecord> {
     return await loadCanonicalRecord()
   } catch (error) {
     if (error instanceof CartVerificationUnavailableError) throw error
-    unsubscribeFromCanonical?.()
-    unsubscribeFromCanonical = null
-    memoryRecord = createMemoryRecordFromSnapshot(snapshot.items)
+    memoryRecord = fallBackToMemory()
     publishRecord(memoryRecord, "memory")
     return cloneRecord(memoryRecord)
   }
@@ -753,4 +895,15 @@ export async function captureCartPurchase(
         })),
     }
   })
+}
+
+/** Remove a placed order's purchase: exactly the batches captured for it. */
+export function consumeCartPurchase(
+  claim: CartPurchaseClaim
+): Promise<CartMutationResult> {
+  return mutateCartWithFactory(
+    () => (record) => removeAllocatedBatches(record, claim.allocations),
+    false,
+    claim
+  )
 }

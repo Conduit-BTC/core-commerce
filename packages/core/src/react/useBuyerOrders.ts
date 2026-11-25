@@ -11,13 +11,7 @@ import {
 } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { clearProtectedReadAuthenticationSuppression } from "../engine/account/protected-read-authorization"
-import {
-  deriveProtectedReadPresentationState,
-  holdProtectedReadStateWhileOpening,
-  isCommerceInboxFirstReadRunning,
-  prepareProtectedReadRefreshState,
-  type ProtectedReadPresentationState,
-} from "../engine/runtime/protected-read-state"
+import { prepareProtectedReadRefreshState } from "../engine/runtime/protected-read-state"
 import { getSessionGuestOrderSigningIdentity } from "../engine/shop/guest-order-identity"
 import {
   buildBuyerOrderRows,
@@ -28,7 +22,7 @@ import {
 import { getNextOrderPaymentLeaseExpiry } from "../protocol/checkout/order-payment-recovery"
 import { useAuth } from "./AuthContext"
 import { useConduitSession } from "./ConduitSessionContext"
-import { useCommerceInbox } from "./useCommerceInbox"
+import { useCommerceInbox, useInboxOrdersReadState } from "./useCommerceInbox"
 import { useInboxDeclaration } from "./useInboxDeclaration"
 import { useProfiles } from "./useProfiles"
 
@@ -166,37 +160,14 @@ export function useBuyerOrders({
     [messagesQuery.data]
   )
   const messagesMeta = messagesQuery.data?.meta
-  // Right after checkout the inbox is often still on its first read, or
-  // opening the copies of what this tab just sent: neither is a missing
-  // order update, so neither says so (2026-11-25 paid-run finding).
-  const currentReadState = deriveProtectedReadPresentationState({
+  const protectedOrdersReadState = useInboxOrdersReadState({
+    principal: activeBuyerPubkey,
+    signerConnected,
+    snapshot: inbox.snapshot,
     visibleCount: conversations.length,
-    pending: signerConnected && messagesQuery.isPending,
-    firstReadRunning:
-      signerConnected && isCommerceInboxFirstReadRunning(inbox.snapshot),
+    isPending: messagesQuery.isPending,
     error: messagesQuery.error,
     meta: messagesMeta,
-  })
-  const opening =
-    signerConnected && !!inbox.snapshot?.pending && !messagesQuery.error
-  const [settledReadState, setSettledReadState] = useState<{
-    buyerPubkey: string | null
-    state: ProtectedReadPresentationState
-  } | null>(null)
-  useEffect(() => {
-    if (!opening)
-      setSettledReadState({
-        buyerPubkey: activeBuyerPubkey,
-        state: currentReadState,
-      })
-  }, [activeBuyerPubkey, currentReadState, opening])
-  const protectedOrdersReadState = holdProtectedReadStateWhileOpening({
-    opening,
-    settled:
-      settledReadState?.buyerPubkey === activeBuyerPubkey
-        ? settledReadState.state
-        : null,
-    current: currentReadState,
   })
   const ordersRefreshState = prepareProtectedReadRefreshState({
     protectedReadState: protectedOrdersReadState,

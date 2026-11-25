@@ -8,7 +8,6 @@ import {
   addCartRepositoryItem,
   clearCartRepository,
   clearCartRepositoryPurchase,
-  consumeCartPurchase,
   decrementCartRepositoryItem,
   incrementCartRepositoryItem,
   refreshAndIncrementCartRepositoryItem,
@@ -16,6 +15,7 @@ import {
 } from "../engine/shop/cart-repository"
 import {
   captureCartPurchase,
+  consumeCartPurchase,
   getCartRepositorySnapshot,
   installCheckoutIntentPurchase,
   subscribeToCartRepository,

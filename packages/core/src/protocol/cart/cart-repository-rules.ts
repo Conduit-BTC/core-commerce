@@ -45,8 +45,17 @@ export type CartPurchaseClaim = {
   }>
 }
 
+/**
+ * `installed`: the link's purchase replaced or joined the cart; `refreshed`:
+ * the cart already held it and its listing snapshots were updated; both raise
+ * the revision. `unchanged`: nothing was written.
+ */
 export type CheckoutIntentInstallResult =
-  | { status: "installed" | "unchanged"; purchaseId: string; revision: number }
+  | {
+      status: "installed" | "refreshed" | "unchanged"
+      purchaseId: string
+      revision: number
+    }
   | {
       status:
         | "cart_conflict"
@@ -187,6 +196,33 @@ export function takeId(
   const id = `${prefix}:${record.nextSequence}`
   record.nextSequence += 1
   return id
+}
+
+/** Take the claimed quantity from each claimed batch; a line left empty goes. */
+export function removeAllocatedBatches(
+  record: CanonicalCartRecord,
+  allocations: CartPurchaseClaim["allocations"]
+): boolean {
+  let changed = false
+  for (const allocation of allocations) {
+    const lineIndex = record.lines.findIndex(
+      (line) => line.id === allocation.lineId
+    )
+    if (lineIndex < 0) continue
+    const line = record.lines[lineIndex]!
+    const quantityByBatch = new Map(
+      allocation.batches.map((batch) => [batch.id, batch.quantity])
+    )
+    line.batches = line.batches.flatMap((batch) => {
+      const consumed = quantityByBatch.get(batch.id) ?? 0
+      if (consumed <= 0) return [batch]
+      changed = true
+      const remaining = batch.quantity - consumed
+      return remaining > 0 ? [{ ...batch, quantity: remaining }] : []
+    })
+    if (line.batches.length === 0) record.lines.splice(lineIndex, 1)
+  }
+  return changed
 }
 
 export function getMerchantAddedAt(

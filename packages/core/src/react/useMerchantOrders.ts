@@ -18,10 +18,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { clearProtectedReadAuthenticationSuppression } from "../engine/account/protected-read-authorization"
 import { getProductsByIds } from "../engine/catalog/commerce"
 import type { MerchantOrderAuthority } from "../engine/merchant/fulfilment/index"
-import {
-  deriveProtectedReadPresentationState,
-  prepareProtectedReadRefreshState,
-} from "../engine/runtime/protected-read-state"
+import { prepareProtectedReadRefreshState } from "../engine/runtime/protected-read-state"
 import { getProductImageCandidates } from "../protocol/catalog/product-event"
 import {
   getMerchantConversationCommunication,
@@ -33,7 +30,7 @@ import { hasWebLN } from "../wallets/webln/webln"
 import { useAuth } from "./AuthContext"
 import { useConduitSession } from "./ConduitSessionContext"
 import { useBtcUsdRate } from "./useBtcUsdRate"
-import { useCommerceInbox } from "./useCommerceInbox"
+import { useCommerceInbox, useInboxOrdersReadState } from "./useCommerceInbox"
 import { useInboxDeclaration } from "./useInboxDeclaration"
 import { useProfile } from "./useProfile"
 import { useProfiles } from "./useProfiles"
@@ -218,9 +215,12 @@ export function useMerchantOrders() {
     [ordersQuery.data]
   )
   const ordersMeta = ordersQuery.data?.meta
-  const protectedOrdersReadState = deriveProtectedReadPresentationState({
+  const protectedOrdersReadState = useInboxOrdersReadState({
+    principal: pubkey,
+    signerConnected,
+    snapshot: inbox.snapshot,
     visibleCount: conversations.length,
-    pending: signerConnected && ordersQuery.isPending,
+    isPending: ordersQuery.isPending,
     error: ordersQuery.error,
     meta: ordersMeta,
   })
