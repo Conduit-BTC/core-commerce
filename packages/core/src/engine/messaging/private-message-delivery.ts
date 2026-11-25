@@ -140,6 +140,28 @@ async function stagePrivateDelivery(
   return logicalId
 }
 
+/** A publisher's outcome limited to `relayUrls`: every per-relay list, attempt and message. */
+function plannedDelivery(
+  delivery: PublishWithPlannerResult,
+  relayUrls: readonly string[]
+): PublishWithPlannerResult {
+  const planned = new Set(relayUrls)
+  const copy: Record<string, unknown> = { ...delivery }
+  for (const [key, value] of Object.entries(delivery))
+    if (key.endsWith("RelayUrls") && Array.isArray(value))
+      copy[key] = value.filter((url) => planned.has(url))
+  if (delivery.relayAttempts)
+    copy.relayAttempts = delivery.relayAttempts.filter((attempt) =>
+      planned.has(attempt.relayUrl)
+    )
+  copy.relayFailureMessages = Object.fromEntries(
+    Object.entries(delivery.relayFailureMessages ?? {}).filter(([url]) =>
+      planned.has(url)
+    )
+  )
+  return copy as unknown as PublishWithPlannerResult
+}
+
 /** Merge a leg's outcome into the saved job, for the claim's holder `owner`. */
 async function recordPrivateDelivery(
   store: CommerceInboxStore,
@@ -158,13 +180,13 @@ async function recordPrivateDelivery(
     const job = await store.open<PrivateDeliveryJob>(row.value, id)
     const leg = job.legs.find((candidate) => candidate.event.id === eventId)
     if (!leg) throw new Error("Private delivery bytes changed")
-    const acknowledgedNow = (delivery?.successfulRelayUrls ?? []).filter(
-      (relay) => leg.relayUrls.includes(relay)
-    )
+    // Only the leg's planned relays are saved; the publisher may report others.
+    const planned = delivery && plannedDelivery(delivery, leg.relayUrls)
+    const acknowledgedNow = planned?.successfulRelayUrls ?? []
     // An outcome no relay acknowledged (an exact replay, say) never replaces
     // a saved one that a relay did.
-    if (delivery && (acknowledgedNow.length || !leg.acknowledged.length))
-      leg.delivery = delivery
+    if (planned && (acknowledgedNow.length || !leg.acknowledged.length))
+      leg.delivery = planned
     leg.acknowledged = [...new Set([...leg.acknowledged, ...acknowledgedNow])]
     leg.failed = leg.relayUrls.filter(
       (relay) => !leg.acknowledged.includes(relay)

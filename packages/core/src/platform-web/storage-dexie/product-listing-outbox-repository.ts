@@ -73,8 +73,15 @@ const dexieProductListingOutboxRepository: ProductListingOutboxRepository = {
   },
 
   async listUndelivered() {
+    // A delivered job stays listed while another relay pair still settles.
     const jobs = await db.productListingOutbox
-      .filter((job) => job.state === "pending" || job.state === "partial")
+      .filter(
+        (job) =>
+          job.state === "pending" ||
+          job.state === "partial" ||
+          (job.state === "delivered" &&
+            job.relayDelivery.some((pair) => isRetryableStatus(pair.status)))
+      )
       .toArray()
     return jobs.map(cloneJob)
   },

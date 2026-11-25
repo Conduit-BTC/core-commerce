@@ -82,7 +82,6 @@ import {
   type SignedPublicNostrEvent,
 } from "../../protocol/kernel"
 import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
-import { sameSignedPublicEvent } from "../../protocol/kernel"
 import {
   AccountNetworkMutationError,
   initialRelayOutcomes,
@@ -256,43 +255,6 @@ async function admitMutationSnapshot(
     }
   }
   return admitted
-}
-
-function exactMutationSnapshotEvents(
-  left: AccountNetworkMutationSnapshot,
-  right: AccountNetworkMutationSnapshot
-): boolean {
-  return SNAPSHOT_EVIDENCE_KINDS.every((kind) =>
-    SNAPSHOT_EVENT_FIELDS.every((field) => {
-      const a = left[kind]?.[field]?.signedEvent
-      const b = right[kind]?.[field]?.signedEvent
-      return a === undefined || b === undefined
-        ? a === b
-        : sameSignedPublicEvent(a, b)
-    })
-  )
-}
-
-/** Retain transaction-current metadata; restore proof only for equal signed bytes. */
-function admitCurrentMutationSnapshot(
-  current: AccountNetworkMutationSnapshot,
-  admittedBefore: AccountNetworkMutationSnapshot
-): AccountNetworkMutationSnapshot {
-  if (!exactMutationSnapshotEvents(current, admittedBefore)) {
-    throw new AccountNetworkMutationError(
-      "evidence_changed",
-      "Durable Network evidence changed while it was being verified."
-    )
-  }
-  const result = cloneSnapshot(current)
-  for (const kind of SNAPSHOT_EVIDENCE_KINDS) {
-    for (const field of SNAPSHOT_EVENT_FIELDS) {
-      const target = result[kind]?.[field]
-      const source = admittedBefore[kind]?.[field]
-      if (target && source) target.signedEvent = source.signedEvent
-    }
-  }
-  return result
 }
 
 function sameStrings(
@@ -865,9 +827,8 @@ function applyStageToSnapshot(
   }
 }
 
-const dexieAccountNetworkMutationRepository =
+export const dexieAccountNetworkMutationRepository =
   createDexieAccountNetworkMutationRepository({
-    admitCurrentMutationSnapshot,
     admitMutationSnapshot,
     admitStagedCheckpoints,
     applyInboxDeclarationDistributionOutcomes,

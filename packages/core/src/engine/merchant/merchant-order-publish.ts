@@ -133,8 +133,13 @@ function buildMerchantOrderRumor(
   return rumor
 }
 
+const DELIVERY_RECIPIENTS: Record<MerchantOrderDelivery, string> = {
+  buyer_and_self: "the buyer and your own records",
+  self_only: "your own records only",
+}
+
 /** Preserve one logical confirmation; the transport owner still stages/replays wraps. */
-async function getPaidInvoiceConfirmationRumor(
+export async function getPaidInvoiceConfirmationRumor(
   input: PublishMerchantOrderMessageInput,
   store: CommerceInboxStore,
   assertCurrent: () => void
@@ -211,7 +216,7 @@ async function getPaidInvoiceConfirmationRumor(
     if (
       saved.version !== 1 ||
       JSON.stringify(saved.intent) !== JSON.stringify(intent) ||
-      saved.delivery !== input.delivery ||
+      (saved.delivery !== "buyer_and_self" && saved.delivery !== "self_only") ||
       rumor.pubkey !== input.merchantPubkey ||
       rumor.kind !== EVENT_KINDS.ORDER ||
       !Number.isSafeInteger(rumor.created_at) ||
@@ -232,11 +237,18 @@ async function getPaidInvoiceConfirmationRumor(
         })
     )
       throw new Error("Invalid checkpoint")
-    return rumor
   } catch {
     // Never replace an unreadable/conflicting operation with a fresh timestamp.
     throw new Error("Saved paid confirmation binding changed")
   }
+  // The mode follows the buyer's signed order, so it does not change for an
+  // order, and the saved send is bound to the recipients it was staged for.
+  // Another mode is refused: re-signing would be a second paid confirmation.
+  if (saved.delivery !== input.delivery)
+    throw new Error(
+      `This order's paid update is saved for ${DELIVERY_RECIPIENTS[saved.delivery]}, not ${DELIVERY_RECIPIENTS[input.delivery]}, so it was not sent again.`
+    )
+  return saved.rumor
 }
 
 export async function publishMerchantOrderMessage(

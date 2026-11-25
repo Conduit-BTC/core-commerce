@@ -342,6 +342,14 @@ function hasRetryableReplayPair(job: ProductListingDeliveryJob): boolean {
   )
 }
 
+/**
+ * A listing is live ("delivered") once one relay has the whole family; its
+ * other relay pairs keep being retried until each settles.
+ */
+function isDeliveringState(state: ProductListingDeliveryState): boolean {
+  return state === "pending" || state === "partial" || state === "delivered"
+}
+
 function deriveDeliveryState(
   job: ProductListingDeliveryJob
 ): ProductListingDeliveryState {
@@ -363,8 +371,7 @@ function reconcileJob(
     ...job,
     state,
     nextRetryAt:
-      hasRetryableReplayPair(job) &&
-      (state === "pending" || state === "partial")
+      hasRetryableReplayPair(job) && isDeliveringState(state)
         ? timestamp + retryDelayMs
         : undefined,
     updatedAt: timestamp,
@@ -939,7 +946,7 @@ export async function getPendingProductListingDeliveries(
     .filter(
       (job) =>
         hasRetryableReplayPair(job) &&
-        (job.state === "pending" || job.state === "partial") &&
+        isDeliveringState(job.state) &&
         job.readyForDelivery !== false &&
         (!options.dueOnly ||
           job.nextRetryAt === undefined ||

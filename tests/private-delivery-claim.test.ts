@@ -9,6 +9,10 @@
  * an exact replay that no relay acknowledged replaced the saved, acknowledged
  * outcome.
  *
+ * Known issues batch 10 (item 2): the saved outcome kept every relay the
+ * publisher reported, so a relay outside the leg's plan stayed in its
+ * successful relays. It is now limited to the planned relays.
+ *
  * The real store and retry on in-memory IndexedDB, with a signer holding a
  * throwaway key. The relay publish is a fake; nothing leaves the machine.
  */
@@ -231,5 +235,39 @@ describe("known issues 5: the saved delivery of a private message", () => {
     expect(row.state).toBe("accepted")
     // The replay's claim was released by the replay itself, at its end.
     expect(row.claim).toBeUndefined()
+  })
+})
+
+describe("known issues 10: the saved outcome of a private message", () => {
+  it("keeps only the leg's planned relays (was: a relay outside the plan stayed in the saved successful relays)", async () => {
+    const { store, database } = openStore()
+    const logicalId = await stageSend(store, database, { acknowledged: false })
+    const outside = "wss://outside-the-plan.invalid"
+
+    await retryPrivateDeliveries(principal, {
+      shouldContinue: () => true,
+      store,
+      onlyId: logicalId,
+      resolveDeclaration: declared,
+      publishFn: async () => ({
+        plan: {} as PublishWithPlannerResult["plan"],
+        attemptedRelayUrls: [RELAY, outside],
+        successfulRelayUrls: [RELAY, outside],
+        failedRelayUrls: [],
+        relayAttempts: [
+          { relayUrl: RELAY, attempt: 1, status: "acked" },
+          { relayUrl: outside, attempt: 1, status: "acked" },
+        ],
+        relayFailureMessages: { [outside]: "note" },
+      }),
+    })
+
+    const leg = await savedLeg(store, logicalId)
+    expect(leg.acknowledged).toEqual([RELAY])
+    expect(leg.delivery?.successfulRelayUrls).toEqual([RELAY])
+    expect(leg.delivery?.attemptedRelayUrls).toEqual([RELAY])
+    expect(leg.delivery?.relayAttempts?.map((a) => a.relayUrl)).toEqual([RELAY])
+    expect(leg.delivery?.relayFailureMessages).toEqual({})
+    expect((await savedRow(store, logicalId)).state).toBe("accepted")
   })
 })

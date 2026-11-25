@@ -50,6 +50,7 @@ import type {
   RecordInboxDeclarationCutoverRecoveryReadbackInput,
 } from "../ports/inbox-declaration-evidence-repository"
 import { createDexieInboxDeclarationEvidenceRepository } from "../../platform-web/storage-dexie/inbox-declaration-evidence-repository"
+import { AccountNetworkMutationError } from "../../protocol/network/account-network-mutation"
 
 /**
  * Canonicalize durable evidence without granting relay-I/O authority. Every
@@ -1426,7 +1427,10 @@ export function applyInboxDeclarationDistributionRestage(
     input.publishRelayUrls
   )
   if (publishRelayUrls.length === 0) {
-    throw new Error("Inbox redistribution requires secure publish targets")
+    throw new AccountNetworkMutationError(
+      "no_publish_targets",
+      "Inbox redistribution requires secure publish targets"
+    )
   }
   const stagedAt = assertLocalTimestamp(
     input.stagedAt ?? now(),
@@ -1694,11 +1698,17 @@ function sameOrderedStrings(
   )
 }
 
+/**
+ * The stored record with its signed events verified. A record that cannot be
+ * verified counts as absent for every caller: reads skip it, merges replace
+ * it with fresh evidence, and readback finds no planned batch. Only
+ * verification being unavailable throws, so a transient failure never
+ * overwrites a good row.
+ */
 async function admitInboxRecord(
   record: InboxDeclarationEvidenceRecord | undefined
 ): Promise<InboxDeclarationEvidenceRecord | undefined> {
   if (!record) return undefined
-  const admitted = structuredClone(record)
   const admit = async (event: SignedPublicNostrEvent) => {
     const result = await admitPublicEvent(event)
     if (result.status === "unavailable" || result.status === "cancelled") {
@@ -1709,18 +1719,24 @@ async function admitInboxRecord(
     }
     return result.event
   }
-  admitted.current.signedEvent = await admit(admitted.current.signedEvent)
-  if (admitted.lastUsable) {
-    admitted.lastUsable.signedEvent = await admit(
-      admitted.lastUsable.signedEvent
-    )
+  try {
+    const admitted = structuredClone(record)
+    admitted.current.signedEvent = await admit(admitted.current.signedEvent)
+    if (admitted.lastUsable) {
+      admitted.lastUsable.signedEvent = await admit(
+        admitted.lastUsable.signedEvent
+      )
+    }
+    if (admitted.pendingDistribution) {
+      admitted.pendingDistribution.signedEvent = await admit(
+        admitted.pendingDistribution.signedEvent
+      )
+    }
+    return admitted
+  } catch (error) {
+    if (error instanceof InboxDeclarationEvidenceUnavailableError) throw error
+    return undefined
   }
-  if (admitted.pendingDistribution) {
-    admitted.pendingDistribution.signedEvent = await admit(
-      admitted.pendingDistribution.signedEvent
-    )
-  }
-  return admitted
 }
 
 /** Production repository backed by the account-scoped Dexie v11 table. */
@@ -1752,13 +1768,7 @@ export function createInMemoryInboxDeclarationEvidenceRepository(
   ): Promise<InboxDeclarationEvidenceRecord> => {
     const candidates = createMergeCandidates(inputs, now)
     const pubkey = candidates[0]!.pubkey
-    let merged: InboxDeclarationEvidenceRecord | undefined
-    try {
-      merged = await admitInboxRecord(records.get(pubkey))
-    } catch (error) {
-      if (error instanceof InboxDeclarationEvidenceUnavailableError) throw error
-      merged = undefined
-    }
+    let merged = await admitInboxRecord(records.get(pubkey))
     for (const candidate of candidates) {
       merged = applyEvidenceMerge(merged, candidate)
     }
@@ -1802,17 +1812,10 @@ export function createInMemoryInboxDeclarationEvidenceRepository(
 
   return {
     async get(pubkey) {
-      const record = records.get(pubkey)
-      try {
-        const admitted = await admitInboxRecord(record)
-        return admitted
-          ? cloneInboxDeclarationEvidenceRecord(admitted)
-          : undefined
-      } catch (error) {
-        if (error instanceof InboxDeclarationEvidenceUnavailableError)
-          throw error
-        return undefined
-      }
+      const admitted = await admitInboxRecord(records.get(pubkey))
+      return admitted
+        ? cloneInboxDeclarationEvidenceRecord(admitted)
+        : undefined
     },
 
     merge: (input) => mergeBatch([input]),

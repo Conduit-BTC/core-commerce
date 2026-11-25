@@ -5,7 +5,6 @@ import type {
 } from "../../engine/ports/inbox-declaration-evidence-repository"
 import type { InboxDeclarationEvidenceRecord } from "../../protocol/network"
 import {
-  InboxDeclarationEvidenceUnavailableError,
   normalizeInboxDeclarationEvidencePubkey,
   type InboxDeclarationEvidenceCandidate,
 } from "../../protocol/network/inbox-declaration-evidence-record"
@@ -14,6 +13,7 @@ import { db } from "./database"
 
 export function createDexieInboxDeclarationEvidenceRepository(
   helpers: {
+    /** Undefined for a stored record that cannot be verified (it counts as absent). */
     admitInboxRecord: (
       record: InboxDeclarationEvidenceRecord | undefined
     ) => Promise<InboxDeclarationEvidenceRecord | undefined>
@@ -102,13 +102,7 @@ export function createDexieInboxDeclarationEvidenceRepository(
   ): Promise<InboxDeclarationEvidenceRecord> => {
     const candidates = createMergeCandidates(inputs, now)
     const before = await db.inboxDeclarationEvidence.get(candidates[0]!.pubkey)
-    let admittedBefore: InboxDeclarationEvidenceRecord | undefined
-    try {
-      admittedBefore = await admitInboxRecord(before)
-    } catch (error) {
-      if (error instanceof InboxDeclarationEvidenceUnavailableError) throw error
-      admittedBefore = undefined
-    }
+    const admittedBefore = await admitInboxRecord(before)
     return db.transaction("rw", db.inboxDeclarationEvidence, async () => {
       const existing = await db.inboxDeclarationEvidence.get(
         candidates[0]!.pubkey
@@ -134,18 +128,12 @@ export function createDexieInboxDeclarationEvidenceRepository(
 
   return {
     async get(pubkey) {
-      const stored = await db.inboxDeclarationEvidence.get(pubkey)
-      if (!stored) return undefined
-      try {
-        const admitted = await admitInboxRecord(stored)
-        return admitted
-          ? cloneInboxDeclarationEvidenceRecord(admitted)
-          : undefined
-      } catch (error) {
-        if (error instanceof InboxDeclarationEvidenceUnavailableError)
-          throw error
-        return undefined
-      }
+      const admitted = await admitInboxRecord(
+        await db.inboxDeclarationEvidence.get(pubkey)
+      )
+      return admitted
+        ? cloneInboxDeclarationEvidenceRecord(admitted)
+        : undefined
     },
 
     merge: (input) => mergeBatch([input]),

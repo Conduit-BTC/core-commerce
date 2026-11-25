@@ -1,0 +1,115 @@
+/**
+ * Known issues batch 10 (item 5): a saved paid confirmation
+ * (`getPaidInvoiceConfirmationRumor` in engine/merchant/merchant-order-publish.ts)
+ * asked for again with another delivery mode threw the catch-all "Saved paid
+ * confirmation binding changed", the same message as a corrupted record.
+ *
+ * Decided from the code: the mode is not legitimate to change. It follows the
+ * buyer's signed order (replyable buyer: buyer and merchant; guest: merchant
+ * only), so it does not change for an order, and the saved send is bound to
+ * the recipients it was first staged for. Putting the mode in the intent hash
+ * would sign a second paid confirmation with a new timestamp. The request is
+ * still refused, now with an error that says why; the same request in the same
+ * mode still returns the one saved confirmation.
+ *
+ * The real inbox store on in-memory IndexedDB, with a signer holding a
+ * throwaway key. Nothing is published.
+ */
+import { afterEach, expect, test } from "bun:test"
+import { finalizeEvent, getPublicKey } from "nostr-tools"
+import * as nip44 from "nostr-tools/nip44"
+import { IDBKeyRange, indexedDB } from "fake-indexeddb"
+import { ConduitDB } from "../packages/core/src/db"
+import {
+  getProtectedReadAuthorization,
+  type NostrKeySigner,
+} from "../packages/core/src/internal"
+import { CommerceInboxStore } from "../packages/core/src/platform-web/storage-dexie/commerce-inbox-store"
+import {
+  installProtectedReadSigner,
+  __resetProtectedReadSigner,
+} from "../packages/core/src/engine/account/protected-read-authorization"
+import { getPaidInvoiceConfirmationRumor } from "../packages/core/src/engine/merchant/merchant-order-publish"
+import type { PublishMerchantOrderMessageInput } from "../packages/core/src/protocol/orders/merchant-order-delivery"
+
+const secret = new Uint8Array(32).fill(45)
+const merchant = getPublicKey(secret)
+const databases: ConduitDB[] = []
+
+afterEach(async () => {
+  for (const database of databases.splice(0)) await database.delete()
+  __resetProtectedReadSigner()
+})
+
+function openStore() {
+  const key = (pubkey: string) => nip44.getConversationKey(secret, pubkey)
+  const signer = {
+    authMethod: "local",
+    pubkey: merchant,
+    getPublicKey: async () => merchant,
+    signEvent: async (event) => finalizeEvent(event, secret),
+    encryptNip44: async (pubkey, plaintext) =>
+      nip44.encrypt(plaintext, key(pubkey)),
+    decryptNip44: async (pubkey, ciphertext) =>
+      nip44.decrypt(ciphertext, key(pubkey)),
+    decryptLegacy: async () => {
+      throw new Error("Unexpected legacy decryption")
+    },
+  } as NostrKeySigner
+  installProtectedReadSigner(signer, merchant, () => true)
+  const authorization = getProtectedReadAuthorization(merchant)
+  if (!authorization) throw new Error("Fixture authority missing")
+  const database = new ConduitDB(`paid-confirmation-${crypto.randomUUID()}`, {
+    indexedDB,
+    IDBKeyRange,
+  })
+  databases.push(database)
+  return { store: new CommerceInboxStore(authorization, database), database }
+}
+
+const confirmation = (
+  delivery: PublishMerchantOrderMessageInput["delivery"]
+): PublishMerchantOrderMessageInput => ({
+  merchantPubkey: merchant,
+  buyerPubkey: "c".repeat(64),
+  orderId: "order-1",
+  type: "status_update",
+  tags: [["status", "paid"]],
+  payload: { status: "paid", evidence: "merchant_wallet" },
+  paidInvoiceConfirmation: {
+    invoice: "lnbc1000n1example",
+    amountMsats: 100_000,
+  },
+  delivery,
+})
+
+test("the same paid confirmation asked for in another delivery mode is refused with the reason, and nothing new is saved", async () => {
+  const { store, database } = openStore()
+  const first = await getPaidInvoiceConfirmationRumor(
+    confirmation("buyer_and_self"),
+    store,
+    () => {}
+  )
+  const again = await getPaidInvoiceConfirmationRumor(
+    confirmation("buyer_and_self"),
+    store,
+    () => {}
+  )
+  expect(again.id).toBe(first.id)
+  const saved = await database.commerceInboxDeliveries.toArray()
+
+  const otherMode = await getPaidInvoiceConfirmationRumor(
+    confirmation("self_only"),
+    store,
+    () => {}
+  ).then(
+    () => "returned",
+    (error: Error) => error.message
+  )
+
+  // Was: "Saved paid confirmation binding changed".
+  expect(otherMode).toBe(
+    "This order's paid update is saved for the buyer and your own records, not your own records only, so it was not sent again."
+  )
+  expect(await database.commerceInboxDeliveries.toArray()).toEqual(saved)
+})
