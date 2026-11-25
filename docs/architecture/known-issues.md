@@ -194,10 +194,20 @@ say `apps/`). Summary, so the sections can be read as history:
   starting point. Checkout still blocks an identical purchase re-added while
   a pay-now marker is pending ("continue from Orders"); binding that block
   to the saved batches would treat it as a new purchase.
-- Next to fix: inbox setup signing a new list while an earlier one is still
-  undelivered (the setup only sees relays); the pay-now-only "zap out" text
-  and the exact-wording sentence removal; the checkout link import's
-  missing test; `validateCheckoutDetails` repeating the live field check.
+- Fixed 2026-11-26 (known-issues-18): a staged inbox list never delivered
+  (the setup reported ready from local storage; it now sends the exact
+  stored bytes again, never a new signature, within the old lookup's 9 s, and
+  leaves the list pending on timeout). With the app's real storage the setup
+  did not sign twice; that half of the entry was only true in a test
+  harness. The pay-now-only "zap out" text and the exact-wording sentence
+  removal (messages carry their reason and fallback; one renderer; the
+  action is named from the target); the checkout link import's missing test
+  (5 cases); `validateCheckoutDetails` copied by the live field check.
+- Next to fix: tests for the Orders hooks wiring; the checkout focus ids
+  hard-coded in core; the near-copy failure branches of order first and pay
+  now; core reading the environment directly; the component kit's workbench
+  outside the checks. Later: a pending relay list (kind 10002) is still
+  retried only from Network settings.
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
