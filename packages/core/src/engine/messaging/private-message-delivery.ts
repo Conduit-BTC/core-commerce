@@ -1841,10 +1841,7 @@ export type PrivateDeliveryTargetPublisher = (input: {
   shouldContinue?: () => boolean
 }) => Promise<OrderRelayDeliveryStatus>
 
-/** Domain-owned checkpoints (order generations/leases) around the same bounded
- * exact-byte delivery policy. Only the checkpoint payload varies by caller.
- */
-export async function retryPrivateDeliveryTargets<Checkpoint>(input: {
+type PrivateDeliveryRetryInput = {
   leg: PrivateDeliveryLeg
   senderPubkey: string
   accountPubkey: string
@@ -1854,14 +1851,10 @@ export async function retryPrivateDeliveryTargets<Checkpoint>(input: {
     "get"
   >
   shouldContinue?: () => boolean
-  publisher?: PrivateDeliveryTargetPublisher
-  beforePublish: (relayUrl: string) => Promise<Checkpoint | null>
-  afterPublish: (
-    relayUrl: string,
-    status: Exclude<OrderRelayDeliveryStatus, "pending">,
-    checkpoint: Checkpoint
-  ) => Promise<void>
-}): Promise<void> {
+}
+
+/** The saved targets a retry may try, in order, with their relay targets. */
+async function privateDeliveryRetryPlan(input: PrivateDeliveryRetryInput) {
   const { leg } = input
   const targets = await privateDeliveryRetryTargets({
     ...input,
@@ -1892,34 +1885,78 @@ export async function retryPrivateDeliveryTargets<Checkpoint>(input: {
     })),
     repository: input.accountNetworkLocalStateRepository,
   })
-  for (const { value: relayUrl } of operations) {
+  const relayTargets =
+    leg.relayTargets ??
+    relayTargetsFromUrls(
+      leg.relayUrls,
+      leg.compatibility
+        ? {
+            kind: "compatibility",
+            operation: "write",
+            policy: "order_delivery",
+          }
+        : {
+            kind: "recipient_nip17",
+            operation: "write",
+            recipientPubkey: leg.recipientPubkey,
+          }
+    )
+  return operations.map(({ value: relayUrl }) => ({
+    relayUrl,
+    relayTarget: relayTargets.find((target) => target.url === relayUrl),
+  }))
+}
+
+async function isPrivateDeliveryRetryTargetAdmitted(
+  input: PrivateDeliveryRetryInput,
+  relayTarget: RelayTarget | undefined
+): Promise<boolean> {
+  const eligible = await filterEligibleAccountRelayTargets({
+    accountPubkey: input.accountPubkey,
+    targets: relayTarget ? [relayTarget] : [],
+    operation: "write",
+    repository: input.accountNetworkLocalStateRepository,
+    inboxDeclarationEvidenceRepository:
+      input.inboxDeclarationEvidenceRepository,
+  })
+  return eligible.length > 0
+}
+
+/** Whether a retry has at least one saved relay it may still send to. */
+export async function hasAdmittedPrivateDeliveryRetryTarget(
+  input: PrivateDeliveryRetryInput
+): Promise<boolean> {
+  for (const { relayTarget } of await privateDeliveryRetryPlan(input)) {
+    if (await isPrivateDeliveryRetryTargetAdmitted(input, relayTarget))
+      return true
+  }
+  return false
+}
+
+/** Domain-owned checkpoints (order generations/leases) around the same bounded
+ * exact-byte delivery policy. Only the checkpoint payload varies by caller.
+ */
+export async function retryPrivateDeliveryTargets<Checkpoint>(
+  input: PrivateDeliveryRetryInput & {
+    publisher?: PrivateDeliveryTargetPublisher
+    beforePublish: (relayUrl: string) => Promise<Checkpoint | null>
+    afterPublish: (
+      relayUrl: string,
+      status: Exclude<OrderRelayDeliveryStatus, "pending">,
+      checkpoint: Checkpoint
+    ) => Promise<void>
+  }
+): Promise<void> {
+  const { leg } = input
+  for (const { relayUrl, relayTarget } of await privateDeliveryRetryPlan(
+    input
+  )) {
     if (input.shouldContinue?.() === false) break
-    const relayTarget = (
-      leg.relayTargets ??
-      relayTargetsFromUrls(
-        leg.relayUrls,
-        leg.compatibility
-          ? {
-              kind: "compatibility",
-              operation: "write",
-              policy: "order_delivery",
-            }
-          : {
-              kind: "recipient_nip17",
-              operation: "write",
-              recipientPubkey: leg.recipientPubkey,
-            }
-      )
-    ).find((target) => target.url === relayUrl)
-    const eligible = await filterEligibleAccountRelayTargets({
-      accountPubkey: input.accountPubkey,
-      targets: relayTarget ? [relayTarget] : [],
-      operation: "write",
-      repository: input.accountNetworkLocalStateRepository,
-      inboxDeclarationEvidenceRepository:
-        input.inboxDeclarationEvidenceRepository,
-    })
-    if (!eligible.length || input.shouldContinue?.() === false) continue
+    if (
+      !(await isPrivateDeliveryRetryTargetAdmitted(input, relayTarget)) ||
+      input.shouldContinue?.() === false
+    )
+      continue
     const checkpoint = await input.beforePublish(relayUrl)
     if (checkpoint === null || input.shouldContinue?.() === false) continue
     let outcome: OrderRelayDeliveryStatus

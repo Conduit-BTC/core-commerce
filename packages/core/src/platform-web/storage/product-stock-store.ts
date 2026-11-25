@@ -374,10 +374,32 @@ function parseStoredDeliveriesStrict(
   return stored
 }
 
-export class ProductStockDecisionStore {
-  private readonly memoryDecisions = new Map<string, ProductStockDecision>()
+// The in-memory fallback is shared by every store on the same storage, so
+// the Orders screen (each mount), publishing and repair see the same
+// decisions and pending deliveries when browser storage stops working.
+const NO_STORAGE = {}
+const sharedDecisions = new WeakMap<object, Map<string, ProductStockDecision>>()
+const sharedDeliveries = new WeakMap<
+  object,
+  Map<string, PendingProductStockDelivery>
+>()
 
-  constructor(private readonly storage: Storage | null = getBrowserStorage()) {}
+function sharedFallback<T>(
+  shared: WeakMap<object, Map<string, T>>,
+  storage: Storage | null
+): Map<string, T> {
+  const owner = storage ?? NO_STORAGE
+  const memory = shared.get(owner) ?? new Map<string, T>()
+  shared.set(owner, memory)
+  return memory
+}
+
+export class ProductStockDecisionStore {
+  private readonly memoryDecisions: Map<string, ProductStockDecision>
+
+  constructor(private readonly storage: Storage | null = getBrowserStorage()) {
+    this.memoryDecisions = sharedFallback(sharedDecisions, storage)
+  }
 
   get(
     merchantPubkey: string,
@@ -546,12 +568,11 @@ export class ProductStockDecisionStore {
 }
 
 export class PendingProductStockDeliveryStore {
-  private readonly memoryDeliveries = new Map<
-    string,
-    PendingProductStockDelivery
-  >()
+  private readonly memoryDeliveries: Map<string, PendingProductStockDelivery>
 
-  constructor(private readonly storage: Storage | null = getBrowserStorage()) {}
+  constructor(private readonly storage: Storage | null = getBrowserStorage()) {
+    this.memoryDeliveries = sharedFallback(sharedDeliveries, storage)
+  }
 
   getForOrder(
     merchantPubkey: string,

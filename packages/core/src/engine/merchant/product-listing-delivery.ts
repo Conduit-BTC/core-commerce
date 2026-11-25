@@ -452,26 +452,23 @@ export async function persistProductListingDelivery(
 ): Promise<ProductListingDeliveryJob> {
   const job = prepareProductListingDeliveryJob(input, options)
   const repository = getRepository(options)
-  const existing = await repository.get(job.id)
-  if (existing) {
-    if (!sameProductListingImmutableIntent(existing, job)) {
-      throw new Error(
-        "A product listing delivery job already exists with a different immutable intent"
-      )
+  let existing = await repository.get(job.id)
+  if (!existing) {
+    try {
+      await repository.add(job)
+      return cloneJob(job)
+    } catch (error) {
+      // Another route/tab may have won the same insert race.
+      existing = await repository.get(job.id)
+      if (!existing) throw error
     }
-    return cloneJob(existing)
   }
-  try {
-    await repository.add(job)
-  } catch (error) {
-    const raced = await repository.get(job.id)
-    if (!raced || !sameProductListingImmutableIntent(raced, job)) {
-      throw error
-    }
-    return cloneJob(raced)
+  if (!sameProductListingImmutableIntent(existing, job)) {
+    throw new Error(
+      "A product listing delivery job already exists with a different immutable intent"
+    )
   }
-
-  return cloneJob(job)
+  return cloneJob(existing)
 }
 
 async function isCompanionDeletionDurable(

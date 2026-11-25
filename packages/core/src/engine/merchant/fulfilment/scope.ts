@@ -34,7 +34,7 @@ export type MerchantOrderAuthority = {
   authGeneration: number
 }
 
-/** One set per Orders screen mount; each store keeps its own in-memory fallback. */
+/** One set per Orders screen mount; the stock stores share one in-memory fallback per storage. */
 export interface MerchantFulfilmentStores {
   decisions: ProductStockDecisionStore
   pending: PendingProductStockDeliveryStore

@@ -544,27 +544,23 @@ export async function persistProductDeletionDelivery(
 ): Promise<ProductDeletionDeliveryJob> {
   const job = await prepareProductDeletionDeliveryJob(input, options)
   const repository = getRepository(options)
-  const existing = await repository.get(job.id)
-  if (existing) {
-    if (!sameProductDeletionImmutableIntent(existing, job)) {
-      throw new Error(
-        "A product deletion delivery job already exists with a different immutable plan"
-      )
+  let existing = await repository.get(job.id)
+  if (!existing) {
+    try {
+      await repository.add(job)
+      return cloneJob(job)
+    } catch (error) {
+      // Another route/tab may have won the same idempotent insert race.
+      existing = await repository.get(job.id)
+      if (!existing) throw error
     }
-    return cloneJob(existing)
   }
-  try {
-    await repository.add(job)
-  } catch (error) {
-    // Another route/tab may have won the same idempotent insert race.
-    const raced = await repository.get(job.id)
-    if (!raced || !sameProductDeletionImmutableIntent(raced, job)) {
-      throw error
-    }
-    return cloneJob(raced)
+  if (!sameProductDeletionImmutableIntent(existing, job)) {
+    throw new Error(
+      "A product deletion delivery job already exists with a different immutable plan"
+    )
   }
-
-  return cloneJob(job)
+  return cloneJob(existing)
 }
 
 /**
@@ -789,6 +785,7 @@ async function markRelayOutcome(
   id: string,
   relayUrl: string,
   leaseOwner: string,
+  attempt: { attemptCount: number; lastAttemptAt: number },
   status: Exclude<ProductDeletionRelayDeliveryStatus, "pending">,
   timestamp: number,
   retryDelayMs: number
@@ -797,11 +794,20 @@ async function markRelayOutcome(
     const currentDelivery = current.relayDelivery.find(
       (delivery) => delivery.relayUrl === relayUrl
     )
+    // A run that lost its lease mid-publish still owns the outcome of the
+    // attempt it counted, until another worker starts a newer attempt.
+    const ownAttempt =
+      current.state !== "superseded_unpublished" &&
+      currentDelivery?.status === "pending" &&
+      currentDelivery.attemptCount === attempt.attemptCount &&
+      currentDelivery.lastAttemptAt === attempt.lastAttemptAt
     // ACK evidence is monotonic. A stale timeout/rejection from another tab
     // must never overwrite it. A late ACK may safely upgrade durable state.
     if (
       currentDelivery?.status === "acked" ||
-      (current.deliveryLeaseOwner !== leaseOwner && status !== "acked")
+      (current.deliveryLeaseOwner !== leaseOwner &&
+        status !== "acked" &&
+        !ownAttempt)
     ) {
       return current
     }
@@ -1011,7 +1017,8 @@ async function deliverProductDeletionJobUnlocked(
       )
       if (
         current.deliveryLeaseOwner !== leaseOwner ||
-        currentDelivery?.status === "acked"
+        !currentDelivery ||
+        currentDelivery.status === "acked"
       ) {
         continue
       }
@@ -1089,6 +1096,10 @@ async function deliverProductDeletionJobUnlocked(
         id,
         relayUrl,
         leaseOwner,
+        {
+          attemptCount: currentDelivery.attemptCount,
+          lastAttemptAt: attemptAt,
+        },
         status,
         getNow(options),
         retryDelayMs
