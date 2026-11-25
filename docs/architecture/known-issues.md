@@ -147,10 +147,26 @@ say `apps/`). Summary, so the sections can be read as history:
   time stamp; the identical relay transport filters and owner relay list
   reads (merged); an identical status branch; five unread test overrides.
   Already fixed: the second consume after a rejected navigation (batch 5).
-- Next to fix: pay now sending as a guest when a signed-in account's signer
-  is not ready; order first keeping the shipping draft after an
-  accepted-then-failed publish; a receipt-only recovery write emptying
-  recorded evidence; small leftovers.
+- Fixed 2026-11-26 (known-issues-15): pay now sending as a guest when a
+  signed-in account's signer was not ready (a guest key only for a guest
+  checkout now; the signer message otherwise, nothing sent); order first
+  keeping the shipping draft after an accepted-then-failed publish or a
+  session change; a receipt-only or unchecked recovery write emptying a
+  recorded payment secret (kept, with its value, for the same invoice); a
+  test for "a wallet confirmation must carry merchant_wallet";
+  `getOrderLifecycleRow` (folded); the catalog source default (required
+  now); the unset `followListTestOverrides`; the media copy of the relay
+  transport filter (merged). Gone: `fetchDashboardStatsFromCacheOnly`.
+  Already fixed: order first testing `checkoutEvidenceIsChecking` twice.
+- Decision for the owner (new): one builder for the order message and the
+  saved record. Pay now sends the buyer's `pricingQuote` in the order
+  message; order first does not. No Conduit seller screen reads it; another
+  seller app could. Options: send it in both, or in neither. Coordinated
+  shipping stays out of the message either way (a 0 could read as free).
+- Next to fix: order first consuming the cart before clearing the recovery
+  marker (pinned T7); the dead rate-evidence branch and `isCurrent`; two
+  tabs each signing an inbox list; stale inbox comments; the silent
+  fallback to core's source; `smoke:nip42`.
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
