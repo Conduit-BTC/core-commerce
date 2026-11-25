@@ -36,7 +36,6 @@ import {
   bulkGetMerchantInventoryProductRows,
   getMerchantInventoryAcceptedOrderRowByOrderId,
   getMerchantInventoryAcceptedOrderRowForOrder,
-  getMerchantInventoryProductRowForOrderItem,
   withDefaultDatabase,
 } from "../../platform-web/storage-dexie/merchant-inventory-default-database"
 import { loadCachedProductTombstoneRowsByMerchantPubkey } from "../../platform-web/storage-dexie/product-tombstone-repository"
@@ -221,9 +220,21 @@ export async function acceptMerchantOrder(
       throw new Error("Order ID has conflicting accepted terms.")
     return { replayed: true, order: previous }
   }
+  // The checks read each product row once (here) and the tombstones once (at
+  // first use). The stock transaction reads the rows again and refuses a
+  // changed terms baseline.
+  const coordinates = [...new Set(order.items.map((item) => item.productId))]
+  const committedRows = new Map(
+    (await bulkGetMerchantInventoryProductRows(coordinates)).map(
+      (row, index) => [coordinates[index]!, row]
+    )
+  )
+  let tombstones:
+    | Awaited<ReturnType<typeof loadCachedProductTombstoneRowsByMerchantPubkey>>
+    | undefined
   const items: MerchantInventoryOrderItem[] = []
   for (const item of order.items) {
-    const committed = await getMerchantInventoryProductRowForOrderItem(item)
+    const committed = committedRows.get(item.productId)
     const observed = strongestObservedProduct(input.products, item.productId)
     if (
       committed &&
@@ -243,7 +254,7 @@ export async function acceptMerchantOrder(
       throw new Error(
         "A newer independent product revision needs inventory reconciliation."
       )
-    const tombstones = await loadCachedProductTombstoneRowsByMerchantPubkey(
+    tombstones ??= await loadCachedProductTombstoneRowsByMerchantPubkey(
       input.merchantPubkey
     )
     const source = committed?.signedProductEvent ?? observed
@@ -277,24 +288,27 @@ export async function acceptMerchantOrder(
       )
     // Explicit merchant acceptance honors the original order quote. Current
     // listing metadata remains the stock projection baseline, not a repricing.
-    const recovery = await withDefaultDatabase(
-      recoverMerchantInventoryProduct,
-      {
-        productCoordinate: product.id,
-        merchantPubkey: input.merchantPubkey,
-        signedProductEvent: source,
-        authenticatedPubkey: input.authenticatedPubkey,
-        shouldContinue: input.shouldContinue,
-      }
-    )
-    if (recovery.state === "unsafe_conflict")
-      throw new Error(
-        "Known inventory evidence needs reconciliation before accepting this product."
+    if (!committed) {
+      const recovery = await withDefaultDatabase(
+        recoverMerchantInventoryProduct,
+        {
+          productCoordinate: product.id,
+          merchantPubkey: input.merchantPubkey,
+          signedProductEvent: source,
+          authenticatedPubkey: input.authenticatedPubkey,
+          shouldContinue: input.shouldContinue,
+        }
       )
-    if (recovery.product.sourceProductEvent.id !== productTermsEventId)
-      throw new Error(
-        "The product changed during acceptance. Review it and try again."
-      )
+      if (recovery.state === "unsafe_conflict")
+        throw new Error(
+          "Known inventory evidence needs reconciliation before accepting this product."
+        )
+      if (recovery.product.sourceProductEvent.id !== productTermsEventId)
+        throw new Error(
+          "The product changed during acceptance. Review it and try again."
+        )
+      committedRows.set(item.productId, recovery.product)
+    }
     items.push({
       productCoordinate: item.productId,
       method: "ordinary",

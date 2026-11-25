@@ -23,6 +23,7 @@ import {
   cloneJob,
   cloneRelayTargets,
   isCurrentProductWriteRevision,
+  isOpenRelayPair,
   isProductListingEventReplayEligible,
   isRetryableStatus,
   relayTargetsMatch,
@@ -52,6 +53,7 @@ import type {
 } from "../../protocol/catalog/product-listing-delivery-plan"
 
 const DEFAULT_RETRY_DELAY_MS = 30_000
+const MAX_RETRY_DELAY_MS = 30 * 60_000
 const MAX_PAIR_DELIVERY_CONCURRENCY = 6
 
 /**
@@ -311,6 +313,27 @@ export function getRetryDelayMs(options?: { retryDelayMs?: number }): number {
     : DEFAULT_RETRY_DELAY_MS
 }
 
+/** The retry delay after `failures` misses in a row: doubling, at most 30 minutes. */
+export function backoffRetryDelayMs(
+  failures: number,
+  retryDelayMs: number
+): number {
+  const exponent = Math.min(Math.max(1, failures) - 1, 16)
+  return Math.max(
+    retryDelayMs,
+    Math.min(MAX_RETRY_DELAY_MS, retryDelayMs * 2 ** exponent)
+  )
+}
+
+/** When a missed relay pair of a live listing is next due: backoff from its last miss. */
+function relayPairRetryAt(
+  pair: ProductListingDeliveryJob["relayDelivery"][number],
+  retryDelayMs: number
+): number {
+  const lastMissAt = Math.max(pair.lastAttemptAt ?? 0, pair.timedOutAt ?? 0)
+  return lastMissAt + backoffRetryDelayMs(pair.attemptCount, retryDelayMs)
+}
+
 export function getCurrentAuthenticatedPubkey(
   options: Pick<
     ProductListingDeliveryOptions,
@@ -334,17 +357,22 @@ function hasReplayEligibleEvent(job: ProductListingDeliveryJob): boolean {
   )
 }
 
-function hasRetryableReplayPair(job: ProductListingDeliveryJob): boolean {
-  return job.relayDelivery.some(
+/** Replay pairs still to deliver; a live listing's settled pairs are left out. */
+function openReplayPairs(
+  job: ProductListingDeliveryJob,
+  state: ProductListingDeliveryState = job.state
+): ProductListingDeliveryJob["relayDelivery"] {
+  return job.relayDelivery.filter(
     (delivery) =>
       isProductListingEventReplayEligible(job, delivery.eventId) &&
-      isRetryableStatus(delivery.status)
+      isOpenRelayPair({ state }, delivery)
   )
 }
 
 /**
  * A listing is live ("delivered") once one relay has the whole family; its
- * other relay pairs keep being retried until each settles.
+ * other relay pairs keep being retried, with a growing delay per pair, until
+ * each settles. Until then (pending, partial) every pair retries each 30 s.
  */
 function isDeliveringState(state: ProductListingDeliveryState): boolean {
   return state === "pending" || state === "partial" || state === "delivered"
@@ -367,13 +395,18 @@ function reconcileJob(
   retryDelayMs: number
 ): ProductListingDeliveryJob {
   const state = deriveDeliveryState(job)
+  const openPairs = isDeliveringState(state) ? openReplayPairs(job, state) : []
   return {
     ...job,
     state,
     nextRetryAt:
-      hasRetryableReplayPair(job) && isDeliveringState(state)
-        ? timestamp + retryDelayMs
-        : undefined,
+      openPairs.length === 0
+        ? undefined
+        : state === "delivered"
+          ? Math.min(
+              ...openPairs.map((pair) => relayPairRetryAt(pair, retryDelayMs))
+            )
+          : timestamp + retryDelayMs,
     updatedAt: timestamp,
   }
 }
@@ -711,11 +744,13 @@ async function deliverProductListingJobUnlocked(
 
   const immutableSignedEvents = stored.signedEvents.map(cloneSignedEvent)
   const immutableRelayTargets = cloneRelayTargets(stored.relayTargets)
-  const retryablePairs = stored.relayDelivery.filter(
+  // A live listing's missed pairs each wait out their own backoff.
+  const runAt = getNow(options)
+  const retryablePairs = openReplayPairs(stored).filter(
     (delivery) =>
-      isProductListingEventReplayEligible(stored, delivery.eventId) &&
-      isRetryableStatus(delivery.status) &&
-      shippingEligibleRelays.has(delivery.relayUrl)
+      shippingEligibleRelays.has(delivery.relayUrl) &&
+      (stored.state !== "delivered" ||
+        relayPairRetryAt(delivery, retryDelayMs) <= runAt)
   )
   if (retryablePairs.length === 0) {
     return await repository.update(id, (current) =>
@@ -937,21 +972,57 @@ export async function getRejectedProductListingDeliveries(
     .map(cloneJob)
 }
 
+/**
+ * A pending or partial job is due at its retry time. A live listing is due
+ * only when a missed pair is past its backoff and its relay is still allowed:
+ * a relay the account no longer writes to never makes the job due.
+ */
+async function isDueProductListingDelivery(
+  job: ProductListingDeliveryJob,
+  timestamp: number,
+  options: ProductListingDeliveryOptions
+): Promise<boolean> {
+  if (job.state !== "delivered")
+    return job.nextRetryAt === undefined || job.nextRetryAt <= timestamp
+  const retryDelayMs = getRetryDelayMs(options)
+  const dueRelayUrls = new Set(
+    openReplayPairs(job)
+      .filter((pair) => relayPairRetryAt(pair, retryDelayMs) <= timestamp)
+      .map((pair) => pair.relayUrl)
+  )
+  if (dueRelayUrls.size === 0) return false
+  const allowed = await filterEligibleAccountRelayTargets({
+    accountPubkey: job.merchantPubkey,
+    authenticatedPubkey: getCurrentAuthenticatedPubkey(options),
+    targets: job.relayTargets
+      .filter((target) => dueRelayUrls.has(target.relayUrl))
+      .map((target) =>
+        getProductListingDeliveryRelayTarget(target, job.merchantPubkey)
+      ),
+    operation: "write",
+    repository: options.accountNetworkLocalStateRepository,
+    ownerRelayListEvidenceRepository: options.ownerRelayListEvidenceRepository,
+  })
+  return allowed.length > 0
+}
+
 export async function getPendingProductListingDeliveries(
   options: ProductListingDeliveryOptions & { dueOnly?: boolean } = {}
 ): Promise<ProductListingDeliveryJob[]> {
   const timestamp = getNow(options)
-  const jobs = await getRepository(options).listUndelivered()
+  const jobs = (await getRepository(options).listUndelivered()).filter(
+    (job) =>
+      openReplayPairs(job).length > 0 &&
+      isDeliveringState(job.state) &&
+      job.readyForDelivery !== false
+  )
+  const due = options.dueOnly
+    ? await Promise.all(
+        jobs.map((job) => isDueProductListingDelivery(job, timestamp, options))
+      )
+    : null
   return jobs
-    .filter(
-      (job) =>
-        hasRetryableReplayPair(job) &&
-        isDeliveringState(job.state) &&
-        job.readyForDelivery !== false &&
-        (!options.dueOnly ||
-          job.nextRetryAt === undefined ||
-          job.nextRetryAt <= timestamp)
-    )
+    .filter((_, index) => !due || due[index])
     .sort(
       (left, right) =>
         left.createdAt - right.createdAt || left.id.localeCompare(right.id)

@@ -78,13 +78,21 @@ test("a relay that timed out is retried after another relay made the listing liv
   const later = () => Date.now() + 60_000
   expect(
     (
-      await getPendingProductListingDeliveries({ dueOnly: true, now: later })
+      await getPendingProductListingDeliveries({
+        ...options,
+        dueOnly: true,
+        now: later,
+      })
     ).map((pending) => pending.id)
   ).toEqual([job.id])
 
   slowRelayUp = true
   published.length = 0
-  const second = await deliverProductListingJob(job.id, publisher, options)
+  // The next pass, once the pair's retry delay has passed.
+  const second = await deliverProductListingJob(job.id, publisher, {
+    ...options,
+    now: later,
+  })
   expect(published).toEqual([slowRelay])
   expect(second.state).toBe("delivered")
   expect(second.relayDelivery.map(({ status }) => status)).toEqual([

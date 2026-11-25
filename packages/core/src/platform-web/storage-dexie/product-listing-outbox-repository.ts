@@ -3,6 +3,7 @@ import type { ProductDeletionDeliveryJob } from "../../protocol/catalog"
 import {
   cloneJob,
   isCurrentProductWriteRevision,
+  isOpenRelayPair,
   isProductListingEventReplayEligible,
   isRetryableStatus,
   relayTargetsMatch,
@@ -80,7 +81,7 @@ const dexieProductListingOutboxRepository: ProductListingOutboxRepository = {
           job.state === "pending" ||
           job.state === "partial" ||
           (job.state === "delivered" &&
-            job.relayDelivery.some((pair) => isRetryableStatus(pair.status)))
+            job.relayDelivery.some((pair) => isOpenRelayPair(job, pair)))
       )
       .toArray()
     return jobs.map(cloneJob)

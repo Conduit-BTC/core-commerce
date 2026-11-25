@@ -221,10 +221,13 @@ async function holdPrivateDeliveryClaim(store: CommerceInboxStore, id: string) {
         "Private delivery ownership changed; retry the saved delivery"
       )
   }
+  // A failed heartbeat stops the interval, so a heartbeat never finds `lost`
+  // set; it checks only the account. The run checks `lost` through
+  // `assertCurrent` before each step and at release.
   const heartbeat = setInterval(() => {
     void holdPrivateDeliveryClaimHeartbeatTransaction(
       store,
-      assertCurrent,
+      () => store.assertCurrent(),
       id,
       owner
     ).catch(() => {
@@ -327,14 +330,16 @@ export async function retryPrivateDeliveries(
   if (options.replayAcknowledged && !onlyId)
     throw new Error("Exact replay requires one selected delivery")
   assertPrivateMessageSignerSessionCurrent(options.shouldContinue)
+  // Before the authority check, which would refuse another account's store
+  // as "authority is unavailable".
+  if (options.store && options.store.principal !== principal)
+    throw new Error("Private delivery belongs to another account")
   const attempts = new Map<string, PublishWithPlannerResult>()
   const authorization =
     options.store?.authorization ?? getProtectedReadAuthorization(principal)
   if (!authorization)
     throw new Error("Reconnect the intended account to retry delivery")
   assertProtectedReadAuthorization(authorization, principal)
-  if (options.store && options.store.principal !== principal)
-    throw new Error("Private delivery belongs to another account")
   const { assertForegroundAuthority, relayAuthentication } =
     prepareForegroundPrivateDeliveryAuthentication(
       principal,

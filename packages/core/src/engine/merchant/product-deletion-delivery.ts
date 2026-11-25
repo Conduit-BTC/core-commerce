@@ -45,6 +45,7 @@ import {
 import type { ProductDeletionOutboxRepository } from "../ports/product-deletion-outbox-repository"
 import { dexieProductDeletionOutboxRepository } from "../../platform-web/storage-dexie/product-deletion-outbox-repository"
 import {
+  backoffRetryDelayMs,
   getCurrentAuthenticatedPubkey,
   getNow,
   getRetryDelayMs,
@@ -59,7 +60,6 @@ import type {
   ProductDeletionRelayPlanInput,
 } from "../../protocol/catalog/product-deletion-delivery-plan"
 
-const MAX_REJECTED_RETRY_DELAY_MS = 30 * 60_000
 const DEFAULT_DELIVERY_LEASE_MS = 30_000
 const ROLE_ORDER: readonly ProductDeletionRelayRole[] = [
   "author_write",
@@ -641,18 +641,6 @@ function validConsecutiveRejections(
     : 0
 }
 
-function rejectedRetryDelayMs(
-  delivery: ProductDeletionRelayDelivery,
-  retryDelayMs: number
-): number {
-  const rejectionCount = Math.max(1, validConsecutiveRejections(delivery))
-  const exponent = Math.min(rejectionCount - 1, 16)
-  return Math.max(
-    retryDelayMs,
-    Math.min(MAX_REJECTED_RETRY_DELAY_MS, retryDelayMs * 2 ** exponent)
-  )
-}
-
 function rejectedTargetNextRetryAt(
   delivery: ProductDeletionRelayDelivery,
   retryDelayMs: number
@@ -664,7 +652,10 @@ function rejectedTargetNextRetryAt(
     rawAttemptAt >= 0
       ? rawAttemptAt
       : 0
-  return attemptAt + rejectedRetryDelayMs(delivery, retryDelayMs)
+  return (
+    attemptAt +
+    backoffRetryDelayMs(validConsecutiveRejections(delivery), retryDelayMs)
+  )
 }
 
 function reconcileJob(

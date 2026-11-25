@@ -103,6 +103,25 @@ export function isRetryableStatus(
   return status === "pending" || status === "timed_out"
 }
 
+/** Attempts after which a live listing's missed relay pair is settled. */
+export const MAX_DELIVERED_PAIR_ATTEMPTS = 10
+
+/**
+ * Whether a relay pair still needs delivering. Once the listing is live
+ * ("delivered"), a pair that has missed it this many times is settled: it
+ * keeps its status (not delivered to that relay) and is no longer retried.
+ */
+export function isOpenRelayPair(
+  job: Pick<ProductListingDeliveryJob, "state">,
+  pair: { status: ProductListingRelayDeliveryStatus; attemptCount: number }
+): boolean {
+  return (
+    isRetryableStatus(pair.status) &&
+    (job.state !== "delivered" ||
+      pair.attemptCount < MAX_DELIVERED_PAIR_ATTEMPTS)
+  )
+}
+
 export function startedDeliveryAttempt(
   current: ProductListingDeliveryJob,
   eventId: string,

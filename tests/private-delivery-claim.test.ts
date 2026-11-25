@@ -13,10 +13,18 @@
  * publisher reported, so a relay outside the leg's plan stayed in its
  * successful relays. It is now limited to the planned relays.
  *
+ * Known issues batch 11 (item 3): two checks could not fire. "Belongs to
+ * another account" in `retryPrivateDeliveries` came after the authority
+ * check, which already refused another account's store as "authority is
+ * unavailable"; it now runs first. The claim heartbeat checked its own lost
+ * flag, which a failed heartbeat never leaves it to see (it stops the
+ * interval); the heartbeat now checks only the account, and the run still
+ * stops on the flag.
+ *
  * The real store and retry on in-memory IndexedDB, with a signer holding a
  * throwaway key. The relay publish is a fake; nothing leaves the machine.
  */
-import { afterEach, describe, expect, it } from "bun:test"
+import { afterEach, describe, expect, it, spyOn } from "bun:test"
 import { finalizeEvent, generateSecretKey, getPublicKey } from "nostr-tools"
 import * as nip44 from "nostr-tools/nip44"
 import { IDBKeyRange, indexedDB } from "fake-indexeddb"
@@ -91,39 +99,37 @@ function outcome(
   }
 }
 
-/** A saved one-leg send to `recipient` on RELAY, claimed by nobody now. */
+/** A saved send to `recipients` (one leg each) on RELAY, claimed by nobody now. */
 async function stageSend(
   store: CommerceInboxStore,
   database: ConduitDB,
-  saved: { acknowledged: boolean }
+  saved: { acknowledged: boolean },
+  recipients = [recipient]
 ) {
-  const event = finalizeEvent(
-    {
-      kind: 1059,
-      created_at: 1_800_000_000,
-      tags: [["p", recipient]],
-      content: "sealed",
-    },
-    generateSecretKey()
-  )
   const rumorId = crypto.randomUUID()
   const logicalId = `delivery:${rumorId}`
   const job = {
     rumorId,
     senderPubkey: principal,
     createdAt: 1,
-    legs: [
-      {
-        recipientPubkey: recipient,
-        event,
-        relayUrls: [RELAY],
-        ownerSelectedRelayUrls: [],
-        compatibility: false,
-        acknowledged: saved.acknowledged ? [RELAY] : [],
-        failed: saved.acknowledged ? [] : [RELAY],
-        ...(saved.acknowledged ? { delivery: outcome("acked") } : {}),
-      },
-    ],
+    legs: recipients.map((recipientPubkey) => ({
+      recipientPubkey,
+      event: finalizeEvent(
+        {
+          kind: 1059,
+          created_at: 1_800_000_000,
+          tags: [["p", recipientPubkey]],
+          content: "sealed",
+        },
+        generateSecretKey()
+      ),
+      relayUrls: [RELAY],
+      ownerSelectedRelayUrls: [],
+      compatibility: false,
+      acknowledged: saved.acknowledged ? [RELAY] : [],
+      failed: saved.acknowledged ? [] : [RELAY],
+      ...(saved.acknowledged ? { delivery: outcome("acked") } : {}),
+    })),
   }
   await stagePrivateDeliveryTransaction(
     store,
@@ -269,5 +275,78 @@ describe("known issues 10: the saved outcome of a private message", () => {
     expect(leg.delivery?.relayAttempts?.map((a) => a.relayUrl)).toEqual([RELAY])
     expect(leg.delivery?.relayFailureMessages).toEqual({})
     expect((await savedRow(store, logicalId)).state).toBe("accepted")
+  })
+})
+
+describe("known issues 11: two checks that could not fire", () => {
+  it("a store for another account is refused as such (was: as 'authority is unavailable', and the check could not fire)", async () => {
+    const { store, database } = openStore()
+    await stageSend(store, database, { acknowledged: false })
+    let published = 0
+
+    await expect(
+      retryPrivateDeliveries(recipient, {
+        shouldContinue: () => true,
+        store,
+        resolveDeclaration: declared,
+        publishFn: async () => {
+          published += 1
+          return outcome("acked")
+        },
+      })
+    ).rejects.toThrow("Private delivery belongs to another account")
+    expect(published).toBe(0)
+  })
+
+  it("a heartbeat that finds the claim taken still stops the run before its next leg publishes", async () => {
+    const { store, database } = openStore()
+    const second = getPublicKey(new Uint8Array(32).fill(45))
+    const logicalId = await stageSend(
+      store,
+      database,
+      { acknowledged: false },
+      [recipient, second]
+    )
+    let heartbeat: (() => void) | undefined
+    const interval = spyOn(globalThis, "setInterval").mockImplementation(((
+      callback: () => void
+    ) => {
+      heartbeat = callback
+      return 0
+    }) as never)
+    let published = 0
+    try {
+      const retry = retryPrivateDeliveries(principal, {
+        shouldContinue: () => true,
+        store,
+        onlyId: logicalId,
+        resolveDeclaration: (async (pubkey: string) => {
+          if (pubkey === second) {
+            // Between the legs another tab takes the claim, and this tab's
+            // heartbeat finds out.
+            await database.commerceInboxDeliveries.update(
+              store.key(logicalId),
+              {
+                claim: { owner: "another tab", expiresAt: Date.now() + 60_000 },
+              }
+            )
+            heartbeat?.()
+            await new Promise((resolve) => setTimeout(resolve, 20))
+          }
+          return declared(pubkey)
+        }) as typeof declared,
+        publishFn: async () => {
+          published += 1
+          return outcome("acked")
+        },
+      })
+      await expect(retry).rejects.toThrow(
+        "Private delivery ownership changed; retry the saved delivery"
+      )
+    } finally {
+      interval.mockRestore()
+    }
+    expect(published).toBe(1)
+    expect((await savedRow(store, logicalId)).claim?.owner).toBe("another tab")
   })
 })
