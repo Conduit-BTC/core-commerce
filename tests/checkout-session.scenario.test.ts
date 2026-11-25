@@ -77,11 +77,18 @@ import {
   type SelectedProfileContext,
   type ShippingFormState,
 } from "../packages/core/src/internal"
+import { finalizeEvent, generateSecretKey } from "nostr-tools/pure"
+import {
+  CHECKOUT_RELAY_TIMEOUT_MESSAGE,
+  publishOrderWithinRelayTimeLimit,
+} from "../packages/core/src/engine/shop/checkout-session/relay-time-limit"
 import { assertStagedOrderLifecycleMatchesRumor } from "../packages/core/src/engine/shop/order-publish"
+import { stageOrderRelayDelivery } from "../packages/core/src/engine/runtime/order-relay-delivery"
 import type { WalletDescriptor } from "../packages/core/src/engine/wallet/index"
 import {
   BuyerOrderPublishError,
   prepareBuyerRumor,
+  shouldPreserveCheckoutOrderAttempt,
 } from "../packages/core/src/protocol/orders/order-publish-rules"
 import type { NwcSessionSnapshot } from "../packages/core/src/wallets/nwc/buyer-nwc-session"
 import {
@@ -1708,5 +1715,281 @@ describe("T8 checkout flows and the armed zap out", () => {
         nowMs: createdAt + 30_001,
       })
     ).toBe("expired")
+  })
+})
+
+// --- T9 ----------------------------------------------------------------------
+
+/** What the screen shows when an attempt stopped after the order was staged. */
+const RECOVERY_MESSAGE =
+  "Order delivery was not confirmed. The staged order remains fenced for exact recovery; do not create another order."
+/** The relay limit the scenarios below run with, instead of 60 seconds. */
+const RELAY_LIMIT_MS = 20
+const never = <T>() => new Promise<T>(() => {})
+const ORDER_RELAY = "wss://relay.conduit.market"
+
+/** The exact delivery core stages for an order: a signed wrap and its relay plan. */
+function preparedDelivery(
+  rumorId: string
+): Parameters<typeof stageOrderRelayDelivery>[0]["prepared"] {
+  return {
+    rumorId,
+    signedRecipientWrap: finalizeEvent(
+      {
+        kind: 1059,
+        created_at: Math.floor(Date.now() / 1000),
+        tags: [["p", MERCHANT]],
+        content: "sealed order",
+      },
+      generateSecretKey()
+    ),
+    route: "declared_inbox",
+    routingAuthority: {
+      kind: 10_050,
+      eventId: "a".repeat(64),
+      eventCreatedAt: 1_800_000_000,
+      pubkey: MERCHANT,
+      relayUrls: [ORDER_RELAY],
+    },
+    relayPlan: [{ relayUrl: ORDER_RELAY, source: "declared" }],
+  }
+}
+
+/**
+ * The order publish when the relay never answers. Core's order of steps:
+ * remember the attempt, stage the exact wrap through the staging function it
+ * was given (checkout's gate) or the real one, then write to the relay.
+ * `before_staging` waits for `release()` before staging; it skips core's
+ * session check, so only the gate can refuse. `after_staging` stages, then
+ * the relay write never answers.
+ */
+function hangingPublisher(stopAt: "before_staging" | "after_staging") {
+  const calls: PublishCall[] = []
+  let release!: () => void
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const outcome = { stageError: null as unknown }
+  const publish = (async (rumor, merchantPubkey, buyer, options = {}) => {
+    const buyerPubkey = typeof buyer === "string" ? buyer : buyer.pubkey
+    prepareBuyerRumor(rumor, buyerPubkey)
+    calls.push({
+      rumor: structuredClone(rumor),
+      merchantPubkey,
+      buyerPubkey,
+      options,
+    })
+    if (stopAt === "before_staging") await released
+    const lifecycle = options.orderLifecycle!
+    rememberCheckoutOrderAttempt(lifecycle.orderId)
+    try {
+      await (options.stageOrderRelayDeliveryFn ?? stageOrderRelayDelivery)({
+        lifecycle,
+        leaseOwner: "checkout-lease",
+        prepared: preparedDelivery(rumor.id),
+      })
+    } catch (error) {
+      outcome.stageError = error
+      throw error
+    }
+    return never()
+  }) as Publish
+  return { publish, calls, release, outcome }
+}
+
+describe("T9 every press ends: a message, Orders, or a send that says so (paid-run finding 2)", () => {
+  it("each check that used to return silently now says why, and nothing is sent", async () => {
+    const gone =
+      "This purchase is no longer in your cart. Go back to the cart and try again."
+    const notReady =
+      "Your signer is not ready. Reconnect it, then try again. Nothing was sent."
+    const cases: Array<
+      [typeof placeCheckoutOrder, Partial<CheckoutScope>, string]
+    > = [
+      [placeCheckoutOrder, { checkoutItems: [] }, gone],
+      [payCheckoutNow, { selectedPurchase: undefined }, gone],
+      [
+        placeCheckoutOrder,
+        { signedBuyerPubkey: null },
+        "Connect your signer to send this order. Nothing was sent.",
+      ],
+      [placeCheckoutOrder, { signer: null }, notReady],
+      [payCheckoutNow, { signer: null }, notReady],
+    ]
+    for (const [press, change, message] of cases) {
+      const { scope, events, publisher, cart } = render({
+        items: [cartItem(ebook)],
+        listings: [ebook],
+      })
+      await press({ ...scope, ...change })
+      expect(events.errors).toEqual([message])
+      expect(events.steps).toEqual([])
+      expect(publisher.calls).toHaveLength(0)
+      expect(cart!.captured).toHaveLength(0)
+    }
+
+    // Still silent only while a send is running: the buttons say "Sending order…".
+    const running = render({ items: [cartItem(ebook)], listings: [ebook] })
+    running.scope.paymentInFlight.current = true
+    await placeCheckoutOrder(running.scope)
+    await payCheckoutNow(running.scope)
+    expect(running.events.errors).toEqual([])
+    expect(running.publisher.calls).toHaveLength(0)
+  })
+
+  it("a stock read or a merchant profile read that never answers ends with the relay message; no order exists", async () => {
+    const stock = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      refresh: never,
+    })
+    stock.scope.deps = { ...stock.scope.deps, relayTimeoutMs: RELAY_LIMIT_MS }
+    await placeCheckoutOrder(stock.scope)
+    expect(stock.events.errors).toEqual([null, CHECKOUT_RELAY_TIMEOUT_MESSAGE])
+    expect(stock.events.steps).toEqual(["signing", "payment"])
+    expect(stock.publisher.calls).toHaveLength(0)
+    expect(stock.cart!.captured).toHaveLength(0)
+    expect(stock.scope.paymentInFlight.current).toBe(false)
+
+    const profile = render({ items: [cartItem(ebook)], listings: [ebook] })
+    profile.scope.deps = {
+      ...profile.scope.deps,
+      getProfiles: never,
+      relayTimeoutMs: RELAY_LIMIT_MS,
+    }
+    await payCheckoutNow(profile.scope)
+    expect(profile.events.errors).toEqual([
+      null,
+      CHECKOUT_RELAY_TIMEOUT_MESSAGE,
+    ])
+    expect(profile.events.steps).toEqual(["sending", "payment"])
+    expect(profile.publisher.calls).toHaveLength(0)
+    expect(profile.events.runs).toHaveLength(0)
+    expect(profile.scope.paymentInFlight.current).toBe(false)
+  })
+
+  it("an inbox setup that never answers is best effort: past the limit the order is still sent", async () => {
+    const { scope, events, publisher } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+    })
+    scope.deps = { ...scope.deps, relayTimeoutMs: RELAY_LIMIT_MS }
+    scope.ensureBuyerPrivateInbox = never
+
+    await placeCheckoutOrder(scope)
+
+    expect(events.errors).toEqual([null])
+    expect(publisher.calls).toHaveLength(1)
+    expect(events.navigations).toHaveLength(1)
+  })
+
+  it("an order publish that never answers before staging: the relay message, and that order can never be staged or sent later", async () => {
+    const publisher = hangingPublisher("before_staging")
+    const { scope, events, cart } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      publisher,
+    })
+    scope.deps = { ...scope.deps, relayTimeoutMs: RELAY_LIMIT_MS }
+
+    await placeCheckoutOrder(scope)
+
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+    expect(events.errors).toEqual([null, CHECKOUT_RELAY_TIMEOUT_MESSAGE])
+    expect(events.steps).toEqual(["signing", "sending", "payment"])
+    expect(events.navigations).toHaveLength(0)
+    expect(cart!.consumed).toHaveLength(0)
+    expect(scope.paymentInFlight.current).toBe(false)
+
+    // The abandoned publish wakes up: its session check now fails, and the
+    // gate refuses to stage, so no relay ever gets this order.
+    expect(publisher.calls[0]!.options.shouldContinue!()).toBe(false)
+    publisher.release()
+    await eventually(() => {
+      expect(publisher.outcome.stageError).toBeInstanceOf(Error)
+    })
+    expect((publisher.outcome.stageError as Error).message).toBe(
+      CHECKOUT_RELAY_TIMEOUT_MESSAGE
+    )
+    expect(await saved(orderId)).toBeUndefined()
+    expect(attempts()).not.toContain(orderId)
+  })
+
+  it("an order publish that staged the order and then never answers: the recovery message and Orders, never a fresh retry", async () => {
+    for (const [press, listing] of [
+      [placeCheckoutOrder, ebook],
+      [payCheckoutNow, notebook],
+    ] as const) {
+      const publisher = hangingPublisher("after_staging")
+      const { scope, events, cart } = render({
+        items: [cartItem(listing)],
+        listings: [listing],
+        publisher,
+      })
+      scope.deps = { ...scope.deps, relayTimeoutMs: RELAY_LIMIT_MS }
+
+      await press(scope)
+
+      const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+      expect(events.errors).toEqual([null, RECOVERY_MESSAGE])
+      expect(events.navigations).toEqual([
+        {
+          options: {
+            to: "/orders",
+            search: { order: orderId, counterparty: MERCHANT },
+            replace: true,
+          },
+          locked: true,
+        },
+      ])
+      expect(publisher.calls).toHaveLength(1)
+      expect(events.runs).toHaveLength(0)
+      expect(cart!.consumed).toHaveLength(0)
+      expect(scope.paymentInFlight.current).toBe(false)
+      // The staged order stays fenced: the checkout's recovery check finds it
+      // for this purchase, so another order is refused.
+      expect(attempts()).toContain(orderId)
+      expect(await saved(orderId)).toMatchObject({
+        orderDeliveryStatus: "pending",
+        checkoutRecoveryPending: true,
+      })
+      const found = await findCheckoutOrderRecoveryForPurchase({
+        purchase: scope.selectedPurchase,
+        accountPubkey: BUYER,
+        nowMs: Date.now(),
+      })
+      expect(found?.order.orderId).toBe(orderId)
+      expect(found?.ownsOrder).toBe(true)
+      // The relay write may still finish: the session check stays as it was.
+      expect(publisher.calls[0]!.options.shouldContinue!()).toBe(true)
+    }
+  })
+
+  it("the limit passes while the order is being staged: checkout waits for the local staging, then takes the recovery path", async () => {
+    let stagingDone = false
+    const slowStage = (async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5 * RELAY_LIMIT_MS))
+      stagingDone = true
+      return {} as Awaited<ReturnType<typeof stageOrderRelayDelivery>>
+    }) as typeof stageOrderRelayDelivery
+    const stagingStarted = publishOrderWithinRelayTimeLimit(
+      async (gate) => {
+        await gate.stageOrderRelayDeliveryFn(
+          {} as Parameters<typeof stageOrderRelayDelivery>[0]
+        )
+        return never()
+      },
+      {
+        shouldContinue: () => true,
+        timeoutMs: RELAY_LIMIT_MS,
+        forgetAttempt: () => {},
+        stage: slowStage,
+      }
+    )
+
+    const error = await stagingStarted.catch((caught: unknown) => caught)
+    expect(stagingDone).toBe(true)
+    expect(error).toBeInstanceOf(BuyerOrderPublishError)
+    expect(shouldPreserveCheckoutOrderAttempt(error)).toBe(true)
   })
 })

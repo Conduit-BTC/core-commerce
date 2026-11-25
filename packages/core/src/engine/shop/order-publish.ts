@@ -82,7 +82,10 @@ type BuyerOrderPublishDependencies = {
   /** Focused test seam; production uses the transactional Dexie repository. */
   orderRelayDeliveryRepository?: OrderRelayDeliveryRepository
   rememberCheckoutOrderAttemptFn?: typeof rememberCheckoutOrderAttempt
-  /** Deterministic durable-boundary seams for focused checkout tests. */
+  /**
+   * Deterministic durable-boundary seams for focused checkout tests. Checkout
+   * also gates staging through stageOrderRelayDeliveryFn (relay time limit).
+   */
   stageOrderRelayDeliveryFn?: typeof stageOrderRelayDelivery
   beginOrderRelayDeliveryAttemptFn?: typeof beginOrderRelayDeliveryAttempt
   recordOrderRelayDeliveryOutcomesFn?: typeof recordOrderRelayDeliveryOutcomes

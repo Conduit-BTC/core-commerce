@@ -124,10 +124,14 @@ export interface CheckoutScope {
   deps?: CheckoutSessionDependencies
 }
 
-/** Overrides for tests; each one replaces the call of the same name. */
+/**
+ * Overrides for tests; each call replaces the call of the same name, and
+ * relayTimeoutMs the relay time limit (CHECKOUT_RELAY_TIMEOUT_MS).
+ */
 export type CheckoutSessionDependencies = Partial<{
   publishBuyerOrderMessage: typeof publishBuyerOrderMessage
   runOrderPayment: typeof runOrderPayment
   getProfiles: typeof getProfiles
   getShippingOptionsByCoordinates: typeof getShippingOptionsByCoordinates
+  relayTimeoutMs: number
 }>

@@ -31,7 +31,10 @@ export function getCheckoutBuyerIdentity(
     setError,
   } = scope
   if (!signedBuyerPubkey || !signer || authSignerReadiness !== "ready") {
-    if (signerBlockedMessage) setError(signerBlockedMessage)
+    setError(
+      signerBlockedMessage ??
+        "Your signer is not ready. Reconnect it, then try again. Nothing was sent."
+    )
     return null
   }
   return { kind: "signed_in", pubkey: signedBuyerPubkey, signer }
