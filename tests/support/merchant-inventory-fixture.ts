@@ -38,6 +38,8 @@ type SwappedTable =
   | "productDeletionOutbox"
   | "localProductWriteFrontiers"
   | "products"
+  | "localProductShippingOutbox"
+  | "profiles"
 
 /**
  * Swap the inventory, stock checkpoint, tombstone and inbox-key tables (plus

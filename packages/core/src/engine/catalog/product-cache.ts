@@ -572,6 +572,9 @@ async function loadCachedProductTombstones(
   const result: CachedProductTombstone[] = []
   for (const row of rows) {
     if (!row.signedEvent) continue
+    // Shipping tombstones share the table; their ids never match a product
+    // tombstone, so they are left out before any signature check.
+    if (!row.id.startsWith("a:") && !row.id.startsWith("e:")) continue
     const admission = await admitPublicEvent(row.signedEvent)
     if (admission.status === "unavailable" || admission.status === "cancelled")
       throw new Error("Stored deletion verification unavailable")

@@ -10,7 +10,7 @@ import {
   sameSignedEvent,
 } from "../../protocol/shipping/local-product-shipping-job"
 import { db } from "./database"
-import { readCurrentProductWriteRevision } from "./local-product-coordinate-lock"
+import { currentProductWriteRevision } from "./local-product-coordinate-lock"
 
 export function createDexieProductShippingOutboxRepository(helpers: {
   verifiedContext: (
@@ -37,17 +37,18 @@ export function createDexieProductShippingOutboxRepository(helpers: {
     if (!listingJob) {
       throw new Error("Shipping delivery companion listing is missing")
     }
-    const currentFrontiers = await Promise.all(
-      listingJob.signedEvents.map((event) =>
-        db.localProductWriteFrontiers.get(listingCoordinate(event))
-      )
-    )
+    // Each frontier row is read once and used for both lists.
+    const addressIds = listingJob.signedEvents.map(listingCoordinate)
+    const currentFrontiers =
+      await db.localProductWriteFrontiers.bulkGet(addressIds)
     const currentRevisions = await Promise.all(
-      listingJob.signedEvents.map(async (event) => {
-        const addressId = listingCoordinate(event)
-        const current = await readCurrentProductWriteRevision(addressId)
-        return { addressId, ...current }
-      })
+      addressIds.map(async (addressId, index) => ({
+        addressId,
+        ...(await currentProductWriteRevision(
+          addressId,
+          currentFrontiers[index]
+        )),
+      }))
     )
     return verifiedContext(
       {
@@ -79,13 +80,16 @@ export function createDexieProductShippingOutboxRepository(helpers: {
       )
     },
     async listPendingIds() {
-      const jobs = await db.localProductShippingOutbox.toArray()
-      return jobs
+      // No index tells finished jobs apart, so every row is still read, one
+      // at a time; only pending jobs are kept.
+      const jobs = await db.localProductShippingOutbox
         .filter((job) =>
           job.relayUrls.some(
             (relayUrl) => !job.acknowledgedRelayUrls.includes(relayUrl)
           )
         )
+        .toArray()
+      return jobs
         .sort((left, right) => left.createdAt - right.createdAt)
         .map((job) => job.id)
     },
