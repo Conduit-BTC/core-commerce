@@ -85,12 +85,16 @@ say `apps/`). Summary, so the sections can be read as history:
   lease; an order delivery retry with no usable relay taking the lease;
   `CommerceInboxStore.deleteRecords` outside a transaction; the outbox
   insert race surfacing a raw `ConstraintError`.
-- Next to fix (no decision needed): the shipping tombstone write compares
-  rows as JSON text (`product-tombstone-repository.ts`); the current-revision
-  check exists only in Dexie's `claimReplayAttempt`; an empty author list
-  returns every cached row (`product-cache.ts`); `storeCachedProducts`
-  notifies observers before the write commits; the order relay repository
-  writes unchanged rows.
+- Fixed 2026-11-26 (known-issues-8): the shipping tombstone write comparing
+  rows as JSON text; the current-revision check only in Dexie's claim; an
+  empty author list returning every cached row; observers notified before
+  the write commits; unchanged order relay rows rewritten, and the
+  session-change error at delivery start.
+- Next to fix (no decision needed): `fetchMerchantShippingSettings`
+  reporting a deleted row as retained; the follow-list save reading before
+  its try block; an account-network row failing normalisation inside the live
+  subscription; a stage with no publish targets throwing a plain Error; a
+  complete recent inbox window writing no range row.
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
