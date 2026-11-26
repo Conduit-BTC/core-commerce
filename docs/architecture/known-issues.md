@@ -212,10 +212,20 @@ say `apps/`). Summary, so the sections can be read as history:
   setting now come through `configureConduitApp`); the component kit's
   workbench outside the checks (type-checked by the ui package's typecheck
   and build).
-- Next to fix: a pending relay list (kind 10002) retried only from Network
-  settings; the saved-invoice query key per conversation object;
+- Fixed 2026-11-26 (known-issues-20): a pending relay list (kind 10002)
+  retried only from Network settings (the next inbox setup run sends the
+  exact stored bytes after answering its caller, within the same 9 s, and
+  Network settings is refreshed); the saved-invoice query re-read on every
+  inbox refresh (keyed on the order and its invoice messages now; a timer at
+  the saved invoice's expiry refreshes the panel, and Retry refuses an
+  expired saved invoice before sending, which a mock invoice used to pass);
   `MerchantOrderScope.isCurrentSelectedOrder`; type-only imports leaving
-  `protocol/`; files over 500 lines.
+  `protocol/` (none left); `useBuyerOrderDetail`, `useCheckoutOffer` and
+  `useMerchantOrder` over 500 lines.
+- Next to fix: `InboxDeclarationStatus` type-imported by two engine files
+  from `react/`; `pay-now.ts` over 500 lines (672; three helper cuts
+  described in PR #52); `protocol/` module-level caches besides the
+  verified-event table.
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
