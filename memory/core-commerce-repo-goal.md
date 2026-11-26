@@ -94,3 +94,5 @@ Background findings: cherry-picking later non-Spark commits onto the Aug 21 cut 
 **Why:** The Sept–Nov 2026 churn made the codebase too large and smeared across apps, core and ui to build a template on.
 
 **How to apply:** When proposing structure, favour two places for code (app or core) over the blueprint's eight separate packages; the blueprint itself allows its layers to be folders inside one core package. The blueprint is at `/Users/bk/github/conduit/core-commerce-analysis/core-library-blueprint.md`. The `rebuild/integration` branch is at `/Users/bk/github/conduit/core-commerce-analysis/conduit-refactor`. Pushing to the remote and deleting code both still need the user's go-ahead.
+
+Since 2026-11-26 the repository is `Conduit-BTC/core-commerce` (the owner transferred it; the old `bitkarrot` address redirects).
