@@ -203,11 +203,19 @@ say `apps/`). Summary, so the sections can be read as history:
   removal (messages carry their reason and fallback; one renderer; the
   action is named from the target); the checkout link import's missing test
   (5 cases); `validateCheckoutDetails` copied by the live field check.
-- Next to fix: tests for the Orders hooks wiring; the checkout focus ids
-  hard-coded in core; the near-copy failure branches of order first and pay
-  now; core reading the environment directly; the component kit's workbench
-  outside the checks. Later: a pending relay list (kind 10002) is still
-  retried only from Network settings.
+- Fixed 2026-11-26 (known-issues-19): the Orders hooks wiring had no
+  tests (first-read hold, updates after mount, the hand-off subscription,
+  the 5 s acceptance re-read; no bug found); the checkout focus ids
+  hard-coded in core (the screen owns them now); the near-copy failure
+  branches of order first and pay now (one helper); core reading the
+  environment directly (build info, fixed rates and the local key sign-in
+  setting now come through `configureConduitApp`); the component kit's
+  workbench outside the checks (type-checked by the ui package's typecheck
+  and build).
+- Next to fix: a pending relay list (kind 10002) retried only from Network
+  settings; the saved-invoice query key per conversation object;
+  `MerchantOrderScope.isCurrentSelectedOrder`; type-only imports leaving
+  `protocol/`; files over 500 lines.
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
