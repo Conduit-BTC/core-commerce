@@ -41,13 +41,10 @@ import { EVENT_KINDS } from "../../../protocol/kernel/kinds"
 import type { PrivateMessageEvent } from "../../../protocol/messaging/model"
 import type { OrderAddressValidity } from "../../../protocol/orders/model"
 import { serializeOrderRumorContent } from "../../../protocol/orders/order-message"
-import { shouldPreserveCheckoutOrderAttempt } from "../../../protocol/orders/order-publish-rules"
 import { orderSchema } from "../../../protocol/orders/order-schema"
 import { getCartShippingDestinationEligibility } from "../../../protocol/shipping/cart-shipping-options"
 import { forgetCheckoutOrderAttempt } from "../../../platform-web/storage/checkout-order-attempt-store"
 import { clearCheckoutShippingSession } from "../../../platform-web/storage/checkout-session-store"
-import { clearSessionGuestOrderSigningIdentity } from "../../../platform-web/storage/guest-order-identity-store"
-import { getOrderLifecycle } from "../../../platform-web/storage-dexie/order-lifecycle"
 import { config } from "../../../config"
 import { getProfiles, isCommerceReadIncomplete } from "../../catalog/commerce"
 import { appendConduitClientTag } from "../../runtime/nip89-app-identity"
@@ -70,6 +67,7 @@ import {
   getFreshPricingRateInput,
 } from "./authorization"
 import {
+  endFailedCheckoutSend,
   getCheckoutBuyerIdentity,
   resolveCheckoutOrderAttemptAfterPaymentProgress,
   trackCheckoutHandOff,
@@ -640,89 +638,35 @@ export async function payCheckoutNow(
     })
     paymentInFlightRef.current = false
   } catch (e) {
-    void startOrderPostAcceptanceWork?.()
-    const message = e instanceof Error ? e.message : "Payment failed"
-    let stagedOrderReadFailed = false
-    const stagedOrder = publishedOrderId
-      ? await getOrderLifecycle(publishedOrderId).catch(() => {
-          stagedOrderReadFailed = true
-          return undefined
-        })
-      : undefined
-    const preserveExactOrderAttempt =
-      stagedOrderReadFailed || shouldPreserveCheckoutOrderAttempt(e)
-    const acceptedOrder =
-      orderDelivered || stagedOrder?.orderDeliveryStatus === "sent"
-    // The order is on a relay, as on success: its delivery details leave the
-    // checkout draft, whichever buyer session is current now.
-    if (acceptedOrder && publishedOrderId) clearCheckoutShippingSession()
-    const buyerSessionCurrent = shouldContinueBuyerSession()
-    if (acceptedOrder && publishedOrderId && !buyerSessionCurrent) {
-      setError(
-        "A delivery relay accepted this order, but the buyer session changed. Switch back and continue it from Orders."
-      )
-      setStep("payment")
-      paymentInFlightRef.current = false
-      return
-    }
+    const acceptedOrderId = await endFailedCheckoutSend(scope, {
+      error: e,
+      fallbackMessage: "Payment failed",
+      sessionChangedMessage:
+        "A delivery relay accepted this order, but the buyer session changed. Switch back and continue it from Orders.",
+      publishedOrderId,
+      orderDelivered,
+      startOrderPostAcceptanceWork,
+      guestOrderId: guestOrderIdToClear,
+    })
+    if (!acceptedOrderId) return
     // Once the order is delivered, later failures (like local lifecycle
     // persistence) must not return the buyer to a retry path that republishes.
     // Orders pays it: until a payment makes progress the recovery marker
     // stays, offering Continue payment there and keeping checkout from
     // sending a second order for this purchase, even if it is still in the
     // cart because consuming it failed here.
-    if (acceptedOrder && publishedOrderId) {
-      if (purchaseClaim && !purchaseConsumeStarted)
-        await cart.consumePurchase(purchaseClaim).catch(() => {})
-      paymentInFlightRef.current = false
-
-      void navigate({
-        to: "/orders",
-        search: {
-          order: publishedOrderId,
-          counterparty: selectedMerchant,
-          focus: "payment",
-        },
-        replace: true,
-      })
-      return
-    }
-
-    // Failure before the order reached the merchant. No order was published,
-    // so a full retry can't create a duplicate.
-
-    if (
-      !stagedOrder &&
-      !preserveExactOrderAttempt &&
-      !orderDelivered &&
-      guestOrderIdToClear
-    ) {
-      clearSessionGuestOrderSigningIdentity(guestOrderIdToClear)
-    }
-    if (!stagedOrder && !preserveExactOrderAttempt && publishedOrderId) {
-      forgetCheckoutOrderAttempt(publishedOrderId)
-    }
-    if (
-      !orderDelivered &&
-      (stagedOrder?.orderRelayDelivery || preserveExactOrderAttempt)
-    ) {
-      setError(
-        "Order delivery was not confirmed. The staged order remains fenced for exact recovery; do not create another order."
-      )
-      if (buyerSessionCurrent && stagedOrder) {
-        void navigate({
-          to: "/orders",
-          search: {
-            order: stagedOrder.orderId,
-            counterparty: stagedOrder.merchantPubkey,
-          },
-          replace: true,
-        })
-      }
-    } else {
-      setError(message)
-    }
-    setStep("payment")
+    if (purchaseClaim && !purchaseConsumeStarted)
+      await cart.consumePurchase(purchaseClaim).catch(() => {})
     paymentInFlightRef.current = false
+
+    void navigate({
+      to: "/orders",
+      search: {
+        order: acceptedOrderId,
+        counterparty: selectedMerchant,
+        focus: "payment",
+      },
+      replace: true,
+    })
   }
 }

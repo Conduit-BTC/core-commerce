@@ -74,6 +74,7 @@ import { CheckoutMerchantPaymentNotice } from "../components/CheckoutMerchantPay
 import { SignerSwitch } from "../components/SignerSwitch"
 import {
   SHIPPING_EMAIL_ERROR_ID,
+  SHIPPING_FIELD_IDS,
   SHIPPING_PHONE_ERROR_ID,
   shippingFieldLabel,
 } from "../lib/checkout-validation"
@@ -680,7 +681,9 @@ function CheckoutPage() {
   // the screen had them. Everything else here is display.
   const checkoutSession = useCheckoutSession({ search, navigate })
   const offer = useCheckoutOffer(checkoutSession)
-  const actions = useCheckoutActions(checkoutSession, offer)
+  const actions = useCheckoutActions(checkoutSession, offer, {
+    shippingFieldIds: SHIPPING_FIELD_IDS,
+  })
   const {
     remoteSignerRecovery,
     authGeneration,
@@ -1154,12 +1157,12 @@ function CheckoutPage() {
                     <>
                       {/* Country */}
                       <div className="grid gap-1 [&>p]:mt-1">
-                        <Label htmlFor="ship-country">
+                        <Label htmlFor={SHIPPING_FIELD_IDS.country}>
                           Country{" "}
                           <span className="text-[var(--error-text)]">*</span>
                         </Label>
                         <Combobox
-                          id="ship-country"
+                          id={SHIPPING_FIELD_IDS.country}
                           value={shipping.country}
                           selectedLabel={getCountryLabel(shipping.country)}
                           options={COUNTRY_COMBOBOX_OPTIONS}
@@ -1183,12 +1186,12 @@ function CheckoutPage() {
                       {/* Name */}
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div className="grid gap-1 [&>p]:mt-1">
-                          <Label htmlFor="ship-first-name">
+                          <Label htmlFor={SHIPPING_FIELD_IDS.firstName}>
                             First name{" "}
                             <span className="text-[var(--error-text)]">*</span>
                           </Label>
                           <Input
-                            id="ship-first-name"
+                            id={SHIPPING_FIELD_IDS.firstName}
                             value={shipping.firstName}
                             onChange={(e) =>
                               updateShipping("firstName", e.target.value)
@@ -1206,12 +1209,12 @@ function CheckoutPage() {
                           )}
                         </div>
                         <div className="grid gap-1 [&>p]:mt-1">
-                          <Label htmlFor="ship-last-name">
+                          <Label htmlFor={SHIPPING_FIELD_IDS.lastName}>
                             Last name{" "}
                             <span className="text-[var(--error-text)]">*</span>
                           </Label>
                           <Input
-                            id="ship-last-name"
+                            id={SHIPPING_FIELD_IDS.lastName}
                             value={shipping.lastName}
                             onChange={(e) =>
                               updateShipping("lastName", e.target.value)
@@ -1232,12 +1235,12 @@ function CheckoutPage() {
 
                       {/* Street */}
                       <div className="grid gap-1 [&>p]:mt-1">
-                        <Label htmlFor="ship-street">
+                        <Label htmlFor={SHIPPING_FIELD_IDS.street}>
                           Street address{" "}
                           <span className="text-[var(--error-text)]">*</span>
                         </Label>
                         <Input
-                          id="ship-street"
+                          id={SHIPPING_FIELD_IDS.street}
                           value={shipping.street}
                           onChange={(e) =>
                             updateShipping("street", e.target.value)
@@ -1274,12 +1277,12 @@ function CheckoutPage() {
                       {/* Postal / City / State */}
                       <div className="grid gap-4 sm:grid-cols-3">
                         <div className="grid gap-1 [&>p]:mt-1">
-                          <Label htmlFor="ship-postal">
+                          <Label htmlFor={SHIPPING_FIELD_IDS.postalCode}>
                             Postal/ZIP code{" "}
                             <span className="text-[var(--error-text)]">*</span>
                           </Label>
                           <Input
-                            id="ship-postal"
+                            id={SHIPPING_FIELD_IDS.postalCode}
                             value={shipping.postalCode}
                             onChange={(e) =>
                               updateShipping("postalCode", e.target.value)
@@ -1299,12 +1302,12 @@ function CheckoutPage() {
                           )}
                         </div>
                         <div className="grid gap-1 [&>p]:mt-1">
-                          <Label htmlFor="ship-city">
+                          <Label htmlFor={SHIPPING_FIELD_IDS.city}>
                             City{" "}
                             <span className="text-[var(--error-text)]">*</span>
                           </Label>
                           <Input
-                            id="ship-city"
+                            id={SHIPPING_FIELD_IDS.city}
                             value={shipping.city}
                             onChange={(e) =>
                               updateShipping("city", e.target.value)
@@ -1322,7 +1325,7 @@ function CheckoutPage() {
                           )}
                         </div>
                         <div className="grid gap-1 [&>p]:mt-1">
-                          <Label htmlFor="ship-state">
+                          <Label htmlFor={SHIPPING_FIELD_IDS.state}>
                             {shippingRegionRequirement.label}
                             {shippingRegionRequirement.required && (
                               <>
@@ -1334,7 +1337,7 @@ function CheckoutPage() {
                             )}
                           </Label>
                           <Input
-                            id="ship-state"
+                            id={SHIPPING_FIELD_IDS.state}
                             value={shipping.state}
                             onChange={(e) =>
                               updateShipping("state", e.target.value)
@@ -1391,7 +1394,7 @@ function CheckoutPage() {
                             />
                           </>
                         ) : null}
-                        <Label htmlFor="ship-phone">
+                        <Label htmlFor={SHIPPING_FIELD_IDS.phone}>
                           Phone
                           {requiresGuestPhone && (
                             <>
@@ -1403,7 +1406,7 @@ function CheckoutPage() {
                           )}
                         </Label>
                         <Input
-                          id="ship-phone"
+                          id={SHIPPING_FIELD_IDS.phone}
                           type="tel"
                           inputMode="tel"
                           value={shipping.phone}
@@ -1448,7 +1451,7 @@ function CheckoutPage() {
                         )}
                       </div>
                       <div className="grid gap-1 [&>p]:mt-1">
-                        <Label htmlFor="ship-email">
+                        <Label htmlFor={SHIPPING_FIELD_IDS.email}>
                           Email
                           {requiresGuestEmail && (
                             <>
@@ -1460,7 +1463,7 @@ function CheckoutPage() {
                           )}
                         </Label>
                         <Input
-                          id="ship-email"
+                          id={SHIPPING_FIELD_IDS.email}
                           type="email"
                           value={shipping.email}
                           onChange={(e) =>

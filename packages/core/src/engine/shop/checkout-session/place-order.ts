@@ -17,11 +17,9 @@ import { EVENT_KINDS } from "../../../protocol/kernel/kinds"
 import type { PrivateMessageEvent } from "../../../protocol/messaging/model"
 import type { OrderAddressValidity } from "../../../protocol/orders/model"
 import { serializeOrderRumorContent } from "../../../protocol/orders/order-message"
-import { shouldPreserveCheckoutOrderAttempt } from "../../../protocol/orders/order-publish-rules"
 import { orderSchema } from "../../../protocol/orders/order-schema"
 import { forgetCheckoutOrderAttempt } from "../../../platform-web/storage/checkout-order-attempt-store"
 import { clearCheckoutShippingSession } from "../../../platform-web/storage/checkout-session-store"
-import { getOrderLifecycle } from "../../../platform-web/storage-dexie/order-lifecycle"
 import { config } from "../../../config"
 import { appendConduitClientTag } from "../../runtime/nip89-app-identity"
 import type { StagedOrderLifecycleInput } from "../../runtime/order-relay-delivery"
@@ -32,6 +30,7 @@ import {
   getFreshPricingRateInput,
 } from "./authorization"
 import {
+  endFailedCheckoutSend,
   getCheckoutBuyerIdentity,
   resolveCheckoutOrderAttempt,
   trackCheckoutHandOff,
@@ -285,75 +284,32 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
       })()
     )
   } catch (e) {
-    void startOrderPostAcceptanceWork?.()
-    let stagedOrderReadFailed = false
-    const stagedOrder = publishedOrderId
-      ? await getOrderLifecycle(publishedOrderId).catch(() => {
-          stagedOrderReadFailed = true
-          return undefined
-        })
-      : undefined
-    const preserveExactOrderAttempt =
-      stagedOrderReadFailed || shouldPreserveCheckoutOrderAttempt(e)
-    const acceptedOrder =
-      orderDelivered || stagedOrder?.orderDeliveryStatus === "sent"
-    // The order is on a relay, as on success: its delivery details leave the
-    // checkout draft, whichever buyer session is current now.
-    if (acceptedOrder && publishedOrderId) clearCheckoutShippingSession()
-    const buyerSessionCurrent = shouldContinueBuyerSession()
-    if (acceptedOrder && publishedOrderId && !buyerSessionCurrent) {
-      setError(
-        "A merchant relay accepted this order, but checkout stopped because the buyer session changed. Switch back to the original session and open Orders; do not submit another order."
-      )
-      setStep("payment")
-      paymentInFlightRef.current = false
-      return
-    }
-    if (acceptedOrder && publishedOrderId) {
-      // As the hand-off: the marker is cleared only once the purchase is
-      // consumed; otherwise Orders offers to finish saving the order.
-      const consumed = purchaseClaim
-        ? await cart.consumePurchase(purchaseClaim).then(
-            () => true,
-            () => false
-          )
-        : true
-      if (consumed)
-        await resolveCheckoutOrderAttempt(publishedOrderId).catch(() => {})
-      paymentInFlightRef.current = false
-
-      void navigate({
-        to: "/orders",
-        search: { order: publishedOrderId, counterparty: selectedMerchant },
-        replace: true,
-      })
-      return
-    }
-
-    if (
-      !orderDelivered &&
-      (stagedOrder?.orderRelayDelivery || preserveExactOrderAttempt)
-    ) {
-      setError(
-        "Order delivery was not confirmed. The staged order remains fenced for exact recovery; do not create another order."
-      )
-      if (buyerSessionCurrent && stagedOrder) {
-        void navigate({
-          to: "/orders",
-          search: {
-            order: stagedOrder.orderId,
-            counterparty: stagedOrder.merchantPubkey,
-          },
-          replace: true,
-        })
-      }
-    } else {
-      setError(e instanceof Error ? e.message : "Failed to send order")
-    }
-    if (!stagedOrder && !preserveExactOrderAttempt && publishedOrderId) {
-      forgetCheckoutOrderAttempt(publishedOrderId)
-    }
-    setStep("payment")
+    const acceptedOrderId = await endFailedCheckoutSend(scope, {
+      error: e,
+      fallbackMessage: "Failed to send order",
+      sessionChangedMessage:
+        "A merchant relay accepted this order, but checkout stopped because the buyer session changed. Switch back to the original session and open Orders; do not submit another order.",
+      publishedOrderId,
+      orderDelivered,
+      startOrderPostAcceptanceWork,
+    })
+    if (!acceptedOrderId) return
+    // As the hand-off: the marker is cleared only once the purchase is
+    // consumed; otherwise Orders offers to finish saving the order.
+    const consumed = purchaseClaim
+      ? await cart.consumePurchase(purchaseClaim).then(
+          () => true,
+          () => false
+        )
+      : true
+    if (consumed)
+      await resolveCheckoutOrderAttempt(acceptedOrderId).catch(() => {})
     paymentInFlightRef.current = false
+
+    void navigate({
+      to: "/orders",
+      search: { order: acceptedOrderId, counterparty: selectedMerchant },
+      replace: true,
+    })
   }
 }

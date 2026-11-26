@@ -9,11 +9,7 @@ function inferMarketOrigin(
     ? undefined
     : window.location
 ): string | null {
-  return inferConduitAppOrigin(
-    "market",
-    location,
-    import.meta.env.VITE_BUILD_BRANCH
-  )
+  return inferConduitAppOrigin("market", location)
 }
 
 /** The profile page on the Market; a path on this site when its origin is unknown. */

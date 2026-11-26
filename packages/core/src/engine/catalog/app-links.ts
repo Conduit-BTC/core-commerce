@@ -8,6 +8,7 @@ import {
 } from "../../protocol/kernel/app-links"
 import {
   getConfiguredAppOrigins,
+  getConfiguredBuildBranch,
   isLocalTestMode,
 } from "../runtime/nip89-app-identity"
 
@@ -45,14 +46,15 @@ function replaceHostSuffix(
  * the current origin when it is one, the paired preview or local host, or
  * else the store setting's URL (null when that is not set). In mock mode
  * (mock payments or the local test relay) the store setting is the live app,
- * which cannot see this data, so it is never the answer: null instead.
+ * which cannot see this data, so it is never the answer: null instead. A
+ * preview host pairs by `deploymentBranch`, by default the build's branch.
  */
 export function inferConduitAppOrigin(
   target: ConduitAppTarget,
   location: ConduitBrowserLocation | undefined = typeof window === "undefined"
     ? undefined
     : window.location,
-  deploymentBranch?: string
+  deploymentBranch: string | undefined = getConfiguredBuildBranch()
 ): string | null {
   const origins = getConfiguredAppOrigins()
   const fallback = isLocalTestMode() ? null : origins[target]

@@ -399,10 +399,10 @@ public but are what these hooks wrap; prefer the hooks.
   - Send and pay only through `placeOrder` and `payNow`; do not rebuild
     either in the screen. The hold button's `canComplete` may read
     `paymentInFlightRef` (the payment lock); never write it.
-  - Keep the ids of the delivery form's inputs (`ship-country`,
-    `ship-first-name`, `ship-last-name`, `ship-street`, `ship-postal`,
-    `ship-city`, `ship-state`, `ship-email`, `ship-phone`): the submit check
-    focuses the first invalid one by id.
+  - The delivery form's inputs take their ids from `SHIPPING_FIELD_IDS` in
+    `src/lib/checkout-validation.ts`, and the screen passes that map to
+    `useCheckoutActions`: the submit check focuses the first invalid field
+    by its id. To rename an input's id, change it there, not on the input.
   - If a request needs any of this changed, stop and say so.
 - **Keep the start-up work in `src/main.tsx`.** Do not change, reorder,
   remove or bypass `MarketAuthQueryBoundary` or the pruning calls. If a

@@ -1,14 +1,19 @@
-// The checkout's order attempt: the buyer identity it is sent under, the
-// recovery marker cleared once the order is safe in Orders, and the lookup
-// for a saved order that blocks a new one. The checkout screen's own bodies
-// over a CheckoutScope.
+// The checkout's order attempt: the buyer identity it is sent under, the end
+// of a send that failed, the recovery marker cleared once the order is safe
+// in Orders, and the lookup for a saved order that blocks a new one. The
+// checkout screen's own bodies over a CheckoutScope.
 import type { CartPurchaseGroup } from "../../../protocol/cart/cart-model"
 import { hasCheckoutPaymentProgress } from "../../../protocol/checkout/checkout-order-attempt"
+import { shouldPreserveCheckoutOrderAttempt } from "../../../protocol/orders/order-publish-rules"
 import {
   forgetCheckoutOrderAttempt,
   listCheckoutOrderAttemptIds,
 } from "../../../platform-web/storage/checkout-order-attempt-store"
-import { listSessionGuestOrderIds } from "../../../platform-web/storage/guest-order-identity-store"
+import { clearCheckoutShippingSession } from "../../../platform-web/storage/checkout-session-store"
+import {
+  clearSessionGuestOrderSigningIdentity,
+  listSessionGuestOrderIds,
+} from "../../../platform-web/storage/guest-order-identity-store"
 import {
   getOrderLifecycle,
   listOrderLifecycles,
@@ -38,6 +43,100 @@ export function getCheckoutBuyerIdentity(
     return null
   }
   return { kind: "signed_in", pubkey: signedBuyerPubkey, signer }
+}
+
+/**
+ * The end of a send that failed, for order first and pay now. Once a relay
+ * accepted the order (the send got that far, or the saved order says sent),
+ * its delivery details leave the checkout draft whichever buyer session is
+ * current, as on success. While the session is the one that sent it, the
+ * order's id is returned and the flow finishes it (the purchase, Orders);
+ * after a session change the buyer is told, and the purchase and the
+ * recovery marker stay for Orders. An order no relay accepted ends here: one
+ * staged for exact recovery stays fenced and Orders opens on it; any other
+ * attempt is forgotten, with pay now's one-time guest key.
+ */
+export async function endFailedCheckoutSend(
+  scope: CheckoutScope,
+  failure: {
+    error: unknown
+    /** Shown when the failure has no message of its own. */
+    fallbackMessage: string
+    /** Shown when a relay accepted the order but the buyer session changed. */
+    sessionChangedMessage: string
+    publishedOrderId: string | null
+    orderDelivered: boolean
+    startOrderPostAcceptanceWork: (() => Promise<unknown>) | null
+    /** Pay now's guest key for this order. */
+    guestOrderId?: string | null
+  }
+): Promise<string | null> {
+  const {
+    shouldContinueBuyerSession,
+    paymentInFlight,
+    setError,
+    setStep,
+    navigate,
+  } = scope
+  const { error, publishedOrderId, orderDelivered } = failure
+  void failure.startOrderPostAcceptanceWork?.()
+  let stagedOrderReadFailed = false
+  const stagedOrder = publishedOrderId
+    ? await getOrderLifecycle(publishedOrderId).catch(() => {
+        stagedOrderReadFailed = true
+        return undefined
+      })
+    : undefined
+  const preserveExactOrderAttempt =
+    stagedOrderReadFailed || shouldPreserveCheckoutOrderAttempt(error)
+  const acceptedOrder =
+    orderDelivered || stagedOrder?.orderDeliveryStatus === "sent"
+  if (acceptedOrder && publishedOrderId) clearCheckoutShippingSession()
+  const buyerSessionCurrent = shouldContinueBuyerSession()
+  if (acceptedOrder && publishedOrderId) {
+    if (buyerSessionCurrent) return publishedOrderId
+    setError(failure.sessionChangedMessage)
+    setStep("payment")
+    paymentInFlight.current = false
+    return null
+  }
+
+  // Failure before a relay accepted the order: a retry cannot create a
+  // duplicate unless the order was staged for exact recovery.
+  if (
+    !stagedOrder &&
+    !preserveExactOrderAttempt &&
+    !orderDelivered &&
+    failure.guestOrderId
+  ) {
+    clearSessionGuestOrderSigningIdentity(failure.guestOrderId)
+  }
+  if (!stagedOrder && !preserveExactOrderAttempt && publishedOrderId) {
+    forgetCheckoutOrderAttempt(publishedOrderId)
+  }
+  if (
+    !orderDelivered &&
+    (stagedOrder?.orderRelayDelivery || preserveExactOrderAttempt)
+  ) {
+    setError(
+      "Order delivery was not confirmed. The staged order remains fenced for exact recovery; do not create another order."
+    )
+    if (buyerSessionCurrent && stagedOrder) {
+      void navigate({
+        to: "/orders",
+        search: {
+          order: stagedOrder.orderId,
+          counterparty: stagedOrder.merchantPubkey,
+        },
+        replace: true,
+      })
+    }
+  } else {
+    setError(error instanceof Error ? error.message : failure.fallbackMessage)
+  }
+  setStep("payment")
+  paymentInFlight.current = false
+  return null
 }
 
 /**

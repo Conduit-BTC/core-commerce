@@ -64,7 +64,7 @@
     "dev:ui": "bun run --filter @conduit/template-shop dev:ui",
     "build:ui": "bun run --filter @conduit/template-shop build:ui",
     "preview:ui": "bun run --filter @conduit/template-shop preview:ui",
-    "typecheck:ui": "bun node_modules/@typescript/native/bin/tsc -p packages/ui/workbench/tsconfig.json --noEmit",
+    "typecheck:ui": "bun run --filter @conduit/ui typecheck:workbench",
     "test:browser": "playwright test",
     "test:browser:headed": "playwright test --headed",
     "cycles:check": "bun scripts/ci/check_dependency_cycles.ts",

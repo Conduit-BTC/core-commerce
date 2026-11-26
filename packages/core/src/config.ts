@@ -10,7 +10,7 @@ import {
 } from "./protocol/network/app-relay-registry"
 import { HEX_64 as HEX_PUBKEY_PATTERN } from "./protocol/kernel/hex"
 import { isValidLud16Address } from "./protocol/checkout/lightning-invoice"
-import { conduitBuildInfo, normalizeRepositoryUrl } from "./build-info"
+import { normalizeRepositoryUrl } from "./protocol/kernel/format"
 
 // Configuration for @conduit/core.
 //
@@ -336,11 +336,12 @@ function logRelayDebugConfig(input: {
     commerceDmFallbackRelayUrls: readonly string[]
     dmInboxDefaultRelayUrls: readonly string[]
     zapRelayUrls: readonly string[]
+    build: { sourceUrl: string }
   }
 }): void {
   if (typeof window === "undefined") return
 
-  const sourceUrl = normalizeRepositoryUrl(conduitBuildInfo.sourceUrl)
+  const sourceUrl = normalizeRepositoryUrl(input.resolved.build.sourceUrl)
   console.log(
     [
       RELAY_DEBUG_BANNER,
@@ -538,6 +539,23 @@ export interface ConduitConfigInput extends ConduitSettingsInput {
   cacheApiUrl?: string | null
   /** Default "signed-v1". */
   checkoutPricingPolicy?: ConduitConfig["checkoutPricingPolicy"]
+  /** Default: none; the rate providers answer. */
+  fixedRates?: Partial<ConduitConfig["fixedRates"]>
+  /**
+   * The build, as the app's build tooling names it. An unset value reads as
+   * unknown (version "0.0.0"); secret-key sign-in is on unless false.
+   */
+  build?: {
+    appVersion?: string
+    commitSha?: string
+    branch?: string
+    buildTime?: string
+    sourceUrl?: string
+    releaseChannel?: string
+    deploymentProfile?: string
+    publicConfigDigest?: string
+    localKeySignerEnabled?: boolean
+  }
   nip89?: {
     marketPubkey?: string | null
     merchantPubkey?: string | null
@@ -869,6 +887,32 @@ function resolveTipSettings(
   return { enabled, lightningAddress, recipientPubkey, message: message.trim() }
 }
 
+/** A build value, trimmed; null when empty. */
+function buildValue(value: string | undefined): string | null {
+  return value?.trim() || null
+}
+
+function resolveBuildInfo(input: ConduitConfigInput): ConduitConfig["build"] {
+  const build = input.build ?? {}
+  const commitSha = buildValue(build.commitSha)
+  return Object.freeze({
+    appVersion: buildValue(build.appVersion) ?? "0.0.0",
+    commitSha,
+    shortCommitSha: commitSha?.slice(0, 12) ?? null,
+    branch: buildValue(build.branch),
+    buildTime: buildValue(build.buildTime),
+    sourceUrl: buildValue(build.sourceUrl) ?? "",
+    releaseChannel: buildValue(build.releaseChannel) ?? "unknown",
+    deploymentProfile: buildValue(build.deploymentProfile) ?? "unknown",
+    publicConfigDigest: buildValue(build.publicConfigDigest),
+    publicFeatures: Object.freeze({
+      localKeySignerEnabled: build.localKeySignerEnabled ?? true,
+      dmCompatibilityOrderRoutingEnabled:
+        input.dmCompatibilityOrderRouting?.profileEnabled ?? false,
+    }),
+  })
+}
+
 /**
  * Turn an app's settings into the resolved configuration core reads. Pure:
  * no environment, no browser. Throws on settings core cannot run with.
@@ -1032,6 +1076,11 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
       input.checkoutPricingPolicy === "invoice-historical-1pct-v1"
         ? "invoice-historical-1pct-v1"
         : "signed-v1",
+    fixedRates: {
+      btcUsd: input.fixedRates?.btcUsd ?? "",
+      fiatUsd: input.fixedRates?.fiatUsd ?? "",
+    },
+    build: resolveBuildInfo(input),
     ...settings,
   }
 
@@ -1073,6 +1122,8 @@ const CONDUIT_CONFIG_KEYS = Object.keys({
   nip89MarketDTag: true,
   nip89MerchantDTag: true,
   checkoutPricingPolicy: true,
+  fixedRates: true,
+  build: true,
   app: true,
   catalog: true,
   checkout: true,
@@ -1193,6 +1244,25 @@ export interface ConduitAppEnv {
   checkoutPricingPolicy: string
   /** `window.location.hostname` in a browser, null elsewhere. */
   runtimeHostname: string | null
+  /** VITE_ENABLE_LOCAL_KEY_SIGNER: "false" turns secret-key sign-in off. */
+  localKeySigner?: string
+  /** VITE_BTC_USD_RATE: a fixed rate instead of the rate providers. */
+  btcUsdRate?: string
+  /** VITE_FIAT_USD_RATES: fiat rates per USD as JSON, with a fixed rate. */
+  fiatUsdRates?: string
+  /**
+   * The build, as scripts/vite/build_info.ts defines it: VITE_APP_VERSION,
+   * VITE_BUILD_COMMIT, VITE_BUILD_BRANCH, VITE_BUILD_TIME, VITE_SOURCE_URL,
+   * VITE_RELEASE_CHANNEL and VITE_PUBLIC_CONFIG_DIGEST. An unset one reads
+   * as unknown.
+   */
+  appVersion?: string
+  buildCommit?: string
+  buildBranch?: string
+  buildTime?: string
+  sourceUrl?: string
+  releaseChannel?: string
+  publicConfigDigest?: string
   /**
    * Print the relay map to the browser console. The apps pass
    * `import.meta.env.DEV`, so only the dev server prints it, never a built
@@ -1254,6 +1324,18 @@ export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
       mode: env.mode,
       relayUrl: env.e2eRelayUrl,
       publicZapReceiptHints: env.e2ePublicZapReceiptHints,
+    },
+    fixedRates: { btcUsd: env.btcUsdRate, fiatUsd: env.fiatUsdRates },
+    build: {
+      appVersion: env.appVersion,
+      commitSha: env.buildCommit,
+      branch: env.buildBranch,
+      buildTime: env.buildTime,
+      sourceUrl: env.sourceUrl,
+      releaseChannel: env.releaseChannel,
+      deploymentProfile: env.deploymentProfile,
+      publicConfigDigest: env.publicConfigDigest,
+      localKeySignerEnabled: env.localKeySigner !== "false",
     },
     app: env.settings?.app,
     catalog: env.settings?.catalog,

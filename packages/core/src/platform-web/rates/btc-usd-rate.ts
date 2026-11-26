@@ -23,7 +23,7 @@ export const BTC_USD_RATE_REFRESH_INTERVAL_MS = 4 * 60_000
 type FiatUsdRates = Record<string, number>
 
 function parseEnvFiatUsdRates(): FiatUsdRates | undefined {
-  const raw = import.meta.env.VITE_FIAT_USD_RATES
+  const raw = config.fixedRates.fiatUsd
   if (typeof raw !== "string" || !raw.trim()) return undefined
 
   try {
@@ -44,7 +44,7 @@ function parseEnvFiatUsdRates(): FiatUsdRates | undefined {
 }
 
 export function parseEnvRate(): BtcUsdRateQuote | null {
-  const raw = import.meta.env.VITE_BTC_USD_RATE
+  const raw = config.fixedRates.btcUsd
   if (typeof raw !== "string") return null
 
   const rate = Number.parseFloat(raw)

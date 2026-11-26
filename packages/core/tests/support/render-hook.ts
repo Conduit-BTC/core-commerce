@@ -5,7 +5,7 @@
  * element to hold the root and the few window fields it reads on each
  * commit, which `installHookWindow` adds beside any the test already set.
  */
-import { act, createElement } from "react"
+import { act, createElement, type ReactElement } from "react"
 import { createRoot } from "react-dom/client"
 
 const noop = () => {}
@@ -49,9 +49,11 @@ export type RenderedHook<P, R> = {
   unmount(): Promise<void>
 }
 
+/** `wrap` puts the test component inside providers (a query client). */
 export async function renderHook<P, R>(
   hook: (props: P) => R,
-  props: NoInfer<P>
+  props: NoInfer<P>,
+  wrap: (probe: ReactElement) => ReactElement = (probe) => probe
 ): Promise<RenderedHook<P, R>> {
   const history: R[] = []
   function Probe(probeProps: { props: P }) {
@@ -72,7 +74,7 @@ export async function renderHook<P, R>(
   }
   const root = createRoot(container as unknown as Element)
   const render = (next: P) =>
-    act(async () => root.render(createElement(Probe, { props: next })))
+    act(async () => root.render(wrap(createElement(Probe, { props: next }))))
   await render(props)
   return {
     get result() {

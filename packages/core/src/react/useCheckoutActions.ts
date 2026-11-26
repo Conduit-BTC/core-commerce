@@ -47,9 +47,30 @@ import {
 import type { CheckoutOffer } from "./useCheckoutOffer"
 import type { CheckoutSession } from "./useCheckoutSession"
 
+/** The delivery form's input ids when the screen passes none. */
+const DEFAULT_SHIPPING_FIELD_IDS: Record<ShippingFieldKey, string> = {
+  country: "ship-country",
+  firstName: "ship-first-name",
+  lastName: "ship-last-name",
+  street: "ship-street",
+  postalCode: "ship-postal",
+  city: "ship-city",
+  state: "ship-state",
+  email: "ship-email",
+  phone: "ship-phone",
+}
+
+/**
+ * `shippingFieldIds` are the ids of the screen's delivery inputs, by field:
+ * the submit check focuses the first invalid field (in core's field order)
+ * by its id. A field the screen leaves out keeps its default id.
+ */
 export function useCheckoutActions(
   checkoutSession: CheckoutSession,
-  offer: CheckoutOffer
+  offer: CheckoutOffer,
+  {
+    shippingFieldIds,
+  }: { shippingFieldIds?: Partial<Record<ShippingFieldKey, string>> } = {}
 ) {
   const {
     search,
@@ -188,19 +209,11 @@ export function useCheckoutActions(
       setError(blockingMessage)
       const firstField = errors[0]?.field
       if (firstField) {
+        const fieldId =
+          shippingFieldIds?.[firstField] ??
+          DEFAULT_SHIPPING_FIELD_IDS[firstField]
         window.requestAnimationFrame(() => {
-          const fieldId: Record<ShippingFieldKey, string> = {
-            country: "ship-country",
-            firstName: "ship-first-name",
-            lastName: "ship-last-name",
-            street: "ship-street",
-            postalCode: "ship-postal",
-            city: "ship-city",
-            state: "ship-state",
-            email: "ship-email",
-            phone: "ship-phone",
-          }
-          document.getElementById(fieldId[firstField])?.focus()
+          document.getElementById(fieldId)?.focus()
         })
       }
       return false

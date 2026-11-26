@@ -1,10 +1,10 @@
 import {
   conduitBuildInfo,
   getCommitUrl,
-  normalizeRepositoryUrl,
   type ConduitBuildInfo,
 } from "./build-info"
 import { getConduitNip89AppDefinition } from "./engine/runtime/nip89-app-identity"
+import { normalizeRepositoryUrl } from "./protocol/kernel/format"
 
 type BugReportAppId = "market" | "merchant"
 

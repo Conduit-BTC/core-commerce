@@ -42,6 +42,19 @@ export const conduitConfig = configureConduitApp({
   checkoutPricingPolicy: import.meta.env.VITE_CHECKOUT_PRICING_POLICY ?? "",
   runtimeHostname:
     typeof window === "undefined" ? null : window.location.hostname,
+  // Secret-key sign-in for existing accounts; "false" turns it off.
+  localKeySigner: import.meta.env.VITE_ENABLE_LOCAL_KEY_SIGNER ?? "",
+  // A fixed BTC/USD rate, and fiat rates as JSON, for local development.
+  btcUsdRate: import.meta.env.VITE_BTC_USD_RATE ?? "",
+  fiatUsdRates: import.meta.env.VITE_FIAT_USD_RATES ?? "",
+  // The build, for the About page and bug reports: vite.config.ts sets these.
+  appVersion: import.meta.env.VITE_APP_VERSION ?? "",
+  buildCommit: import.meta.env.VITE_BUILD_COMMIT ?? "",
+  buildBranch: import.meta.env.VITE_BUILD_BRANCH ?? "",
+  buildTime: import.meta.env.VITE_BUILD_TIME ?? "",
+  sourceUrl: import.meta.env.VITE_SOURCE_URL ?? "",
+  releaseChannel: import.meta.env.VITE_RELEASE_CHANNEL ?? "",
+  publicConfigDigest: import.meta.env.VITE_PUBLIC_CONFIG_DIGEST ?? "",
   // The dev server prints the relay map to the browser console; a built app
   // (vite build) does not.
   printRelayMap: import.meta.env.DEV,
