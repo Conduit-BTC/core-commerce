@@ -4,16 +4,18 @@ import { useAuth } from "./AuthContext"
 import { useConduitSession } from "./ConduitSessionContext"
 import { inspectOwnPrivateMessageRelayReadiness } from "../engine/messaging/private-message-primitives"
 import { type OwnPrivateMessageRelayReadiness } from "../protocol/messaging/private-message"
+import type { InboxDeclarationStatus } from "../protocol/messaging/inbox-declaration-resolution"
 import { invalidateInboxDeclaration } from "../engine/messaging/private-message-retained-evidence"
 import { subscribeRelaySettingsChanges } from "../platform-web/storage/relay-settings-store"
 
 /**
  * Read-only NIP-17 inbox-declaration readiness.
  *
- * Account Network settings is the sole owner of declaration review, signing,
- * durable staging, delivery, exact readback, retry, and redistribution. This
- * hook intentionally exposes observation only so messaging surfaces cannot
- * become a second mutation door.
+ * Account Network settings owns declaration review, signing, durable staging,
+ * delivery, exact readback, retry, and redistribution. The private inbox setup
+ * (checkout, product publish) may also sign a first list when none exists and
+ * send a pending one again, under the same account lock. This hook exposes
+ * observation only, so messaging surfaces never become a mutation door.
  */
 
 export const INBOX_DECLARATION_QUERY_KEY = "inbox-declaration"
@@ -24,14 +26,7 @@ interface UseInboxDeclarationOptions {
   relayScope?: string | null
 }
 
-export type InboxDeclarationStatus =
-  | "loading"
-  | "ready"
-  | "not_observed"
-  | "signed_empty"
-  | "malformed"
-  | "lookup_partial"
-  | "lookup_unavailable"
+export type { InboxDeclarationStatus }
 
 export interface UseInboxDeclarationResult {
   readiness: OwnPrivateMessageRelayReadiness | undefined

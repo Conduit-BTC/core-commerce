@@ -3,7 +3,7 @@ import {
   parseNwcUri,
   type NwcConnection,
 } from "../../wallets/nwc/nwc"
-import type { InboxDeclarationStatus } from "../../react/useInboxDeclaration"
+import type { InboxDeclarationStatus } from "../../protocol/messaging/inbox-declaration-resolution"
 import type { NetworkPreferenceRow } from "../account/network-preferences"
 import type { Profile } from "../../protocol/identity/model"
 import {

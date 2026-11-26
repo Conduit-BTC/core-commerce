@@ -20,6 +20,16 @@ export type InboxDeclarationState =
   | "lookup_unavailable"
   | "malformed"
 
+/** Presentational readiness of the account's own inbox declaration; lookup rejections map to lookup_unavailable. */
+export type InboxDeclarationStatus =
+  | "loading"
+  | "ready"
+  | "not_observed"
+  | "signed_empty"
+  | "malformed"
+  | "lookup_partial"
+  | "lookup_unavailable"
+
 /** How much of a fanout read actually completed. */
 export type InboxReadCoverage = "complete" | "partial" | "unavailable"
 

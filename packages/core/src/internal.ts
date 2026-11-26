@@ -442,5 +442,5 @@ export {
   shippingPolicyQuoteSchema,
 } from "./protocol/shipping/shipping-policy-quote"
 export { useBtcUsdRate, useDisplayBtcUsdRate } from "./react/useBtcUsdRate"
-export type { InboxDeclarationStatus } from "./react/useInboxDeclaration"
+export type { InboxDeclarationStatus } from "./protocol/messaging/inbox-declaration-resolution"
 export { getNwcUriFingerprint } from "./wallets/nwc/nwc"
