@@ -472,7 +472,6 @@ async function render(orderId: string, options: RenderOptions = {}) {
     },
     isCurrentOrderAction: () => world.fence.action,
     isCurrentOrderAccount: (owner) => world.fence.account && owner === merchant,
-    isCurrentSelectedOrder: () => true,
     selected,
     selectedOrder,
     view,

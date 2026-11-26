@@ -37,6 +37,8 @@ import {
 const merchant = "a".repeat(64)
 const buyer = "b".repeat(64)
 const NOW_SECONDS = NOW / 1_000
+/** A fixture invoice's expiry: BOLT11's default hour after `NOW`. */
+const EXPIRES_AT = NOW_SECONDS + 3_600
 
 /** A signed invoice. `hrp` sets the amount: lnbc1000n is 100 sats. */
 function invoiceFixture(
@@ -106,7 +108,7 @@ describe("creating and delivering a merchant invoice", () => {
         buyerPubkey: buyer,
         orderId: input.orderId,
       })
-    ).toEqual({ state: "sent" })
+    ).toEqual({ state: "sent", expiresAt: EXPIRES_AT })
   })
 
   it("publishes a payment_request with amount, currency and payment_method tags and an invoice body", async () => {
@@ -258,7 +260,10 @@ describe("delivery failures and retries", () => {
     await expect(h.module.createAndDeliver(input)).rejects.toThrow(
       "signer unavailable"
     )
-    expect(await h.module.getStatus(scope(input))).toEqual({ state: "pending" })
+    expect(await h.module.getStatus(scope(input))).toEqual({
+      state: "pending",
+      expiresAt: EXPIRES_AT,
+    })
     await expect(h.module.createAndDeliver(input)).rejects.toThrow(
       "A saved invoice still needs delivery. Retry it before creating another."
     )
@@ -268,7 +273,10 @@ describe("delivery failures and retries", () => {
     expect(published[0]?.payload.invoice).toBe(
       (input.source as { invoice: string }).invoice
     )
-    expect(await h.module.getStatus(scope(input))).toEqual({ state: "sent" })
+    expect(await h.module.getStatus(scope(input))).toEqual({
+      state: "sent",
+      expiresAt: EXPIRES_AT,
+    })
   })
 
   it("a failure after the delivery fence leaves 'delivery_unknown', which blocks both retry and a new invoice", async () => {
@@ -284,6 +292,7 @@ describe("delivery failures and retries", () => {
     )
     expect(await h.module.getStatus(scope(input))).toEqual({
       state: "delivery_unknown",
+      expiresAt: EXPIRES_AT,
     })
     const unresolved =
       "The saved invoice has an unresolved delivery attempt. Check exact delivery recovery before sending again."
@@ -325,7 +334,10 @@ describe("delivery failures and retries", () => {
     await expect(h.module.createAndDeliver(input)).rejects.toThrow(
       "all relays refused"
     )
-    expect(await h.module.getStatus(scope(input))).toEqual({ state: "pending" })
+    expect(await h.module.getStatus(scope(input))).toEqual({
+      state: "pending",
+      expiresAt: EXPIRES_AT,
+    })
   })
 
   it("when the encrypted history already holds the invoice, a pending record reads as accepted and is never sent again", async () => {
@@ -339,6 +351,7 @@ describe("delivery failures and retries", () => {
     await h.module.createAndDeliver(input).catch(() => undefined)
     expect(await h.module.getStatus(scope(input))).toEqual({
       state: "accepted_unrecorded",
+      expiresAt: EXPIRES_AT,
     })
     const alreadyAccepted =
       "The saved invoice was already accepted. Do not send it again."
@@ -385,14 +398,17 @@ describe("delivery failures and retries", () => {
       getOwner.mockReturnValue(history(invoice) as never)
       expect(await module.getStatus(scope(input))).toEqual({
         state: "accepted_unrecorded",
+        expiresAt: EXPIRES_AT,
       })
       getOwner.mockReturnValue(history(` ${invoice.toUpperCase()}\n`) as never)
       expect(await module.getStatus(scope(input))).toEqual({
         state: "accepted_unrecorded",
+        expiresAt: EXPIRES_AT,
       })
       getOwner.mockReturnValue(history(invoiceFixture({ fill: 8 })) as never)
       expect(await module.getStatus(scope(input))).toEqual({
         state: "pending",
+        expiresAt: EXPIRES_AT,
       })
     } finally {
       getOwner.mockRestore()
@@ -414,6 +430,7 @@ describe("delivery failures and retries", () => {
     expect(result).toEqual({ ...accepted, checkpointFailure: true })
     expect(await h.module.getStatus(scope(input))).toEqual({
       state: "delivery_unknown",
+      expiresAt: EXPIRES_AT,
     })
   })
 
@@ -454,6 +471,40 @@ describe("delivery failures and retries", () => {
     await expect(h.module.retryDelivery(scope(input))).rejects.toThrow(
       "already expired"
     )
+  })
+
+  it("known issues 20: Retry refuses a saved invoice past its expiry, a mock one too, and sends or writes nothing (was: a mock invoice, never checked as BOLT11, was sent again)", async () => {
+    const sent: PublishMerchantOrderMessageInput[] = []
+    let relaysDown = true
+    const h = harness({
+      isMockPayments: () => true,
+      makeMockInvoice: ({ amountSats, memo }) => ({
+        invoice: `mock:${amountSats}:${memo}`,
+      }),
+      publish: async (input) => {
+        sent.push(input)
+        if (relaysDown) throw new Error("signer unavailable")
+        return accepted
+      },
+    })
+    const input = request()
+    await expect(h.module.createAndDeliver(input)).rejects.toThrow(
+      "signer unavailable"
+    )
+    expect(await h.module.getStatus(scope(input))).toEqual({
+      state: "pending",
+      expiresAt: EXPIRES_AT,
+    })
+
+    relaysDown = false
+    h.clock.now = EXPIRES_AT * 1_000
+    const writes = h.store.history.length
+    expect(await h.module.getStatus(scope(input))).toEqual({ state: "none" })
+    await expect(h.module.retryDelivery(scope(input))).rejects.toThrow(
+      "The invoice returned by the merchant is already expired."
+    )
+    expect(sent).toHaveLength(1)
+    expect(h.store.history).toHaveLength(writes)
   })
 
   it("two overlapping actions for the same order: the second is refused", async () => {

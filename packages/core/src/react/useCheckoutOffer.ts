@@ -12,7 +12,6 @@
 import { useCallback, useEffect, useMemo } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getShippingOptionsByCoordinates } from "../engine/catalog/shipping"
-import { CHECKOUT_PRICE_REFRESH_TIMEOUT_MS } from "../engine/shop/checkout-session/index"
 import { getKnownWalletPaymentConstraint } from "../engine/wallet/wallet-readiness"
 import {
   getCartFulfillmentLane,
@@ -20,17 +19,13 @@ import {
   type CartAvailabilityReadDecision,
   type CartProductAvailability,
 } from "../protocol/cart/cart-model"
-import {
-  deriveCheckoutEligibility,
-  type CheckoutPricingRefreshState,
-} from "../protocol/checkout/checkout-eligibility"
+import { deriveCheckoutEligibility } from "../protocol/checkout/checkout-eligibility"
 import {
   getCheckoutEvidenceCheckingLabel,
   validateCheckoutDetails,
 } from "../protocol/checkout/checkout-form"
 import { getConfiguredAppOrigins } from "../engine/runtime/nip89-app-identity"
 import {
-  buildCheckoutPricingIntent,
   buildDefaultZapContent,
   getCheckoutShippingCost,
   getCheckoutZapVisibility,
@@ -54,12 +49,12 @@ import {
   useMerchantLnurlPreflight,
   type MerchantCartRefreshResult,
 } from "./useCartReadiness"
-import { useCheckoutPricingPreview } from "./useCheckoutPricingPreview"
+import {
+  useCheckoutPriceRefresh,
+  useCheckoutPricingPreview,
+} from "./useCheckoutPricingPreview"
 import type { CheckoutSession } from "./useCheckoutSession"
 import { useMerchantTrustContext } from "./useMerchantTrustContext"
-
-/** After a failed automatic price refresh, the next one waits this long. */
-const CHECKOUT_PRICE_REFRESH_RETRY_MS = 30_000
 
 export type CheckoutOffer = ReturnType<typeof useCheckoutOffer>
 
@@ -83,13 +78,7 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     setZapContent,
     zapContentEdited,
     setZapContentEdited,
-    pricingRefreshPending,
-    setPricingRefreshPending,
-    pricingRefreshFailedAt,
-    setPricingRefreshFailedAt,
     btcUsdRate,
-    refetchBtcUsdRate,
-    btcUsdRateIsFetching,
     signedBuyerPubkey,
     payNowOffered,
     guestContactRequirements,
@@ -354,70 +343,8 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
   }, [isGuestCheckout, lnurlAllowsNostr, lnurlPayAvailable])
 
-  const pricingPreviewIsStale =
-    pricingPreview.status === "error" && pricingPreview.code === "stale_quote"
-  const pricingRefreshState: CheckoutPricingRefreshState =
-    pricingPreview.status === "ok"
-      ? "ready"
-      : pricingPreview.code === "stale_quote"
-        ? pricingRefreshPending || btcUsdRateIsFetching
-          ? "refreshing"
-          : "stale_retryable"
-        : "unavailable"
-
-  const refreshCheckoutPricing = useCallback(
-    async (force = false): Promise<void> => {
-      if (pricingRefreshPending) return
-
-      const now = Date.now()
-      if (
-        !force &&
-        pricingRefreshFailedAt !== null &&
-        now - pricingRefreshFailedAt < CHECKOUT_PRICE_REFRESH_RETRY_MS
-      ) {
-        return
-      }
-
-      setPricingRefreshPending(true)
-      try {
-        const refetched = await Promise.race([
-          refetchBtcUsdRate().then((result) => result.data ?? null),
-          new Promise<null>((resolve) =>
-            window.setTimeout(
-              () => resolve(null),
-              CHECKOUT_PRICE_REFRESH_TIMEOUT_MS
-            )
-          ),
-        ])
-        const next = buildCheckoutPricingIntent(
-          checkoutItems,
-          refetched,
-          Date.now()
-        )
-        setPricingRefreshFailedAt(next.status === "ok" ? null : Date.now())
-      } catch {
-        setPricingRefreshFailedAt(Date.now())
-      } finally {
-        setPricingRefreshPending(false)
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-    [
-      checkoutItems,
-      pricingRefreshFailedAt,
-      pricingRefreshPending,
-      refetchBtcUsdRate,
-    ]
-  )
-
-  useEffect(() => {
-    if (!pricingPreviewIsStale) {
-      if (pricingRefreshFailedAt !== null) setPricingRefreshFailedAt(null)
-      return
-    }
-    void refreshCheckoutPricing(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-  }, [pricingPreviewIsStale, pricingRefreshFailedAt, refreshCheckoutPricing])
+  const { pricingPreviewIsStale, pricingRefreshState, refreshCheckoutPricing } =
+    useCheckoutPriceRefresh(checkoutSession, checkoutItems, pricingPreview)
 
   const walletPaymentConstraint = paymentPathEnabled
     ? getKnownWalletPaymentConstraint({

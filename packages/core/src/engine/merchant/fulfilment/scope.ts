@@ -61,11 +61,6 @@ export interface MerchantOrderScope {
   captureFreshOrderAuthority(): MerchantOrderAuthority
   isCurrentOrderAction(authority: MerchantOrderAuthority): boolean
   isCurrentOrderAccount(ownerPubkey: string): boolean
-  isCurrentSelectedOrder(
-    merchantPubkey: string,
-    buyerPubkey: string,
-    orderId: string
-  ): boolean
   selected: MerchantConversationSummary | null
   selectedOrder: OrderSchema | null
   /** The order view as rendered. */

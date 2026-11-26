@@ -366,6 +366,18 @@ function assertSavedInvoiceBuyer(
   }
 }
 
+/** The invoice check's message for an expired invoice. */
+const SAVED_INVOICE_EXPIRED =
+  "The invoice returned by the merchant is already expired."
+
+/** From its expiry second on, a saved invoice is no longer offered or sent. */
+function savedInvoiceExpired(
+  saved: MerchantPendingInvoice,
+  nowMs: number
+): boolean {
+  return saved.invoiceExpiresAt <= Math.floor(nowMs / 1_000)
+}
+
 async function deliverSavedInvoice(
   saved: MerchantPendingInvoice,
   dependencies: MerchantInvoiceDependencies,
@@ -495,17 +507,18 @@ export function createMerchantInvoiceModule(
       )
       if (!saved) return { state: "none" }
       assertSavedInvoiceBuyer(saved, scope.buyerPubkey, "used")
-      const expired =
-        saved.invoiceExpiresAt <= Math.floor(dependencies.now() / 1_000)
-      if (expired) return { state: "none" }
+      if (savedInvoiceExpired(saved, dependencies.now())) {
+        return { state: "none" }
+      }
+      const expiresAt = saved.invoiceExpiresAt
       if (
         saved.deliveryState === "pending" &&
         (await dependencies.hasAcceptedInvoice?.(saved))
       )
-        return { state: "accepted_unrecorded" }
+        return { state: "accepted_unrecorded", expiresAt }
       if (saved.deliveryState === "pending" && saved.deliveryAttempted)
-        return { state: "delivery_unknown" }
-      return { state: saved.deliveryState }
+        return { state: "delivery_unknown", expiresAt }
+      return { state: saved.deliveryState, expiresAt }
     },
 
     async createAndDeliver(
@@ -520,9 +533,7 @@ export function createMerchantInvoiceModule(
         )
         if (existing) {
           assertSavedInvoiceBuyer(existing, scope.buyerPubkey, "replaced")
-          if (
-            existing.invoiceExpiresAt <= Math.floor(dependencies.now() / 1_000)
-          ) {
+          if (savedInvoiceExpired(existing, dependencies.now())) {
             await dependencies.store.delete(scope.merchantPubkey, scope.orderId)
           } else {
             if (
@@ -600,6 +611,11 @@ export function createMerchantInvoiceModule(
         )
         if (!saved) throw new Error("No saved invoice is available for retry.")
         assertSavedInvoiceBuyer(saved, scope.buyerPubkey, "retried")
+        // Expired by the rule the status uses, so a mock invoice (never
+        // checked as BOLT11) is refused too; nothing is written or sent.
+        if (savedInvoiceExpired(saved, dependencies.now())) {
+          throw new Error(SAVED_INVOICE_EXPIRED)
+        }
         if (
           saved.deliveryState === "pending" &&
           (await dependencies.hasAcceptedInvoice?.(saved))

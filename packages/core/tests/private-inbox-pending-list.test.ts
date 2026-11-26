@@ -10,16 +10,35 @@
  * 9 s): relays that never answer no longer hold an order for the 60 s relay
  * limit.
  *
+ * Known issues batch 20 (item 1): a relay list (kind 10002) Network settings
+ * staged while relays refused it was sent again only from Network settings.
+ * The setup now sends it again too, as it was signed, after the caller has
+ * its answer and within the same wait.
+ *
  * The production storage (the lookup and the Network mutation share its
  * tables) on in-memory IndexedDB, real signatures. Relays are simulated in
  * memory; opening a real connection fails the test.
  */
-import { afterAll, beforeAll, expect, it } from "bun:test"
+import { afterAll, beforeAll, expect, it, mock, spyOn } from "bun:test"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { createElement } from "react"
 import { IDBKeyRange, indexedDB } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
 import { ConduitDB } from "../src/db"
 import { db } from "../src/platform-web/storage-dexie/database"
-import { dexieAccountNetworkMutationRepository } from "../src/engine/account/account-network-mutation"
+import {
+  dexieAccountNetworkMutationRepository,
+  publishAccountNetworkMutation,
+  reviewAccountNetworkMutation,
+  withAccountMutationLock,
+} from "../src/engine/account/account-network-mutation"
+import { reconcileAccountNetworkPreferences } from "../src/engine/account/network-preferences"
+import * as inboxSetup from "../src/engine/account/private-inbox-setup"
+import * as auth from "../src/react/AuthContext"
+import * as conduitSession from "../src/react/ConduitSessionContext"
+import { INBOX_DECLARATION_QUERY_KEY } from "../src/react/useInboxDeclaration"
+import { usePrivateInboxSetup } from "../src/react/usePrivateInboxSetup"
+import { installHookWindow, renderHook } from "./support/render-hook"
 import {
   __resetAccountNetworkMutationLocksForTests,
   __resetInboxDeclarationCache,
@@ -167,6 +186,8 @@ function account(fill: number) {
   }
   return {
     pubkey,
+    signer,
+    dependencies,
     stored,
     signed,
     writes,
@@ -180,6 +201,32 @@ function account(fill: number) {
         signer,
         dependencies: { ...dependencies, ...extra },
       }),
+    /** Network settings makes relay A the account's relay and private inbox. */
+    async saveNetworkSettings() {
+      const reviewed = reviewAccountNetworkMutation(
+        await reconcileAccountNetworkPreferences(pubkey, {
+          requestingAccountPubkey: pubkey,
+          authenticatedPubkey: pubkey,
+          ...dependencies.reconcileOptions,
+        }),
+        {
+          type: "set_roles",
+          relays: [
+            { url: relayA, read: true, publish: true, privateInbox: true },
+          ],
+          removedRelayUrls: [],
+        }
+      )
+      return await publishAccountNetworkMutation({
+        reviewed,
+        authenticatedPubkey: pubkey,
+        signer,
+        dependencies: dependencies.mutation,
+      })
+    },
+    /** Resolves once the running setup, if any, has let go of the lock. */
+    runEnded: () =>
+      withAccountMutationLock(pubkey, undefined, async () => undefined),
   }
 }
 
@@ -259,4 +306,155 @@ it("known issues 18: relays that never answer hold the setup only for its wait; 
   await new Promise((resolve) => setTimeout(resolve, 20))
   expect(test.writes.slice(2).map((write) => write.relayUrl)).toEqual([relayA])
   expect(test.signed).toHaveLength(1)
+})
+
+it("known issues 20: a relay list Network settings staged while relays refused it is sent again by the next setup, as signed, after the caller has its answer (was: only from Network settings)", async () => {
+  const test = account(60)
+  test.writesAre("accepted")
+  expect(await test.ensure()).toMatchObject({ delivered: true })
+
+  // Relays refuse Network settings' new relay list; the inbox list stands.
+  test.writesAre("refused")
+  reload()
+  expect(await test.saveNetworkSettings()).toMatchObject({ status: "staged" })
+  expect(test.signed.map((event) => event.kind)).toEqual([10050, 10002])
+  const relayList = test.signed[1]!
+  const relayListWrites = () =>
+    test.writes.filter((write) => write.event.id === relayList.id)
+  const firstAttempts = relayListWrites().length
+  expect(firstAttempts).toBeGreaterThan(0)
+
+  // Relays that never answer: the caller has its answer while the setup is
+  // still sending the relay list; nothing is signed and the list stays
+  // pending.
+  test.writesAre("unanswered")
+  reload()
+  const ready = { status: "already_ready" as const, relayUrls: [relayA] }
+  expect(
+    await Promise.race([
+      test.ensure(),
+      new Promise((resolve) =>
+        setTimeout(() => resolve("still waiting"), 1_000)
+      ),
+    ])
+  ).toEqual(ready)
+  for (
+    let turn = 0;
+    turn < 100 && relayListWrites().length === firstAttempts;
+    turn++
+  )
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  expect(relayListWrites()).toHaveLength(firstAttempts + 1)
+  test.writesAre("refused")
+  await test.runEnded()
+  expect(test.signed).toHaveLength(2)
+  const pending = (await dexieAccountNetworkMutationRepository.get(test.pubkey))
+    .ownerRelayList?.pendingDistribution
+  expect(pending?.signedEvent.id).toBe(relayList.id)
+  expect(
+    pending?.relayOutcomes?.map((outcome) => outcome.publishStatus)
+  ).not.toContain("acked")
+
+  // Past the setup's wait nothing is sent.
+  const attempted = relayListWrites().length
+  reload()
+  expect(await test.ensure({ pendingDeliveryWaitMs: 0 })).toEqual(ready)
+  await test.runEnded()
+  expect(relayListWrites()).toHaveLength(attempted)
+
+  // Relays are back: the next setup sends the bytes Network settings signed.
+  test.writesAre("accepted")
+  reload()
+  expect(await test.ensure()).toEqual(ready)
+  await test.runEnded()
+  expect(test.signed).toHaveLength(2)
+  const delivered = test.stored.filter((event) => event.kind === 10002)
+  expect(delivered.length).toBeGreaterThan(0)
+  for (const event of delivered) {
+    expect(exactBytes(event)).toEqual(exactBytes(relayList))
+  }
+
+  // Accepted: nothing more is sent.
+  const sent = test.writes.length
+  reload()
+  expect(await test.ensure()).toEqual(ready)
+  await test.runEnded()
+  expect(test.writes).toHaveLength(sent)
+  expect(test.signed).toHaveLength(2)
+})
+
+it("known issues 20: when the setup has sent Network settings' relay list after its answer, the Network settings view's sources are told: its preferences are read again and the inbox status invalidated (was: it kept showing the list pending)", async () => {
+  const test = account(61)
+  test.writesAre("accepted")
+  expect(await test.ensure()).toMatchObject({ delivered: true })
+  test.writesAre("refused")
+  reload()
+  expect(await test.saveNetworkSettings()).toMatchObject({ status: "staged" })
+  const relayList = test.signed[1]!
+  test.writesAre("accepted")
+  reload()
+
+  // The app's hook over the real setup, with this test's simulated relays.
+  const refetchPreferences = mock(async () => null)
+  const client = new QueryClient()
+  const invalidated: unknown[] = []
+  const realEnsure = inboxSetup.ensurePrivateInbox
+  const restoreWindow = installHookWindow()
+  const stubs = [
+    spyOn(auth, "useAuth").mockReturnValue({
+      accountPubkey: test.pubkey,
+      pubkey: test.pubkey,
+      signer: test.signer,
+      signerReadiness: "ready",
+      authGeneration: 1,
+    } as never),
+    spyOn(conduitSession, "useConduitSession").mockReturnValue({
+      accountNetworkPreferences: { refetch: refetchPreferences },
+    } as never),
+    spyOn(inboxSetup, "ensurePrivateInbox").mockImplementation((input) =>
+      realEnsure({
+        ...input,
+        dependencies: {
+          ...test.dependencies,
+          ...input.dependencies,
+          mutation: {
+            ...test.dependencies.mutation,
+            ...input.dependencies?.mutation,
+          },
+        },
+      })
+    ),
+    spyOn(client, "invalidateQueries").mockImplementation((async (filters: {
+      queryKey?: unknown
+    }) => {
+      invalidated.push(filters.queryKey)
+    }) as never),
+  ]
+  const view = await renderHook(
+    () => usePrivateInboxSetup(),
+    undefined,
+    (probe) => createElement(QueryClientProvider, { client }, probe)
+  )
+  try {
+    let outcome: unknown
+    await view.run(async () => {
+      outcome = await view.result.ensure()
+    })
+    expect(outcome).toEqual({ status: "already_ready", relayUrls: [relayA] })
+    await view.run(() => test.runEnded())
+
+    expect(
+      test.stored.filter((event) => event.id === relayList.id).length
+    ).toBeGreaterThan(0)
+    expect(refetchPreferences).toHaveBeenCalled()
+    expect(invalidated).toContainEqual([
+      INBOX_DECLARATION_QUERY_KEY,
+      test.pubkey,
+    ])
+  } finally {
+    await view.unmount()
+    for (const stub of stubs) stub.mockRestore()
+    restoreWindow()
+    client.clear()
+  }
 })

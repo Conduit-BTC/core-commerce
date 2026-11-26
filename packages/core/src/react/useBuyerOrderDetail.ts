@@ -16,10 +16,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { config } from "../config"
 import { getCheckoutPaymentTargetOptions } from "../engine/shop/checkout-payment-target"
 import {
-  isCheckoutHandOffRunning,
-  subscribeCheckoutHandOffs,
-} from "../engine/shop/checkout-session/order-attempt"
-import {
   getSessionGuestOrderSigningIdentity,
   isCurrentGuestOrderSigningIdentity,
   type GuestOrderSigningIdentity,
@@ -62,6 +58,7 @@ import { hasWebLN } from "../wallets/webln/webln"
 import { useAuth } from "./AuthContext"
 import { buyerOrderQueryKeys } from "./useBuyerOrders"
 import { useCart } from "./useCart"
+import { useCheckoutHandOffRunning } from "./useCheckoutHandOffRunning"
 import { useProfile } from "./useProfile"
 import { useShopperPricing } from "./useShopperPricing"
 import { useWallets } from "./useWallets"
@@ -170,39 +167,10 @@ export function useBuyerOrderDetail(
   )
   const [priorInvoiceIndex, setPriorInvoiceIndex] = useState("0")
   const queryClient = useQueryClient()
-  // While this tab's checkout still hands the order over, the recovery
-  // actions its marker offers wait. When it settles, the saved order is read
-  // again first, so a marker the checkout cleared never shows its actions.
-  const [checkoutHandOffRunning, setCheckoutHandOffRunning] = useState(() =>
-    isCheckoutHandOffRunning(vm.orderId)
+  const checkoutHandOffRunning = useCheckoutHandOffRunning(
+    buyerPubkey,
+    vm.orderId
   )
-  useEffect(() => {
-    let active = true
-    const settle = () => {
-      void queryClient
-        .invalidateQueries({
-          queryKey: buyerOrderQueryKeys.lifecycles(buyerPubkey),
-        })
-        .finally(() => {
-          if (active)
-            setCheckoutHandOffRunning(isCheckoutHandOffRunning(vm.orderId))
-        })
-    }
-    const unsubscribe = subscribeCheckoutHandOffs((orderId) => {
-      if (orderId !== vm.orderId) return
-      if (isCheckoutHandOffRunning(orderId)) setCheckoutHandOffRunning(true)
-      else settle()
-    })
-    // A hand-off that settled between the first render and this subscription.
-    if (checkoutHandOffRunning && !isCheckoutHandOffRunning(vm.orderId))
-      settle()
-    return () => {
-      active = false
-      unsubscribe()
-    }
-    // Once per order: the first render's value only catches that early end.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buyerPubkey, queryClient, vm.orderId])
 
   useEffect(() => {
     setRetryTarget(getPersistedRetryTarget(row.lifecycle))

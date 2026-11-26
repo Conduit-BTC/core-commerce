@@ -22,6 +22,8 @@ export type MerchantInvoiceStatus =
   | { state: "none" }
   | {
       state: "pending" | "sent" | "accepted_unrecorded" | "delivery_unknown"
+      /** Unix seconds; from then the saved invoice reads as "none". */
+      expiresAt: number
     }
 
 const MERCHANT_INVOICE_SOURCES: readonly MerchantInvoiceSource[] = [

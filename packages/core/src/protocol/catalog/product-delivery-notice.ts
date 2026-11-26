@@ -1,6 +1,8 @@
-import type { PublishWithPlannerResult } from "../../engine/runtime/relay-publish"
-import type { ProductWriteDeliveryResult } from "../../engine/merchant/product-publishing"
-import type { ProductWriteAction } from "./product-delivery"
+import type { PublishWithPlannerResult } from "../network/relay-results"
+import type {
+  ProductWriteAction,
+  ProductWriteDeliveryResult,
+} from "./product-delivery"
 
 export type ProductDeliveryNotice = {
   action: ProductWriteAction

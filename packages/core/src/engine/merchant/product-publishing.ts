@@ -51,6 +51,7 @@ import {
   type PublishWithPlannerResult,
 } from "../runtime/relay-publish"
 import { productDeletionEvidenceFromSignedEvent } from "../../protocol/catalog/product-deletion"
+import type { ProductWriteDeliveryResult } from "../../protocol/catalog/product-delivery"
 import { waitForVisibleDocument } from "../../platform-web/signers/interactive-signer"
 import type { ProductSchema } from "../../protocol/catalog/product-schema"
 import type {
@@ -592,13 +593,7 @@ interface ProductWriteDeliveryOptions extends DeliverQueuedProductDeletionOption
   productListingDeliveryOptions?: DeliverQueuedProductListingOptions
 }
 
-export interface ProductWriteDeliveryResult extends PublishWithPlannerResult {
-  /** An exact companion tombstone that remains actionable after a common listing ACK. */
-  outstandingDeletion?: {
-    jobId: string
-    delivery: PublishWithPlannerResult
-  }
-}
+export type { ProductWriteDeliveryResult }
 
 export async function deliverSignedProductWriteBundle(
   bundle: SignedProductWriteBundle,

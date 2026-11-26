@@ -11,6 +11,7 @@ import {
   type AccountNetworkMutationResult,
   type ReviewedAccountNetworkMutation,
 } from "./account-network-mutation"
+import type { AccountNetworkMutationSnapshot } from "../ports/account-network-mutation-repository"
 import {
   invalidateInboxDeclaration,
   type ResolveInboxDeclarationOptions,
@@ -33,7 +34,7 @@ import {
 const MAX_DEFAULT_PRIVATE_INBOX_RELAYS = 3
 
 /**
- * How long a setup waits for an earlier list to be sent again: the lookup it
+ * How long a setup sends earlier lists again, from its start: the lookup it
  * comes before took up to about 9 s (3 s to connect, 6 s to read).
  */
 const PENDING_DELIVERY_WAIT_MS = 9_000
@@ -162,7 +163,7 @@ function reviewPrivateInboxSetup(
   }
 }
 
-/** A relay acknowledged the declaration, or returned it when read back. */
+/** A relay acknowledged the list, or returned it when read back. */
 function acceptedByARelay(
   outcomes: readonly NetworkPreferenceRelayOutcome[]
 ): boolean {
@@ -170,6 +171,58 @@ function acceptedByARelay(
     (outcome) =>
       outcome.publishStatus === "acked" || outcome.readbackStatus === "observed"
   )
+}
+
+/** A list signed and staged earlier that no relay has accepted yet. */
+function noRelayAcceptedYet(
+  pending:
+    { relayOutcomes?: readonly NetworkPreferenceRelayOutcome[] } | undefined
+): boolean {
+  return !!pending?.relayOutcomes && !acceptedByARelay(pending.relayOutcomes)
+}
+
+/**
+ * Send the relay list (kind 10002) Network settings staged, which no relay
+ * accepted yet, again: its exact stored bytes, never a new signature (only
+ * Network settings stages one). The caller already has its answer; this
+ * still holds the lock and stops when the run's wait ends, so the lock is
+ * held no longer than by a setup that sends its inbox list again. A failure
+ * leaves the list pending, for the next setup or Network settings. The
+ * mutation's `refreshRuntime` is told once, when the attempt ends.
+ */
+async function sendStagedRelayListAgain(
+  pubkey: string,
+  input: EnsurePrivateInboxInput,
+  waitEndsAt: number
+): Promise<void> {
+  const remainingMs = waitEndsAt - Date.now()
+  if (remainingMs <= 0) return
+  const { refreshRuntime, ...mutation } = input.dependencies?.mutation ?? {}
+  const sessionContinues = mutation.shouldContinue ?? input.shouldContinue
+  let waiting = true
+  const timer = setTimeout(() => (waiting = false), remainingMs)
+  try {
+    await retryAccountNetworkMutationHoldingLock({
+      pubkey,
+      authenticatedPubkey: pubkey,
+      kind: EVENT_KINDS.RELAY_LIST,
+      dependencies: {
+        ...mutation,
+        shouldContinue: () => waiting && sessionContinues?.() !== false,
+      },
+    })
+  } catch {
+    // Still pending.
+  } finally {
+    clearTimeout(timer)
+  }
+  // Delivered, or outcomes recorded before it stopped: the caller has long
+  // had its answer, so this is how its Network view hears of it, once.
+  try {
+    await refreshRuntime?.(pubkey)
+  } catch {
+    // The view refreshes on its next read.
+  }
 }
 
 function stagedOutcome(
@@ -197,6 +250,8 @@ function stagedOutcome(
 async function runEnsurePrivateInbox(
   pubkey: string,
   input: EnsurePrivateInboxInput,
+  /** What storage held when the run took the lock. */
+  staged: AccountNetworkMutationSnapshot | undefined,
   /** Answers the caller before the run (and its lock) ends; first answer wins. */
   answer: (outcome: EnsurePrivateInboxOutcome) => void
 ): Promise<EnsurePrivateInboxOutcome> {
@@ -212,27 +267,18 @@ async function runEnsurePrivateInbox(
   try {
     // Step 0: a list signed earlier that no relay accepted yet (relays down,
     // or the tab closed) is the account's list. Deliver its exact stored
-    // bytes again; never sign another. Storage that cannot be read holds
-    // nothing to deliver, and the lookup goes on as before. Past the wait
-    // the caller hears "not delivered" and the retry stops at its next step,
-    // leaving the list pending for the next setup.
-    const staged = await (
-      mutation.repository ?? dexieAccountNetworkMutationRepository
-    )
-      .get(pubkey)
-      .then(
-        (snapshot) => snapshot.inboxDeclaration,
-        () => undefined
-      )
-    const stagedOutcomes = staged?.pendingDistribution?.relayOutcomes
-    if (staged && stagedOutcomes && !acceptedByARelay(stagedOutcomes)) {
+    // bytes again; never sign another. Past the wait the caller hears "not
+    // delivered" and the retry stops at its next step, leaving the list
+    // pending for the next setup.
+    const inbox = staged?.inboxDeclaration
+    if (inbox && noRelayAcceptedYet(inbox.pendingDistribution)) {
       let waiting = true
       const timer = setTimeout(() => {
         waiting = false
         answer({
           status: "created",
-          relayUrls: [...staged.current.secureRelayUrls],
-          eventId: staged.current.signedEvent.id,
+          relayUrls: [...inbox.current.secureRelayUrls],
+          eventId: inbox.current.signedEvent.id,
           delivered: false,
         })
       }, dependencies.pendingDeliveryWaitMs ?? PENDING_DELIVERY_WAIT_MS)
@@ -248,7 +294,7 @@ async function runEnsurePrivateInbox(
           },
         })
         invalidateInboxDeclaration(pubkey)
-        return stagedOutcome(result, staged.current.secureRelayUrls)
+        return stagedOutcome(result, inbox.current.secureRelayUrls)
       } finally {
         clearTimeout(timer)
       }
@@ -336,7 +382,9 @@ const inFlight = new Map<string, Promise<EnsurePrivateInboxOutcome>>()
  * finds the declaration staged meanwhile (shared storage) and signs nothing.
  * A staged declaration no relay has accepted yet is delivered again, as it
  * was signed, before any lookup; the caller waits for that no longer than the
- * lookup took. Calls in this tab until the run ends get the same answer.
+ * lookup took. A staged relay list no relay has accepted yet is sent again
+ * after the caller has its answer, within the same wait from the run's start.
+ * Calls in this tab until the run ends get the same answer.
  */
 export function ensurePrivateInbox(
   input: EnsurePrivateInboxInput
@@ -354,8 +402,28 @@ export function ensurePrivateInbox(
   const answered = new Promise<EnsurePrivateInboxOutcome>((resolve) => {
     answer = resolve
   })
-  void withAccountMutationLock(pubkey, input.dependencies?.requestLock, () =>
-    runEnsurePrivateInbox(pubkey, input, answer)
+  void withAccountMutationLock(
+    pubkey,
+    input.dependencies?.requestLock,
+    async () => {
+      const waitEndsAt =
+        Date.now() +
+        (input.dependencies?.pendingDeliveryWaitMs ?? PENDING_DELIVERY_WAIT_MS)
+      // Storage that cannot be read holds nothing to send again, and the
+      // lookup goes on as before.
+      const staged = await (
+        input.dependencies?.mutation?.repository ??
+        dexieAccountNetworkMutationRepository
+      )
+        .get(pubkey)
+        .catch(() => undefined)
+      const outcome = await runEnsurePrivateInbox(pubkey, input, staged, answer)
+      if (noRelayAcceptedYet(staged?.ownerRelayList?.pendingDistribution)) {
+        answer(outcome)
+        await sendStagedRelayListAgain(pubkey, input, waitEndsAt)
+      }
+      return outcome
+    }
   )
     .catch((): EnsurePrivateInboxOutcome => ({
       status: "failed",

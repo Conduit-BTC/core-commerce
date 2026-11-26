@@ -86,7 +86,20 @@ export const merchantOrderQueryKeys = {
     merchantPubkey,
     orderId,
   ],
-  pendingInvoice: (token: string) => ["merchant-pending-invoice", token],
+  pendingInvoice: (
+    scope: {
+      merchantPubkey: string
+      buyerPubkey: string
+      orderId: string
+    } | null,
+    invoiceMessageIds: string[]
+  ) => [
+    "merchant-pending-invoice",
+    scope?.merchantPubkey,
+    scope?.buyerPubkey,
+    scope?.orderId,
+    invoiceMessageIds,
+  ],
   pendingInvoices: () => ["merchant-pending-invoice"],
 }
 

@@ -8,15 +8,9 @@ import {
   type SignedPublicNostrEvent,
 } from "../../protocol/kernel"
 import { normalizeHexPubkey } from "../../protocol/kernel/pubkey"
+import type { ExactRelayWriteStatus } from "../../protocol/network/relay-results"
 
-export type ExactRelayWriteStatus =
-  | "acked"
-  | "rejected"
-  | "timed_out"
-  | "auth_required"
-  | "cancelled"
-  | "policy_blocked"
-  | "error"
+export type { ExactRelayWriteStatus }
 
 const MAX_RESPONSE_FRAMES = 64
 const MAX_RESPONSE_CHARS = 256 * 1024
