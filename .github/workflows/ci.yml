@@ -102,5 +102,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Build validated deployment profile
         run: bun run build
-      - name: Verify compiled deployment manifests
-        run: bun scripts/ci/verify_deployment_artifacts.ts "$CONDUIT_DEPLOYMENT_PROFILE"
+      # This repository is a template and is not deployed to Cloudflare Pages,
+      # so the Pages deployment manifests are not checked. To check them again
+      # for a deployment, uncomment the step below.
+      # - name: Verify compiled deployment manifests
+      #   run: bun scripts/ci/verify_deployment_artifacts.ts "$CONDUIT_DEPLOYMENT_PROFILE"

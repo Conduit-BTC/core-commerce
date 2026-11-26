@@ -7,7 +7,7 @@ Read this first, then `plan.md`, `blueprint.md` and section 7 of
 
 ## Where things stand
 
-- Repository: `bitkarrot/core-commerce` (private). Work happens on the branch
+- Repository: `Conduit-BTC/core-commerce` (private; moved from `bitkarrot/core-commerce` on 2026-11-26). Work happens on the branch
   `restructure`. `delete-forward` is the stable copy from before the
   restructure and receives only source-level backports of fixes. `main` is the
   untouched conduit-mono baseline. `rollback-aug21` is reference only.
