@@ -12,6 +12,8 @@ for p in packages/core packages/ui templates/shop templates/sell apps/market app
   run "tsc-$(basename $p)" bash -c "cd $ROOT/$p && bun ../../node_modules/@typescript/native/bin/tsc --noEmit -p . --pretty false"
 done
 cd "$ROOT"
+# The component kit workbench (packages/ui/workbench), when the ui package has a script for it.
+grep -q '"typecheck:workbench"' packages/ui/package.json 2>/dev/null && run tsc-workbench bash -c "cd packages/ui && bun run typecheck:workbench"
 run lint bun run lint
 run test bun test
 for c in cycles:check relay:check telemetry:check api:check boundaries:check; do run "${c%%:*}" bun run $c; done
