@@ -222,10 +222,18 @@ say `apps/`). Summary, so the sections can be read as history:
   `MerchantOrderScope.isCurrentSelectedOrder`; type-only imports leaving
   `protocol/` (none left); `useBuyerOrderDetail`, `useCheckoutOffer` and
   `useMerchantOrder` over 500 lines.
-- Next to fix: `InboxDeclarationStatus` type-imported by two engine files
-  from `react/`; `pay-now.ts` over 500 lines (672; three helper cuts
-  described in PR #52); `protocol/` module-level caches besides the
-  verified-event table.
+- Fixed 2026-11-26 (known-issues-21): `InboxDeclarationStatus`
+  type-imported by engine from `react/` (now in `protocol/messaging`);
+  `pay-now.ts` over 500 lines (495; three pure helpers in
+  `pay-now-steps.ts`); the last stale comment saying Network settings is the
+  only place that delivers the inbox list. Checked, no change: the three
+  module-level caches under `protocol/` (relay URL normalisation, verified
+  signatures, read provenance) are bounded and cannot change a result.
+- Next to fix: `crypto.randomUUID()` in `protocol/shipping/shipping-policy-form.ts`;
+  browser storage and module state in `react/useShopperPricePreference.ts`;
+  the payment service calling storage directly; `ConversationListQuery.textQuery`
+  never applied; pinned tests for two pay-now guards no scenario covers
+  (evidence still checking; profile not confirmed).
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
