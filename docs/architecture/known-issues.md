@@ -249,6 +249,32 @@ say `apps/`). Summary, so the sections can be read as history:
   buyer's actions).
 - Decision for the owner (new): tell the shopper when a cart line could not
   be read and was set aside?
+- Fixed 2026-11-30 (known-issues-22, from the paid run below): the buyer's
+  "Report payment to merchant" step was easy to miss under large payment
+  buttons (now step 2 of the panel, a filled warning-colour button with a
+  "Not done yet" badge; the payment options are one compact row); the seller
+  could not confirm payment on an accepted order before sending an invoice
+  (now "Confirm payment received" beside the invoice form); the orders and
+  messages notices' Retry did not re-open a message the signer had failed to
+  open, and nothing retried it after a reload (the notice's Retry now
+  re-opens; the inbox retries signer-unavailable failures once on start and
+  when the tab is shown, never a decline); a connected wallet that cannot pay
+  (0 balance, budget, no `pay_invoice`) hid pay now together with its
+  explanation (now shown under the payment selector with a switch to the
+  manual invoice).
+- Decision for the owner (new, 2026-11-30): refunds. Cancelling a paid order
+  returns nothing (the cancel dialog says so) and nothing tells the buyer a
+  refund is due. Owner: log it, do not build it now. A refund would need a
+  seller wallet that can pay (the seller app only creates and looks up
+  invoices), a "refunded" order status (only `refund_requested` exists) shown
+  in the buyer's order view, and a destination: the signed-in buyer's
+  Lightning address (`lud16`) or an invoice the buyer sends; a guest's refund
+  stays manual.
+- Update to decision 2 above (the NWC empty-wallet code), 2026-11-30: a
+  wallet that reports its balance (coinos does) is never asked to pay an
+  order it cannot cover; checkout withholds pay now first. The unclear
+  payment can only happen with a wallet that does not report its balance, or
+  whose balance drops between the check and the payment. Lower priority.
 
 ## Triage (2026-11-23)
 
@@ -987,7 +1013,7 @@ automatically by the seller's wallet, decline, accept, cancel and reopen
   The owner's wallets are coinos, whose missing payment secret is listed in
   the 2026-11-24 run. Next run: capture the shop's order record and try a
   second NWC provider.
-- Not tested yet: on a local relay a pay-now order paid from an outside
+- Tested 2026-11-30 (see the 2026-11-30 run): on a local relay a pay-now order paid from an outside
   wallet (not the wallet connected in the shop) sends no proof on its own,
   because the shop waits for a zap receipt a provider cannot publish to a
   local relay. The buyer's "Report payment to merchant" button covers it
@@ -1015,3 +1041,31 @@ typecheck:tests`, in CI); `template:check` and `conduit:check` run in CI.
 - Test procedure: browser tabs left open across relay restarts re-send their
   saved messages to the new relay on the same port; close the tabs and clear
   `localhost` site data between runs.
+
+## From the real-payment run (2026-11-30)
+
+Run with the owner's coinos wallets on a controlled relay (Vite mock mode,
+`VITE_LIGHTNING_NETWORK=mainnet`), Conduit's apps at `known-issues-21`, 21-sat
+mug plus a 1-sat shipping rate. The two test accounts' profiles, the shipping
+rate and the listing were set up on the local relay only.
+
+- Worked with real money: pay now with the shop's connected wallet ("Hold to
+  Zap out") through paid, shipped and complete; order first (accept, invoice,
+  pay, confirm, ship, complete); an outside-wallet pay-now order through the
+  buyer's "Report payment to merchant" and the seller's Confirm payment;
+  cancel and reopen; stock 5 → 4 → 3 → 4 (cancel) → 3 → 2, as the orders
+  required.
+- Coinos again returned no usable payment secret: both connected-wallet
+  payment proofs carried only the invoice, so the seller confirmed by hand
+  (known; listed in the 2026-11-24 run).
+- Fixed in known-issues-22 (see the status review): the report step that was
+  easy to miss; no seller confirmation before an invoice; the notice's Retry
+  not re-opening a message after a 30-minute idle tab signed in with an
+  extension (the order stayed hidden until "Retry opening" in the evidence
+  panel); the hidden explanation for a wallet that cannot pay.
+- Logged for the owner: refunds (status review). The empty-wallet NWC code
+  could not be captured: checkout withholds pay now for a wallet whose
+  reported balance is too low.
+- Test procedure: a template shop lists only curated and followed sellers,
+  so a test seller needs a follow from the test shopper (or a scratch edit of
+  the curated list) before its product shows.
