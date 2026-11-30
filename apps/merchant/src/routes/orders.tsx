@@ -543,6 +543,7 @@ function OrdersWorkspace() {
     invoiceAmountSats,
     selectedOrderCurrency,
     invoiceCurrencyUnsupported,
+    invoicePriceWarning,
     invoiceReady,
     nwc,
     profileInvoiceAvailable,
@@ -1283,6 +1284,11 @@ function OrdersWorkspace() {
                                             </p>
                                           )}
 
+                                        {invoicePriceWarning && (
+                                          <p className="text-xs text-[var(--error-text)]">
+                                            {invoicePriceWarning}
+                                          </p>
+                                        )}
                                         <div className="grid grid-cols-2 gap-2">
                                           <div className="grid gap-1">
                                             <Label htmlFor="invoice-amount">

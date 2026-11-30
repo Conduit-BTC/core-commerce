@@ -45,6 +45,7 @@ import {
 } from "../protocol/orders/merchant-order-view"
 import type { MerchantConversationSummary } from "../protocol/orders/order-conversation-summary"
 import type { MerchantOrderAction } from "../protocol/orders/order-status"
+import { suggestOrderInvoiceAmountSats } from "../protocol/orders/order-price-binding"
 import { normalizeCurrencyAmount } from "../protocol/pricing/index"
 import { useMerchantPaymentAutomation } from "./useMerchantPaymentAutomation"
 import {
@@ -145,6 +146,7 @@ export function useMerchantOrder(
   const fulfilmentStores = fulfilmentStoresRef.current
   const merchantInvoiceModule = fulfilmentStores.invoices
   const selectedOrderResetRef = useRef<string | null>(null)
+  const invoicePrefillRef = useRef<string | null>(null)
   const invoiceAmountNumber = useMemo(() => {
     const amount = Number(invoiceAmount)
     if (!Number.isFinite(amount) || amount < 0) return 0
@@ -291,11 +293,31 @@ export function useMerchantOrder(
   const invoiceCurrencyUnsupported =
     !!selectedOrderCurrency &&
     normalizeInvoiceCurrencyChoice(selectedOrderCurrency) === ""
+  const orderProductRecords = orderProductsQuery.data?.data
+  const invoiceSuggestion = useMemo(
+    () =>
+      selectedOrder
+        ? suggestOrderInvoiceAmountSats(
+            selectedOrder,
+            (orderProductRecords ?? []).map((record) => record.product),
+            btcUsdRate
+          )
+        : null,
+    [btcUsdRate, orderProductRecords, selectedOrder]
+  )
+  const invoicePriceWarning = !selectedOrder
+    ? null
+    : !invoiceSuggestion
+      ? "Your listing prices are not loaded, so the buyer's quoted total was not filled in. Check your listings before you set the invoice amount."
+      : invoiceSuggestion.quoteBelowListing
+        ? `The buyer's quoted total (${selectedOrder.subtotal.toLocaleString()} sats) is below your current listing prices plus shipping (${invoiceSuggestion.listedTotalSats.toLocaleString()} sats). The invoice amount uses your listing prices.`
+        : null
 
   useEffect(() => {
     const selectedId = selectedStockDecisionId
     if (selectedOrderResetRef.current === selectedId) return
     selectedOrderResetRef.current = selectedId
+    invoicePrefillRef.current = null
 
     setSuccessFlash(null)
     setReopenConfirmation(null)
@@ -346,11 +368,22 @@ export function useMerchantOrder(
       (message) => message.type === "order"
     )
     if (firstOrder?.type !== "order") return
-    setInvoiceAmount(String(firstOrder.payload.subtotal))
     setInvoiceCurrency(
       normalizeInvoiceCurrencyChoice(firstOrder.payload.currency)
     )
   }, [pubkey, selected, selectedStockDecisionId])
+
+  // The buyer's subtotal is a quote, not a price: prefill only from the
+  // merchant's own listings, once per selection, and never over an edit.
+  useEffect(() => {
+    if (!selectedStockDecisionId || !invoiceSuggestion) return
+    if (invoicePrefillRef.current === selectedStockDecisionId) return
+    invoicePrefillRef.current = selectedStockDecisionId
+    setInvoiceAmount((current) =>
+      current === "" ? String(invoiceSuggestion.amountSats) : current
+    )
+    setInvoiceCurrency("SATS")
+  }, [selectedStockDecisionId, invoiceSuggestion])
 
   useEffect(() => {
     if (!pubkey || !selected || !localStockJournalQuery.isSuccess) return
@@ -490,6 +523,7 @@ export function useMerchantOrder(
       invoiceAmountSats,
       selectedOrderCurrency,
       invoiceCurrencyUnsupported,
+      invoicePriceWarning,
       invoiceReady,
       nwc,
       profileInvoiceAvailable,

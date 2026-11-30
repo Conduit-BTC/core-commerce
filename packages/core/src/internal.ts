@@ -351,6 +351,10 @@ export { parseRelayListEvent } from "./protocol/network/relay-list-events"
 export { deriveBuyerOrderActions } from "./protocol/orders/buyer-order-actions"
 export type { MerchantPendingInvoice } from "./protocol/orders/merchant-invoice-rules"
 export { matchesMerchantOrderAcceptance } from "./protocol/orders/merchant-order-acceptance"
+export {
+  getOrderItemPriceBindingError,
+  suggestOrderInvoiceAmountSats,
+} from "./protocol/orders/order-price-binding"
 export type { MerchantPaymentConfirmationTarget } from "./protocol/orders/merchant-order-action-view"
 export {
   getMerchantOrderDeliveryRecipients,

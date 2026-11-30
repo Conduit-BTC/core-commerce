@@ -8,6 +8,7 @@ import { merchantOrderAcceptanceBindings } from "../../protocol/orders/merchant-
 import { matchesMerchantOrderAcceptance } from "../../protocol/orders/merchant-order-acceptance"
 import type { MerchantInventoryAcceptedOrder } from "../../db"
 import { normalizeCurrencyIdentity } from "../../protocol/pricing"
+import { getOrderItemPriceBindingError } from "../../protocol/orders/order-price-binding"
 import { recoverMerchantInventoryProduct } from "./merchant-inventory-recovery"
 import {
   orderSchema,
@@ -259,8 +260,10 @@ export async function acceptMerchantOrder(
       throw new Error(
         "Order source currency does not match its normalized currency."
       )
-    // Explicit merchant acceptance honors the original order quote. Current
-    // listing metadata remains the stock projection baseline, not a repricing.
+    // The buyer's quote is honored only at or above the signed listing price;
+    // a lower quote is rejected rather than repriced.
+    const priceBindingError = getOrderItemPriceBindingError(item, product)
+    if (priceBindingError) throw new Error(priceBindingError)
     const recovery = await withDefaultDatabase(
       recoverMerchantInventoryProduct,
       {
