@@ -7,7 +7,10 @@ import {
 import { isProductListingEventReplayEligible } from "../../../protocol/catalog/product-listing-delivery-job"
 import { prepareProductListingDeliveryJob } from "../product-listing-delivery"
 import { readCurrentProductWriteRevision } from "../../../platform-web/storage-dexie/local-product-coordinate-lock"
-import { resumeMerchantOrderAcceptancePublication as resumeCoreOrderAcceptancePublication } from "../merchant-order-acceptance"
+import {
+  hasUnpublishedAcceptedInventory,
+  resumeMerchantOrderAcceptancePublication as resumeCoreOrderAcceptancePublication,
+} from "../merchant-order-acceptance"
 import type { SignedPublicNostrEvent } from "../../../protocol/kernel/signed-event"
 import {
   deliverQueuedProductListings,
@@ -15,7 +18,10 @@ import {
 } from "../merchant-listing-delivery"
 import { getLocalProductWriteFrontierRow } from "../../../platform-web/storage-dexie/local-product-write-frontier-repository"
 import { getLocalProductWriteIntentRow } from "../../../platform-web/storage-dexie/local-product-write-intent-repository"
-import { getMerchantInventoryProductRow } from "../../../platform-web/storage-dexie/merchant-inventory-default-database"
+import {
+  getMerchantInventoryProductRow,
+  getOwnMerchantInventoryAcceptedOrderRow,
+} from "../../../platform-web/storage-dexie/merchant-inventory-default-database"
 import {
   getProductListingOutboxRow,
   loadMerchantProductListingOutboxRows,
@@ -135,4 +141,33 @@ export function resumeMerchantOrderAcceptancePublication(input: Session) {
     ...input,
     publishProduct: (event) => publishMerchantInventoryProduct(input, event),
   })
+}
+
+/**
+ * Sign and publish the listing revisions this device's stock moves left, as
+ * acceptance does. Core keeps a failed listing publish for retry without
+ * throwing, so the order's revisions are read back after it returns. True
+ * when one is still unpublished ("Retry acceptance publication").
+ */
+export async function publishMerchantAcceptedInventory(
+  input: Session & {
+    orderId: string
+    resume?: typeof resumeMerchantOrderAcceptancePublication
+  }
+): Promise<boolean> {
+  try {
+    await (input.resume ?? resumeMerchantOrderAcceptancePublication)({
+      merchantPubkey: input.merchantPubkey,
+      authenticatedPubkey: input.authenticatedPubkey,
+      shouldContinue: input.shouldContinue,
+    })
+    const accepted = await getOwnMerchantInventoryAcceptedOrderRow(
+      input.merchantPubkey,
+      input.orderId
+    )
+    return !!accepted && (await hasUnpublishedAcceptedInventory(accepted))
+  } catch {
+    // A throw, or an unreadable result, keeps the retry.
+    return true
+  }
 }

@@ -24,8 +24,12 @@ import {
   type OrderSchema,
 } from "../../protocol/orders/order-schema"
 import type { ProductSchema } from "../../protocol/catalog/product-schema"
+import type { CommerceProductRecord } from "../../protocol/catalog/product-selection"
+import type { ProductStockDecision } from "../../protocol/catalog/product-stock"
 import { parseProductEvent } from "../../protocol/catalog/product-event"
 import { getAccountSigner } from "../account/session-signer"
+import { getProductsByIds } from "../catalog/commerce"
+import { withMerchantStockLock } from "./product-stock"
 import { waitForVisibleDocument } from "../../platform-web/signers/interactive-signer"
 import {
   compareReplaceableEventFrontiers,
@@ -50,7 +54,7 @@ import {
   productDeletionEvidenceKey,
 } from "../../platform-web/storage-dexie/product-tombstone-repository"
 
-interface MerchantOrderAcceptanceSession {
+export interface MerchantOrderAcceptanceSession {
   merchantPubkey: string
   authenticatedPubkey: string | null
   shouldContinue: () => boolean
@@ -362,5 +366,80 @@ export async function acceptMerchantOrder(
     items,
     priorStockAdjustments: input.priorStockAdjustments,
     deletionEvidence: productDeletionEvidenceKey(tombstones ?? []),
+  })
+}
+
+/** Reads listings by coordinate; `getProductsByIds` and its test overrides fit. */
+type ReadProducts = (
+  productIds: string[],
+  options: NonNullable<Parameters<typeof getProductsByIds>[1]>
+) => Promise<{ data: readonly CommerceProductRecord[] }>
+
+/**
+ * Accept the order on this device, as Accept order, Confirm payment and the
+ * automatic payment check do: a product with no inventory row here is read
+ * again for its freshest listing, the stock decisions saved for the order
+ * count, and acceptance runs under the stock lock.
+ */
+export async function acceptMerchantOrderOnDevice(
+  input: MerchantOrderAcceptanceSession & {
+    order: OrderSchema
+    /** The order's listings already read. */
+    orderProducts: readonly CommerceProductRecord[]
+    pricingRate?: PricingRateInput
+    decisions: {
+      getPersisted(
+        merchantPubkey: string,
+        orderId: string,
+        productAddressId: string
+      ): ProductStockDecision | null
+    }
+    buyerQuoteAccepted?: boolean
+    getProductsByIds?: ReadProducts
+  }
+) {
+  const { merchantPubkey: pubkey, authenticatedPubkey, order } = input
+  const productIds = [...new Set(order.items.map((item) => item.productId))]
+  const inventory = await bulkGetMerchantInventoryProductRows(productIds)
+  const unresolved = productIds.filter((_, index) => !inventory[index])
+  const resolved = unresolved.length
+    ? await (input.getProductsByIds ?? getProductsByIds)(unresolved, {
+        includeMarketHidden: true,
+        accountPubkey: pubkey,
+        authenticatedPubkey,
+        shouldContinue: input.shouldContinue,
+      })
+    : null
+  return withMerchantStockLock(pubkey, () => {
+    const priorStockAdjustments = productIds.flatMap((productCoordinate) => {
+      const decision = input.decisions.getPersisted(
+        pubkey,
+        order.id,
+        productCoordinate
+      )
+      if (!decision || decision.kind === "declined") return []
+      if (!decision.adjustment)
+        throw new Error("The saved order stock decision needs review.")
+      return [
+        {
+          productCoordinate,
+          quantity: decision.adjustment.quantity,
+          shortfall: decision.adjustment.shortfall,
+          targetMode: decision.adjustment.targetMode,
+        },
+      ]
+    })
+    return acceptMerchantOrder({
+      merchantPubkey: pubkey,
+      authenticatedPubkey,
+      shouldContinue: input.shouldContinue,
+      order,
+      products: [...input.orderProducts, ...(resolved?.data ?? [])].map(
+        (record) => record.product
+      ),
+      priorStockAdjustments,
+      pricingRate: input.pricingRate,
+      buyerQuoteAccepted: input.buyerQuoteAccepted,
+    })
   })
 }

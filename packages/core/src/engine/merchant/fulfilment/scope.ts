@@ -42,9 +42,14 @@ export interface MerchantFulfilmentStores {
   invoices: MerchantInvoiceModule
 }
 
+/** This device's saved stock decisions, as the Orders screen's store reads them. */
+export function createMerchantStockDecisionStore(): ProductStockDecisionStore {
+  return new ProductStockDecisionStore()
+}
+
 export function createMerchantFulfilmentStores(): MerchantFulfilmentStores {
   return {
-    decisions: new ProductStockDecisionStore(),
+    decisions: createMerchantStockDecisionStore(),
     pending: new PendingProductStockDeliveryStore(),
     invoices: createDefaultMerchantInvoiceModule(),
   }

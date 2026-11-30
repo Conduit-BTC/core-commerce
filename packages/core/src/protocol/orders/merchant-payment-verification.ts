@@ -7,7 +7,9 @@ import type { MerchantConversationSummary } from "./order-conversation-summary"
 import {
   getMerchantConversationCommunication,
   getMerchantConversationQueue,
+  getMerchantConversationState,
 } from "./merchant-order-phase"
+import type { OrderSchema } from "./order-schema"
 
 export type MerchantNwcAddressStatus =
   "match" | "mismatch" | "unconfirmed" | "missing_profile"
@@ -21,6 +23,18 @@ export interface MerchantPaymentVerificationCandidate {
   expectedAmountMsats: number
   orderCreatedAt: number
   delivery: "buyer_and_self" | "self_only"
+  /** The buyer's order, which the check accepts first when it is not yet accepted. */
+  order: OrderSchema
+  /** The order is accepted (as Confirm payment reads it): paid is published alone. */
+  accepted: boolean
+}
+
+/** A settled payment the check left for the seller: acceptance refused its order. */
+export interface MerchantPaymentRefusal {
+  orderId: string
+  reason: string
+  /** The check's inputs when it refused (the seller's rate); a change retries the order. */
+  inputs: string
 }
 
 export type MerchantPaymentVerificationResult = {
@@ -29,6 +43,20 @@ export type MerchantPaymentVerificationResult = {
   lookupFailures: number
   /** One per paid update that could not be sent; each is retried next pass. */
   publishErrors: unknown[]
+  /** Orders left for the seller this pass, remembered or new. */
+  refused: MerchantPaymentRefusal[]
+}
+
+/** The run's one sentence about settled payments left for the seller, or null. */
+export function describeMerchantPaymentRefusals(
+  refused: readonly MerchantPaymentRefusal[]
+): string | null {
+  const [first] = refused
+  if (!first) return null
+  if (refused.length > 1)
+    return `${refused.length} settled payments were left for you to confirm in Orders: their orders could not be accepted.`
+  const reason = first.reason.trim().replace(/\.?$/, ".")
+  return `A settled payment was left for you to confirm in Orders: ${reason}`
 }
 
 /** A Lightning address trimmed and lower-cased, or null when it is not valid. */
@@ -158,6 +186,8 @@ function findCandidate(
       getMerchantConversationCommunication(conversation) === "nostr_replyable"
         ? "buyer_and_self"
         : "self_only",
+    order: order.payload,
+    accepted: !!getMerchantConversationState(conversation).accepted,
   }
 }
 

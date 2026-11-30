@@ -11,22 +11,26 @@ import type {
   OrderSchema,
 } from "../../../protocol/orders/order-schema"
 import { prepareShippingUpdate } from "../../../protocol/orders/shipping-update"
-import {
-  bulkGetMerchantInventoryProductRows,
-  getOwnMerchantInventoryAcceptedOrderRow,
-} from "../../../platform-web/storage-dexie/merchant-inventory-default-database"
-import { getProductsByIds } from "../../catalog/commerce"
+import { getOwnMerchantInventoryAcceptedOrderRow } from "../../../platform-web/storage-dexie/merchant-inventory-default-database"
 import {
   acceptMerchantOrder,
-  hasUnpublishedAcceptedInventory,
+  acceptMerchantOrderOnDevice,
   moveMerchantOrderStock,
   readMerchantAcceptedOrder,
 } from "../merchant-order-acceptance"
-import { runExclusiveOrderAction } from "../merchant-order-action"
+import {
+  isOrderPaidHere,
+  recordOrderPaid,
+  runExclusiveOrderAction,
+  runExclusiveOrderActionOn,
+  type OrderActionTarget,
+} from "../merchant-order-action"
 import { publishMerchantOrderMessage } from "../merchant-order-publish"
 import { confirmMerchantPayment } from "../order-payment-release"
-import { withMerchantStockLock } from "../product-stock"
-import { resumeMerchantOrderAcceptancePublication as resumeAcceptedOrderPublication } from "./acceptance-publication"
+import {
+  publishMerchantAcceptedInventory,
+  resumeMerchantOrderAcceptancePublication as resumeAcceptedOrderPublication,
+} from "./acceptance-publication"
 import type { MerchantOrderAuthority, MerchantOrderScope } from "./scope"
 
 /** The shipping form as the merchant filled it in. */
@@ -36,6 +40,13 @@ interface MerchantShippingDraft {
   trackingUrl: string
   shippingNote: string
 }
+
+/** The order an action holds against the automatic payment check. */
+const actionOrder = (
+  merchantPubkey: string | null,
+  orderId: string | undefined
+): OrderActionTarget | undefined =>
+  merchantPubkey && orderId ? { merchantPubkey, orderId } : undefined
 
 /** The order has a confirmed Nostr reply inbox. */
 export function assertBuyerHasNostrInbox(scope: MerchantOrderScope): void {
@@ -74,55 +85,21 @@ export async function commitMerchantOrderInventory(
 ) {
   const {
     merchantPubkey: pubkey,
-    authenticatedPubkey,
-    orderProducts,
     captureFreshOrderAuthority,
     isCurrentOrderAction,
   } = scope
   if (!pubkey || !order) throw new Error("No order selected.")
   const authority = captureFreshOrderAuthority()
-  const productIds = [...new Set(order.items.map((item) => item.productId))]
-  const inventory = await bulkGetMerchantInventoryProductRows(productIds)
-  const unresolved = productIds.filter((_, index) => !inventory[index])
-  const resolved = unresolved.length
-    ? await (scope.deps?.getProductsByIds ?? getProductsByIds)(unresolved, {
-        includeMarketHidden: true,
-        accountPubkey: pubkey,
-        authenticatedPubkey,
-        shouldContinue: () => isCurrentOrderAction(authority),
-      })
-    : null
-  const result = await withMerchantStockLock(pubkey, () => {
-    const priorStockAdjustments = productIds.flatMap((productCoordinate) => {
-      const decision = scope.stores.decisions.getPersisted(
-        pubkey,
-        order.id,
-        productCoordinate
-      )
-      if (!decision || decision.kind === "declined") return []
-      if (!decision.adjustment)
-        throw new Error("The saved order stock decision needs review.")
-      return [
-        {
-          productCoordinate,
-          quantity: decision.adjustment.quantity,
-          shortfall: decision.adjustment.shortfall,
-          targetMode: decision.adjustment.targetMode,
-        },
-      ]
-    })
-    return acceptMerchantOrder({
-      merchantPubkey: pubkey,
-      authenticatedPubkey,
-      shouldContinue: () => isCurrentOrderAction(authority),
-      order,
-      products: [...orderProducts, ...(resolved?.data ?? [])].map(
-        (record) => record.product
-      ),
-      priorStockAdjustments,
-      pricingRate: scope.pricingRate,
-      buyerQuoteAccepted,
-    })
+  const result = await acceptMerchantOrderOnDevice({
+    merchantPubkey: pubkey,
+    authenticatedPubkey: scope.authenticatedPubkey,
+    shouldContinue: () => isCurrentOrderAction(authority),
+    order,
+    orderProducts: scope.orderProducts,
+    pricingRate: scope.pricingRate,
+    decisions: scope.stores.decisions,
+    buyerQuoteAccepted,
+    getProductsByIds: scope.deps?.getProductsByIds,
   })
   await scope.refreshAcceptedInventory(pubkey, order.id)
   scope.setInventoryNotice(
@@ -161,8 +138,7 @@ async function moveAcceptedOrderStock(
 /**
  * Sign and publish the listing revisions this device's stock moves left, as
  * acceptance does. A failure is left for "Retry acceptance publication" and
- * the notice says so. Core keeps a failed listing publish for retry without
- * throwing, so the order's revisions are read back after it returns.
+ * the notice says so.
  */
 async function publishAcceptedInventory(
   scope: MerchantOrderScope,
@@ -170,25 +146,13 @@ async function publishAcceptedInventory(
   orderId: string,
   done: string
 ): Promise<void> {
-  let unpublished = true
-  try {
-    await (
-      scope.deps?.resumeAcceptedOrderPublication ??
-      resumeAcceptedOrderPublication
-    )({
-      merchantPubkey: authority.accountPubkey,
-      authenticatedPubkey: scope.authenticatedPubkey,
-      shouldContinue: () => scope.isCurrentOrderAction(authority),
-    })
-    const accepted = await getOwnMerchantInventoryAcceptedOrderRow(
-      authority.accountPubkey,
-      orderId
-    )
-    unpublished =
-      !!accepted && (await hasUnpublishedAcceptedInventory(accepted))
-  } catch {
-    // A throw, or an unreadable result, keeps the retry notice.
-  }
+  const unpublished = await publishMerchantAcceptedInventory({
+    merchantPubkey: authority.accountPubkey,
+    authenticatedPubkey: scope.authenticatedPubkey,
+    shouldContinue: () => scope.isCurrentOrderAction(authority),
+    orderId,
+    resume: scope.deps?.resumeAcceptedOrderPublication,
+  })
   if (unpublished)
     scope.setInventoryNotice(
       `${done} locally. Inventory publication needs retry.`
@@ -214,7 +178,8 @@ export function advanceMerchantOrderStatus(
     isCurrentOrderAction,
   } = scope
   const { operationalDelivery } = scope.view
-  return runExclusiveOrderAction(scope.lock, async () => {
+  const target = actionOrder(pubkey, (conversation ?? selected)?.orderId)
+  return runExclusiveOrderActionOn(scope.lock, target, async () => {
     const authority = captureFreshOrderAuthority()
     const actionConversation = conversation ?? selected
     if (!pubkey || !actionConversation || authority.accountPubkey !== pubkey) {
@@ -295,7 +260,8 @@ export function reopenMerchantOrder(
     captureFreshOrderAuthority,
     isCurrentOrderAction,
   } = scope
-  return runExclusiveOrderAction(scope.lock, async () => {
+  const target = actionOrder(input.merchantPubkey, input.orderId)
+  return runExclusiveOrderActionOn(scope.lock, target, async () => {
     const authority = captureFreshOrderAuthority()
     if (authority.accountPubkey !== input.merchantPubkey) {
       throw new Error("Merchant signer is not connected")
@@ -342,11 +308,16 @@ export function confirmMerchantOrderPayment(
     captureFreshOrderAuthority,
     isCurrentOrderAction,
   } = scope
-  return runExclusiveOrderAction(scope.lock, async () => {
+  const target = actionOrder(input.merchantPubkey, input.orderId)
+  return runExclusiveOrderActionOn(scope.lock, target, async () => {
     const authority = captureFreshOrderAuthority()
     if (authority.accountPubkey !== input.merchantPubkey) {
       throw new Error("Payment confirmation belongs to another account")
     }
+    // Paid published here already (by hand or by the automatic check) is not
+    // published again from an order list that has not caught up yet.
+    if (target && isOrderPaidHere(target))
+      throw new Error("This order's payment is already confirmed.")
     if (
       input.order &&
       selected &&
@@ -374,6 +345,7 @@ export function confirmMerchantOrderPayment(
       authenticatedPubkey,
       shouldContinue: () => isCurrentOrderAction(authority),
     })
+    if (target) recordOrderPaid(target)
     return { authority, result }
   })
 }
@@ -497,7 +469,8 @@ export function retryMerchantAcceptancePublication(
     isCurrentOrderAction,
   } = scope
   const { merchantPaid, merchantOrderState, operationalDelivery } = scope.view
-  return runExclusiveOrderAction(scope.lock, async () => {
+  const target = actionOrder(pubkey, selectedOrder?.id)
+  return runExclusiveOrderActionOn(scope.lock, target, async () => {
     if (!pubkey || !selectedOrder) throw new Error("No order selected.")
     const authority = captureFreshOrderAuthority()
     const acceptance = await getOwnMerchantInventoryAcceptedOrderRow(

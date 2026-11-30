@@ -92,6 +92,7 @@ export {
   type PublishMerchantOrderMessageResult,
 } from "./engine/merchant/merchant-order-publish"
 export {
+  acceptMerchantOrderForWalletPayment,
   publishMerchantWalletPaymentConfirmation,
   verifyMerchantPaymentCandidates,
 } from "./engine/merchant/merchant-payment-verification"
