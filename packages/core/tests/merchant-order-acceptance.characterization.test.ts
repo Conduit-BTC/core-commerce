@@ -1317,6 +1317,20 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
         })
       ).replayed
     ).toBe(false)
+
+    // After the rate falls, an accepted order still suggests its own total.
+    const admission = await admitPublicEvent(event)
+    if (admission.status !== "verified") throw new Error("fixture")
+    const products = [parseProductEvent(admission.event)]
+    const parsed = orderSchema.parse(placed)
+    expect(suggestOrderInvoiceAmountSats(parsed, products, 80_000).status).toBe(
+      "below_listing"
+    )
+    expect(
+      suggestOrderInvoiceAmountSats(parsed, products, 80_000, {
+        fiatQuoteAccepted: true,
+      })
+    ).toEqual({ status: "bound", amountSats: 95_000 })
   })
 
   it("refuses a free line for a fiat listing worth one sat", async () => {

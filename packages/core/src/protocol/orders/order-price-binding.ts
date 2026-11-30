@@ -35,11 +35,13 @@ function listingSourcePrice(product: ProductSchema) {
  * Why an order line quotes less than the signed product price, or null when
  * the quote is at or above it. Fiat lines need a rate: their sats quote may
  * trail the current conversion only by `FIAT_ORDER_QUOTE_RATE_TOLERANCE`.
+ * `fiatQuoteAccepted` skips that rate check for an order already accepted.
  */
 export function getOrderItemPriceBindingError(
   item: OrderItem,
   product: ProductSchema,
-  rateInput: PricingRateInput
+  rateInput: PricingRateInput,
+  { fiatQuoteAccepted = false }: { fiatQuoteAccepted?: boolean } = {}
 ): string | null {
   if (product.priceEvidenceMalformed)
     return "The signed product has no valid price."
@@ -60,6 +62,7 @@ export function getOrderItemPriceBindingError(
   } else if (fiat) {
     return "Order line is missing the signed product's source price."
   }
+  if (fiat && fiatQuoteAccepted) return null
   const listed = getPriceSats(product, fiat ? rateInput : null, {
     currencyPolicy: "historical",
   })
@@ -100,12 +103,14 @@ export type OrderInvoiceSuggestion =
 
 /**
  * The invoice amount to suggest. The buyer's app only pays an invoice for the
- * order total, so a bound order suggests exactly that and nothing else.
+ * order total, so a bound order suggests exactly that and nothing else. An
+ * accepted order keeps the sats quote it was accepted at, whatever the rate.
  */
 export function suggestOrderInvoiceAmountSats(
   order: OrderSchema,
   products: readonly ProductSchema[],
-  rateInput: PricingRateInput
+  rateInput: PricingRateInput,
+  options: { fiatQuoteAccepted?: boolean } = {}
 ): OrderInvoiceSuggestion {
   const subtotalError = getOrderSubtotalBindingError(order)
   if (subtotalError) return { status: "below_listing", reason: subtotalError }
@@ -117,7 +122,12 @@ export function suggestOrderInvoiceAmountSats(
         candidate.pubkey.toLowerCase() === merchant
     )
     if (!product) return { status: "unverified" }
-    const error = getOrderItemPriceBindingError(item, product, rateInput)
+    const error = getOrderItemPriceBindingError(
+      item,
+      product,
+      rateInput,
+      options
+    )
     if (error === RATE_REQUIRED) return { status: "unverified" }
     if (error) return { status: "below_listing", reason: error }
   }

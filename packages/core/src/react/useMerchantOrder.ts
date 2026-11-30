@@ -309,10 +309,11 @@ export function useMerchantOrder(
         ? suggestOrderInvoiceAmountSats(
             selectedOrder,
             (orderProductRecords ?? []).map((record) => record.product),
-            btcUsdRate
+            btcUsdRate,
+            { fiatQuoteAccepted: !!acceptedInventory }
           )
         : null,
-    [btcUsdRate, orderProductRecords, selectedOrder]
+    [acceptedInventory, btcUsdRate, orderProductRecords, selectedOrder]
   )
   const invoicePriceWarning =
     !invoiceSuggestion || invoiceSuggestion.status === "bound"
