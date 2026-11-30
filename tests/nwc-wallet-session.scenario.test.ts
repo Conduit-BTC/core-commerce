@@ -111,6 +111,24 @@ describe("a wallet whose relay cannot be reached", () => {
     unsubscribe()
   })
 
+  it("known issues 23: once it answers again, its balance and budget are read as after a mount (was: left unchecked, so checkout had nothing to compare with the order total)", async () => {
+    internals.__setRewarmDelayMs(20)
+    const { wallet, session } = fakeWallet()
+    const unsubscribe = session.subscribe(() => {})
+    wallet.relayUp = false
+    await visit(session)
+    expect(session.getSnapshot().balance.status).toBe("unchecked")
+
+    wallet.relayUp = true
+    await settle(60)
+    expect(session.getSnapshot()).toMatchObject({
+      status: "reachable",
+      balance: { status: "available", balanceMsats: 1_000_000 },
+      budget: { status: "available", remainingMsats: 5_000_000 },
+    })
+    unsubscribe()
+  })
+
   it("is not tried again once no screen shows it", async () => {
     internals.__setRewarmDelayMs(20)
     const { wallet, session } = fakeWallet()

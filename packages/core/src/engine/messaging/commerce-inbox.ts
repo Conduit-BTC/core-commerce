@@ -630,7 +630,10 @@ export class CommerceInbox {
                         code === "provider_unavailable" ||
                         code === "timeout"
                       ? "provider_unavailable"
-                      : code === "invalid_response"
+                      : // The signer says the ciphertext itself is invalid:
+                        // opening it again cannot succeed.
+                        code === "invalid_response" ||
+                          code === "invalid_ciphertext"
                         ? "invalid_envelope"
                         : "retryable_failure"
             await this.store.commit(row, this.claimOwner, state)

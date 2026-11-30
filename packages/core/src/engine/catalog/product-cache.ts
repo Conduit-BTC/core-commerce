@@ -990,10 +990,8 @@ export async function getLocalProductDeletionTimestamps(
   merchantPubkey?: string,
   authorPubkeys?: readonly string[]
 ): Promise<DeletionTimestamps> {
-  const authorSet =
-    authorPubkeys && authorPubkeys.length > 0
-      ? new Set(authorPubkeys)
-      : undefined
+  // An empty author list selects nothing here too, as in storage.
+  const authorSet = authorPubkeys ? new Set(authorPubkeys) : undefined
   const volatileRows = Array.from(volatileProductTombstones.values()).filter(
     (row) =>
       (!merchantPubkey || row.pubkey === merchantPubkey) &&

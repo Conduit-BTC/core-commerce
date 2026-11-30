@@ -8,6 +8,11 @@
  * used the timeout of 0 for its last look after the observation deadline; it
  * now gives that look one full read (3.5 s) explicitly.
  *
+ * Known issues batch 23 (Devin's review of batch 13): a receipt a relay sent
+ * before the deadline was dropped when that relay had not ended its answer
+ * (no EOSE) by then: the cut read discarded what it had buffered. A receipt
+ * is now checked as soon as a relay sends it, and ends the wait.
+ *
  * Simulated relays (a stub WebSocket); nothing leaves the process.
  */
 import { afterEach, beforeEach, expect, test } from "bun:test"
@@ -24,6 +29,8 @@ import { makeBoundBolt11Fixture } from "./support/bolt11-fixture"
 
 const answeringRelay = "wss://answers.zap-deadline-fixture.net"
 const silentRelay = "wss://silent.zap-deadline-fixture.net"
+/** Sends the receipt, then never ends its answer. */
+const unendingRelay = "wss://unending.zap-deadline-fixture.net"
 const buyerKey = new Uint8Array(32).fill(3)
 const lnurlKey = new Uint8Array(32).fill(4)
 const recipientPubkey = getPublicKey(new Uint8Array(32).fill(5))
@@ -82,11 +89,11 @@ class FixtureSocket implements PublicRelayReadSocket {
   send(payload: string) {
     const [type, subscription] = JSON.parse(payload)
     // The silent relay accepts the subscription and never answers.
-    if (type !== "REQ" || this.url !== answeringRelay) return
+    if (type !== "REQ" || this.url === silentRelay) return
     queueMicrotask(() => {
       for (const frame of [
         ["EVENT", subscription, receipt],
-        ["EOSE", subscription],
+        ...(this.url === answeringRelay ? [["EOSE", subscription]] : []),
       ])
         this.onmessage?.(
           new MessageEvent("message", { data: JSON.stringify(frame) })
@@ -133,6 +140,18 @@ test("the wait ends at its deadline and keeps a receipt a relay already sent", a
   expect(found?.id).toBe(receipt.id)
   // Before: the silent relay held the read to its 2 s fetch limit.
   expect(elapsedMs).toBeLessThan(1_200)
+})
+
+test("known issues 23: a receipt a relay sent before the deadline counts though that relay never ended its answer (was: dropped at the deadline)", async () => {
+  const startedAt = Date.now()
+  const found = await waitForZapReceipt({
+    ...waitInput,
+    relayUrls: [unendingRelay],
+    timeoutMs: 400,
+  })
+
+  expect(found?.id).toBe(receipt.id)
+  expect(Date.now() - startedAt).toBeLessThan(1_000)
 })
 
 test("a silent relay does not hold the wait past its deadline", async () => {

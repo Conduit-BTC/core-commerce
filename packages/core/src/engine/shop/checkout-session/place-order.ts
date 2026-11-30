@@ -30,6 +30,7 @@ import {
   getFreshPricingRateInput,
 } from "./authorization"
 import {
+  assertNoSavedOrderForPurchase,
   endFailedCheckoutSend,
   getCheckoutBuyerIdentity,
   resolveCheckoutOrderAttempt,
@@ -133,6 +134,7 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
     if (checkoutPricing.status !== "ok") {
       throw new Error(checkoutPricing.reason)
     }
+    await assertNoSavedOrderForPurchase(scope, selectedPurchase)
     purchaseClaim = await cart.capturePurchase(
       selectedPurchase.id,
       rawCheckoutItems

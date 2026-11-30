@@ -21,10 +21,16 @@
  * interval); the heartbeat now checks only the account, and the run still
  * stops on the flag.
  *
+ * Known issues batch 23 (Devin's review of batch 5): a retry adopted
+ * whatever claim it read right after taking its own, so if its claim expired
+ * in between (a frozen background tab) and another tab took it, both sent.
+ * It now holds only the claim it wrote.
+ *
  * The real store and retry on in-memory IndexedDB, with a signer holding a
  * throwaway key. The relay publish is a fake; nothing leaves the machine.
  */
 import { afterEach, describe, expect, it, spyOn } from "bun:test"
+import * as deliveryRepository from "../packages/core/src/platform-web/storage-dexie/commerce-inbox-delivery-repository"
 import { finalizeEvent, generateSecretKey, getPublicKey } from "nostr-tools"
 import * as nip44 from "nostr-tools/nip44"
 import { IDBKeyRange, indexedDB } from "fake-indexeddb"
@@ -296,6 +302,45 @@ describe("known issues 11: two checks that could not fire", () => {
       })
     ).rejects.toThrow("Private delivery belongs to another account")
     expect(published).toBe(0)
+  })
+
+  it("known issues 23: a claim another tab took between this retry's claim and its first read is not adopted; nothing is sent (was: both tabs sent)", async () => {
+    const { store, database } = openStore()
+    const logicalId = await stageSend(store, database, { acknowledged: false })
+    const claimTransaction =
+      deliveryRepository.retryPrivateDeliveriesClaimTransaction
+    const claimed = spyOn(
+      deliveryRepository,
+      "retryPrivateDeliveriesClaimTransaction"
+    ).mockImplementation((async (
+      ...args: Parameters<typeof claimTransaction>
+    ) => {
+      const won = await claimTransaction(...args)
+      // This tab pauses past its claim's expiry; another tab takes it.
+      await database.commerceInboxDeliveries.update(store.key(logicalId), {
+        claim: { owner: "another tab", expiresAt: Date.now() + 60_000 },
+      })
+      return won
+    }) as never)
+    let published = 0
+    try {
+      await expect(
+        retryPrivateDeliveries(principal, {
+          shouldContinue: () => true,
+          store,
+          onlyId: logicalId,
+          resolveDeclaration: declared,
+          publishFn: async () => {
+            published += 1
+            return outcome("acked")
+          },
+        })
+      ).rejects.toThrow("Private delivery ownership changed")
+    } finally {
+      claimed.mockRestore()
+    }
+    expect(published).toBe(0)
+    expect((await savedRow(store, logicalId)).claim?.owner).toBe("another tab")
   })
 
   it("a heartbeat that finds the claim taken still stops the run before its next leg publishes", async () => {

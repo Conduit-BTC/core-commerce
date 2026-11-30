@@ -7,6 +7,7 @@ import {
   findCheckoutOrderRecoveryForPurchase,
   type CheckoutNavigate,
 } from "../engine/shop/checkout-session/index"
+import { savedCheckoutOrderMessage } from "../engine/shop/checkout-session/order-attempt"
 import type { CartPurchaseGroup } from "../protocol/cart/cart-model"
 import { getOrderAttemptLinesKey } from "../protocol/checkout/checkout-order-attempt"
 
@@ -79,9 +80,7 @@ export function useCheckoutOrderRecovery({
         })
         return
       }
-      const blockingMessage = found.ownsOrder
-        ? "A saved order must be continued in Orders before creating another order."
-        : "This cart has a saved order under another buyer session. Switch back to that session and recover it in Orders."
+      const blockingMessage = savedCheckoutOrderMessage(found.ownsOrder)
       setCheckoutRecoveryResolution({
         scope: checkoutRecoveryScope,
         blockingMessage,

@@ -1248,29 +1248,27 @@ async function deliverPendingKind(input: {
   const publishTargets = unresolvedNetworkPreferencePublishRelayUrls(
     pending.relayOutcomes
   )
-  const publishObservations: Array<{
-    relayUrl: string
-    status: ExclusiveRelayPublishStatus
-  }> = []
   if (publishTargets.length > 0) {
     input.dependencies.onPhase?.("publishing")
     const publishToRelay =
       input.dependencies.publishToRelay ?? publishSignedEventToRelay
-    for (const relayUrl of publishTargets) {
-      assertContinue(input.dependencies.shouldContinue)
+    // Every unresolved target at once (the staged list's own relays, at
+    // most MAX_ACCOUNT_NETWORK_DISTRIBUTION_RELAYS): one that never answers
+    // must not use up a caller's wait before the others are tried. What
+    // they answered is recorded once all have answered or timed out.
+    assertContinue(input.dependencies.shouldContinue)
+    const publishOne = async (
+      relayUrl: string
+    ): Promise<ExclusiveRelayPublishStatus | null> => {
       const eligible = await eligibleDistributionTargets({
         ...input,
         operation: "write",
         targets: publicationTargets.filter((target) => target.url === relayUrl),
       })
       assertContinue(input.dependencies.shouldContinue)
-      if (!eligible.length) {
-        publishObservations.push({ relayUrl, status: "policy_blocked" })
-        continue
-      }
-      let status: ExclusiveRelayPublishStatus
+      if (!eligible.length) return "policy_blocked"
       try {
-        status = await publishToRelay({
+        return await publishToRelay({
           signedEvent,
           relayUrl,
           authorPubkey: input.pubkey,
@@ -1292,17 +1290,26 @@ async function deliverPendingKind(input: {
           shouldContinue: input.dependencies.shouldContinue,
         })
       } catch (error) {
-        assertContinue(input.dependencies.shouldContinue)
         if (
           error instanceof NostrSignerError &&
           error.code === "authority_changed"
         ) {
           throw error
         }
-        status = "timed_out"
+        // Failed after the caller stopped: nothing to say about this relay.
+        return input.dependencies.shouldContinue?.() === false
+          ? null
+          : "timed_out"
       }
-      publishObservations.push({ relayUrl, status })
     }
+    const settled = await Promise.allSettled(publishTargets.map(publishOne))
+    const stopped = settled.find((result) => result.status === "rejected")
+    if (stopped) throw stopped.reason
+    const publishObservations = settled.flatMap((result, index) =>
+      result.status === "fulfilled" && result.value !== null
+        ? [{ relayUrl: publishTargets[index]!, status: result.value }]
+        : []
+    )
     if (publishObservations.length > 0) {
       snapshot = await input.repository.recordOutcomes({
         pubkey: input.pubkey,

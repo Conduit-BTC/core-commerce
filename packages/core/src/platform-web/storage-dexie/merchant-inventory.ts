@@ -1,4 +1,5 @@
 import type { ConduitDB } from "./database"
+import { productDeletionEvidenceKey } from "./product-tombstone-repository"
 import type {
   MerchantInventoryProduct,
   MerchantInventoryPublicationJob,
@@ -203,6 +204,12 @@ export async function acceptMerchantInventoryOrder(input: {
   items: MerchantInventoryOrderItem[]
   priorStockAdjustments?: readonly MerchantInventoryPriorStockAdjustment[]
   acceptedAt?: number
+  /**
+   * The merchant's stored deletion evidence the products were checked
+   * against (`productDeletionEvidenceKey`). A deletion stored since (a
+   * catalog read from another device) refuses the commit.
+   */
+  deletionEvidence?: string
 }): Promise<{ replayed: boolean; order: MerchantInventoryAcceptedOrder }> {
   const {
     db,
@@ -251,6 +258,7 @@ export async function acceptMerchantInventoryOrder(input: {
       db.merchantInventoryProducts,
       db.merchantInventoryAcceptedOrders,
       db.localProductStockCheckpoints,
+      db.productTombstones,
     ],
     async () => {
       const prior = await db.merchantInventoryAcceptedOrders.get(orderId)
@@ -281,6 +289,18 @@ export async function acceptMerchantInventoryOrder(input: {
         input.assertCurrent?.()
         return { replayed: true, order: prior }
       }
+      if (
+        input.deletionEvidence !== undefined &&
+        productDeletionEvidenceKey(
+          await db.productTombstones
+            .where("pubkey")
+            .equals(merchantPubkey)
+            .toArray()
+        ) !== input.deletionEvidence
+      )
+        throw new Error(
+          "The product changed during acceptance. Review it and try again."
+        )
       const products = new Map<string, MerchantInventoryProduct>()
       const debitedProducts = new Set<string>()
       const priorStock = await db.localProductStockCheckpoints

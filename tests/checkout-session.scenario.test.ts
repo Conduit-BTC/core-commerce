@@ -536,6 +536,14 @@ type RenderOptions = {
   profileLud16?: string
   runOrderPayment?: NonNullable<CheckoutSessionDependencies["runOrderPayment"]>
   cart?: BuyerOrderCart
+  /**
+   * The saved-order lookup a send runs again before it captures the
+   * purchase; by default it agrees with the screen's (nothing found), so
+   * orders earlier cases left in the shared table do not stop this one.
+   */
+  savedOrderLookup?: NonNullable<
+    CheckoutSessionDependencies["findCheckoutOrderRecoveryForPurchase"]
+  >
 }
 
 /** A verified stock read returning `listings`. */
@@ -795,6 +803,8 @@ function render(options: RenderOptions) {
     },
     deps: {
       publishBuyerOrderMessage: publisher.publish,
+      findCheckoutOrderRecoveryForPurchase:
+        options.savedOrderLookup ?? (async () => null),
       getProfiles: profiles.getProfiles,
       getShippingOptionsByCoordinates: (async (
         coordinates: string[],
@@ -1803,6 +1813,43 @@ describe("T7 an interrupted checkout found on reload", () => {
       expect(again.events.errors).toEqual([SAVED_ORDER_BLOCK])
       expect(again.publisher.calls).toHaveLength(0)
       expect(again.events.trace).toEqual([])
+    }
+  })
+
+  it("known issues 23: an order another tab saved after the screen's lookup answered still stops both flows before the purchase is captured (was: the stale all-clear let a second order go out)", async () => {
+    const trace: Trace = []
+    const interruptedCart: BuyerOrderCart = {
+      items: [cartItem(notebook)],
+      capturePurchase: async (purchaseId) => ({
+        purchaseId,
+        reviewFingerprint: "reviewed",
+        allocations: [],
+      }),
+      consumePurchase: async () => {
+        trace.push("consume")
+        throw new Error("The tab closed.")
+      },
+    }
+    // The other tab: its order is saved and still needs recovery.
+    const other = render({
+      items: [cartItem(notebook)],
+      listings: [notebook],
+      cart: interruptedCart,
+    })
+    await placeCheckoutOrder(other.scope)
+    await eventually(() => expect(trace).toEqual(["consume"]))
+
+    // This tab's screen looked before that and found nothing.
+    for (const run of [payCheckoutNow, placeCheckoutOrder]) {
+      const stale = render({
+        items: [cartItem(notebook)],
+        listings: [notebook],
+        savedOrderLookup: findCheckoutOrderRecoveryForPurchase,
+      })
+      await run(stale.scope)
+      expect(stale.events.errors.at(-1)).toBe(SAVED_ORDER_BLOCK)
+      expect(stale.publisher.calls).toHaveLength(0)
+      expect(stale.events.trace).not.toContain("capture")
     }
   })
 

@@ -81,6 +81,13 @@ export function loadCachedProductTombstoneRowsByMerchantPubkey(
   return db.productTombstones.where("pubkey").equals(merchantPubkey).toArray()
 }
 
+/** Which deletion evidence a merchant's rows hold: equal keys, same evidence. */
+export function productDeletionEvidenceKey(
+  rows: readonly Pick<CachedProductTombstone, "id" | "deletionEventId">[]
+): string {
+  return JSON.stringify(rows.map((row) => [row.id, row.deletionEventId]).sort())
+}
+
 export function loadCachedProductTombstoneRowsByAuthorPubkeys(
   authorPubkeys: readonly string[]
 ) {

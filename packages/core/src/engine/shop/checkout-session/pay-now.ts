@@ -50,6 +50,7 @@ import {
   getFreshPricingRateInput,
 } from "./authorization"
 import {
+  assertNoSavedOrderForPurchase,
   endFailedCheckoutSend,
   resolveCheckoutOrderAttemptAfterPaymentProgress,
   trackCheckoutHandOff,
@@ -225,6 +226,7 @@ export async function payCheckoutNow(
       checkoutPricing.totalMsats,
       authoritativeCheckoutItems
     )
+    await assertNoSavedOrderForPurchase(scope, selectedPurchase)
     purchaseClaim = await cart.capturePurchase(
       selectedPurchase.id,
       rawCheckoutItems

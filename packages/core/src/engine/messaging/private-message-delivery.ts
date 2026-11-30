@@ -206,13 +206,25 @@ async function recordPrivateDelivery(
   )
 }
 
-/** Keep a staged multi-leg send owned until its entire publish attempt exits. */
-async function holdPrivateDeliveryClaim(store: CommerceInboxStore, id: string) {
+/**
+ * Keep a staged multi-leg send owned until its entire publish attempt exits.
+ * `claimant` is the owner this run's claim wrote: a claim another tab took
+ * in between (this one expired first) is never adopted.
+ */
+async function holdPrivateDeliveryClaim(
+  store: CommerceInboxStore,
+  id: string,
+  claimant?: string
+) {
   const row = await getCommerceInboxDeliveryRow(store, id)
   store.assertCurrent()
   assertInboxTransportDeliveryRow(row)
   const owner = row?.claim?.owner
   if (!owner) throw new Error("Private delivery claim is missing")
+  if (claimant !== undefined && owner !== claimant)
+    throw new Error(
+      "Private delivery ownership changed; retry the saved delivery"
+    )
   let lost = false
   const assertCurrent = () => {
     store.assertCurrent()
@@ -367,7 +379,7 @@ export async function retryPrivateDeliveries(
       claimant
     )
     if (!claimed) continue
-    const claim = await holdPrivateDeliveryClaim(store, id)
+    const claim = await holdPrivateDeliveryClaim(store, id, claimant)
     try {
       const job = await store.open<PrivateDeliveryJob>(claimed.value, id)
       for (const leg of job.legs) {

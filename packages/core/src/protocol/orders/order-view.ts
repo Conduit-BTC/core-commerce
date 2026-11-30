@@ -439,10 +439,16 @@ export function deriveOrderHeaderStatus(vm: OrderViewModel): OrderHeaderStatus {
     }
   }
   if (paid) {
+    // A receipt that needs a retry is not needed once the merchant confirmed
+    // the payment (the resend action's rule); accepting the order is not that.
+    const receiptIncomplete =
+      !vm.merchantPaymentConfirmed &&
+      (vm.proofDeliveryStatus === "retry_needed" ||
+        vm.proofDeliveryStatus === "failed")
     // The progress's "Merchant confirmation" step by the same rule: the
     // merchant's paid message, or a paid, accepted or processing status.
-    // Once it confirmed, a receipt that needs a retry is not needed.
     if (
+      !receiptIncomplete &&
       isMerchantOrderAccepted({
         status: vm.merchantStatus,
         paid: vm.merchantPaymentConfirmed,
@@ -456,10 +462,7 @@ export function deriveOrderHeaderStatus(vm: OrderViewModel): OrderHeaderStatus {
         showSpinner: false,
       }
     }
-    if (
-      vm.proofDeliveryStatus === "retry_needed" ||
-      vm.proofDeliveryStatus === "failed"
-    ) {
+    if (receiptIncomplete) {
       return {
         tone: "warning",
         primaryLabel: "Paid",

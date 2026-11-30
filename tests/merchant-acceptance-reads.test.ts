@@ -8,6 +8,12 @@
  * the rows again and still refuses a changed terms baseline. What stock is
  * reserved, and when acceptance refuses, are unchanged.
  *
+ * Known issues batch 23 (Devin's review of batch 11): with one tombstone read
+ * for the whole order, a deletion a catalog read stored for a later item
+ * while acceptance checked the first was missed, and its stock reserved. The
+ * stock transaction now reads the merchant's tombstones again and refuses the
+ * commit if they changed.
+ *
  * The real Dexie schema on in-memory IndexedDB; real signatures, no relay.
  */
 import { beforeEach, expect, spyOn, test } from "bun:test"
@@ -22,7 +28,9 @@ import {
   installMerchantInventoryTestDb,
   listing,
   merchant,
+  merchantKey,
   order,
+  plain,
   signInMerchant,
 } from "./support/merchant-inventory-fixture"
 
@@ -52,7 +60,7 @@ function readPlace(): string {
     : "other transaction"
 }
 
-test("each product row and the tombstones are read once before the stock transaction", async () => {
+test("each product row and the tombstones are read once before the stock transaction, and again in it", async () => {
   await seed("widget", 5)
   await seed("gadget", 3)
   const table = testDb.merchantInventoryProducts
@@ -69,8 +77,15 @@ test("each product row and the tombstones are read once before the stock transac
       return bulkGet(keys)
     }) as never),
   ]
-  const tombstoneQueries = spyOn(testDb.productTombstones, "where")
-  let tombstoneQueryCount: number
+  const where = testDb.productTombstones.where.bind(testDb.productTombstones)
+  const tombstoneReads: string[] = []
+  const tombstoneQueries = spyOn(
+    testDb.productTombstones,
+    "where"
+  ).mockImplementation(((index: string) => {
+    tombstoneReads.push(readPlace())
+    return where(index)
+  }) as never)
   try {
     const result = await acceptMerchantOrder({
       merchantPubkey: merchant,
@@ -87,12 +102,11 @@ test("each product row and the tombstones are read once before the stock transac
       4, 1,
     ])
   } finally {
-    tombstoneQueryCount = tombstoneQueries.mock.calls.length
     for (const spy of spies) spy.mockRestore()
     tombstoneQueries.mockRestore()
   }
 
-  expect(tombstoneQueryCount).toBe(1)
+  expect(tombstoneReads).toEqual(["outside", "stock transaction"])
   expect(reads.sort()).toEqual(
     [
       `outside ${coordinate("gadget")}`,
@@ -101,4 +115,75 @@ test("each product row and the tombstones are read once before the stock transac
       `stock transaction ${coordinate("widget")}`,
     ].sort()
   )
+})
+
+test("known issues 23: a deletion stored for a later item while acceptance checks the first refuses the commit; no stock is reserved and no order is accepted (was: both products reserved)", async () => {
+  await seed("widget", 5)
+  await seed("gadget", 3)
+  const address = coordinate("gadget")
+  const deletion = plain(
+    {
+      kind: 5,
+      created_at: 1_700_000_500,
+      content: "",
+      tags: [
+        ["a", address],
+        ["k", "30402"],
+      ],
+    },
+    merchantKey
+  )
+  // The check's one tombstone read sees none; a catalog read from another
+  // device stores the gadget's deletion right after.
+  const table = testDb.productTombstones
+  const where = table.where.bind(table)
+  let first = true
+  const spy = spyOn(table, "where").mockImplementation(((index: string) => {
+    const query = where(index)
+    if (!first) return query
+    first = false
+    return {
+      equals: (value: string) => ({
+        toArray: async () => {
+          const rows = await query.equals(value).toArray()
+          await table.put({
+            id: `a:${address}`,
+            pubkey: merchant,
+            addressId: address,
+            deletedAt: deletion.created_at,
+            deletionEventId: deletion.id,
+            signedEvent: deletion,
+            cachedAt: 1,
+          })
+          return rows
+        },
+      }),
+    }
+  }) as never)
+  try {
+    await expect(
+      acceptMerchantOrder({
+        merchantPubkey: merchant,
+        authenticatedPubkey: merchant,
+        shouldContinue: () => true,
+        order: order("order-2", [
+          { name: "widget", quantity: 1 },
+          { name: "gadget", quantity: 2 },
+        ]),
+        products: [],
+      })
+    ).rejects.toThrow("The product changed during acceptance")
+  } finally {
+    spy.mockRestore()
+  }
+
+  expect(
+    (
+      await testDb.merchantInventoryProducts.bulkGet([
+        coordinate("widget"),
+        address,
+      ])
+    ).map((row) => row?.stock)
+  ).toEqual([5, 3])
+  expect(await testDb.merchantInventoryAcceptedOrders.count()).toBe(0)
 })

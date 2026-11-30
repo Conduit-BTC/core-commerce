@@ -7,6 +7,10 @@
  * empty list means every author (the progressive relay read in
  * `engine/catalog/commerce.ts`) now asks for every deletion explicitly.
  *
+ * Known issues batch 23 (Devin's review of batch 8): deletions kept only in
+ * memory (their storage write failed) were still all returned for an empty
+ * author list. They follow the same rule now.
+ *
  * Dexie on in-memory IndexedDB, ordinary signed listings and deletions.
  * No relay.
  */
@@ -93,6 +97,33 @@ test("an empty author list reads no cached products and no stored deletions", as
   ).toBe(1)
 
   expect(await getCachedProductRecords(undefined, everything, [])).toEqual([])
+  const none = await getLocalProductDeletionTimestamps(undefined, [])
+  expect(none.byAddressId.size).toBe(0)
+  expect(none.byEventId.size).toBe(0)
+})
+
+test("known issues 23: an empty author list reads no deletion kept only in memory either (was: every one)", async () => {
+  const put = spyOn(testDb.productTombstones, "bulkPut").mockImplementation(
+    (() => Promise.reject(new Error("The disk is full"))) as never
+  )
+  try {
+    await cacheSignedProductDeletionEvent(
+      finalizeEvent(
+        {
+          kind: 5,
+          created_at: 12,
+          content: "",
+          tags: [["a", `30402:${author}:unsaved`]],
+        },
+        key
+      )
+    ).catch(() => {})
+  } finally {
+    put.mockRestore()
+  }
+  const mine = await getLocalProductDeletionTimestamps(undefined, [author])
+  expect(mine.byAddressId.has(`a:30402:${author}:unsaved`)).toBe(true)
+
   const none = await getLocalProductDeletionTimestamps(undefined, [])
   expect(none.byAddressId.size).toBe(0)
   expect(none.byEventId.size).toBe(0)

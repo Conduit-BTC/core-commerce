@@ -48,6 +48,10 @@ export const conduitConfig = configureConduitApp({
   sourceUrl: import.meta.env.VITE_SOURCE_URL ?? "",
   releaseChannel: import.meta.env.VITE_RELEASE_CHANNEL ?? "",
   publicConfigDigest: import.meta.env.VITE_PUBLIC_CONFIG_DIGEST ?? "",
+  // The dev server prints the relay map to the browser console, as the apps'
+  // do (DEV is a boolean at run time; this package types every env value as
+  // a string).
+  printRelayMap: String(import.meta.env.DEV) === "true",
   // The first-party store name; core's default is neutral.
   settings: { app: { name: "Conduit" } },
 })

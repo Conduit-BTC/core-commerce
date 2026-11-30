@@ -55,7 +55,7 @@ afterEach(async () => {
 })
 
 /** How the signer answers decryption requests, as the test sets it. */
-type Answer = "ok" | "fails" | "declines"
+type Answer = "ok" | "fails" | "declines" | "invalid"
 
 function fixture({ session = false } = {}) {
   const signer = {
@@ -78,6 +78,8 @@ function fixture({ session = false } = {}) {
       if (signer.hold) await signer.hold
       if (signer.answer === "declines")
         throw new NostrSignerError("authorization_denied")
+      if (signer.answer === "invalid")
+        throw new NostrSignerError("invalid_ciphertext")
       if (signer.answer === "fails")
         throw new Error("The extension could not open it")
       return nip44.decrypt(ciphertext, key(pubkey))
@@ -260,6 +262,30 @@ describe("a message a signer failure left unopened", () => {
 
     await inbox.retryDecode()
     expect(states(inbox).nip17).toEqual({ opened: 2 })
+  })
+})
+
+describe("known issues 23: a message whose ciphertext the signer calls invalid", () => {
+  it("is not sent to the signer again on start or when the tab is shown (was: every time, as a signer failure)", async () => {
+    const { signer, open, giftWrap } = fixture()
+    const inbox = open()
+    await inbox.initialize()
+    signer.answer = "invalid"
+    await inbox.ingest(await giftWrap())
+    await until(
+      inbox,
+      (snapshot) => !!snapshot.diagnostics.states.invalid_envelope
+    )
+    expect(states(inbox).nip17).toEqual({ invalid_envelope: 1 })
+
+    const tried = signer.decrypts
+    await inbox.recoverDecode()
+    inbox.stop()
+    const reloaded = open()
+    await reloaded.initialize()
+    await reloaded.recoverDecode()
+    expect(signer.decrypts).toBe(tried)
+    expect(states(reloaded).nip17).toEqual({ invalid_envelope: 1 })
   })
 })
 

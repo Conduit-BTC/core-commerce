@@ -38,7 +38,10 @@ import {
   getMerchantInventoryAcceptedOrderRowForOrder,
   withDefaultDatabase,
 } from "../../platform-web/storage-dexie/merchant-inventory-default-database"
-import { loadCachedProductTombstoneRowsByMerchantPubkey } from "../../platform-web/storage-dexie/product-tombstone-repository"
+import {
+  loadCachedProductTombstoneRowsByMerchantPubkey,
+  productDeletionEvidenceKey,
+} from "../../platform-web/storage-dexie/product-tombstone-repository"
 
 interface MerchantOrderAcceptanceSession {
   merchantPubkey: string
@@ -221,8 +224,8 @@ export async function acceptMerchantOrder(
     return { replayed: true, order: previous }
   }
   // The checks read each product row once (here) and the tombstones once (at
-  // first use). The stock transaction reads the rows again and refuses a
-  // changed terms baseline.
+  // first use). The stock transaction reads both again and refuses a changed
+  // terms baseline or deletion evidence stored meanwhile.
   const coordinates = [...new Set(order.items.map((item) => item.productId))]
   const committedRows = new Map(
     (await bulkGetMerchantInventoryProductRows(coordinates)).map(
@@ -338,5 +341,6 @@ export async function acceptMerchantOrder(
     },
     items,
     priorStockAdjustments: input.priorStockAdjustments,
+    deletionEvidence: productDeletionEvidenceKey(tombstones ?? []),
   })
 }

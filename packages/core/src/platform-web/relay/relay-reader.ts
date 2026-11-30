@@ -181,6 +181,12 @@ export interface PublicRelayReadOptions {
   signal?: AbortSignal
   /** Preserve one search relay's response order through verification and limiting. */
   preserveEventOrder?: boolean
+  /**
+   * Each event a relay sends that matches the filter, as it arrives, before
+   * any signature check: the caller verifies what it uses. Lets a caller
+   * act on an event a relay sent before the read ends or is cancelled.
+   */
+  onCandidateEvent?: (event: SignedPublicNostrEvent) => void
   /** Cumulative verified observations after each relay finishes; not final coverage. */
   onProgress?: (result: PublicRelayReadResult) => void
   /** Per-source discovery over the same executor and coverage snapshots. */
@@ -632,6 +638,7 @@ function readRelayEvents(
     | "maxEventsPerRelay"
     | "maxBytesPerRelay"
     | "shouldContinue"
+    | "onCandidateEvent"
   > = {}
 ): Promise<{
   events: RawNostrEvent[]
@@ -775,6 +782,7 @@ function readRelayEvents(
             (eventLimit === null || events.length < rawFrameLimit)
           ) {
             events.push(raw)
+            bounds.onCandidateEvent?.(raw)
           } else if (!validateEvent(raw)) {
             malformedEventCount += 1
           } else {
@@ -918,6 +926,7 @@ async function fetchEventsFromRelay(
     | "maxFramesPerRelay"
     | "maxEventsPerRelay"
     | "maxBytesPerRelay"
+    | "onCandidateEvent"
   >,
   rateLimitedAtPlan = false
 ): Promise<FetchEventsFromRelayResult | null> {

@@ -242,3 +242,30 @@ export function findCheckoutOrderRecoveryForPurchase({
     }
   )
 }
+
+/** What checkout says when a saved order for the purchase comes first. */
+export function savedCheckoutOrderMessage(ownsOrder: boolean): string {
+  return ownsOrder
+    ? "A saved order must be continued in Orders before creating another order."
+    : "This cart has a saved order under another buyer session. Switch back to that session and recover it in Orders."
+}
+
+/**
+ * The lookup again, right before a send captures the purchase: the screen's
+ * answer may predate an order another tab saved for the same purchase (its
+ * delivery unconfirmed, its lines still in the cart). Throws that message.
+ */
+export async function assertNoSavedOrderForPurchase(
+  scope: CheckoutScope,
+  purchase: CartPurchaseGroup
+): Promise<void> {
+  const find =
+    scope.deps?.findCheckoutOrderRecoveryForPurchase ??
+    findCheckoutOrderRecoveryForPurchase
+  const found = await find({
+    purchase,
+    accountPubkey: scope.isGuestCheckout ? null : scope.signedBuyerPubkey,
+    nowMs: Date.now(),
+  })
+  if (found) throw new Error(savedCheckoutOrderMessage(found.ownsOrder))
+}

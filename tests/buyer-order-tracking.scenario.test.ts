@@ -1560,6 +1560,25 @@ describe("T13 what the order says once the merchant confirms (2026-11-25 paid-ru
     expect(row("merchant_confirmation").status).toBe("complete")
   })
 
+  it("known issues 23: a receipt that needs a retry, and the merchant accepted the order without confirming the payment: the header still says the receipt is incomplete, as resend is offered (was: 'Merchant confirmed')", async () => {
+    const f = await fixture({
+      publish: async () => {
+        throw new Error("relay down")
+      },
+    })
+    await runOrderPayment(f.context, f.dependencies)
+    const accepted = await renderOrder(f.context.orderId, {
+      messages: [merchantStatus(f.context.orderId, "accepted")],
+    })
+    expect(accepted.flags.showResendProof).toBe(true)
+    expect(deriveOrderHeaderStatus(accepted.view)).toMatchObject({
+      tone: "warning",
+      primaryLabel: "Paid",
+      detailLabel: "Receipt delivery incomplete",
+      actionNeeded: true,
+    })
+  })
+
   it("a receipt that needs a retry: resend is offered until the merchant confirms the payment, then the receipt is not needed and never claimed delivered", async () => {
     const f = await fixture({
       publish: async () => {

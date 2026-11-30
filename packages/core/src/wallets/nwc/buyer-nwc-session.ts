@@ -716,8 +716,10 @@ export class BuyerNwcSession {
 
   /**
    * A wallet left unreachable while a screen shows it is tried again, so it
-   * does not stay "Unavailable" until the page is reloaded. Nothing runs
-   * once no screen listens or the connection changed.
+   * does not stay "Unavailable" until the page is reloaded. Once it answers,
+   * its balance and budget are read as after a mount: checkout compares them
+   * with the order total. Nothing runs once no screen listens or the
+   * connection changed.
    */
   private scheduleRewarm(version: number): void {
     if (this.rewarmTimer || this.listeners.size === 0) return
@@ -728,7 +730,10 @@ export class BuyerNwcSession {
         this.snapshot.status === "unreachable" &&
         this.listeners.size > 0
       )
-        void this.warm()
+        void this.warm().then((snapshot) => {
+          if (this.version === version && snapshot.status === "reachable")
+            return this.refreshBalance()
+        })
     }, rewarmDelayMs)
   }
 

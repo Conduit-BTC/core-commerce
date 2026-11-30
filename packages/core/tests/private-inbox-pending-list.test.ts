@@ -15,6 +15,12 @@
  * The setup now sends it again too, as it was signed, after the caller has
  * its answer and within the same wait.
  *
+ * Known issues batch 23 (Devin's review of batches 18 and 20): the staged
+ * list went to its relays one at a time, so a first relay that took the
+ * write and never answered used up the whole wait, and the next relay was
+ * never tried, at any later setup either. All unresolved relays are now sent
+ * the list at once, and what each answered is recorded.
+ *
  * The production storage (the lookup and the Network mutation share its
  * tables) on in-memory IndexedDB, real signatures. Relays are simulated in
  * memory; opening a real connection fails the test.
@@ -116,6 +122,8 @@ function account(fill: number) {
   const writes: Array<{ relayUrl: string; event: SignedPublicNostrEvent }> = []
   const unanswered: Array<() => void> = []
   let mode: Writes = "refused"
+  /** Per relay, overriding `mode`. */
+  const modeOf = new Map<string, Writes>()
 
   const fetchEventsWithDiagnostics = async (
     filter: { kinds?: number[]; authors?: string[] },
@@ -153,11 +161,12 @@ function account(fill: number) {
     mutation: {
       publishToRelay: async ({ relayUrl, signedEvent }) => {
         writes.push({ relayUrl, event: signedEvent })
-        if (mode === "unanswered") {
+        const writeMode = modeOf.get(relayUrl) ?? mode
+        if (writeMode === "unanswered") {
           await new Promise<void>((resolve) => unanswered.push(resolve))
           return "timed_out"
         }
-        if (mode === "refused") throw new Error("connection refused")
+        if (writeMode === "refused") throw new Error("connection refused")
         const admission = await admitPublicEvent(signedEvent)
         if (admission.status === "verified") stored.push(admission.event)
         return "acked"
@@ -193,7 +202,11 @@ function account(fill: number) {
     writes,
     writesAre(next: Writes) {
       mode = next
+      modeOf.clear()
       if (next !== "unanswered") unanswered.splice(0).forEach((end) => end())
+    },
+    writesTo(relayUrl: string, next: Writes) {
+      modeOf.set(relayUrl, next)
     },
     ensure: (extra: EnsurePrivateInboxDependencies = {}) =>
       ensurePrivateInbox({
@@ -261,10 +274,12 @@ it("known issues 18: a list no relay accepted is sent again as signed, never sig
     exactBytes(test.signed[0]!),
     exactBytes(test.signed[0]!),
   ])
-  expect(test.writes.slice(6).map((write) => write.relayUrl)).toEqual([
-    relayA,
-    relayB,
-  ])
+  expect(
+    test.writes
+      .slice(6)
+      .map((write) => write.relayUrl)
+      .sort()
+  ).toEqual([relayA, relayB].sort())
 
   // Delivered: the ordinary lookup answers, and nothing more is sent.
   reload()
@@ -300,11 +315,48 @@ it("known issues 18: relays that never answer hold the setup only for its wait; 
       pending?.relayOutcomes?.map((outcome) => outcome.publishStatus)
     ).not.toContain("acked")
   } finally {
-    // The write in flight ends; past the wait the retry stops there.
+    // The writes in flight end; past the wait nothing more is sent.
     test.writesAre("refused")
   }
   await new Promise((resolve) => setTimeout(resolve, 20))
-  expect(test.writes.slice(2).map((write) => write.relayUrl)).toEqual([relayA])
+  // Both relays were sent the list at once (known issues 23; was: relay A
+  // alone, which held the whole wait).
+  expect(
+    test.writes
+      .slice(2)
+      .map((write) => write.relayUrl)
+      .sort()
+  ).toEqual([relayA, relayB].sort())
+  expect(test.signed).toHaveLength(1)
+})
+
+it("known issues 23: a first relay that takes the write and never answers does not keep the second from getting the list, and its acceptance is recorded (was: the second relay was never tried)", async () => {
+  const test = account(62)
+  const first = await test.ensure()
+  expect(first).toMatchObject({ status: "created", delivered: false })
+  const list = test.signed[0]!
+
+  test.writesTo(relayA, "unanswered")
+  test.writesTo(relayB, "accepted")
+  reload()
+  await test.ensure({ pendingDeliveryWaitMs: 50 })
+  expect(test.stored.map(exactBytes)).toEqual([exactBytes(list)])
+  expect(
+    test.writes
+      .slice(2)
+      .map((write) => write.relayUrl)
+      .sort()
+  ).toEqual([relayA, relayB].sort())
+
+  // Relay A's write times out; relay B's acceptance is kept.
+  test.writesAre("refused")
+  await test.runEnded()
+  const outcomes = (
+    await dexieAccountNetworkMutationRepository.get(test.pubkey)
+  ).inboxDeclaration?.pendingDistribution?.relayOutcomes
+  expect(
+    outcomes?.find((outcome) => outcome.relayUrl === relayB)?.publishStatus
+  ).toBe("acked")
   expect(test.signed).toHaveLength(1)
 })
 
@@ -344,7 +396,9 @@ it("known issues 20: a relay list Network settings staged while relays refused i
     turn++
   )
     await new Promise((resolve) => setTimeout(resolve, 10))
-  expect(relayListWrites()).toHaveLength(firstAttempts + 1)
+  // Both of its relays at once (known issues 23; was one: the first held
+  // the whole wait).
+  expect(relayListWrites()).toHaveLength(firstAttempts + 2)
   test.writesAre("refused")
   await test.runEnded()
   expect(test.signed).toHaveLength(2)

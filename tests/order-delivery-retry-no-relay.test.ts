@@ -7,6 +7,10 @@
  * checks first; with no usable relay it leaves the saved order untouched and
  * says why.
  *
+ * Known issues batch 23 (Devin's review of batch 7): when every relay left
+ * was blocked by the buyer's relay settings or retired, the check was
+ * skipped and the buyer was again told to retry later. It says why now too.
+ *
  * In-memory order repository, injected publisher; nothing is published.
  */
 import { expect, test } from "bun:test"
@@ -122,6 +126,31 @@ test("a retry with no usable relay takes no lease, counts no retry and says why"
   expect(delivery.retryCount).toBe(0)
   expect(delivery.deliveryLeaseOwner).toBeUndefined()
   expect(delivery.relayDelivery[0]!.attemptCount).toBe(1)
+})
+
+test("known issues 23: a retry whose relays left are all blocked by relay settings says why, and takes no lease (was: 'retry later')", async () => {
+  const order = savedOrder()
+  order.orderRelayDelivery!.relayDelivery[0]!.status = "policy_blocked"
+  const saved = memoryRepository(order)
+  let publishes = 0
+
+  await expect(
+    retryOrderRelayDelivery("order-1", buyer, {
+      repository: saved.repository,
+      now: () => now,
+      leaseOwner: "this-tab",
+      publisher: async () => {
+        publishes += 1
+        return "acked"
+      },
+      accountNetworkLocalStateRepository: { get: async () => undefined },
+      inboxDeclarationEvidenceRepository: { get: async () => undefined },
+    })
+  ).rejects.toThrow(
+    "Nothing was sent: none of the relays this order was saved for can be used now."
+  )
+  expect(publishes).toBe(0)
+  expect(saved.read().orderRelayDelivery!.deliveryLeaseOwner).toBeUndefined()
 })
 
 test("a retry with a usable relay still takes the lease, counts the retry and sends", async () => {

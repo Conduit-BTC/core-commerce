@@ -58,7 +58,7 @@
     "lint": "bun run --filter './packages/*' --filter './templates/*' lint",
     "telemetry:check": "bun scripts/ci/check_telemetry_policy.ts",
     "relay:check": "bun scripts/ci/check_relay_policy.ts",
-    "smoke:nip42": "MODE=mock VITE_E2E_RELAY_URL=ws://127.0.0.1:17842 bun scripts/smoke/nip42_protected_read.ts",
+    "smoke:nip42": "MODE=mock VITE_E2E_RELAY_URL=ws://127.0.0.1:${NIP42_SMOKE_PORT:-17842} bun scripts/smoke/nip42_protected_read.ts",
     "test": "bun test",
     "clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules templates/*/node_modules",
     "dev:ui": "bun run --filter @conduit/template-shop dev:ui",
@@ -74,7 +74,8 @@
     "template:check": "bun scripts/templates/check_template.ts",
     "template:check:shop": "bun scripts/templates/check_template.ts shop",
     "template:check:sell": "bun scripts/templates/check_template.ts sell",
-    "conduit:check": "bun scripts/conduit/check_apps.ts"
+    "conduit:check": "bun scripts/conduit/check_apps.ts",
+    "conduit:build": "bun scripts/conduit/build_apps.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

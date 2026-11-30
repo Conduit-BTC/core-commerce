@@ -53,6 +53,7 @@ import {
   useCheckoutPriceRefresh,
   useCheckoutPricingPreview,
 } from "./useCheckoutPricingPreview"
+import { useBlockedWalletRefresh } from "./useBlockedWalletRefresh"
 import type { CheckoutSession } from "./useCheckoutSession"
 import { useMerchantTrustContext } from "./useMerchantTrustContext"
 
@@ -357,6 +358,13 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
           shopperPricing.formatSatsAmount(sats).primary,
       })
     : null
+  // A balance or budget another route read may predate a top-up.
+  useBlockedWalletRefresh(
+    selectedWallet?.id ?? null,
+    walletPaymentConstraint?.code === "insufficient_balance" ||
+      walletPaymentConstraint?.code === "budget_exhausted",
+    wallets.refreshBalance
+  )
   const {
     shippingCheckoutState,
     shippingEligibleForFastCheckout,

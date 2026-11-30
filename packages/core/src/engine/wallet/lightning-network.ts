@@ -108,13 +108,33 @@ export async function waitForZapReceipt({
           kind: "public_hint",
           operation: "read",
         })
+  const isReceipt = (event: SignedPublicNostrEvent) => {
+    try {
+      return validateZapReceiptEvent({
+        event,
+        zapRequestId,
+        requestCreatedAt,
+        recipientPubkey,
+        expectedAmountMsats,
+        expectedLnurl,
+        expectedInvoice,
+        lnurlNostrPubkey,
+        receiptNotAfterSeconds,
+      })
+    } catch {
+      return false
+    }
+  }
   // Every read and pause ends at the deadline, so the wait does too; a
-  // timeout of 0 reads nothing.
+  // timeout of 0 reads nothing. A receipt is checked as soon as a relay
+  // sends it, and ends the wait: one sent before the deadline counts even
+  // when that relay's read is still open then.
   const deadline = new AbortController()
   const deadlineTimer = setTimeout(
     () => deadline.abort(),
     Math.max(0, timeoutMs)
   )
+  let sent: SignedPublicNostrEvent | undefined
 
   try {
     while (Date.now() < stopAt) {
@@ -139,6 +159,11 @@ export async function waitForZapReceipt({
             connectTimeoutMs: 1_500,
             fetchTimeoutMs: 2_000,
             signal: deadline.signal,
+            onCandidateEvent: (event) => {
+              if (sent || deadline.signal.aborted || !isReceipt(event)) return
+              sent = event
+              queueMicrotask(() => deadline.abort())
+            },
           }
         )) as SignedPublicNostrEvent[]
       } catch (error) {
@@ -152,19 +177,7 @@ export async function waitForZapReceipt({
         events = error.result.events as SignedPublicNostrEvent[]
       }
 
-      const receipt = events.find((event) =>
-        validateZapReceiptEvent({
-          event,
-          zapRequestId,
-          requestCreatedAt,
-          recipientPubkey,
-          expectedAmountMsats,
-          expectedLnurl,
-          expectedInvoice,
-          lnurlNostrPubkey,
-          receiptNotAfterSeconds,
-        })
-      )
+      const receipt = sent ?? events.find(isReceipt)
       if (receipt) return receipt
 
       const remainingMs = stopAt - Date.now()

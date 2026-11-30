@@ -33,6 +33,7 @@ import type { WalletDescriptor } from "../../wallet/index"
 import type { runOrderPayment } from "../order-payment-service"
 import type { publishBuyerOrderMessage } from "../order-publish"
 import type { BuyerOrderCart } from "../order-tracking/index"
+import type { findCheckoutOrderRecoveryForPurchase } from "./order-attempt"
 import type { CheckoutWalletState } from "./wallet-state"
 
 /** The router's navigate, as checkout calls it after an order is sent. */
@@ -131,5 +132,6 @@ export type CheckoutSessionDependencies = Partial<{
   runOrderPayment: typeof runOrderPayment
   getProfiles: typeof getProfiles
   getShippingOptionsByCoordinates: typeof getShippingOptionsByCoordinates
+  findCheckoutOrderRecoveryForPurchase: typeof findCheckoutOrderRecoveryForPurchase
   relayTimeoutMs: number
 }>

@@ -754,7 +754,7 @@ export async function retryOrderRelayDelivery(
     return await repository.get(orderId)
   }
 
-  const claimable = (current: OrderLifecycle): boolean => {
+  const claimable = (current: OrderLifecycle, needsTarget = true): boolean => {
     const delivery = current.orderRelayDelivery
     return !(
       !delivery ||
@@ -764,7 +764,7 @@ export async function retryOrderRelayDelivery(
       current.buyerPubkey !== activeBuyerPubkey ||
       isGuestOrderDataExpired(current, timestamp) ||
       delivery.expiresAt <= timestamp ||
-      !hasRetryablePublicTarget(delivery) ||
+      (needsTarget && !hasRetryablePublicTarget(delivery)) ||
       (delivery.deliveryLeaseOwner &&
         delivery.deliveryLeaseOwner !== leaseOwner &&
         (delivery.deliveryLeaseExpiresAt ?? 0) > timestamp)
@@ -786,14 +786,21 @@ export async function retryOrderRelayDelivery(
       options.inboxDeclarationEvidenceRepository,
   })
 
-  // Take the lease and count a retry only when a saved relay is still admitted.
+  // Take the lease and count a retry only when a saved relay is still
+  // admitted: none, or every one left blocked or retired, says so.
   const unclaimed = await repository.get(orderId)
+  const unclaimedDelivery = unclaimed?.orderRelayDelivery
   if (
-    unclaimed?.orderRelayDelivery &&
-    claimable(unclaimed) &&
-    !(await hasAdmittedPrivateDeliveryRetryTarget(
-      retryInput(unclaimed, unclaimed.orderRelayDelivery)
-    ))
+    unclaimed &&
+    unclaimedDelivery &&
+    claimable(unclaimed, false) &&
+    !unclaimedDelivery.relayDelivery.some(
+      (target) => target.status === "acked"
+    ) &&
+    (!hasRetryablePublicTarget(unclaimedDelivery) ||
+      !(await hasAdmittedPrivateDeliveryRetryTarget(
+        retryInput(unclaimed, unclaimedDelivery)
+      )))
   ) {
     throw new Error(
       "Nothing was sent: none of the relays this order was saved for can be used now. The seller may have changed their inbox relays, or your relay settings exclude them."
