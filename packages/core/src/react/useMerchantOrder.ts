@@ -453,7 +453,7 @@ export function useMerchantOrder(
   // A blocker the buyer's price cannot fix, e.g. a listing currency change.
   const paymentPriceBlocker =
     paymentAcceptsOrder && buyerQuoteSuggestion?.status === "below_listing"
-      ? `This order cannot be accepted against your current listing: ${buyerQuoteSuggestion.reason}`
+      ? `This order does not match the listing loaded here: ${buyerQuoteSuggestion.reason} Refresh Orders if you changed the listing.`
       : null
   const paymentPriceWarning =
     !paymentAcceptsOrder ||
