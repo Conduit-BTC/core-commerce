@@ -544,6 +544,7 @@ function OrdersWorkspace() {
     invoiceAmountSats,
     selectedOrderCurrency,
     invoiceCurrencyUnsupported,
+    invoicePriceWarning,
     invoiceReady,
     nwc,
     profileInvoiceAvailable,
@@ -569,6 +570,8 @@ function OrdersWorkspace() {
     reopenConfirmationError,
     setReopenConfirmationError,
     setPaymentConfirmationTarget,
+    paymentPriceWarning,
+    paymentPriceBlocker,
   } = order.dialogs
   const {
     buyerInboxKnown,
@@ -1041,7 +1044,9 @@ function OrdersWorkspace() {
                                 className="text-sm text-[var(--error-text)]"
                               >
                                 Payment confirmation could not be recorded.
-                                Review the order status before retrying.
+                                {paymentPriceBlocker
+                                  ? ` ${paymentPriceBlocker}`
+                                  : " Review the order status before retrying."}
                               </p>
                             )}
 
@@ -1297,6 +1302,11 @@ function OrdersWorkspace() {
                                             </p>
                                           )}
 
+                                        {invoicePriceWarning && (
+                                          <p className="text-xs text-[var(--error-text)]">
+                                            {invoicePriceWarning}
+                                          </p>
+                                        )}
                                         <div className="grid grid-cols-2 gap-2">
                                           <div className="grid gap-1">
                                             <Label htmlFor="invoice-amount">
@@ -1996,6 +2006,11 @@ function OrdersWorkspace() {
                           : "Continue only after independently verifying this order's payment settled. This records payment as confirmed in your encrypted order history and unlocks fulfillment."}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
+                    {(paymentPriceBlocker ?? paymentPriceWarning) && (
+                      <p className="text-sm text-[var(--error-text)]">
+                        {paymentPriceBlocker ?? paymentPriceWarning}
+                      </p>
+                    )}
                     <AlertDialogFooter>
                       <Button
                         type="button"
@@ -2017,9 +2032,11 @@ function OrdersWorkspace() {
                           ? buyerInboxKnown
                             ? "Sending…"
                             : "Recording…"
-                          : buyerInboxKnown
-                            ? "Confirm payment"
-                            : "Record payment received"}
+                          : paymentPriceWarning
+                            ? "Accept buyer's price and confirm"
+                            : buyerInboxKnown
+                              ? "Confirm payment"
+                              : "Record payment received"}
                       </Button>
                     </AlertDialogFooter>
                   </AlertDialogContent>

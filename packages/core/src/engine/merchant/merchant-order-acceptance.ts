@@ -10,7 +10,14 @@ import {
   matchesMerchantOrderAcceptance,
 } from "../../protocol/orders/merchant-order-acceptance"
 import type { MerchantInventoryAcceptedOrder } from "../../db"
-import { normalizeCurrencyIdentity } from "../../protocol/pricing"
+import {
+  normalizeCurrencyIdentity,
+  type PricingRateInput,
+} from "../../protocol/pricing"
+import {
+  getOrderItemPriceBindingError,
+  getOrderSubtotalBindingError,
+} from "../../protocol/orders/order-price-binding"
 import { recoverMerchantInventoryProduct } from "./merchant-inventory-recovery"
 import {
   orderSchema,
@@ -204,6 +211,10 @@ export async function acceptMerchantOrder(
     order: OrderSchema
     products: readonly ProductSchema[]
     priorStockAdjustments?: readonly MerchantInventoryPriorStockAdjustment[]
+    /** Required to check the sats quote of fiat-priced lines. */
+    pricingRate?: PricingRateInput
+    /** The merchant chose to accept the buyer's price below the listing. */
+    buyerQuoteAccepted?: boolean
   }
 ) {
   assertSession(input)
@@ -223,6 +234,8 @@ export async function acceptMerchantOrder(
       throw new Error("Order ID has conflicting accepted terms.")
     return { replayed: true, order: previous }
   }
+  const subtotalError = getOrderSubtotalBindingError(order)
+  if (subtotalError) throw new Error(subtotalError)
   // The checks read each product row once (here) and the tombstones once (at
   // first use). The stock transaction reads both again and refuses a changed
   // terms baseline or deletion evidence stored meanwhile.
@@ -289,8 +302,15 @@ export async function acceptMerchantOrder(
       throw new Error(
         "Order source currency does not match its normalized currency."
       )
-    // Explicit merchant acceptance honors the original order quote. Current
-    // listing metadata remains the stock projection baseline, not a repricing.
+    // The buyer's quote is honored only at or above the signed listing price,
+    // unless the merchant explicitly accepts it; it is never repriced.
+    const priceBindingError = getOrderItemPriceBindingError(
+      item,
+      product,
+      input.pricingRate ?? null,
+      { buyerQuoteAccepted: input.buyerQuoteAccepted }
+    )
+    if (priceBindingError) throw new Error(priceBindingError)
     if (!committed) {
       const recovery = await withDefaultDatabase(
         recoverMerchantInventoryProduct,

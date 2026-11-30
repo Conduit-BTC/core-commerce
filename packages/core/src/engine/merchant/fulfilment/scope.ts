@@ -8,6 +8,7 @@ import type {
   StockDeliveryState,
 } from "../../../protocol/orders/merchant-order-view"
 import type { OrderSchema } from "../../../protocol/orders/order-schema"
+import type { PricingRateInput } from "../../../protocol/pricing"
 import {
   PendingProductStockDeliveryStore,
   ProductStockDecisionStore,
@@ -67,6 +68,8 @@ export interface MerchantOrderScope {
   view: MerchantOrderView
   /** The order products the screen loaded for every listed order. */
   orderProducts: readonly CommerceProductRecord[]
+  /** The merchant's current rate, for checking fiat-priced order quotes. */
+  pricingRate?: PricingRateInput
   sessionStockDecisionKeys: ReadonlySet<string>
   /** The one lock object shared by the locked order actions. */
   lock: { current: boolean }

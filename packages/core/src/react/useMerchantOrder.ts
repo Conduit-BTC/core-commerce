@@ -4,7 +4,8 @@
 // views, and the MerchantOrderScope the fulfilment workflow runs over.
 //
 // The screen does not remount per order: the reset effect clears this state
-// when the selection changes, and must run before the journal effect.
+// when the selection changes, and must run before the journal effect. The
+// invoice form resets and fills itself (useMerchantInvoiceForm).
 import {
   useCallback,
   useEffect,
@@ -78,6 +79,7 @@ export function useMerchantOrder(
     queryClient,
     orderProductsQuery,
     invalidateProductQueries,
+    btcUsdRate,
   } = orders
   const [orderDetailsOpen, setOrderDetailsOpen] = useState(false)
   const [messagesOpen, setMessagesOpen] = useState(false)
@@ -128,8 +130,6 @@ export function useMerchantOrder(
   const flash = useCallback((message: string) => {
     setSuccessFlash(message)
   }, [])
-
-  const { resetInvoiceForm, ...invoiceForm } = useMerchantInvoiceForm(orders)
 
   const selectedOrderContextRef = useRef({
     merchantPubkey: pubkey,
@@ -271,16 +271,12 @@ export function useMerchantOrder(
     setStockDecisionHydratedSelectionId(selectedId)
     setOrderDetailsOpen(false)
     setMessagesOpen(false)
-    const firstOrder = selected?.messages?.find(
-      (message) => message.type === "order"
-    )
-    resetInvoiceForm(firstOrder?.type === "order" ? firstOrder.payload : null)
     setCarrier("")
     setTrackingNumber("")
     setTrackingUrl("")
     setShippingNote("")
     setReplyNote("")
-  }, [pubkey, resetInvoiceForm, selected, selectedStockDecisionId])
+  }, [pubkey, selected, selectedStockDecisionId])
 
   useEffect(() => {
     if (!pubkey || !selected || !localStockJournalQuery.isSuccess) return
@@ -328,6 +324,13 @@ export function useMerchantOrder(
       acceptedInventoryPublicationQuery.isError,
   })
   const { merchantOrderState, canSendInvoice, selectedInvoiceScope } = orderView
+  const { paymentPriceWarning, paymentPriceBlocker, ...invoiceForm } =
+    useMerchantInvoiceForm(orders, {
+      selectionId: selectedStockDecisionId,
+      order: selectedOrder,
+      accepted: !!acceptedInventory,
+      paymentAcceptsOrder: !acceptedInventory && !merchantOrderState.accepted,
+    })
 
   // Not memoised: the decision store is read on every render.
   const stockView = deriveMerchantOrderStockView({
@@ -400,6 +403,7 @@ export function useMerchantOrder(
     selectedOrder,
     view: orderView,
     orderProducts: orderProductsQuery.data?.data ?? [],
+    pricingRate: btcUsdRate,
     sessionStockDecisionKeys,
     lock: orderActionLockRef,
     stores: fulfilmentStores,
@@ -475,6 +479,8 @@ export function useMerchantOrder(
       reopenConfirmationError,
       setReopenConfirmationError,
       setPaymentConfirmationTarget,
+      paymentPriceWarning,
+      paymentPriceBlocker,
     },
     setStockDelivery,
     scope: orderScope,

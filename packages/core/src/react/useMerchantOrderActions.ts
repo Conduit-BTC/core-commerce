@@ -89,6 +89,7 @@ export function useMerchantOrderActions(
     setReopenConfirmation,
     setReopenConfirmationError,
     setPaymentConfirmationTarget,
+    paymentPriceWarning,
   } = order.dialogs
   const {
     buyerInboxKnown,
@@ -176,8 +177,11 @@ export function useMerchantOrderActions(
   })
 
   const confirmPaymentMutation = useMutation({
-    mutationFn: (input: MerchantPaymentConfirmationInput) =>
-      confirmMerchantOrderPayment(orderScope, input),
+    mutationFn: ({
+      buyerQuoteAccepted,
+      ...input
+    }: MerchantPaymentConfirmationInput & { buyerQuoteAccepted: boolean }) =>
+      confirmMerchantOrderPayment(orderScope, input, { buyerQuoteAccepted }),
     onSuccess: ({ authority, result }, input) => {
       if (result.delivery)
         setAcceptedOrderNotice({
@@ -446,6 +450,8 @@ export function useMerchantOrderActions(
       orderId: paymentConfirmationSelection.orderId,
       delivery: operationalDelivery,
       order: selectedOrder,
+      // Only with the warning the dialog showed when the merchant confirmed.
+      buyerQuoteAccepted: paymentPriceWarning !== null,
     })
     setPaymentConfirmationTarget(null)
   }

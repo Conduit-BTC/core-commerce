@@ -340,8 +340,13 @@ function fromBuyer(
 }
 
 /** A listing the product read returns, as the screen's order product query does. */
-async function offer(name: string, stock: number, type?: string[]) {
-  const event = await admitFixture(listing(name, { stock, type }))
+async function offer(
+  name: string,
+  stock: number,
+  type?: string[],
+  revision: { price?: string[]; createdAt?: number } = {}
+) {
+  const event = await admitFixture(listing(name, { stock, type, ...revision }))
   const record: CommerceProductRecord = {
     product: {
       ...parsePrivateOrderProductFields(event),
@@ -1202,6 +1207,37 @@ describe("T4 confirming payment by hand", () => {
       "message:status_update:paid",
       "revision:stock=5",
       "message:status_update:cancelled",
+    ])
+  })
+
+  it("on a paid order whose listing price rose since checkout, refuses without the merchant's consent, then accepts at the buyer's price with it", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    await offer(names[0]!, 5, undefined, {
+      price: ["price", "20", "SATS"],
+      createdAt: 1_700_000_050,
+    })
+    const { view, selected, selectedOrder, scope } = await render(orderId)
+    const input = {
+      merchantPubkey: merchant,
+      buyerPubkey: selected!.buyerPubkey,
+      orderId,
+      delivery: view.operationalDelivery,
+      order: selectedOrder,
+    }
+    expect(await failureOf(confirmMerchantOrderPayment(scope, input))).toBe(
+      "Order line quotes less than the signed product price."
+    )
+    expect(await acceptedRow(orderId)).toBeUndefined()
+    expect(await inventoryStock(names[0]!)).toBeUndefined()
+    expect(paidMessages()).toHaveLength(0)
+
+    await confirmMerchantOrderPayment(scope, input, {
+      buyerQuoteAccepted: true,
+    })
+    expect(await acceptedRow(orderId)).toBeDefined()
+    expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(paidMessages().map((message) => message.payload)).toEqual([
+      { status: "paid", evidence: "merchant_confirmation" },
     ])
   })
 

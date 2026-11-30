@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   convertCommerceAmountToSats,
   isValidLud16Address,
@@ -6,31 +6,69 @@ import {
 import { getProfilePaymentAddress } from "../protocol/identity/profile-frontier"
 import type { MerchantInvoiceActionSource } from "../protocol/orders/merchant-invoice-rules"
 import { normalizeInvoiceCurrencyChoice } from "../protocol/orders/merchant-order-view"
+import { suggestOrderInvoiceAmountSats } from "../protocol/orders/order-price-binding"
 import type { OrderSchema } from "../protocol/orders/order-schema"
 import { normalizeCurrencyAmount } from "../protocol/pricing/index"
 import { useMerchantPaymentAutomation } from "./useMerchantPaymentAutomation"
 import type { MerchantOrders } from "./useMerchantOrders"
 
+/** The selected order the form invoices. */
+interface MerchantInvoiceFormOrder {
+  /** Changes with each newly selected order; the form resets once per value. */
+  selectionId: string | null
+  order: OrderSchema | null
+  /** The order is accepted on this device: its fiat sats quote stands. */
+  accepted: boolean
+  /** Confirming payment would accept the order first. */
+  paymentAcceptsOrder: boolean
+}
+
 /**
  * The selected order's invoice form on the seller Orders screen: what the
  * seller types, the invoice source and whether it can be used, and whether
- * "Create invoice" is ready. `resetInvoiceForm` empties it for a newly
- * selected order and fills the amount and currency from that order.
+ * "Create invoice" is ready. A newly selected order empties it and sets the
+ * order's currency; the amount is filled in only from the seller's own
+ * listings (`invoicePriceWarning` says why not), once per selection and never
+ * over the seller's edit. `paymentPriceWarning` and `paymentPriceBlocker` are
+ * what confirming payment on an order it would accept must show.
  */
-export function useMerchantInvoiceForm({
-  btcUsdRate,
-  merchantProfileQuery,
-  weblnAvailable,
-}: Pick<
-  MerchantOrders,
-  "btcUsdRate" | "merchantProfileQuery" | "weblnAvailable"
->) {
+export function useMerchantInvoiceForm(
+  {
+    btcUsdRate,
+    merchantProfileQuery,
+    orderProductsQuery,
+    weblnAvailable,
+  }: Pick<
+    MerchantOrders,
+    | "btcUsdRate"
+    | "merchantProfileQuery"
+    | "orderProductsQuery"
+    | "weblnAvailable"
+  >,
+  {
+    selectionId,
+    order,
+    accepted,
+    paymentAcceptsOrder,
+  }: MerchantInvoiceFormOrder
+) {
   const [invoice, setInvoice] = useState("")
   const [invoiceSourceOverride, setInvoiceSourceOverride] =
     useState<MerchantInvoiceActionSource | null>(null)
   const [invoiceAmount, setInvoiceAmount] = useState("")
   const [invoiceCurrency, setInvoiceCurrency] = useState("USD")
   const [invoiceNote, setInvoiceNote] = useState("")
+  const resetRef = useRef<string | null>(null)
+  const prefillRef = useRef<string | null>(null)
+  const editedRef = useRef(false)
+  const editInvoiceAmount = useCallback((value: string) => {
+    editedRef.current = true
+    setInvoiceAmount(value)
+  }, [])
+  const editInvoiceCurrency = useCallback((value: string) => {
+    editedRef.current = true
+    setInvoiceCurrency(value)
+  }, [])
   const invoiceAmountNumber = useMemo(() => {
     const amount = Number(invoiceAmount)
     if (!Number.isFinite(amount) || amount < 0) return 0
@@ -76,35 +114,99 @@ export function useMerchantInvoiceForm({
     (invoiceSource === "manual" && !invoice.trim())
   )
 
-  const resetInvoiceForm = useCallback((order: OrderSchema | null) => {
+  const orderProductRecords = orderProductsQuery.data?.data
+  const invoiceSuggestion = useMemo(
+    () =>
+      order
+        ? suggestOrderInvoiceAmountSats(
+            order,
+            (orderProductRecords ?? []).map((record) => record.product),
+            btcUsdRate,
+            { fiatQuoteAccepted: accepted }
+          )
+        : null,
+    [accepted, btcUsdRate, order, orderProductRecords]
+  )
+  const invoicePriceWarning =
+    !invoiceSuggestion || invoiceSuggestion.status === "bound"
+      ? null
+      : invoiceSuggestion.status === "below_listing"
+        ? `The buyer's quote does not match your listing: ${invoiceSuggestion.reason} The amount was not filled in.`
+        : "Your listing prices or exchange rates are not loaded, so the buyer's quoted total was not filled in. Check your listings before you set the invoice amount."
+  // Confirming payment on an unaccepted order accepts it; a price now below
+  // the listing (e.g. raised after the buyer paid) needs the merchant's consent.
+  // Consent is offered only when it is all the order lacks.
+  const buyerQuoteSuggestion =
+    order && invoiceSuggestion?.status === "below_listing"
+      ? suggestOrderInvoiceAmountSats(
+          order,
+          (orderProductRecords ?? []).map((record) => record.product),
+          btcUsdRate,
+          { buyerQuoteAccepted: true }
+        )
+      : null
+  // A blocker the buyer's price cannot fix, e.g. a listing currency change.
+  const paymentPriceBlocker =
+    paymentAcceptsOrder && buyerQuoteSuggestion?.status === "below_listing"
+      ? `This order does not match the listing loaded here: ${buyerQuoteSuggestion.reason} Refresh Orders if you changed the listing.`
+      : null
+  const paymentPriceWarning =
+    !paymentAcceptsOrder ||
+    !invoiceSuggestion ||
+    invoiceSuggestion.status === "bound" ||
+    buyerQuoteSuggestion?.status === "below_listing"
+      ? null
+      : invoiceSuggestion.status === "below_listing"
+        ? `This order's price does not match your current listing: ${invoiceSuggestion.reason} Confirming accepts the order at the buyer's price.`
+        : "Your listing prices or exchange rates are not loaded, so this order's price was not checked against your listing. Confirming accepts the order at the buyer's price."
+
+  // A newly selected order empties the form and sets the order's currency.
+  useEffect(() => {
+    if (resetRef.current === selectionId) return
+    resetRef.current = selectionId
+    prefillRef.current = null
+    editedRef.current = false
     setInvoice("")
     setInvoiceSourceOverride(null)
     setInvoiceAmount("")
-    setInvoiceCurrency("USD")
+    setInvoiceCurrency(
+      order ? normalizeInvoiceCurrencyChoice(order.currency) : "USD"
+    )
     setInvoiceNote("")
-    if (!order) return
-    setInvoiceAmount(String(order.subtotal))
-    setInvoiceCurrency(normalizeInvoiceCurrencyChoice(order.currency))
-  }, [])
+  }, [order, selectionId])
+
+  // The buyer's subtotal is a quote, not a price: prefill only from the
+  // merchant's own listings, once per selection, and never over an edit.
+  // Declared after the reset, so it runs after it.
+  useEffect(() => {
+    if (!selectionId || invoiceSuggestion?.status !== "bound") return
+    if (prefillRef.current === selectionId) return
+    prefillRef.current = selectionId
+    if (editedRef.current) return
+    setInvoiceAmount(String(invoiceSuggestion.amountSats))
+    setInvoiceCurrency("SATS")
+  }, [selectionId, invoiceSuggestion])
 
   return {
     invoice,
     setInvoice,
     setInvoiceSourceOverride,
     invoiceAmount,
-    setInvoiceAmount,
+    setInvoiceAmount: editInvoiceAmount,
     invoiceCurrency,
-    setInvoiceCurrency,
+    setInvoiceCurrency: editInvoiceCurrency,
     invoiceNote,
     setInvoiceNote,
     invoiceSource,
     invoiceAmountNumber,
     invoiceAmountSats,
+    invoicePriceWarning,
     invoiceReady,
     nwc,
     profileInvoiceAvailable,
     nwcInvoiceAvailable,
     weblnAvailable,
-    resetInvoiceForm,
+    paymentPriceWarning,
+    paymentPriceBlocker,
   }
 }
