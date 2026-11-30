@@ -242,14 +242,20 @@ export function ExternalWalletPanel({
     <div className="space-y-3">
       <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-5">
         <h2 className="text-balance text-xl font-semibold text-[var(--text-primary)]">
-          {isMerchantInvoice
-            ? "Pay merchant invoice"
-            : "Pay with an external wallet"}
+          {onMarkPaid
+            ? isMerchantInvoice
+              ? "1. Pay the merchant's invoice"
+              : "1. Pay the invoice"
+            : isMerchantInvoice
+              ? "Pay merchant invoice"
+              : "Pay with an external wallet"}
         </h2>
         <p className="mt-1 text-pretty text-sm text-[var(--text-secondary)]">
           {publicReceiptInvoice
             ? `Use one payment option below. ${config.app.name} will keep checking for the matching receipt.`
-            : "Choose one option below, then return here after your wallet confirms payment."}
+            : onMarkPaid
+              ? "Choose one option below. When your wallet confirms payment, do step 2."
+              : "Choose one option below, then return here after your wallet confirms payment."}
         </p>
         {guestSession && (
           <p className="mt-2 text-xs leading-5 text-[var(--text-secondary)]">
@@ -268,17 +274,32 @@ export function ExternalWalletPanel({
         />
       </section>
       {onMarkPaid && (
-        <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
+        // The buyer's own step, easy to miss after paying from another app
+        // (owner, 2026-11-30 paid run): drawn in the theme's warning colour
+        // with a "Not done yet" badge until the report is sent, when this
+        // panel gives way to the order's payment status.
+        <section className="space-y-3 rounded-[var(--radius-md)] border-2 border-warning bg-warning/10 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-balance text-lg font-semibold text-[var(--text-primary)]">
+              2. Tell the merchant you paid
+            </h2>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-warning px-2 py-0.5 text-xs font-semibold text-[var(--brand-ink)]">
+              <span aria-hidden="true" className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--brand-ink)] opacity-60 motion-reduce:animate-none" />
+                <span className="relative inline-flex size-2 rounded-full bg-[var(--brand-ink)]" />
+              </span>
+              Not done yet
+            </span>
+          </div>
           {publicReceiptInvoice && receiptNotice}
           <Button
-            variant="outline"
-            className={`${publicReceiptInvoice ? "mt-3" : ""} h-10 w-full px-4 text-sm`}
+            className="h-11 w-full bg-warning px-4 text-sm font-semibold text-[var(--brand-ink)] hover:bg-warning/90 focus-visible:ring-warning"
             disabled={busy}
             onClick={onMarkPaid}
           >
             Report payment to merchant
           </Button>
-          <p className="mt-2 text-xs text-[var(--text-secondary)]">
+          <p className="text-pretty text-xs text-[var(--text-secondary)]">
             Report only after your wallet confirms this payment. The merchant
             still verifies settlement.
           </p>

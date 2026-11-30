@@ -89,8 +89,9 @@ wallet connected in the shop, the shop sends you a payment proof at once:
 check that your wallet received the amount, then press Confirm payment. When
 they paid from an outside wallet, no proof arrives on its own (the shop waits
 for the receipt); the buyer presses "Report payment to merchant" in the shop,
-and Confirm payment appears for you once that report arrives (a guest's order
-gets Confirm payment received once you accept it). The automatic check (your wallet
+and Confirm payment appears for you once that report arrives. An order you
+have accepted also offers Confirm payment received, before any invoice, for a
+payment you checked in your wallet yourself. The automatic check (your wallet
 connection looking up the invoice) confirms your own invoices, but a pay-now
 order only when it is priced in sats and the invoice equals its subtotal. On
 public relays the receipt arrives normally.

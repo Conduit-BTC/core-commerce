@@ -1084,6 +1084,13 @@ function OrdersWorkspace() {
                                   </Button>
                                 ))}
                               </div>
+                              {canSendInvoice &&
+                                !merchantOrderState.invoiceSent && (
+                                  <p className="text-pretty text-xs text-[var(--text-secondary)]">
+                                    Buyer already paid? Check your wallet, then
+                                    confirm. Otherwise send an invoice below.
+                                  </p>
+                                )}
                             </div>
                           )}
 

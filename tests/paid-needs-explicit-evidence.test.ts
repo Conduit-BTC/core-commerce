@@ -201,7 +201,12 @@ describe("shipped without 'paid' is not paid", () => {
     expect(actions(skippedPaid["status shipped"]())).toEqual([
       "confirm_payment",
     ])
-    expect(actions(skippedPaid["a shipping update"]())).toEqual(["cancel"])
+    // Accepted with no invoice, to a replyable buyer: confirming is offered
+    // there since known issues batch 22 (was ["cancel"]).
+    expect(actions(skippedPaid["a shipping update"]())).toEqual([
+      "cancel",
+      "confirm_payment",
+    ])
     expect(
       getMerchantOrderActions({ status: "shipped", paymentObserved: true }).map(
         (action) => action.action

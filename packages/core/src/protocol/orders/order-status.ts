@@ -770,7 +770,16 @@ export function getMerchantOrderActions(
       },
     ]
 
-  if (state.invoiceSent || state.buyerReplyable === false) {
+  // Accepted but not paid: shipping is not offered yet. Payment can be
+  // confirmed by hand once an invoice was sent, for a guest (paid outside
+  // Nostr), and for a replyable buyer before any invoice (owner, 2026-11-30:
+  // a buyer who already paid must not be invoiced again; sending an invoice
+  // stays available beside it). A buyer inbox not yet known: cancel only.
+  if (
+    state.invoiceSent ||
+    state.buyerReplyable === false ||
+    state.buyerReplyable === true
+  ) {
     return [
       {
         action: "cancel",
@@ -787,7 +796,6 @@ export function getMerchantOrderActions(
     ]
   }
 
-  // Accepted but awaiting payment (invoice flow): shipping is not offered yet.
   return [
     {
       action: "cancel",

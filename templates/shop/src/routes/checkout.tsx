@@ -114,7 +114,9 @@ function getCheckoutPaymentTargetDescription(input: {
     fallback: null,
   })
   if (input.target.type === "manual") {
-    return text("The invoice will be shown for manual payment.")
+    return text(
+      "The invoice will be shown for manual payment. After paying it, tell the merchant you paid (step 2 on the order)."
+    )
   }
   if (input.target.type === "webln") {
     return text(

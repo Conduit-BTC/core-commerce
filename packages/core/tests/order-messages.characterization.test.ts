@@ -1447,8 +1447,17 @@ describe("order status: paid and accepted gates, flow, actions and timeline", ()
     expect(actions("pending")).toEqual(["cancel", "accept"])
     expect(actions(null)).toEqual(["cancel", "accept"])
     expect(actions("invoiced")).toEqual(["cancel", "accept"])
-    // Accepted, no invoice yet: only cancel. The invoice is a separate action.
+    // Accepted, no invoice yet, buyer inbox not known: only cancel.
     expect(actions("accepted")).toEqual(["cancel"])
+    expect(actions({ status: "accepted", buyerReplyable: "unknown" })).toEqual([
+      "cancel",
+    ])
+    // A replyable buyer may have paid already: confirming is offered before
+    // any invoice (known issues batch 22); the invoice is a separate action.
+    expect(actions({ status: "accepted", buyerReplyable: true })).toEqual([
+      "cancel",
+      "confirm_payment",
+    ])
     expect(actions({ status: "accepted", invoiceSent: true })).toEqual([
       "cancel",
       "confirm_payment",

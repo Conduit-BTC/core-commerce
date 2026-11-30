@@ -1057,6 +1057,47 @@ describe("T4 confirming payment by hand", () => {
     expect(paid.view.merchantPaid).toBe(true)
   })
 
+  it("on an accepted order with no invoice sent, confirm payment is offered beside the invoice form and confirms as it does after an invoice", async () => {
+    // Known issues batch 22 (owner, paid run): the buyer had already paid, and
+    // the seller could only send an invoice or cancel.
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    await accept(orderId)
+    const { view, selected, selectedOrder, scope } = await render(orderId)
+    expect(view.merchantOrderState.invoiceSent).toBeFalsy()
+    expect(view.buyerInboxKnown).toBe(true)
+    expect(actionsOf(view)).toEqual(["cancel", "confirm_payment"])
+    expect(view.actionView.primaryButtonActions.map((a) => a.label)).toEqual([
+      "Confirm payment received",
+    ])
+    expect(view.canSendInvoice).toBe(true)
+    const target: MerchantPaymentConfirmationTarget = {
+      conversationId: selected!.id,
+      orderId,
+    }
+    expect(
+      (await render(orderId, { paymentConfirmationTarget: target })).view
+        .paymentConfirmationSelection?.orderId
+    ).toBe(orderId)
+
+    await confirmMerchantOrderPayment(scope, {
+      merchantPubkey: merchant,
+      buyerPubkey: selected!.buyerPubkey,
+      orderId,
+      delivery: view.operationalDelivery,
+      order: selectedOrder,
+    })
+    expect(paidMessages().map((input) => input.payload)).toEqual([
+      { status: "paid", evidence: "merchant_confirmation" },
+    ])
+    expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(world.events).toEqual([
+      "revision:stock=3",
+      "message:status_update:accepted",
+      "message:status_update:paid",
+    ])
+    expect((await render(orderId)).view.merchantPaid).toBe(true)
+  })
+
   it("on an order not yet accepted, confirming payment reserves stock and republishes the listing at once, as acceptance does, but sends no acceptance", async () => {
     const { orderId, names } = await placeOrder([{ quantity: 2 }])
     // A payment secret that hashes to the invoice (triage 9: the merchant
