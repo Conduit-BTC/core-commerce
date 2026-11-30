@@ -365,11 +365,12 @@ function OrdersWorkspace() {
     ordersQuery,
     isOrdersInitialHydration,
     conversations,
-    ordersMeta,
     protectedOrdersReadState,
     ordersRefreshState,
     protectedOrderCountsUnavailable,
     handleRefresh,
+    decryptFailureCount,
+    retryOrdersRead,
     buyerProfilesQuery,
     buyerProfiles,
     productLookup,
@@ -775,8 +776,8 @@ function OrdersWorkspace() {
         <ProtectedInboxNotice
           state={protectedOrdersReadState}
           subject="orders"
-          decryptFailureCount={ordersMeta?.decryptFailures?.length ?? 0}
-          onRetry={signerConnected ? handleRefresh : undefined}
+          decryptFailureCount={decryptFailureCount}
+          onRetry={signerConnected ? retryOrdersRead : undefined}
           retrying={ordersQuery.isRefetching}
         />
       )}

@@ -168,6 +168,11 @@ export class SessionSigner implements AccountSigner {
     notifyAccountSignerChanges()
   }
 
+  /** Background decryption stopped after a declined prompt, until a deliberate retry. */
+  get backgroundOperationsPaused(): boolean {
+    return this.backgroundPaused
+  }
+
   /** A deliberate retry may resume history decryption after a declined prompt. */
   resumeBackgroundOperations(): void {
     this.assertAuthority()

@@ -118,24 +118,30 @@ export function useBuyerOrders({
     relayScope: session.relayScope,
   })
   const messagesQuery = inbox.buyer
-  const { syncRecent } = inbox
+  const { syncRecent, retryRead } = inbox
+  const decryptFailureCount =
+    messagesQuery.data?.meta?.decryptFailures?.length ?? 0
 
+  /** `reopen`: also open again the order updates that could not be opened. */
   const refetchAll = useCallback(
-    async (fresh = true) => {
+    async (fresh = true, reopen = false) => {
       const refreshes: Promise<unknown>[] = [lifecyclesQuery.refetch()]
       if (signerConnected && activeBuyerPubkey) {
         clearProtectedReadAuthenticationSuppression(activeBuyerPubkey)
-        refreshes.push(fresh ? messagesQuery.refetch() : syncRecent())
+        refreshes.push(fresh ? retryRead(reopen) : syncRecent())
       }
       await Promise.all(refreshes)
     },
-    [
-      activeBuyerPubkey,
-      lifecyclesQuery,
-      messagesQuery,
-      syncRecent,
-      signerConnected,
-    ]
+    [activeBuyerPubkey, lifecyclesQuery, retryRead, syncRecent, signerConnected]
+  )
+  /**
+   * The read notice's Retry: refreshes as Refresh does and, when it counts
+   * order updates that could not be opened, opens them again (known issues
+   * batch 22: a read alone left them unopened).
+   */
+  const retryOrdersRead = useCallback(
+    () => refetchAll(true, decryptFailureCount > 0),
+    [decryptFailureCount, refetchAll]
   )
 
   useEffect(() => {
@@ -259,9 +265,10 @@ export function useBuyerOrders({
     messagesPending: messagesQuery.isPending,
     messagesRefetching: messagesQuery.isRefetching,
     protectedReadState: protectedOrdersReadState,
-    decryptFailureCount: messagesMeta?.decryptFailures?.length ?? 0,
+    decryptFailureCount,
     refreshState: ordersRefreshState,
     refetchAll,
+    retryOrdersRead,
     replyInboxStatus: signerConnected ? replyInboxReadiness.status : null,
     merchantProfiles: merchantProfilesQuery.data,
   }

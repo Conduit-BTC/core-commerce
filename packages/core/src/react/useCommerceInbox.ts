@@ -18,7 +18,9 @@ import {
 /**
  * Own browser wakeups and subscription cleanup independently of React renders.
  * A background read that completes reports `recovered`, so an earlier failure
- * stops showing; a partial one does not.
+ * stops showing; a partial one does not. When the tab is shown again the
+ * inbox opens again, once, what a signer failure left unopened
+ * (`CommerceInbox.recoverDecode`, which never asks a signer that declined).
  */
 export function observeInbox(
   owner: CommerceInbox,
@@ -55,14 +57,21 @@ export function observeInbox(
   const resume = () => {
     if (sync && document.visibilityState !== "hidden") refresh()
   }
+  const shown = () => {
+    if (document.visibilityState === "visible")
+      void owner.recoverDecode().catch(() => {})
+  }
   window.addEventListener("online", resume)
   window.addEventListener("focus", resume)
+  // The document's visibilitychange event bubbles to the window.
+  window.addEventListener("visibilitychange", shown)
   return () => {
     active = false
     unsubscribe()
     if (timer !== undefined) clearInterval(timer)
     window.removeEventListener("online", resume)
     window.removeEventListener("focus", resume)
+    window.removeEventListener("visibilitychange", shown)
   }
 }
 
@@ -163,6 +172,17 @@ export function useCommerceInbox(
   const refetch = useCallback(() => run("refreshRecent"), [run])
   const loadOlder = useCallback(() => run("loadOlder"), [run])
   const retry = useCallback(() => run("retryDecode"), [run])
+  /**
+   * A read notice's Retry: reads again and, when the notice counts messages
+   * that could not be opened (`reopen`), opens them again as "Retry opening"
+   * does. The press is the go-ahead to ask a signer that declined again.
+   */
+  const retryRead = useCallback(
+    async (reopen: boolean) => {
+      await Promise.all([run("refreshRecent"), reopen && run("retryDecode")])
+    },
+    [run]
+  )
   const retained =
     cacheScope &&
     cached?.scope === cacheScope &&
@@ -197,6 +217,7 @@ export function useCommerceInbox(
     syncRecent,
     loadOlder: owner ? loadOlder : undefined,
     retry: owner ? retry : undefined,
+    retryRead,
     attach: owner?.attach.bind(owner),
     retrySends: owner ? () => owner.retrySends() : undefined,
     reply: owner?.reply.bind(owner),

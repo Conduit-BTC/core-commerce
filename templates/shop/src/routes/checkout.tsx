@@ -37,8 +37,6 @@ import {
   getCheckoutPaymentTargetValue,
   type CheckoutPaymentTarget,
   type CartItem,
-  type WalletBalanceState,
-  type WalletBudgetState,
   useCheckoutActions,
   useCheckoutIntentImport,
   useCheckoutOffer,
@@ -71,6 +69,7 @@ import {
   PaymentTargetSelectValue,
 } from "../components/PaymentTargetSelectContent"
 import { CheckoutMerchantPaymentNotice } from "../components/CheckoutMerchantPaymentNotice"
+import { CheckoutWalletReadiness } from "../components/CheckoutWalletReadiness"
 import { SignerSwitch } from "../components/SignerSwitch"
 import {
   SHIPPING_EMAIL_ERROR_ID,
@@ -78,8 +77,6 @@ import {
   SHIPPING_PHONE_ERROR_ID,
   shippingFieldLabel,
 } from "../lib/checkout-validation"
-
-import { formatBalanceFreshness } from "../lib/wallet-readiness"
 
 type PriceFormatter = (
   price: CommercePriceLike,
@@ -255,91 +252,6 @@ function OrderIcon({ className = "h-4 w-4" }: { className?: string }) {
 
 function SpinnerIcon({ className = "h-5 w-5" }: { className?: string }) {
   return <LoaderCircle className={className} />
-}
-
-function CheckoutWalletReadiness({
-  balance,
-  budget,
-  constraint,
-  formatSats,
-}: {
-  balance: WalletBalanceState
-  budget: WalletBudgetState
-  constraint: WalletPaymentConstraint | null
-  formatSats: (sats: number) => string
-}) {
-  const balanceValue =
-    balance.status === "available" && balance.balanceMsats !== null
-      ? formatSats(Math.floor(balance.balanceMsats / 1_000))
-      : balance.status === "checking"
-        ? "Checking..."
-        : balance.status === "error"
-          ? "Unable to refresh"
-          : balance.status === "unavailable"
-            ? "Not advertised"
-            : "Not checked yet"
-  const balanceFreshness = formatBalanceFreshness(balance.fetchedAt)
-  const budgetValue =
-    budget.status === "available" && budget.remainingMsats !== null
-      ? `${formatSats(Math.floor(budget.remainingMsats / 1_000))} remaining`
-      : budget.status === "checking"
-        ? "Checking..."
-        : budget.status === "error"
-          ? "Unable to refresh"
-          : budget.status === "unavailable"
-            ? null
-            : "Not checked yet"
-
-  return (
-    <div className="mt-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] p-4">
-      <div className="grid gap-3 text-xs sm:grid-cols-2">
-        <div>
-          <div className="font-medium text-[var(--text-muted)]">
-            Wallet balance
-          </div>
-          <div className="mt-1 text-sm font-medium text-[var(--text-primary)]">
-            {balanceValue}
-          </div>
-          {balanceFreshness && (
-            <div className="mt-1 text-[var(--text-muted)]">
-              {balanceFreshness}
-            </div>
-          )}
-        </div>
-        {budgetValue && (
-          <div>
-            <div className="font-medium text-[var(--text-muted)]">
-              App budget
-            </div>
-            <div className="mt-1 text-sm font-medium text-[var(--text-primary)]">
-              {budgetValue}
-            </div>
-            {budget.fetchedAt && (
-              <div className="mt-1 text-[var(--text-muted)]">
-                {formatBalanceFreshness(budget.fetchedAt)}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-      {constraint && (
-        <div className="mt-4 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--warning)_55%,transparent)] bg-[color-mix(in_srgb,var(--warning)_6%,transparent)] p-3 text-xs leading-5 text-[var(--text-secondary)]">
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warning-text)]" />
-            <div>
-              <div className="font-medium text-[var(--warning-text)]">
-                Automatic wallet payment will be skipped
-              </div>
-              <div className="mt-1">
-                {constraint.detail} We&apos;ll send the order and show a
-                Lightning invoice so you can pay manually.
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  )
 }
 
 function CheckoutBreadcrumb({
@@ -766,7 +678,9 @@ function CheckoutPage() {
     canAttemptLightningPayment,
     requiresPublicZap,
     fastEligible,
+    manualInvoiceAvailable,
     manualInvoiceEligible,
+    selectedWalletConstraint,
     directCheckoutEligible,
     pricingOnlyFastCheckoutBlocker,
     showFastCheckoutSurface,
@@ -1683,6 +1597,24 @@ function CheckoutPage() {
                       Manage wallets
                     </Link>
                   </div>
+                  {selectedWalletConstraint && (
+                    <CheckoutWalletReadiness
+                      balance={wallet.balance}
+                      budget={wallet.budget}
+                      formatSats={(sats) =>
+                        shopperPricing.formatSatsAmount(sats).primary
+                      }
+                      constraint={selectedWalletConstraint}
+                      instead={
+                        manualInvoiceAvailable
+                          ? "manual_invoice"
+                          : orderFirstOffered
+                            ? "order_first"
+                            : null
+                      }
+                      onChooseTarget={setPaymentTargetSelection}
+                    />
+                  )}
                 </div>
               )}
 
@@ -1720,7 +1652,6 @@ function CheckoutPage() {
                           <CheckoutWalletReadiness
                             balance={wallet.balance}
                             budget={wallet.budget}
-                            constraint={walletPaymentConstraint}
                             formatSats={(sats) =>
                               shopperPricing.formatSatsAmount(sats).primary
                             }

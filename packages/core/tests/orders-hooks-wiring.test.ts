@@ -143,6 +143,8 @@ function inboxOwner(saved: CommerceInboxSnapshot) {
     resolve: (snapshot: CommerceInboxSnapshot) => void
     reject: (error: unknown) => void
   } | null = null
+  /** The reads and decode retries the hooks asked for, in order. */
+  const calls: string[] = []
   const owner = {
     subscribe(listener: () => void) {
       listeners.add(listener)
@@ -154,9 +156,14 @@ function inboxOwner(saved: CommerceInboxSnapshot) {
       new Promise<CommerceInboxSnapshot>((resolve, reject) => {
         settle = { resolve, reject }
       }),
-    refreshRecent: async () => current,
+    refreshRecent: async () => {
+      calls.push("refreshRecent")
+      return current
+    },
     loadOlder: async () => {},
-    retryDecode: async () => {},
+    retryDecode: async () => {
+      calls.push("retryDecode")
+    },
     retrySends: async () => {},
     attach: noop,
     reply: noop,
@@ -164,6 +171,7 @@ function inboxOwner(saved: CommerceInboxSnapshot) {
   }
   return {
     owner: owner as unknown as commerceInbox.CommerceInbox,
+    calls,
     get reading() {
       return settle !== null
     },
@@ -344,6 +352,63 @@ describe.each(["buyer", "seller"] as const)(
       await view.run(async () => inbox.failRead(new Error("relay read failed")))
       await settle(view)
       expect(view.result.state).toBe("cached")
+    })
+  }
+)
+
+describe.each(["buyer", "seller"] as const)(
+  "the %s Orders read notice's Retry",
+  (side) => {
+    /** The side's Orders hook over an inbox with `failures` unopened updates. */
+    async function renderRetry(failures: number) {
+      const principal = side === "buyer" ? BUYER : MERCHANT
+      const inbox = inboxOwner({
+        ...snapshot([SAVED_ORDER]),
+        decryptFailures: Array.from({ length: failures }, (_, index) => ({
+          wrapId: String(index).padStart(64, "0"),
+          reason: "nip44_failed" as const,
+        })),
+      })
+      const useAuth = spyOn(auth, "useAuth").mockReturnValue(
+        signedIn(principal)
+      )
+      const getOwner = spyOn(commerceInbox, "getCommerceInbox").mockReturnValue(
+        inbox.owner
+      )
+      cleanups.push(
+        () => useAuth.mockRestore(),
+        () => getOwner.mockRestore()
+      )
+      const view = await renderHook(
+        () => {
+          const orders =
+            side === "buyer"
+              ? useBuyerOrders({ orderId: undefined })
+              : useMerchantOrders()
+          return {
+            failures: orders.decryptFailureCount,
+            retry: orders.retryOrdersRead,
+          }
+        },
+        undefined,
+        withQueryClient()
+      )
+      cleanups.push(() => view.unmount())
+      await settle(view)
+      return { view, inbox }
+    }
+
+    it("reads again and opens again the updates it counts as not opened (known issues batch 22)", async () => {
+      const { view, inbox } = await renderRetry(1)
+      expect(view.result.failures).toBe(1)
+      await view.run(() => view.result.retry())
+      expect(inbox.calls.sort()).toEqual(["refreshRecent", "retryDecode"])
+    })
+
+    it("only reads again when it counts none", async () => {
+      const { view, inbox } = await renderRetry(0)
+      await view.run(() => view.result.retry())
+      expect(inbox.calls).toEqual(["refreshRecent"])
     })
   }
 )

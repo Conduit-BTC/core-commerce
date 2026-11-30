@@ -227,6 +227,18 @@ export function useMerchantOrders() {
     [ordersQuery.data]
   )
   const ordersMeta = ordersQuery.data?.meta
+  const { retryRead } = inbox
+  const decryptFailureCount = ordersMeta?.decryptFailures?.length ?? 0
+  /**
+   * The read notice's Retry: reads again as Refresh does and, when it counts
+   * order updates that could not be opened, opens them again (known issues
+   * batch 22: a read alone left them unopened).
+   */
+  const retryOrdersRead = useCallback(async () => {
+    if (!signerConnected || !pubkey) return
+    clearProtectedReadAuthenticationSuppression(pubkey)
+    await retryRead(decryptFailureCount > 0)
+  }, [decryptFailureCount, pubkey, retryRead, signerConnected])
   const protectedOrdersReadState = useInboxOrdersReadState({
     principal: pubkey,
     signerConnected,
@@ -405,6 +417,8 @@ export function useMerchantOrders() {
     ordersRefreshState,
     protectedOrderCountsUnavailable,
     handleRefresh,
+    decryptFailureCount,
+    retryOrdersRead,
     buyerProfilesQuery,
     buyerProfiles,
     orderProductsQuery,

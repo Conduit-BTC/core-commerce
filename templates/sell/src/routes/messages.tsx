@@ -166,17 +166,19 @@ function MessagesWorkspace() {
 
   // Own-inbox reads are permissive (CND-208); only sends require readiness.
   const liveQuery = inbox.direct
-  const retryMessagesRead = () => {
-    if (!accountPubkey || !signerConnected) return
-    clearProtectedReadAuthenticationSuppression(accountPubkey)
-    void liveQuery.refetch()
-  }
-
   const conversations = useMemo(
     () => liveQuery.data?.data ?? [],
     [liveQuery.data]
   )
   const liveMeta = liveQuery.data?.meta
+  const messagesDecryptFailureCount =
+    (liveMeta?.decryptFailures?.length ?? 0) +
+    (liveMeta?.legacyDecryptFailures?.length ?? 0)
+  const retryMessagesRead = () => {
+    if (!accountPubkey || !signerConnected) return
+    clearProtectedReadAuthenticationSuppression(accountPubkey)
+    void inbox.retryRead(messagesDecryptFailureCount > 0)
+  }
   const protectedMessagesReadState = deriveProtectedReadPresentationState({
     visibleCount: conversations.length,
     pending: liveQuery.isLoading,
@@ -558,10 +560,7 @@ function MessagesWorkspace() {
       {hasAccount && protectedMessagesReadState !== "pending" && (
         <ProtectedInboxNotice
           state={protectedMessagesReadState}
-          decryptFailureCount={
-            (liveMeta?.decryptFailures?.length ?? 0) +
-            (liveMeta?.legacyDecryptFailures?.length ?? 0)
-          }
+          decryptFailureCount={messagesDecryptFailureCount}
           onRetry={
             signerConnected && messagesRetryUseful
               ? retryMessagesRead

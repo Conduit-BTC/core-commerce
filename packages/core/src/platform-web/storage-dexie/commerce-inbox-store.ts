@@ -6,6 +6,7 @@ import type { CachedOrderMessage } from "../../protocol/orders"
 import { db, type ConduitDB } from "./database"
 import {
   INBOX_DECODE_RULES_VERSION,
+  isAutoRecoverableDecode,
   type InboxDecodeState,
   type InboxCipher,
   type InboxProjection,
@@ -259,10 +260,15 @@ export class CommerceInboxStore {
       }
     )
   }
+  /**
+   * `retry`: true claims any unopened row again (an explicit retry);
+   * "recoverable" claims, besides queued rows, only those an automatic retry
+   * may open again (`isAutoRecoverableDecode`).
+   */
   async claim(
     id: string,
     owner: string,
-    retry = false
+    retry: boolean | "recoverable" = false
   ): Promise<InboxWrapperRow | undefined> {
     return await this.database.transaction(
       "rw",
@@ -282,16 +288,19 @@ export class CommerceInboxStore {
         )
           return
         const changedRules = row.rulesVersion !== INBOX_DECODE_RULES_VERSION
-        if (retry && ["opened", "unrelated"].includes(row.state)) return
+        const reopen =
+          retry === true ||
+          (retry === "recoverable" && isAutoRecoverableDecode(row))
+        if (reopen && ["opened", "unrelated"].includes(row.state)) return
         if (
           !changedRules &&
-          !retry &&
+          !reopen &&
           row.state !== "queued" &&
           row.state !== "waiting_for_signer" &&
           row.state !== "opening"
         )
           return
-        if (!changedRules && !retry && row.attempts >= 3) return
+        if (!changedRules && !reopen && row.attempts >= 3) return
         const next: InboxWrapperRow = {
           ...row,
           state: "waiting_for_signer",

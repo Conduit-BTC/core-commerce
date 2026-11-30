@@ -1478,6 +1478,7 @@ function OrdersPage() {
     decryptFailureCount,
     refreshState: ordersRefreshState,
     refetchAll,
+    retryOrdersRead,
     replyInboxStatus,
     merchantProfiles,
   } = buyerOrders
@@ -1683,7 +1684,7 @@ function OrdersPage() {
             state={protectedOrdersReadState}
             subject="orders"
             decryptFailureCount={decryptFailureCount}
-            onRetry={refetchAll}
+            onRetry={retryOrdersRead}
             retrying={messagesRefetching}
           />
         )}

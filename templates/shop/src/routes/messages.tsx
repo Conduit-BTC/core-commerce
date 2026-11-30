@@ -385,10 +385,12 @@ function MessagesWorkspace() {
   // compatibility relays), so merchant order replies stay reachable even
   // before the buyer publishes a kind-10050 declaration (CND-208).
   const messagesQuery = inbox.buyer
+  const merchantThreadsDecryptFailureCount =
+    messagesQuery.data?.meta.decryptFailures?.length ?? 0
   const retryMerchantThreadsRead = () => {
     if (!accountPubkey || !signerConnected) return
     clearProtectedReadAuthenticationSuppression(accountPubkey)
-    void messagesQuery.refetch()
+    void inbox.retryRead(merchantThreadsDecryptFailureCount > 0)
   }
 
   const conversations = useMemo(
@@ -611,10 +613,14 @@ function MessagesWorkspace() {
   // General kind-14 DM inbox, cache-first, distinct from order threads.
   // Own-inbox reads are permissive (CND-208); only sends require readiness.
   const dmsLiveQuery = inbox.direct
+  const dmLiveMeta = dmsLiveQuery.data?.meta
+  const dmDecryptFailures = dmLiveMeta?.decryptFailures?.length ?? 0
+  const directMessagesDecryptFailureCount =
+    dmDecryptFailures + (dmLiveMeta?.legacyDecryptFailures?.length ?? 0)
   const retryDirectMessagesRead = () => {
     if (!accountPubkey || !signerConnected) return
     clearProtectedReadAuthenticationSuppression(accountPubkey)
-    void dmsLiveQuery.refetch()
+    void inbox.retryRead(directMessagesDecryptFailureCount > 0)
   }
 
   const dmConversations = useMemo(
@@ -657,7 +663,6 @@ function MessagesWorkspace() {
       ])
     })
   }, [dmConversations, dmProfilesQuery.data, dmSearch])
-  const dmLiveMeta = dmsLiveQuery.data?.meta
   const directMessagesReadState = deriveProtectedReadPresentationState({
     visibleCount: dmConversations.length,
     pending: dmsLiveQuery.isLoading,
@@ -669,7 +674,6 @@ function MessagesWorkspace() {
   const directMessageSearchEmptyCopy = getDirectMessageSearchEmptyCopy(
     directMessagesReadState
   )
-  const dmDecryptFailures = dmLiveMeta?.decryptFailures?.length ?? 0
   const directMessagesRetryUseful =
     directMessagesReadState !== "complete" ||
     dmDecryptFailures > 0 ||
@@ -1037,10 +1041,7 @@ function MessagesWorkspace() {
             {directMessagesReadState !== "pending" ? (
               <ProtectedInboxNotice
                 state={directMessagesReadState}
-                decryptFailureCount={
-                  dmDecryptFailures +
-                  (dmLiveMeta?.legacyDecryptFailures?.length ?? 0)
-                }
+                decryptFailureCount={directMessagesDecryptFailureCount}
                 onRetry={
                   signerConnected && directMessagesRetryUseful
                     ? retryDirectMessagesRead
@@ -1411,9 +1412,7 @@ function MessagesWorkspace() {
           {hasAccount && merchantThreadsReadState !== "pending" && (
             <ProtectedInboxNotice
               state={merchantThreadsReadState}
-              decryptFailureCount={
-                messagesQuery.data?.meta.decryptFailures?.length ?? 0
-              }
+              decryptFailureCount={merchantThreadsDecryptFailureCount}
               onRetry={signerConnected ? retryMerchantThreadsRead : undefined}
               retrying={messagesQuery.isRefetching}
             />
