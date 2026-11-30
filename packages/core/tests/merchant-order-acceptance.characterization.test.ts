@@ -1371,6 +1371,33 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
       "Order line currency does not match the signed product price."
     )
     expect(await testDb.merchantInventoryAcceptedOrders.count()).toBe(0)
+
+    // The override is offered only when the buyer's price is all it fixes.
+    const admission = await admitPublicEvent(event)
+    if (admission.status !== "verified") throw new Error("fixture")
+    const products = [parseProductEvent(admission.event)]
+    const override = { buyerQuoteAccepted: true }
+    expect(
+      suggestOrderInvoiceAmountSats(orderSchema.parse(placed), products, null)
+        .status
+    ).toBe("below_listing")
+    expect(
+      suggestOrderInvoiceAmountSats(
+        orderSchema.parse(placed),
+        products,
+        null,
+        override
+      )
+    ).toEqual({ status: "bound", amountSats: 10 })
+    expect(
+      suggestOrderInvoiceAmountSats(
+        orderSchema.parse(mismatched),
+        products,
+        null,
+        override
+      ).status
+    ).toBe("below_listing")
+
     expect(
       (
         await acceptMerchantOrder({

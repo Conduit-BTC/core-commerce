@@ -116,7 +116,7 @@ export function suggestOrderInvoiceAmountSats(
   order: OrderSchema,
   products: readonly ProductSchema[],
   rateInput: PricingRateInput,
-  options: { fiatQuoteAccepted?: boolean } = {}
+  options: { fiatQuoteAccepted?: boolean; buyerQuoteAccepted?: boolean } = {}
 ): OrderInvoiceSuggestion {
   const subtotalError = getOrderSubtotalBindingError(order)
   if (subtotalError) return { status: "below_listing", reason: subtotalError }

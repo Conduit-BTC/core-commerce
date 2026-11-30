@@ -439,11 +439,22 @@ export function useMerchantOrder(
   const { merchantOrderState, canSendInvoice, selectedInvoiceScope } = orderView
   // Confirming payment on an unaccepted order accepts it; a price now below
   // the listing (e.g. raised after the buyer paid) needs the merchant's consent.
+  // Consent is offered only when it is all the order lacks.
+  const buyerQuoteSuggestion =
+    selectedOrder && invoiceSuggestion?.status === "below_listing"
+      ? suggestOrderInvoiceAmountSats(
+          selectedOrder,
+          (orderProductRecords ?? []).map((record) => record.product),
+          btcUsdRate,
+          { buyerQuoteAccepted: true }
+        )
+      : null
   const paymentPriceWarning =
     acceptedInventory ||
     merchantOrderState.accepted ||
     !invoiceSuggestion ||
-    invoiceSuggestion.status === "bound"
+    invoiceSuggestion.status === "bound" ||
+    buyerQuoteSuggestion?.status === "below_listing"
       ? null
       : invoiceSuggestion.status === "below_listing"
         ? `This order's price does not match your current listing: ${invoiceSuggestion.reason} Confirming accepts the order at the buyer's price.`
