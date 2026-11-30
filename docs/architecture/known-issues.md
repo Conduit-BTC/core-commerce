@@ -6,10 +6,10 @@ here.
 
 ## Summary (2026-11-30)
 
-52 open · 23 decisions · 202 completed
+53 open · 23 decisions · 204 completed
 
 ⬜ is still open or waiting for the owner, ✅ is fixed or gone; checked
-against the code on branch `known-issues-24` on 2026-11-30 unless a row says
+against the code on branch `known-issues-25` on 2026-11-30 unless a row says
 otherwise. The sections below are the history, with the details.
 
 ### Open
@@ -67,7 +67,8 @@ otherwise. The sections below are the history, with the details.
 | ⬜  | No invoice prefill for orders past the 100-product lookup             | `react/useMerchantOrders.ts`                         | Seller orders screen (batch 24)   |
 | ⬜  | Accepted order's invoice prefill blank after a listing price rise     | `react/useMerchantInvoiceForm.ts`                    | Seller orders screen (batch 24)   |
 | ⬜  | Payment price blocker can be stale until Orders is refreshed          | sell: Orders                                         | Seller orders screen (batch 24)   |
-| ⬜  | Security: auto-confirmed pay-now order skips the price check          | `protocol/orders/merchant-payment-verification.ts`   | Seller orders screen (batch 24)   |
+| ⬜  | Two seller tabs can still both publish paid for one order             | `engine/merchant/merchant-order-action.ts`           | Seller orders screen (batch 25)   |
+| ⬜  | Two acceptance publications at once can sign one listing twice        | `storage-dexie/merchant-inventory.ts`                | Seller orders screen (batch 25)   |
 
 ### Decisions for the owner
 
@@ -128,6 +129,7 @@ otherwise. The sections below are the history, with the details.
 | ✅  | Report step easy to miss; seller confirmation before an invoice; notice Retry re-opens messages; why a connected wallet can't pay                                                                                                                                                                                                                                                                                                                 | shop payment panel, sell Orders, inbox        | Batch 22                     |
 | ✅  | `conduit:build`; wallet rewarm balance; stale blocking balance; cart duplicates; line's own listing; bought quantities once; other tab's claim in memory; failed-load removal; deleted product accepted; late zap receipt; saved order recheck; staged lists to all relays; invalid ciphertext; receipt header; delivery claim; blocked-relay message; empty authors; workbench relay map; `smoke:nip42` port; mock run; seller rules; wording    | cart, checkout, wallets, inbox, acceptance    | Batch 23 (Devin review)      |
 | ✅  | Order accepted below the signed listing price; invoice pre-filled from the buyer's quote                                                                                                                                                                                                                                                                                                                                                          | acceptance, sell Orders                       | Batch 24 (Devin #59)         |
+| ✅  | Auto-confirmed pay-now order skipped the price check and stock; automatic and manual confirmation of one order at once                                                                                                                                                                                                                                                                                                                            | automatic payment check, sell Orders          | Batch 25                     |
 
 ## Status review (2026-11-26)
 
@@ -485,6 +487,32 @@ say `apps/`). Summary, so the sections can be read as history:
   against the buyer's quote; it used to accept it. Logged under "From the
   seller orders screen": the buyer's shipping cost, the 100-product lookup,
   the prefill after a price rise, a stale payment blocker.
+- Fixed 2026-11-30 (known-issues-25; security, the owner's option (b)):
+  the seller's automatic payment check confirmed a pay-now order paid
+  without accepting it, so a 10-sat quote for a 500,000-sat listing was
+  marked paid with no price check and no stock set aside. Before publishing
+  paid for an order not yet accepted, the check now accepts it through the
+  acceptance Confirm payment uses: the price check at the seller's current
+  rate (never the buyer's price), stock set aside once, the accepted listing
+  published, no `accepted` message; then paid. An order acceptance refuses
+  (price below the listing, no rate for a fiat line, not enough stock, a
+  deleted product, anything) gets no paid message and stays for the seller,
+  whose Confirm payment shows batch 24's warning or blocker; the Wallets
+  page says "A settled payment was left for you to confirm in Orders:" and
+  the reason. The refusal is remembered and the order is not looked up again
+  until the seller's rate changes (it loads, or its 4-minute refresh), the
+  order is accepted, or the seller presses Retry payment checks. Orders
+  already accepted are confirmed paid alone, as before. The Orders screen
+  and the check no longer work on one order at once in a tab: the screen's
+  actions on an order the check holds are refused ("The automatic payment
+  check is confirming this order. Try again in a moment."), the check skips
+  an order the seller is acting on or acted on since it read the order, and
+  neither publishes paid again once one did ("This order's payment is
+  already confirmed."); before, both could publish paid for one order. In a
+  hidden tab the accepted listing's signature waits for the tab to be shown
+  (as everywhere), and paid waits with it, as in Confirm payment. Scenario
+  cases T5b. Logged under "From the seller orders screen": two tabs, and
+  two acceptance publications at once.
 
 ## Triage (2026-11-23)
 
@@ -1074,16 +1102,31 @@ so a fix has to change that case.
   and can lag a listing edit, so `paymentPriceBlocker` (and the invoice
   form's note) may be stale until Orders is refreshed; the blocker says to
   refresh.
-- Open (known-issues-24; security, found while porting #59, older than
-  it): a pay-now order whose payment proof matches an invoice for its own
-  total is confirmed paid automatically (`findCandidate` in
-  `merchant-payment-verification.ts`) without going through acceptance, so
-  no price check runs and no stock is set aside. A temporary scenario case
-  showed a 100-sat quote for a 500,000-sat listing confirmed paid. Options:
-  (a) automatic confirmation skips orders not yet accepted, leaving them to
-  "Confirm payment", which checks the price; (b) automatic confirmation
-  accepts the order first, with the price check, and leaves it for the
-  seller when the check fails.
+- Fixed (known-issues-25; was open from known-issues-24; security, found
+  while porting #59, older than it): a pay-now order whose payment proof
+  matches an invoice for its own total is confirmed paid automatically
+  (`findCandidate` in `merchant-payment-verification.ts`) without going
+  through acceptance, so no price check runs and no stock is set aside. A
+  temporary scenario case showed a 100-sat quote for a 500,000-sat listing
+  confirmed paid. Options: (a) automatic confirmation skips orders not yet
+  accepted, leaving them to "Confirm payment", which checks the price; (b)
+  automatic confirmation accepts the order first, with the price check, and
+  leaves it for the seller when the check fails. The owner chose (b): the
+  check accepts with `acceptMerchantOrderForWalletPayment`, the acceptance
+  Confirm payment runs (`acceptMerchantOrderOnDevice`), then publishes paid;
+  a refusal is left for the seller (T5b).
+- Logged (known-issues-25): the guard that keeps the automatic check and
+  the Orders screen off one order at once, and stops a second paid message,
+  is per tab (`merchant-order-action.ts`). Two seller tabs (two checks, or a
+  check in one and Confirm payment in the other) can still both publish
+  paid for one order, as before; acceptance and stock stay single across
+  tabs (the stock Web Lock and the replay by order id).
+- Logged (known-issues-25): two acceptance publications at once, for
+  different orders (the check accepting one while the seller accepts or
+  cancels another, or two tabs), both resume every pending listing
+  revision of the seller, so the signer can be asked twice for the same
+  revision. The first signature saved is kept and the other dropped
+  (`saveSignedPublication`); the same signed bytes can be sent twice.
 
 ## From the checkout screen (2026-11-24)
 

@@ -76,8 +76,12 @@ Fix: the stored deletion is checked by its signature
 
 - Fixed (known-issues-24, ported from #59): acceptance compares the order's
   price with the signed listing (`protocol/orders/order-price-binding.ts`).
-  An automatically confirmed pay-now order still skips that check (see
-  known-issues.md, "From the seller orders screen").
+  Fixed (known-issues-25): the automatic payment check no longer skips it.
+  Before publishing paid for an order not yet accepted, it accepts the order
+  as Confirm payment does (price check at the seller's current rate, stock
+  set aside once, listing published) and leaves an order acceptance refuses
+  for the seller, with no paid message (see known-issues.md, "From the
+  seller orders screen").
 - A first-use inventory row is created even when acceptance then fails for
   insufficient stock.
 - Untracked stock accepts any quantity and still bumps the revision.
