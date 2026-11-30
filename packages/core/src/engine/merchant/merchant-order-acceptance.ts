@@ -195,6 +195,8 @@ export async function acceptMerchantOrder(
     priorStockAdjustments?: readonly MerchantInventoryPriorStockAdjustment[]
     /** Required to check the sats quote of fiat-priced lines. */
     pricingRate?: PricingRateInput
+    /** The merchant chose to accept the buyer's price below the listing. */
+    buyerQuoteAccepted?: boolean
   }
 ) {
   assertSession(input)
@@ -270,12 +272,13 @@ export async function acceptMerchantOrder(
       throw new Error(
         "Order source currency does not match its normalized currency."
       )
-    // The buyer's quote is honored only at or above the signed listing price;
-    // a lower quote is rejected rather than repriced.
+    // The buyer's quote is honored only at or above the signed listing price,
+    // unless the merchant explicitly accepts it; it is never repriced.
     const priceBindingError = getOrderItemPriceBindingError(
       item,
       product,
-      input.pricingRate ?? null
+      input.pricingRate ?? null,
+      { buyerQuoteAccepted: input.buyerQuoteAccepted }
     )
     if (priceBindingError) throw new Error(priceBindingError)
     const recovery = await withDefaultDatabase(

@@ -569,6 +569,7 @@ function OrdersWorkspace() {
     reopenConfirmationError,
     setReopenConfirmationError,
     setPaymentConfirmationTarget,
+    paymentPriceWarning,
   } = order.dialogs
   const {
     buyerInboxKnown,
@@ -1984,6 +1985,11 @@ function OrdersWorkspace() {
                           : "Continue only after independently verifying this order's payment settled. This records payment as confirmed in your encrypted order history and unlocks fulfillment."}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
+                    {paymentPriceWarning && (
+                      <p className="text-sm text-[var(--error-text)]">
+                        {paymentPriceWarning}
+                      </p>
+                    )}
                     <AlertDialogFooter>
                       <Button
                         type="button"
@@ -2005,9 +2011,11 @@ function OrdersWorkspace() {
                           ? buyerInboxKnown
                             ? "Sending…"
                             : "Recording…"
-                          : buyerInboxKnown
-                            ? "Confirm payment"
-                            : "Record payment received"}
+                          : paymentPriceWarning
+                            ? "Accept buyer's price and confirm"
+                            : buyerInboxKnown
+                              ? "Confirm payment"
+                              : "Record payment received"}
                       </Button>
                     </AlertDialogFooter>
                   </AlertDialogContent>

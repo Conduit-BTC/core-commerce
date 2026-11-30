@@ -1333,6 +1333,56 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
     ).toEqual({ status: "bound", amountSats: 95_000 })
   })
 
+  it("accepts a quote below the listing only when the merchant accepts the buyer's price, and still requires a well-formed order", async () => {
+    const event = listing("camera", {
+      stock: 5,
+      price: ["price", "20", "SATS"],
+    })
+    const placed = order("order-1", [{ name: "camera", quantity: 1 }])
+    await expect(
+      acceptMerchantOrder({
+        ...session(),
+        order: placed,
+        products: [observed(event)],
+      })
+    ).rejects.toThrow("Order line quotes less than the signed product price.")
+    await expect(
+      acceptMerchantOrder({
+        ...session(),
+        order: { ...placed, subtotal: 1 },
+        products: [observed(event)],
+        buyerQuoteAccepted: true,
+      })
+    ).rejects.toThrow("Order total is less than its items plus shipping.")
+    const mismatched = structuredClone(placed)
+    mismatched.items[0]!.sourcePrice = {
+      amount: 10,
+      currency: "USD",
+      normalizedCurrency: "USD",
+    }
+    await expect(
+      acceptMerchantOrder({
+        ...session(),
+        order: mismatched,
+        products: [observed(event)],
+        buyerQuoteAccepted: true,
+      })
+    ).rejects.toThrow(
+      "Order line currency does not match the signed product price."
+    )
+    expect(await testDb.merchantInventoryAcceptedOrders.count()).toBe(0)
+    expect(
+      (
+        await acceptMerchantOrder({
+          ...session(),
+          order: placed,
+          products: [observed(event)],
+          buyerQuoteAccepted: true,
+        })
+      ).replayed
+    ).toBe(false)
+  })
+
   it("refuses a free line for a fiat listing worth one sat", async () => {
     const event = listing("sticker", {
       stock: 5,

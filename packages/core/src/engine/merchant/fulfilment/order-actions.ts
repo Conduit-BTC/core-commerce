@@ -68,7 +68,8 @@ async function assertPaidForFulfillment(
 /** Accept the order on this device: debit inventory once and seal the order as evidence. */
 export async function commitMerchantOrderInventory(
   scope: MerchantOrderScope,
-  order = scope.selectedOrder
+  order = scope.selectedOrder,
+  { buyerQuoteAccepted = false }: { buyerQuoteAccepted?: boolean } = {}
 ) {
   const {
     merchantPubkey: pubkey,
@@ -119,6 +120,7 @@ export async function commitMerchantOrderInventory(
       ),
       priorStockAdjustments,
       pricingRate: scope.pricingRate,
+      buyerQuoteAccepted,
     })
   })
   await scope.refreshAcceptedInventory(pubkey, order.id)
@@ -308,11 +310,13 @@ export function reopenMerchantOrder(
 /**
  * Confirm payment by hand. An order not yet accepted is accepted on this
  * device first and its listing republished, as acceptance does; no
- * `accepted` message is sent.
+ * `accepted` message is sent. `buyerQuoteAccepted` accepts a paid order whose
+ * price is now below the listing, after the merchant was warned.
  */
 export function confirmMerchantOrderPayment(
   scope: MerchantOrderScope,
-  input: MerchantPaymentConfirmationInput
+  input: MerchantPaymentConfirmationInput,
+  { buyerQuoteAccepted = false }: { buyerQuoteAccepted?: boolean } = {}
 ) {
   const {
     authenticatedPubkey,
@@ -330,7 +334,9 @@ export function confirmMerchantOrderPayment(
       selected &&
       !getMerchantConversationState(selected).accepted
     ) {
-      await commitMerchantOrderInventory(scope, input.order)
+      await commitMerchantOrderInventory(scope, input.order, {
+        buyerQuoteAccepted,
+      })
       await publishAcceptedInventory(scope, authority, "Accepted")
     }
     await readMerchantAcceptedOrder({

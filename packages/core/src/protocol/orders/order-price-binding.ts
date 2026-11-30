@@ -36,12 +36,17 @@ function listingSourcePrice(product: ProductSchema) {
  * the quote is at or above it. Fiat lines need a rate: their sats quote may
  * trail the current conversion only by `FIAT_ORDER_QUOTE_RATE_TOLERANCE`.
  * `fiatQuoteAccepted` skips that rate check for an order already accepted.
+ * `buyerQuoteAccepted` skips every price comparison, for a merchant who chose
+ * to accept the buyer's price; the line must still be well formed.
  */
 export function getOrderItemPriceBindingError(
   item: OrderItem,
   product: ProductSchema,
   rateInput: PricingRateInput,
-  { fiatQuoteAccepted = false }: { fiatQuoteAccepted?: boolean } = {}
+  {
+    fiatQuoteAccepted = false,
+    buyerQuoteAccepted = false,
+  }: { fiatQuoteAccepted?: boolean; buyerQuoteAccepted?: boolean } = {}
 ): string | null {
   if (product.priceEvidenceMalformed)
     return "The signed product has no valid price."
@@ -58,11 +63,12 @@ export function getOrderItemPriceBindingError(
       sourceCurrency
     )
       return "Order line currency does not match the signed product price."
-    if (isBelow(item.sourcePrice.amount, source.amount)) return BELOW_LISTING
+    if (!buyerQuoteAccepted && isBelow(item.sourcePrice.amount, source.amount))
+      return BELOW_LISTING
   } else if (fiat) {
     return "Order line is missing the signed product's source price."
   }
-  if (fiat && fiatQuoteAccepted) return null
+  if (buyerQuoteAccepted || (fiat && fiatQuoteAccepted)) return null
   const listed = getPriceSats(product, fiat ? rateInput : null, {
     currencyPolicy: "historical",
   })
