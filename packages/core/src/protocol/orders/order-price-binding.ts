@@ -68,7 +68,10 @@ export function getOrderItemPriceBindingError(
       ? RATE_REQUIRED
       : "The signed product price cannot be converted to sats."
   const floor = fiat
-    ? Math.floor(listed.sats * (1 - FIAT_ORDER_QUOTE_RATE_TOLERANCE))
+    ? Math.max(
+        1,
+        Math.floor(listed.sats * (1 - FIAT_ORDER_QUOTE_RATE_TOLERANCE))
+      )
     : listed.sats
   return item.priceAtPurchase < floor ? BELOW_LISTING : null
 }

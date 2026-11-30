@@ -1319,6 +1319,43 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
     ).toBe(false)
   })
 
+  it("refuses a free line for a fiat listing worth one sat", async () => {
+    const event = listing("sticker", {
+      stock: 5,
+      price: ["price", "0.01", "USD"],
+    })
+    const placed = order("order-1", [{ name: "sticker", quantity: 1 }], {
+      subtotal: 0,
+    })
+    placed.items[0]!.priceAtPurchase = 0
+    placed.items[0]!.sourcePrice = {
+      amount: 0.01,
+      currency: "USD",
+      normalizedCurrency: "USD",
+    }
+    // At 1,000,000 USD/BTC the listing is 1 sat.
+    await expect(
+      acceptMerchantOrder({
+        ...session(),
+        order: placed,
+        products: [observed(event)],
+        pricingRate: 1_000_000,
+      })
+    ).rejects.toThrow("Order line quotes less than the signed product price.")
+    placed.items[0]!.priceAtPurchase = 1
+    placed.subtotal = 1
+    expect(
+      (
+        await acceptMerchantOrder({
+          ...session(),
+          order: placed,
+          products: [observed(event)],
+          pricingRate: 1_000_000,
+        })
+      ).replayed
+    ).toBe(false)
+  })
+
   it("refuses when stock is insufficient; first-use inventory is still created, undebited", async () => {
     const event = listing("widget", { stock: 1 })
     await expect(
