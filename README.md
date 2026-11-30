@@ -23,8 +23,11 @@ changed freely, without touching the commerce logic.
   More bug fixing and a security review come before any npm release.
 - The templates are the source of the screens (since 2026-11-25). Conduit's
   own shop and seller app are the templates plus the `conduit/` overlay
-  (`bun scripts/conduit/make_apps.ts <dir>` writes them). The former `apps/`
-  folder is kept on the `apps-archive` branch.
+  (`bun scripts/conduit/make_apps.ts <dir>` writes them). To build them, run
+  `bun run build:packages`, then `bun run conduit:build`: it writes them into
+  `apps/` (generated, ignored by git) and builds `apps/market/dist` and
+  `apps/merchant/dist`. The former `apps/` folder is kept on the
+  `apps-archive` branch.
 
 ## Layout
 
@@ -36,7 +39,7 @@ changed freely, without touching the commerce logic.
 | `templates/sell`    | The seller app, laid out the same way.                                                                         |
 | `conduit/`          | What makes Conduit's own shop and seller app differ from the templates (settings, branding, legal pages).      |
 | `scripts/templates` | The generators (`create_shop.ts`, `create_sell.ts`) and `check_template.ts`.                                   |
-| `scripts/conduit`   | `make_apps.ts` (writes Conduit's apps) and `check_apps.ts` (`bun run conduit:check`).                          |
+| `scripts/conduit`   | `make_apps.ts` writes Conduit's apps, `build_apps.ts` builds them, `check_apps.ts` checks them.                |
 | `tests`             | Unit, scenario and browser tests.                                                                              |
 | `docs/architecture` | How the code is organised, decisions, known issues and the hand-off notes.                                     |
 
@@ -67,8 +70,13 @@ That step goes away once core is published.
 ```sh
 bun install
 bun run relay:local:start      # local relay on ws://127.0.0.1:7777
-bun run dev:mock               # shop (3000) and seller app (3001), mock mode, local relay, no real money
+VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 bun run dev:mock   # shop (3000) and seller app (3001), mock mode, no real money
 ```
+
+`VITE_E2E_RELAY_URL` keeps every read and write on the local relay; without
+it, mock mode still uses the relays the templates are configured with. Each
+template also needs `VITE_DEFAULT_RELAY_URL` in its `.env` (see its
+`.env.example`).
 
 Checks:
 
@@ -77,6 +85,7 @@ bun run typecheck && bun run lint && bun test
 bun run test:browser           # Playwright
 bun run template:check         # generates both templates, builds them, scans for leftover branding
 bun run conduit:check          # Conduit's overlay still applies cleanly to the templates
+bun run conduit:build          # builds Conduit's apps (after bun run build:packages); not run in CI
 bun run api:check              # public API of @conduit/core unchanged (bun run api:update to accept a change)
 bun run boundaries:check && bun run cycles:check
 ```

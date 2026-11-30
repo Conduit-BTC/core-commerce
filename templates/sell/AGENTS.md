@@ -251,8 +251,10 @@ stock)`. The buttons an order offers come from core
     profile's Lightning address, a browser wallet, NWC, or an invoice
     pasted by hand, then **Validate & send invoice**) and **Resend same
     invoice**: `createInvoiceMutation`, `retryInvoiceMutation`;
-  - **Confirm payment**: offered only once the buyer's payment proof or
-    payment report has arrived, and asks for confirmation first
+  - **Confirm payment**: offered once the buyer's payment proof or
+    payment report has arrived, and as **Confirm payment received** beside
+    the invoice form of an accepted order with no invoice yet (a payment the
+    seller checked in their own wallet); both ask for confirmation first
     (`runPrimaryAction`, then `confirmPayment`). The automatic check (see
     Wallet below) confirms from the receiving wallet instead;
   - after payment: **Add shipping details** (`shippingMutation`) when the
@@ -421,9 +423,11 @@ Rules).
   `localStorage` holds display preferences only (order sort, the product
   draft return path); never keys, wallet data, orders, payments or stock.
 - **Never mark an order paid without evidence.** Payment is confirmed only
-  through core: by hand with "Confirm payment", which core offers only once
-  the buyer's payment proof or report has arrived, or automatically when
-  the receiving wallet shows the invoice paid.
+  through core: by hand with "Confirm payment", which core offers once the
+  buyer's payment proof or report has arrived, or with "Confirm payment
+  received" on an accepted order before any invoice, after the seller checked
+  their wallet; or automatically when the receiving wallet shows the invoice
+  paid.
   Do not add a way to set an order paid, change its status around these
   actions, or publish an order status yourself.
 - **Never change payment, order or stock logic.** Accept, cancel and reopen

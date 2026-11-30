@@ -6,10 +6,10 @@ here.
 
 ## Summary (2026-11-30)
 
-37 open · 21 decisions · 178 completed
+47 open · 23 decisions · 200 completed
 
 ⬜ is still open or waiting for the owner, ✅ is fixed or gone; checked
-against the code on branch `known-issues-22` on 2026-11-30 unless a row says
+against the code on branch `known-issues-23` on 2026-11-30 unless a row says
 otherwise. The sections below are the history, with the details.
 
 ### Open
@@ -20,7 +20,7 @@ otherwise. The sections below are the history, with the details.
 | ⬜  | Shipping policy form calls `crypto.randomUUID()` in protocol          | `protocol/shipping/shipping-policy-form.ts`          | App logic move; next to fix       |
 | ⬜  | Price preference hook holds browser storage and module state          | `react/useShopperPricePreference.ts`                 | App logic move; next to fix       |
 | ⬜  | Conversation `textQuery` and thread `limit` never applied             | `engine/catalog/commerce.ts`                         | Core split; next to fix           |
-| ⬜  | No pinned test for two pay-now guards                                 | `tests/checkout-session.scenario.test.ts`            | Status review: next to fix        |
+| ⬜  | No pinned test for the evidence wait or the fresh-profile check       | `tests/checkout-session.scenario.test.ts`            | Status review: next to fix        |
 | ⬜  | Mock mode has no buyer payment path                                   | shop: order payment                                  | Order and payment runs            |
 | ⬜  | coinos returns no payment secret; shop payment stays unclear          | NWC wallet (coinos)                                  | Payment runs 2026-11-24, -25, -30 |
 | ⬜  | Buyer proof verification never run with a real wallet                 | `merchant-payment-verification.ts`                   | Order and payment runs            |
@@ -53,6 +53,16 @@ otherwise. The sections below are the history, with the details.
 | ⬜  | Checkout hooks carry lint-disable lines on deps arrays                | `react/useCheckoutOffer.ts`, `useCheckoutActions.ts` | Checkout screen                   |
 | ⬜  | Unused root exports `ConduitBrowserLocation`, `inferConduitAppOrigin` | `src/index.ts`                                       | Checkout screen                   |
 | ⬜  | Reads allow private `wss` hosts for foreign read grants               | relay reads                                          | Real-payment run 2026-11-24       |
+| ⬜  | CI runs Bun 1.3.5; README and `@types/bun` say 1.4                    | `.github/workflows/ci.yml`                           | Batch 23 (Devin #31)              |
+| ⬜  | A mistyped `VITE_LIGHTNING_NETWORK` passes the template build         | `scripts/templates/check_template.ts`                | Batch 23 (Devin #38)              |
+| ⬜  | Listing job held only by a missing shipping ACK stays due             | `engine/merchant/product-listing-delivery.ts`        | Batch 23 (Devin #43)              |
+| ⬜  | Two seller tabs can both send a listing pair past backoff or cap      | `storage-dexie/product-listing-outbox-repository.ts` | Batch 23 (Devin #43)              |
+| ⬜  | No allowed relay also skips a deletion job's local tombstone repair   | `engine/merchant/product-deletion-delivery.ts`       | Batch 23 (Devin #44)              |
+| ⬜  | Shipping draft cleared with no owner check; kept after a late accept  | `engine/shop/checkout-session/`                      | Batch 23 (Devin #47)              |
+| ⬜  | An old account's refetch can abort the new account's Network read     | `react/useAccountNetworkPreferences.ts`              | Batch 23 (Devin #52)              |
+| ⬜  | Files over 500 lines still grow (invoice module, batch 23 fixes)      | `engine/merchant/merchant-invoice.ts` and others     | Batch 23 (Devin #52)              |
+| ⬜  | Saved wallet that lost `pay_invoice` gets only the stale-wallet text  | `protocol/checkout/checkout-eligibility.ts`          | Batch 23 (Devin #57)              |
+| ⬜  | Seven test gaps from Devin's review (listed under batch 23)           | `tests/`, `packages/core/tests/`                     | Batch 23 (Devin)                  |
 
 ### Decisions for the owner
 
@@ -79,6 +89,8 @@ otherwise. The sections below are the history, with the details.
 | ⬜  | Tip dialog and seller app keep mission copy                         | `ProjectTip.tsx`, sell: Orders                                     | Real-payment run 2026-11-24 (rebrand)        |
 | ⬜  | New shop's empty catalog says only "No product listings found yet." | shop: products                                                     | Real-payment run 2026-11-24 (rebrand)        |
 | ⬜  | Template order notification has no seller-app link                  | `templates/shop/shop.config.ts`                                    | Real-payment run 2026-11-24 (rebrand)        |
+| ⬜  | Generated projects install without a lockfile (pin versions or not) | `scripts/templates/check_template.ts`                              | Status review (batch 23, Devin #31)          |
+| ⬜  | Pages projects publish the template builds, not Conduit's apps      | `deploy/pages-profiles.json`, `conduit:build`                      | Status review (batch 23, Devin #30)          |
 
 ### Completed
 
@@ -109,6 +121,7 @@ otherwise. The sections below are the history, with the details.
 | ✅  | Pending relay list resent; saved-invoice query key; `isCurrentSelectedOrder`; type imports out of `protocol/`; three hooks under 500 lines                                                                                                                                                                                                                                                                                                        | relay list, sell invoice panel, hooks         | Batch 20                     |
 | ✅  | `InboxDeclarationStatus` in protocol; `pay-now.ts` under 500 lines; last stale inbox comment; protocol caches (checked)                                                                                                                                                                                                                                                                                                                           | pay now, protocol                             | Batch 21                     |
 | ✅  | Report step easy to miss; seller confirmation before an invoice; notice Retry re-opens messages; why a connected wallet can't pay                                                                                                                                                                                                                                                                                                                 | shop payment panel, sell Orders, inbox        | Batch 22                     |
+| ✅  | `conduit:build`; wallet rewarm balance; stale blocking balance; cart duplicates; line's own listing; bought quantities once; other tab's claim in memory; failed-load removal; deleted product accepted; late zap receipt; saved order recheck; staged lists to all relays; invalid ciphertext; receipt header; delivery claim; blocked-relay message; empty authors; workbench relay map; `smoke:nip42` port; mock run; seller rules; wording    | cart, checkout, wallets, inbox, acceptance    | Batch 23 (Devin review)      |
 
 ## Status review (2026-11-26)
 
@@ -330,16 +343,21 @@ say `apps/`). Summary, so the sections can be read as history:
   `useMerchantOrder` over 500 lines.
 - Fixed 2026-11-26 (known-issues-21): `InboxDeclarationStatus`
   type-imported by engine from `react/` (now in `protocol/messaging`);
-  `pay-now.ts` over 500 lines (495; three pure helpers in
-  `pay-now-steps.ts`); the last stale comment saying Network settings is the
-  only place that delivers the inbox list. Checked, no change: the three
-  module-level caches under `protocol/` (relay URL normalisation, verified
-  signatures, read provenance) are bounded and cannot change a result.
+  `pay-now.ts` over 500 lines (495; three helpers in `pay-now-steps.ts`,
+  not pure: they set checkout state, and the fresh terms read can start the
+  private inbox setup, so a signer may be asked; corrected in batch 23); the
+  last stale comment saying Network settings is the only place that delivers
+  the inbox list. Checked, no change: the module-level caches under
+  `protocol/` (relay URL normalisation, verified signatures, read provenance,
+  and verified BOLT11 signatures, 4,096 entries, added in batch 23) are
+  bounded and cannot change a result.
 - Next to fix: `crypto.randomUUID()` in `protocol/shipping/shipping-policy-form.ts`;
   browser storage and module state in `react/useShopperPricePreference.ts`;
   the payment service calling storage directly; `ConversationListQuery.textQuery`
   never applied; pinned tests for two pay-now guards no scenario covers
-  (evidence still checking; profile not confirmed).
+  (evidence still checking; the fresh profile read that finds no Lightning
+  address). The initial "profile not confirmed" guard is covered (known
+  issues 18 case in `checkout-session.scenario.test.ts`; batch 23).
 - Decision for the owner (new): when a saved order's relays can no longer be
   used (the seller moved inbox relays), Retry now says nothing was sent, but
   gives no next step (contact the seller, order again, or wait).
@@ -381,6 +399,65 @@ say `apps/`). Summary, so the sections can be read as history:
   order it cannot cover; checkout withholds pay now first. The unclear
   payment can only happen with a wallet that does not report its balance, or
   whose balance drops between the check and the payment. Lower priority.
+- Fixed 2026-11-30 (known-issues-23, from Devin's review of PRs #30-#57):
+  Conduit's apps had no build command (`bun run conduit:build` writes them
+  into `apps/` and builds them, after `build:packages`; not in CI); a wallet
+  whose relay came back read no balance, so checkout had none to compare;
+  checkout reused a low balance another route read under 30 s ago, even
+  after a top-up (it reads it again while the balance or budget blocks pay
+  now); a hidden duplicate cart line came back after the line it repeated was
+  removed or bought (set aside on write, in `setAside`); a quantity edit saved
+  an unreadable row's signed listing (or none) on the line sharing its id; a
+  purchase from the in-memory cart took whole batches out of the stored cart
+  (now the bought quantities, once, recorded in `appliedRemovals`); finishing
+  another tab's purchase in a memory cart removed this tab's line with the
+  same ids and left the bought one stored; a failed first load never retried
+  a waiting removal; a deletion stored while acceptance checked an order was
+  missed (the stock transaction compares the merchant's deletion evidence);
+  a zap receipt sent before the deadline was dropped when its relay had not
+  sent EOSE (checked as it arrives); a stale "no saved order" let a second
+  order go out (both flows look again before capturing the purchase); a
+  silent first relay used up the staged inbox list's and relay list's whole
+  wait (all relays at once); invalid ciphertext was retried on every start
+  and tab show (`invalid_envelope`); the header said "Merchant confirmed"
+  over an incomplete receipt the resend action still offered when the
+  merchant had only accepted; a delivery retry adopted a claim another tab
+  took; Retry said "try later" when every saved relay left was blocked; an
+  empty author list returned in-memory deletions; the workbench lost its
+  relay map; `smoke:nip42` ignored `NIP42_SMOKE_PORT`; the README's mock run
+  used configured relays, not the local one; the seller guide's rules did not
+  name "Confirm payment received"; three wording fixes in this file.
+- Logged (known-issues-23, Devin): CI runs Bun 1.3.5 while the README and
+  `@types/bun` say 1.4 (a CI change for the owner); a mistyped
+  `VITE_LIGHTNING_NETWORK` passes `template:check` and stops the app at load;
+  a delivered listing whose only due relay lacks a shipping ACK is picked
+  again every pass without a send; a deletion job with no allowed relay
+  (hidden since batch 12) also gets no local tombstone repair; two seller
+  tabs can both send a due listing pair (the claim rechecks status, not
+  backoff or cap; identical bytes); the shipping draft is cleared after an
+  accepted order without checking it is the submitted shopper's, and kept
+  when the relay accepts after the 60 s limit; an old account's Network
+  refetch aborts the new account's reconciliation before checking the
+  account (check first); `merchant-invoice.ts` (695) and its suite (687)
+  grow past the 500-line ratchet, and batch 23 grew other large files too;
+  the inbox setup's 9 s excludes the lock wait and the hook's refetches
+  (open row "Checkout waits up to about 9 s"); a saved wallet whose
+  registration refresh dropped `pay_invoice` no longer resolves, so checkout
+  shows only "The previously selected wallet is unavailable", not why. Test
+  gaps: checkout with the
+  real cart's failed-write fallback; an outcome write in the any-change
+  mutation test; the memory deletion outbox skipping unchanged writes; the
+  quote auto-refresh; a fresh tab finding a staged declaration no relay
+  serves; the checkout link hook's live wiring; a successful Orders hand-off
+  hiding Finish.
+- Decisions for the owner (new, known-issues-23, Devin): generated projects
+  install without a lockfile, so a dependency release can change whether
+  `template:check` passes (options: write a lockfile from the workspace's,
+  pin exact versions, or keep ranges); the Pages profiles publish the
+  template builds to Conduit's projects, whose curated list is empty
+  (options: point Conduit's Pages at `bun run conduit:build` output, or keep
+  the templates). The stale Network review decision also covers a review made
+  during another tab's delivery (both reads see the staged ids).
 
 ## Triage (2026-11-23)
 
@@ -520,9 +597,11 @@ Money and stock paths:
 - Fixed in part (checked 2026-11-30; a stock shortfall is refused since `f279b5e3`; a title-only change still passes): `authorizeCurrentCheckoutItems` returns `ok` when only a listing's stock or
   title changed, because the cart fingerprint leaves them out. The
   restructure map says it refuses on a stock difference.
-- Fixed (checked 2026-11-30, known-issues-4): once a cart write fails, or four attempts in a row lose to another tab,
+- Fixed in part (checked 2026-11-30, known-issues-4 and -23): once a cart write fails, or four attempts in a row lose to another tab,
   that tab keeps its cart in memory until reload. A purchase completed after
-  that removes the bought lines only in memory; the stored cart keeps them.
+  that removed the bought lines only in memory; the stored cart kept them.
+  Fixed: the bought quantities leave the stored cart too. Still open: other
+  edits stay in memory until reload (Open table).
 - Fixed (checked 2026-11-30; one rule since `9825d471`): on the seller side two helpers normalise a Lightning address differently:
   payment verification trims and lowercases, invoicing also validates. The
   address status can say "match" for an address that invoicing then rejects.
