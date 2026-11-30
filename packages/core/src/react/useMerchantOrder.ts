@@ -449,9 +449,14 @@ export function useMerchantOrder(
           { buyerQuoteAccepted: true }
         )
       : null
+  const paymentAcceptsOrder = !acceptedInventory && !merchantOrderState.accepted
+  // A blocker the buyer's price cannot fix, e.g. a listing currency change.
+  const paymentPriceBlocker =
+    paymentAcceptsOrder && buyerQuoteSuggestion?.status === "below_listing"
+      ? `This order cannot be accepted against your current listing: ${buyerQuoteSuggestion.reason}`
+      : null
   const paymentPriceWarning =
-    acceptedInventory ||
-    merchantOrderState.accepted ||
+    !paymentAcceptsOrder ||
     !invoiceSuggestion ||
     invoiceSuggestion.status === "bound" ||
     buyerQuoteSuggestion?.status === "below_listing"
@@ -589,6 +594,7 @@ export function useMerchantOrder(
       setReopenConfirmationError,
       setPaymentConfirmationTarget,
       paymentPriceWarning,
+      paymentPriceBlocker,
     },
     setStockDelivery,
     scope: orderScope,

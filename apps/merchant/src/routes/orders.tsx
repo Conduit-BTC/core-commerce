@@ -570,6 +570,7 @@ function OrdersWorkspace() {
     setReopenConfirmationError,
     setPaymentConfirmationTarget,
     paymentPriceWarning,
+    paymentPriceBlocker,
   } = order.dialogs
   const {
     buyerInboxKnown,
@@ -1036,7 +1037,9 @@ function OrdersWorkspace() {
                                 className="text-sm text-[var(--error-text)]"
                               >
                                 Payment confirmation could not be recorded.
-                                Review the order status before retrying.
+                                {paymentPriceBlocker
+                                  ? ` ${paymentPriceBlocker}`
+                                  : " Review the order status before retrying."}
                               </p>
                             )}
 
@@ -1985,9 +1988,9 @@ function OrdersWorkspace() {
                           : "Continue only after independently verifying this order's payment settled. This records payment as confirmed in your encrypted order history and unlocks fulfillment."}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
-                    {paymentPriceWarning && (
+                    {(paymentPriceBlocker ?? paymentPriceWarning) && (
                       <p className="text-sm text-[var(--error-text)]">
-                        {paymentPriceWarning}
+                        {paymentPriceBlocker ?? paymentPriceWarning}
                       </p>
                     )}
                     <AlertDialogFooter>
