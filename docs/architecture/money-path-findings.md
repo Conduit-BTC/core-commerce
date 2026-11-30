@@ -74,8 +74,10 @@ Fix: the stored deletion is checked by its signature
 
 ## Merchant acceptance and inventory
 
-- Acceptance does not compare the order's price with the listing's
-  (`merchant-order-acceptance.ts` ~244).
+- Fixed (known-issues-24, ported from #59): acceptance compares the order's
+  price with the signed listing (`protocol/orders/order-price-binding.ts`).
+  An automatically confirmed pay-now order still skips that check (see
+  known-issues.md, "From the seller orders screen").
 - A first-use inventory row is created even when acceptance then fails for
   insufficient stock.
 - Untracked stock accepts any quantity and still bumps the revision.

@@ -6,10 +6,10 @@ here.
 
 ## Summary (2026-11-30)
 
-47 open · 23 decisions · 200 completed
+52 open · 23 decisions · 202 completed
 
 ⬜ is still open or waiting for the owner, ✅ is fixed or gone; checked
-against the code on branch `known-issues-23` on 2026-11-30 unless a row says
+against the code on branch `known-issues-24` on 2026-11-30 unless a row says
 otherwise. The sections below are the history, with the details.
 
 ### Open
@@ -63,6 +63,11 @@ otherwise. The sections below are the history, with the details.
 | ⬜  | Files over 500 lines still grow (invoice module, batch 23 fixes)      | `engine/merchant/merchant-invoice.ts` and others     | Batch 23 (Devin #52)              |
 | ⬜  | Saved wallet that lost `pay_invoice` gets only the stale-wallet text  | `protocol/checkout/checkout-eligibility.ts`          | Batch 23 (Devin #57)              |
 | ⬜  | Seven test gaps from Devin's review (listed under batch 23)           | `tests/`, `packages/core/tests/`                     | Batch 23 (Devin)                  |
+| ⬜  | Order shipping cost is the buyer's figure; 0 passes the price checks  | `protocol/orders/order-price-binding.ts`             | Seller orders screen (batch 24)   |
+| ⬜  | No invoice prefill for orders past the 100-product lookup             | `react/useMerchantOrders.ts`                         | Seller orders screen (batch 24)   |
+| ⬜  | Accepted order's invoice prefill blank after a listing price rise     | `react/useMerchantInvoiceForm.ts`                    | Seller orders screen (batch 24)   |
+| ⬜  | Payment price blocker can be stale until Orders is refreshed          | sell: Orders                                         | Seller orders screen (batch 24)   |
+| ⬜  | Security: auto-confirmed pay-now order skips the price check          | `protocol/orders/merchant-payment-verification.ts`   | Seller orders screen (batch 24)   |
 
 ### Decisions for the owner
 
@@ -122,6 +127,7 @@ otherwise. The sections below are the history, with the details.
 | ✅  | `InboxDeclarationStatus` in protocol; `pay-now.ts` under 500 lines; last stale inbox comment; protocol caches (checked)                                                                                                                                                                                                                                                                                                                           | pay now, protocol                             | Batch 21                     |
 | ✅  | Report step easy to miss; seller confirmation before an invoice; notice Retry re-opens messages; why a connected wallet can't pay                                                                                                                                                                                                                                                                                                                 | shop payment panel, sell Orders, inbox        | Batch 22                     |
 | ✅  | `conduit:build`; wallet rewarm balance; stale blocking balance; cart duplicates; line's own listing; bought quantities once; other tab's claim in memory; failed-load removal; deleted product accepted; late zap receipt; saved order recheck; staged lists to all relays; invalid ciphertext; receipt header; delivery claim; blocked-relay message; empty authors; workbench relay map; `smoke:nip42` port; mock run; seller rules; wording    | cart, checkout, wallets, inbox, acceptance    | Batch 23 (Devin review)      |
+| ✅  | Order accepted below the signed listing price; invoice pre-filled from the buyer's quote                                                                                                                                                                                                                                                                                                                                                          | acceptance, sell Orders                       | Batch 24 (Devin #59)         |
 
 ## Status review (2026-11-26)
 
@@ -458,6 +464,27 @@ say `apps/`). Summary, so the sections can be read as history:
   (options: point Conduit's Pages at `bun run conduit:build` output, or keep
   the templates). The stale Network review decision also covers a review made
   during another tab's delivery (both reads see the staged ids).
+- Fixed 2026-11-30 (known-issues-24, ported from #59 by Devin; security,
+  medium): a buyer could quote a 500,000-sat product at 1 sat, and
+  acceptance reserved the stock and pre-filled the seller's invoice with the
+  buyer's subtotal. Acceptance now refuses an order whose total is less than
+  its lines plus shipping, or a line quoting less than the signed listing
+  price (a fiat line needs the seller's exchange rate, and its sats quote may
+  trail the rate by 10%). The invoice amount is filled in only for an order
+  bound that way, once per selected order and never over the seller's edit;
+  otherwise the form says why. "Confirm payment" on an order it would accept
+  warns when the price is below the listing or could not be checked, and
+  only then accepts at the buyer's price ("Accept buyer's price and
+  confirm"); a mismatch the buyer's price cannot fix (for example a changed
+  listing currency) blocks it. Accept order has no override. The pinned
+  acceptance case "does not compare the order's price with the listing" now
+  records the refusal. Checked, no change: the acceptance retry replays the
+  saved acceptance before any price check, and confirming payment on an
+  accepted order (batch 22) runs none. Accept order now refuses a fiat order
+  while no exchange rate is loaded, or once the rate has moved more than 10%
+  against the buyer's quote; it used to accept it. Logged under "From the
+  seller orders screen": the buyer's shipping cost, the 100-product lookup,
+  the prefill after a price rise, a stale payment blocker.
 
 ## Triage (2026-11-23)
 
@@ -1030,6 +1057,33 @@ so a fix has to change that case.
   tolerated boundary lines.
 - Fixed (checked 2026-11-30, known-issues-20): `MerchantOrderScope.isCurrentSelectedOrder` is never read by the engine; the
   hooks call the function directly.
+- Logged (known-issues-24, from #59): the order's `shippingCostSats` is the
+  buyer's own figure. A buyer can send 0 (or none), and both the acceptance's
+  total check and the invoice prefill accept it. Fixing it needs a
+  seller-side read of the shipping option the order chose.
+- Logged (known-issues-24): the invoice amount is left blank ("not loaded")
+  for an order whose products fall outside the 100 products the Orders
+  screen looks up for its orders (`ORDER_SEARCH_PRODUCT_CAP` in
+  `useMerchantOrders.ts`); Confirm payment on such an order, not yet
+  accepted, offers "Accept buyer's price and confirm".
+- Logged (known-issues-24): after the seller raises a listing's price, an
+  accepted order's invoice amount is left blank ("does not match your
+  listing"): the saved acceptance keeps the order's sats quote, not the
+  listing price it was accepted against. Fiat and sats listings alike.
+- Logged (known-issues-24): the order products query is kept for 5 minutes
+  and can lag a listing edit, so `paymentPriceBlocker` (and the invoice
+  form's note) may be stale until Orders is refreshed; the blocker says to
+  refresh.
+- Open (known-issues-24; security, found while porting #59, older than
+  it): a pay-now order whose payment proof matches an invoice for its own
+  total is confirmed paid automatically (`findCandidate` in
+  `merchant-payment-verification.ts`) without going through acceptance, so
+  no price check runs and no stock is set aside. A temporary scenario case
+  showed a 100-sat quote for a 500,000-sat listing confirmed paid. Options:
+  (a) automatic confirmation skips orders not yet accepted, leaving them to
+  "Confirm payment", which checks the price; (b) automatic confirmation
+  accepts the order first, with the price check, and leaves it for the
+  seller when the check fails.
 
 ## From the checkout screen (2026-11-24)
 

@@ -430,6 +430,12 @@ Rules).
   paid.
   Do not add a way to set an order paid, change its status around these
   actions, or publish an order status yourself.
+- **Acceptance binds an order to the signed listing price.** Core refuses an
+  order whose lines quote less than the listing and fills in the invoice
+  amount only for an order bound that way, never from the buyer's own total.
+  "Confirm payment" accepts a lower price only after its dialog showed
+  `paymentPriceWarning`. Do not fill the invoice amount from the order
+  yourself.
 - **Never change payment, order or stock logic.** Accept, cancel and reopen
   move stock and republish listings inside core; do not reproduce or skip
   those steps in the screen.
