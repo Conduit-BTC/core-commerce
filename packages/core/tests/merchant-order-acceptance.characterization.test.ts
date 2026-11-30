@@ -1217,14 +1217,41 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
       [parseProductEvent(admission.event)],
       null
     )
-    expect(suggestion?.amountSats).toBe(500_000)
-    expect(suggestion?.quoteBelowListing).toBe(true)
+    expect(suggestion.status).toBe("below_listing")
+    expect("amountSats" in suggestion).toBe(false)
     expect(
-      suggestOrderInvoiceAmountSats(orderSchema.parse(lowball), [], null)
-    ).toBeNull()
+      suggestOrderInvoiceAmountSats(orderSchema.parse(lowball), [], null).status
+    ).toBe("unverified")
+
+    const honest = order("order-2", [{ name: "camera", quantity: 1 }], {
+      subtotal: 500_000,
+    })
+    honest.items[0]!.priceAtPurchase = 500_000
+    expect(
+      suggestOrderInvoiceAmountSats(
+        orderSchema.parse(honest),
+        [parseProductEvent(admission.event)],
+        null
+      )
+    ).toEqual({ status: "bound", amountSats: 500_000 })
+    const shortTotal = { ...honest, subtotal: 1 }
+    await expect(
+      acceptMerchantOrder({
+        ...session(),
+        order: shortTotal,
+        products: [observed(event)],
+      })
+    ).rejects.toThrow("Order total is less than its items plus shipping.")
+    expect(
+      suggestOrderInvoiceAmountSats(
+        orderSchema.parse(shortTotal),
+        [parseProductEvent(admission.event)],
+        null
+      ).status
+    ).toBe("below_listing")
   })
 
-  it("refuses a fiat order whose source price is below the signed listing or missing", async () => {
+  it("refuses a fiat order whose source price is missing or below the listing, or whose sats quote trails the current rate", async () => {
     const event = listing("camera", {
       stock: 5,
       price: ["price", "100", "USD"],
@@ -1257,12 +1284,36 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
       currency: "USD",
       normalizedCurrency: "USD",
     }
+    // At 100,000 USD/BTC the listing is 100,000 sats.
+    await expect(
+      acceptMerchantOrder({
+        ...session(),
+        order: placed,
+        products: [observed(event)],
+      })
+    ).rejects.toThrow(
+      "Refresh exchange rates before accepting this fiat-priced order."
+    )
+    placed.items[0]!.priceAtPurchase = 1
+    placed.subtotal = 1
+    await expect(
+      acceptMerchantOrder({
+        ...session(),
+        order: placed,
+        products: [observed(event)],
+        pricingRate: 100_000,
+      })
+    ).rejects.toThrow("Order line quotes less than the signed product price.")
+    expect(await testDb.merchantInventoryAcceptedOrders.count()).toBe(0)
+    placed.items[0]!.priceAtPurchase = 95_000
+    placed.subtotal = 95_000
     expect(
       (
         await acceptMerchantOrder({
           ...session(),
           order: placed,
           products: [observed(event)],
+          pricingRate: 100_000,
         })
       ).replayed
     ).toBe(false)

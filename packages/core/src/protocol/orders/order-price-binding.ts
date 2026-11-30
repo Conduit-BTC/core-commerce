@@ -10,6 +10,13 @@ import type { OrderSchema } from "./order-schema"
 
 type OrderItem = OrderSchema["items"][number]
 
+/** Exchange-rate movement allowed between checkout and merchant review. */
+export const FIAT_ORDER_QUOTE_RATE_TOLERANCE = 0.1
+
+const BELOW_LISTING = "Order line quotes less than the signed product price."
+const RATE_REQUIRED =
+  "Refresh exchange rates before accepting this fiat-priced order."
+
 function isBelow(quoted: number, listed: number): boolean {
   return quoted < listed - 1e-9 * Math.max(1, Math.abs(listed))
 }
@@ -26,12 +33,13 @@ function listingSourcePrice(product: ProductSchema) {
 
 /**
  * Why an order line quotes less than the signed product price, or null when
- * the quote is at or above it. Fiat lines are bound by their source price;
- * their sats conversion depends on a rate the order cannot prove.
+ * the quote is at or above it. Fiat lines need a rate: their sats quote may
+ * trail the current conversion only by `FIAT_ORDER_QUOTE_RATE_TOLERANCE`.
  */
 export function getOrderItemPriceBindingError(
   item: OrderItem,
-  product: ProductSchema
+  product: ProductSchema,
+  rateInput: PricingRateInput
 ): string | null {
   if (product.priceEvidenceMalformed)
     return "The signed product has no valid price."
@@ -48,59 +56,67 @@ export function getOrderItemPriceBindingError(
       sourceCurrency
     )
       return "Order line currency does not match the signed product price."
-    if (isBelow(item.sourcePrice.amount, source.amount))
-      return "Order line quotes less than the signed product price."
+    if (isBelow(item.sourcePrice.amount, source.amount)) return BELOW_LISTING
   } else if (fiat) {
     return "Order line is missing the signed product's source price."
   }
-  if (fiat) return null
-  const listed = getPriceSats(product, null, { currencyPolicy: "historical" })
-  if (!listed) return "The signed product price cannot be converted to sats."
-  if (item.priceAtPurchase < listed.sats)
-    return "Order line quotes less than the signed product price."
-  return null
+  const listed = getPriceSats(product, fiat ? rateInput : null, {
+    currencyPolicy: "historical",
+  })
+  if (!listed)
+    return fiat
+      ? RATE_REQUIRED
+      : "The signed product price cannot be converted to sats."
+  const floor = fiat
+    ? Math.floor(listed.sats * (1 - FIAT_ORDER_QUOTE_RATE_TOLERANCE))
+    : listed.sats
+  return item.priceAtPurchase < floor ? BELOW_LISTING : null
 }
 
-export interface OrderInvoiceSuggestion {
-  /** Never below the signed listing prices plus the order's shipping. */
-  amountSats: number
-  /** Listing prices plus shipping in sats. */
-  listedTotalSats: number
-  /** The buyer's quoted total is below the listing prices. */
-  quoteBelowListing: boolean
+/** Why the order total is below its own lines plus shipping, or null. */
+export function getOrderSubtotalBindingError(
+  order: OrderSchema
+): string | null {
+  if (normalizeCurrencyIdentity(order.currency) !== "SATS")
+    return "Order total must be quoted in sats."
+  const lines = order.items.reduce(
+    (sum, item) => sum + item.priceAtPurchase * item.quantity,
+    0
+  )
+  return order.subtotal < lines + (order.shippingCostSats ?? 0)
+    ? "Order total is less than its items plus shipping."
+    : null
 }
+
+export type OrderInvoiceSuggestion =
+  /** Every line is bound to a listing: invoice the buyer's exact total. */
+  | { status: "bound"; amountSats: number }
+  | { status: "below_listing"; reason: string }
+  /** A listing or rate is not available to check the quote against. */
+  | { status: "unverified" }
 
 /**
- * Suggested invoice amount from the merchant's own listings, or null when a
- * line cannot be priced from a listing (missing product, malformed price, or
- * a fiat price without a rate).
+ * The invoice amount to suggest. The buyer's app only pays an invoice for the
+ * order total, so a bound order suggests exactly that and nothing else.
  */
 export function suggestOrderInvoiceAmountSats(
   order: OrderSchema,
   products: readonly ProductSchema[],
   rateInput: PricingRateInput
-): OrderInvoiceSuggestion | null {
-  if (normalizeCurrencyIdentity(order.currency) !== "SATS") return null
+): OrderInvoiceSuggestion {
+  const subtotalError = getOrderSubtotalBindingError(order)
+  if (subtotalError) return { status: "below_listing", reason: subtotalError }
   const merchant = order.merchantPubkey.toLowerCase()
-  let listedItemsSats = 0
   for (const item of order.items) {
     const product = products.find(
       (candidate) =>
         candidate.id === item.productId &&
         candidate.pubkey.toLowerCase() === merchant
     )
-    if (!product || product.priceEvidenceMalformed) return null
-    const price = getPriceSats(product, rateInput, {
-      currencyPolicy: "historical",
-    })
-    if (!price) return null
-    listedItemsSats += price.sats * item.quantity
+    if (!product) return { status: "unverified" }
+    const error = getOrderItemPriceBindingError(item, product, rateInput)
+    if (error === RATE_REQUIRED) return { status: "unverified" }
+    if (error) return { status: "below_listing", reason: error }
   }
-  const listedTotalSats = listedItemsSats + (order.shippingCostSats ?? 0)
-  if (!Number.isSafeInteger(listedTotalSats)) return null
-  return {
-    amountSats: Math.max(order.subtotal, listedTotalSats),
-    listedTotalSats,
-    quoteBelowListing: listedTotalSats > order.subtotal,
-  }
+  return { status: "bound", amountSats: order.subtotal }
 }

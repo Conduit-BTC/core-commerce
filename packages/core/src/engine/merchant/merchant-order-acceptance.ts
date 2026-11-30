@@ -7,8 +7,14 @@ import { verifySignedEventBatches } from "../../platform-web/relay/relay-reader"
 import { merchantOrderAcceptanceBindings } from "../../protocol/orders/merchant-order-acceptance-bindings"
 import { matchesMerchantOrderAcceptance } from "../../protocol/orders/merchant-order-acceptance"
 import type { MerchantInventoryAcceptedOrder } from "../../db"
-import { normalizeCurrencyIdentity } from "../../protocol/pricing"
-import { getOrderItemPriceBindingError } from "../../protocol/orders/order-price-binding"
+import {
+  normalizeCurrencyIdentity,
+  type PricingRateInput,
+} from "../../protocol/pricing"
+import {
+  getOrderItemPriceBindingError,
+  getOrderSubtotalBindingError,
+} from "../../protocol/orders/order-price-binding"
 import { recoverMerchantInventoryProduct } from "./merchant-inventory-recovery"
 import {
   orderSchema,
@@ -187,6 +193,8 @@ export async function acceptMerchantOrder(
     order: OrderSchema
     products: readonly ProductSchema[]
     priorStockAdjustments?: readonly MerchantInventoryPriorStockAdjustment[]
+    /** Required to check the sats quote of fiat-priced lines. */
+    pricingRate?: PricingRateInput
   }
 ) {
   assertSession(input)
@@ -206,6 +214,8 @@ export async function acceptMerchantOrder(
       throw new Error("Order ID has conflicting accepted terms.")
     return { replayed: true, order: previous }
   }
+  const subtotalError = getOrderSubtotalBindingError(order)
+  if (subtotalError) throw new Error(subtotalError)
   const items: MerchantInventoryOrderItem[] = []
   for (const item of order.items) {
     const committed = await getMerchantInventoryProductRowForOrderItem(item)
@@ -262,7 +272,11 @@ export async function acceptMerchantOrder(
       )
     // The buyer's quote is honored only at or above the signed listing price;
     // a lower quote is rejected rather than repriced.
-    const priceBindingError = getOrderItemPriceBindingError(item, product)
+    const priceBindingError = getOrderItemPriceBindingError(
+      item,
+      product,
+      input.pricingRate ?? null
+    )
     if (priceBindingError) throw new Error(priceBindingError)
     const recovery = await withDefaultDatabase(
       recoverMerchantInventoryProduct,

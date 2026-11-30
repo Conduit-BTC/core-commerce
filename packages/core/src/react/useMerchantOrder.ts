@@ -305,13 +305,12 @@ export function useMerchantOrder(
         : null,
     [btcUsdRate, orderProductRecords, selectedOrder]
   )
-  const invoicePriceWarning = !selectedOrder
-    ? null
-    : !invoiceSuggestion
-      ? "Your listing prices are not loaded, so the buyer's quoted total was not filled in. Check your listings before you set the invoice amount."
-      : invoiceSuggestion.quoteBelowListing
-        ? `The buyer's quoted total (${selectedOrder.subtotal.toLocaleString()} sats) is below your current listing prices plus shipping (${invoiceSuggestion.listedTotalSats.toLocaleString()} sats). The invoice amount uses your listing prices.`
-        : null
+  const invoicePriceWarning =
+    !invoiceSuggestion || invoiceSuggestion.status === "bound"
+      ? null
+      : invoiceSuggestion.status === "below_listing"
+        ? `The buyer's quote does not match your listing: ${invoiceSuggestion.reason} The amount was not filled in.`
+        : "Your listing prices or exchange rates are not loaded, so the buyer's quoted total was not filled in. Check your listings before you set the invoice amount."
 
   useEffect(() => {
     const selectedId = selectedStockDecisionId
@@ -376,7 +375,8 @@ export function useMerchantOrder(
   // The buyer's subtotal is a quote, not a price: prefill only from the
   // merchant's own listings, once per selection, and never over an edit.
   useEffect(() => {
-    if (!selectedStockDecisionId || !invoiceSuggestion) return
+    if (!selectedStockDecisionId || invoiceSuggestion?.status !== "bound")
+      return
     if (invoicePrefillRef.current === selectedStockDecisionId) return
     invoicePrefillRef.current = selectedStockDecisionId
     setInvoiceAmount((current) =>
@@ -470,6 +470,7 @@ export function useMerchantOrder(
     selectedOrder,
     view: orderView,
     orderProducts: orderProductsQuery.data?.data ?? [],
+    pricingRate: btcUsdRate,
     sessionStockDecisionKeys,
     lock: orderActionLockRef,
     stores: fulfilmentStores,

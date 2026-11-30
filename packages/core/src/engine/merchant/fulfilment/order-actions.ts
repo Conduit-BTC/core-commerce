@@ -118,6 +118,7 @@ export async function commitMerchantOrderInventory(
         (record) => record.product
       ),
       priorStockAdjustments,
+      pricingRate: scope.pricingRate,
     })
   })
   await scope.refreshAcceptedInventory(pubkey, order.id)
