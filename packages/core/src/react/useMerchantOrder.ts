@@ -147,6 +147,15 @@ export function useMerchantOrder(
   const merchantInvoiceModule = fulfilmentStores.invoices
   const selectedOrderResetRef = useRef<string | null>(null)
   const invoicePrefillRef = useRef<string | null>(null)
+  const invoiceEditedRef = useRef(false)
+  const editInvoiceAmount = useCallback((value: string) => {
+    invoiceEditedRef.current = true
+    setInvoiceAmount(value)
+  }, [])
+  const editInvoiceCurrency = useCallback((value: string) => {
+    invoiceEditedRef.current = true
+    setInvoiceCurrency(value)
+  }, [])
   const invoiceAmountNumber = useMemo(() => {
     const amount = Number(invoiceAmount)
     if (!Number.isFinite(amount) || amount < 0) return 0
@@ -317,6 +326,7 @@ export function useMerchantOrder(
     if (selectedOrderResetRef.current === selectedId) return
     selectedOrderResetRef.current = selectedId
     invoicePrefillRef.current = null
+    invoiceEditedRef.current = false
 
     setSuccessFlash(null)
     setReopenConfirmation(null)
@@ -379,9 +389,8 @@ export function useMerchantOrder(
       return
     if (invoicePrefillRef.current === selectedStockDecisionId) return
     invoicePrefillRef.current = selectedStockDecisionId
-    setInvoiceAmount((current) =>
-      current === "" ? String(invoiceSuggestion.amountSats) : current
-    )
+    if (invoiceEditedRef.current) return
+    setInvoiceAmount(String(invoiceSuggestion.amountSats))
     setInvoiceCurrency("SATS")
   }, [selectedStockDecisionId, invoiceSuggestion])
 
@@ -514,9 +523,9 @@ export function useMerchantOrder(
       setInvoice,
       setInvoiceSourceOverride,
       invoiceAmount,
-      setInvoiceAmount,
+      setInvoiceAmount: editInvoiceAmount,
       invoiceCurrency,
-      setInvoiceCurrency,
+      setInvoiceCurrency: editInvoiceCurrency,
       invoiceNote,
       setInvoiceNote,
       invoiceSource,
