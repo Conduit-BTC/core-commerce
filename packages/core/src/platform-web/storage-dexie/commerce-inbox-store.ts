@@ -72,11 +72,15 @@ const decoder = new TextDecoder()
 const LEASE_MS = 60_000
 const KEY_ID = "commerce-inbox-aes-gcm-v1"
 
-/** Read existing device projections without granting signer or write authority. */
+/**
+ * Read existing device projections without granting signer or write
+ * authority; only those of `kinds` are opened.
+ */
 export async function readRetainedInboxProjections(
   principal: string,
   isCurrent: () => boolean,
-  database: ConduitDB = db
+  database: ConduitDB = db,
+  kinds: readonly InboxProjection["kind"][] = ["direct", "order", "record"]
 ): Promise<Array<{ row: InboxProjectionRow; projection: InboxProjection }>> {
   const assertCurrent = () => {
     if (!isCurrent()) throw new Error("Inbox account session ended")
@@ -89,7 +93,7 @@ export async function readRetainedInboxProjections(
       (row) =>
         !row.deleted &&
         (!row.expiresAt || row.expiresAt > Date.now()) &&
-        ["direct", "order", "record"].includes(row.kind)
+        kinds.includes(row.kind)
     )
     .toArray()
   assertCurrent()

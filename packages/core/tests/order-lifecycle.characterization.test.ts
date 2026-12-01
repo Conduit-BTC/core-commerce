@@ -69,6 +69,7 @@ const swappedTables = [
   "orderLifecycles",
   "paymentAttempts",
   "profiles",
+  "profileFrontiers",
   "orderMessages",
 ] as const
 const originalTables = Object.fromEntries(

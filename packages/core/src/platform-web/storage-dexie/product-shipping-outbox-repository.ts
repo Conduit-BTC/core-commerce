@@ -85,29 +85,58 @@ export function createDexieProductShippingOutboxRepository(helpers: {
       )
     },
     async listPendingIds() {
-      // Index keys only: pending ids, oldest first (ties by id), and whether
-      // every row carries the index field.
+      // From the index: pending ids, oldest first (ties by id), and whether
+      // every row carries the index field. Then the listed rows alone.
       const outbox = db.localProductShippingOutbox
       const read = () =>
-        db.transaction("r", outbox, () =>
-          Promise.all([
+        db.transaction("r", outbox, async () => {
+          const [rows, indexed, ids] = await Promise.all([
             outbox.count(),
             outbox.orderBy("pendingSince").count(),
             outbox.where("pendingSince").aboveOrEqual(0).primaryKeys(),
           ])
+          return {
+            complete: indexed === rows,
+            ids,
+            jobs: await outbox.bulkGet(ids),
+          }
+        })
+      let listed = await read()
+      if (!listed.complete) {
+        // A tab still running version-1 code reopens the upgraded database
+        // by itself and writes rows without the field. Fill it in, once.
+        await db.transaction("rw", outbox, () =>
+          outbox
+            .filter((job) => job.pendingSince !== shippingJobPendingSince(job))
+            .modify((job) => {
+              job.pendingSince = shippingJobPendingSince(job)
+            })
         )
-      const [rows, indexed, pendingIds] = await read()
-      if (indexed === rows) return pendingIds
-      // A tab still running version-1 code reopens the upgraded database by
-      // itself and writes rows without the field. Fill it in, once.
-      await db.transaction("rw", outbox, () =>
-        outbox
-          .filter((job) => job.pendingSince !== shippingJobPendingSince(job))
-          .modify((job) => {
-            job.pendingSince = shippingJobPendingSince(job)
-          })
-      )
-      return (await read())[2]
+        listed = await read()
+      }
+      // Such a tab also records a job's last acknowledgment by spreading the
+      // stored row, which keeps the old pendingSince: the job stays listed
+      // though finished. Leave out a listed job its acknowledgments show
+      // finished, before a delivery pass gives it a slot, and repair the key.
+      const { ids, jobs } = listed
+      const stale = ids.filter((_, index) => {
+        const job = jobs[index]
+        return !!job && job.pendingSince !== shippingJobPendingSince(job)
+      })
+      if (stale.length > 0) {
+        await db.transaction("rw", outbox, async () => {
+          const repaired = (await outbox.bulkGet(stale)).flatMap((job) =>
+            job && job.pendingSince !== shippingJobPendingSince(job)
+              ? [{ ...job, pendingSince: shippingJobPendingSince(job) }]
+              : []
+          )
+          await outbox.bulkPut(repaired)
+        })
+      }
+      return ids.filter((_, index) => {
+        const job = jobs[index]
+        return !!job && shippingJobPendingSince(job) >= 0
+      })
     },
     acknowledge(eventId, relayUrl, expected) {
       return db.transaction(

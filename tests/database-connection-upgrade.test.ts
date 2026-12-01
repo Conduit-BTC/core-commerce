@@ -8,6 +8,12 @@
  * A tab whose own upgrade waits for an older tab reports "blocked", then
  * "open" once that tab has closed.
  *
+ * Fix-up after review (PR #77): an older build that first opens a database a
+ * newer build already upgraded got no `versionchange`: Dexie retries the open
+ * without a version, and the connection reported "open". It now reports
+ * "replaced" and closes when the installed version is above the highest
+ * version this build declares.
+ *
  * Real Dexie on in-memory IndexedDB; the other tab is a plain connection.
  */
 import { expect, test } from "bun:test"
@@ -78,5 +84,31 @@ test("an upgrade blocked by an older tab is reported, then proceeds", async () =
     expect(database.verno).toBe(2)
   } finally {
     await database.delete()
+  }
+})
+
+test("an older build opening a database a newer build upgraded reports it and closes", async () => {
+  const name = `newer-installed-${crypto.randomUUID()}`
+  // A later build's database: this build's schema with a version 3 on top.
+  const newer = new ConduitDB(name, dexieOptions)
+  newer.version(3).stores({ laterTable: "id" })
+  await newer.open()
+  newer.close()
+
+  const database = new ConduitDB(name, dexieOptions)
+  const states: DatabaseConnectionState[] = []
+  watchDatabaseConnection(database, (state) => states.push(state))
+  const write = await database.wallets.put({ id: "wallet-1" } as never).then(
+    () => null,
+    (error: Error) => error
+  )
+  try {
+    expect(states).toEqual(["replaced"])
+    expect(write?.name).toBe("DatabaseClosedError")
+    expect(database.isOpen()).toBe(false)
+  } finally {
+    await new Promise((resolve) => {
+      indexedDB.deleteDatabase(name).onsuccess = resolve
+    })
   }
 })

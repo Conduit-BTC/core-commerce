@@ -69,6 +69,7 @@ const swappedTables = [
   "orderLifecycles",
   "paymentAttempts",
   "profiles",
+  "profileFrontiers",
 ] as const
 const originalTables = Object.fromEntries(
   swappedTables.map((name) => [name, db[name]])

@@ -2,13 +2,20 @@
  * Known issues batch 30 (item 1): the first schema bump. Version 2
  * (`platform-web/storage-dexie/database.ts`) adds two indexes. `pendingSince`
  * on the shipping outbox lets `listPendingIds`
- * (`product-shipping-outbox-repository.ts`) read index keys only instead of
- * every row; the upgrade fills the field on rows a version-1 database holds,
- * and a row a tab still running version-1 code writes after the upgrade
- * (Dexie 4 reopens the newer database by itself) is filled on the next
- * listing. `*shippingEventIds` on write intents lets the shipping snapshot
- * find a shipping event's intent without reading every intent; the field was
- * already on every intent, so it needs no upgrade.
+ * (`product-shipping-outbox-repository.ts`) find pending jobs in the index
+ * instead of reading every row; the upgrade fills the field on rows a
+ * version-1 database holds, and a row a tab still running version-1 code
+ * writes after the upgrade (Dexie 4 reopens the newer database by itself) is
+ * filled on the next listing. `*shippingEventIds` on write intents lets the
+ * shipping snapshot find a shipping event's intent without reading every
+ * intent; the field was already on every intent, so it needs no upgrade.
+ *
+ * Fix-up after review (PR #77): a version-1 tab that records a job's last
+ * acknowledgment spreads the stored row, so the job kept its old
+ * `pendingSince`, stayed listed and took a retry slot. `listPendingIds` now
+ * reads the listed jobs (only those) and leaves out, and repairs, any whose
+ * acknowledgments show it finished. Version 2 also adds the
+ * `profileFrontiers` table (tests/profile-cache-pruning.test.ts).
  *
  * Real Dexie on in-memory IndexedDB; nothing is published.
  */
@@ -23,6 +30,7 @@ import {
   type LocalProductShippingOutboxRow,
 } from "../packages/core/src/platform-web/storage-dexie/database"
 import { createDexieProductShippingOutboxRepository } from "../packages/core/src/platform-web/storage-dexie/product-shipping-outbox-repository"
+import { deliverPendingProductShippingJobs } from "../packages/core/src/engine/merchant/local-product-shipping-delivery"
 import {
   coordinate,
   listing,
@@ -153,16 +161,19 @@ function useDatabase(upgraded: ConduitDB) {
   })
 }
 
-test("version 2 adds exactly two indexes", () => {
+test("version 2 adds exactly two indexes and one table", () => {
   const stores = version1Stores()
   const upgraded = new ConduitDB("schema-check", dexieOptions)
   expect(upgraded.verno).toBe(2)
   expect(upgraded.tables.map((table) => table.name).sort()).toEqual(
-    Object.keys(stores).sort()
+    [...Object.keys(stores), "profileFrontiers"].sort()
   )
   const added: Record<string, string[]> = {}
   for (const table of upgraded.tables) {
-    const before = stores[table.name]!.split(",").map((part) => part.trim())
+    const before = (stores[table.name] ?? "")
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean)
     const after = [
       table.schema.primKey.src,
       ...table.schema.indexes.map((index) => index.src),
@@ -175,6 +186,8 @@ test("version 2 adds exactly two indexes", () => {
   expect(added).toEqual({
     localProductShippingOutbox: ["pendingSince"],
     localProductWriteIntents: ["*shippingEventIds"],
+    // New: the newest signed profile of an account whose row was pruned.
+    profileFrontiers: ["pubkey"],
   })
 })
 
@@ -233,7 +246,14 @@ test("the upgrade fills the index on every version-1 row and keeps the data", as
     } finally {
       upgraded.localProductShippingOutbox.hook("reading").unsubscribe(reading)
     }
-    expect(rowsRead).toEqual([])
+    // Only the listed jobs are read, to check their acknowledgments; the
+    // finished ones never are.
+    expect(rowsRead.sort()).toEqual([
+      "malformed",
+      "partly",
+      "pending",
+      "rejected",
+    ])
   } finally {
     await upgraded.delete()
   }
@@ -261,6 +281,62 @@ test("a row a version-1 tab writes after the upgrade is still listed", async () 
     ).toBe(100)
     expect(
       (await upgraded.localProductShippingOutbox.get("no-relays"))?.pendingSince
+    ).toBe(-1)
+  } finally {
+    await upgraded.delete()
+  }
+})
+
+test("a job a version-1 tab finishes is not listed and takes no retry slot", async () => {
+  const name = `old-tab-ack-${crypto.randomUUID()}`
+  const upgraded = new ConduitDB(name, dexieOptions)
+  await upgraded.localProductShippingOutbox.bulkPut([
+    { ...partlyAcknowledged, pendingSince: 100 },
+    { ...pending, pendingSince: 300 },
+  ])
+  // Version-1 code records relay A's acknowledgment as it always did: it
+  // reads the stored row, spreads it and puts it back, so the row keeps the
+  // pendingSince that code knows nothing of.
+  const oldTab = new Dexie(name, dexieOptions)
+  oldTab.version(1).stores(version1Stores())
+  await oldTab.open()
+  const oldOutbox = oldTab.table<LocalProductShippingJob>(
+    "localProductShippingOutbox"
+  )
+  const stored = (await oldOutbox.get("partly"))!
+  await oldOutbox.put({
+    ...stored,
+    acknowledgedRelayUrls: [...stored.acknowledgedRelayUrls, relayA],
+  })
+  oldTab.close()
+  try {
+    useDatabase(upgraded)
+    expect(
+      (await upgraded.localProductShippingOutbox.get("partly"))?.pendingSince
+    ).toBe(100)
+
+    // One job a run: the run goes to the job still pending.
+    const attempted: string[] = []
+    await deliverPendingProductShippingJobs(
+      async () => {
+        throw new Error("Nothing is published")
+      },
+      {
+        maxJobsPerRun: 1,
+        repository: {
+          ...repository,
+          getCommitted: async (eventId) => {
+            attempted.push(eventId)
+            return undefined
+          },
+        },
+      }
+    )
+    expect(attempted).toEqual(["pending"])
+
+    expect(await repository.listPendingIds()).toEqual(["pending"])
+    expect(
+      (await upgraded.localProductShippingOutbox.get("partly"))?.pendingSince
     ).toBe(-1)
   } finally {
     await upgraded.delete()
