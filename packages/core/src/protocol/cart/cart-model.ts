@@ -219,9 +219,14 @@ export function createCartItemFromProduct(
       : ({ type: "shipping" } as const))
   return {
     productId: product.id,
+    // Only a variation's specs are a selection; a simple listing's spec tags
+    // describe it. Every cart line is built this way (product page, checkout
+    // link, checkout's rebuild), so an unchanged listing reads unchanged.
+    familyProductId:
+      product.type === "variation" ? product.parentProductId : undefined,
     selectedSpecifications:
-      (product.specifications?.length ?? 0) > 0
-        ? [...product.specifications]
+      product.type === "variation"
+        ? product.specifications.map((specification) => ({ ...specification }))
         : undefined,
     merchantPubkey: product.pubkey,
     title: product.title,
@@ -670,14 +675,6 @@ export function rebuildCurrentCartItems(
         product,
         currentFulfillmentByProductId?.get(product.id)
       ),
-      familyProductId:
-        product.type === "variation" ? product.parentProductId : undefined,
-      selectedSpecifications:
-        product.type === "variation"
-          ? product.specifications.map((specification) => ({
-              ...specification,
-            }))
-          : undefined,
       quantity: item.quantity,
     })
   }

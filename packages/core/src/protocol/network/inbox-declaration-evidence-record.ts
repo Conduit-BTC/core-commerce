@@ -2,6 +2,7 @@
 
 import type { SignedPublicNostrEvent } from "../kernel"
 import { isVerifiedNostrEvent } from "../kernel"
+import { normalizeHexPubkey } from "../kernel/pubkey"
 import type {
   InboxDeclarationCutoverRecovery,
   InboxDeclarationEventEvidence,
@@ -11,15 +12,10 @@ import type {
   PendingInboxDeclarationDistribution,
 } from "./model"
 
-const HEX_PUBKEY = /^[0-9a-f]{64}$/
-
 export function normalizeInboxDeclarationEvidencePubkey(
   pubkey: string
 ): NormalizedInboxDeclarationPubkey | null {
-  const normalized = pubkey.trim().toLowerCase()
-  return HEX_PUBKEY.test(normalized)
-    ? (normalized as NormalizedInboxDeclarationPubkey)
-    : null
+  return normalizeHexPubkey(pubkey) as NormalizedInboxDeclarationPubkey | null
 }
 
 export interface InboxDeclarationEvidenceCandidate {
@@ -87,7 +83,8 @@ export class InboxDeclarationDistributionConflictError extends Error {
   }
 }
 
-export function cloneSignedEvent<T extends SignedPublicNostrEvent>(
+/** A verified event is immutable and kept as it is; any other is deep-copied. */
+export function cloneUnlessVerified<T extends SignedPublicNostrEvent>(
   event: T
 ): T {
   return isVerifiedNostrEvent(event) ? event : structuredClone(event)
@@ -99,23 +96,6 @@ export function cloneInboxDeclarationEventEvidence<
 >(evidence: T): T {
   return {
     ...structuredClone(evidence),
-    signedEvent: cloneSignedEvent(evidence.signedEvent),
+    signedEvent: cloneUnlessVerified(evidence.signedEvent),
   }
-}
-
-export function areSameSignedInboxDeclarationEvent(
-  left: SignedPublicNostrEvent | undefined,
-  right: SignedPublicNostrEvent | undefined
-): boolean {
-  return Boolean(
-    left &&
-    right &&
-    left.id === right.id &&
-    left.pubkey === right.pubkey &&
-    left.created_at === right.created_at &&
-    left.kind === right.kind &&
-    left.content === right.content &&
-    left.sig === right.sig &&
-    JSON.stringify(left.tags) === JSON.stringify(right.tags)
-  )
 }

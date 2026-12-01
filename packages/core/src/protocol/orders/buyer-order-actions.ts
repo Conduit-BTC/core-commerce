@@ -119,11 +119,18 @@ export function deriveBuyerOrderActions({
   lifecycle,
   conversationMessages,
   nowSeconds = Math.floor(Date.now() / 1_000),
+  checkoutHandOffRunning = false,
 }: {
   vm: OrderViewModel
   lifecycle: OrderLifecycle | undefined
   conversationMessages: ParsedOrderMessage[] | undefined
   nowSeconds?: number
+  /**
+   * This tab's checkout is still handing the order over: it pays (pay now),
+   * consumes the cart purchase and clears the recovery marker itself, so the
+   * marker's recovery actions wait until it settles.
+   */
+  checkoutHandOffRunning?: boolean
 }): BuyerOrderActionFlags {
   const manualInvoiceAccess = deriveManualInvoiceAccess(
     lifecycle,
@@ -208,19 +215,24 @@ export function deriveBuyerOrderActions({
     !!vm.publicZapSigner && vm.zapReceiptStatus === "waiting"
   const publicReceiptNotObserved =
     !!vm.publicZapSigner && vm.zapReceiptStatus === "receipt_not_observed"
+  // Once the merchant confirmed the payment, the receipt is not needed.
   const showResendProof =
     vm.paymentStatus === "paid" &&
+    !vm.merchantPaymentConfirmed &&
     (vm.proofDeliveryStatus === "retry_needed" ||
       vm.proofDeliveryStatus === "failed")
   const showRetryOrderDelivery =
     lifecycle?.orderDeliveryStatus === "pending" &&
     !!lifecycle.orderRelayDelivery
-  const showContinueAcceptedCheckout =
+  const continuationNeeded =
     !!lifecycle && requiresAcceptedOrderPaymentContinuation(lifecycle)
+  const showContinueAcceptedCheckout =
+    continuationNeeded && !checkoutHandOffRunning
   const showFinishAcceptedOrderRecovery =
     lifecycle?.orderDeliveryStatus === "sent" &&
     lifecycle.checkoutRecoveryPending === true &&
-    !showContinueAcceptedCheckout
+    !continuationNeeded &&
+    !checkoutHandOffRunning
   const showPaymentRecoveryAction =
     showRetryPayment || showContinueAcceptedCheckout
   const canRenewExpiredInvoice =

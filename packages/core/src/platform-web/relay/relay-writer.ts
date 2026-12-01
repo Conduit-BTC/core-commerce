@@ -7,15 +7,10 @@ import {
   isExactRelayAuthEvent,
   type SignedPublicNostrEvent,
 } from "../../protocol/kernel"
+import { normalizeHexPubkey } from "../../protocol/kernel/pubkey"
+import type { ExactRelayWriteStatus } from "../../protocol/network/relay-results"
 
-export type ExactRelayWriteStatus =
-  | "acked"
-  | "rejected"
-  | "timed_out"
-  | "auth_required"
-  | "cancelled"
-  | "policy_blocked"
-  | "error"
+export type { ExactRelayWriteStatus }
 
 const MAX_RESPONSE_FRAMES = 64
 const MAX_RESPONSE_CHARS = 256 * 1024
@@ -55,11 +50,6 @@ function serializeEventFrame(event: SignedPublicNostrEvent): string {
   return JSON.stringify(["EVENT", snapshot])
 }
 
-function normalizeExpectedPubkey(value: string): string | null {
-  const normalized = value.trim().toLowerCase()
-  return /^[0-9a-f]{64}$/.test(normalized) ? normalized : null
-}
-
 /**
  * Publish one already-signed event over one single-use WebSocket. This writer
  * is intentionally independent from ambient NDK/read connections so session
@@ -95,7 +85,7 @@ export function publishSignedEventFrameToRelay(input: {
     input.shouldContinue?.() === false ||
     authorization?.shouldContinue?.() === false
   const expectedAuthPubkey = authorization
-    ? normalizeExpectedPubkey(authorization.expectedPubkey)
+    ? normalizeHexPubkey(authorization.expectedPubkey)
     : null
   if (
     authorization &&

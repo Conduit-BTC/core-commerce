@@ -18,6 +18,7 @@ import {
 } from "../src/platform-web/rates/btc-usd-rate"
 import { PRICING_PROVIDER_URLS } from "../src/platform-web/rates/common-rate-provider"
 import type { BtcUsdRateQuote } from "../src"
+import { stubFetch } from "../../../tests/support/fetch-stub"
 
 const ECONOMIC_STORAGE = "conduit:btc-usd-rate"
 const DISPLAY_STORAGE = "conduit:btc-usd-display-rate"
@@ -26,19 +27,15 @@ const originalFetch = globalThis.fetch
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 const originalConfig = {
   policy: config.checkoutPricingPolicy,
+  fixedRates: config.fixedRates,
 }
-const originalEnv = [
-  process.env.VITE_BTC_USD_RATE,
-  process.env.VITE_FIAT_USD_RATES,
-]
 const stored = new Map<string, string>()
 const calls: string[] = []
 const clients: QueryClient[] = []
 
 beforeEach(() => {
   config.checkoutPricingPolicy = "signed-v1"
-  delete process.env.VITE_BTC_USD_RATE
-  delete process.env.VITE_FIAT_USD_RATES
+  config.fixedRates = { btcUsd: "", fiatUsd: "" }
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: {
@@ -53,13 +50,7 @@ beforeEach(() => {
 afterEach(() => {
   globalThis.fetch = originalFetch
   config.checkoutPricingPolicy = originalConfig.policy
-  for (const [index, name] of [
-    "VITE_BTC_USD_RATE",
-    "VITE_FIAT_USD_RATES",
-  ].entries()) {
-    if (originalEnv[index] === undefined) delete process.env[name]
-    else process.env[name] = originalEnv[index]
-  }
+  config.fixedRates = originalConfig.fixedRates
   if (originalWindow)
     Object.defineProperty(globalThis, "window", originalWindow)
   else Reflect.deleteProperty(globalThis, "window")
@@ -71,7 +62,7 @@ afterEach(() => {
 function publicPrices(
   options: { primaryDown?: boolean; allDown?: boolean } = {}
 ) {
-  globalThis.fetch = (async (input) => {
+  globalThis.fetch = stubFetch(async (input) => {
     const url = String(input)
     calls.push(url)
     if (options.allDown) return new Response("Unavailable", { status: 503 })
@@ -89,7 +80,7 @@ function publicPrices(
         rates: { EUR: 0.9 },
       })
     return new Response("Unavailable", { status: 503 })
-  }) as typeof fetch
+  })
 }
 
 function renderRate(client: QueryClient, useRate = useDisplayBtcUsdRate) {
@@ -181,18 +172,18 @@ describe("display-only currency estimates", () => {
   })
 
   it("prefers the configured environment rate outside historical pricing", async () => {
-    process.env.VITE_BTC_USD_RATE = "100000"
+    config.fixedRates = { btcUsd: "100000", fiatUsd: "" }
     publicPrices()
     expect((await fetchBtcUsdRate()).source).toBe("env")
     expect((await fetchDisplayBtcUsdRate()).source).toBe("env")
     expect(calls).toEqual([])
-    delete process.env.VITE_BTC_USD_RATE
+    config.fixedRates = { btcUsd: "", fiatUsd: "" }
     expect((await fetchBtcUsdRate()).rate).toBe(80_000)
   })
 
   it("uses current public observations for historical pricing while display overrides remain display-only", async () => {
     config.checkoutPricingPolicy = "invoice-historical-1pct-v1"
-    process.env.VITE_BTC_USD_RATE = "100000"
+    config.fixedRates = { btcUsd: "100000", fiatUsd: "" }
     publicPrices()
     expect(getConfiguredBtcUsdRate()).toBeNull()
     expect(getConfiguredPricingRateQuote()).toBeNull()
@@ -218,7 +209,7 @@ describe("display-only currency estimates", () => {
       "btc-usd-rate",
       "invoice-historical-1pct-v1",
     ])
-    process.env.VITE_BTC_USD_RATE = "100000"
+    config.fixedRates = { btcUsd: "100000", fiatUsd: "" }
     publicPrices()
     expect(renderRate(queries, useBtcUsdRate).data).toEqual(historical)
     queries.setQueryData(historicalKey, historical)
@@ -233,7 +224,7 @@ describe("display-only currency estimates", () => {
     )
     expect(JSON.parse(stored.get(ECONOMIC_STORAGE)!)).toEqual(signed)
     expect(JSON.parse(stored.get(DISPLAY_STORAGE)!)).toEqual(display)
-    delete process.env.VITE_BTC_USD_RATE
+    config.fixedRates = { btcUsd: "", fiatUsd: "" }
     config.checkoutPricingPolicy = "signed-v1"
     expect(getBtcUsdRateQueryKey()).toBe(BTC_USD_RATE_QUERY_KEY)
     expect(renderRate(queries, useBtcUsdRate).data).toEqual(signed)

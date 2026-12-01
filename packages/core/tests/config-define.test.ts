@@ -34,8 +34,8 @@ const emptyEnv: ConduitAppEnv = {
 }
 const firstParty = (env: Partial<ConduitAppEnv> = {}) =>
   defineConduitConfig(conduitAppConfigInput({ ...emptyEnv, ...env }))
-// The identity the first-party apps write out (apps/market/shop.config.ts,
-// apps/merchant/src/env.ts); core's own defaults are neutral.
+// The identity Conduit's apps write out (conduit/shop/shop.config.ts,
+// conduit/sell/sell.config.ts); core's own defaults are neutral.
 const conduitApp = {
   name: "Conduit",
   shopUrl: "https://shop.conduit.market",
@@ -139,9 +139,13 @@ describe("store settings", () => {
   const network = { defaultRelay: "wss://relay.shop.example" }
   const merchantA = "a".repeat(64)
   const merchantB = "0123456789abcdef".repeat(4)
+  type StoreSettings = Pick<
+    ReturnType<typeof defineConduitConfig>,
+    "app" | "catalog" | "checkout" | "tips"
+  >
 
   test("every setting has a neutral default", () => {
-    const expected = {
+    const expected: StoreSettings = {
       app: {
         name: "My Shop",
         shopUrl: null,
@@ -196,7 +200,7 @@ describe("store settings", () => {
       },
       tips: { enabled: false },
     } as const
-    const expected = {
+    const expected: StoreSettings = {
       app: {
         name: "Corner Shop",
         shopUrl: null,
@@ -221,7 +225,9 @@ describe("store settings", () => {
         message: "Supporting Corner Shop.",
       },
     }
-    const pick = (resolved: ReturnType<typeof defineConduitConfig>) => ({
+    const pick = (
+      resolved: ReturnType<typeof defineConduitConfig>
+    ): StoreSettings => ({
       app: resolved.app,
       catalog: resolved.catalog,
       checkout: resolved.checkout,
@@ -394,6 +400,32 @@ describe("first-party app configuration", () => {
         e2ePublicZapReceiptHints: "true",
       }).zapRelayUrls
     ).toEqual(CANONICAL_ZAP_PUBLIC_RELAYS)
+  })
+
+  test("accepts only the four Lightning networks and names the setting otherwise", () => {
+    for (const network of ["mainnet", "signet", "testnet", "mock"] as const) {
+      expect(firstParty({ lightningNetwork: network }).lightningNetwork).toBe(
+        network
+      )
+    }
+    for (const typo of ["mainet", "Mainnet", "mocks", "regtest", "true"]) {
+      expect(() => firstParty({ lightningNetwork: typo })).toThrow(
+        `@conduit/core config: lightningNetwork must be one of "mainnet", "signet", "testnet", "mock", not ${JSON.stringify(typo)}. ` +
+          "An app reads it from its environment (VITE_LIGHTNING_NETWORK); leave it unset for mainnet."
+      )
+    }
+    expect(() =>
+      defineConduitConfig({
+        network: { defaultRelay: "wss://relay.shop.example" },
+        lightningNetwork: "livenet" as unknown as "mainnet",
+      })
+    ).toThrow(/lightningNetwork must be one of/)
+    expect(firstParty({ lightningNetwork: " mock " }).lightningNetwork).toBe(
+      "mock"
+    )
+    expect(firstParty({ lightningNetwork: "" }).lightningNetwork).toBe(
+      "mainnet"
+    )
   })
 
   test("maps the Lightning network, pricing policy and compatibility lane", () => {

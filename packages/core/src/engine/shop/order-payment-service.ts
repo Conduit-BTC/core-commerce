@@ -167,6 +167,8 @@ async function signShopperCheckoutZapRequest(
  */
 
 const ZAP_RECEIPT_SCAN_MS = 5_000
+/** One relay read: connect (1.5 s) plus fetch (2 s) in waitForZapReceipt. */
+const ZAP_RECEIPT_LAST_LOOK_MS = 3_500
 const PROOF_DELIVERY_HEARTBEAT_MS = Math.floor(
   ORDER_PROOF_DELIVERY_CLAIM_LEASE_MS / 3
 )
@@ -673,14 +675,16 @@ export async function observeOrderPublicZapReceipt(
       return
     }
 
-    const nowMs = Date.now()
-    const beforeDeadline = nowMs < lifecycle.zapReceiptObservationDeadline
-    const timeoutMs = beforeDeadline
-      ? Math.min(
-          ZAP_RECEIPT_SCAN_MS,
-          lifecycle.zapReceiptObservationDeadline - nowMs
-        )
-      : 0
+    // Near or after the deadline this is the last look before a timeout is
+    // recorded; it still gets the time of one relay read (receipts stay
+    // bounded by the deadline through receiptNotAfterSeconds).
+    const timeoutMs = Math.max(
+      ZAP_RECEIPT_LAST_LOOK_MS,
+      Math.min(
+        ZAP_RECEIPT_SCAN_MS,
+        lifecycle.zapReceiptObservationDeadline - Date.now()
+      )
+    )
     const receipt = await dependencies
       .waitForZapReceipt({
         zapRequestId: lifecycle.zapRequestId,
@@ -1647,8 +1651,9 @@ async function runOrderPaymentInternal(
               recipientPubkey: ctx.merchantPubkey,
               zapContent: ctx.zapContent,
               zapTargetAddress,
-              // Receipt relays are an explicit public payment policy. The shared
-              // There is intentionally no ambient relay pool.
+              // Receipt relays are an explicit public payment policy: only the
+              // configured zap relays. There is intentionally no ambient relay
+              // pool to add to them.
               explicitRelayUrls: [],
               zapRelayUrls: config.zapRelayUrls,
             },

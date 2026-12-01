@@ -1,3 +1,4 @@
+import type { LocalProductWriteFrontier } from "../../protocol/catalog"
 import { db } from "./database"
 
 /**
@@ -12,16 +13,28 @@ interface LocalProductCoordinateLockOptions {
   requestLock?: <T>(name: string, operation: () => Promise<T>) => Promise<T>
 }
 
-export async function readCurrentProductWriteRevision(
-  addressId: string
-): Promise<{
+export interface CurrentProductWriteRevision {
   eventId: string | null
   eventCreatedAt: number | null
   deletionCreatedAt: number
   exactEventDeleted: boolean
-}> {
-  const [frontier, cached, addressTombstone] = await Promise.all([
-    db.localProductWriteFrontiers.get(addressId),
+}
+
+export async function readCurrentProductWriteRevision(
+  addressId: string
+): Promise<CurrentProductWriteRevision> {
+  return currentProductWriteRevision(
+    addressId,
+    await db.localProductWriteFrontiers.get(addressId)
+  )
+}
+
+/** The current revision, given the coordinate's frontier row the caller already read. */
+export async function currentProductWriteRevision(
+  addressId: string,
+  frontier: LocalProductWriteFrontier | undefined
+): Promise<CurrentProductWriteRevision> {
+  const [cached, addressTombstone] = await Promise.all([
     db.products.get(addressId),
     db.productTombstones.get(`a:${addressId}`),
   ])

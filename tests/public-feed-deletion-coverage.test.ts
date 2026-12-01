@@ -36,6 +36,7 @@ import {
   closePublicRelayConnections,
   type PublicRelayReadSocket,
 } from "../packages/core/src/internal"
+import { stubFetch } from "./support/fetch-stub"
 
 const testDb = new ConduitDB(`feed-deletion-coverage-${crypto.randomUUID()}`, {
   indexedDB,
@@ -232,10 +233,10 @@ beforeEach(async () => {
     corePublicFallbackRelayUrls: feed,
   })
   globalThis.WebSocket = FixtureSocket as unknown as typeof WebSocket
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     unexpectedNetwork++
     throw new Error("Real fetch forbidden in deletion coverage fixture")
-  }) as typeof fetch
+  })
   __setCommerceTestOverrides({
     getRelayLists: async () => {
       relayListLookups++

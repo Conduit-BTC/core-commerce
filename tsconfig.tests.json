@@ -1,0 +1,31 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "jsx": "react-jsx",
+    "types": ["bun"],
+    "rootDirs": ["./conduit/shop", "./templates/shop"],
+    "paths": {
+      "@conduit/core": ["./packages/core/src"],
+      "@conduit/core/*": ["./packages/core/src/*"],
+      "@conduit/ui": ["./packages/ui/src"],
+      "@conduit/ui/*": ["./packages/ui/src/*"],
+      "react-dom/server": [
+        "./templates/shop/node_modules/@types/react-dom/server"
+      ],
+      "react-dom/client": [
+        "./templates/shop/node_modules/@types/react-dom/client"
+      ]
+    }
+  },
+  "include": [
+    "tests/**/*.ts",
+    "packages/core/tests/**/*.ts",
+    "scripts/support/**/*.ts",
+    "templates/shop/src/vite-env.d.ts"
+  ],
+  "exclude": ["tests/browser"]
+}

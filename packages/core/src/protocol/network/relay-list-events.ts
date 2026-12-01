@@ -4,7 +4,8 @@ import { EVENT_KINDS } from "../kernel"
 import { compareAccountNetworkRevisions } from "./account-network-evidence"
 import { isVerifiedNostrEvent, type VerifiedNostrEvent } from "../kernel"
 import { parseNip65RelayTags, type RelayPreference } from "./relay-list-codec"
-import { dedupeUrls, type RelayList } from "./cached-relay-list"
+import type { RelayList } from "./cached-relay-list"
+import { uniqueRelayUrls } from "./relay-url"
 
 export const RELAY_LIST_CACHE_TTL_MS = 24 * 60 * 60 * 1_000
 export const RELAY_LIST_FETCH_TIMEOUT_MS = 6_000
@@ -35,8 +36,8 @@ function preferencesToReadWrite(preferences: RelayPreference[]): {
     if (pref.writeEnabled) writes.push(pref.url)
   }
   return {
-    readRelayUrls: dedupeUrls(reads),
-    writeRelayUrls: dedupeUrls(writes),
+    readRelayUrls: uniqueRelayUrls(reads),
+    writeRelayUrls: uniqueRelayUrls(writes),
   }
 }
 
@@ -64,7 +65,7 @@ export function parseRelayListEvent(
     eventCreatedAt: event.created_at ?? 0,
     eventId: event.id,
     sourceRelayUrls: options?.sourceRelayUrls
-      ? dedupeUrls(options.sourceRelayUrls)
+      ? uniqueRelayUrls(options.sourceRelayUrls)
       : undefined,
     cachedAt: options?.cachedAt ?? Date.now(),
   }

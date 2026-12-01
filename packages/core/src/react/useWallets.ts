@@ -52,8 +52,9 @@ import {
 } from "../platform-web/storage/wallet-change-fallback"
 
 /**
- * Reuse a recent live NWC probe across sequential route mounts. Explicit
- * connects and payment attempts still perform their own live probes.
+ * Reuse a recent live NWC probe and balance read across sequential route
+ * mounts. Explicit connects, refreshes and payment attempts still ask the
+ * wallet themselves.
  */
 const NWC_MOUNT_WARM_MAX_AGE_MS = 30_000
 
@@ -324,7 +325,9 @@ export function useWallets(
             store,
             shouldContinue: current,
           })
-          if (current()) await session.refreshBalance()
+          // A balance read in the last 30 s (another route) is reused.
+          if (current())
+            await session.refreshBalanceIfStale(NWC_MOUNT_WARM_MAX_AGE_MS)
           if (changed && current()) {
             await refreshAfterCommittedWalletMutation()
           }

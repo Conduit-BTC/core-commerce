@@ -18,22 +18,18 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { clearProtectedReadAuthenticationSuppression } from "../engine/account/protected-read-authorization"
 import { getProductsByIds } from "../engine/catalog/commerce"
 import type { MerchantOrderAuthority } from "../engine/merchant/fulfilment/index"
-import {
-  deriveProtectedReadPresentationState,
-  prepareProtectedReadRefreshState,
-} from "../engine/runtime/protected-read-state"
+import { prepareProtectedReadRefreshState } from "../engine/runtime/protected-read-state"
 import { getProductImageCandidates } from "../protocol/catalog/product-event"
 import {
-  getMerchantConversationCommunication,
-  getMerchantOrderSummary,
   isMerchantConversationActiveFulfillment,
+  isMerchantConversationAwaitingInvoice,
   isMerchantGuestOrder,
 } from "../protocol/orders/merchant-order-phase"
 import { hasWebLN } from "../wallets/webln/webln"
 import { useAuth } from "./AuthContext"
 import { useConduitSession } from "./ConduitSessionContext"
 import { useBtcUsdRate } from "./useBtcUsdRate"
-import { useCommerceInbox } from "./useCommerceInbox"
+import { useCommerceInbox, useInboxOrdersReadState } from "./useCommerceInbox"
 import { useInboxDeclaration } from "./useInboxDeclaration"
 import { useProfile } from "./useProfile"
 import { useProfiles } from "./useProfiles"
@@ -42,7 +38,8 @@ import { useProfiles } from "./useProfiles"
  * The seller order query keys, shared by the seller order hooks. The
  * `merchantProducts` keys are also written by the merchant Products screen;
  * `allOrderProducts`, `acceptedInventoryForOrder` and `pendingInvoices` are
- * prefixes of the keys above them.
+ * prefixes of the keys above them (`acceptedInventoryForOrder` of both
+ * accepted-inventory keys).
  */
 export const merchantOrderQueryKeys = {
   orderProducts: (
@@ -64,14 +61,6 @@ export const merchantOrderQueryKeys = {
     "merchant-products-live",
     merchantPubkey ?? "none",
   ],
-  orderMessages: (merchantPubkey: string | null) => [
-    "merchant-order-messages",
-    merchantPubkey ?? "none",
-  ],
-  orderMessagesLive: (merchantPubkey: string | null) => [
-    "merchant-order-messages-live",
-    merchantPubkey ?? "none",
-  ],
   stockJournal: (
     merchantPubkey: string | null,
     orderId: string | undefined
@@ -81,12 +70,36 @@ export const merchantOrderQueryKeys = {
     orderId: string | undefined,
     orderMessageId: string | undefined
   ) => ["merchant-accepted-inventory", merchantPubkey, orderId, orderMessageId],
+  acceptedInventoryPublication: (
+    merchantPubkey: string | null,
+    orderId: string | undefined,
+    acceptedAt: number | undefined
+  ) => [
+    "merchant-accepted-inventory",
+    merchantPubkey,
+    orderId,
+    "publication",
+    acceptedAt,
+  ],
   acceptedInventoryForOrder: (merchantPubkey: string, orderId: string) => [
     "merchant-accepted-inventory",
     merchantPubkey,
     orderId,
   ],
-  pendingInvoice: (token: string) => ["merchant-pending-invoice", token],
+  pendingInvoice: (
+    scope: {
+      merchantPubkey: string
+      buyerPubkey: string
+      orderId: string
+    } | null,
+    invoiceMessageIds: string[]
+  ) => [
+    "merchant-pending-invoice",
+    scope?.merchantPubkey,
+    scope?.buyerPubkey,
+    scope?.orderId,
+    invoiceMessageIds,
+  ],
   pendingInvoices: () => ["merchant-pending-invoice"],
 }
 
@@ -214,9 +227,24 @@ export function useMerchantOrders() {
     [ordersQuery.data]
   )
   const ordersMeta = ordersQuery.data?.meta
-  const protectedOrdersReadState = deriveProtectedReadPresentationState({
+  const { retryRead } = inbox
+  const decryptFailureCount = ordersMeta?.decryptFailures?.length ?? 0
+  /**
+   * The read notice's Retry: reads again as Refresh does and, when it counts
+   * order updates that could not be opened, opens them again (known issues
+   * batch 22: a read alone left them unopened).
+   */
+  const retryOrdersRead = useCallback(async () => {
+    if (!signerConnected || !pubkey) return
+    clearProtectedReadAuthenticationSuppression(pubkey)
+    await retryRead(decryptFailureCount > 0)
+  }, [decryptFailureCount, pubkey, retryRead, signerConnected])
+  const protectedOrdersReadState = useInboxOrdersReadState({
+    principal: pubkey,
+    signerConnected,
+    snapshot: inbox.snapshot,
     visibleCount: conversations.length,
-    pending: signerConnected && ordersQuery.isPending,
+    isPending: ordersQuery.isPending,
     error: ordersQuery.error,
     meta: ordersMeta,
   })
@@ -332,22 +360,7 @@ export function useMerchantOrders() {
   }, [orderProductsQuery.data])
 
   const awaitingInvoiceCount = useMemo(
-    () =>
-      conversations.filter((conversation) => {
-        const summary = getMerchantOrderSummary(conversation)
-        if (
-          getMerchantConversationCommunication(conversation) !==
-          "nostr_replyable"
-        ) {
-          return false
-        }
-        return (
-          !summary.invoiceSent &&
-          !summary.paymentProofReceived &&
-          !summary.externalPaymentReportReceived &&
-          !summary.paymentConfirmed
-        )
-      }).length,
+    () => conversations.filter(isMerchantConversationAwaitingInvoice).length,
     [conversations]
   )
   const activeFulfillmentCount = useMemo(
@@ -357,17 +370,6 @@ export function useMerchantOrders() {
       ).length,
     [conversations]
   )
-
-  const invalidateOrderQueries = useCallback(async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: merchantOrderQueryKeys.orderMessages(pubkey),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: merchantOrderQueryKeys.orderMessagesLive(pubkey),
-      }),
-    ])
-  }, [pubkey, queryClient])
 
   const invalidateProductQueries = useCallback(async () => {
     await Promise.all([
@@ -415,6 +417,8 @@ export function useMerchantOrders() {
     ordersRefreshState,
     protectedOrderCountsUnavailable,
     handleRefresh,
+    decryptFailureCount,
+    retryOrdersRead,
     buyerProfilesQuery,
     buyerProfiles,
     orderProductsQuery,
@@ -422,7 +426,6 @@ export function useMerchantOrders() {
     productSearchIndex,
     awaitingInvoiceCount,
     activeFulfillmentCount,
-    invalidateOrderQueries,
     invalidateProductQueries,
   }
 }

@@ -26,6 +26,7 @@ import {
   getProductDetail,
   getProductsByIds,
 } from "../src/internal"
+import { stubFetch } from "../../../tests/support/fetch-stub"
 
 const testDb = new ConduitDB(`product-detail-reads-${crypto.randomUUID()}`, {
   indexedDB,
@@ -136,10 +137,10 @@ beforeEach(async () => {
   await testDb.products.clear()
   await testDb.productTombstones.clear()
   networkAttempts = 0
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     networkAttempts++
     throw new Error("External fetch forbidden in product-detail fixtures")
-  }) as typeof fetch
+  })
   globalThis.WebSocket = class {
     constructor() {
       networkAttempts++

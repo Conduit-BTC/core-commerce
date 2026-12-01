@@ -9,13 +9,13 @@ import {
   getMerchantAddedAt,
   hasStrictlyNewerProductRevision,
   materializeLines,
+  removeAllocatedBatches,
   sanitizeCartItemImage,
   selectCartItemSnapshot,
   takeId,
   type CanonicalCartRecord,
   type CartLine,
   type CartMutationResult,
-  type CartPurchaseClaim,
   type RecordMutation,
 } from "../../protocol/cart/cart-repository-rules"
 import { orderItemFulfillmentSchema } from "../../protocol/orders/order-schema"
@@ -55,32 +55,6 @@ function appendBatch(
   quantity: number
 ): void {
   line.batches.push({ id: takeId(record, "batch"), quantity })
-}
-
-function removeAllocatedBatches(
-  record: CanonicalCartRecord,
-  allocations: CartPurchaseClaim["allocations"]
-): boolean {
-  let changed = false
-  for (const allocation of allocations) {
-    const lineIndex = record.lines.findIndex(
-      (line) => line.id === allocation.lineId
-    )
-    if (lineIndex < 0) continue
-    const line = record.lines[lineIndex]!
-    const quantityByBatch = new Map(
-      allocation.batches.map((batch) => [batch.id, batch.quantity])
-    )
-    line.batches = line.batches.flatMap((batch) => {
-      const consumed = quantityByBatch.get(batch.id) ?? 0
-      if (consumed <= 0) return [batch]
-      changed = true
-      const remaining = batch.quantity - consumed
-      return remaining > 0 ? [{ ...batch, quantity: remaining }] : []
-    })
-    if (line.batches.length === 0) record.lines.splice(lineIndex, 1)
-  }
-  return changed
 }
 
 function productQuantity(
@@ -312,13 +286,4 @@ export function clearCartRepositoryPurchase(
       }))
     return (record) => removeAllocatedBatches(record, allocations)
   })
-}
-
-export function consumeCartPurchase(
-  claim: CartPurchaseClaim
-): Promise<CartMutationResult> {
-  return mutateCartWithFactory(
-    () => (record) => removeAllocatedBatches(record, claim.allocations),
-    false
-  )
 }

@@ -2,7 +2,7 @@
 // submit validation with focus on the first invalid field, the private inbox
 // setup, the checkout scope rebuilt every render, order first (placeOrder)
 // and pay now (payNow) over the checkout workflow, and the zap out armed in
-// the cart HUD: its intent read once, and the gate that starts pay now.
+// the cart HUD: each intent read once, and the gate that starts pay now.
 //
 // The checkout screen calls this hook last. payNowRef is written during
 // render, so the zap out gate calls the latest payNow. paymentInFlightRef is
@@ -11,16 +11,18 @@
 // stable, so each deps array is the one the screen had; the lint rule cannot
 // see that across hooks and is silenced on those lines.
 import { useEffect } from "react"
-import { config } from "../config"
 import {
   payCheckoutNow,
   placeCheckoutOrder,
   type CheckoutScope,
 } from "../engine/shop/checkout-session/index"
 import { consumeHudZapIntent } from "../engine/shop/hud-zap-intent"
-import { getBtcUsdRateQueryKey } from "../platform-web/rates/btc-usd-rate"
 import { writeCheckoutShippingSession } from "../platform-web/storage/checkout-session-store"
-import { deriveCheckoutAutoZapState } from "../protocol/checkout/checkout-eligibility"
+import {
+  checkoutMessageText,
+  deriveCheckoutAutoZapState,
+  type CheckoutMessage,
+} from "../protocol/checkout/checkout-eligibility"
 import {
   SHIPPING_VALIDATION_FIELDS,
   isValidationField,
@@ -45,9 +47,30 @@ import {
 import type { CheckoutOffer } from "./useCheckoutOffer"
 import type { CheckoutSession } from "./useCheckoutSession"
 
+/** The delivery form's input ids when the screen passes none. */
+const DEFAULT_SHIPPING_FIELD_IDS: Record<ShippingFieldKey, string> = {
+  country: "ship-country",
+  firstName: "ship-first-name",
+  lastName: "ship-last-name",
+  street: "ship-street",
+  postalCode: "ship-postal",
+  city: "ship-city",
+  state: "ship-state",
+  email: "ship-email",
+  phone: "ship-phone",
+}
+
+/**
+ * `shippingFieldIds` are the ids of the screen's delivery inputs, by field:
+ * the submit check focuses the first invalid field (in core's field order)
+ * by its id. A field the screen leaves out keeps its default id.
+ */
 export function useCheckoutActions(
   checkoutSession: CheckoutSession,
-  offer: CheckoutOffer
+  offer: CheckoutOffer,
+  {
+    shippingFieldIds,
+  }: { shippingFieldIds?: Partial<Record<ShippingFieldKey, string>> } = {}
 ) {
   const {
     search,
@@ -170,12 +193,6 @@ export function useCheckoutActions(
 
   function validateCheckoutDetailsForSubmit(): boolean {
     if (!requiresCheckoutDetailsStep) return true
-    if (checkoutEvidenceIsChecking) {
-      setError(
-        `Wait while ${config.app.name} checks current product and fulfillment evidence.`
-      )
-      return false
-    }
     if (checkoutAvailabilityMessage) {
       setError(checkoutAvailabilityMessage)
       return false
@@ -192,19 +209,11 @@ export function useCheckoutActions(
       setError(blockingMessage)
       const firstField = errors[0]?.field
       if (firstField) {
+        const fieldId =
+          shippingFieldIds?.[firstField] ??
+          DEFAULT_SHIPPING_FIELD_IDS[firstField]
         window.requestAnimationFrame(() => {
-          const fieldId: Record<ShippingFieldKey, string> = {
-            country: "ship-country",
-            firstName: "ship-first-name",
-            lastName: "ship-last-name",
-            street: "ship-street",
-            postalCode: "ship-postal",
-            city: "ship-city",
-            state: "ship-state",
-            email: "ship-email",
-            phone: "ship-phone",
-          }
-          document.getElementById(fieldId[firstField])?.focus()
+          document.getElementById(fieldId)?.focus()
         })
       }
       return false
@@ -305,9 +314,6 @@ export function useCheckoutActions(
     ensureBuyerPrivateInbox,
     getFreshLnurlMetadata,
     hasWebLN,
-    showReviewedRate: (rate) => {
-      queryClient.setQueryData(getBtcUsdRateQueryKey(), rate)
-    },
     refreshShippingOptions: () => {
       void queryClient.invalidateQueries({
         queryKey: ["canonicalShippingOptions"],
@@ -321,15 +327,9 @@ export function useCheckoutActions(
   // ─── Fast zap path ───────────────────────────────────────────────────────
 
   /**
-   * Reuses the shared LNURL preflight result while it is inside its lease and
-   * bound to the same Lightning address; otherwise fetches fresh metadata.
-   * The payment attempt therefore refetches only when the cached evidence is
-   * absent, expired, or changed rather than unconditionally at every layer.
-   */
-  /**
    * Payment-time metadata read. Reuses the shared preflight cache entry while
-   * it is fresh and otherwise makes one direct request with no retry, so the
-   * amount-range and public-zap checks below always run on current metadata.
+   * it is fresh and otherwise makes one direct request with no retry, so pay
+   * now's amount-range and public-zap checks run on current metadata.
    */
   async function getFreshLnurlMetadata(
     lud16: string
@@ -349,13 +349,16 @@ export function useCheckoutActions(
   ): Promise<void> => payCheckoutNow(checkoutScope, zapAuthorization)
 
   payNowRef.current = payNow
+  // An armed zap out is taken once (consumeHudZapIntent forgets it), so a
+  // new one starts its own attempt, even on this mounted checkout.
   useEffect(() => {
-    if (search.intent !== "zap" || autoZapStartedRef.current) return
+    if (search.intent !== "zap") return
     const authorization = consumeHudZapIntent(
       selectedMerchant,
       selectedPurchase?.id
     )
     if (authorization) {
+      autoZapStartedRef.current = false
       autoZapAuthorizationGenerationRef.current = authGeneration
       setAutoZapAuthorization(authorization)
     }
@@ -398,14 +401,13 @@ export function useCheckoutActions(
     })
 
   useEffect(() => {
+    if (!autoZapAuthorization || autoZapStartedRef.current) return
+    // A lost signer or another sign-in drops an armed zap out at once, even
+    // while checkout is still resolving what it needs to pay.
     if (
-      !autoZapAuthorization ||
-      autoZapStartedRef.current ||
-      autoZapInputsResolving
+      !signerConnected ||
+      autoZapAuthorizationGenerationRef.current !== authGeneration
     ) {
-      return
-    }
-    if (!signerConnected) {
       autoZapAuthorizationGenerationRef.current = null
       setAutoZapAuthorization(null)
       setError(
@@ -413,14 +415,7 @@ export function useCheckoutActions(
       )
       return
     }
-    if (autoZapAuthorizationGenerationRef.current !== authGeneration) {
-      autoZapAuthorizationGenerationRef.current = null
-      setAutoZapAuthorization(null)
-      setError(
-        "Signer recovery interrupted zap out. Review checkout and hold again after reconnecting."
-      )
-      return
-    }
+    if (autoZapInputsResolving) return
     if (hasUnavailableCheckoutItems) {
       setAutoZapAuthorization(null)
       setError(
@@ -486,5 +481,11 @@ export function useCheckoutActions(
     payNow,
     autoZapInputsResolving,
     checkoutFlowBlockingMessage,
+    /**
+     * A message as the buyer reads it: its fallback points to order first
+     * only where the app offers that flow (config.checkout.flows).
+     */
+    renderCheckoutMessage: (message: CheckoutMessage) =>
+      checkoutMessageText(message, orderFirstOffered),
   }
 }

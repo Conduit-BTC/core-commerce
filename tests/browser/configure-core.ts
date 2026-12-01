@@ -9,8 +9,8 @@
 // Vite only replaces direct property access (import.meta.env.VITE_FOO), so
 // each variable is named in full.
 import { configureConduitApp } from "../../packages/core/src/config"
-import marketSettings from "../../apps/market/shop.config"
-import { MARKET_MERCHANT_PUBKEYS } from "../../apps/market/src/lib/marketMerchants"
+import conduitSettings from "../../conduit/sell/sell.config"
+import conduitCuratedSellers from "../../conduit/shop/src/data/market-merchants.json"
 
 export const conduitConfig = configureConduitApp({
   mode: import.meta.env.MODE ?? "",
@@ -38,11 +38,13 @@ export const conduitConfig = configureConduitApp({
   checkoutPricingPolicy: import.meta.env.VITE_CHECKOUT_PRICING_POLICY ?? "",
   runtimeHostname:
     typeof window === "undefined" ? null : window.location.hostname,
-  // The buyer app's identity and curated seller list, passed the way
-  // apps/market/src/env.ts passes them: this harness mounts the buyer hooks
-  // that read them from config.
+  // Conduit's identity and curated seller list, passed the way the shop's
+  // src/env.ts passes them: this harness mounts the buyer hooks that read
+  // them from config. The identity is the same in Conduit's shop and seller
+  // settings (tests/store-identity.test.ts); it is read from the seller's
+  // copy, which imports nothing the overlay does not have.
   settings: {
-    app: marketSettings.app,
-    catalog: { curatedMerchantPubkeys: MARKET_MERCHANT_PUBKEYS },
+    app: conduitSettings.app,
+    catalog: { curatedMerchantPubkeys: conduitCuratedSellers },
   },
 })

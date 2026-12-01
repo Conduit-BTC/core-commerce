@@ -133,8 +133,74 @@ function buildMerchantOrderRumor(
   return rumor
 }
 
+const DELIVERY_RECIPIENTS: Record<MerchantOrderDelivery, string> = {
+  buyer_and_self: "the buyer and your own records",
+  self_only: "your own records only",
+}
+
+interface SavedPaidConfirmation {
+  version: number
+  intent: unknown
+  delivery: MerchantOrderDelivery
+  rumor: PrivateMessageEvent
+}
+
+function savedPaidUpdateRefused(reason: string): Error {
+  return new Error(
+    `This order's saved paid update ${reason}, so it was not sent again.`
+  )
+}
+
+/** Why the saved confirmation cannot be sent for this input; null when it can. */
+function getSavedPaidConfirmationConflict(
+  saved: SavedPaidConfirmation,
+  intent: unknown[],
+  input: PublishMerchantOrderMessageInput
+): string | null {
+  try {
+    const rumor = saved.rumor
+    const payload = JSON.parse(rumor.content)
+    if (saved.version !== 1)
+      return "was saved in a format this version cannot read"
+    if (saved.delivery !== "buyer_and_self" && saved.delivery !== "self_only")
+      return "could not be read"
+    if (JSON.stringify(saved.intent) !== JSON.stringify(intent))
+      return "is for a different order, invoice or amount"
+    if (
+      rumor.pubkey !== input.merchantPubkey ||
+      rumor.kind !== EVENT_KINDS.ORDER ||
+      !Number.isSafeInteger(rumor.created_at) ||
+      !Number.isSafeInteger(payload.createdAt) ||
+      payload.createdAt < 0 ||
+      rumor.created_at !== Math.floor(payload.createdAt / 1000) ||
+      rumor.id !==
+        getEventHash({ ...rumor, kind: 16, created_at: rumor.created_at! })
+    )
+      return "is damaged"
+    if (
+      JSON.stringify(rumor.tags) !==
+      JSON.stringify(buildMerchantOrderRumorTags(input))
+    )
+      return "has different tags from this update"
+    if (
+      JSON.stringify(payload) !==
+      JSON.stringify({
+        ...input.payload,
+        orderId: input.orderId,
+        merchantPubkey: input.merchantPubkey,
+        buyerPubkey: input.buyerPubkey,
+        createdAt: payload.createdAt,
+      })
+    )
+      return "has different contents from this update"
+    return null
+  } catch {
+    return "could not be read"
+  }
+}
+
 /** Preserve one logical confirmation; the transport owner still stages/replays wraps. */
-async function getPaidInvoiceConfirmationRumor(
+export async function getPaidInvoiceConfirmationRumor(
   input: PublishMerchantOrderMessageInput,
   store: CommerceInboxStore,
   assertCurrent: () => void
@@ -188,55 +254,28 @@ async function getPaidInvoiceConfirmationRumor(
     )
   }
   assertCurrent()
-  if (
-    row.kind !== "merchant_paid_confirmation" ||
-    row.accountPubkey !== store.principal
-  )
-    throw new Error("Saved paid confirmation binding changed")
+  if (row.kind !== "merchant_paid_confirmation")
+    throw savedPaidUpdateRefused("is stored as a different kind of record")
+  if (row.accountPubkey !== store.principal)
+    throw savedPaidUpdateRefused("belongs to another account")
   const saved = await store
-    .open<{
-      version: number
-      intent: unknown
-      delivery: MerchantOrderDelivery
-      rumor: PrivateMessageEvent
-    }>(row.value, logicalId)
+    .open<SavedPaidConfirmation>(row.value, logicalId)
     .catch(() => {
       assertCurrent()
-      throw new Error("Saved paid confirmation binding changed")
+      throw savedPaidUpdateRefused("could not be read")
     })
   assertCurrent()
-  try {
-    const rumor = saved.rumor
-    const payload = JSON.parse(rumor.content)
-    if (
-      saved.version !== 1 ||
-      JSON.stringify(saved.intent) !== JSON.stringify(intent) ||
-      saved.delivery !== input.delivery ||
-      rumor.pubkey !== input.merchantPubkey ||
-      rumor.kind !== EVENT_KINDS.ORDER ||
-      !Number.isSafeInteger(rumor.created_at) ||
-      !Number.isSafeInteger(payload.createdAt) ||
-      payload.createdAt < 0 ||
-      rumor.created_at !== Math.floor(payload.createdAt / 1000) ||
-      JSON.stringify(rumor.tags) !==
-        JSON.stringify(buildMerchantOrderRumorTags(input)) ||
-      rumor.id !==
-        getEventHash({ ...rumor, kind: 16, created_at: rumor.created_at! }) ||
-      JSON.stringify(payload) !==
-        JSON.stringify({
-          ...input.payload,
-          orderId: input.orderId,
-          merchantPubkey: input.merchantPubkey,
-          buyerPubkey: input.buyerPubkey,
-          createdAt: payload.createdAt,
-        })
+  // Never replace an unreadable/conflicting operation with a fresh timestamp.
+  const conflict = getSavedPaidConfirmationConflict(saved, intent, input)
+  if (conflict) throw savedPaidUpdateRefused(conflict)
+  // The mode follows the buyer's signed order, so it does not change for an
+  // order, and the saved send is bound to the recipients it was staged for.
+  // Another mode is refused: re-signing would be a second paid confirmation.
+  if (saved.delivery !== input.delivery)
+    throw new Error(
+      `This order's paid update is saved for ${DELIVERY_RECIPIENTS[saved.delivery]}, not ${DELIVERY_RECIPIENTS[input.delivery]}, so it was not sent again.`
     )
-      throw new Error("Invalid checkpoint")
-    return rumor
-  } catch {
-    // Never replace an unreadable/conflicting operation with a fresh timestamp.
-    throw new Error("Saved paid confirmation binding changed")
-  }
+  return saved.rumor
 }
 
 export async function publishMerchantOrderMessage(

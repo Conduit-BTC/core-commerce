@@ -52,7 +52,6 @@ export function useMerchantOrderActions(
     isCurrentOrderAction,
     queryClient,
     weblnAvailable,
-    invalidateOrderQueries,
   } = orders
   const {
     selected,
@@ -90,6 +89,7 @@ export function useMerchantOrderActions(
     setReopenConfirmation,
     setReopenConfirmationError,
     setPaymentConfirmationTarget,
+    paymentPriceWarning,
   } = order.dialogs
   const {
     buyerInboxKnown,
@@ -131,9 +131,6 @@ export function useMerchantOrderActions(
       setInvoice("")
       setInvoiceNote("")
       flash("Invoice generated and sent to the buyer's relay")
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted invoice history")
-      )
     },
     onSettled: async () => {
       try {
@@ -167,9 +164,6 @@ export function useMerchantOrderActions(
       )
         return
       flash("Saved invoice sent to the buyer's relay")
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted invoice history")
-      )
     },
     onSettled: async () => {
       try {
@@ -183,8 +177,11 @@ export function useMerchantOrderActions(
   })
 
   const confirmPaymentMutation = useMutation({
-    mutationFn: (input: MerchantPaymentConfirmationInput) =>
-      confirmMerchantOrderPayment(orderScope, input),
+    mutationFn: ({
+      buyerQuoteAccepted,
+      ...input
+    }: MerchantPaymentConfirmationInput & { buyerQuoteAccepted: boolean }) =>
+      confirmMerchantOrderPayment(orderScope, input, { buyerQuoteAccepted }),
     onSuccess: ({ authority, result }, input) => {
       if (result.delivery)
         setAcceptedOrderNotice({
@@ -205,9 +202,6 @@ export function useMerchantOrderActions(
         return
 
       if (selected?.orderId === input.orderId) flash("Payment confirmed.")
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted payment confirmation")
-      )
     },
   })
 
@@ -243,9 +237,6 @@ export function useMerchantOrderActions(
           ? "Status update sent to buyer"
           : "Status recorded"
       )
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted status update")
-      )
     },
   })
 
@@ -275,9 +266,6 @@ export function useMerchantOrderActions(
         input.delivery === "buyer_and_self"
           ? "Reopen update submitted for buyer delivery"
           : "Reopen update recorded in your encrypted order history"
-      )
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted reopen update")
       )
     },
   })
@@ -329,9 +317,6 @@ export function useMerchantOrderActions(
           ? "Shipping update sent to buyer"
           : "Shipping update recorded"
       )
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted shipping update")
-      )
     },
   })
 
@@ -357,9 +342,6 @@ export function useMerchantOrderActions(
         return
       setReplyNote((current) => (current === content ? "" : current))
       flash("Message sent to buyer")
-      void invalidateOrderQueries().catch(() =>
-        console.warn("Could not refresh accepted reply history")
-      )
     },
   })
 
@@ -367,6 +349,7 @@ export function useMerchantOrderActions(
     !hasAccount ||
     stockUpdateMutation.isPending ||
     confirmPaymentMutation.isPending ||
+    retryInventoryMutation.isPending ||
     reopenOrderMutation.isPending ||
     isMerchantOrderActionSurfacePending({
       generateInvoice: createInvoiceMutation.isPending,
@@ -389,6 +372,7 @@ export function useMerchantOrderActions(
     createInvoiceMutation.reset()
     retryInvoiceMutation.reset()
     confirmPaymentMutation.reset()
+    retryInventoryMutation.reset()
     advanceStatusMutation.reset()
     reopenOrderMutation.reset()
     shippingMutation.reset()
@@ -400,6 +384,7 @@ export function useMerchantOrderActions(
     createInvoiceMutation,
     noteMutation,
     reopenOrderMutation,
+    retryInventoryMutation,
     retryInvoiceMutation,
     shippingMutation,
     signerReadiness,
@@ -465,6 +450,8 @@ export function useMerchantOrderActions(
       orderId: paymentConfirmationSelection.orderId,
       delivery: operationalDelivery,
       order: selectedOrder,
+      // Only with the warning the dialog showed when the merchant confirmed.
+      buyerQuoteAccepted: paymentPriceWarning !== null,
     })
     setPaymentConfirmationTarget(null)
   }

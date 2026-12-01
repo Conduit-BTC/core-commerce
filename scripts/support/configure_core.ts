@@ -3,11 +3,15 @@
 // scripts/. Import it before anything else from core.
 //
 // It applies the first-party Conduit settings with the same VITE_* overrides
-// the apps accept, read from the process environment, and the apps' identity
-// (name, addresses, client tag) and tip settings from the buyer app's store
-// settings; core's own defaults are neutral (tips off).
+// the apps accept, read from the process environment, and Conduit's identity
+// (name, addresses, client tag) and tip settings; core's own defaults are
+// neutral (tips off). They come from Conduit's seller-app settings
+// (conduit/sell/sell.config.ts), which hold the same values as its shop
+// settings (tests/store-identity.test.ts checks it): conduit/shop/shop.config.ts
+// imports the curated seller list through a module only the made app has
+// (see scripts/conduit/make_apps.ts).
 import { configureConduitApp } from "../../packages/core/src/config"
-import marketSettings from "../../apps/market/shop.config"
+import conduitSettings from "../../conduit/sell/sell.config"
 
 const env = (name: string): string => process.env[name] ?? ""
 
@@ -33,5 +37,15 @@ configureConduitApp({
   nip89MerchantDTag: env("VITE_NIP89_MERCHANT_D_TAG") || "conduit-merchant",
   checkoutPricingPolicy: env("VITE_CHECKOUT_PRICING_POLICY"),
   runtimeHostname: null,
-  settings: { app: marketSettings.app, tips: marketSettings.tips },
+  localKeySigner: env("VITE_ENABLE_LOCAL_KEY_SIGNER"),
+  btcUsdRate: env("VITE_BTC_USD_RATE"),
+  fiatUsdRates: env("VITE_FIAT_USD_RATES"),
+  appVersion: env("VITE_APP_VERSION"),
+  buildCommit: env("VITE_BUILD_COMMIT"),
+  buildBranch: env("VITE_BUILD_BRANCH"),
+  buildTime: env("VITE_BUILD_TIME"),
+  sourceUrl: env("VITE_SOURCE_URL"),
+  releaseChannel: env("VITE_RELEASE_CHANNEL"),
+  publicConfigDigest: env("VITE_PUBLIC_CONFIG_DIGEST"),
+  settings: { app: conduitSettings.app, tips: conduitSettings.tips },
 })

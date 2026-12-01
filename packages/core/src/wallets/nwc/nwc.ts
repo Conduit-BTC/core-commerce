@@ -117,10 +117,24 @@ type NwcClientLike = {
 
 type NwcClientFactory = (connection: NwcConnection) => NwcClientLike
 
-const testNwcClientFactory: NwcClientFactory | null = null
+let testNwcClientFactory: NwcClientFactory | null = null
+
+/** Test-only: replace the SDK client, so no relay is opened. */
+export const __nwcTestInternals = {
+  __setClientFactory(factory: NwcClientFactory | null): void {
+    testNwcClientFactory = factory
+  },
+}
 
 const NWC_PROBE_RELAY_CONNECT_TIMEOUTS_MS = [10_000] as const
 const NWC_PAYMENT_RELAY_CONNECT_TIMEOUTS_MS = [10_000, 15_000, 20_000] as const
+/**
+ * What the seller sees when none of the wallet's relays answers. Never the
+ * transport's own text, which differs by browser ("No Promise in Promise.any
+ * was resolved") and says nothing the seller can act on.
+ */
+const NWC_RELAY_UNREACHABLE_MESSAGE =
+  "Couldn't reach this wallet's relay. Try again in a moment."
 
 /**
  * Parse a nostr+walletconnect:// URI into its components.
@@ -469,21 +483,18 @@ async function createPreparedNwcClient(
     mode === "payment"
       ? NWC_PAYMENT_RELAY_CONNECT_TIMEOUTS_MS
       : NWC_PROBE_RELAY_CONNECT_TIMEOUTS_MS
-  let lastError: unknown
-
   for (const timeoutMs of timeouts) {
     const client = createNwcClient(connection)
 
     try {
       await connectNwcRelaysBeforeRequest(client, connection, timeoutMs)
       return client
-    } catch (error) {
-      lastError = error
+    } catch {
       client.close()
     }
   }
 
-  throw toNwcRelayConnectionError(lastError)
+  throw new Error(NWC_RELAY_UNREACHABLE_MESSAGE)
 }
 
 async function connectNwcRelaysBeforeRequest(
@@ -508,16 +519,6 @@ async function connectNwcRelaysBeforeRequest(
     timeoutMs + 1_000,
     "relay_connect"
   )
-}
-
-function toNwcRelayConnectionError(error: unknown): Error {
-  const detail =
-    error instanceof Error &&
-    error.message &&
-    error.message !== "All promises were rejected"
-      ? ` ${error.message}`
-      : ""
-  return new Error(`Failed to connect to NWC relay(s).${detail}`.trim())
 }
 
 async function withNwcTimeout<T>(
@@ -546,7 +547,7 @@ function normalizeNwcError(error: unknown): Error {
     error instanceof Nip47NetworkError ||
     error instanceof Nip47PublishError
   ) {
-    return new Error("Failed to connect to NWC relay(s).")
+    return new Error(NWC_RELAY_UNREACHABLE_MESSAGE)
   }
 
   if (isNwcTimeoutError(error)) {

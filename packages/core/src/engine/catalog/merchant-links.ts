@@ -11,9 +11,5 @@ export function inferMerchantOrigin(
     ? undefined
     : window.location
 ): string | null {
-  return inferConduitAppOrigin(
-    "merchant",
-    location,
-    import.meta.env.VITE_BUILD_BRANCH
-  )
+  return inferConduitAppOrigin("merchant", location)
 }

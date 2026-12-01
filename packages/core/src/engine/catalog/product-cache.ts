@@ -1,7 +1,7 @@
 import type { CachedProduct, CachedProductTombstone } from "../../db"
 import {
   selectCachedProductTombstoneUpdates,
-  uniqueStrings,
+  uniqueTrimmedStrings,
 } from "../../protocol/catalog/cached-product-tombstone"
 import {
   bulkGetCachedProductRows,
@@ -234,7 +234,7 @@ function fromCachedProduct(row: CachedProduct): CommerceProductRecord {
     cachedAddress.dTag === row.dTag
       ? row.dTag
       : null
-  const sourceRelayUrls = uniqueStrings([
+  const sourceRelayUrls = uniqueTrimmedStrings([
     ...(row.sourceRelayUrls ?? []),
     ...(volatileProductSourceRelayUrls.get(product.id) ?? []),
   ])
@@ -306,8 +306,11 @@ async function loadRawCachedProducts(
 
   // Perspective catalog reads scope to a known author set; hit the `pubkey`
   // index instead of scanning + filtering the whole products table in JS.
-  if (authorPubkeys && authorPubkeys.length > 0) {
-    return await loadCachedProductRowsByAuthorPubkeys(authorPubkeys)
+  // An empty author set selects nothing.
+  if (authorPubkeys) {
+    return authorPubkeys.length > 0
+      ? await loadCachedProductRowsByAuthorPubkeys(authorPubkeys)
+      : []
   }
 
   return await loadAllCachedProductRows()
@@ -361,7 +364,7 @@ function selectCachedProductUpdates(
     const candidateWins = shouldReplaceCachedProduct(existing, row)
     const winner = candidateWins ? row : existing
     const loser = candidateWins ? existing : row
-    const sourceRelayUrls = uniqueStrings([
+    const sourceRelayUrls = uniqueTrimmedStrings([
       ...(winner.sourceRelayUrls ?? []),
       ...(loser.sourceRelayUrls ?? []),
     ])
@@ -401,7 +404,6 @@ async function storeCachedProducts(rows: CachedProduct[]): Promise<void> {
         ...existingRows.filter((row) => ids.has(row.id)),
         ...rowsToStore,
       ]
-      retainLocalProductRevisionEvidence(selectedRows)
       if (rowsToStore.length > 0)
         await productCacheTestOverrides.putCachedProducts(rowsToStore)
     } else {
@@ -418,7 +420,7 @@ async function storeCachedProducts(rows: CachedProduct[]): Promise<void> {
         const selection = { selectedRows }
         try {
           stored = await storeCachedProductsTransaction(
-            { selectCachedProductUpdates, retainLocalProductRevisionEvidence },
+            { selectCachedProductUpdates },
             ids,
             expected,
             rows,
@@ -431,6 +433,9 @@ async function storeCachedProducts(rows: CachedProduct[]): Promise<void> {
       }
       if (!stored) throw new Error("Product cache changed during verification")
     }
+    // Observers hear of a revision only once it is stored. A failed write
+    // still reaches them below, as retained failed-save evidence.
+    retainLocalProductRevisionEvidence(selectedRows)
     for (const row of selectedRows) {
       const pending = volatileProductRevisionRows.get(row.id)
       if (pending && shouldReplaceCachedProduct(pending, row)) {
@@ -478,7 +483,7 @@ async function flushVolatileProductSourceRelayUrls(
       {
         row: {
           ...row,
-          sourceRelayUrls: uniqueStrings([
+          sourceRelayUrls: uniqueTrimmedStrings([
             ...(row.sourceRelayUrls ?? []),
             ...pendingRelayUrls,
           ]),
@@ -567,6 +572,9 @@ async function loadCachedProductTombstones(
   const result: CachedProductTombstone[] = []
   for (const row of rows) {
     if (!row.signedEvent) continue
+    // Shipping tombstones share the table; their ids never match a product
+    // tombstone, so they are left out before any signature check.
+    if (!row.id.startsWith("a:") && !row.id.startsWith("e:")) continue
     const admission = await admitPublicEvent(row.signedEvent)
     if (admission.status === "unavailable" || admission.status === "cancelled")
       throw new Error("Stored deletion verification unavailable")
@@ -600,8 +608,10 @@ async function loadRawCachedProductTombstones(
     return await loadCachedProductTombstoneRowsByMerchantPubkey(merchantPubkey)
   }
 
-  if (authorPubkeys && authorPubkeys.length > 0) {
-    return await loadCachedProductTombstoneRowsByAuthorPubkeys(authorPubkeys)
+  if (authorPubkeys) {
+    return authorPubkeys.length > 0
+      ? await loadCachedProductTombstoneRowsByAuthorPubkeys(authorPubkeys)
+      : []
   }
 
   return await loadAllCachedProductTombstoneRows()
@@ -980,10 +990,8 @@ export async function getLocalProductDeletionTimestamps(
   merchantPubkey?: string,
   authorPubkeys?: readonly string[]
 ): Promise<DeletionTimestamps> {
-  const authorSet =
-    authorPubkeys && authorPubkeys.length > 0
-      ? new Set(authorPubkeys)
-      : undefined
+  // An empty author list selects nothing here too, as in storage.
+  const authorSet = authorPubkeys ? new Set(authorPubkeys) : undefined
   const volatileRows = Array.from(volatileProductTombstones.values()).filter(
     (row) =>
       (!merchantPubkey || row.pubkey === merchantPubkey) &&
@@ -1036,11 +1044,11 @@ export async function cacheSignedProductListingEvent(
   const [record] = dedupeProductEvents([event])
   if (!record) throw new Error("Could not parse signed product listing event")
 
-  const sourceRelayUrls = uniqueStrings(record.sourceRelayUrls ?? [])
+  const sourceRelayUrls = uniqueTrimmedStrings(record.sourceRelayUrls ?? [])
   if (sourceRelayUrls.length > 0) {
     volatileProductSourceRelayUrls.set(
       record.addressId,
-      uniqueStrings([
+      uniqueTrimmedStrings([
         ...(volatileProductSourceRelayUrls.get(record.addressId) ?? []),
         ...sourceRelayUrls,
       ])
@@ -1153,7 +1161,7 @@ export async function getCachedExactProductRecords(
   knownRecords: readonly CommerceProductRecord[] = []
 ): Promise<CommerceProductRecord[]> {
   const targets = new Set(productIds)
-  const authors = uniqueStrings(
+  const authors = uniqueTrimmedStrings(
     productIds.flatMap((id) => {
       const coordinate = parseProductAddressCoordinate(id)
       return coordinate ? [coordinate.authorPubkey] : []
@@ -1196,7 +1204,7 @@ export async function getCachedExactProductRecords(
   }
   // Keep reading prior context IDs even after a sibling changes parent/type;
   // its newer signed row must supersede the retained family membership.
-  const readIds = uniqueStrings([
+  const readIds = uniqueTrimmedStrings([
     ...productIds,
     ...knownRecords.map((record) => record.addressId),
   ])
@@ -1229,7 +1237,7 @@ export async function getCachedExactProductRecords(
   const contextRows = [...direct]
   if (parentIds.size > 0) {
     const missingParents = [...parentIds].filter((id) => !readIds.includes(id))
-    const familyAuthors = uniqueStrings(
+    const familyAuthors = uniqueTrimmedStrings(
       [...parentIds].map(
         (id) => parseProductAddressCoordinate(id)!.authorPubkey
       )
@@ -1254,7 +1262,7 @@ export async function cacheProductRecords(
 ): Promise<void> {
   if (records.length === 0) return
   const recordsWithVolatileProvenance = records.map((record) => {
-    const sourceRelayUrls = uniqueStrings([
+    const sourceRelayUrls = uniqueTrimmedStrings([
       ...(record.sourceRelayUrls ?? []),
       ...(volatileProductSourceRelayUrls.get(record.addressId) ?? []),
     ])

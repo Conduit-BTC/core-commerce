@@ -4,6 +4,13 @@ export type ProtectedReadPresentationState =
 interface ProtectedReadPresentationInput {
   visibleCount: number
   pending?: boolean
+  /**
+   * The first read of this session is still running
+   * (`isCommerceInboxFirstReadRunning`): what it has not read yet is not
+   * missing, so this reads as pending, not as cached or partial. A read that
+   * failed is not running.
+   */
+  firstReadRunning?: boolean
   error?: unknown
   meta?: {
     source?: "commerce" | "public" | "local_cache"
@@ -58,6 +65,7 @@ export function selectProtectedReadRows<T>(
 export function deriveProtectedReadPresentationState(
   input: ProtectedReadPresentationInput
 ): ProtectedReadPresentationState {
+  if (input.firstReadRunning && !input.error) return "pending"
   const coverage = input.meta?.inbox?.coverage
   if (input.pending && !input.meta && !input.error) {
     return input.visibleCount > 0 ? "cached" : "pending"
@@ -85,4 +93,25 @@ export function deriveProtectedReadPresentationState(
     return "partial"
   }
   return "complete"
+}
+
+/** The commerce inbox has not finished its first read of this session. */
+export function isCommerceInboxFirstReadRunning(
+  snapshot: { diagnostics: { observedAt: number | null } } | null | undefined
+): boolean {
+  return !!snapshot && snapshot.diagnostics.observedAt === null
+}
+
+/**
+ * While the inbox opens messages it just received (right after checkout, the
+ * copies of what this tab just sent), the state from before the opening
+ * stands: a message being opened is not a missing update. With none settled
+ * yet it is pending. Once the opening ends, its outcome shows, failures too.
+ */
+export function holdProtectedReadStateWhileOpening(input: {
+  opening: boolean
+  settled: ProtectedReadPresentationState | null
+  current: ProtectedReadPresentationState
+}): ProtectedReadPresentationState {
+  return input.opening ? (input.settled ?? "pending") : input.current
 }

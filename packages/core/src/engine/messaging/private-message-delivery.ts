@@ -140,12 +140,35 @@ async function stagePrivateDelivery(
   return logicalId
 }
 
+/** A publisher's outcome limited to `relayUrls`: every per-relay list, attempt and message. */
+function plannedDelivery(
+  delivery: PublishWithPlannerResult,
+  relayUrls: readonly string[]
+): PublishWithPlannerResult {
+  const planned = new Set(relayUrls)
+  const copy: Record<string, unknown> = { ...delivery }
+  for (const [key, value] of Object.entries(delivery))
+    if (key.endsWith("RelayUrls") && Array.isArray(value))
+      copy[key] = value.filter((url) => planned.has(url))
+  if (delivery.relayAttempts)
+    copy.relayAttempts = delivery.relayAttempts.filter((attempt) =>
+      planned.has(attempt.relayUrl)
+    )
+  copy.relayFailureMessages = Object.fromEntries(
+    Object.entries(delivery.relayFailureMessages ?? {}).filter(([url]) =>
+      planned.has(url)
+    )
+  )
+  return copy as unknown as PublishWithPlannerResult
+}
+
+/** Merge a leg's outcome into the saved job, for the claim's holder `owner`. */
 async function recordPrivateDelivery(
   store: CommerceInboxStore,
   id: string,
   eventId: string,
   delivery: PublishWithPlannerResult | null,
-  options: { holdClaim?: boolean } = {}
+  owner: string
 ): Promise<void> {
   // Encryption stays outside the IndexedDB transaction. Compare the cipher
   // revision inside it so parallel leg outcomes merge with the latest job.
@@ -157,15 +180,14 @@ async function recordPrivateDelivery(
     const job = await store.open<PrivateDeliveryJob>(row.value, id)
     const leg = job.legs.find((candidate) => candidate.event.id === eventId)
     if (!leg) throw new Error("Private delivery bytes changed")
-    leg.delivery = delivery ?? leg.delivery
-    leg.acknowledged = [
-      ...new Set([
-        ...leg.acknowledged,
-        ...(delivery?.successfulRelayUrls ?? []).filter((relay) =>
-          leg.relayUrls.includes(relay)
-        ),
-      ]),
-    ]
+    // Only the leg's planned relays are saved; the publisher may report others.
+    const planned = delivery && plannedDelivery(delivery, leg.relayUrls)
+    const acknowledgedNow = planned?.successfulRelayUrls ?? []
+    // An outcome no relay acknowledged (an exact replay, say) never replaces
+    // a saved one that a relay did.
+    if (planned && (acknowledgedNow.length || !leg.acknowledged.length))
+      leg.delivery = planned
+    leg.acknowledged = [...new Set([...leg.acknowledged, ...acknowledgedNow])]
     leg.failed = leg.relayUrls.filter(
       (relay) => !leg.acknowledged.includes(relay)
     )
@@ -174,10 +196,8 @@ async function recordPrivateDelivery(
       store,
       row,
       value,
-      options,
-      job,
-      eventId,
-      delivery
+      owner,
+      job
     )
     if (committed) return
   }
@@ -186,13 +206,25 @@ async function recordPrivateDelivery(
   )
 }
 
-/** Keep a staged multi-leg send owned until its entire publish attempt exits. */
-async function holdPrivateDeliveryClaim(store: CommerceInboxStore, id: string) {
+/**
+ * Keep a staged multi-leg send owned until its entire publish attempt exits.
+ * `claimant` is the owner this run's claim wrote: a claim another tab took
+ * in between (this one expired first) is never adopted.
+ */
+async function holdPrivateDeliveryClaim(
+  store: CommerceInboxStore,
+  id: string,
+  claimant?: string
+) {
   const row = await getCommerceInboxDeliveryRow(store, id)
   store.assertCurrent()
   assertInboxTransportDeliveryRow(row)
   const owner = row?.claim?.owner
   if (!owner) throw new Error("Private delivery claim is missing")
+  if (claimant !== undefined && owner !== claimant)
+    throw new Error(
+      "Private delivery ownership changed; retry the saved delivery"
+    )
   let lost = false
   const assertCurrent = () => {
     store.assertCurrent()
@@ -201,10 +233,13 @@ async function holdPrivateDeliveryClaim(store: CommerceInboxStore, id: string) {
         "Private delivery ownership changed; retry the saved delivery"
       )
   }
+  // A failed heartbeat stops the interval, so a heartbeat never finds `lost`
+  // set; it checks only the account. The run checks `lost` through
+  // `assertCurrent` before each step and at release.
   const heartbeat = setInterval(() => {
     void holdPrivateDeliveryClaimHeartbeatTransaction(
       store,
-      assertCurrent,
+      () => store.assertCurrent(),
       id,
       owner
     ).catch(() => {
@@ -213,6 +248,7 @@ async function holdPrivateDeliveryClaim(store: CommerceInboxStore, id: string) {
     })
   }, 10_000)
   return {
+    owner,
     assertCurrent,
     release: async () => {
       clearInterval(heartbeat)
@@ -306,14 +342,16 @@ export async function retryPrivateDeliveries(
   if (options.replayAcknowledged && !onlyId)
     throw new Error("Exact replay requires one selected delivery")
   assertPrivateMessageSignerSessionCurrent(options.shouldContinue)
+  // Before the authority check, which would refuse another account's store
+  // as "authority is unavailable".
+  if (options.store && options.store.principal !== principal)
+    throw new Error("Private delivery belongs to another account")
   const attempts = new Map<string, PublishWithPlannerResult>()
   const authorization =
     options.store?.authorization ?? getProtectedReadAuthorization(principal)
   if (!authorization)
     throw new Error("Reconnect the intended account to retry delivery")
   assertProtectedReadAuthorization(authorization, principal)
-  if (options.store && options.store.principal !== principal)
-    throw new Error("Private delivery belongs to another account")
   const { assertForegroundAuthority, relayAuthentication } =
     prepareForegroundPrivateDeliveryAuthentication(
       principal,
@@ -341,7 +379,7 @@ export async function retryPrivateDeliveries(
       claimant
     )
     if (!claimed) continue
-    const claim = await holdPrivateDeliveryClaim(store, id)
+    const claim = await holdPrivateDeliveryClaim(store, id, claimant)
     try {
       const job = await store.open<PrivateDeliveryJob>(claimed.value, id)
       for (const leg of job.legs) {
@@ -374,9 +412,13 @@ export async function retryPrivateDeliveries(
             relayAuthentication,
             requireAck: false,
             onSettled: async (delivery) => {
-              await recordPrivateDelivery(store, id, leg.event.id, delivery, {
-                holdClaim: true,
-              })
+              await recordPrivateDelivery(
+                store,
+                id,
+                leg.event.id,
+                delivery,
+                claim.owner
+              )
               if (delivery) attempts.set(leg.event.id, delivery)
             },
           })
@@ -1838,10 +1880,7 @@ export type PrivateDeliveryTargetPublisher = (input: {
   shouldContinue?: () => boolean
 }) => Promise<OrderRelayDeliveryStatus>
 
-/** Domain-owned checkpoints (order generations/leases) around the same bounded
- * exact-byte delivery policy. Only the checkpoint payload varies by caller.
- */
-export async function retryPrivateDeliveryTargets<Checkpoint>(input: {
+type PrivateDeliveryRetryInput = {
   leg: PrivateDeliveryLeg
   senderPubkey: string
   accountPubkey: string
@@ -1851,14 +1890,10 @@ export async function retryPrivateDeliveryTargets<Checkpoint>(input: {
     "get"
   >
   shouldContinue?: () => boolean
-  publisher?: PrivateDeliveryTargetPublisher
-  beforePublish: (relayUrl: string) => Promise<Checkpoint | null>
-  afterPublish: (
-    relayUrl: string,
-    status: Exclude<OrderRelayDeliveryStatus, "pending">,
-    checkpoint: Checkpoint
-  ) => Promise<void>
-}): Promise<void> {
+}
+
+/** The saved targets a retry may try, in order, with their relay targets. */
+async function privateDeliveryRetryPlan(input: PrivateDeliveryRetryInput) {
   const { leg } = input
   const targets = await privateDeliveryRetryTargets({
     ...input,
@@ -1889,34 +1924,78 @@ export async function retryPrivateDeliveryTargets<Checkpoint>(input: {
     })),
     repository: input.accountNetworkLocalStateRepository,
   })
-  for (const { value: relayUrl } of operations) {
+  const relayTargets =
+    leg.relayTargets ??
+    relayTargetsFromUrls(
+      leg.relayUrls,
+      leg.compatibility
+        ? {
+            kind: "compatibility",
+            operation: "write",
+            policy: "order_delivery",
+          }
+        : {
+            kind: "recipient_nip17",
+            operation: "write",
+            recipientPubkey: leg.recipientPubkey,
+          }
+    )
+  return operations.map(({ value: relayUrl }) => ({
+    relayUrl,
+    relayTarget: relayTargets.find((target) => target.url === relayUrl),
+  }))
+}
+
+async function isPrivateDeliveryRetryTargetAdmitted(
+  input: PrivateDeliveryRetryInput,
+  relayTarget: RelayTarget | undefined
+): Promise<boolean> {
+  const eligible = await filterEligibleAccountRelayTargets({
+    accountPubkey: input.accountPubkey,
+    targets: relayTarget ? [relayTarget] : [],
+    operation: "write",
+    repository: input.accountNetworkLocalStateRepository,
+    inboxDeclarationEvidenceRepository:
+      input.inboxDeclarationEvidenceRepository,
+  })
+  return eligible.length > 0
+}
+
+/** Whether a retry has at least one saved relay it may still send to. */
+export async function hasAdmittedPrivateDeliveryRetryTarget(
+  input: PrivateDeliveryRetryInput
+): Promise<boolean> {
+  for (const { relayTarget } of await privateDeliveryRetryPlan(input)) {
+    if (await isPrivateDeliveryRetryTargetAdmitted(input, relayTarget))
+      return true
+  }
+  return false
+}
+
+/** Domain-owned checkpoints (order generations/leases) around the same bounded
+ * exact-byte delivery policy. Only the checkpoint payload varies by caller.
+ */
+export async function retryPrivateDeliveryTargets<Checkpoint>(
+  input: PrivateDeliveryRetryInput & {
+    publisher?: PrivateDeliveryTargetPublisher
+    beforePublish: (relayUrl: string) => Promise<Checkpoint | null>
+    afterPublish: (
+      relayUrl: string,
+      status: Exclude<OrderRelayDeliveryStatus, "pending">,
+      checkpoint: Checkpoint
+    ) => Promise<void>
+  }
+): Promise<void> {
+  const { leg } = input
+  for (const { relayUrl, relayTarget } of await privateDeliveryRetryPlan(
+    input
+  )) {
     if (input.shouldContinue?.() === false) break
-    const relayTarget = (
-      leg.relayTargets ??
-      relayTargetsFromUrls(
-        leg.relayUrls,
-        leg.compatibility
-          ? {
-              kind: "compatibility",
-              operation: "write",
-              policy: "order_delivery",
-            }
-          : {
-              kind: "recipient_nip17",
-              operation: "write",
-              recipientPubkey: leg.recipientPubkey,
-            }
-      )
-    ).find((target) => target.url === relayUrl)
-    const eligible = await filterEligibleAccountRelayTargets({
-      accountPubkey: input.accountPubkey,
-      targets: relayTarget ? [relayTarget] : [],
-      operation: "write",
-      repository: input.accountNetworkLocalStateRepository,
-      inboxDeclarationEvidenceRepository:
-        input.inboxDeclarationEvidenceRepository,
-    })
-    if (!eligible.length || input.shouldContinue?.() === false) continue
+    if (
+      !(await isPrivateDeliveryRetryTargetAdmitted(input, relayTarget)) ||
+      input.shouldContinue?.() === false
+    )
+      continue
     const checkpoint = await input.beforePublish(relayUrl)
     if (checkpoint === null || input.shouldContinue?.() === false) continue
     let outcome: OrderRelayDeliveryStatus
@@ -1991,10 +2070,14 @@ async function stageAndPublishPrivateLeg(
       },
       onSettled: async (delivery) => {
         await input.onSettled?.(delivery)
-        if (store && id)
-          await recordPrivateDelivery(store, id, leg.event.id, delivery, {
-            holdClaim: true,
-          })
+        if (store && id && claim)
+          await recordPrivateDelivery(
+            store,
+            id,
+            leg.event.id,
+            delivery,
+            claim.owner
+          )
       },
     })
   } catch (error) {

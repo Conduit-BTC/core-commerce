@@ -59,6 +59,11 @@ export function getProfileDisplayLabel(
   return options.emptyPrefix ? `${options.emptyPrefix} ${fallback}` : fallback
 }
 
+/** A source repository's web address: no ".git" or trailing slash. */
+export function normalizeRepositoryUrl(sourceUrl: string): string {
+  return sourceUrl.replace(/\.git$/, "").replace(/\/$/, "")
+}
+
 /** Normalize an untrusted link for rendering, allowing web URLs only. */
 export function normalizeSafeHttpUrl(
   value: string | null | undefined

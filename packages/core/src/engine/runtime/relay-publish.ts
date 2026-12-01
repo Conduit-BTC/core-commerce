@@ -33,10 +33,12 @@ import {
 } from "../../protocol/kernel"
 import { readDurableAccountRelaySettingsPlanningSnapshot } from "../account/network-preferences"
 import type { OwnerRelayListEvidenceRepository } from "./owner-relay-list-evidence"
-import {
-  publishSignedEventFrameToRelay,
-  type ExactRelayWriteStatus,
-} from "../../platform-web/relay/relay-writer"
+import { publishSignedEventFrameToRelay } from "../../platform-web/relay/relay-writer"
+import type {
+  ExactRelayWriteStatus,
+  ProgressiveRelayPublishAttempt,
+  PublishWithPlannerResult,
+} from "../../protocol/network/relay-results"
 import type { NostrEventSigner } from "../ports/nostr-event-signer"
 import { normalizePublicWebSocketUrl } from "../../protocol/network"
 import {
@@ -160,30 +162,9 @@ function assertPublishSessionCurrent(
   }
 }
 
-export interface PublishWithPlannerResult {
-  plan: RelayWritePlan
-  /** URLs the event was actually attempted on (primary + broadcast). */
-  attemptedRelayUrls: string[]
-  /** URLs that acknowledged this exact event. */
-  successfulRelayUrls: string[]
-  /** Targets that did not acknowledge; see relayAttempts for terminal outcomes. */
-  failedRelayUrls: string[]
-  /** Failed URLs that explicitly rejected the event rather than timing out. */
-  rejectedRelayUrls?: string[]
-  admittedRelayUrls?: string[]
-  relayAttempts?: ProgressiveRelayPublishAttempt[]
-  /** Content-free failure descriptions. */
-  relayFailureMessages: Record<string, string>
-}
+export type { PublishWithPlannerResult }
 
 type ProgressiveRelayPublishStatus = ExactRelayWriteStatus
-
-interface ProgressiveRelayPublishAttempt {
-  relayUrl: string
-  eventId?: string
-  attempt: number
-  status: ProgressiveRelayPublishStatus
-}
 
 /** Preserve typed outcomes when projecting transport evidence into checkpoints. */
 export function getRelayPublishTargetStatus(

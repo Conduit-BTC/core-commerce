@@ -16,8 +16,8 @@ import {
   ConduitSessionProvider,
   useConduitSession,
 } from "../../packages/core/src/react/ConduitSessionContext"
-import { useProgressiveProducts } from "../../apps/market/src/hooks/useProgressiveProducts"
-import { useSellerDirectory } from "../../apps/market/src/hooks/useSellerDirectory"
+import { useProgressiveProducts } from "../../templates/shop/src/hooks/useProgressiveProducts"
+import { useSellerDirectory } from "../../templates/shop/src/hooks/useSellerDirectory"
 import {
   cacheSignedProductDeletionEvent,
   cacheSignedProductListingEvent,

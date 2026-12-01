@@ -2,7 +2,7 @@
  * Scenario tests: the seller's order workflow in
  * `packages/core/src/engine/merchant/fulfilment` and the order view in
  * `packages/core/src/protocol/orders/merchant-order-view.ts`, copied from the
- * merchant Orders screen (`apps/merchant/src/routes/orders.tsx`) ahead of the
+ * merchant Orders screen (`templates/sell/src/routes/orders.tsx`) ahead of the
  * screen switching to them.
  *
  * Each scenario renders the order as the screen does (conversation, accepted
@@ -26,10 +26,12 @@ import {
   expect,
   it,
 } from "bun:test"
+import { createHash } from "node:crypto"
 import { getEventHash } from "nostr-tools"
 import {
   PendingProductStockDeliveryStore,
   ProductStockDecisionStore,
+  acceptMerchantOrderForWalletPayment,
   advanceMerchantOrderStatus,
   buildLocalProductRetryNotice,
   buildMerchantOrderRumorTags,
@@ -61,6 +63,7 @@ import {
   sendMerchantOrderNote,
   sendMerchantShippingUpdate,
   settleMerchantOrderStockUpdate,
+  verifyMerchantPaymentCandidates,
   type MerchantFulfilmentDependencies,
   type MerchantInvoiceForm,
   type MerchantOrderScope,
@@ -75,6 +78,14 @@ import {
   type StockDeliveryUpdate,
 } from "../packages/core/src/internal"
 import { buildMerchantConversationSummaries } from "../packages/core/src/protocol/orders/order-conversation-projections"
+import { hasUnpublishedAcceptedInventory } from "../packages/core/src/engine/merchant/merchant-order-acceptance"
+import { getSelectedOrderNotice } from "../packages/core/src/protocol/orders/merchant-order-view"
+import {
+  describeMerchantPaymentRefusals,
+  getMerchantPaymentVerificationCandidates,
+  type MerchantPaymentRefusal,
+} from "../packages/core/src/protocol/orders/merchant-payment-verification"
+import type { PricingRateInput } from "../packages/core/src/protocol/pricing"
 import { parsePrivateOrderProductFields } from "../packages/core/src/protocol/catalog/product-event"
 import type { CommerceProductRecord } from "../packages/core/src/protocol/catalog/product-selection"
 import {
@@ -88,6 +99,7 @@ import {
   signInMerchant,
 } from "./support/merchant-inventory-fixture"
 import { NOW, accepted, harness } from "./support/merchant-invoice-fixture"
+import { admitFixture } from "./helpers/public-event"
 import { invoiceFixture, realPreimages } from "./support/order-payment-fixture"
 import {
   bolt11PaymentHashField,
@@ -97,6 +109,7 @@ import {
   bolt11PaymentSecretField,
   makeSignedBolt11Fixture,
 } from "./support/signed-bolt11-fixture"
+import { stubFetch } from "./support/fetch-stub"
 
 const testDb = installMerchantInventoryTestDb([
   "productListingOutbox",
@@ -122,10 +135,10 @@ beforeAll(() => {
       throw new Error("Real sockets are forbidden in seller order scenarios")
     }
   } as unknown as typeof WebSocket
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     unexpectedNetwork++
     throw new Error("Real fetch is forbidden in seller order scenarios")
-  }) as unknown as typeof fetch
+  })
   // The stock lock is a Web Lock in the browser; bun has none.
   Object.defineProperty(navigatorWithLocks, "locks", {
     configurable: true,
@@ -336,8 +349,13 @@ function fromBuyer(
 }
 
 /** A listing the product read returns, as the screen's order product query does. */
-function offer(name: string, stock: number, type?: string[]) {
-  const event = listing(name, { stock, type })
+async function offer(
+  name: string,
+  stock: number,
+  type?: string[],
+  revision: { price?: string[]; createdAt?: number } = {}
+) {
+  const event = await admitFixture(listing(name, { stock, type, ...revision }))
   const record: CommerceProductRecord = {
     product: {
       ...parsePrivateOrderProductFields(event),
@@ -353,19 +371,22 @@ function offer(name: string, stock: number, type?: string[]) {
 }
 
 /** A fresh order the buyer placed, with fresh product names. */
-function placeOrder(
+async function placeOrder(
   items: Array<{ quantity: number; stock?: number; physical?: boolean }>,
   overrides: Partial<OrderSchema> = {}
 ) {
   const orderId = `order-${crypto.randomUUID()}`
   const names = items.map((_, index) => `widget-${orderId}-${index}`)
-  const offers = items.map((item, index) =>
-    offer(
-      names[index]!,
-      item.stock ?? 5,
-      item.physical ? ["type", "simple", "physical"] : undefined
+  const offers = []
+  for (const [index, item] of items.entries()) {
+    offers.push(
+      await offer(
+        names[index]!,
+        item.stock ?? 5,
+        item.physical ? ["type", "simple", "physical"] : undefined
+      )
     )
-  )
+  }
   const placed = order(
     orderId,
     items.map((item, index) => ({
@@ -441,6 +462,10 @@ async function render(orderId: string, options: RenderOptions = {}) {
     readFailed || (!!row && !acceptedInventory)
   const inventoryAcceptanceReady = !readFailed && !inventoryAcceptanceConflict
   const orderSummary = selected ? getMerchantOrderSummary(selected) : null
+  // The screen's publication read for the accepted stock.
+  const acceptedInventoryUnpublished = acceptedInventory
+    ? await hasUnpublishedAcceptedInventory(acceptedInventory)
+    : false
   const view = deriveMerchantOrderView({
     merchantPubkey: merchant,
     selected,
@@ -449,6 +474,7 @@ async function render(orderId: string, options: RenderOptions = {}) {
     inventoryAcceptanceConflict,
     inventoryAcceptanceReady,
     paymentConfirmationTarget: options.paymentConfirmationTarget ?? null,
+    acceptedInventoryUnpublished,
   })
   const scope: MerchantOrderScope = {
     merchantPubkey: merchant,
@@ -460,7 +486,6 @@ async function render(orderId: string, options: RenderOptions = {}) {
     },
     isCurrentOrderAction: () => world.fence.action,
     isCurrentOrderAccount: (owner) => world.fence.account && owner === merchant,
-    isCurrentSelectedOrder: () => true,
     selected,
     selectedOrder,
     view,
@@ -483,9 +508,6 @@ async function render(orderId: string, options: RenderOptions = {}) {
     },
     refreshProducts: async () => {
       world.refreshes.push("products")
-    },
-    refreshOrderHistory: async () => {
-      world.refreshes.push("order-history")
     },
     deps: world.deps,
   }
@@ -529,7 +551,7 @@ async function accept(orderId: string) {
 
 describe("T1 accepting an order", () => {
   it("reserves stock, republishes the listing with the new stock, then tells the buyer", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const before = await render(orderId)
     expect(actionsOf(before.view)).toEqual(["cancel", "accept"])
 
@@ -565,7 +587,7 @@ describe("T1 accepting an order", () => {
   })
 
   it("refuses a second order action while the first is running", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const { scope } = await render(orderId)
     const first = advanceMerchantOrderStatus(scope, { nextStatus: "accepted" })
     await expect(
@@ -579,7 +601,7 @@ describe("T1 accepting an order", () => {
   })
 
   it("when telling the buyer fails, the acceptance stands and the action resolves without a delivery", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     world.publishFails = true
     const result = await accept(orderId)
     expect(result.delivery).toBeUndefined()
@@ -592,7 +614,7 @@ describe("T1 accepting an order", () => {
   })
 
   it("PINNED: a session change after the stock is reserved fails the action, but the stock stays reserved", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const { scope } = await render(orderId, {
       onRefreshAcceptedInventory: () => {
         world.fence.action = false
@@ -617,7 +639,7 @@ describe("T1 accepting an order", () => {
 
 describe("T2 declining, cancelling, refund requested and reopening", () => {
   it("declining a pending order publishes cancelled and reserves nothing", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const { view, scope } = await render(orderId)
     const decline = view.actionView.destructiveActions[0]!
     expect(decline.label).toBe("Decline order")
@@ -630,7 +652,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("cancelling an accepted order releases the reserved stock, republishes the listing with it, then publishes cancelled", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     const { view, scope } = await render(orderId)
     expect(view.actionView.destructiveActions[0]!.label).toBe("Cancel order")
@@ -655,7 +677,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("a cancel releases once: a second cancel after a failed message, the acceptance retry and a reload release nothing more", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     world.publishFails = true
     expect(
@@ -685,7 +707,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("when republishing the released stock fails, the release stands and the acceptance retry publishes it", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     const resume = world.deps.resumeAcceptedOrderPublication!
     world.deps.resumeAcceptedOrderPublication = async () => {
@@ -708,7 +730,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("reopening a cancelled accepted order reserves its stock again, once, before publishing the reopen", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     await advanceMerchantOrderStatus((await render(orderId)).scope, {
       nextStatus: "cancelled",
@@ -741,7 +763,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("reopening when the released stock was sold meanwhile is refused as acceptance is, and publishes nothing", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     await advanceMerchantOrderStatus((await render(orderId)).scope, {
       nextStatus: "cancelled",
@@ -770,7 +792,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("declining a pending order and reopening it to pending reserve and release nothing", async () => {
-    const accepted = placeOrder([{ quantity: 2 }])
+    const accepted = await placeOrder([{ quantity: 2 }])
     await accept(accepted.orderId)
     const name = accepted.names[0]!
     const pendingId = `order-${crypto.randomUUID()}`
@@ -795,7 +817,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("a refund-requested order offers no action and no stock adjustment", async () => {
-    const { orderId, offers } = placeOrder([{ quantity: 2 }])
+    const { orderId, offers } = await placeOrder([{ quantity: 2 }])
     await merchantStatus(orderId, "refund_requested")
     const { selected, orderSummary, acceptedInventory, view } =
       await render(orderId)
@@ -821,7 +843,7 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
   })
 
   it("a cancelled order offers only reopen, which publishes the earlier status with the cancellation it reopens", async () => {
-    const { orderId } = placeOrder([{ quantity: 1 }])
+    const { orderId } = await placeOrder([{ quantity: 1 }])
     await merchantStatus(orderId, "cancelled")
     const cancellationId = history(orderId).at(-1)!.id
     const { view, scope } = await render(orderId)
@@ -885,7 +907,7 @@ const invoiceRequests = () =>
 
 describe("T3 sending and resending an invoice", () => {
   it("sends one payment request and saves it as sent; resending sends the same invoice again", async () => {
-    const { orderId } = placeOrder([{ quantity: 1 }])
+    const { orderId } = await placeOrder([{ quantity: 1 }])
     await accept(orderId)
     const { view, scope } = await render(orderId)
     expect(view.canSendInvoice).toBe(true)
@@ -922,8 +944,10 @@ describe("T3 sending and resending an invoice", () => {
     expect(world.invoiceStore.rows.size).toBe(1)
   })
 
-  it("PINNED: a second invoice, a guest order and an ineligible order all fail with the source's generic message, and nothing is sent", async () => {
-    const { orderId } = placeOrder([{ quantity: 1 }])
+  // Was PINNED as "all fail with the source's generic message" (known issues
+  // batch 2): each refusal now says why; nothing is sent either way.
+  it("a second invoice, a guest order and an ineligible order are refused with their own reason, and nothing is sent", async () => {
+    const { orderId } = await placeOrder([{ quantity: 1 }])
     await accept(orderId)
     await createMerchantOrderInvoice(
       (await render(orderId)).scope,
@@ -931,17 +955,15 @@ describe("T3 sending and resending an invoice", () => {
       manualForm(bolt11())
     )
     const sent = invoiceRequests().length
-    // The module says "An invoice was already sent for this order."; the
-    // merchant sees only the allowlisted message for the source.
     await expect(
       createMerchantOrderInvoice(
         (await render(orderId)).scope,
         "manual",
         manualForm(bolt11(8))
       )
-    ).rejects.toThrow(MANUAL_ERROR)
+    ).rejects.toThrow("An invoice was already sent for this order.")
 
-    const guest = placeOrder([{ quantity: 1 }], {
+    const guest = await placeOrder([{ quantity: 1 }], {
       buyerIdentityKind: "guest_ephemeral",
       guestContact: { email: "buyer@example.com" },
     })
@@ -955,9 +977,11 @@ describe("T3 sending and resending an invoice", () => {
         "manual",
         manualForm(bolt11())
       )
-    ).rejects.toThrow(MANUAL_ERROR)
+    ).rejects.toThrow(
+      "This order has no confirmed Nostr reply inbox. Follow up using the contact details on the order."
+    )
 
-    const pending = placeOrder([{ quantity: 1 }])
+    const pending = await placeOrder([{ quantity: 1 }])
     const pendingView = await render(pending.orderId)
     expect(pendingView.view.canSendInvoice).toBe(false)
     await expect(
@@ -966,14 +990,14 @@ describe("T3 sending and resending an invoice", () => {
         "manual",
         manualForm(bolt11())
       )
-    ).rejects.toThrow(MANUAL_ERROR)
+    ).rejects.toThrow("This order is not eligible for an invoice.")
 
     expect(invoiceRequests()).toHaveLength(sent)
     expect(world.invoiceStore.rows.size).toBe(1)
   })
 
   it("after a failed first send the invoice stays pending, and resending delivers the same bytes", async () => {
-    const { orderId } = placeOrder([{ quantity: 1 }])
+    const { orderId } = await placeOrder([{ quantity: 1 }])
     await accept(orderId)
     const invoice = bolt11()
     world.invoicePublishFails = true
@@ -1001,7 +1025,7 @@ describe("T3 sending and resending an invoice", () => {
   })
 
   it("a failed resend shows one fixed message", async () => {
-    const { orderId } = placeOrder([{ quantity: 1 }])
+    const { orderId } = await placeOrder([{ quantity: 1 }])
     await accept(orderId)
     await expect(
       resendMerchantOrderInvoice((await render(orderId)).scope)
@@ -1020,7 +1044,7 @@ const paidMessages = () =>
 
 describe("T4 confirming payment by hand", () => {
   it("publishes paid with the merchant's confirmation and reserves nothing again", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     await createMerchantOrderInvoice(
       (await render(orderId)).scope,
@@ -1047,8 +1071,49 @@ describe("T4 confirming payment by hand", () => {
     expect(paid.view.merchantPaid).toBe(true)
   })
 
+  it("on an accepted order with no invoice sent, confirm payment is offered beside the invoice form and confirms as it does after an invoice", async () => {
+    // Known issues batch 22 (owner, paid run): the buyer had already paid, and
+    // the seller could only send an invoice or cancel.
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    await accept(orderId)
+    const { view, selected, selectedOrder, scope } = await render(orderId)
+    expect(view.merchantOrderState.invoiceSent).toBeFalsy()
+    expect(view.buyerInboxKnown).toBe(true)
+    expect(actionsOf(view)).toEqual(["cancel", "confirm_payment"])
+    expect(view.actionView.primaryButtonActions.map((a) => a.label)).toEqual([
+      "Confirm payment received",
+    ])
+    expect(view.canSendInvoice).toBe(true)
+    const target: MerchantPaymentConfirmationTarget = {
+      conversationId: selected!.id,
+      orderId,
+    }
+    expect(
+      (await render(orderId, { paymentConfirmationTarget: target })).view
+        .paymentConfirmationSelection?.orderId
+    ).toBe(orderId)
+
+    await confirmMerchantOrderPayment(scope, {
+      merchantPubkey: merchant,
+      buyerPubkey: selected!.buyerPubkey,
+      orderId,
+      delivery: view.operationalDelivery,
+      order: selectedOrder,
+    })
+    expect(paidMessages().map((input) => input.payload)).toEqual([
+      { status: "paid", evidence: "merchant_confirmation" },
+    ])
+    expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(world.events).toEqual([
+      "revision:stock=3",
+      "message:status_update:accepted",
+      "message:status_update:paid",
+    ])
+    expect((await render(orderId)).view.merchantPaid).toBe(true)
+  })
+
   it("on an order not yet accepted, confirming payment reserves stock and republishes the listing at once, as acceptance does, but sends no acceptance", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     // A payment secret that hashes to the invoice (triage 9: the merchant
     // side checks it; a placeholder value is no longer evidence).
     const paidInvoice = invoiceFixture(51)
@@ -1099,7 +1164,7 @@ describe("T4 confirming payment by hand", () => {
   })
 
   it("when that listing publish fails, the confirmation still publishes paid, the notice says it needs retry, and the acceptance retry publishes it", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const resume = world.deps.resumeAcceptedOrderPublication!
     world.deps.resumeAcceptedOrderPublication = async () => {
       throw new Error("Signer unavailable")
@@ -1130,7 +1195,7 @@ describe("T4 confirming payment by hand", () => {
   })
 
   it("cancelling after that confirmation releases the stock it reserved and republishes the listing", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const { view, selected, selectedOrder, scope } = await render(orderId)
     await confirmMerchantOrderPayment(scope, {
       merchantPubkey: merchant,
@@ -1154,8 +1219,39 @@ describe("T4 confirming payment by hand", () => {
     ])
   })
 
+  it("on a paid order whose listing price rose since checkout, refuses without the merchant's consent, then accepts at the buyer's price with it", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    await offer(names[0]!, 5, undefined, {
+      price: ["price", "20", "SATS"],
+      createdAt: 1_700_000_050,
+    })
+    const { view, selected, selectedOrder, scope } = await render(orderId)
+    const input = {
+      merchantPubkey: merchant,
+      buyerPubkey: selected!.buyerPubkey,
+      orderId,
+      delivery: view.operationalDelivery,
+      order: selectedOrder,
+    }
+    expect(await failureOf(confirmMerchantOrderPayment(scope, input))).toBe(
+      "Order line quotes less than the signed product price."
+    )
+    expect(await acceptedRow(orderId)).toBeUndefined()
+    expect(await inventoryStock(names[0]!)).toBeUndefined()
+    expect(paidMessages()).toHaveLength(0)
+
+    await confirmMerchantOrderPayment(scope, input, {
+      buyerQuoteAccepted: true,
+    })
+    expect(await acceptedRow(orderId)).toBeDefined()
+    expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(paidMessages().map((message) => message.payload)).toEqual([
+      { status: "paid", evidence: "merchant_confirmation" },
+    ])
+  })
+
   it("refuses a confirmation captured for another account, and stores nothing", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     const { view, selected, selectedOrder } = await render(orderId)
     const { scope } = await render(orderId, { account: "c".repeat(64) })
     await expect(
@@ -1177,7 +1273,7 @@ describe("T4 confirming payment by hand", () => {
 
 describe("T5 payment confirmed by the merchant's wallet", () => {
   async function walletPaid(physical: boolean) {
-    const { orderId } = placeOrder([{ quantity: 1, physical }])
+    const { orderId } = await placeOrder([{ quantity: 1, physical }])
     await merchantStatus(orderId, "accepted")
     // As the payment automation provider publishes it.
     await publishMerchantWalletPaymentConfirmation(
@@ -1218,6 +1314,399 @@ describe("T5 payment confirmed by the merchant's wallet", () => {
   })
 })
 
+// --- T5b --------------------------------------------------------------------
+
+describe("T5b the automatic check accepts an unaccepted order before paid (known issues batch 25)", () => {
+  // A pay-now order: the buyer paid an invoice for its own total, fetched
+  // from the seller's Lightning address, and sent its proof. The seller's
+  // wallet reports every invoice settled; acceptance, the listing signature
+  // and the stock are real.
+  let confirmedEvidence = new Set<string>()
+  let refusedEvidence = new Map<string, MerchantPaymentRefusal>()
+  let lookups: string[] = []
+  beforeEach(() => {
+    confirmedEvidence = new Set()
+    refusedEvidence = new Map()
+    lookups = []
+  })
+
+  /** The buyer's proof of a paid invoice for `sats`. */
+  function payNow(orderId: string, sats: number) {
+    const preimage = crypto.getRandomValues(new Uint8Array(32))
+    const invoice = makeSignedBolt11Fixture({
+      hrp: `lnbc${sats * 10}n`,
+      createdAt: Math.floor(Date.now() / 1000),
+      fields: [
+        bolt11PaymentHashField(
+          new Uint8Array(createHash("sha256").update(preimage).digest())
+        ),
+        bolt11PaymentSecretField(),
+        bolt11PlainDescriptionField(),
+      ],
+    })
+    fromBuyer(
+      orderId,
+      "payment_proof",
+      JSON.stringify({
+        invoice,
+        preimage: Buffer.from(preimage).toString("hex"),
+        action: "invoice",
+      }),
+      [
+        ["amount", String(sats)],
+        ["currency", "SATS"],
+        ["rail", "lightning"],
+      ]
+    )
+  }
+
+  /** The seller's conversations as the check reads them. */
+  const conversationsOf = (...orderIds: string[]) =>
+    buildMerchantConversationSummaries(
+      orderIds.flatMap((orderId) => [...history(orderId)]),
+      merchant
+    )
+
+  /** A read time after every action so far: the clock has moved on. */
+  async function readNow() {
+    const start = Date.now()
+    while (Date.now() === start)
+      await new Promise((resolve) => setTimeout(resolve, 1))
+    return Date.now()
+  }
+
+  /** One pass, as the payment automation provider runs it. */
+  async function autoCheck(
+    conversations: ReturnType<typeof conversationsOf>,
+    {
+      readAt,
+      pricingRate = null,
+    }: { readAt?: number; pricingRate?: PricingRateInput } = {}
+  ) {
+    return verifyMerchantPaymentCandidates({
+      merchantPubkey: merchant,
+      candidates: getMerchantPaymentVerificationCandidates(conversations),
+      readAt: readAt ?? (await readNow()),
+      confirmedEvidence,
+      refusedEvidence,
+      refusalInputs: JSON.stringify(pricingRate),
+      lookupInvoice: async (candidate) => {
+        lookups.push(candidate.orderId)
+        return {
+          type: "incoming",
+          state: "settled",
+          invoice: candidate.invoice,
+          paymentHash: candidate.paymentHash!,
+          amountMsats: candidate.expectedAmountMsats,
+          settledAt: Math.floor(Date.now() / 1000),
+        }
+      },
+      acceptOrder: (candidate) =>
+        acceptMerchantOrderForWalletPayment(
+          {
+            merchantPubkey: merchant,
+            authenticatedPubkey: merchant,
+            shouldContinue: () => world.fence.action,
+            order: candidate.order,
+            pricingRate,
+            decisions: world.stores.decisions,
+          },
+          world.deps
+        ),
+      publishConfirmation: async (candidate) => {
+        await publishMerchantWalletPaymentConfirmation(
+          {
+            merchantPubkey: merchant,
+            candidate,
+            authenticatedPubkey: merchant,
+            shouldContinue: () => world.fence.action,
+          },
+          world.deps.publishMerchantOrderMessage
+        )
+      },
+    })
+  }
+
+  const confirmInput = async (orderId: string) => {
+    const { view, selected, selectedOrder, scope } = await render(orderId)
+    return {
+      scope,
+      input: {
+        merchantPubkey: merchant,
+        buyerPubkey: selected!.buyerPubkey,
+        orderId,
+        delivery: view.operationalDelivery,
+        order: selectedOrder,
+      },
+    }
+  }
+
+  /** Hold the next listing publish until the returned release is called. */
+  function holdListingPublish() {
+    const resume = world.deps.resumeAcceptedOrderPublication!
+    let release!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
+    let entered!: () => void
+    const reached = new Promise<void>((resolve) => (entered = resolve))
+    world.deps.resumeAcceptedOrderPublication = async (input) => {
+      world.deps.resumeAcceptedOrderPublication = resume
+      entered()
+      await released
+      return resume(input)
+    }
+    return { reached, release }
+  }
+
+  it("an honest pay-now order with a settled invoice is accepted once, its listing published, then paid published once", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    payNow(orderId, 20)
+    expect((await render(orderId)).view.merchantOrderState.accepted).toBeFalsy()
+
+    const result = await autoCheck(conversationsOf(orderId))
+    expect(result).toMatchObject({ checked: 1, verified: 1, refused: [] })
+    expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(await acceptedRow(orderId)).toBeDefined()
+    expect(world.revisions).toHaveLength(1)
+    expect(world.revisions[0]!.pubkey).toBe(merchant)
+    // As Confirm payment: the listing first, then paid; no acceptance message.
+    expect(world.events).toEqual([
+      "revision:stock=3",
+      "message:status_update:paid",
+    ])
+    expect(paidMessages().map((input) => input.payload)).toEqual([
+      { status: "paid", evidence: "merchant_wallet" },
+    ])
+
+    expect(await autoCheck(conversationsOf(orderId))).toMatchObject({
+      checked: 0,
+      verified: 0,
+    })
+    expect(world.events).toHaveLength(2)
+    const paid = await render(orderId)
+    expect(paid.view.merchantPaid).toBe(true)
+    expect(paid.acceptedInventory).toBeDefined()
+  })
+
+  it("a quote below the listing is left for the seller, once, with the reason; the seller's Confirm payment then accepts it at the buyer's price", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 1 }])
+    // The buyer quoted 10 sats for a 500,000-sat listing and paid 10.
+    await offer(names[0]!, 5, undefined, {
+      price: ["price", "500000", "SATS"],
+      createdAt: 1_700_000_050,
+    })
+    payNow(orderId, 10)
+
+    const result = await autoCheck(conversationsOf(orderId))
+    expect(result).toMatchObject({ checked: 1, verified: 0, publishErrors: [] })
+    expect(result.refused.map((refusal) => refusal.reason)).toEqual([
+      "Order line quotes less than the signed product price.",
+    ])
+    expect(describeMerchantPaymentRefusals(result.refused)).toBe(
+      "A settled payment was left for you to confirm in Orders: Order line quotes less than the signed product price."
+    )
+    expect(paidMessages()).toHaveLength(0)
+    expect(await acceptedRow(orderId)).toBeUndefined()
+    expect(await inventoryStock(names[0]!)).toBeUndefined()
+    expect(world.revisions).toHaveLength(0)
+
+    // The next pass does not look it up or try it again, and still says why.
+    const again = await autoCheck(conversationsOf(orderId))
+    expect(again).toMatchObject({ checked: 0, verified: 0 })
+    expect(again.refused).toHaveLength(1)
+    expect(lookups).toEqual([orderId])
+
+    const { view } = await render(orderId)
+    expect(view.merchantPaid).toBe(false)
+    expect(actionsOf(view)).toEqual(["cancel", "confirm_payment"])
+    const { scope, input } = await confirmInput(orderId)
+    expect(await failureOf(confirmMerchantOrderPayment(scope, input))).toBe(
+      "Order line quotes less than the signed product price."
+    )
+    await confirmMerchantOrderPayment(scope, input, {
+      buyerQuoteAccepted: true,
+    })
+    expect(await inventoryStock(names[0]!)).toBe(4)
+    expect(paidMessages().map((message) => message.payload)).toEqual([
+      { status: "paid", evidence: "merchant_confirmation" },
+    ])
+    // Paid now: no longer a candidate, and not confirmed twice.
+    expect(await autoCheck(conversationsOf(orderId))).toMatchObject({
+      checked: 0,
+      verified: 0,
+      refused: [],
+    })
+    expect(paidMessages()).toHaveLength(1)
+  })
+
+  it("an order already accepted is confirmed paid alone: no second debit and no listing publish, on the replay path too", async () => {
+    const accepted = await placeOrder([{ quantity: 2 }])
+    await accept(accepted.orderId)
+    payNow(accepted.orderId, 20)
+    // Accepted on this device, but telling the buyer failed: the replay path.
+    const replayed = await placeOrder([{ quantity: 2 }])
+    world.publishFails = true
+    await accept(replayed.orderId)
+    world.publishFails = false
+    payNow(replayed.orderId, 20)
+    const acceptedAt = (await acceptedRow(replayed.orderId))!.acceptedAt
+    world.events = []
+
+    const result = await autoCheck(
+      conversationsOf(accepted.orderId, replayed.orderId)
+    )
+    expect(result).toMatchObject({ checked: 2, verified: 2, refused: [] })
+    expect(await inventoryStock(accepted.names[0]!)).toBe(3)
+    expect(await inventoryStock(replayed.names[0]!)).toBe(3)
+    expect((await acceptedRow(replayed.orderId))!.acceptedAt).toBe(acceptedAt)
+    expect(world.events).toEqual([
+      "message:status_update:paid",
+      "message:status_update:paid",
+    ])
+    expect(world.revisions).toHaveLength(2)
+  })
+
+  it("insufficient stock: no acceptance and no paid message; the order is left for the seller", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2, stock: 1 }])
+    payNow(orderId, 20)
+
+    const result = await autoCheck(conversationsOf(orderId))
+    expect(describeMerchantPaymentRefusals(result.refused)).toBe(
+      "A settled payment was left for you to confirm in Orders: Insufficient ordinary stock."
+    )
+    expect(paidMessages()).toHaveLength(0)
+    expect(await acceptedRow(orderId)).toBeUndefined()
+    // The first-use row acceptance makes (money-path-findings), undebited.
+    expect(await inventoryStock(names[0]!)).toBe(1)
+    expect(world.revisions).toHaveLength(0)
+    expect(actionsOf((await render(orderId)).view)).toEqual([
+      "cancel",
+      "confirm_payment",
+    ])
+  })
+
+  it("a fiat line waits for the seller's rate: refused without it, not tried again until the rate changes, then accepted and paid", async () => {
+    const orderId = `order-${crypto.randomUUID()}`
+    const name = `camera-${orderId}`
+    await offer(name, 5, undefined, { price: ["price", "100", "USD"] })
+    const placed = order(orderId, [{ name, quantity: 1 }])
+    // At 100,000 USD/BTC the listing is 100,000 sats.
+    placed.items[0] = {
+      ...placed.items[0]!,
+      priceAtPurchase: 100_000,
+      sourcePrice: { amount: 100, currency: "USD", normalizedCurrency: "USD" },
+    }
+    placed.subtotal = 100_000
+    fromBuyer(orderId, "order", JSON.stringify(placed))
+    payNow(orderId, 100_000)
+
+    const first = await autoCheck(conversationsOf(orderId))
+    expect(first.refused.map((refusal) => refusal.reason)).toEqual([
+      "Refresh exchange rates before accepting this fiat-priced order.",
+    ])
+    await autoCheck(conversationsOf(orderId))
+    expect(lookups).toEqual([orderId])
+
+    const rated = await autoCheck(conversationsOf(orderId), {
+      pricingRate: 100_000,
+    })
+    expect(rated).toMatchObject({ checked: 1, verified: 1, refused: [] })
+    expect(await inventoryStock(name)).toBe(4)
+    expect(paidMessages().map((input) => input.payload)).toEqual([
+      { status: "paid", evidence: "merchant_wallet" },
+    ])
+  })
+
+  it("a session change during acceptance is not a refusal: nothing is accepted or published, and the next pass tries again", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    payNow(orderId, 20)
+    world.fence.action = false
+    const result = await autoCheck(conversationsOf(orderId))
+    expect(result).toMatchObject({ verified: 0, refused: [] })
+    expect(result.publishErrors).toHaveLength(1)
+    expect(await acceptedRow(orderId)).toBeUndefined()
+    expect(paidMessages()).toHaveLength(0)
+
+    world.fence.action = true
+    expect(await autoCheck(conversationsOf(orderId))).toMatchObject({
+      verified: 1,
+    })
+    expect(await inventoryStock(names[0]!)).toBe(3)
+  })
+
+  it("RACE: the seller's Confirm payment or Accept while the check accepts the same order is refused; one acceptance, one debit, one listing publish, one paid", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    payNow(orderId, 20)
+    const { scope, input } = await confirmInput(orderId)
+    const hold = holdListingPublish()
+    const pass = autoCheck(conversationsOf(orderId))
+    await hold.reached
+
+    const busy =
+      "The automatic payment check is confirming this order. Try again in a moment."
+    expect(await failureOf(confirmMerchantOrderPayment(scope, input))).toBe(
+      busy
+    )
+    expect(
+      await failureOf(
+        advanceMerchantOrderStatus(scope, { nextStatus: "accepted" })
+      )
+    ).toBe(busy)
+    hold.release()
+    expect(await pass).toMatchObject({ verified: 1 })
+
+    // The screen has not caught up yet: confirming again is refused too.
+    expect(await failureOf(confirmMerchantOrderPayment(scope, input))).toBe(
+      "This order's payment is already confirmed."
+    )
+    expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(world.revisions).toHaveLength(1)
+    expect(paidMessages().map((message) => message.payload)).toEqual([
+      { status: "paid", evidence: "merchant_wallet" },
+    ])
+  })
+
+  it("RACE: the check leaves an order alone while the seller confirms it, and after, from a list read before", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    payNow(orderId, 20)
+    const stale = conversationsOf(orderId)
+    const readAt = Date.now() - 1
+    const { scope, input } = await confirmInput(orderId)
+    const hold = holdListingPublish()
+    const confirmation = confirmMerchantOrderPayment(scope, input)
+    await hold.reached
+
+    expect(await autoCheck(stale)).toMatchObject({ verified: 0, refused: [] })
+    hold.release()
+    await confirmation
+    expect(await autoCheck(stale, { readAt })).toMatchObject({ verified: 0 })
+    expect(await autoCheck(stale)).toMatchObject({ verified: 0 })
+
+    expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(world.revisions).toHaveLength(1)
+    expect(paidMessages().map((message) => message.payload)).toEqual([
+      { status: "paid", evidence: "merchant_confirmation" },
+    ])
+  })
+
+  it("RACE: an order the seller cancelled after the check read it is not accepted from that read", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    payNow(orderId, 20)
+    const stale = conversationsOf(orderId)
+    const readAt = Date.now() - 1
+    await advanceMerchantOrderStatus((await render(orderId)).scope, {
+      nextStatus: "cancelled",
+    })
+
+    expect(await autoCheck(stale, { readAt })).toMatchObject({ verified: 0 })
+    expect(await autoCheck(conversationsOf(orderId))).toMatchObject({
+      checked: 0,
+    })
+    expect(await acceptedRow(orderId)).toBeUndefined()
+    expect(await inventoryStock(names[0]!)).toBeUndefined()
+    expect(paidMessages()).toHaveLength(0)
+  })
+})
+
 // --- T6 ---------------------------------------------------------------------
 
 describe("T6 shipping and delivery", () => {
@@ -1229,7 +1718,7 @@ describe("T6 shipping and delivery", () => {
   }
 
   it("an unpaid order cannot be shipped or completed, and nothing is sent", async () => {
-    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    const { orderId } = await placeOrder([{ quantity: 1, physical: true }])
     await merchantStatus(orderId, "accepted")
     const sent = world.published.length
     const { scope } = await render(orderId)
@@ -1245,7 +1734,7 @@ describe("T6 shipping and delivery", () => {
   })
 
   it("a paid order sends the trimmed tracking, then offers Mark delivered, which completes it", async () => {
-    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    const { orderId } = await placeOrder([{ quantity: 1, physical: true }])
     await merchantStatus(orderId, "accepted")
     await merchantStatus(orderId, "paid", { evidence: "merchant_confirmation" })
     const { view, scope } = await render(orderId)
@@ -1279,7 +1768,7 @@ describe("T6 shipping and delivery", () => {
   })
 
   it("a message needs a reply inbox and text, then goes to the buyer", async () => {
-    const { orderId } = placeOrder([{ quantity: 1 }])
+    const { orderId } = await placeOrder([{ quantity: 1 }])
     const { scope } = await render(orderId)
     await expect(sendMerchantOrderNote(scope, "   ")).rejects.toThrow(
       "Message is required"
@@ -1288,7 +1777,7 @@ describe("T6 shipping and delivery", () => {
     expect(result.content).toBe("  On its way  ")
     expect(world.published.at(-1)!.payload).toEqual({ note: "On its way" })
 
-    const guest = placeOrder([{ quantity: 1 }], {
+    const guest = await placeOrder([{ quantity: 1 }], {
       buyerIdentityKind: "guest_ephemeral",
       guestContact: { email: "buyer@example.com" },
     })
@@ -1318,7 +1807,7 @@ describe("T6b shipped by another client without paid (triage 7)", () => {
     } as PublishMerchantOrderMessageInput)
 
   it("a 'shipped' status with no paid status is not paid: only payment confirmation is offered and completing is refused", async () => {
-    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    const { orderId } = await placeOrder([{ quantity: 1, physical: true }])
     await accept(orderId)
     await merchantStatus(orderId, "shipped")
     const sent = world.published.length
@@ -1332,7 +1821,9 @@ describe("T6b shipped by another client without paid (triage 7)", () => {
   })
 
   it("confirming payment on an order shipped without paid makes it paid and offers the shipping step again, without reserving stock again", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 1, physical: true }])
+    const { orderId, names } = await placeOrder([
+      { quantity: 1, physical: true },
+    ])
     await accept(orderId)
     const stockAfterAccept = await inventoryStock(names[0]!)
     await merchantStatus(orderId, "shipped")
@@ -1356,7 +1847,7 @@ describe("T6b shipped by another client without paid (triage 7)", () => {
   })
 
   it("a shipping update with no paid status is not paid: no shipping form, and completing is refused", async () => {
-    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    const { orderId } = await placeOrder([{ quantity: 1, physical: true }])
     await accept(orderId)
     await foreignShipping(orderId)
     const sent = world.published.length
@@ -1370,7 +1861,7 @@ describe("T6b shipped by another client without paid (triage 7)", () => {
   })
 
   it("paid, then shipped from another client, stays paid and completes", async () => {
-    const { orderId } = placeOrder([{ quantity: 1, physical: true }])
+    const { orderId } = await placeOrder([{ quantity: 1, physical: true }])
     await accept(orderId)
     await merchantStatus(orderId, "paid", { evidence: "merchant_confirmation" })
     await merchantStatus(orderId, "shipped")
@@ -1385,18 +1876,66 @@ describe("T6b shipped by another client without paid (triage 7)", () => {
 // --- T7 ---------------------------------------------------------------------
 
 describe("T7 retrying the acceptance publication", () => {
-  it("PINNED: a failed listing publish during acceptance is swallowed; the notice still says saved", async () => {
-    const { orderId } = placeOrder([{ quantity: 2 }])
+  // Was PINNED as "swallowed; the notice still says saved" (known issues
+  // batch 2): core keeps a refused listing publish for retry without
+  // throwing, so the notice never asked for the retry.
+  it("a listing publish that fails during acceptance or a cancel says it needs retry", async () => {
+    const { orderId } = await placeOrder([{ quantity: 2 }])
     world.publishProductResult = false
     await accept(orderId)
     expect(world.revisions).toHaveLength(1)
     expect(world.notices).toEqual([
       "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
+      "Accepted locally. Inventory publication needs retry.",
+    ])
+
+    await advanceMerchantOrderStatus((await render(orderId)).scope, {
+      nextStatus: "cancelled",
+    })
+    expect(world.notices.slice(-2)).toEqual([
+      "Reserved stock released on this device. Signing and delivery may still be pending.",
+      "Reserved stock released locally. Inventory publication needs retry.",
     ])
   })
 
+  it("a listing publish that succeeds adds no retry notice", async () => {
+    const { orderId } = await placeOrder([{ quantity: 2 }])
+    await accept(orderId)
+    expect(world.notices).toEqual([
+      "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
+    ])
+  })
+
+  it("takes the order action lock: refused while another action runs, and blocks one while it runs", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    world.publishProductResult = false
+    await accept(orderId)
+    world.publishProductResult = true
+
+    const busy = "Another order action is already in progress."
+    let [first, second] = [await render(orderId), await render(orderId)]
+    const cancelling = advanceMerchantOrderStatus(first.scope, {
+      nextStatus: "cancelled",
+    })
+    expect(
+      await failureOf(retryMerchantAcceptancePublication(second.scope))
+    ).toBe(busy)
+    await cancelling
+
+    ;[first, second] = [await render(orderId), await render(orderId)]
+    const retrying = retryMerchantAcceptancePublication(first.scope)
+    expect(
+      await failureOf(
+        advanceMerchantOrderStatus(second.scope, { nextStatus: "cancelled" })
+      )
+    ).toBe(busy)
+    await retrying
+    expect(world.lock.current).toBe(false)
+    expect(await inventoryStock(names[0]!)).toBe(5)
+  })
+
   it("republishes the same signed revision, debits nothing, and sends the same acceptance again", async () => {
-    const { orderId, names } = placeOrder([{ quantity: 2 }])
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
     world.publishProductResult = false
     await accept(orderId)
     const firstRevision = world.revisions[0]!
@@ -1412,11 +1951,11 @@ describe("T7 retrying the acceptance publication", () => {
     expect(again!.inventoryAcceptanceAt).toBe(first!.inventoryAcceptanceAt)
     expect(history(orderId).at(-1)!.id).toBe(firstAcceptance.id)
     expect(world.notices.at(-1)).toBe("Accepted inventory updates published.")
-    expect(world.refreshes.at(-1)).toBe("order-history")
+    expect(world.lock.current).toBe(false)
   })
 
   it("does not tell the buyer again once the order is paid", async () => {
-    const { orderId } = placeOrder([{ quantity: 2 }])
+    const { orderId } = await placeOrder([{ quantity: 2 }])
     await accept(orderId)
     await merchantStatus(orderId, "paid", { evidence: "merchant_confirmation" })
     const sent = world.published.length
@@ -1425,10 +1964,108 @@ describe("T7 retrying the acceptance publication", () => {
   })
 
   it("refuses without a saved acceptance", async () => {
-    const { orderId } = placeOrder([{ quantity: 2 }])
+    const { orderId } = await placeOrder([{ quantity: 2 }])
     await expect(
       retryMerchantAcceptancePublication((await render(orderId)).scope)
     ).rejects.toThrow("The saved acceptance is unavailable.")
+  })
+})
+
+describe("T7b when the screen offers the acceptance retry (2026-11-25 paid-run finding)", () => {
+  const retryOffered = async (orderId: string) =>
+    (await render(orderId)).view.acceptanceRetryNeeded
+
+  it("is not offered before acceptance, nor once the listing and the acceptance are both published", async () => {
+    const { orderId } = await placeOrder([{ quantity: 2 }])
+    expect(await retryOffered(orderId)).toBe(false)
+    await accept(orderId)
+    expect((await render(orderId)).acceptedInventory).toBeDefined()
+    expect(await retryOffered(orderId)).toBe(false)
+  })
+
+  it("is offered when telling the buyer failed, and no longer once the retry told the buyer", async () => {
+    const { orderId } = await placeOrder([{ quantity: 2 }])
+    world.publishFails = true
+    await accept(orderId)
+    expect(await retryOffered(orderId)).toBe(true)
+
+    world.publishFails = false
+    await retryMerchantAcceptancePublication((await render(orderId)).scope)
+    expect(await retryOffered(orderId)).toBe(false)
+  })
+
+  it("is offered while the listing revision is undelivered, and no longer once the retry delivered it", async () => {
+    const { orderId } = await placeOrder([{ quantity: 2 }])
+    world.publishProductResult = false
+    await accept(orderId)
+    expect(statusMessages()).toHaveLength(1)
+    expect(await retryOffered(orderId)).toBe(true)
+
+    world.publishProductResult = true
+    await retryMerchantAcceptancePublication((await render(orderId)).scope)
+    expect(await retryOffered(orderId)).toBe(false)
+  })
+
+  it("is not offered for an acceptance made by confirming payment: paid tells the buyer, and no accepted is ever sent", async () => {
+    const { orderId } = await placeOrder([{ quantity: 2 }])
+    const { view, selected, selectedOrder, scope } = await render(orderId)
+    await confirmMerchantOrderPayment(scope, {
+      merchantPubkey: merchant,
+      buyerPubkey: selected!.buyerPubkey,
+      orderId,
+      delivery: view.operationalDelivery,
+      order: selectedOrder,
+    })
+    expect(statusMessages().map((input) => input.payload)).toEqual([
+      { status: "paid", evidence: "merchant_confirmation" },
+    ])
+    expect(await retryOffered(orderId)).toBe(false)
+  })
+})
+
+describe("T7c the inventory notice belongs to its order (known issues batch 2)", () => {
+  it("an accept's notice shows on that order only, not on the next one selected", async () => {
+    const first = await placeOrder([{ quantity: 1 }])
+    const second = await placeOrder([{ quantity: 1 }])
+    // The screen keys a notice by the order its action ran on.
+    const keyOf = async (orderId: string) =>
+      `${merchant}:${(await render(orderId)).selected!.id}`
+    await accept(first.orderId)
+    const notice = {
+      orderKey: await keyOf(first.orderId),
+      message: world.notices.at(-1)!,
+    }
+
+    expect(getSelectedOrderNotice(notice, await keyOf(first.orderId))).toBe(
+      notice.message
+    )
+    expect(getSelectedOrderNotice(notice, await keyOf(second.orderId))).toBe("")
+    expect(getSelectedOrderNotice(notice, null)).toBe("")
+  })
+})
+
+describe("order refreshes (known issues batch 2)", () => {
+  // The Orders screen reads orders from the commerce inbox, which each
+  // publish writes to. The `merchant-order-messages(-live)` queries it used
+  // to refresh after every action had no reader, so the refreshes did nothing.
+  it("no shipping source refreshes the order message queries nothing reads", async () => {
+    const root = new URL("../", import.meta.url).pathname
+    const found: string[] = []
+    for (const pattern of [
+      "packages/*/src/**/*.{ts,tsx}",
+      "templates/*/src/**/*.{ts,tsx}",
+      "conduit/*/src/**/*.{ts,tsx}",
+    ]) {
+      for await (const path of new Bun.Glob(pattern).scan({ cwd: root })) {
+        if (
+          (await Bun.file(root + path).text()).includes(
+            "merchant-order-messages"
+          )
+        )
+          found.push(path)
+      }
+    }
+    expect(found).toEqual([])
   })
 })
 
@@ -1436,7 +2073,7 @@ describe("T7 retrying the acceptance publication", () => {
 
 describe("T8 recovery after a reload", () => {
   it("an accepted inventory row without an accepted message makes the order accepted and hides stock adjustments", async () => {
-    const { orderId, placed, offers } = placeOrder([{ quantity: 2 }])
+    const { orderId, placed, offers } = await placeOrder([{ quantity: 2 }])
     await commitMerchantOrderInventory((await render(orderId)).scope, placed)
     expect(history(orderId).filter((m) => m.type !== "order")).toEqual([])
 
@@ -1482,7 +2119,7 @@ describe("T8 recovery after a reload", () => {
 
   /** An order accepted by message only, with a signed stock update saved for each line. */
   async function legacyStockUpdates() {
-    const { orderId, names, offers } = placeOrder([
+    const { orderId, names, offers } = await placeOrder([
       { quantity: 2 },
       { quantity: 1 },
     ])

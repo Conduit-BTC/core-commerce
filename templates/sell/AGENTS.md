@@ -27,6 +27,10 @@ bun run dev                   # http://localhost:3001, real relays, real money
 bun run check                 # route tree, typecheck, production build
 ```
 
+The dev servers (`dev`, `dev:mock`) answer on this machine only. To open one
+to other devices on your network (a phone, say), add `--host`:
+`bun run dev --host`.
+
 | Command             | What it does                                                     |
 | ------------------- | ---------------------------------------------------------------- |
 | `bun run dev`       | Dev server on port 3001 (a shop's dev server uses 3000).         |
@@ -50,7 +54,8 @@ bun run check                 # route tree, typecheck, production build
 - `VITE_SECOND_INBOX_RELAY_URL` (optional): one more `wss://` relay URL
   that new private inboxes list beside the default relay.
 - `VITE_LIGHTNING_NETWORK`: `mainnet` (default), `signet`, `testnet` or
-  `mock`. `.env.mock` sets `mock` for `--mode mock`.
+  `mock`. `.env.mock` sets `mock` for `--mode mock`. Any other value stops
+  the app at start-up with an error naming the setting.
 - `VITE_E2E_RELAY_URL`: mock mode only. When set to a loopback `ws://`
   relay with `--mode mock`, every read and write goes to that relay alone.
 - `VITE_NIP89_MERCHANT_D_TAG` (optional): overrides
@@ -84,8 +89,9 @@ wallet connected in the shop, the shop sends you a payment proof at once:
 check that your wallet received the amount, then press Confirm payment. When
 they paid from an outside wallet, no proof arrives on its own (the shop waits
 for the receipt); the buyer presses "Report payment to merchant" in the shop,
-and Confirm payment appears for you once that report arrives (a guest's order
-gets Confirm payment received once you accept it). The automatic check (your wallet
+and Confirm payment appears for you once that report arrives. An order you
+have accepted also offers Confirm payment received, before any invoice, for a
+payment you checked in your wallet yourself. The automatic check (your wallet
 connection looking up the invoice) confirms your own invoices, but a pay-now
 order only when it is priced in sats and the invoice equals its subtotal. On
 public relays the receipt arrives normally.
@@ -245,8 +251,10 @@ stock)`. The buttons an order offers come from core
     profile's Lightning address, a browser wallet, NWC, or an invoice
     pasted by hand, then **Validate & send invoice**) and **Resend same
     invoice**: `createInvoiceMutation`, `retryInvoiceMutation`;
-  - **Confirm payment**: offered only once the buyer's payment proof or
-    payment report has arrived, and asks for confirmation first
+  - **Confirm payment**: offered once the buyer's payment proof or
+    payment report has arrived, and as **Confirm payment received** beside
+    the invoice form of an accepted order with no invoice yet (a payment the
+    seller checked in their own wallet); both ask for confirmation first
     (`runPrimaryAction`, then `confirmPayment`). The automatic check (see
     Wallet below) confirms from the receiving wallet instead;
   - after payment: **Add shipping details** (`shippingMutation`) when the
@@ -415,11 +423,21 @@ Rules).
   `localStorage` holds display preferences only (order sort, the product
   draft return path); never keys, wallet data, orders, payments or stock.
 - **Never mark an order paid without evidence.** Payment is confirmed only
-  through core: by hand with "Confirm payment", which core offers only once
-  the buyer's payment proof or report has arrived, or automatically when
-  the receiving wallet shows the invoice paid.
+  through core: by hand with "Confirm payment", which core offers once the
+  buyer's payment proof or report has arrived, or with "Confirm payment
+  received" on an accepted order before any invoice, after the seller checked
+  their wallet; or automatically when the receiving wallet shows the invoice
+  paid.
   Do not add a way to set an order paid, change its status around these
   actions, or publish an order status yourself.
+- **Acceptance binds an order to the signed listing price.** Core refuses an
+  order whose lines quote less than the listing and fills in the invoice
+  amount only for an order bound that way, never from the buyer's own total.
+  "Confirm payment" accepts a lower price only after its dialog showed
+  `paymentPriceWarning`. The automatic payment check accepts an order the
+  same way before confirming it, and leaves an order acceptance refuses for
+  the seller to confirm by hand (`run.message` says why). Do not fill the
+  invoice amount from the order yourself.
 - **Never change payment, order or stock logic.** Accept, cancel and reopen
   move stock and republish listings inside core; do not reproduce or skip
   those steps in the screen.

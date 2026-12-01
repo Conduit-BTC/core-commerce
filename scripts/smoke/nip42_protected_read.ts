@@ -11,6 +11,7 @@ import {
   installProtectedReadSigner,
 } from "../../packages/core/src/engine/account/protected-read-authorization"
 import type { NostrEventSigner } from "../../packages/core/src/engine/ports/nostr-event-signer"
+import { getConfiguredIsolatedE2eRelayUrl } from "../../packages/core/src/engine/runtime/relay-settings"
 
 const ACCOUNT_KEY = new Uint8Array(32).fill(31)
 const OTHER_ACCOUNT_KEY = new Uint8Array(32).fill(32)
@@ -202,9 +203,20 @@ function coarseTransitions(observations: RelayObservation[]): string[] {
   })
 }
 
+// Public reads admit wss:// relays only, or in mock mode the one isolated E2E
+// relay: `bun run smoke:nip42` makes this fixture that relay (MODE=mock and
+// VITE_E2E_RELAY_URL set to its address).
+const fixtureRelayUrl = getConfiguredIsolatedE2eRelayUrl()
+if (!fixtureRelayUrl) {
+  console.error(
+    "NIP-42 protected-read smoke failed: run it with `bun run smoke:nip42` (MODE=mock, VITE_E2E_RELAY_URL=ws://127.0.0.1:<port>)."
+  )
+  process.exit(1)
+}
+
 const server = Bun.serve<RelaySocketData>({
   hostname: "127.0.0.1",
-  port: Number(process.env.NIP42_SMOKE_PORT ?? "17842"),
+  port: Number(new URL(fixtureRelayUrl).port),
   fetch(request, instance) {
     connectionSequence += 1
     const challenge = `fixture-${connectionSequence}`

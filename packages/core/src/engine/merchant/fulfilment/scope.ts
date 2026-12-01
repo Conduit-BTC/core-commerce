@@ -8,6 +8,7 @@ import type {
   StockDeliveryState,
 } from "../../../protocol/orders/merchant-order-view"
 import type { OrderSchema } from "../../../protocol/orders/order-schema"
+import type { PricingRateInput } from "../../../protocol/pricing"
 import {
   PendingProductStockDeliveryStore,
   ProductStockDecisionStore,
@@ -34,16 +35,21 @@ export type MerchantOrderAuthority = {
   authGeneration: number
 }
 
-/** One set per Orders screen mount; each store keeps its own in-memory fallback. */
+/** One set per Orders screen mount; the stock stores share one in-memory fallback per storage. */
 export interface MerchantFulfilmentStores {
   decisions: ProductStockDecisionStore
   pending: PendingProductStockDeliveryStore
   invoices: MerchantInvoiceModule
 }
 
+/** This device's saved stock decisions, as the Orders screen's store reads them. */
+export function createMerchantStockDecisionStore(): ProductStockDecisionStore {
+  return new ProductStockDecisionStore()
+}
+
 export function createMerchantFulfilmentStores(): MerchantFulfilmentStores {
   return {
-    decisions: new ProductStockDecisionStore(),
+    decisions: createMerchantStockDecisionStore(),
     pending: new PendingProductStockDeliveryStore(),
     invoices: createDefaultMerchantInvoiceModule(),
   }
@@ -61,17 +67,14 @@ export interface MerchantOrderScope {
   captureFreshOrderAuthority(): MerchantOrderAuthority
   isCurrentOrderAction(authority: MerchantOrderAuthority): boolean
   isCurrentOrderAccount(ownerPubkey: string): boolean
-  isCurrentSelectedOrder(
-    merchantPubkey: string,
-    buyerPubkey: string,
-    orderId: string
-  ): boolean
   selected: MerchantConversationSummary | null
   selectedOrder: OrderSchema | null
   /** The order view as rendered. */
   view: MerchantOrderView
   /** The order products the screen loaded for every listed order. */
   orderProducts: readonly CommerceProductRecord[]
+  /** The merchant's current rate, for checking fiat-priced order quotes. */
+  pricingRate?: PricingRateInput
   sessionStockDecisionKeys: ReadonlySet<string>
   /** The one lock object shared by the locked order actions. */
   lock: { current: boolean }
@@ -88,7 +91,6 @@ export interface MerchantOrderScope {
   ): Promise<void>
   refreshStockJournal(merchantPubkey: string, orderId: string): Promise<void>
   refreshProducts(): Promise<void>
-  refreshOrderHistory(): Promise<void>
   deps?: MerchantFulfilmentDependencies
 }
 

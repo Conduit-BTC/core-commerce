@@ -135,6 +135,11 @@ export function getConfiguredAppOrigins(
   }
 }
 
+/** The branch the configured build was made from, if it names one. */
+export function getConfiguredBuildBranch(): string | undefined {
+  return config.build.branch ?? undefined
+}
+
 /**
  * Mock mode: mock payments or the local test relay. The configured app
  * addresses are then the live apps, which cannot see this data.

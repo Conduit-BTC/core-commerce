@@ -58,6 +58,7 @@ import { hasWebLN } from "../wallets/webln/webln"
 import { useAuth } from "./AuthContext"
 import { buyerOrderQueryKeys } from "./useBuyerOrders"
 import { useCart } from "./useCart"
+import { useCheckoutHandOffRunning } from "./useCheckoutHandOffRunning"
 import { useProfile } from "./useProfile"
 import { useShopperPricing } from "./useShopperPricing"
 import { useWallets } from "./useWallets"
@@ -166,6 +167,10 @@ export function useBuyerOrderDetail(
   )
   const [priorInvoiceIndex, setPriorInvoiceIndex] = useState("0")
   const queryClient = useQueryClient()
+  const checkoutHandOffRunning = useCheckoutHandOffRunning(
+    buyerPubkey,
+    vm.orderId
+  )
 
   useEffect(() => {
     setRetryTarget(getPersistedRetryTarget(row.lifecycle))
@@ -274,6 +279,7 @@ export function useBuyerOrderDetail(
     vm,
     lifecycle: row.lifecycle,
     conversationMessages: row.conversation?.messages,
+    checkoutHandOffRunning,
   })
   const {
     merchantInvoiceReopenEvidence,

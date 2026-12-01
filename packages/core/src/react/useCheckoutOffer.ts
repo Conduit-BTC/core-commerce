@@ -12,7 +12,6 @@
 import { useCallback, useEffect, useMemo } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getShippingOptionsByCoordinates } from "../engine/catalog/shipping"
-import { CHECKOUT_PRICE_REFRESH_TIMEOUT_MS } from "../engine/shop/checkout-session/index"
 import { getKnownWalletPaymentConstraint } from "../engine/wallet/wallet-readiness"
 import {
   getCartFulfillmentLane,
@@ -20,14 +19,13 @@ import {
   type CartAvailabilityReadDecision,
   type CartProductAvailability,
 } from "../protocol/cart/cart-model"
+import { deriveCheckoutEligibility } from "../protocol/checkout/checkout-eligibility"
 import {
-  deriveCheckoutEligibility,
-  type CheckoutPricingRefreshState,
-} from "../protocol/checkout/checkout-eligibility"
-import { getCheckoutEvidenceCheckingLabel } from "../protocol/checkout/checkout-form"
+  getCheckoutEvidenceCheckingLabel,
+  validateCheckoutDetails,
+} from "../protocol/checkout/checkout-form"
 import { getConfiguredAppOrigins } from "../engine/runtime/nip89-app-identity"
 import {
-  buildCheckoutPricingIntent,
   buildDefaultZapContent,
   getCheckoutShippingCost,
   getCheckoutZapVisibility,
@@ -35,11 +33,6 @@ import {
   isPublicZapContentEditable,
   type CheckoutZapMode,
 } from "../protocol/checkout/checkout-payment"
-import {
-  validateGuestContactFields,
-  validateGuestShippingFields,
-  validateShippingFields,
-} from "../protocol/checkout/checkout-validation"
 import {
   getMerchantPaymentLud16,
   getMerchantPaymentReadiness,
@@ -56,11 +49,13 @@ import {
   useMerchantLnurlPreflight,
   type MerchantCartRefreshResult,
 } from "./useCartReadiness"
+import {
+  useCheckoutPriceRefresh,
+  useCheckoutPricingPreview,
+} from "./useCheckoutPricingPreview"
+import { useBlockedWalletRefresh } from "./useBlockedWalletRefresh"
 import type { CheckoutSession } from "./useCheckoutSession"
 import { useMerchantTrustContext } from "./useMerchantTrustContext"
-
-/** Priced "ok" intent — the only shape we proceed to payment with. */
-const CHECKOUT_PRICE_REFRESH_RETRY_MS = 30_000
 
 export type CheckoutOffer = ReturnType<typeof useCheckoutOffer>
 
@@ -84,13 +79,7 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     setZapContent,
     zapContentEdited,
     setZapContentEdited,
-    pricingRefreshPending,
-    setPricingRefreshPending,
-    pricingRefreshFailedAt,
-    setPricingRefreshFailedAt,
     btcUsdRate,
-    refetchBtcUsdRate,
-    btcUsdRateIsFetching,
     signedBuyerPubkey,
     payNowOffered,
     guestContactRequirements,
@@ -239,16 +228,9 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
   const requiresGuestEmail = isGuestCheckout
   const requiresGuestPhone =
     isGuestCheckout && guestContactRequirements.requirePhone
-  const liveShippingErrors = (() => {
-    if (isAllDigital) {
-      return isGuestCheckout
-        ? validateGuestContactFields(shipping, guestContactRequirements)
-        : []
-    }
-    return isGuestCheckout
-      ? validateGuestShippingFields(shipping, guestContactRequirements)
-      : validateShippingFields(shipping)
-  })()
+  // The same check a field edit runs (useCheckoutActions), on the form as
+  // rendered; submit reads it.
+  const liveShippingErrors = validateCheckoutDetails(checkoutForm, shipping)
 
   const physicalItemsMissingShippingZone =
     isShippingCheckout && hasPhysicalItemsMissingShippingZone(checkoutItems)
@@ -259,10 +241,7 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     () => getCheckoutShippingCost(checkoutItems, btcUsdRate),
     [btcUsdRate, checkoutItems]
   )
-  const pricingPreview = useMemo(
-    () => buildCheckoutPricingIntent(checkoutItems, btcUsdRate, Date.now()),
-    [btcUsdRate, checkoutItems]
-  )
+  const pricingPreview = useCheckoutPricingPreview(checkoutItems, btcUsdRate)
   const paymentPathEnabled = pricingPreview.status === "ok"
   const hasUnpricedCheckoutItems = pricingPreview.status !== "ok"
   const merchantTrust = useMerchantTrustContext({
@@ -287,12 +266,8 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     lud16: merchantLud16,
     lnurlStatus: lnurlPreflight.status,
   })
-  const guestZapMode: CheckoutZapMode = "private_checkout"
-  const selectedZapMode = hasShippingPolicyQuote
-    ? "private_checkout"
-    : isGuestCheckout
-      ? guestZapMode
-      : zapMode
+  const selectedZapMode: CheckoutZapMode =
+    hasShippingPolicyQuote || isGuestCheckout ? "private_checkout" : zapMode
 
   const zapVisibility = getCheckoutZapVisibility(selectedZapMode)
   const zapContentEditable = isPublicZapContentEditable(
@@ -301,22 +276,19 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
   )
   const shopperZapContentEditable =
     publicZapPolicy.effectiveZapMessagePolicy === "custom"
-  const merchantName = merchantTrust.merchantName
   const selectZapMode = useCallback(
     (nextMode: CheckoutZapMode) => {
       setZapMode(nextMode)
       setZapContent(
         buildDefaultZapContent({
           items: checkoutItems,
-          merchantName,
-          mode: nextMode,
           shopUrl: getConfiguredAppOrigins().market,
         })
       )
       setZapContentEdited(false)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-    [checkoutItems, merchantName]
+    [checkoutItems]
   )
 
   useEffect(() => {
@@ -324,13 +296,11 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     setZapContent(
       buildDefaultZapContent({
         items: checkoutItems,
-        merchantName,
-        mode: selectedZapMode,
         shopUrl: getConfiguredAppOrigins().market,
       })
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-  }, [checkoutItems, merchantName, selectedZapMode, zapContentEdited])
+  }, [checkoutItems, zapContentEdited])
 
   useEffect(() => {
     if (isGuestCheckout) return
@@ -374,70 +344,8 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
   }, [isGuestCheckout, lnurlAllowsNostr, lnurlPayAvailable])
 
-  const pricingPreviewIsStale =
-    pricingPreview.status === "error" && pricingPreview.code === "stale_quote"
-  const pricingRefreshState: CheckoutPricingRefreshState =
-    pricingPreview.status === "ok"
-      ? "ready"
-      : pricingPreview.code === "stale_quote"
-        ? pricingRefreshPending || btcUsdRateIsFetching
-          ? "refreshing"
-          : "stale_retryable"
-        : "unavailable"
-
-  const refreshCheckoutPricing = useCallback(
-    async (force = false): Promise<void> => {
-      if (pricingRefreshPending) return
-
-      const now = Date.now()
-      if (
-        !force &&
-        pricingRefreshFailedAt !== null &&
-        now - pricingRefreshFailedAt < CHECKOUT_PRICE_REFRESH_RETRY_MS
-      ) {
-        return
-      }
-
-      setPricingRefreshPending(true)
-      try {
-        const refetched = await Promise.race([
-          refetchBtcUsdRate().then((result) => result.data ?? null),
-          new Promise<null>((resolve) =>
-            window.setTimeout(
-              () => resolve(null),
-              CHECKOUT_PRICE_REFRESH_TIMEOUT_MS
-            )
-          ),
-        ])
-        const next = buildCheckoutPricingIntent(
-          checkoutItems,
-          refetched,
-          Date.now()
-        )
-        setPricingRefreshFailedAt(next.status === "ok" ? null : Date.now())
-      } catch {
-        setPricingRefreshFailedAt(Date.now())
-      } finally {
-        setPricingRefreshPending(false)
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-    [
-      checkoutItems,
-      pricingRefreshFailedAt,
-      pricingRefreshPending,
-      refetchBtcUsdRate,
-    ]
-  )
-
-  useEffect(() => {
-    if (!pricingPreviewIsStale) {
-      if (pricingRefreshFailedAt !== null) setPricingRefreshFailedAt(null)
-      return
-    }
-    void refreshCheckoutPricing(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-  }, [pricingPreviewIsStale, pricingRefreshFailedAt, refreshCheckoutPricing])
+  const { pricingPreviewIsStale, pricingRefreshState, refreshCheckoutPricing } =
+    useCheckoutPriceRefresh(checkoutSession, checkoutItems, pricingPreview)
 
   const walletPaymentConstraint = paymentPathEnabled
     ? getKnownWalletPaymentConstraint({
@@ -450,6 +358,13 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
           shopperPricing.formatSatsAmount(sats).primary,
       })
     : null
+  // A balance or budget another route read may predate a top-up.
+  useBlockedWalletRefresh(
+    selectedWallet?.id ?? null,
+    walletPaymentConstraint?.code === "insufficient_balance" ||
+      walletPaymentConstraint?.code === "budget_exhausted",
+    wallets.refreshBalance
+  )
   const {
     shippingCheckoutState,
     shippingEligibleForFastCheckout,
@@ -459,7 +374,9 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     fastEligibilityInput,
     fastEligible,
     firstFastUnavailableReason,
+    manualInvoiceAvailable,
     manualInvoiceEligible,
+    selectedWalletConstraint,
     directCheckoutEligible,
     pricingOnlyFastCheckoutBlocker,
     showFastCheckoutSurface,
@@ -533,7 +450,9 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     fastEligibilityInput,
     fastEligible,
     firstFastUnavailableReason,
+    manualInvoiceAvailable,
     manualInvoiceEligible,
+    selectedWalletConstraint,
     directCheckoutEligible,
     pricingOnlyFastCheckoutBlocker,
     showFastCheckoutSurface,

@@ -27,6 +27,23 @@ export type InboxDecodeState =
   | "unrelated"
   | "deleted"
   | "expired"
+
+/**
+ * A gift wrap left unopened because the signer did not answer or failed:
+ * the inbox opens it again on its own, once on start and once each time the
+ * tab is shown again. A decline, a malformed message, an invalid envelope or
+ * a legacy message (whose failures do not tell a decline apart) waits for an
+ * explicit retry.
+ */
+export function isAutoRecoverableDecode(row: {
+  state: InboxDecodeState
+  event: { kind: number }
+}): boolean {
+  return (
+    row.event.kind === 1059 &&
+    (row.state === "provider_unavailable" || row.state === "retryable_failure")
+  )
+}
 export interface InboxCipher {
   nonce: Uint8Array
   bytes: ArrayBuffer

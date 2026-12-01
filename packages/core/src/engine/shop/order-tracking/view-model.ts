@@ -384,8 +384,10 @@ export function buildOrderViewModel(
         paymentStatus === "manual_required" ||
         paymentStatus === "failed" ||
         (paymentStatus === "ambiguous" && !publicReceiptNotObserved))) ||
-    proofDeliveryStatus === "retry_needed" ||
-    proofDeliveryStatus === "failed"
+    // Once the merchant confirmed the payment, no receipt needs resending.
+    (!merchantPaymentConfirmed &&
+      (proofDeliveryStatus === "retry_needed" ||
+        proofDeliveryStatus === "failed"))
 
   // Buyer knows the flow authoritatively from checkoutMode; fall back to the
   // merchant-side heuristic when there's no lifecycle record (relay-only view).
@@ -425,6 +427,7 @@ export function buildOrderViewModel(
     addressValidity: lifecycle?.addressValidity ?? "not_required",
     ...(paymentEvidence ? { paymentEvidence } : {}),
     merchantStatus,
+    merchantPaymentConfirmed,
     ...(merchantStatusProjection.reopenedCancellationId
       ? {
           reopenedCancellationId:

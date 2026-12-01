@@ -17,7 +17,7 @@ interface PerspectiveAuthorResolution {
 
 export function resolvePerspectiveAuthorPubkeys(input: {
   usesPerspectiveGraph: boolean
-  sourceMode?: ProductCatalogSourceMode
+  sourceMode: ProductCatalogSourceMode
   perspectivePubkey?: string | null
   refreshedAuthorPubkeys?: readonly string[]
   seedAuthorPubkeys?: readonly string[]
@@ -37,7 +37,7 @@ export function resolvePerspectiveAuthorPubkeys(input: {
     input.fallbackAuthorPubkeys,
     input.perspectivePubkey
   )
-  const sourceMode = input.sourceMode ?? "following"
+  const sourceMode = input.sourceMode
   const hasRefreshedAuthors = input.refreshedAuthorPubkeys !== undefined
   const hasCachedAuthors = input.cachedAuthorPubkeys !== undefined
 

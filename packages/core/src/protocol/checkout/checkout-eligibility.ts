@@ -185,12 +185,23 @@ export function deriveCheckoutEligibility(input: CheckoutEligibilityInput) {
   const fastUnavailableReasons =
     getSelectedPaymentUnavailableReasons(fastEligibilityInput)
   const firstFastUnavailableReason = fastUnavailableReasons[0]
-  const manualInvoiceEligible =
+  // The manual invoice target would be accepted if chosen: the merchant side
+  // of paying at checkout is ready, whatever the selected wallet can do.
+  const manualInvoiceAvailable =
     payNowOffered &&
     paymentPathEnabled &&
     !wallets.loading &&
-    usesManualInvoice &&
     getInvoiceCheckoutUnavailableReasons(fastEligibilityInput).length === 0
+  const manualInvoiceEligible = usesManualInvoice && manualInvoiceAvailable
+  // A selected saved wallet that cannot pay this order hides the pay-now
+  // surface and the reason on it, so the screen shows this beside the
+  // payment target instead (known issues batch 22).
+  const selectedWalletConstraint =
+    !isGuestCheckout &&
+    selectedPaymentTarget.type === "wallet" &&
+    selectedWallet
+      ? walletPaymentConstraint
+      : null
   const directCheckoutEligible = fastEligible || manualInvoiceEligible
   const fastUnavailableReasonsWithoutPricing =
     getSelectedPaymentUnavailableReasons({
@@ -218,7 +229,9 @@ export function deriveCheckoutEligibility(input: CheckoutEligibilityInput) {
     usesManualInvoice,
     fastUnavailableReasons,
     firstFastUnavailableReason,
+    manualInvoiceAvailable,
     manualInvoiceEligible,
+    selectedWalletConstraint,
     directCheckoutEligible,
     fastUnavailableReasonsWithoutPricing,
     pricingOnlyFastCheckoutBlocker,
@@ -297,4 +310,33 @@ export function deriveCheckoutAutoZapState(input: CheckoutAutoZapInput) {
       ? `This order cannot be completed right now: payment at checkout is unavailable. ${firstFastUnavailableReason ?? ""}`.trim()
       : null
   return { autoZapInputsResolving, checkoutFlowBlockingMessage }
+}
+
+/**
+ * A checkout message and what it offers besides paying at checkout:
+ * "blocked", paying at checkout cannot go on for this order as it stands;
+ * "meanwhile", it can once the message's condition clears; null, nothing.
+ */
+export interface CheckoutMessage {
+  text: string
+  fallback: "blocked" | "meanwhile" | null
+}
+
+/**
+ * The message as the buyer reads it. Where the app offers order first, a
+ * fallback points to it; otherwise a blocked order says it cannot be paid at
+ * checkout, and a passing condition needs no sentence.
+ */
+export function checkoutMessageText(
+  message: CheckoutMessage,
+  orderFirstOffered: boolean
+): string {
+  const fallback = !message.fallback
+    ? null
+    : orderFirstOffered
+      ? "You can still send the order first."
+      : message.fallback === "blocked"
+        ? "This order cannot be paid at checkout until that changes."
+        : null
+  return fallback ? `${message.text} ${fallback}` : message.text
 }

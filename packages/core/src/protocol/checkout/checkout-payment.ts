@@ -90,6 +90,17 @@ function isQuoteObject(
   return !!rateInput && typeof rateInput === "object"
 }
 
+/** The moment a price built on this rate quote turns stale; null if never. */
+export function getCheckoutQuoteStaleAt(
+  rateInput: PricingRateInput
+): number | null {
+  return isQuoteObject(rateInput) &&
+    rateInput.source !== "env" &&
+    Number.isFinite(rateInput.fetchedAt)
+    ? rateInput.fetchedAt + CHECKOUT_QUOTE_MAX_AGE_MS + 1
+    : null
+}
+
 function itemNeedsFreshQuote(item: CartItem, approximate: boolean): boolean {
   const sourceCurrency = item.sourcePrice?.normalizedCurrency ?? item.currency
   return (
@@ -375,8 +386,6 @@ export function buildCheckoutPricingIntent(
 
 export function buildDefaultZapContent(params: {
   items: CartItem[]
-  merchantName?: string
-  mode?: CheckoutZapMode
   /** The shop's public origin (store setting `app.shopUrl`). */
   shopUrl?: string | null
 }): string {

@@ -27,14 +27,18 @@ import { nwcGetInfo, type NwcGetInfoResult } from "../wallets/nwc/nwc"
 import { useAuth } from "./AuthContext"
 import { useProfile } from "./useProfile"
 import {
+  describeMerchantPaymentRefusals,
   getMerchantNwcAddressStatus,
   getMerchantPaymentVerificationCandidates,
   type MerchantNwcAddressStatus,
+  type MerchantPaymentRefusal,
 } from "../protocol/orders/merchant-payment-verification"
 import {
+  acceptMerchantOrderForWalletPayment,
   publishMerchantWalletPaymentConfirmation,
   verifyMerchantPaymentCandidates,
 } from "../engine/merchant/merchant-payment-verification"
+import { useBtcUsdRate } from "./useBtcUsdRate"
 import { loadMerchantInvoiceReceivingAuthority } from "../engine/merchant/merchant-invoice"
 import { getNwcConnectionCacheKey } from "../engine/merchant/merchant-readiness"
 import { getNwcUriStorageKey } from "../protocol/checkout/merchant-readiness"
@@ -112,6 +116,13 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
     ) ?? null
 
   const confirmedEvidenceRef = useRef(new Set<string>())
+  const refusedEvidenceRef = useRef(new Map<string, MerchantPaymentRefusal>())
+  // The seller's current rate, for the price check of fiat-priced lines.
+  const pricingRate = useBtcUsdRate().data ?? null
+  const pricingRateRef = useRef(pricingRate)
+  useLayoutEffect(() => {
+    pricingRateRef.current = pricingRate
+  }, [pricingRate])
   const runningRef = useRef(false)
   const [run, setRun] = useState<VerificationRunState>({
     status: "idle",
@@ -213,6 +224,7 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
       ),
     [conversationsQuery.data]
   )
+  const conversationsReadAt = conversationsQuery.dataUpdatedAt
   const conversationReadUnavailable =
     !!conversationsQuery.error ||
     (conversationsQuery.data?.meta.degraded === true &&
@@ -220,6 +232,7 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
 
   useEffect(() => {
     confirmedEvidenceRef.current = new Set<string>()
+    refusedEvidenceRef.current = new Map()
     setRun({ status: "idle", checked: 0, verified: 0 })
   }, [pubkey, authGeneration])
 
@@ -252,20 +265,27 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
     let checked = 0
     let verified = 0
     let localHistoryUnavailable = 0
+    let acceptedOrders = 0
     const confirmedEvidence = confirmedEvidenceRef.current
+    const pricingRate = pricingRateRef.current
 
+    const isCurrentAuthority = () =>
+      authGenerationRef.current === authGeneration &&
+      getAccountSigner() === initiatingSigner
     const assertCurrentAuthority = () => {
-      if (
-        authGenerationRef.current !== authGeneration ||
-        getAccountSigner() !== initiatingSigner
-      )
+      if (!isCurrentAuthority())
         throw new Error("The connected account changed. Check payments again.")
     }
 
     try {
       const result = await verifyMerchantPaymentCandidates({
+        merchantPubkey: pubkey,
         candidates,
+        readAt: conversationsReadAt,
         confirmedEvidence,
+        refusedEvidence: refusedEvidenceRef.current,
+        // A refused order is tried again once the rate changes, not each pass.
+        refusalInputs: JSON.stringify(pricingRate),
         lookupInvoice: async (candidate) => {
           assertCurrentAuthority()
           const receivingWallet = await loadMerchantInvoiceReceivingAuthority({
@@ -284,15 +304,26 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
           assertCurrentAuthority()
           return result
         },
+        acceptOrder: async (candidate) => {
+          assertCurrentAuthority()
+          const refusal = await acceptMerchantOrderForWalletPayment({
+            merchantPubkey: pubkey,
+            authenticatedPubkey: signerConnected ? pubkey : null,
+            shouldContinue: isCurrentAuthority,
+            order: candidate.order,
+            pricingRate,
+          })
+          assertCurrentAuthority()
+          if (refusal === null) acceptedOrders += 1
+          return refusal
+        },
         publishConfirmation: async (candidate) => {
           assertCurrentAuthority()
           const delivery = await publishMerchantWalletPaymentConfirmation({
             merchantPubkey: pubkey,
             candidate,
             authenticatedPubkey: signerConnected ? pubkey : null,
-            shouldContinue: () =>
-              authGenerationRef.current === authGeneration &&
-              getAccountSigner() === initiatingSigner,
+            shouldContinue: isCurrentAuthority,
           })
           if (delivery.localHistory === "unavailable")
             localHistoryUnavailable += 1
@@ -303,28 +334,44 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
       if (authGenerationRef.current !== authGeneration) return
 
       const allLookupsFailed = result.lookupFailures > 0 && result.checked === 0
+      // A failed paid update no longer stops the others; it is shown as the
+      // pass's error, as before, and is tried again on the next pass.
+      const [publishError] = result.publishErrors
+      const refusalMessage = describeMerchantPaymentRefusals(result.refused)
       setRun({
-        status: allLookupsFailed ? "error" : "complete",
+        status:
+          allLookupsFailed || result.publishErrors.length > 0
+            ? "error"
+            : "complete",
         checked,
         verified,
         ...(allLookupsFailed
           ? { message: "The wallet could not check pending invoices." }
-          : localHistoryUnavailable > 0
+          : result.publishErrors.length > 0
             ? {
                 message:
-                  "Paid updates were sent, but some could not be saved on this device. Do not send them again.",
+                  publishError instanceof Error
+                    ? publishError.message
+                    : "Automatic payment verification stopped.",
               }
-            : {}),
+            : localHistoryUnavailable > 0
+              ? {
+                  message:
+                    "Paid updates were sent, but some could not be saved on this device. Do not send them again.",
+                }
+              : refusalMessage
+                ? { message: refusalMessage }
+                : {}),
       })
+      // The Orders screen's saved acceptances (not the check's own read: a
+      // paid update that keeps failing would loop).
+      if (acceptedOrders > 0)
+        void queryClient.invalidateQueries({
+          queryKey: ["merchant-accepted-inventory", pubkey],
+        })
       if (verified > 0) {
         try {
           await Promise.all([
-            queryClient.invalidateQueries({
-              queryKey: ["merchant-order-messages", pubkey],
-            }),
-            queryClient.invalidateQueries({
-              queryKey: ["merchant-order-messages-live", pubkey],
-            }),
             queryClient.invalidateQueries({
               queryKey: ["merchant-conversations-live", pubkey],
             }),
@@ -358,6 +405,7 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
     canVerifyPayments,
     candidates,
     conversationReadUnavailable,
+    conversationsReadAt,
     pubkey,
     queryClient,
     signerConnected,
@@ -391,6 +439,7 @@ function useMerchantPaymentAutomationState(): MerchantPaymentAutomationState {
     )
       migratedConnection.current = null
     setFailedMigrationKey(null)
+    refusedEvidenceRef.current = new Map()
     setRun({ status: "idle", checked: 0, verified: 0 })
     if (pubkey) clearProtectedReadAuthenticationSuppression(pubkey)
     void infoQuery.refetch()

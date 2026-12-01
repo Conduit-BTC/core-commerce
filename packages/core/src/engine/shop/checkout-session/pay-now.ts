@@ -8,49 +8,36 @@ import {
   buildBuyerNote,
   buildContactNote,
   buildGuestContact,
-  buildLifecycleItems,
   buildShippingAddress,
   computeAddressValidity,
   getShippingZoneEligibilityForItems,
 } from "../../../protocol/checkout/checkout-form"
 import {
+  checkoutMessageText,
+  type CheckoutMessage,
+} from "../../../protocol/checkout/checkout-eligibility"
+import {
   buildCheckoutPricingIntent,
-  getCheckoutPublicZapSigner,
   getCheckoutZapVisibility,
   isCheckoutPublicZapMode,
 } from "../../../protocol/checkout/checkout-payment"
 import { getCheckoutOrderPaymentTarget } from "../../../protocol/checkout/checkout-payment-target"
 import { getFastCheckoutUnavailableReasons } from "../../../protocol/checkout/checkout-validation"
 import type { HudZapAuthorization } from "../../../protocol/checkout/hud-zap-intent"
-import {
-  getMerchantPaymentLud16,
-  getMerchantPaymentProfileState,
-} from "../../../protocol/checkout/merchant-payment-readiness"
-import {
-  getProfilePaymentAddress,
-  hasFreshProfilePaymentAddress,
-} from "../../../protocol/identity/profile-frontier"
 import { EVENT_KINDS } from "../../../protocol/kernel/kinds"
 import type { PrivateMessageEvent } from "../../../protocol/messaging/model"
 import type { OrderAddressValidity } from "../../../protocol/orders/model"
 import { serializeOrderRumorContent } from "../../../protocol/orders/order-message"
-import { shouldPreserveCheckoutOrderAttempt } from "../../../protocol/orders/order-publish-rules"
 import { orderSchema } from "../../../protocol/orders/order-schema"
 import { getCartShippingDestinationEligibility } from "../../../protocol/shipping/cart-shipping-options"
 import { forgetCheckoutOrderAttempt } from "../../../platform-web/storage/checkout-order-attempt-store"
 import { clearCheckoutShippingSession } from "../../../platform-web/storage/checkout-session-store"
-import { clearSessionGuestOrderSigningIdentity } from "../../../platform-web/storage/guest-order-identity-store"
-import { getOrderLifecycle } from "../../../platform-web/storage-dexie/order-lifecycle"
-import { config } from "../../../config"
-import { getProfiles, isCommerceReadIncomplete } from "../../catalog/commerce"
 import { appendConduitClientTag } from "../../runtime/nip89-app-identity"
-import type { StagedOrderLifecycleInput } from "../../runtime/order-relay-delivery"
 import { getKnownWalletPaymentConstraint } from "../../wallet/wallet-readiness"
 import {
   buildZapRequestContent,
   getCheckoutZapTargetAddress,
 } from "../checkout-payment"
-import { getCheckoutReferralClaim } from "../checkout-referral"
 import { createSessionGuestOrderSigningIdentity } from "../guest-order-identity"
 import {
   runOrderPayment,
@@ -63,14 +50,19 @@ import {
   getFreshPricingRateInput,
 } from "./authorization"
 import {
-  getCheckoutBuyerIdentity,
+  assertNoSavedOrderForPurchase,
+  endFailedCheckoutSend,
   resolveCheckoutOrderAttemptAfterPaymentProgress,
+  trackCheckoutHandOff,
 } from "./order-attempt"
+import {
+  buildPayNowOrderRecord,
+  getPayNowStart,
+  readFreshMerchantPaymentTerms,
+} from "./pay-now-steps"
 import {
   checkoutRelayTimeoutMs,
   publishOrderWithinRelayTimeLimit,
-  relayTimedOut,
-  withinRelayTimeLimit,
 } from "./relay-time-limit"
 import type { CheckoutScope } from "./scope"
 
@@ -90,111 +82,53 @@ export async function payCheckoutNow(
   zapAuthorization: HudZapAuthorization | null = null
 ): Promise<void> {
   const {
-    selectedMerchant,
-    selectedPurchase,
     rawCheckoutItems,
     checkoutItems,
     form: checkoutForm,
     signedBuyerPubkey,
     authMethod,
-    authGeneration,
-    authGenerationRef,
     shouldContinueBuyerSession,
-    getCheckoutReferralScope,
-    payNowOffered,
-    signInRequiredForCheckout,
+    orderFirstOffered,
     isGuestCheckout,
-    checkoutRecoveryIsChecking,
-    checkoutRecoveryBlockingMessage,
-    checkoutEvidenceIsChecking,
     hasUnpricedCheckoutItems,
     checkoutShippingCost,
-    merchantTrust,
-    merchantLud16,
-    selectedZapMode,
+    selectedZapMode: checkoutMode,
     publicZapPolicy,
     zapContent,
     zapContentEdited,
     selectedPaymentTarget,
-    selectedPaymentTargetIsStale,
     selectedWallet,
     wallet,
-    weblnAvailable,
     shopperPricing,
     cart,
     paymentInFlight: paymentInFlightRef,
     setError,
     setStep,
-    setWeblnAvailable,
-    validateCheckoutDetailsForSubmit,
-    ensureBuyerPrivateInbox,
-    getFreshLnurlMetadata,
-    hasWebLN,
     navigate,
   } = scope
   const { shippingEligibleForFastCheckout, fastEligibilityInput } =
     scope.eligibility
   const { shipping } = scope.form
-  // The app does not offer the pay-now flow (config.checkout.flows), or
-  // guest checkout is off and nobody is signed in: nothing is sent and no
-  // guest identity is created.
-  if (!payNowOffered || signInRequiredForCheckout) return
-  if (!selectedMerchant || !selectedPurchase || checkoutItems.length === 0) {
-    setError(
-      "This purchase is no longer in your cart. Go back to the cart and try again."
-    )
-    return
-  }
-  if (!validateCheckoutDetailsForSubmit()) return
-  if (checkoutRecoveryIsChecking || checkoutRecoveryBlockingMessage) {
-    setError(
-      checkoutRecoveryBlockingMessage ??
-        `Wait while ${config.app.name} checks saved order recovery.`
-    )
-    return
-  }
-  const connectedBuyerIdentity = signedBuyerPubkey
-    ? getCheckoutBuyerIdentity(scope)
-    : null
-  if (signedBuyerPubkey && !connectedBuyerIdentity) return
-  if (checkoutEvidenceIsChecking) {
-    setError(
-      `Wait while ${config.app.name} checks current product and fulfillment evidence.`
-    )
-    return
-  }
-  if (selectedPaymentTargetIsStale) {
-    setError(
-      "The previously selected wallet is unavailable. Choose another payment target before zap out. You can still send the order first."
-    )
-    return
-  }
-  const requestedCheckoutMode = selectedZapMode
+  // What the buyer reads, with order first offered where the app has it.
+  const say = (message: CheckoutMessage) =>
+    checkoutMessageText(message, orderFirstOffered)
+  const start = getPayNowStart(scope)
+  if (!start) return
+  const {
+    selectedMerchant,
+    selectedPurchase,
+    connectedBuyerIdentity,
+    webLnAvailableNow,
+  } = start
   let publishedOrderId: string | null = null
-
   let orderDelivered = false
   let guestOrderIdToClear: string | null = null
   let startOrderPostAcceptanceWork: (() => Promise<unknown>) | null = null
-
   let purchaseClaim: CartPurchaseClaim | null = null
   // The purchase is consumed once per order attempt, after the order was
   // delivered; a later failure must not consume it again.
   let purchaseConsumeStarted = false
 
-  const webLnAvailableNow = hasWebLN()
-  if (webLnAvailableNow !== weblnAvailable) setWeblnAvailable(webLnAvailableNow)
-  if (merchantTrust.profileEvidenceState !== "available") {
-    setError(
-      merchantTrust.profileEvidenceState === "loading"
-        ? `Wait while ${config.app.name} checks the merchant payment profile. You can still send the order first.`
-        : "The merchant payment profile could not be confirmed from relays. You can still send the order first."
-    )
-    return
-  }
-  if (!merchantLud16) {
-    setError("Merchant does not have a Lightning address.")
-    return
-  }
   // Synchronous re-entrancy guard: a double-clicked "Zap out" must not publish
   // the order twice (CND-89). The buttons say a send is running.
   if (paymentInFlightRef.current) return
@@ -213,7 +147,10 @@ export async function payCheckoutNow(
 
     if (checkoutShippingCost.status === "manual") {
       throw new Error(
-        "Shipping cost is coordinated with the merchant for one or more items. Send the order first."
+        say({
+          text: "Shipping cost is coordinated with the merchant for one or more items.",
+          fallback: "blocked",
+        })
       )
     }
 
@@ -242,64 +179,16 @@ export async function payCheckoutNow(
       )
     }
 
-    const checkoutMode = requestedCheckoutMode
     const requiresPublicZap = isCheckoutPublicZapMode(checkoutMode)
-    const refreshedProfileResult = await withinRelayTimeLimit(
-      (scope.deps?.getProfiles ?? getProfiles)({
-        pubkeys: [selectedMerchant],
-        accountPubkey: signedBuyerPubkey,
-        authenticatedPubkey: signedBuyerPubkey,
-        skipCache: true,
-        requireCompleteEvidence: true,
-        evidenceScope: "payment",
-        priority: "visible",
-        shouldContinue: () => authGenerationRef.current === authGeneration,
-      }),
-      relayTimedOut,
-      relayTimeoutMs
-    )
-    const refreshedProfileState = getMerchantPaymentProfileState({
-      isLoading: false,
-      isFetching: false,
-      lookupSettled: true,
-      evidenceIncomplete: isCommerceReadIncomplete(refreshedProfileResult.meta),
-      positiveAddressEvidence: hasFreshProfilePaymentAddress(
-        refreshedProfileResult.profileContexts[selectedMerchant]
-      ),
-    })
-    const currentMerchantLud16 = getMerchantPaymentLud16({
-      profileState: refreshedProfileState,
-      lud16: getProfilePaymentAddress(
-        refreshedProfileResult.profileContexts[selectedMerchant]
-      ),
-    })
-    if (refreshedProfileState !== "available") {
-      throw new Error(
-        "The merchant payment profile could not be confirmed from relays. You can still send the order first."
-      )
-    }
-    if (!currentMerchantLud16) {
-      throw new Error(
-        "The merchant's current profile does not include a Lightning address. You can still send the order first."
-      )
-    }
-    // Guest orders use a one-time key and are answered out of band. Best
-    // effort: past the limit the order goes on without the inbox.
-    if (connectedBuyerIdentity)
-      await withinRelayTimeLimit(
-        ensureBuyerPrivateInbox(),
-        () => undefined,
-        relayTimeoutMs
-      )
-    const currentLnurlMetadata =
-      await getFreshLnurlMetadata(currentMerchantLud16)
+    const { merchantLud16, lnurlMetadata } =
+      await readFreshMerchantPaymentTerms(scope, selectedMerchant)
     const freshPricingRate = await getFreshPricingRateInput(
       scope,
       checkoutItems
     )
     const checkoutAuthorization = await assertCheckoutItemsAvailable(
       scope,
-      requestedCheckoutMode,
+      checkoutMode,
       freshPricingRate
     )
     const authoritativeCheckoutItems = checkoutAuthorization.items
@@ -324,24 +213,24 @@ export async function payCheckoutNow(
         checkoutForm,
         authoritativeCheckoutItems
       )
-    const pricingIntent = buildCheckoutPricingIntent(
+    const checkoutPricing = buildCheckoutPricingIntent(
       authoritativeCheckoutItems,
       freshPricingRate
     )
-    if (pricingIntent.status !== "ok") {
-      throw new Error(pricingIntent.reason)
+    if (checkoutPricing.status !== "ok") {
+      throw new Error(checkoutPricing.reason)
     }
     assertClaimedZapAuthorization(
       scope,
       zapAuthorization,
-      pricingIntent.totalMsats,
+      checkoutPricing.totalMsats,
       authoritativeCheckoutItems
     )
+    await assertNoSavedOrderForPurchase(scope, selectedPurchase)
     purchaseClaim = await cart.capturePurchase(
       selectedPurchase.id,
       rawCheckoutItems
     )
-    const checkoutPricing = pricingIntent
     const effectiveZapTargetAddress = getCheckoutZapTargetAddress({
       productAddresses: checkoutPricing.items.map((item) => item.productId),
       recipientPubkey: selectedMerchant,
@@ -356,14 +245,14 @@ export async function payCheckoutNow(
       effectiveZapTargetAddress
     )
     if (
-      checkoutPricing.totalMsats < currentLnurlMetadata.minSendable ||
-      checkoutPricing.totalMsats > currentLnurlMetadata.maxSendable
+      checkoutPricing.totalMsats < lnurlMetadata.minSendable ||
+      checkoutPricing.totalMsats > lnurlMetadata.maxSendable
     ) {
       throw new Error(
         "The merchant payment endpoint does not accept this order amount."
       )
     }
-    if (requiresPublicZap && !currentLnurlMetadata.allowsNostr) {
+    if (requiresPublicZap && !lnurlMetadata.allowsNostr) {
       throw new Error(
         "The merchant payment endpoint no longer supports public zaps."
       )
@@ -385,9 +274,9 @@ export async function payCheckoutNow(
     const orderId = crypto.randomUUID()
     publishedOrderId = orderId
 
-    const guestIdentity = connectedBuyerIdentity
-      ? null
-      : createSessionGuestOrderSigningIdentity(orderId, selectedMerchant)
+    const guestIdentity = isGuestCheckout
+      ? createSessionGuestOrderSigningIdentity(orderId, selectedMerchant)
+      : null
     guestOrderIdToClear = guestIdentity ? orderId : null
     const buyerIdentity = guestIdentity ?? connectedBuyerIdentity
     if (!buyerIdentity) throw new Error("Buyer order identity is unavailable.")
@@ -461,58 +350,25 @@ export async function payCheckoutNow(
       canAutoPay,
       isGuest: !!guestIdentity,
     })
-    // The order is now durably with the merchant. Persist the lifecycle so
-    // Orders can render it immediately, then hand payment to the service.
-    const orderLifecycle: StagedOrderLifecycleInput = {
+    // The order record, saved with the order before it is sent, so Orders
+    // can render it at once and payment can be handed to the service.
+    const orderLifecycle = buildPayNowOrderRecord(scope, {
       orderId,
-      claimedReferralSource: getCheckoutReferralClaim(
-        selectedMerchant,
-        selectedPurchase?.id,
-        checkoutItems,
-        getCheckoutReferralScope()
-      ),
       createdAt: orderCreatedAt,
       buyerPubkey,
       buyerIdentityKind,
       merchantPubkey: selectedMerchant,
-      checkoutMode: requiresPublicZap
-        ? checkoutMode
-        : canAutoPay
-          ? checkoutMode
-          : "external_wallet",
-      publicZapSigner: getCheckoutPublicZapSigner(checkoutMode) ?? undefined,
-      merchantLightningAddress: currentMerchantLud16,
+      checkoutMode,
+      canAutoPay,
+      merchantLightningAddress: merchantLud16,
       paymentTarget: storedPaymentTarget,
-      items: buildLifecycleItems(checkoutPricing.items),
-      itemSubtotalSats: checkoutPricing.itemSubtotalSats,
-      shippingCostSats: checkoutPricing.shippingCost.totalSats,
-      totalSats: checkoutPricing.totalSats,
-      totalMsats: checkoutPricing.totalMsats,
-      currency: "SATS",
-      pricingQuote: checkoutPricing.quote
-        ? {
-            rate: checkoutPricing.quote.rate,
-            fetchedAt: checkoutPricing.quote.fetchedAt,
-            source: String(checkoutPricing.quote.source),
-            fiatSource: checkoutPricing.quote.fiatSource
-              ? String(checkoutPricing.quote.fiatSource)
-              : undefined,
-            fiatUsdRates: checkoutPricing.quote.fiatUsdRates
-              ? { ...checkoutPricing.quote.fiatUsdRates }
-              : undefined,
-          }
-        : undefined,
+      pricing: checkoutPricing,
       zapContent: effectiveZapContent,
-      // The merchant receives guest fulfillment/contact data inside the
-      // encrypted order. Do not retain another plaintext copy in IndexedDB.
-      shippingAddress: guestIdentity
-        ? undefined
-        : (shippingAddress ?? undefined),
-      contactNote: guestIdentity ? undefined : buildContactNote(checkoutForm),
-      guestContact: undefined,
+      shippingAddress,
       addressValidity: addressValidity.status as OrderAddressValidity,
       shippingZoneEligibility: authoritativeShippingZoneEligibility,
-    }
+      purchaseClaim,
+    })
 
     const orderDelivery = await publishOrderWithinRelayTimeLimit(
       (gate) =>
@@ -536,14 +392,14 @@ export async function payCheckoutNow(
     )
     startOrderPostAcceptanceWork = orderDelivery.startPostAcceptanceWork ?? null
     orderDelivered = true
+    // Merchant delivery ends the contact draft's lifetime.
+    clearCheckoutShippingSession()
 
     if (!shouldContinueBuyerSession()) {
       throw new Error(
         "Order delivery stopped after relay acceptance because the buyer session changed."
       )
     }
-
-    clearCheckoutShippingSession()
 
     // Payment continues on the focused surface after the durable first ACK.
     // The non-interactive rails run in the background.
@@ -565,7 +421,7 @@ export async function payCheckoutNow(
       shouldContinue: shouldContinueBuyerSession,
       buyerIdentity: guestIdentity ?? undefined,
       merchantPubkey: selectedMerchant,
-      merchantLud16: currentMerchantLud16,
+      merchantLud16,
       zapMode: checkoutMode,
       zapContent: effectiveZapContent,
       totalSats: checkoutPricing.totalSats,
@@ -581,12 +437,15 @@ export async function payCheckoutNow(
       },
     }
 
-    void (scope.deps?.runOrderPayment ?? runOrderPayment)(serviceCtx)
-      .then(async () => {
-        await purchaseCleanup
-        await resolveCheckoutOrderAttemptAfterPaymentProgress(scope, orderId)
-      })
-      .catch(() => {})
+    trackCheckoutHandOff(
+      orderId,
+      (scope.deps?.runOrderPayment ?? runOrderPayment)(serviceCtx).then(
+        async () => {
+          await purchaseCleanup
+          await resolveCheckoutOrderAttemptAfterPaymentProgress(orderId)
+        }
+      )
+    )
 
     void purchaseCleanup.catch(() => {
       // Orders retains the accepted-order recovery marker if cleanup fails.
@@ -604,82 +463,35 @@ export async function payCheckoutNow(
     })
     paymentInFlightRef.current = false
   } catch (e) {
-    void startOrderPostAcceptanceWork?.()
-    const message = e instanceof Error ? e.message : "Payment failed"
-    let stagedOrderReadFailed = false
-    const stagedOrder = publishedOrderId
-      ? await getOrderLifecycle(publishedOrderId).catch(() => {
-          stagedOrderReadFailed = true
-          return undefined
-        })
-      : undefined
-    const preserveExactOrderAttempt =
-      stagedOrderReadFailed || shouldPreserveCheckoutOrderAttempt(e)
-    const acceptedOrder =
-      orderDelivered || stagedOrder?.orderDeliveryStatus === "sent"
-    const buyerSessionCurrent = shouldContinueBuyerSession()
-    if (acceptedOrder && publishedOrderId && !buyerSessionCurrent) {
-      setError(
-        "A delivery relay accepted this order, but the buyer session changed. Switch back and continue it from Orders."
-      )
-      setStep("payment")
-      paymentInFlightRef.current = false
-      return
-    }
+    const acceptedOrderId = await endFailedCheckoutSend(scope, {
+      error: e,
+      fallbackMessage: "Payment failed",
+      sessionChangedMessage:
+        "A delivery relay accepted this order, but the buyer session changed. Switch back and continue it from Orders.",
+      publishedOrderId,
+      orderDelivered,
+      startOrderPostAcceptanceWork,
+      guestOrderId: guestOrderIdToClear,
+    })
+    if (!acceptedOrderId) return
     // Once the order is delivered, later failures (like local lifecycle
     // persistence) must not return the buyer to a retry path that republishes.
-    if (acceptedOrder && publishedOrderId) {
-      if (purchaseClaim && !purchaseConsumeStarted)
-        await cart.consumePurchase(purchaseClaim)
-      paymentInFlightRef.current = false
-
-      void navigate({
-        to: "/orders",
-        search: {
-          order: publishedOrderId,
-          counterparty: selectedMerchant,
-          focus: "payment",
-        },
-        replace: true,
-      })
-      return
-    }
-
-    // Failure before the order reached the merchant. No order was published,
-    // so a full retry can't create a duplicate.
-
-    if (
-      !stagedOrder &&
-      !preserveExactOrderAttempt &&
-      !orderDelivered &&
-      guestOrderIdToClear
-    ) {
-      clearSessionGuestOrderSigningIdentity(guestOrderIdToClear)
-    }
-    if (!stagedOrder && !preserveExactOrderAttempt && publishedOrderId) {
-      forgetCheckoutOrderAttempt(publishedOrderId)
-    }
-    if (
-      !orderDelivered &&
-      (stagedOrder?.orderRelayDelivery || preserveExactOrderAttempt)
-    ) {
-      setError(
-        "Order delivery was not confirmed. The staged order remains fenced for exact recovery; do not create another order."
-      )
-      if (buyerSessionCurrent && stagedOrder) {
-        void navigate({
-          to: "/orders",
-          search: {
-            order: stagedOrder.orderId,
-            counterparty: stagedOrder.merchantPubkey,
-          },
-          replace: true,
-        })
-      }
-    } else {
-      setError(message)
-    }
-    setStep("payment")
+    // Orders pays it: until a payment makes progress the recovery marker
+    // stays, offering Continue payment there and keeping checkout from
+    // sending a second order for this purchase, even if it is still in the
+    // cart because consuming it failed here.
+    if (purchaseClaim && !purchaseConsumeStarted)
+      await cart.consumePurchase(purchaseClaim).catch(() => {})
     paymentInFlightRef.current = false
+
+    void navigate({
+      to: "/orders",
+      search: {
+        order: acceptedOrderId,
+        counterparty: selectedMerchant,
+        focus: "payment",
+      },
+      replace: true,
+    })
   }
 }

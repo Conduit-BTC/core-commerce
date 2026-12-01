@@ -41,8 +41,9 @@ import {
   type PublishWithPlannerInput,
 } from "../runtime/relay-publish"
 import {
+  applyOwnerRelayTransportAuthority,
+  getOwnerSelectedReadWriteRelayUrls,
   normalizeOwnerSelectedRelayUrls,
-  normalizeSecureOrIsolatedE2eRelayUrls,
 } from "../runtime/relay-settings"
 import {
   tryNormalizeRelayUrl,
@@ -689,6 +690,7 @@ interface ResolvedMediaServerReadPlan {
   authenticatedPubkey: string | null
 }
 
+/** The owner's relay settings with its relay-list evidence; a signer change is thrown, other failures read as none. */
 async function readOwnerRelayAuthority(
   owner: string,
   dependencies: ReadMediaServerPreferencesDependencies
@@ -706,16 +708,7 @@ async function readOwnerRelayAuthority(
     })
     return {
       snapshot,
-      readRelayUrls: normalizeOwnerSelectedRelayUrls(
-        snapshot.settings.entries.flatMap((entry) =>
-          entry.readEnabled ? [entry.url] : []
-        )
-      ),
-      writeRelayUrls: normalizeOwnerSelectedRelayUrls(
-        snapshot.settings.entries.flatMap((entry) =>
-          entry.writeEnabled ? [entry.url] : []
-        )
-      ),
+      ...getOwnerSelectedReadWriteRelayUrls(snapshot.settings),
     }
   } catch (error) {
     if (dependencies.shouldContinue?.() === false) {
@@ -729,21 +722,6 @@ async function readOwnerRelayAuthority(
     }
     return { snapshot: null, readRelayUrls: [], writeRelayUrls: [] }
   }
-}
-
-function applyOwnerTransportAuthority(
-  relayUrls: readonly string[],
-  ownerSelectedRelayUrls: readonly string[]
-): string[] {
-  const ownerSelected = new Set(
-    normalizeOwnerSelectedRelayUrls(ownerSelectedRelayUrls)
-  )
-  const remotelyEligible = new Set(
-    normalizeSecureOrIsolatedE2eRelayUrls(relayUrls)
-  )
-  return normalizeRetainedRelayUrls(relayUrls).filter(
-    (relayUrl) => ownerSelected.has(relayUrl) || remotelyEligible.has(relayUrl)
-  )
 }
 
 async function resolveReadPlan(
@@ -762,7 +740,7 @@ async function resolveReadPlan(
     ...authority.writeRelayUrls,
   ])
   if (dependencies.readRelayUrls) {
-    const relayUrls = applyOwnerTransportAuthority(
+    const relayUrls = applyOwnerRelayTransportAuthority(
       dependencies.readRelayUrls,
       ownerSelectedRelayUrls
     ).slice(0, MAX_MEDIA_SERVER_READ_RELAYS)
@@ -845,11 +823,11 @@ async function resolveReadPlan(
     signedRelayListAuthoritative:
       authority.snapshot?.signedRelayListAuthoritative,
   })
-  const candidateRelayUrls = applyOwnerTransportAuthority(
+  const candidateRelayUrls = applyOwnerRelayTransportAuthority(
     planned.candidateRelayUrls,
     ownerSelectedRelayUrls
   )
-  const relayUrls = applyOwnerTransportAuthority(
+  const relayUrls = applyOwnerRelayTransportAuthority(
     planned.relayUrls,
     ownerSelectedRelayUrls
   )

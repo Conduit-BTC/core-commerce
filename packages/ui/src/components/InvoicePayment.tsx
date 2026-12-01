@@ -101,78 +101,19 @@ export function InvoicePayment({
     }
   }
 
-  const walletControls = (
+  // One compact row of payment options (known issues batch 22): they used to
+  // fill the panel and push the buyer's next step out of sight.
+  const cashAppContent = (
     <>
-      {invoice ? (
-        <Button asChild variant="outline" className="h-12 w-full">
-          <a
-            href={`lightning:${bolt11}`}
-            onClick={(event) => {
-              if (!onBeforeInvoiceUse()) event.preventDefault()
-            }}
-          >
-            <ExternalLink className="h-4 w-4" />
-            Open Lightning wallet
-          </a>
-        </Button>
-      ) : (
-        <Button
-          variant="outline"
-          className="h-12 w-full"
-          disabled={preparationDisabled || !canPrepare}
-          onClick={() => onPrepareInvoice?.("lightning")}
-        >
-          <ExternalLink className="h-4 w-4" />
-          Open Lightning wallet
-        </Button>
-      )}
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          variant="outline"
-          className="h-11 min-w-0 px-3"
-          disabled={!invoice && (preparationDisabled || !canPrepare)}
-          onClick={() => void copyInvoice()}
-        >
-          <Copy className="h-4 w-4" />
-          Copy invoice
-        </Button>
-        <Button
-          variant="outline"
-          className="h-11 min-w-0 px-3"
-          aria-expanded={showQr}
-          aria-controls={qrId}
-          disabled={!invoice && (preparationDisabled || !canPrepare)}
-          onClick={() => {
-            if (canPrepare) onPrepareInvoice?.("qr")
-            else if (showQr || onBeforeInvoiceUse()) setQrChoice(!showQr)
-          }}
-        >
-          <QrCode className="h-4 w-4" />
-          {showQr ? "Hide QR code" : "Show QR code"}
-        </Button>
-      </div>
-      {displayedStatus && (
-        <p
-          role="status"
-          className="text-pretty text-sm text-[var(--text-secondary)]"
-        >
-          {displayedStatus}
-        </p>
-      )}
-      {invoice && showQr && (
-        <div
-          id={qrId}
-          className="mx-auto w-fit rounded-[var(--radius-md)] bg-white p-3"
-        >
-          <QRCodeSVG
-            value={bolt11}
-            size={156}
-            className="!size-[156px]"
-            level="M"
-            title="Lightning invoice"
-          />
-        </div>
-      )}
+      <CashAppIcon className="h-4 w-4 text-[var(--cash-app-green)]" />
+      Pay with Cash App
+      <ExternalLink className="h-3.5 w-3.5" />
+    </>
+  )
+  const lightningContent = (
+    <>
+      <ExternalLink className="h-4 w-4" />
+      Open Lightning wallet
     </>
   )
 
@@ -189,58 +130,121 @@ export function InvoicePayment({
         </div>
       )}
       <div className="min-w-0 space-y-3">
-        {(cashAppUrl || (canPrepare && cashAppPreparationAvailable)) && (
-          <>
-            {cashAppUrl ? (
-              <Button
-                asChild
-                className="h-12 w-full bg-[var(--cash-app-green)] text-[var(--neutral-950)] hover:bg-[var(--cash-app-green)] hover:opacity-90"
+        <div className="flex flex-wrap gap-2">
+          {cashAppUrl ? (
+            <Button asChild size="sm" variant="outline" className="min-w-0">
+              <a
+                href={cashAppUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                referrerPolicy="no-referrer"
+                onClick={(event) => {
+                  if (
+                    !invoice ||
+                    !getCashAppLightningUrl(invoice, expectedAmountSats) ||
+                    !onBeforeInvoiceUse()
+                  )
+                    event.preventDefault()
+                }}
               >
-                <a
-                  href={cashAppUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  referrerPolicy="no-referrer"
-                  onClick={(event) => {
-                    if (
-                      !invoice ||
-                      !getCashAppLightningUrl(invoice, expectedAmountSats) ||
-                      !onBeforeInvoiceUse()
-                    )
-                      event.preventDefault()
-                  }}
-                >
-                  <CashAppIcon className="h-6 w-6" />
-                  Pay with Cash App
-                  <ExternalLink className="h-4 w-4" />
-                </a>
-              </Button>
-            ) : (
+                {cashAppContent}
+              </a>
+            </Button>
+          ) : (
+            canPrepare &&
+            cashAppPreparationAvailable && (
               <Button
-                className="h-12 w-full bg-[var(--cash-app-green)] text-[var(--neutral-950)] hover:bg-[var(--cash-app-green)] hover:opacity-90"
+                size="sm"
+                variant="outline"
+                className="min-w-0"
                 disabled={preparationDisabled}
                 onClick={() => onPrepareInvoice?.("cash_app")}
               >
-                <CashAppIcon className="h-6 w-6" />
-                Pay with Cash App
-                <ExternalLink className="h-4 w-4" />
+                {cashAppContent}
               </Button>
-            )}
-            {invoice && (
-              <details className="text-xs leading-5 text-[var(--text-secondary)]">
-                <summary className="cursor-pointer py-1">
-                  Cash App didn’t open?
-                </summary>
-                <p>
-                  Try Open Lightning wallet or copy the invoice. Cash App must
-                  be installed and Lightning payments available for your
-                  account.
-                </p>
-              </details>
-            )}
-          </>
+            )
+          )}
+          {invoice ? (
+            <Button asChild size="sm" variant="outline" className="min-w-0">
+              <a
+                href={`lightning:${bolt11}`}
+                onClick={(event) => {
+                  if (!onBeforeInvoiceUse()) event.preventDefault()
+                }}
+              >
+                {lightningContent}
+              </a>
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-w-0"
+              disabled={preparationDisabled || !canPrepare}
+              onClick={() => onPrepareInvoice?.("lightning")}
+            >
+              {lightningContent}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-w-0"
+            disabled={!invoice && (preparationDisabled || !canPrepare)}
+            onClick={() => void copyInvoice()}
+          >
+            <Copy className="h-4 w-4" />
+            Copy invoice
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-w-0"
+            aria-expanded={showQr}
+            aria-controls={qrId}
+            disabled={!invoice && (preparationDisabled || !canPrepare)}
+            onClick={() => {
+              if (canPrepare) onPrepareInvoice?.("qr")
+              else if (showQr || onBeforeInvoiceUse()) setQrChoice(!showQr)
+            }}
+          >
+            <QrCode className="h-4 w-4" />
+            {showQr ? "Hide QR code" : "Show QR code"}
+          </Button>
+        </div>
+        {cashAppUrl && (
+          <details className="text-xs leading-5 text-[var(--text-secondary)]">
+            <summary className="cursor-pointer py-1">
+              Cash App didn’t open?
+            </summary>
+            <p>
+              Try Open Lightning wallet or copy the invoice. Cash App must be
+              installed and Lightning payments available for your account.
+            </p>
+          </details>
         )}
-        {walletControls}
+        {displayedStatus && (
+          <p
+            role="status"
+            className="text-pretty text-sm text-[var(--text-secondary)]"
+          >
+            {displayedStatus}
+          </p>
+        )}
+        {invoice && showQr && (
+          <div
+            id={qrId}
+            className="mx-auto w-fit rounded-[var(--radius-md)] bg-white p-3"
+          >
+            <QRCodeSVG
+              value={bolt11}
+              size={156}
+              className="!size-[156px]"
+              level="M"
+              title="Lightning invoice"
+            />
+          </div>
+        )}
       </div>
       {invoice && (
         <details className="border-t border-[var(--border)] pt-2 text-sm text-[var(--text-secondary)]">

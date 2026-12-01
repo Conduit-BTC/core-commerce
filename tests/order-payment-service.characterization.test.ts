@@ -1,6 +1,6 @@
 /**
  * Characterisation tests: the buyer's order payment service entry points
- * (`apps/market/src/lib/order-payment-service.ts`).
+ * (`templates/shop/src/lib/order-payment-service.ts`).
  *
  * These pin what the code does today, ahead of the restructure (map step 0d).
  * They describe current behaviour; they do not judge it. Tests whose name

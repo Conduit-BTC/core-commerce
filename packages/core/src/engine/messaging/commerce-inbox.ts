@@ -21,6 +21,7 @@ import {
   projectDirectOrFileRumor,
   isInboxTransportDeliveryRow,
   INBOX_DECODE_RULES_VERSION,
+  isAutoRecoverableDecode,
   type InboxProjectionRow,
   type InboxDecodeState,
   type InboxProjection,
@@ -305,6 +306,7 @@ export class CommerceInbox {
   private syncing?: Promise<CommerceInboxSnapshot>
   private queuedFreshSync?: Promise<CommerceInboxSnapshot>
   private refreshing?: Promise<void>
+  private recovering?: Promise<void>
   private lastPaint = 0
   private stopped = false
   private backgroundPaused = false
@@ -367,6 +369,9 @@ export class CommerceInbox {
       this.initialized = (async () => {
         await this.store.migrateLegacy()
         await this.refresh()
+        // On start: open again what a signer failure left (known issues
+        // batch 22; nothing queued such rows again after a reload).
+        void this.recoverDecode().catch(() => {})
       })().catch((error: unknown) => {
         this.initialized = undefined
         this.storageFailed()
@@ -465,6 +470,11 @@ export class CommerceInbox {
     }
     this.lastPaint = Date.now()
     this.emit()
+    // A send stores its own copy straight into the store, outside any read,
+    // so nothing started opening it: it waited for the next read (up to 30 s)
+    // while the view counted it as an update not yet opened ("Some recent
+    // order updates may be missing"). Open it now, as a read would.
+    if (states.queued) this.kick()
   }
   async ingest(
     event: SignedNostrEvent,
@@ -481,8 +491,10 @@ export class CommerceInbox {
     this.assertCurrent()
     this.kick()
   }
-  private kick(retry = false): void {
-    if (this.work || this.stopped || (this.backgroundPaused && !retry)) return
+  /** `retry`: as `CommerceInboxStore.claim` takes it, for the first pass. */
+  private kick(retry: boolean | "recoverable" = false): void {
+    if (this.work || this.stopped || (this.backgroundPaused && retry !== true))
+      return
     this.work = this.drain(retry).finally(() => {
       this.work = undefined
     })
@@ -490,7 +502,7 @@ export class CommerceInbox {
       if (!this.stopped) this.storageFailed()
     })
   }
-  private async drain(retry: boolean): Promise<void> {
+  private async drain(retry: boolean | "recoverable"): Promise<void> {
     this.snapshot = { ...this.snapshot, pending: true }
     this.emit()
     try {
@@ -500,7 +512,8 @@ export class CommerceInbox {
         let claimed = false
         for (const candidate of candidates) {
           if (
-            !retry &&
+            retry !== true &&
+            !(retry === "recoverable" && isAutoRecoverableDecode(candidate)) &&
             candidate.rulesVersion === INBOX_DECODE_RULES_VERSION &&
             !["queued", "waiting_for_signer", "opening"].includes(
               candidate.state
@@ -617,7 +630,10 @@ export class CommerceInbox {
                         code === "provider_unavailable" ||
                         code === "timeout"
                       ? "provider_unavailable"
-                      : code === "invalid_response"
+                      : // The signer says the ciphertext itself is invalid:
+                        // opening it again cannot succeed.
+                        code === "invalid_response" ||
+                          code === "invalid_ciphertext"
                         ? "invalid_envelope"
                         : "retryable_failure"
             await this.store.commit(row, this.claimOwner, state)
@@ -655,9 +671,39 @@ export class CommerceInbox {
     if (this.signer instanceof SessionSigner)
       this.signer.resumeBackgroundOperations()
     await this.initialize()
+    // A read running beside the retry (a notice's Retry also reads) may have
+    // started an ordinary pass, which skips failed rows: retry after it.
+    while (this.work) await this.work.catch(() => {})
     this.kick(true)
     if (this.work) await this.work
     return this.snapshot
+  }
+  /**
+   * Opens again, once, the gift wraps a signer failure left unopened
+   * (`isAutoRecoverableDecode`): on start and when the tab is shown again.
+   * Nothing while background decryption is paused after a decline, here or
+   * in the session signer, and it never resumes it: only `retryDecode`, an
+   * explicit retry, may ask a signer that declined again. Concurrent calls
+   * share one pass.
+   */
+  recoverDecode(): Promise<void> {
+    this.recovering ??= (async () => {
+      await this.initialize()
+      while (this.work) await this.work.catch(() => {})
+      const { provider_unavailable, retryable_failure } =
+        this.snapshot.diagnostics.transportStates.nip17
+      if (
+        (!provider_unavailable && !retryable_failure) ||
+        (this.signer instanceof SessionSigner &&
+          this.signer.backgroundOperationsPaused)
+      )
+        return
+      this.kick("recoverable")
+      if (this.work) await this.work
+    })().finally(() => {
+      this.recovering = undefined
+    })
+    return this.recovering
   }
   private async reconcileRecentHistory(
     relayUrl: string,

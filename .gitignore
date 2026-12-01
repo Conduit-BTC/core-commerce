@@ -4,6 +4,8 @@ node_modules/
 
 # Build outputs
 dist/
+# Conduit's apps, written by `bun run conduit:build`
+/apps/
 build/
 *.tsbuildinfo
 

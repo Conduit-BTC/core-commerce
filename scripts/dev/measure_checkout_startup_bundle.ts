@@ -140,8 +140,8 @@ function readJavaScript(
 
 if (import.meta.main) {
   const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
-  const apps = ["market", "merchant"].map((app) => {
-    const directory = resolve(repository, "apps", app, "dist")
+  const apps = ["shop", "sell"].map((app) => {
+    const directory = resolve(repository, "templates", app, "dist")
     const manifest = JSON.parse(
       readFileSync(
         resolve(directory, ".well-known/conduit-deployment.json"),

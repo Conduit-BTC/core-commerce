@@ -22,12 +22,6 @@ export function getMerchantInventoryAcceptedOrderRowForOrder(order: {
   return db.merchantInventoryAcceptedOrders.get(order.id)
 }
 
-export function getMerchantInventoryProductRowForOrderItem(item: {
-  productId: string
-}) {
-  return db.merchantInventoryProducts.get(item.productId)
-}
-
 export function getMerchantInventoryProductRow(coordinate: string) {
   return db.merchantInventoryProducts.get(coordinate)
 }

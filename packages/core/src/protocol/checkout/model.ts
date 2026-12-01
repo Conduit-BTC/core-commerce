@@ -1,6 +1,7 @@
 // Checkout types: payment attempts and the status vocabulary of the buyer
 // payment lifecycle. Types only; db/ stores the record shapes declared here.
 
+import type { CartPurchaseBatches } from "../cart/cart-repository-rules"
 import type { ProductSpecification } from "../catalog/model"
 import type {
   OrderAddressValidity,
@@ -233,6 +234,13 @@ export interface OrderLifecycle {
   orderRelayDelivery?: OrderRelayDeliveryRecord
   /** Checkout must recover this exact staged order before another submit. */
   checkoutRecoveryPending?: boolean
+  /**
+   * The cart batches checkout captured for this order, from the stored cart.
+   * Finishing the recovery in Orders consumes exactly these; a record without
+   * them (saved before they were, or bought from an in-memory cart) matches
+   * the cart lines by content.
+   */
+  checkoutPurchase?: CartPurchaseBatches
   /**
    * Opaque owner token for the currently claimed payment flow. The token fences
    * pre-wallet lifecycle writes so a resumed stale flow cannot cross the wallet

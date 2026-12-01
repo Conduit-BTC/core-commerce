@@ -16,8 +16,25 @@ export async function loadCachedProfileRowsByPubkey(
   )
 }
 
-export function loadCachedProfileRowsUpTo(limit: number) {
-  return db.profiles.limit(limit).toArray()
+/**
+ * Visit every cached profile, one page at a time in pubkey order, so a large
+ * cache is never held in memory at once. Each page is its own short read.
+ */
+export async function forEachCachedProfilePage(
+  visit: (rows: CachedProfile[]) => void,
+  pageSize = 1_000
+): Promise<void> {
+  let after: string | undefined
+  for (;;) {
+    const rows = await (
+      after === undefined
+        ? db.profiles.limit(pageSize)
+        : db.profiles.where("pubkey").above(after).limit(pageSize)
+    ).toArray()
+    if (rows.length > 0) visit(rows)
+    if (rows.length < pageSize) return
+    after = rows[rows.length - 1]!.pubkey
+  }
 }
 
 export function bulkGetCachedProfileRows(pubkeys: string[]) {

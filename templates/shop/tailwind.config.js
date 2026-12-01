@@ -1,7 +1,11 @@
-import shopPreset from "./src/ui/tailwind.preset.js"
+import conduitPreset from "../../packages/ui/tailwind.preset.js"
 
 /** @type {import('tailwindcss').Config} */
 export default {
-  presets: [shopPreset],
-  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
+  presets: [conduitPreset],
+  content: [
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
+    "../../packages/ui/src/**/*.{js,ts,jsx,tsx}",
+  ],
 }

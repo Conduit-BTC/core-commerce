@@ -3,7 +3,8 @@
 // the cart (or a conflict with the buyer's own purchase for that merchant),
 // the referral bound or cleared, and the navigation to checkout.
 //
-// The checkout route calls this hook with the router's navigate.
+// The checkout route calls this hook with the router's navigate; tests call
+// `useCheckoutIntentImportWith` with the session, cart and product read.
 import {
   useCallback,
   useEffect,
@@ -26,7 +27,10 @@ import type {
 } from "../protocol/checkout/checkout-intent-import"
 import { pubkeyToNpub } from "../protocol/kernel/format"
 import { useAuth } from "./AuthContext"
-import { useConduitSession } from "./ConduitSessionContext"
+import {
+  useConduitSession,
+  type ConduitSessionContextValue,
+} from "./ConduitSessionContext"
 import { useCart } from "./useCart"
 
 /** The router's navigate, as the link import calls it to open checkout. */
@@ -56,18 +60,47 @@ type CheckoutIntentGateState =
       authGeneration: number
     }
 
+/** The cart's revision now, not the one rendered. */
+const latestCartRevision = () => getCartRepositorySnapshot().revision
+
 export function useCheckoutIntentImport(navigate: CheckoutIntentNavigate) {
+  const { authGeneration, signerReadiness, restorePendingPubkey } = useAuth()
+  const { hydrated, installCheckoutIntentPurchase } = useCart()
+  return useCheckoutIntentImportWith({
+    navigate,
+    cart: { hydrated, installCheckoutIntentPurchase, latestCartRevision },
+    session: useConduitSession(),
+    authGeneration,
+    authPending: signerReadiness === "pending" || restorePendingPubkey !== null,
+  })
+}
+
+/** What the link import reads; `useCheckoutIntentImport` passes the app's. */
+export interface CheckoutIntentImportInput {
+  navigate: CheckoutIntentNavigate
+  cart: Pick<
+    ReturnType<typeof useCart>,
+    "hydrated" | "installCheckoutIntentPurchase"
+  > & { latestCartRevision: () => number }
+  session: Pick<ConduitSessionContextValue, "mode" | "pubkey">
+  authGeneration: number
+  /** The signer or a restored session is still settling. */
+  authPending: boolean
+  /** Reads the linked products from relays by default. */
+  prepare?: typeof prepareCheckoutIntent
+}
+
+export function useCheckoutIntentImportWith(input: CheckoutIntentImportInput) {
+  const { navigate, session, authGeneration, authPending } = input
+  const { hydrated, installCheckoutIntentPurchase, latestCartRevision } =
+    input.cart
+  const prepare = input.prepare ?? prepareCheckoutIntent
   const [stage, setStage] = useState(getStagedCheckoutIntent)
   const [state, setState] = useState<CheckoutIntentGateState>(
     stage ? { status: "loading" } : { status: "idle" }
   )
   const started = useRef<string | null>(null)
   const stageAuthGeneration = useRef<number | null>(null)
-  const { hydrated, installCheckoutIntentPurchase } = useCart()
-  const session = useConduitSession()
-  const { authGeneration, signerReadiness, restorePendingPubkey } = useAuth()
-  const authPending =
-    signerReadiness === "pending" || restorePendingPubkey !== null
   const authGenerationRef = useRef(authGeneration)
   useLayoutEffect(() => {
     authGenerationRef.current = authGeneration
@@ -127,12 +160,12 @@ export function useCheckoutIntentImport(navigate: CheckoutIntentNavigate) {
       return
     }
     setState({ status: "loading" })
-    const expectedRevision = getCartRepositorySnapshot().revision
+    const expectedRevision = latestCartRevision()
     const startedAuthGeneration = authGenerationRef.current
     const shouldContinue = () =>
       authGenerationRef.current === startedAuthGeneration &&
       getStagedCheckoutIntent()?.id === stage.id
-    const prepared = await prepareCheckoutIntent(stage.result.intent, {
+    const prepared = await prepare(stage.result.intent, {
       authenticatedPubkey: session.mode === "signed_in" ? session.pubkey : null,
       shouldContinue,
     })
@@ -178,6 +211,8 @@ export function useCheckoutIntentImport(navigate: CheckoutIntentNavigate) {
     hydrated,
     authPending,
     installCheckoutIntentPurchase,
+    latestCartRevision,
+    prepare,
     session.mode,
     session.pubkey,
     finish,
@@ -214,7 +249,7 @@ export function useCheckoutIntentImport(navigate: CheckoutIntentNavigate) {
     setState({ status: "loading" })
     const result = await installCheckoutIntentPurchase(
       state.prepared.items,
-      getCartRepositorySnapshot().revision,
+      latestCartRevision(),
       true
     )
     if (
@@ -236,7 +271,7 @@ export function useCheckoutIntentImport(navigate: CheckoutIntentNavigate) {
       setState({ status: "error", error: "cart_changed" })
     else if ("purchaseId" in result)
       await finish(state.prepared.merchantPubkey, result.purchaseId)
-  }, [state, stage, installCheckoutIntentPurchase, finish])
+  }, [state, stage, installCheckoutIntentPurchase, latestCartRevision, finish])
 
   return { state, retry, keepCart, useLinkedItems }
 }

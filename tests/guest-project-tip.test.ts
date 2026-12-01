@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from "bun:test"
 import { prepareGuestProjectTip } from "../packages/core/src/internal"
 import { makeSignedBolt11Fixture } from "./support/signed-bolt11-fixture"
+import { stubFetch } from "./support/fetch-stub"
 
 // The pay request of the tip address the test preload configures
-// (receiver@conduit.cash, from apps/market/shop.config.ts).
+// (receiver@conduit.cash, Conduit's tip address in conduit/sell/sell.config.ts).
 const PAY_REQUEST_URL = "https://conduit.cash/.well-known/lnurlp/receiver"
 
 const originalFetch = globalThis.fetch
@@ -26,7 +27,7 @@ function provider(
     createdAt: options.createdAt ?? Math.floor(Date.now() / 1_000),
     invalidSignature: options.invalidSignature,
   })
-  globalThis.fetch = (async (input) => {
+  globalThis.fetch = stubFetch(async (input) => {
     const url = String(input)
     calls.push(url)
     if (url === PAY_REQUEST_URL) {
@@ -49,7 +50,7 @@ function provider(
     expect(callback.searchParams.has("lnurl")).toBe(false)
     expect(callback.searchParams.has("comment")).toBe(false)
     return Response.json({ pr: invoice })
-  }) as typeof fetch
+  })
   return invoice
 }
 

@@ -29,7 +29,7 @@ import {
   retainSelectedProfileRows as storeCachedProfiles,
 } from "./profile-cache"
 import type { RelayTarget } from "../../protocol/network/relay-authority"
-import { uniqueStrings } from "../../protocol/catalog/cached-product-tombstone"
+import { uniqueTrimmedStrings } from "../../protocol/catalog/cached-product-tombstone"
 import {
   fetchPublicEventsProgressive,
   getEventSourceRelayUrls,
@@ -99,10 +99,10 @@ function mergeContextualRelayHints(
   ...hints: readonly ContextualRelayHints[]
 ): ContextualRelayHints {
   return {
-    publicRelayUrls: uniqueStrings(
+    publicRelayUrls: uniqueTrimmedStrings(
       hints.flatMap((hint) => hint.publicRelayUrls)
     ),
-    authenticatedAuthorRelayUrls: uniqueStrings(
+    authenticatedAuthorRelayUrls: uniqueTrimmedStrings(
       hints.flatMap((hint) => hint.authenticatedAuthorRelayUrls)
     ),
   }
@@ -113,7 +113,7 @@ async function loadProductSourceRelayHints(
   pubkeys: readonly string[],
   authenticatedPubkey?: string | null
 ): Promise<ContextualRelayHints> {
-  const uniquePubkeys = uniqueStrings(pubkeys)
+  const uniquePubkeys = uniqueTrimmedStrings(pubkeys)
   if (uniquePubkeys.length === 0) {
     return { publicRelayUrls: [], authenticatedAuthorRelayUrls: [] }
   }
@@ -267,7 +267,7 @@ function mergeProfileEvents(
               : undefined,
           }
         : richProfile
-    const sourceRelayUrls = uniqueStrings([
+    const sourceRelayUrls = uniqueTrimmedStrings([
       ...(currentRow?.sourceRelayUrls ?? []),
       ...(event ? getEventSourceRelayUrls(event) : []),
       ...(latestEvent ? getEventSourceRelayUrls(latestEvent) : []),

@@ -14,6 +14,7 @@ import {
   GUEST_ORDER_LOCAL_RETENTION_MS,
 } from "../../protocol/checkout/order-lifecycle-rules"
 import {
+  hasAdmittedPrivateDeliveryRetryTarget,
   retryPrivateDeliveryTargets,
   type PrivateDeliveryTargetPublisher,
 } from "../messaging/private-message-delivery"
@@ -89,6 +90,7 @@ export type StagedOrderLifecycleInput = Pick<
   | "guestContact"
   | "addressValidity"
   | "shippingZoneEligibility"
+  | "checkoutPurchase"
   | "createdAt"
 >
 
@@ -486,16 +488,21 @@ export async function beginOrderRelayDeliveryAttempt(
     now?: () => number
   } = {}
 ): Promise<BegunOrderRelayDeliveryAttempt> {
-  if (input.shouldContinue?.() === false) {
-    throw new Error("Order delivery cancelled because the session changed.")
-  }
+  const sessionChanged = () =>
+    new Error("Order delivery cancelled because the session changed.")
+  if (input.shouldContinue?.() === false) throw sessionChanged()
   const repository = options.repository ?? dexieRepository
   const timestamp = (options.now ?? Date.now)()
   const relayUrls = [...new Set(input.relayUrls)]
   let acquired = false
   let skippedAcknowledgedTargets = false
+  let sessionChangedDuringUpdate = false
   const generationsByRelay: Record<string, number> = {}
   const lifecycle = await repository.update(input.orderId, (current) => {
+    if (input.shouldContinue?.() === false) {
+      sessionChangedDuringUpdate = true
+      return current
+    }
     const delivery = current.orderRelayDelivery
     const activeOtherLease =
       delivery?.deliveryLeaseOwner &&
@@ -504,7 +511,6 @@ export async function beginOrderRelayDeliveryAttempt(
     if (
       !delivery ||
       !hasValidOrderRelayRoutingAuthority(delivery, current.merchantPubkey) ||
-      input.shouldContinue?.() === false ||
       current.buyerPubkey !== input.buyerPubkey ||
       activeOtherLease ||
       isGuestOrderDataExpired(current, timestamp) ||
@@ -577,6 +583,7 @@ export async function beginOrderRelayDeliveryAttempt(
     }
   })
 
+  if (sessionChangedDuringUpdate) throw sessionChanged()
   if (
     !lifecycle?.orderRelayDelivery ||
     (!acquired && !skippedAcknowledgedTargets)
@@ -689,6 +696,50 @@ export async function recordOrderRelayDeliveryOutcomes(
   })
 }
 
+/** The saved wrap and the relays it may still be retried on. */
+function orderRetryLeg(
+  lifecycle: OrderLifecycle,
+  delivery: NonNullable<OrderLifecycle["orderRelayDelivery"]>
+) {
+  const compatibility = delivery.route === "compatibility_order"
+  const relayUrls = delivery.relayDelivery
+    .filter(
+      (target) =>
+        target.status !== "acked" &&
+        target.status !== "policy_blocked" &&
+        normalizePublicWebSocketUrl(target.relayUrl) !== null &&
+        (!compatibility ||
+          isApprovedCompatibilityOrderRelayPlan([target.relayUrl]))
+    )
+    .map((target) => target.relayUrl)
+  return {
+    recipientPubkey: lifecycle.merchantPubkey,
+    event: delivery.signedRecipientWrap,
+    relayUrls,
+    relayTargets: relayTargetsFromUrls(
+      relayUrls,
+      compatibility
+        ? {
+            kind: "compatibility",
+            operation: "write",
+            policy: "order_delivery",
+          }
+        : {
+            kind: "recipient_nip17",
+            operation: "write",
+            recipientPubkey: lifecycle.merchantPubkey,
+            ...(delivery.routingAuthority
+              ? { eventId: delivery.routingAuthority.eventId }
+              : {}),
+          }
+    ),
+    ownerSelectedRelayUrls: [],
+    compatibility,
+    acknowledged: [],
+    failed: [],
+  }
+}
+
 export async function retryOrderRelayDelivery(
   orderId: string,
   activeBuyerPubkey: string,
@@ -703,9 +754,9 @@ export async function retryOrderRelayDelivery(
     return await repository.get(orderId)
   }
 
-  const claimed = await repository.update(orderId, (current) => {
+  const claimable = (current: OrderLifecycle, needsTarget = true): boolean => {
     const delivery = current.orderRelayDelivery
-    if (
+    return !(
       !delivery ||
       !hasValidOrderRelayRoutingAuthority(delivery, current.merchantPubkey) ||
       (current.buyerIdentityKind === "guest_ephemeral" &&
@@ -713,13 +764,52 @@ export async function retryOrderRelayDelivery(
       current.buyerPubkey !== activeBuyerPubkey ||
       isGuestOrderDataExpired(current, timestamp) ||
       delivery.expiresAt <= timestamp ||
-      !hasRetryablePublicTarget(delivery) ||
+      (needsTarget && !hasRetryablePublicTarget(delivery)) ||
       (delivery.deliveryLeaseOwner &&
         delivery.deliveryLeaseOwner !== leaseOwner &&
         (delivery.deliveryLeaseExpiresAt ?? 0) > timestamp)
-    ) {
-      return current
-    }
+    )
+  }
+  const retryInput = (
+    lifecycle: OrderLifecycle,
+    delivery: NonNullable<OrderLifecycle["orderRelayDelivery"]>
+  ) => ({
+    senderPubkey: lifecycle.buyerPubkey,
+    accountPubkey: lifecycle.buyerPubkey,
+    leg: orderRetryLeg(lifecycle, delivery),
+    shouldContinue: () =>
+      options.shouldContinue?.() !== false &&
+      !isGuestOrderDataExpired(lifecycle, now()),
+    accountNetworkLocalStateRepository:
+      options.accountNetworkLocalStateRepository,
+    inboxDeclarationEvidenceRepository:
+      options.inboxDeclarationEvidenceRepository,
+  })
+
+  // Take the lease and count a retry only when a saved relay is still
+  // admitted: none, or every one left blocked or retired, says so.
+  const unclaimed = await repository.get(orderId)
+  const unclaimedDelivery = unclaimed?.orderRelayDelivery
+  if (
+    unclaimed &&
+    unclaimedDelivery &&
+    claimable(unclaimed, false) &&
+    !unclaimedDelivery.relayDelivery.some(
+      (target) => target.status === "acked"
+    ) &&
+    (!hasRetryablePublicTarget(unclaimedDelivery) ||
+      !(await hasAdmittedPrivateDeliveryRetryTarget(
+        retryInput(unclaimed, unclaimedDelivery)
+      )))
+  ) {
+    throw new Error(
+      "Nothing was sent: none of the relays this order was saved for can be used now. The seller may have changed their inbox relays, or your relay settings exclude them."
+    )
+  }
+
+  const claimed = await repository.update(orderId, (current) => {
+    const delivery = current.orderRelayDelivery
+    if (!delivery || !claimable(current)) return current
     return {
       ...current,
       orderRelayDelivery: {
@@ -745,56 +835,9 @@ export async function retryOrderRelayDelivery(
   }
 
   try {
-    const signedEvent = claimed.orderRelayDelivery.signedRecipientWrap
-    const outstanding = claimed.orderRelayDelivery.relayDelivery.filter(
-      (target) =>
-        target.status !== "acked" &&
-        target.status !== "policy_blocked" &&
-        normalizePublicWebSocketUrl(target.relayUrl) !== null &&
-        (claimed.orderRelayDelivery?.route !== "compatibility_order" ||
-          isApprovedCompatibilityOrderRelayPlan([target.relayUrl]))
-    )
     await retryPrivateDeliveryTargets({
-      senderPubkey: claimed.buyerPubkey,
-      accountPubkey: claimed.buyerPubkey,
-      leg: {
-        recipientPubkey: claimed.merchantPubkey,
-        event: signedEvent,
-        relayUrls: outstanding.map((target) => target.relayUrl),
-        relayTargets: relayTargetsFromUrls(
-          outstanding.map((target) => target.relayUrl),
-          claimed.orderRelayDelivery.route === "compatibility_order"
-            ? {
-                kind: "compatibility",
-                operation: "write",
-                policy: "order_delivery",
-              }
-            : {
-                kind: "recipient_nip17",
-                operation: "write",
-                recipientPubkey: claimed.merchantPubkey,
-                ...(claimed.orderRelayDelivery.routingAuthority
-                  ? {
-                      eventId:
-                        claimed.orderRelayDelivery.routingAuthority.eventId,
-                    }
-                  : {}),
-              }
-        ),
-        ownerSelectedRelayUrls: [],
-        compatibility:
-          claimed.orderRelayDelivery.route === "compatibility_order",
-        acknowledged: [],
-        failed: [],
-      },
+      ...retryInput(claimed, claimed.orderRelayDelivery),
       publisher: options.publisher,
-      shouldContinue: () =>
-        options.shouldContinue?.() !== false &&
-        !isGuestOrderDataExpired(claimed, now()),
-      accountNetworkLocalStateRepository:
-        options.accountNetworkLocalStateRepository,
-      inboxDeclarationEvidenceRepository:
-        options.inboxDeclarationEvidenceRepository,
       beforePublish: async (relayUrl) => {
         const begun = await beginOrderRelayDeliveryAttempt(
           {

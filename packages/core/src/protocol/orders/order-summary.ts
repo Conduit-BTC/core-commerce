@@ -1,10 +1,14 @@
 import { decodeLightningInvoiceAmount } from "../checkout"
+import { MSATS_PER_SAT, normalizeCurrencyIdentity } from "../pricing"
 import { isMerchantOrderAccepted, isMerchantOrderPaid } from "./order-status"
 import {
   isPaymentProofEvidenceMessage,
   type ParsedOrderMessage,
 } from "./order-message"
-import type { OrderItemFulfillmentSchema } from "./order-schema"
+import type {
+  OrderItemFulfillmentSchema,
+  PaymentRequestMessageSchema,
+} from "./order-schema"
 import type { ShippingPolicyQuote } from "../shipping/shipping-policy-quote"
 
 export type OrderSummary = {
@@ -40,6 +44,7 @@ export type OrderSummary = {
   shippingCostSats: number | null
   shippingCostStatus: "not_required" | "included" | "priced" | "manual" | null
   subtotal: number
+  /** The order message's currency; empty when no order message was read. */
   currency: string
   shippingAddress: {
     name: string
@@ -56,7 +61,9 @@ export type OrderSummary = {
   orderNote: string | null
   invoiceSent: boolean
   invoiceCount: number
+  /** In sats, from the invoice, else from a message amount in sats or msats. */
   invoiceAmount: number | null
+  /** "SATS" whenever `invoiceAmount` is set. */
   invoiceCurrency: string | null
   latestMerchantInvoice: {
     messageId: string
@@ -115,6 +122,23 @@ function isExternalPaymentReport(
       message.payload.source === "external" ||
       verificationState === "needs_merchant_verification")
   )
+}
+
+/**
+ * The invoice's amount in sats: the invoice's own amount, else the message's
+ * when it names sats or msats. Null when neither says how many sats.
+ */
+function invoiceAmountSats(
+  payload: PaymentRequestMessageSchema
+): number | null {
+  const msats = decodeLightningInvoiceAmount(payload.invoice).msats
+  if (msats !== null) return msats / MSATS_PER_SAT
+  if (payload.amount === undefined || payload.currency === undefined)
+    return null
+  const unit = normalizeCurrencyIdentity(payload.currency)
+  if (unit === "SATS") return payload.amount
+  if (unit === "MSATS") return payload.amount / MSATS_PER_SAT
+  return null
 }
 
 export function isExternalPaymentReportMessage(
@@ -230,7 +254,7 @@ export function extractOrderSummary(
   const subtotal =
     firstOrder?.type === "order" ? firstOrder.payload.subtotal : 0
   const currency =
-    firstOrder?.type === "order" ? firstOrder.payload.currency : "USD"
+    firstOrder?.type === "order" ? firstOrder.payload.currency : ""
   const itemCurrenciesMatch = items.every(
     (item) =>
       normalizeSummaryCurrency(item.currency) ===
@@ -284,21 +308,10 @@ export function extractOrderSummary(
       : null
 
   const invoiceSent = latestInvoice?.type === "payment_request"
-  const decodedInvoice =
-    latestInvoice?.type === "payment_request"
-      ? decodeLightningInvoiceAmount(latestInvoice.payload.invoice)
-      : null
-  const invoiceAmount =
-    latestInvoice?.type === "payment_request"
-      ? (decodedInvoice?.sats ??
-        decodedInvoice?.msats ??
-        latestInvoice.payload.amount ??
-        null)
-      : null
-  const invoiceCurrency =
-    latestInvoice?.type === "payment_request"
-      ? (decodedInvoice?.currency ?? latestInvoice.payload.currency ?? null)
-      : null
+  const invoiceAmount = latestInvoice
+    ? invoiceAmountSats(latestInvoice.payload)
+    : null
+  const invoiceCurrency = invoiceAmount === null ? null : "SATS"
   const paymentProofReceived = Boolean(latestPaymentProof)
   const paymentProofAmount = latestPaymentProof?.payload.amount ?? null
   const paymentProofCurrency = latestPaymentProof?.payload.currency ?? null

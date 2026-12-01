@@ -100,6 +100,8 @@ interface MerchantOrderViewInput {
   inventoryAcceptanceConflict: boolean
   inventoryAcceptanceReady: boolean
   paymentConfirmationTarget: MerchantPaymentConfirmationTarget | null
+  /** A listing revision the order's accepted stock left is not yet delivered. */
+  acceptedInventoryUnpublished?: boolean
 }
 
 export interface MerchantOrderView {
@@ -123,6 +125,14 @@ export interface MerchantOrderView {
   canRequestPaymentOutOfBand: boolean
   actionView: MerchantOrderActionView
   paymentConfirmationSelection: MerchantConversationSummary | null
+  /**
+   * The saved acceptance still has something to publish, so "Retry
+   * acceptance publication" is offered: a listing revision is undelivered,
+   * or the order's history holds no merchant status that tells the buyer it
+   * was accepted while the retry would still send one (no later step, such
+   * as an invoice, paid or cancelled, has been sent).
+   */
+  acceptanceRetryNeeded: boolean
 }
 
 /** What the selected order offers: actions, invoice, shipping, delivery route. */
@@ -137,7 +147,11 @@ export function deriveMerchantOrderView(
     inventoryAcceptanceConflict,
     inventoryAcceptanceReady,
     paymentConfirmationTarget,
+    acceptedInventoryUnpublished = false,
   } = input
+  const conversationState = selected
+    ? getMerchantConversationState(selected)
+    : null
   const communicationState = selected
     ? getMerchantConversationCommunication(selected)
     : "unknown"
@@ -148,9 +162,9 @@ export function deriveMerchantOrderView(
   const orderFulfillment = getMerchantOrderFulfillment(
     orderSummary?.items ?? []
   )
-  const merchantOrderState: MerchantOrderState = selected
+  const merchantOrderState: MerchantOrderState = conversationState
     ? {
-        ...getMerchantConversationState(selected),
+        ...conversationState,
         ...(acceptedInventory ? { accepted: true } : {}),
         ...(inventoryAcceptanceConflict ? { accepted: false } : {}),
         buyerReplyable:
@@ -219,6 +233,13 @@ export function deriveMerchantOrderView(
       selected,
       actions: actionView.primaryButtonActions,
     })
+  const acceptanceRetryNeeded =
+    !!acceptedInventory &&
+    !inventoryAcceptanceConflict &&
+    (acceptedInventoryUnpublished ||
+      (!!conversationState &&
+        !conversationState.accepted &&
+        (!conversationState.status || conversationState.status === "pending")))
   return {
     communicationState,
     buyerInboxKnown,
@@ -236,6 +257,7 @@ export function deriveMerchantOrderView(
     canRequestPaymentOutOfBand,
     actionView,
     paymentConfirmationSelection,
+    acceptanceRetryNeeded,
   }
 }
 
@@ -414,4 +436,15 @@ export function isReopenConfirmationCurrent(
   const currentCancellationId =
     currentReopenInput?.transition.payload.reopens ?? null
   return frozenCancellationId === currentCancellationId
+}
+
+/** An inventory notice, kept with the order whose action set it. */
+export type MerchantOrderNotice = { orderKey: string; message: string }
+
+/** The inventory notice to show for the selected order: only its own. */
+export function getSelectedOrderNotice(
+  notice: MerchantOrderNotice | null,
+  selectedOrderKey: string | null
+): string {
+  return notice && notice.orderKey === selectedOrderKey ? notice.message : ""
 }

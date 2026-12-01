@@ -25,6 +25,27 @@ export function getPaymentSecretEvidence(
     : undefined
 }
 
+/**
+ * The value and evidence a recovery writes from a saved payment attempt. A
+ * value that checks is recorded with `payment_secret`; otherwise a checked
+ * value the record already holds for the same invoice is kept, so a
+ * receipt-only or unchecked attempt never empties it.
+ */
+export function getRecoveredPaymentSecret(
+  record: Pick<OrderLifecycle, "invoice" | "preimage" | "paymentEvidence">,
+  invoice: string | undefined,
+  preimage: string | undefined
+): Pick<OrderLifecycle, "preimage" | "paymentEvidence"> {
+  const paymentEvidence = getPaymentSecretEvidence(invoice, preimage)
+  if (
+    !paymentEvidence &&
+    record.paymentEvidence === "payment_secret" &&
+    record.invoice === invoice
+  )
+    return { preimage: record.preimage, paymentEvidence: "payment_secret" }
+  return { preimage, paymentEvidence }
+}
+
 function getLifecyclePaymentProofAction(
   lifecycle: Pick<OrderLifecycle, "checkoutMode" | "publicZapSigner">
 ): "zap" | "private_checkout" {

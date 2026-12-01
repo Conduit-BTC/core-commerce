@@ -244,7 +244,7 @@ export function decodeCommerceMessageRumor(
   rumor: CommerceRumor
 ): DecodedCommerceMessage {
   const source = provenance(rumor)
-  const tags = rumor.tags ?? []
+  const tags = rumor.tags
   const typeTags = values(tags, "type")
   const contentObject = rumor.kind === 16 ? objectContent(rumor.content) : null
   if (rumor.kind === 14) {

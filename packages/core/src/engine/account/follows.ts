@@ -36,7 +36,7 @@ import { type RelayListResolutionState } from "../../protocol/network/relay-list
 import { planRelayReads } from "../runtime/relay-planner"
 import { mergeRelayTargets } from "../../protocol/network/relay-authority"
 import { publishWithPlanner } from "../runtime/relay-publish"
-import { normalizeOwnerSelectedRelayUrls } from "../runtime/relay-settings"
+import { getOwnerSelectedReadWriteRelayUrls } from "../runtime/relay-settings"
 import {
   fetchSignedEventsFanoutDetailed,
   type RelayReadSourceStatus,
@@ -66,7 +66,8 @@ import {
   type MerchantTrustSocialSummary,
   type RetainedOwnFollowListSnapshot,
 } from "../../protocol/identity/follow-list"
-import { normalizeHexPubkey } from "../../protocol/kernel/replaceable-safety"
+import { normalizeHexPubkey } from "../../protocol/kernel/pubkey"
+import { cloneSignedEvent } from "../../protocol/catalog/product-deletion-delivery-job"
 
 export interface FollowListAuthorRead {
   pubkey: string
@@ -147,34 +148,11 @@ type ObservedOwnFollowList = {
 
 const observedOwnFollowLists = new Map<string, ObservedOwnFollowList>()
 
-interface FollowListTestOverrides {
-  getAccountSigner?: typeof getAccountSigner
-  readLatestFollowLists?: typeof readLatestFollowLists
-  publishWithPlanner?: typeof publishWithPlanner
-  loadOwnContactListSnapshot?: (
-    pubkey: string
-  ) => Promise<CachedOwnContactListSnapshot | undefined>
-  putOwnContactListSnapshot?: (
-    snapshot: CachedOwnContactListSnapshot
-  ) => Promise<void>
-}
-
-const followListTestOverrides: FollowListTestOverrides = {}
-
 function throwIfFollowReadAborted(signal?: AbortSignal): void {
   if (!signal?.aborted) return
   const error = new Error("The operation was aborted.")
   error.name = "AbortError"
   throw error
-}
-
-function cloneSignedEvent(
-  event: SignedPublicNostrEvent
-): SignedPublicNostrEvent {
-  return {
-    ...event,
-    tags: event.tags.map((tag) => [...tag]),
-  }
 }
 
 function cloneOwnContactListSnapshot(
@@ -275,9 +253,7 @@ async function loadOwnContactListSnapshot(
 ): Promise<AdmittedOwnContactListSnapshot | undefined> {
   let stored: CachedOwnContactListSnapshot | undefined
   try {
-    stored = followListTestOverrides.loadOwnContactListSnapshot
-      ? await followListTestOverrides.loadOwnContactListSnapshot(pubkey)
-      : await loadOwnContactListSnapshotRow(pubkey)
+    stored = await loadOwnContactListSnapshotRow(pubkey)
   } catch {
     stored = undefined
   }
@@ -374,85 +350,71 @@ async function persistOwnContactListSnapshot(
   }
 ): Promise<AdmittedOwnContactListSnapshot> {
   const normalized = cloneOwnContactListSnapshot(snapshot)
-  const currentBeforeTransaction =
-    followListTestOverrides.loadOwnContactListSnapshot
-      ? await followListTestOverrides.loadOwnContactListSnapshot(
-          normalized.pubkey
-        )
-      : await loadOwnContactListSnapshotRow(normalized.pubkey)
-  const currentAdmission = currentBeforeTransaction
-    ? await admitPublicEvent(currentBeforeTransaction.event)
-    : null
-  const chooseAfterBaseCheck = (
-    current: CachedOwnContactListSnapshot | undefined
-  ): AdmittedOwnContactListSnapshot => {
-    if (
-      !!current !== !!currentBeforeTransaction ||
-      (current &&
-        currentBeforeTransaction &&
-        (currentAdmission?.status === "verified"
-          ? !sameSignedPublicEvent(currentAdmission.event, current.event)
-          : JSON.stringify(current) !==
-            JSON.stringify(currentBeforeTransaction)))
-    ) {
-      throw new ReplaceablePublishSafetyError(
-        "Refusing to replace follow-list evidence changed during verification."
-      )
-    }
-    if (
-      currentAdmission?.status === "unavailable" ||
-      currentAdmission?.status === "cancelled"
-    ) {
-      throw new FollowListEvidenceUnavailableError()
-    }
-    // Reuse only the admitted signed object. Sources, state, and timestamps
-    // belong to the row inside this transaction, including concurrent commits.
-    // A stable conclusively invalid row can be repaired by valid live evidence.
-    const admittedCurrent =
-      current && currentAdmission?.status === "verified"
-        ? { ...current, event: currentAdmission.event }
-        : undefined
-    const validCurrent = isValidOwnContactListSnapshot(
-      admittedCurrent,
+  try {
+    const currentBeforeTransaction = await loadOwnContactListSnapshotRow(
       normalized.pubkey
     )
-      ? admittedCurrent
-      : undefined
-    if (validCurrent && options.expectedBaseEvent === null) {
-      throw new ReplaceablePublishSafetyError(
-        "Refusing to publish an initial follow list because a durable owner snapshot appeared after the read."
-      )
-    }
-    if (validCurrent && options.expectedBaseEvent) {
-      const strongestBeforeUpdate = selectLatestFollowListEvent([
-        validCurrent.event,
-        options.expectedBaseEvent,
-      ])
-      if (strongestBeforeUpdate?.id !== options.expectedBaseEvent.id) {
+    const currentAdmission = currentBeforeTransaction
+      ? await admitPublicEvent(currentBeforeTransaction.event)
+      : null
+    const chooseAfterBaseCheck = (
+      current: CachedOwnContactListSnapshot | undefined
+    ): AdmittedOwnContactListSnapshot => {
+      if (
+        !!current !== !!currentBeforeTransaction ||
+        (current &&
+          currentBeforeTransaction &&
+          (currentAdmission?.status === "verified"
+            ? !sameSignedPublicEvent(currentAdmission.event, current.event)
+            : JSON.stringify(current) !==
+              JSON.stringify(currentBeforeTransaction)))
+      ) {
         throw new ReplaceablePublishSafetyError(
-          "Refusing to publish a follow-list replacement because the durable owner snapshot changed after the read."
+          "Refusing to replace follow-list evidence changed during verification."
         )
       }
-    }
-    return chooseStrongestOwnContactListSnapshot(validCurrent, normalized)
-  }
-
-  try {
-    let chosen: AdmittedOwnContactListSnapshot
-    if (followListTestOverrides.putOwnContactListSnapshot) {
-      const current = followListTestOverrides.loadOwnContactListSnapshot
-        ? await followListTestOverrides.loadOwnContactListSnapshot(
-            normalized.pubkey
-          )
-        : undefined
-      chosen = chooseAfterBaseCheck(current)
-      await followListTestOverrides.putOwnContactListSnapshot(chosen)
-    } else {
-      chosen = await persistOwnContactListSnapshotTransaction(
-        normalized,
-        chooseAfterBaseCheck
+      if (
+        currentAdmission?.status === "unavailable" ||
+        currentAdmission?.status === "cancelled"
+      ) {
+        throw new FollowListEvidenceUnavailableError()
+      }
+      // Reuse only the admitted signed object. Sources, state, and timestamps
+      // belong to the row inside this transaction, including concurrent commits.
+      // A stable conclusively invalid row can be repaired by valid live evidence.
+      const admittedCurrent =
+        current && currentAdmission?.status === "verified"
+          ? { ...current, event: currentAdmission.event }
+          : undefined
+      const validCurrent = isValidOwnContactListSnapshot(
+        admittedCurrent,
+        normalized.pubkey
       )
+        ? admittedCurrent
+        : undefined
+      if (validCurrent && options.expectedBaseEvent === null) {
+        throw new ReplaceablePublishSafetyError(
+          "Refusing to publish an initial follow list because a durable owner snapshot appeared after the read."
+        )
+      }
+      if (validCurrent && options.expectedBaseEvent) {
+        const strongestBeforeUpdate = selectLatestFollowListEvent([
+          validCurrent.event,
+          options.expectedBaseEvent,
+        ])
+        if (strongestBeforeUpdate?.id !== options.expectedBaseEvent.id) {
+          throw new ReplaceablePublishSafetyError(
+            "Refusing to publish a follow-list replacement because the durable owner snapshot changed after the read."
+          )
+        }
+      }
+      return chooseStrongestOwnContactListSnapshot(validCurrent, normalized)
     }
+
+    const chosen = await persistOwnContactListSnapshotTransaction(
+      normalized,
+      chooseAfterBaseCheck
+    )
     return rememberOwnContactListSnapshot(chosen)
   } catch (error) {
     if (options.required) throw error
@@ -494,7 +456,7 @@ async function preserveStrongestOwnFollowList(
       sourceRelayUrls:
         observedOwnerFrontier?.sourceRelayUrls ?? read.eventSourceRelayUrls,
       state: "observed",
-      cachedAt: Date.now(),
+      cachedAt: now(),
     }
     const strongest = chooseStrongestOwnContactListSnapshot(
       retained,
@@ -609,16 +571,10 @@ export async function readLatestFollowLists(
           normalizedAccountPubkey,
           options
         )
-  const ownerReadRelayUrls = normalizeOwnerSelectedRelayUrls(
-    ownerSettingsSnapshot?.settings.entries.flatMap((entry) =>
-      entry.readEnabled ? [entry.url] : []
-    ) ?? []
-  )
-  const ownerWriteRelayUrls = normalizeOwnerSelectedRelayUrls(
-    ownerSettingsSnapshot?.settings.entries.flatMap((entry) =>
-      entry.writeEnabled ? [entry.url] : []
-    ) ?? []
-  )
+  const {
+    readRelayUrls: ownerReadRelayUrls,
+    writeRelayUrls: ownerWriteRelayUrls,
+  } = getOwnerSelectedReadWriteRelayUrls(ownerSettingsSnapshot?.settings)
   const relayListReadPlan =
     options.readScope === "public_feed"
       ? getPublicFeedReadPlan()
@@ -1111,13 +1067,11 @@ export async function publishContactListUpdate({
     throw new Error("Cannot update a follow list with an invalid pubkey")
   }
 
-  const readSigner =
-    followListTestOverrides.getAccountSigner ?? getAccountSigner
-  const signer = readSigner()
+  const signer = getAccountSigner()
   if (!signer) throw new Error("Signer not connected")
 
   const assertCurrentSignerSession = () => {
-    if (readSigner() !== signer || isSessionCurrent?.() === false) {
+    if (getAccountSigner() !== signer || isSessionCurrent?.() === false) {
       throw new Error("Signer session changed while updating the follow list")
     }
   }
@@ -1128,9 +1082,7 @@ export async function publishContactListUpdate({
   }
   assertCurrentSignerSession()
 
-  const readFollowLists =
-    followListTestOverrides.readLatestFollowLists ?? readLatestFollowLists
-  const existing = await readFollowLists(
+  const existing = await readLatestFollowLists(
     {
       pubkeys: [normalizedOwnerPubkey],
       authenticatedPubkey: normalizedOwnerPubkey,
@@ -1152,8 +1104,6 @@ export async function publishContactListUpdate({
   const ownerRead = existing.authors.find(
     (candidate) => candidate.pubkey === normalizedOwnerPubkey
   )
-  const publishEvent =
-    followListTestOverrides.publishWithPlanner ?? publishWithPlanner
   const replaceableSafety = {
     contactList: {
       enforceMinimumPubkeys: false,
@@ -1166,7 +1116,7 @@ export async function publishContactListUpdate({
   ): Promise<string[]> => {
     assertCurrentSignerSession()
     assertSafeReplaceablePublish(event, replaceableSafety)
-    const result = await publishEvent(event, {
+    const result = await publishWithPlanner(event, {
       intent: "author_event",
       authorPubkey: normalizedOwnerPubkey,
       authenticatedPubkey: normalizedOwnerPubkey,

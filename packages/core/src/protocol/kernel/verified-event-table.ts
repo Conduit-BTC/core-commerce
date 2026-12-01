@@ -39,11 +39,13 @@ export function signedPublicEventProofKey(
   return `${event.id.toLowerCase()}:${event.sig.toLowerCase()}`
 }
 
+/** The same signed event field for field; a missing event is never the same. */
 export function sameSignedPublicEvent(
-  left: SignedPublicNostrEvent,
-  right: SignedPublicNostrEvent
+  left: SignedPublicNostrEvent | undefined,
+  right: SignedPublicNostrEvent | undefined
 ): boolean {
   return (
+    !!left &&
     typeof right?.id === "string" &&
     typeof right.sig === "string" &&
     left.id === right.id &&

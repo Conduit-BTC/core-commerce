@@ -1,6 +1,6 @@
 # core-commerce plan
 
-How the code in `bitkarrot/core-commerce` moves to the shape described in the
+How the code in `Conduit-BTC/core-commerce` moves to the shape described in the
 [blueprint](blueprint.md).
 
 Last updated 2026-11-23.

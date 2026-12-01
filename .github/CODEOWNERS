@@ -10,10 +10,12 @@
 .github/** @bitkarrot @ericfj2140
 package.json @bitkarrot @ericfj2140
 bun.lock @bitkarrot @ericfj2140
-apps/*/package.json @bitkarrot @ericfj2140
+templates/*/package.json @bitkarrot @ericfj2140
+templates/*/standalone/package.json @bitkarrot @ericfj2140
+conduit/*/package.json @bitkarrot @ericfj2140
 packages/*/package.json @bitkarrot @ericfj2140
 .env.example @bitkarrot @ericfj2140
-apps/*/.env.production @bitkarrot @ericfj2140
+templates/*/.env.production @bitkarrot @ericfj2140
 scripts/smoke/** @bitkarrot @ericfj2140
 packages/ui/src/components/ProductLegal*.tsx @bitkarrot @ericfj2140
 packages/ui/src/components/ProductLegalVersion.ts @bitkarrot @ericfj2140
@@ -33,4 +35,4 @@ packages/core/src/engine/account/auth-session*.ts @bitkarrot @ericfj2140
 packages/core/src/engine/account/session-signer.ts @bitkarrot @ericfj2140
 packages/ui/src/components/LocalKeyImportForm.tsx @bitkarrot @ericfj2140
 packages/ui/src/components/SignerSwitch.tsx @bitkarrot @ericfj2140
-apps/*/src/components/SignerSwitch.tsx @bitkarrot @ericfj2140
+templates/*/src/components/SignerSwitch.tsx @bitkarrot @ericfj2140

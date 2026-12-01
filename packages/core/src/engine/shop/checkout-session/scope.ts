@@ -33,6 +33,7 @@ import type { WalletDescriptor } from "../../wallet/index"
 import type { runOrderPayment } from "../order-payment-service"
 import type { publishBuyerOrderMessage } from "../order-publish"
 import type { BuyerOrderCart } from "../order-tracking/index"
+import type { findCheckoutOrderRecoveryForPurchase } from "./order-attempt"
 import type { CheckoutWalletState } from "./wallet-state"
 
 /** The router's navigate, as checkout calls it after an order is sent. */
@@ -116,8 +117,6 @@ export interface CheckoutScope {
   /** LNURL-pay metadata for the address, from the shared cache while fresh. */
   getFreshLnurlMetadata: (lud16: string) => Promise<LnurlPayMetadata>
   hasWebLN: () => boolean
-  /** Shows a reviewed rate on the next render; authorizes nothing. */
-  showReviewedRate: (rate: PricingRateInput) => void
   /** Marks the shipping options read stale so the screen reads them again. */
   refreshShippingOptions: () => void
   navigate: CheckoutNavigate
@@ -133,5 +132,6 @@ export type CheckoutSessionDependencies = Partial<{
   runOrderPayment: typeof runOrderPayment
   getProfiles: typeof getProfiles
   getShippingOptionsByCoordinates: typeof getShippingOptionsByCoordinates
+  findCheckoutOrderRecoveryForPurchase: typeof findCheckoutOrderRecoveryForPurchase
   relayTimeoutMs: number
 }>

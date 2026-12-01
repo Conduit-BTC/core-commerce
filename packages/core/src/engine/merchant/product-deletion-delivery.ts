@@ -12,7 +12,7 @@ import {
   isProductDeletedByNip09,
   validateProductDeletionEvent,
 } from "../../protocol/catalog/product-deletion"
-import { EVENT_KINDS } from "../../protocol/kernel"
+import { EVENT_KINDS, sameSignedPublicEvent } from "../../protocol/kernel"
 import {
   getProductListingDeliveryJobId,
   hasCommonAcknowledgedRelay,
@@ -40,11 +40,11 @@ import {
   cloneJob,
   cloneRelayPlan,
   cloneSignedEvent,
-  signedEventMatches,
 } from "../../protocol/catalog/product-deletion-delivery-job"
 import type { ProductDeletionOutboxRepository } from "../ports/product-deletion-outbox-repository"
 import { dexieProductDeletionOutboxRepository } from "../../platform-web/storage-dexie/product-deletion-outbox-repository"
 import {
+  backoffRetryDelayMs,
   getCurrentAuthenticatedPubkey,
   getNow,
   getRetryDelayMs,
@@ -59,7 +59,6 @@ import type {
   ProductDeletionRelayPlanInput,
 } from "../../protocol/catalog/product-deletion-delivery-plan"
 
-const MAX_REJECTED_RETRY_DELAY_MS = 30 * 60_000
 const DEFAULT_DELIVERY_LEASE_MS = 30_000
 const ROLE_ORDER: readonly ProductDeletionRelayRole[] = [
   "author_write",
@@ -532,7 +531,7 @@ function sameProductDeletionImmutableIntent(
   prepared: ProductDeletionDeliveryJob
 ): boolean {
   return (
-    signedEventMatches(existing.signedEvent, prepared.signedEvent) &&
+    sameSignedPublicEvent(existing.signedEvent, prepared.signedEvent) &&
     relayPlanMatches(existing.relayPlan, prepared.relayPlan) &&
     existing.companionListingJobId === prepared.companionListingJobId
   )
@@ -544,27 +543,23 @@ export async function persistProductDeletionDelivery(
 ): Promise<ProductDeletionDeliveryJob> {
   const job = await prepareProductDeletionDeliveryJob(input, options)
   const repository = getRepository(options)
-  const existing = await repository.get(job.id)
-  if (existing) {
-    if (!sameProductDeletionImmutableIntent(existing, job)) {
-      throw new Error(
-        "A product deletion delivery job already exists with a different immutable plan"
-      )
+  let existing = await repository.get(job.id)
+  if (!existing) {
+    try {
+      await repository.add(job)
+      return cloneJob(job)
+    } catch (error) {
+      // Another route/tab may have won the same idempotent insert race.
+      existing = await repository.get(job.id)
+      if (!existing) throw error
     }
-    return cloneJob(existing)
   }
-  try {
-    await repository.add(job)
-  } catch (error) {
-    // Another route/tab may have won the same idempotent insert race.
-    const raced = await repository.get(job.id)
-    if (!raced || !sameProductDeletionImmutableIntent(raced, job)) {
-      throw error
-    }
-    return cloneJob(raced)
+  if (!sameProductDeletionImmutableIntent(existing, job)) {
+    throw new Error(
+      "A product deletion delivery job already exists with a different immutable plan"
+    )
   }
-
-  return cloneJob(job)
+  return cloneJob(existing)
 }
 
 /**
@@ -645,18 +640,6 @@ function validConsecutiveRejections(
     : 0
 }
 
-function rejectedRetryDelayMs(
-  delivery: ProductDeletionRelayDelivery,
-  retryDelayMs: number
-): number {
-  const rejectionCount = Math.max(1, validConsecutiveRejections(delivery))
-  const exponent = Math.min(rejectionCount - 1, 16)
-  return Math.max(
-    retryDelayMs,
-    Math.min(MAX_REJECTED_RETRY_DELAY_MS, retryDelayMs * 2 ** exponent)
-  )
-}
-
 function rejectedTargetNextRetryAt(
   delivery: ProductDeletionRelayDelivery,
   retryDelayMs: number
@@ -668,7 +651,10 @@ function rejectedTargetNextRetryAt(
     rawAttemptAt >= 0
       ? rawAttemptAt
       : 0
-  return attemptAt + rejectedRetryDelayMs(delivery, retryDelayMs)
+  return (
+    attemptAt +
+    backoffRetryDelayMs(validConsecutiveRejections(delivery), retryDelayMs)
+  )
 }
 
 function reconcileJob(
@@ -695,6 +681,51 @@ function reconcileJob(
           ),
     updatedAt: timestamp,
   }
+}
+
+function hasOutstandingRelay(job: ProductDeletionDeliveryJob): boolean {
+  return job.relayDelivery.some((delivery) => delivery.status !== "acked")
+}
+
+/**
+ * The outstanding relays a run would publish to now: allowed for the job's
+ * author and, for a scheduled run, past their rejection backoff. The run
+ * rechecks each one after taking the lease.
+ */
+async function attemptableRelayUrls(
+  job: ProductDeletionDeliveryJob,
+  timestamp: number,
+  respectRejectionBackoff: boolean,
+  options: ProductDeletionDeliveryOptions
+): Promise<string[]> {
+  const retryDelayMs = getRetryDelayMs(options)
+  const accountPubkey = job.signedEvent.pubkey
+  const urls: string[] = []
+  for (const delivery of job.relayDelivery) {
+    if (delivery.status === "acked") continue
+    if (
+      respectRejectionBackoff &&
+      delivery.status === "rejected" &&
+      timestamp < rejectedTargetNextRetryAt(delivery, retryDelayMs)
+    )
+      continue
+    const { relayTarget } = persistedTargetRelaySources(
+      job.relayPlan.find((target) => target.relayUrl === delivery.relayUrl),
+      accountPubkey
+    )
+    if (!relayTarget) continue
+    const eligible = await filterEligibleAccountRelayTargets({
+      accountPubkey,
+      authenticatedPubkey: getCurrentAuthenticatedPubkey(options),
+      targets: [relayTarget],
+      operation: "write",
+      repository: options.accountNetworkLocalStateRepository,
+      ownerRelayListEvidenceRepository:
+        options.ownerRelayListEvidenceRepository,
+    })
+    if (eligible.length > 0) urls.push(delivery.relayUrl)
+  }
+  return urls
 }
 
 async function retireUnapprovedPersistedRelayTargets(
@@ -789,6 +820,7 @@ async function markRelayOutcome(
   id: string,
   relayUrl: string,
   leaseOwner: string,
+  attempt: { attemptCount: number; lastAttemptAt: number },
   status: Exclude<ProductDeletionRelayDeliveryStatus, "pending">,
   timestamp: number,
   retryDelayMs: number
@@ -797,11 +829,20 @@ async function markRelayOutcome(
     const currentDelivery = current.relayDelivery.find(
       (delivery) => delivery.relayUrl === relayUrl
     )
+    // A run that lost its lease mid-publish still owns the outcome of the
+    // attempt it counted, until another worker starts a newer attempt.
+    const ownAttempt =
+      current.state !== "superseded_unpublished" &&
+      currentDelivery?.status === "pending" &&
+      currentDelivery.attemptCount === attempt.attemptCount &&
+      currentDelivery.lastAttemptAt === attempt.lastAttemptAt
     // ACK evidence is monotonic. A stale timeout/rejection from another tab
     // must never overwrite it. A late ACK may safely upgrade durable state.
     if (
       currentDelivery?.status === "acked" ||
-      (current.deliveryLeaseOwner !== leaseOwner && status !== "acked")
+      (current.deliveryLeaseOwner !== leaseOwner &&
+        status !== "acked" &&
+        !ownAttempt)
     ) {
       return current
     }
@@ -912,12 +953,27 @@ async function deliverProductDeletionJobUnlocked(
     return cloneJob(stored)
   }
   await assertSignedDeletionEvent(stored.signedEvent)
-  await retireUnapprovedPersistedRelayTargets(
+  const retired = await retireUnapprovedPersistedRelayTargets(
     repository,
     id,
     getNow(options),
     retryDelayMs
   )
+  // Nothing to publish now (every outstanding relay is no longer allowed or
+  // waiting out its backoff): leave the job and its lease untouched.
+  if (
+    hasOutstandingRelay(retired) &&
+    (
+      await attemptableRelayUrls(
+        retired,
+        getNow(options),
+        options.respectRejectionBackoff === true,
+        options
+      )
+    ).length === 0
+  ) {
+    return cloneJob(retired)
+  }
 
   const claimed = await claimDeliveryLease(
     repository,
@@ -1011,13 +1067,14 @@ async function deliverProductDeletionJobUnlocked(
       )
       if (
         current.deliveryLeaseOwner !== leaseOwner ||
-        currentDelivery?.status === "acked"
+        !currentDelivery ||
+        currentDelivery.status === "acked"
       ) {
         continue
       }
       const exactSignedEvent = cloneSignedEvent(current.signedEvent)
       await assertSignedDeletionEvent(exactSignedEvent)
-      if (!signedEventMatches(exactSignedEvent, claimed.signedEvent)) {
+      if (!sameSignedPublicEvent(exactSignedEvent, claimed.signedEvent)) {
         throw new Error(
           "Product deletion delivery job signed event is immutable"
         )
@@ -1089,6 +1146,10 @@ async function deliverProductDeletionJobUnlocked(
         id,
         relayUrl,
         leaseOwner,
+        {
+          attemptCount: currentDelivery.attemptCount,
+          lastAttemptAt: attemptAt,
+        },
         status,
         getNow(options),
         retryDelayMs
@@ -1156,13 +1217,28 @@ export async function getPendingProductDeletionDeliveries(
 ): Promise<ProductDeletionDeliveryJob[]> {
   const timestamp = getNow(options)
   const jobs = await getRepository(options).listUndelivered()
-  const dueJobs = jobs.filter(
+  const timelyJobs = jobs.filter(
     (job) =>
       job.state !== "superseded_unpublished" &&
       (!options.dueOnly ||
         ((job.nextRetryAt === undefined || job.nextRetryAt <= timestamp) &&
           (job.deliveryLeaseExpiresAt === undefined ||
             job.deliveryLeaseExpiresAt <= timestamp)))
+  )
+  // A due job has a relay a scheduled run would publish to now; a job whose
+  // relays are all no longer allowed waits until one is allowed again.
+  const attemptable = options.dueOnly
+    ? await Promise.all(
+        timelyJobs.map(
+          async (job) =>
+            !hasOutstandingRelay(job) ||
+            (await attemptableRelayUrls(job, timestamp, true, options)).length >
+              0
+        )
+      )
+    : null
+  const dueJobs = timelyJobs.filter(
+    (_, index) => !attemptable || attemptable[index]
   )
   const actionableJobs = await Promise.all(
     dueJobs.map(async (job) => {

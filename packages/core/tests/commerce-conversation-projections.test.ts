@@ -11,6 +11,7 @@ import type { ParsedDirectMessage } from "../src"
 import type { ParsedOrderMessage } from "../src"
 import { extractOrderSummary } from "../src/internal"
 import { getEffectiveMerchantOrderStatus } from "../src/internal"
+import { stubFetch } from "../../../tests/support/fetch-stub"
 
 const buyer = "b".repeat(64)
 const merchant = "a".repeat(64)
@@ -130,10 +131,10 @@ beforeEach(() => {
   networkAttempts = 0
   clock = 123_000
   __setCommerceTestOverrides({ now: () => clock })
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     networkAttempts++
     throw new Error("Network forbidden in conversation fixtures")
-  }) as typeof fetch
+  })
   globalThis.WebSocket = class {
     constructor() {
       networkAttempts++
@@ -413,7 +414,15 @@ describe("committed order conversation projections through the commerce facade",
       "Receipt note",
     ],
     ["plain reply", reply("latest"), "Synthetic reply"],
-    ["empty plain reply", { ...reply("latest"), payload: { note: "" } }, ""],
+    [
+      "empty plain reply",
+      {
+        ...base("latest", buyer, merchant, 2),
+        type: "message",
+        payload: { note: "" },
+      },
+      "",
+    ],
     [
       "proof",
       {

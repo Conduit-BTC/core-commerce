@@ -121,7 +121,7 @@ const projects: string[] = []
 for (const spec of specs) {
   const project = join(temp, spec.id)
   projects.push(project)
-  console.log(`\n==== ${spec.title} (${spec.app} + ${spec.overlay})`)
+  console.log(`\n==== ${spec.title} (${spec.source} + ${spec.standalone})`)
   step(
     "generate",
     "bun",

@@ -11,8 +11,9 @@
     "./styles/*": "./src/styles/*"
   },
   "scripts": {
-    "build": "bun ../../node_modules/@typescript/native/bin/tsc",
-    "typecheck": "bun ../../node_modules/@typescript/native/bin/tsc --noEmit",
+    "build": "bun ../../node_modules/@typescript/native/bin/tsc && bun run typecheck:workbench",
+    "typecheck": "bun ../../node_modules/@typescript/native/bin/tsc --noEmit && bun run typecheck:workbench",
+    "typecheck:workbench": "bun ../../node_modules/@typescript/native/bin/tsc -p workbench/tsconfig.json --noEmit",
     "lint": "eslint \"src/**/*.{ts,tsx}\""
   },
   "dependencies": {

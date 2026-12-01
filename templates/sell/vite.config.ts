@@ -1,119 +1,45 @@
-import { defineConfig, loadEnv, type Plugin } from "vite"
+import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react-swc"
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite"
-import { createThemeBootstrapScript } from "./src/ui/theme/definitions.ts"
-import sellSettings from "./sell.config.ts"
+import { resolve } from "path"
+import { fileURLToPath } from "node:url"
+import { createConduitBuildContract } from "../../scripts/vite/build_info.ts"
+import { coreResolveConditions } from "../../scripts/vite/core_conditions.ts"
+import { createRepositoryContributorsPlugin } from "../../scripts/vite/repository_contributors.ts"
+import { createThemeBootstrapPlugin } from "../../scripts/vite/theme_bootstrap.ts"
 
-// The default relay is required: buyers and sellers reach each other
-// through it; use the same relay as your shop. Read from .env (see
-// .env.example) or the process environment.
-function requireDefaultRelay(mode: string): void {
-  const relay = loadEnv(mode, process.cwd(), "VITE_").VITE_DEFAULT_RELAY_URL
-  if (!relay?.trim().startsWith("wss://")) {
-    throw new Error(
-      "VITE_DEFAULT_RELAY_URL is not set. Copy .env.example to .env and set it to one relay URL (wss://...)."
-    )
-  }
-}
+const appDir = fileURLToPath(new URL(".", import.meta.url))
+const buildContract = createConduitBuildContract(appDir)
 
-// Sets the saved colour theme before the page paints, so it does not flash.
-function themeBootstrap(): Plugin {
-  return {
-    name: "seller-theme-bootstrap",
-    transformIndexHtml: {
-      order: "pre",
-      handler: () => [
-        {
-          tag: "script",
-          attrs: { "data-seller-theme-bootstrap": "true" },
-          children: createThemeBootstrapScript(),
-          injectTo: "head-prepend",
-        },
-      ],
+export default defineConfig(({ command }) => ({
+  define: buildContract.define,
+  plugins: [
+    createThemeBootstrapPlugin(),
+    TanStackRouterVite({ autoCodeSplitting: true }),
+    react(),
+    createRepositoryContributorsPlugin(),
+    buildContract.deploymentManifestPlugin,
+  ],
+  resolve: {
+    // A build consumes @conduit/core as built (packages/core/dist) and stops
+    // when it is missing; the dev server reads its source.
+    conditions: coreResolveConditions(command),
+    dedupe: ["react", "react-dom"],
+    alias: {
+      "@": resolve(appDir, "./src"),
+      react: resolve(appDir, "../../node_modules/react"),
+      "react-dom": resolve(appDir, "../../node_modules/react-dom"),
+      "react/jsx-runtime": resolve(
+        appDir,
+        "../../node_modules/react/jsx-runtime.js"
+      ),
+      "react/jsx-dev-runtime": resolve(
+        appDir,
+        "../../node_modules/react/jsx-dev-runtime.js"
+      ),
     },
-  }
-}
-
-// The seller app's one-line description in search results and social cards.
-const SELLER_DESCRIPTION =
-  "Manage a Nostr store: signed listings, private orders, Lightning payments, shipping and buyer messages."
-
-// The document title, description and social-card tags, from sell.config.ts:
-// the store name (app.name) followed by "Merchant", as in the page titles,
-// and, when it is set, this app's own address (app.sellerAppUrl) for the
-// canonical URL, og:url and the card image.
-function sellerHead(): Plugin {
-  const name = `${sellSettings.app?.name?.trim() || "My Shop"} Merchant`
-  const appUrl =
-    sellSettings.app?.sellerAppUrl?.trim().replace(/\/+$/, "") || ""
-  const meta = (key: "name" | "property", id: string, content: string) => ({
-    tag: "meta",
-    attrs: { [key]: id, content },
-    injectTo: "head" as const,
-  })
-  return {
-    name: "seller-head",
-    transformIndexHtml: () => [
-      {
-        tag: "title",
-        // Vite escapes attribute values, not text.
-        children: name
-          .replaceAll("&", "&amp;")
-          .replaceAll("<", "&lt;")
-          .replaceAll(">", "&gt;"),
-        injectTo: "head",
-      },
-      meta("name", "description", SELLER_DESCRIPTION),
-      meta("name", "apple-mobile-web-app-title", name),
-      meta("property", "og:type", "website"),
-      meta("property", "og:site_name", name),
-      meta("property", "og:title", name),
-      meta("property", "og:description", SELLER_DESCRIPTION),
-      meta("name", "twitter:card", "summary"),
-      meta("name", "twitter:title", name),
-      meta("name", "twitter:description", SELLER_DESCRIPTION),
-      ...(appUrl
-        ? [
-            meta("property", "og:url", `${appUrl}/`),
-            meta("property", "og:image", `${appUrl}/merchant-icon-512.png`),
-            meta("name", "twitter:image", `${appUrl}/merchant-icon-512.png`),
-            {
-              tag: "link",
-              attrs: { rel: "canonical", href: `${appUrl}/` },
-              injectTo: "head" as const,
-            },
-          ]
-        : []),
-    ],
-  }
-}
-
-// The About page can list a repository's contributors. This app has no
-// such list, so the page shows its "unavailable" state.
-function noContributors(): Plugin {
-  const id = "virtual:conduit-repository-contributors"
-  return {
-    name: "seller-no-contributors",
-    resolveId: (source) => (source === id ? `\0${id}` : null),
-    load: (source) =>
-      source === `\0${id}`
-        ? 'export const repositoryContributorSnapshot = { status: "unavailable", methodology: "merged-pr-activity-v1", generatedAt: null, sourceRevision: null, contributors: [] }'
-        : null,
-  }
-}
-
-export default defineConfig(({ mode }) => {
-  requireDefaultRelay(mode)
-  return {
-    plugins: [
-      themeBootstrap(),
-      sellerHead(),
-      TanStackRouterVite({ autoCodeSplitting: true }),
-      react(),
-      noContributors(),
-    ],
-    resolve: { dedupe: ["react", "react-dom"] },
-    // Port 3001, so a shop on 3000 can run beside it.
-    server: { port: 3001, host: true },
-  }
-})
+  },
+  server: {
+    port: 3001,
+  },
+}))

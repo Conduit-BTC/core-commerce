@@ -82,7 +82,6 @@ import {
   type SignedPublicNostrEvent,
 } from "../../protocol/kernel"
 import { admitPublicEvent } from "../../platform-web/relay/public-event-verification"
-import { sameSignedPublicEvent } from "../../protocol/kernel"
 import {
   AccountNetworkMutationError,
   initialRelayOutcomes,
@@ -155,16 +154,24 @@ export interface AccountNetworkMutationDependencies {
       | "confirming"
   ) => void
   refreshRuntime?: (pubkey: string) => Promise<void> | void
+  /** The lock the browser's tabs share; defaults to Web Locks. */
+  requestLock?: AccountLockRequest
 }
+
+export type AccountLockRequest = <T>(
+  name: string,
+  run: () => Promise<T>
+) => Promise<T>
 
 interface AccountNetworkLocalMutationDependencies {
   repository?: AccountNetworkLocalStateRepository
   now?: () => number
 }
 
-const accountMutationTails = new Map<string, Promise<void>>()
+/** This tab's queue per lock name, used only where Web Locks are missing. */
+const tabLockTails = new Map<string, Promise<void>>()
 
-function requireAccountPubkey(pubkey: string): string {
+function requireMutationAccountPubkey(pubkey: string): string {
   const normalized = normalizeOwnerRelayListPubkey(pubkey)
   if (!normalized) {
     throw new AccountNetworkMutationError(
@@ -181,7 +188,7 @@ function matchingAuthenticatedPubkey(
 ): string | null {
   if (!authenticatedPubkey) return null
   try {
-    const normalized = requireAccountPubkey(authenticatedPubkey)
+    const normalized = requireMutationAccountPubkey(authenticatedPubkey)
     return normalized === pubkey ? normalized : null
   } catch {
     return null
@@ -258,43 +265,6 @@ async function admitMutationSnapshot(
   return admitted
 }
 
-function exactMutationSnapshotEvents(
-  left: AccountNetworkMutationSnapshot,
-  right: AccountNetworkMutationSnapshot
-): boolean {
-  return SNAPSHOT_EVIDENCE_KINDS.every((kind) =>
-    SNAPSHOT_EVENT_FIELDS.every((field) => {
-      const a = left[kind]?.[field]?.signedEvent
-      const b = right[kind]?.[field]?.signedEvent
-      return a === undefined || b === undefined
-        ? a === b
-        : sameSignedPublicEvent(a, b)
-    })
-  )
-}
-
-/** Retain transaction-current metadata; restore proof only for equal signed bytes. */
-function admitCurrentMutationSnapshot(
-  current: AccountNetworkMutationSnapshot,
-  admittedBefore: AccountNetworkMutationSnapshot
-): AccountNetworkMutationSnapshot {
-  if (!exactMutationSnapshotEvents(current, admittedBefore)) {
-    throw new AccountNetworkMutationError(
-      "evidence_changed",
-      "Durable Network evidence changed while it was being verified."
-    )
-  }
-  const result = cloneSnapshot(current)
-  for (const kind of SNAPSHOT_EVIDENCE_KINDS) {
-    for (const field of SNAPSHOT_EVENT_FIELDS) {
-      const target = result[kind]?.[field]
-      const source = admittedBefore[kind]?.[field]
-      if (target && source) target.signedEvent = source.signedEvent
-    }
-  }
-  return result
-}
-
 function sameStrings(
   left: readonly string[],
   right: readonly string[]
@@ -340,7 +310,7 @@ function normalizeAuthenticatedOwnerInboxRelayUrls(
   resolution: InboxDeclarationResolution,
   relayUrls: readonly string[]
 ): string[] {
-  if (requireAccountPubkey(resolution.pubkey) !== accountPubkey) {
+  if (requireMutationAccountPubkey(resolution.pubkey) !== accountPubkey) {
     throw new AccountNetworkMutationError(
       "evidence_changed",
       "Private inbox evidence belongs to another account."
@@ -562,7 +532,7 @@ export function reviewAccountNetworkMutation(
   reconciliation: AccountNetworkPreferencesReconciliation,
   requestedAction: AccountNetworkMutationAction
 ): ReviewedAccountNetworkMutation {
-  const pubkey = requireAccountPubkey(reconciliation.projection.pubkey)
+  const pubkey = requireMutationAccountPubkey(reconciliation.projection.pubkey)
   const action = normalizeAction(requestedAction)
   const currentRelayPreferences = reconciliation.ownerRelayList.preferences
   const desiredRelayPreferences = relayPreferencesFromAction(action)
@@ -770,6 +740,29 @@ function resultFromSnapshot(
   }
 }
 
+/** The signed Network evidence a stage is checked against. */
+export type SignedEvidenceIds = {
+  relayListEventId: string | null
+  inboxDeclarationEventId: string | null
+}
+
+function signedEvidenceIds(
+  snapshot: AccountNetworkMutationSnapshot
+): SignedEvidenceIds {
+  return {
+    relayListEventId: snapshot.ownerRelayList?.current?.signedEvent.id ?? null,
+    inboxDeclarationEventId:
+      snapshot.inboxDeclaration?.current.signedEvent.id ?? null,
+  }
+}
+
+function evidenceChangedBeforeStaging(): AccountNetworkMutationError {
+  return new AccountNetworkMutationError(
+    "evidence_changed",
+    "Durable signed Network evidence changed before staging."
+  )
+}
+
 function applyStageToSnapshot(
   snapshot: AccountNetworkMutationSnapshot,
   input: StageAccountNetworkMutationInput
@@ -778,18 +771,12 @@ function applyStageToSnapshot(
     snapshot.localState,
     input.expectedExcludedRelayUrls
   )
-  const currentRelayListEventId =
-    snapshot.ownerRelayList?.current?.signedEvent.id ?? null
-  const currentInboxEventId =
-    snapshot.inboxDeclaration?.current.signedEvent.id ?? null
+  const current = signedEvidenceIds(snapshot)
   if (
-    currentRelayListEventId !== input.expectedRelayListEventId ||
-    currentInboxEventId !== input.expectedInboxDeclarationEventId
+    current.relayListEventId !== input.expectedRelayListEventId ||
+    current.inboxDeclarationEventId !== input.expectedInboxDeclarationEventId
   ) {
-    throw new AccountNetworkMutationError(
-      "evidence_changed",
-      "Durable signed Network evidence changed before staging."
-    )
+    throw evidenceChangedBeforeStaging()
   }
   const copiedEvidence = cloneSnapshot(snapshot)
   let ownerRelayList = copiedEvidence.ownerRelayList
@@ -865,9 +852,8 @@ function applyStageToSnapshot(
   }
 }
 
-const dexieAccountNetworkMutationRepository =
+export const dexieAccountNetworkMutationRepository =
   createDexieAccountNetworkMutationRepository({
-    admitCurrentMutationSnapshot,
     admitMutationSnapshot,
     admitStagedCheckpoints,
     applyInboxDeclarationDistributionOutcomes,
@@ -877,7 +863,7 @@ const dexieAccountNetworkMutationRepository =
     cloneSnapshot,
     inboxRestageRelayUrls,
     normalizeAccountNetworkLocalState,
-    normalizePubkey: requireAccountPubkey,
+    normalizePubkey: requireMutationAccountPubkey,
   })
 
 export function createInMemoryAccountNetworkMutationRepository(
@@ -888,12 +874,12 @@ export function createInMemoryAccountNetworkMutationRepository(
 ): AccountNetworkMutationRepository {
   const snapshots = new Map(
     initial.map(({ pubkey, snapshot }) => [
-      requireAccountPubkey(pubkey),
+      requireMutationAccountPubkey(pubkey),
       cloneSnapshot(snapshot),
     ])
   )
   const getSnapshot = (pubkey: string): AccountNetworkMutationSnapshot => {
-    const normalized = requireAccountPubkey(pubkey)
+    const normalized = requireMutationAccountPubkey(pubkey)
     const snapshot = snapshots.get(normalized)
     return snapshot
       ? cloneSnapshot(snapshot)
@@ -906,7 +892,7 @@ export function createInMemoryAccountNetworkMutationRepository(
       return await admitMutationSnapshot(getSnapshot(pubkey))
     },
     async stage(input) {
-      const normalized = requireAccountPubkey(input.pubkey)
+      const normalized = requireMutationAccountPubkey(input.pubkey)
       const checkpoints = await admitStagedCheckpoints(input.checkpoints)
       const current = await admitMutationSnapshot(getSnapshot(normalized))
       const next = applyStageToSnapshot(current, {
@@ -918,7 +904,7 @@ export function createInMemoryAccountNetworkMutationRepository(
       return cloneSnapshot(next)
     },
     async restageInboxDistribution(input) {
-      const normalized = requireAccountPubkey(input.pubkey)
+      const normalized = requireMutationAccountPubkey(input.pubkey)
       const current = await admitMutationSnapshot(getSnapshot(normalized))
       if (!current.inboxDeclaration) {
         throw new AccountNetworkMutationError(
@@ -944,7 +930,7 @@ export function createInMemoryAccountNetworkMutationRepository(
       return cloneSnapshot(current)
     },
     async recordOutcomes(input) {
-      const normalized = requireAccountPubkey(input.pubkey)
+      const normalized = requireMutationAccountPubkey(input.pubkey)
       const current = await admitMutationSnapshot(getSnapshot(normalized))
       if (input.kind === EVENT_KINDS.RELAY_LIST) {
         const pending = current.ownerRelayList?.pendingDistribution
@@ -969,26 +955,40 @@ export function createInMemoryAccountNetworkMutationRepository(
   }
 }
 
-async function withAccountMutationLock<T>(
+/** Web Locks across this browser's tabs; without them, this tab's queue. */
+function requestBrowserLock<T>(
+  name: string,
+  run: () => Promise<T>
+): Promise<T> {
+  if (typeof navigator !== "undefined" && navigator.locks)
+    return navigator.locks.request(name, run)
+  const next = (tabLockTails.get(name) ?? Promise.resolve()).then(run)
+  const tail = next.then(
+    () => undefined,
+    () => undefined
+  )
+  tabLockTails.set(name, tail)
+  void tail.then(() => {
+    if (tabLockTails.get(name) === tail) tabLockTails.delete(name)
+  })
+  return next
+}
+
+/**
+ * Run `operation` holding the account's Network mutation lock, which the
+ * browser's tabs share: one review is applied, signed, staged or delivered at
+ * a time. Not re-entrant: `operation` must not take it again.
+ */
+export async function withAccountMutationLock<T>(
   pubkey: string,
+  requestLock: AccountLockRequest = requestBrowserLock,
   operation: () => Promise<T>
 ): Promise<T> {
-  const previous = accountMutationTails.get(pubkey) ?? Promise.resolve()
-  let release!: () => void
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  const tail = previous.catch(() => undefined).then(() => gate)
-  accountMutationTails.set(pubkey, tail)
-  await previous.catch(() => undefined)
-  try {
-    return await operation()
-  } finally {
-    release()
-    if (accountMutationTails.get(pubkey) === tail) {
-      accountMutationTails.delete(pubkey)
-    }
-  }
+  const account = requireMutationAccountPubkey(pubkey)
+  return await requestLock(
+    `conduit:account-network-mutation:${account}`,
+    operation
+  )
 }
 
 function distributionRelayTargets(input: {
@@ -1248,29 +1248,27 @@ async function deliverPendingKind(input: {
   const publishTargets = unresolvedNetworkPreferencePublishRelayUrls(
     pending.relayOutcomes
   )
-  const publishObservations: Array<{
-    relayUrl: string
-    status: ExclusiveRelayPublishStatus
-  }> = []
   if (publishTargets.length > 0) {
     input.dependencies.onPhase?.("publishing")
     const publishToRelay =
       input.dependencies.publishToRelay ?? publishSignedEventToRelay
-    for (const relayUrl of publishTargets) {
-      assertContinue(input.dependencies.shouldContinue)
+    // Every unresolved target at once (the staged list's own relays, at
+    // most MAX_ACCOUNT_NETWORK_DISTRIBUTION_RELAYS): one that never answers
+    // must not use up a caller's wait before the others are tried. What
+    // they answered is recorded once all have answered or timed out.
+    assertContinue(input.dependencies.shouldContinue)
+    const publishOne = async (
+      relayUrl: string
+    ): Promise<ExclusiveRelayPublishStatus | null> => {
       const eligible = await eligibleDistributionTargets({
         ...input,
         operation: "write",
         targets: publicationTargets.filter((target) => target.url === relayUrl),
       })
       assertContinue(input.dependencies.shouldContinue)
-      if (!eligible.length) {
-        publishObservations.push({ relayUrl, status: "policy_blocked" })
-        continue
-      }
-      let status: ExclusiveRelayPublishStatus
+      if (!eligible.length) return "policy_blocked"
       try {
-        status = await publishToRelay({
+        return await publishToRelay({
           signedEvent,
           relayUrl,
           authorPubkey: input.pubkey,
@@ -1292,17 +1290,26 @@ async function deliverPendingKind(input: {
           shouldContinue: input.dependencies.shouldContinue,
         })
       } catch (error) {
-        assertContinue(input.dependencies.shouldContinue)
         if (
           error instanceof NostrSignerError &&
           error.code === "authority_changed"
         ) {
           throw error
         }
-        status = "timed_out"
+        // Failed after the caller stopped: nothing to say about this relay.
+        return input.dependencies.shouldContinue?.() === false
+          ? null
+          : "timed_out"
       }
-      publishObservations.push({ relayUrl, status })
     }
+    const settled = await Promise.allSettled(publishTargets.map(publishOne))
+    const stopped = settled.find((result) => result.status === "rejected")
+    if (stopped) throw stopped.reason
+    const publishObservations = settled.flatMap((result, index) =>
+      result.status === "fulfilled" && result.value !== null
+        ? [{ relayUrl: publishTargets[index]!, status: result.value }]
+        : []
+    )
     if (publishObservations.length > 0) {
       snapshot = await input.repository.recordOutcomes({
         pubkey: input.pubkey,
@@ -1416,6 +1423,8 @@ async function publishUnderLock(input: {
   reviewed: ReviewedAccountNetworkMutation
   signer?: NostrEventSigner
   dependencies: AccountNetworkMutationDependencies
+  /** The evidence read before waiting for the lock; see `publishAccountNetworkMutation`. */
+  evidenceBeforeLock?: SignedEvidenceIds
 }): Promise<AccountNetworkMutationResult> {
   const repository =
     input.dependencies.repository ?? dexieAccountNetworkMutationRepository
@@ -1424,6 +1433,15 @@ async function publishUnderLock(input: {
   assertContinue(input.dependencies.shouldContinue)
   const snapshot = await repository.get(input.pubkey)
   assertContinue(input.dependencies.shouldContinue)
+  const evidence = signedEvidenceIds(snapshot)
+  if (
+    input.evidenceBeforeLock &&
+    (evidence.relayListEventId !== input.evidenceBeforeLock.relayListEventId ||
+      evidence.inboxDeclarationEventId !==
+        input.evidenceBeforeLock.inboxDeclarationEventId)
+  ) {
+    throw evidenceChangedBeforeStaging()
+  }
   requireExpectedLocalExclusions(
     snapshot.localState,
     input.reviewed.localExcludedRelayUrls
@@ -1561,10 +1579,8 @@ async function publishUnderLock(input: {
   input.dependencies.onPhase?.("staging")
   const staged = await repository.stage({
     pubkey: input.pubkey,
-    expectedRelayListEventId:
-      snapshot.ownerRelayList?.current?.signedEvent.id ?? null,
-    expectedInboxDeclarationEventId:
-      snapshot.inboxDeclaration?.current.signedEvent.id ?? null,
+    expectedRelayListEventId: evidence.relayListEventId,
+    expectedInboxDeclarationEventId: evidence.inboxDeclarationEventId,
     expectedExcludedRelayUrls: input.reviewed.localExcludedRelayUrls,
     checkpoints,
     previousInboxRelayUrls: normalizeOwnerSelectedRelayUrls([
@@ -1594,38 +1610,79 @@ async function publishUnderLock(input: {
   )
 }
 
-export async function publishAccountNetworkMutation(input: {
+type PublishAccountNetworkMutationInput = {
   reviewed: ReviewedAccountNetworkMutation
   authenticatedPubkey?: string | null
   /** Required only when the frozen review contains a changed signed kind. */
   signer?: NostrEventSigner
   dependencies?: AccountNetworkMutationDependencies
-}): Promise<AccountNetworkMutationResult> {
-  const pubkey = requireAccountPubkey(input.reviewed.pubkey)
-  const authenticatedPubkey = matchingAuthenticatedPubkey(
-    pubkey,
-    input.authenticatedPubkey
-  )
+}
+
+/**
+ * Apply a frozen review. The signed evidence is read before waiting for the
+ * account lock: if another tab staged over it meanwhile, the review is
+ * refused before anything is signed (review again), as when both tabs
+ * staged at once.
+ */
+export async function publishAccountNetworkMutation(
+  input: PublishAccountNetworkMutationInput
+): Promise<AccountNetworkMutationResult> {
+  const pubkey = requireMutationAccountPubkey(input.reviewed.pubkey)
+  const repository =
+    input.dependencies?.repository ?? dexieAccountNetworkMutationRepository
+  const evidenceBeforeLock = signedEvidenceIds(await repository.get(pubkey))
   return await withAccountMutationLock(
     pubkey,
-    async () =>
-      await publishUnderLock({
-        pubkey,
-        authenticatedPubkey,
-        reviewed: structuredClone(input.reviewed),
-        signer: input.signer,
-        dependencies: input.dependencies ?? {},
-      })
+    input.dependencies?.requestLock,
+    () => publishAccountNetworkMutationHoldingLock(input, evidenceBeforeLock)
   )
 }
 
-export async function retryAccountNetworkMutation(input: {
+/**
+ * The same publish, for a caller already inside `withAccountMutationLock`
+ * that re-checked what it reviewed under the lock (the inbox setup does).
+ */
+export async function publishAccountNetworkMutationHoldingLock(
+  input: PublishAccountNetworkMutationInput,
+  evidenceBeforeLock?: SignedEvidenceIds
+): Promise<AccountNetworkMutationResult> {
+  const pubkey = requireMutationAccountPubkey(input.reviewed.pubkey)
+  return await publishUnderLock({
+    pubkey,
+    authenticatedPubkey: matchingAuthenticatedPubkey(
+      pubkey,
+      input.authenticatedPubkey
+    ),
+    reviewed: structuredClone(input.reviewed),
+    signer: input.signer,
+    dependencies: input.dependencies ?? {},
+    evidenceBeforeLock,
+  })
+}
+
+type RetryAccountNetworkMutationInput = {
   pubkey: string
   authenticatedPubkey?: string | null
   kind?: AccountNetworkSignedKind
   dependencies?: AccountNetworkMutationDependencies
-}): Promise<AccountNetworkMutationResult> {
-  const pubkey = requireAccountPubkey(input.pubkey)
+}
+
+/** Deliver the exact staged bytes again. Never signs. */
+export async function retryAccountNetworkMutation(
+  input: RetryAccountNetworkMutationInput
+): Promise<AccountNetworkMutationResult> {
+  return await withAccountMutationLock(
+    input.pubkey,
+    input.dependencies?.requestLock,
+    () => retryAccountNetworkMutationHoldingLock(input)
+  )
+}
+
+/** The same retry, for a caller already inside `withAccountMutationLock`. */
+export async function retryAccountNetworkMutationHoldingLock(
+  input: RetryAccountNetworkMutationInput
+): Promise<AccountNetworkMutationResult> {
+  const pubkey = requireMutationAccountPubkey(input.pubkey)
   const authenticatedPubkey = matchingAuthenticatedPubkey(
     pubkey,
     input.authenticatedPubkey
@@ -1633,36 +1690,34 @@ export async function retryAccountNetworkMutation(input: {
   const dependencies = input.dependencies ?? {}
   const repository =
     dependencies.repository ?? dexieAccountNetworkMutationRepository
-  return await withAccountMutationLock(pubkey, async () => {
-    const initial = await repository.get(pubkey)
-    const kinds = input.kind
-      ? [input.kind]
-      : ([
-          ...(initial.ownerRelayList?.pendingDistribution
-            ? [EVENT_KINDS.RELAY_LIST]
-            : []),
-          ...(initial.inboxDeclaration?.pendingDistribution
-            ? [EVENT_KINDS.PRIVATE_MESSAGE_RELAYS]
-            : []),
-        ] as AccountNetworkSignedKind[])
-    if (kinds.length === 0) {
-      throw new AccountNetworkMutationError(
-        "missing_pending_distribution",
-        "No exact signed Network event is waiting to be retried."
-      )
-    }
-    let snapshot = initial
-    for (const kind of kinds) {
-      snapshot = await deliverPendingKind({
-        pubkey,
-        authenticatedPubkey,
-        kind,
-        repository,
-        dependencies,
-      })
-    }
-    return resultFromSnapshot(snapshot, kinds, false)
-  })
+  const initial = await repository.get(pubkey)
+  const kinds = input.kind
+    ? [input.kind]
+    : ([
+        ...(initial.ownerRelayList?.pendingDistribution
+          ? [EVENT_KINDS.RELAY_LIST]
+          : []),
+        ...(initial.inboxDeclaration?.pendingDistribution
+          ? [EVENT_KINDS.PRIVATE_MESSAGE_RELAYS]
+          : []),
+      ] as AccountNetworkSignedKind[])
+  if (kinds.length === 0) {
+    throw new AccountNetworkMutationError(
+      "missing_pending_distribution",
+      "No exact signed Network event is waiting to be retried."
+    )
+  }
+  let snapshot = initial
+  for (const kind of kinds) {
+    snapshot = await deliverPendingKind({
+      pubkey,
+      authenticatedPubkey,
+      kind,
+      repository,
+      dependencies,
+    })
+  }
+  return resultFromSnapshot(snapshot, kinds, false)
 }
 
 /**
@@ -1674,7 +1729,7 @@ export async function reorderAccountNetworkRelays(input: {
   relayUrls: readonly string[]
   dependencies?: AccountNetworkLocalMutationDependencies
 }): Promise<AccountNetworkLocalState> {
-  const pubkey = requireAccountPubkey(input.pubkey)
+  const pubkey = requireMutationAccountPubkey(input.pubkey)
   const dependencies = input.dependencies ?? {}
   const repository =
     dependencies.repository ?? dexieAccountNetworkLocalStateRepository
@@ -1694,7 +1749,7 @@ export async function recordAccountNetworkRelayScans(input: {
   relayScans: readonly RelayScanResult[]
   dependencies?: AccountNetworkLocalMutationDependencies
 }): Promise<AccountNetworkLocalState> {
-  const pubkey = requireAccountPubkey(input.pubkey)
+  const pubkey = requireMutationAccountPubkey(input.pubkey)
   const dependencies = input.dependencies ?? {}
   const repository =
     dependencies.repository ?? dexieAccountNetworkLocalStateRepository
@@ -1713,7 +1768,7 @@ export async function redistributeAccountNetworkInboxDeclaration(input: {
   authenticatedPubkey?: string | null
   dependencies?: AccountNetworkMutationDependencies
 }): Promise<AccountNetworkMutationResult> {
-  const pubkey = requireAccountPubkey(input.pubkey)
+  const pubkey = requireMutationAccountPubkey(input.pubkey)
   const authenticatedPubkey = matchingAuthenticatedPubkey(
     pubkey,
     input.authenticatedPubkey
@@ -1723,7 +1778,8 @@ export async function redistributeAccountNetworkInboxDeclaration(input: {
     dependencies.repository ?? dexieAccountNetworkMutationRepository
   const reconcile = dependencies.reconcile ?? reconcileAccountNetworkPreferences
 
-  return await withAccountMutationLock(pubkey, async () => {
+  const { requestLock } = dependencies
+  return await withAccountMutationLock(pubkey, requestLock, async () => {
     const existing = await repository.get(pubkey)
     const existingPending = existing.inboxDeclaration?.pendingDistribution
     if (existingPending) {
@@ -1844,5 +1900,5 @@ export async function redistributeAccountNetworkInboxDeclaration(input: {
 }
 
 export function __resetAccountNetworkMutationLocksForTests(): void {
-  accountMutationTails.clear()
+  tabLockTails.clear()
 }

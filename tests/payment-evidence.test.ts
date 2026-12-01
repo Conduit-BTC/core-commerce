@@ -51,6 +51,7 @@ import {
   type StoredPaymentAttempt,
 } from "../packages/core/src/internal"
 import { ConduitDB } from "../packages/core/src/db"
+import { getMerchantPaymentVerificationCandidates } from "../packages/core/src/protocol/orders/merchant-payment-verification"
 import {
   bolt11PaymentHashField,
   bolt11PlainDescriptionField,
@@ -190,7 +191,10 @@ describe("the merchant's status message schema", () => {
   })
 
   it("keeps each kind a merchant may state", () => {
-    for (const evidence of ["merchant_wallet", "merchant_confirmation"]) {
+    for (const evidence of [
+      "merchant_wallet",
+      "merchant_confirmation",
+    ] as const) {
       expect(
         statusUpdateMessageSchema.parse({ status: "paid", evidence }).evidence
       ).toBe(evidence)
@@ -229,21 +233,44 @@ function fakeTransport() {
   return { published, publish }
 }
 
+/**
+ * The parts of a pass these cases do not exercise. Their orders are accepted
+ * already, so the check publishes paid alone (acceptance first is covered in
+ * tests/merchant-order-fulfilment.scenario.test.ts, T5b).
+ */
+const acceptedOrderPass = () => ({
+  merchantPubkey: merchant,
+  readAt: Date.now(),
+  refusedEvidence: new Map(),
+  refusalInputs: "null",
+  acceptOrder: async () => {
+    throw new Error("An accepted order is not accepted again")
+  },
+})
+const acceptedOrder = (orderId: string) => {
+  const order = orderMessage()
+  if (order.type !== "order") throw new Error("not an order")
+  return { order: { ...order.payload, id: orderId }, accepted: true }
+}
+
 describe("the merchant's automatic check publishes merchant_wallet", () => {
   it("a settled invoice in the merchant's own wallet publishes paid with evidence merchant_wallet; nothing else about the message changes", async () => {
     const { invoice, paymentHash } = paidInvoice(3)
+    const orderId = `order-${crypto.randomUUID()}`
     const candidate: MerchantPaymentVerificationCandidate = {
-      orderId: "order-1",
+      orderId,
       buyerPubkey: buyer,
       evidenceMessageId: "e".repeat(64),
       invoice,
       expectedAmountMsats: 100_000,
       orderCreatedAt: Date.now() - 60_000,
       delivery: "buyer_and_self",
+      ...acceptedOrder(orderId),
     }
     const shouldContinue = () => true
     const transport = fakeTransport()
     const result = await verifyMerchantPaymentCandidates({
+      ...acceptedOrderPass(),
       candidates: [candidate],
       confirmedEvidence: new Set(),
       lookupInvoice: async () => ({
@@ -266,12 +293,18 @@ describe("the merchant's automatic check publishes merchant_wallet", () => {
         )
       },
     })
-    expect(result).toEqual({ checked: 1, verified: 1, lookupFailures: 0 })
+    expect(result).toEqual({
+      checked: 1,
+      verified: 1,
+      lookupFailures: 0,
+      publishErrors: [],
+      refused: [],
+    })
     expect(transport.published).toEqual([
       {
         merchantPubkey: merchant,
         buyerPubkey: buyer,
-        orderId: "order-1",
+        orderId,
         type: "status_update",
         tags: [["status", "paid"]],
         payload: { status: "paid", evidence: "merchant_wallet" },
@@ -284,10 +317,77 @@ describe("the merchant's automatic check publishes merchant_wallet", () => {
     ])
   })
 
+  it("a failed publish for one order does not hold back the others, and that order is tried again on the next pass", async () => {
+    const run = crypto.randomUUID()
+    const orders = [5, 6, 7].map((fill, index) => {
+      const { invoice, paymentHash } = paidInvoice(fill)
+      const orderId = `order-${index + 1}-${run}`
+      const candidate: MerchantPaymentVerificationCandidate = {
+        orderId,
+        buyerPubkey: buyer,
+        evidenceMessageId: "e".repeat(64),
+        invoice,
+        expectedAmountMsats: 100_000,
+        orderCreatedAt: Date.now() - 60_000,
+        delivery: "buyer_and_self",
+        ...acceptedOrder(orderId),
+      }
+      return { candidate, paymentHash }
+    })
+    const settled = new Map(
+      orders.map(({ candidate, paymentHash }) => [
+        candidate.invoice,
+        {
+          type: "incoming" as const,
+          state: "settled" as const,
+          invoice: candidate.invoice,
+          paymentHash,
+          amountMsats: 100_000,
+          settledAt: Math.floor(Date.now() / 1000),
+        },
+      ])
+    )
+    const confirmedEvidence = new Set<string>()
+    const published: string[] = []
+    const relayDown = new Error("relay refused the paid update")
+    let failOrder: string | null = `order-1-${run}`
+    const pass = () =>
+      verifyMerchantPaymentCandidates({
+        ...acceptedOrderPass(),
+        candidates: orders.map(({ candidate }) => candidate),
+        confirmedEvidence,
+        lookupInvoice: async (candidate) => settled.get(candidate.invoice)!,
+        publishConfirmation: async (candidate) => {
+          if (candidate.orderId === failOrder) throw relayDown
+          published.push(candidate.orderId.slice(0, 7))
+        },
+      })
+
+    expect(await pass()).toEqual({
+      checked: 3,
+      verified: 2,
+      lookupFailures: 0,
+      publishErrors: [relayDown],
+      refused: [],
+    })
+    expect(published).toEqual(["order-2", "order-3"])
+
+    failOrder = null
+    expect(await pass()).toEqual({
+      checked: 1,
+      verified: 1,
+      lookupFailures: 0,
+      publishErrors: [],
+      refused: [],
+    })
+    expect(published).toEqual(["order-2", "order-3", "order-1"])
+  })
+
   it("an unsettled invoice publishes nothing", async () => {
     const { invoice, paymentHash } = paidInvoice(4)
     const transport = fakeTransport()
     await verifyMerchantPaymentCandidates({
+      ...acceptedOrderPass(),
       candidates: [
         {
           orderId: "order-1",
@@ -297,6 +397,7 @@ describe("the merchant's automatic check publishes merchant_wallet", () => {
           expectedAmountMsats: 100_000,
           orderCreatedAt: Date.now() - 60_000,
           delivery: "buyer_and_self",
+          ...acceptedOrder("order-1"),
         },
       ],
       confirmedEvidence: new Set(),
@@ -320,6 +421,53 @@ describe("the merchant's automatic check publishes merchant_wallet", () => {
       },
     })
     expect(transport.published).toEqual([])
+  })
+})
+
+describe("the automatic check only takes this order's messages", () => {
+  const candidates = (messages: ParsedOrderMessage[]) =>
+    getMerchantPaymentVerificationCandidates([
+      {
+        id: "conversation-1",
+        orderId: "order-1",
+        buyerPubkey: buyer,
+        merchantPubkey: merchant,
+        messages,
+        status: null,
+      } as unknown as MerchantConversationSummary,
+    ])
+  const fromOrder = (orderId: string, parsed: ParsedOrderMessage) =>
+    ({ ...parsed, orderId }) as ParsedOrderMessage
+
+  it("this order with the buyer's proof of its invoice is checked", () => {
+    expect(candidates([orderMessage(), walletProof()])).toMatchObject([
+      { orderId: "order-1", invoice: walletPaid.invoice },
+    ])
+  })
+
+  it("an order message whose signed order id is another order's is not this order", () => {
+    const order = orderMessage()
+    if (order.type !== "order") throw new Error("not an order")
+    const other = { ...order, payload: { ...order.payload, id: "order-2" } }
+    expect(candidates([other, walletProof()])).toEqual([])
+  })
+
+  it("another order's proof does not confirm this order", () => {
+    expect(
+      candidates([orderMessage(), fromOrder("order-2", walletProof())])
+    ).toEqual([])
+  })
+
+  it("another order's invoice does not confirm this order", () => {
+    const invoice = message(merchant, buyer, "payment_request", {
+      invoice: walletPaid.invoice,
+    })
+    expect(candidates([orderMessage(), invoice])).toMatchObject([
+      { orderId: "order-1" },
+    ])
+    expect(candidates([orderMessage(), fromOrder("order-2", invoice)])).toEqual(
+      []
+    )
   })
 })
 
@@ -811,5 +959,49 @@ describe("the buyer's record: payment_secret where its own payment is recorded w
     ).toBe("recorded")
     expect((await stored(zapped.orderId))?.paymentStatus).toBe("paid")
     expect((await stored(zapped.orderId))?.paymentEvidence).toBeUndefined()
+  })
+
+  it("known issues 15: a recovery from a saved attempt with no checked value keeps a payment_secret already recorded for the invoice, and its value (was: both emptied); still paid either way", async () => {
+    const { invoice, paymentHash, preimage } = paidInvoice(25)
+    const zapRequestId = "f".repeat(64)
+    const recorded = {
+      preimage,
+      paymentEvidence: "payment_secret",
+      zapRequestId,
+    } as const
+    // Receipt-only: the exact zap receipt and no value; or a value that does not check.
+    const attempts = [
+      { invoice, paymentHash, zapRequestId, zapReceiptId: "d".repeat(64) },
+      { invoice, paymentHash, preimage: WRONG_VALUE },
+    ]
+    for (const saved of attempts) {
+      const interrupted = await claimedWithInvoice(invoice)
+      await testDb.orderLifecycles.update(interrupted.orderId, recorded)
+      await testDb.paymentAttempts.put(attemptFor(interrupted, saved))
+      expect(
+        (await reconcileInterruptedOrderPayment(interrupted.orderId, "claim-1"))
+          .status
+      ).toBe("restored_paid")
+
+      const legacy = await seed({
+        paymentStatus: "paying",
+        invoiceStatus: "received",
+        invoice,
+        ...recorded,
+        updatedAt: Date.now() - LEGACY_ORDER_PAYMENT_RECOVERY_GRACE_MS - 1,
+      })
+      await testDb.paymentAttempts.put(attemptFor(legacy, saved))
+      expect(
+        (await reconcileLegacyInterruptedOrderPayment(legacy.orderId)).status
+      ).toBe("restored_paid")
+
+      for (const orderId of [interrupted.orderId, legacy.orderId]) {
+        expect(await stored(orderId)).toMatchObject({
+          paymentStatus: "paid",
+          preimage,
+          paymentEvidence: "payment_secret",
+        })
+      }
+    }
   })
 })

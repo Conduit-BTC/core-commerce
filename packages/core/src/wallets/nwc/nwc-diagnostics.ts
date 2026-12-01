@@ -181,6 +181,7 @@ export function classifyNwcPaymentError(
 
   if (
     normalized.includes("failed to connect to nwc relay") ||
+    normalized.includes("couldn't reach this wallet's relay") ||
     (normalized.includes("relay") && normalized.includes("unreachable"))
   ) {
     return {

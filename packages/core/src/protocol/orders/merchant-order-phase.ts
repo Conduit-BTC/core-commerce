@@ -416,6 +416,31 @@ export function getMerchantConversationPhase(
   return getMerchantOrderPhase(getMerchantConversationState(conversation))
 }
 
+/**
+ * The Orders page's "Awaiting invoice" card: an order still under "Unpaid —
+ * review" (so not closed, shipped, paid or with a payment reported), from a
+ * buyer the merchant can reply to, with no invoice sent yet.
+ */
+export function isMerchantConversationAwaitingInvoice(
+  conversation: MerchantConversationSummary
+): boolean {
+  if (getMerchantConversationQueue(conversation) !== "unpaid_review") {
+    return false
+  }
+  if (
+    getMerchantConversationCommunication(conversation) !== "nostr_replyable"
+  ) {
+    return false
+  }
+  const summary = getMerchantOrderSummary(conversation)
+  return (
+    !summary.invoiceSent &&
+    !summary.paymentProofReceived &&
+    !summary.externalPaymentReportReceived &&
+    !summary.paymentConfirmed
+  )
+}
+
 export function isMerchantConversationActiveFulfillment(
   conversation: MerchantConversationSummary
 ): boolean {

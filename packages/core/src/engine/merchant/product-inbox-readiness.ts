@@ -1,5 +1,5 @@
 import type { EnsurePrivateInboxOutcome } from "../account/private-inbox-setup"
-import type { InboxDeclarationStatus } from "../../react/useInboxDeclaration"
+import type { InboxDeclarationStatus } from "../../protocol/messaging/inbox-declaration-resolution"
 
 function needsProductInboxPublishGuidance(
   status: InboxDeclarationStatus,

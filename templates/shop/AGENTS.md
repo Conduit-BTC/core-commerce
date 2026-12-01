@@ -27,6 +27,10 @@ bun run dev                   # http://localhost:3000, real relays, real money
 bun run check                 # route tree, typecheck, production build
 ```
 
+The dev servers (`dev`, `dev:mock`) answer on this machine only. To open one
+to other devices on your network (a phone, say), add `--host`:
+`bun run dev --host`.
+
 | Command                  | What it does                                                     |
 | ------------------------ | ---------------------------------------------------------------- |
 | `bun run dev`            | Dev server on port 3000.                                         |
@@ -56,7 +60,8 @@ bun run check                 # route tree, typecheck, production build
   each side can find the other's inbox) and messages for inboxes on those
   relays.
 - `VITE_LIGHTNING_NETWORK`: `mainnet` (default), `signet`, `testnet` or
-  `mock`. `.env.mock` sets `mock` for `--mode mock`.
+  `mock`. `.env.mock` sets `mock` for `--mode mock`. Any other value stops
+  the app at start-up with an error naming the setting.
 - `VITE_E2E_RELAY_URL`: mock mode only. When set to a loopback `ws://`
   relay with `--mode mock`, every read and write goes to that relay alone.
 - `VITE_APP_VERSION`, `VITE_SOURCE_URL`: optional, shown on the About page.
@@ -394,10 +399,10 @@ public but are what these hooks wrap; prefer the hooks.
   - Send and pay only through `placeOrder` and `payNow`; do not rebuild
     either in the screen. The hold button's `canComplete` may read
     `paymentInFlightRef` (the payment lock); never write it.
-  - Keep the ids of the delivery form's inputs (`ship-country`,
-    `ship-first-name`, `ship-last-name`, `ship-street`, `ship-postal`,
-    `ship-city`, `ship-state`, `ship-email`, `ship-phone`): the submit check
-    focuses the first invalid one by id.
+  - The delivery form's inputs take their ids from `SHIPPING_FIELD_IDS` in
+    `src/lib/checkout-validation.ts`, and the screen passes that map to
+    `useCheckoutActions`: the submit check focuses the first invalid field
+    by its id. To rename an input's id, change it there, not on the input.
   - If a request needs any of this changed, stop and say so.
 - **Keep the start-up work in `src/main.tsx`.** Do not change, reorder,
   remove or bypass `MarketAuthQueryBoundary` or the pruning calls. If a

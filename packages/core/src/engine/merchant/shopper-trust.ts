@@ -36,8 +36,8 @@ import { readDurableAccountRelaySettingsPlanningSnapshot } from "../account/netw
 import { getRelayLists } from "../runtime/relay-list"
 import { planRelayReads } from "../runtime/relay-planner"
 import {
-  normalizeOwnerSelectedRelayUrls,
-  normalizeSecureOrIsolatedE2eRelayUrls,
+  applyOwnerRelayTransportAuthority,
+  getOwnerSelectedReadWriteRelayUrls,
 } from "../runtime/relay-settings"
 import { tryNormalizeRelayUrl } from "../../protocol/network"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
@@ -827,6 +827,7 @@ type ShopperTrustOwnerRelayAuthority = {
   writeRelayUrls: string[]
 }
 
+/** The signed-in account's relay settings; null on any failure, a signer change included. */
 async function readShopperTrustOwnerRelayAuthority(
   accountPubkey: string | null,
   options: GetShopperTrustEvidenceOptions
@@ -840,47 +841,11 @@ async function readShopperTrustOwnerRelayAuthority(
     return {
       settings: snapshot.settings,
       signedRelayListAuthoritative: snapshot.signedRelayListAuthoritative,
-      readRelayUrls: normalizeOwnerSelectedRelayUrls(
-        snapshot.settings.entries.flatMap((entry) =>
-          entry.readEnabled ? [entry.url] : []
-        )
-      ),
-      writeRelayUrls: normalizeOwnerSelectedRelayUrls(
-        snapshot.settings.entries.flatMap((entry) =>
-          entry.writeEnabled ? [entry.url] : []
-        )
-      ),
+      ...getOwnerSelectedReadWriteRelayUrls(snapshot.settings),
     }
   } catch {
     return null
   }
-}
-
-function applyShopperTrustRelayAuthority(
-  relayUrls: readonly string[],
-  ownerSelectedRelayUrls: readonly string[]
-): string[] {
-  const ownerSelected = new Set(
-    normalizeOwnerSelectedRelayUrls(ownerSelectedRelayUrls)
-  )
-  const remotelyEligible = new Set(
-    normalizeSecureOrIsolatedE2eRelayUrls(relayUrls)
-  )
-  const accepted: string[] = []
-  const seen = new Set<string>()
-  for (const rawRelayUrl of relayUrls) {
-    const normalized = tryNormalizeRelayUrl(rawRelayUrl)
-    if (!normalized.ok || seen.has(normalized.url)) continue
-    if (
-      !remotelyEligible.has(normalized.url) &&
-      !ownerSelected.has(normalized.url)
-    ) {
-      continue
-    }
-    seen.add(normalized.url)
-    accepted.push(normalized.url)
-  }
-  return accepted
 }
 
 async function resolveRelayUrls(
@@ -950,19 +915,19 @@ async function resolveRelayUrls(
     baseRelayUrlsOverride ?? basePlan?.candidateRelayUrls ?? []
   const merchantRelays = relayLists.get(merchantPubkey)
   const shopperRelays = relayLists.get(shopperPubkey)
-  const shopperWriteRelayUrls = applyShopperTrustRelayAuthority(
+  const shopperWriteRelayUrls = applyOwnerRelayTransportAuthority(
     shopperRelays?.writeRelayUrls ?? [],
     accountPubkey === shopperPubkey
       ? (ownerRelayAuthority?.writeRelayUrls ?? [])
       : []
   )
-  const shopperReadRelayUrls = applyShopperTrustRelayAuthority(
+  const shopperReadRelayUrls = applyOwnerRelayTransportAuthority(
     shopperRelays?.readRelayUrls ?? [],
     accountPubkey === shopperPubkey
       ? (ownerRelayAuthority?.readRelayUrls ?? [])
       : []
   )
-  const merchantWriteRelayUrls = applyShopperTrustRelayAuthority(
+  const merchantWriteRelayUrls = applyOwnerRelayTransportAuthority(
     merchantRelays?.writeRelayUrls ?? [],
     accountPubkey === merchantPubkey
       ? (ownerRelayAuthority?.writeRelayUrls ?? [])
@@ -983,7 +948,7 @@ async function resolveRelayUrls(
       ? (ownerRelayAuthority?.writeRelayUrls ?? [])
       : []),
   ]
-  const candidateRelayUrls = applyShopperTrustRelayAuthority(
+  const candidateRelayUrls = applyOwnerRelayTransportAuthority(
     interleaveRelayGroups(
       [
         shopperWriteRelayUrls,
@@ -1140,7 +1105,7 @@ async function resolveAuthorReadRelayPlan(
       : []),
   ]
   const authorHintGroups = authors.map((author) =>
-    applyShopperTrustRelayAuthority(
+    applyOwnerRelayTransportAuthority(
       relayLists.get(author)?.writeRelayUrls ?? [],
       author === accountPubkey ? ownerSelectedRelayUrls : []
     )
@@ -1162,7 +1127,7 @@ async function resolveAuthorReadRelayPlan(
       )
     })
 
-  const relayUrls = applyShopperTrustRelayAuthority(
+  const relayUrls = applyOwnerRelayTransportAuthority(
     interleaveRelayGroups(
       [selectedHints, fallbackRelayUrls],
       AUTHOR_READ_RELAY_CAP
@@ -1300,7 +1265,7 @@ export async function getShopperTrustEvidence(
   const resolveRelayLists = options.resolveRelayLists ?? getRelayLists
   const initialRelayPlan = options.relayUrls
     ? {
-        relayUrls: applyShopperTrustRelayAuthority(
+        relayUrls: applyOwnerRelayTransportAuthority(
           options.relayUrls,
           initialOwnerSelectedRelayUrls
         ),
@@ -1339,7 +1304,7 @@ export async function getShopperTrustEvidence(
         ? (ownerRelayAuthority?.writeRelayUrls ?? [])
         : []),
     ]
-    const relayUrls = applyShopperTrustRelayAuthority(
+    const relayUrls = applyOwnerRelayTransportAuthority(
       readOptions.relayUrls ?? [],
       ownerSelectedRelayUrls
     )

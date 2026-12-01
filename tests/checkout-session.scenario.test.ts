@@ -1,7 +1,7 @@
 /**
  * Scenario tests: the buyer checkout's send and pay workflow in
  * `packages/core/src/engine/shop/checkout-session`, copied from the checkout
- * screen (`apps/market/src/routes/checkout.tsx`) ahead of the screen
+ * screen (`templates/shop/src/routes/checkout.tsx`) ahead of the screen
  * switching to it.
  *
  * Each scenario renders the checkout the way the screen does (prepared
@@ -30,6 +30,7 @@ import {
   armHudZapIntent,
   buildCheckoutPricingIntent,
   buildOrderViewModel,
+  checkoutMessageText,
   consumeHudZapIntent,
   db,
   DEFAULT_CHECKOUT_SHIPPING,
@@ -59,11 +60,10 @@ import {
   placeCheckoutOrder,
   prepareCartFulfillment,
   rememberCheckoutOrderAttempt,
-  resolveCheckoutOrderAttempt,
   runOrderPayment,
   type BuyerOrderCart,
   type CartItem,
-  type CartPurchaseClaim,
+  type CartPurchaseBatches,
   type CheckoutAvailabilityRefresh,
   type CheckoutPaymentTarget,
   type CheckoutScope,
@@ -83,6 +83,7 @@ import {
   publishOrderWithinRelayTimeLimit,
 } from "../packages/core/src/engine/shop/checkout-session/relay-time-limit"
 import { assertStagedOrderLifecycleMatchesRumor } from "../packages/core/src/engine/shop/order-publish"
+import { isCheckoutHandOffRunning } from "../packages/core/src/engine/shop/checkout-session/order-attempt"
 import { stageOrderRelayDelivery } from "../packages/core/src/engine/runtime/order-relay-delivery"
 import type { WalletDescriptor } from "../packages/core/src/engine/wallet/index"
 import {
@@ -102,6 +103,7 @@ import {
   usOnlyShippingOption,
   type SignedListing,
 } from "./support/signed-listing-fixture"
+import { stubFetch } from "./support/fetch-stub"
 
 installOrderPaymentTestDb()
 
@@ -157,10 +159,10 @@ beforeAll(() => {
       throw new Error("Real sockets are forbidden in checkout scenarios")
     }
   } as unknown as typeof WebSocket
-  globalThis.fetch = (async () => {
+  globalThis.fetch = stubFetch(async () => {
     unexpectedNetwork++
     throw new Error("Real fetch is forbidden in checkout scenarios")
-  }) as unknown as typeof fetch
+  })
 })
 beforeEach(() => {
   localStore.clear()
@@ -297,14 +299,20 @@ type Trace = string[]
 function recordingCart(items: CartItem[], trace: Trace) {
   const record = {
     captured: [] as Array<{ purchaseId: string; items: CartItem[] }>,
-    consumed: [] as CartPurchaseClaim[],
+    consumed: [] as CartPurchaseBatches[],
   }
   const cart: BuyerOrderCart = {
     items,
     capturePurchase: async (purchaseId, purchaseItems) => {
       trace.push("capture")
       record.captured.push({ purchaseId, items: purchaseItems })
-      return { purchaseId, reviewFingerprint: "reviewed", allocations: [] }
+      // A purchase read from the stored cart.
+      return {
+        purchaseId,
+        reviewFingerprint: "reviewed",
+        cartMigratedAt: 1,
+        allocations: [],
+      }
     },
     consumePurchase: async (claim) => {
       trace.push("consume")
@@ -328,11 +336,16 @@ type PublishCall = {
  * The order publish as core runs it, without relays: the rumor is prepared
  * and checked against the lifecycle snapshot, the attempt is remembered, the
  * row is staged, then a relay accepts it (`accept`). `not_staged` fails
- * before staging; `write_started` fails after staging, with nothing accepted.
+ * before staging; `write_started` fails after staging, with nothing accepted;
+ * `accepted_then_failed` fails after the relay's acceptance was saved.
  */
 function orderPublisher(
   trace: Trace,
-  mode: "accept" | "not_staged" | "write_started" = "accept",
+  mode:
+    | "accept"
+    | "not_staged"
+    | "write_started"
+    | "accepted_then_failed" = "accept",
   afterAccept: () => void = () => {}
 ) {
   const calls: PublishCall[] = []
@@ -408,6 +421,13 @@ function orderPublisher(
       phase: deriveOrderLifecyclePhase(accepted),
     })
     afterAccept()
+    if (mode === "accepted_then_failed") {
+      throw new BuyerOrderPublishError(
+        "The order's local copy could not be saved.",
+        "accepted_committed",
+        null
+      )
+    }
     return {
       buyerSelfCopyError: null,
       localCacheError: null,
@@ -516,6 +536,14 @@ type RenderOptions = {
   profileLud16?: string
   runOrderPayment?: NonNullable<CheckoutSessionDependencies["runOrderPayment"]>
   cart?: BuyerOrderCart
+  /**
+   * The saved-order lookup a send runs again before it captures the
+   * purchase; by default it agrees with the screen's (nothing found), so
+   * orders earlier cases left in the shared table do not stop this one.
+   */
+  savedOrderLookup?: NonNullable<
+    CheckoutSessionDependencies["findCheckoutOrderRecoveryForPurchase"]
+  >
 }
 
 /** A verified stock read returning `listings`. */
@@ -763,9 +791,6 @@ function render(options: RenderOptions) {
       return LNURL_METADATA
     },
     hasWebLN: () => false,
-    showReviewedRate: () => {
-      throw new Error("No scenario reviews a refreshed rate.")
-    },
     refreshShippingOptions: () => {
       events.shippingRefreshes += 1
     },
@@ -778,6 +803,8 @@ function render(options: RenderOptions) {
     },
     deps: {
       publishBuyerOrderMessage: publisher.publish,
+      findCheckoutOrderRecoveryForPurchase:
+        options.savedOrderLookup ?? (async () => null),
       getProfiles: profiles.getProfiles,
       getShippingOptionsByCoordinates: (async (
         coordinates: string[],
@@ -918,6 +945,11 @@ describe("T1 pay now with a saved wallet", () => {
     })
     expect(lifecycle.pricingQuote).toBeUndefined()
     expect(lifecycle.shippingAddress).toBeUndefined()
+    // Known issues 17: the order keeps the batches captured for it.
+    expect(lifecycle.checkoutPurchase).toEqual({
+      cartMigratedAt: 1,
+      allocations: [],
+    })
 
     expect(payment.runs).toHaveLength(1)
     expect(payment.runs[0]).toMatchObject({
@@ -1039,7 +1071,7 @@ describe("T1 pay now with a saved wallet", () => {
     expect(scope.paymentInFlight.current).toBe(false)
   })
 
-  it("PINNED: when the buyer session changes right after a relay accepts the order, checkout stops: nothing is consumed or paid, and the lock is released", async () => {
+  it("PINNED: when the buyer session changes right after a relay accepts the order, checkout stops: nothing is consumed or paid, the lock is released and the shipping draft is cleared (known issues 14; was kept)", async () => {
     let current = true
     const trace: Trace = []
     const publisher = orderPublisher(trace, "accept", () => {
@@ -1067,7 +1099,258 @@ describe("T1 pay now with a saved wallet", () => {
     expect(scope.paymentInFlight.current).toBe(false)
     expect((await saved(orderId))?.checkoutRecoveryPending).toBe(true)
     expect(attempts()).toContain(orderId)
-    // The shipping draft is cleared only after the session check.
+    // The next buyer session in this tab must not inherit the address.
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBeNull()
+  })
+})
+
+describe("known issues 5: a failure after a relay accepted the order", () => {
+  /** A cart whose purchase cannot be consumed: it stays in the cart. */
+  function unconsumableCart(items: CartItem[], trace: Trace): BuyerOrderCart {
+    return {
+      items,
+      capturePurchase: async (purchaseId) => ({
+        purchaseId,
+        reviewFingerprint: "reviewed",
+        allocations: [],
+      }),
+      consumePurchase: async () => {
+        trace.push("consume failed")
+        throw new Error("The cart could not be saved.")
+      },
+    }
+  }
+
+  it("pay now: Orders opens on the order with Continue payment, nothing is paid from checkout, the purchase is consumed once and the lock is released", async () => {
+    const trace: Trace = []
+    const { scope, events, cart, publisher } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed"),
+    })
+
+    await payCheckoutNow(scope)
+
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+    expect(trace).toEqual([
+      "profile",
+      "inbox",
+      "lnurl",
+      "availability",
+      "capture",
+      "publish",
+      "consume",
+      "navigate",
+    ])
+    expect(cart!.consumed).toHaveLength(1)
+    expect(events.runs).toHaveLength(0)
+    expect(scope.paymentInFlight.current).toBe(false)
+    expect(events.navigations.map((entry) => entry.options.search)).toEqual([
+      { order: orderId, counterparty: MERCHANT, focus: "payment" },
+    ])
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: false,
+      continuePayment: true,
+    })
+    expect(attempts()).toContain(orderId)
+  })
+
+  it("pay now: when consuming the purchase fails as well, the press still ends on Orders with Continue payment, and checkout finds the order for the purchase still in the cart (was: the failure escaped, the lock stayed held and Orders never opened)", async () => {
+    const trace: Trace = []
+    const { scope, events, publisher } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed"),
+      cart: unconsumableCart([cartItem(ebook)], trace),
+    })
+
+    await payCheckoutNow(scope)
+
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+    expect(trace.slice(-2)).toEqual(["consume failed", "navigate"])
+    expect(events.runs).toHaveLength(0)
+    expect(scope.paymentInFlight.current).toBe(false)
+    expect(events.navigations.map((entry) => entry.options.search)).toEqual([
+      { order: orderId, counterparty: MERCHANT, focus: "payment" },
+    ])
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: false,
+      continuePayment: true,
+    })
+    const found = await findCheckoutOrderRecoveryForPurchase({
+      purchase: scope.selectedPurchase,
+      accountPubkey: BUYER,
+      nowMs: Date.now(),
+    })
+    expect(found?.order.orderId).toBe(orderId)
+  })
+
+  it("order first: when consuming the purchase fails, the press ends on Orders, the marker stays and Orders offers to finish saving the order (was: the failure escaped and the lock stayed held)", async () => {
+    const trace: Trace = []
+    const { scope, events, publisher } = render({
+      items: [cartItem(notebook)],
+      listings: [notebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed"),
+      cart: unconsumableCart([cartItem(notebook)], trace),
+    })
+
+    await placeCheckoutOrder(scope)
+
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+    expect(trace.slice(-2)).toEqual(["consume failed", "navigate"])
+    expect(scope.paymentInFlight.current).toBe(false)
+    expect(events.navigations.map((entry) => entry.options.search)).toEqual([
+      { order: orderId, counterparty: MERCHANT },
+    ])
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: true,
+      continuePayment: false,
+    })
+    expect(attempts()).toContain(orderId)
+    const found = await findCheckoutOrderRecoveryForPurchase({
+      purchase: scope.selectedPurchase,
+      accountPubkey: BUYER,
+      nowMs: Date.now(),
+    })
+    expect(found?.order.orderId).toBe(orderId)
+  })
+})
+
+describe("known issues 6: pay now's shipping draft after a failure", () => {
+  it("clears the draft when the failure comes after a relay accepted the order, as success does", async () => {
+    const trace: Trace = []
+    const { scope, events } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed"),
+    })
+    sessionStore.setItem(SHIPPING_DRAFT_KEY, "{}")
+    sessionStore.onRemove = (key) => {
+      if (key === SHIPPING_DRAFT_KEY) trace.push("draft cleared")
+    }
+
+    await payCheckoutNow(scope)
+
+    expect(trace.slice(-4)).toEqual([
+      "publish",
+      "draft cleared",
+      "consume",
+      "navigate",
+    ])
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBeNull()
+    expect(events.navigations).toHaveLength(1)
+  })
+
+  it("clears the draft when the buyer session changed as well (known issues 14; was kept)", async () => {
+    let current = true
+    const trace: Trace = []
+    const { scope, events } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed", () => {
+        current = false
+      }),
+      session: () => current,
+    })
+    sessionStore.setItem(SHIPPING_DRAFT_KEY, "{}")
+
+    await payCheckoutNow(scope)
+
+    expect(events.errors.at(-1)).toBe(
+      "A delivery relay accepted this order, but the buyer session changed. Switch back and continue it from Orders."
+    )
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBeNull()
+    expect(events.navigations).toHaveLength(0)
+  })
+
+  it("keeps the draft when no relay accepted the order", async () => {
+    const trace: Trace = []
+    const { scope } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      trace,
+      publisher: orderPublisher(trace, "write_started"),
+    })
+    sessionStore.setItem(SHIPPING_DRAFT_KEY, "{}")
+
+    await payCheckoutNow(scope)
+
+    expect(trace).toContain("publish")
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBe("{}")
+  })
+})
+
+describe("known issues 15: order first's shipping draft after a failure, as pay now", () => {
+  it("clears the draft when the failure comes after a relay accepted the order (was kept)", async () => {
+    const trace: Trace = []
+    const { scope, events } = render({
+      items: [cartItem(notebook)],
+      listings: [notebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed"),
+    })
+    sessionStore.setItem(SHIPPING_DRAFT_KEY, "{}")
+    sessionStore.onRemove = (key) => {
+      if (key === SHIPPING_DRAFT_KEY) trace.push("draft cleared")
+    }
+
+    await placeCheckoutOrder(scope)
+
+    expect(trace.slice(-4)).toEqual([
+      "publish",
+      "draft cleared",
+      "consume",
+      "navigate",
+    ])
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBeNull()
+    expect(events.navigations).toHaveLength(1)
+  })
+
+  it("clears the draft when the buyer session changed as well (was kept)", async () => {
+    let current = true
+    const trace: Trace = []
+    const { scope, events, cart } = render({
+      items: [cartItem(notebook)],
+      listings: [notebook],
+      trace,
+      publisher: orderPublisher(trace, "accepted_then_failed", () => {
+        current = false
+      }),
+      session: () => current,
+    })
+    sessionStore.setItem(SHIPPING_DRAFT_KEY, "{}")
+
+    await placeCheckoutOrder(scope)
+
+    expect(events.errors.at(-1)).toBe(
+      "A merchant relay accepted this order, but checkout stopped because the buyer session changed. Switch back to the original session and open Orders; do not submit another order."
+    )
+    expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBeNull()
+    expect(cart!.consumed).toHaveLength(0)
+    expect(events.navigations).toHaveLength(0)
+  })
+
+  it("keeps the draft when no relay accepted the order", async () => {
+    const trace: Trace = []
+    const { scope } = render({
+      items: [cartItem(notebook)],
+      listings: [notebook],
+      trace,
+      publisher: orderPublisher(trace, "write_started"),
+    })
+    sessionStore.setItem(SHIPPING_DRAFT_KEY, "{}")
+
+    await placeCheckoutOrder(scope)
+
+    expect(trace).toContain("publish")
     expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBe("{}")
   })
 })
@@ -1116,6 +1399,11 @@ describe("T2 pay later, signed in, physical, address covered", () => {
         "Leave at the door\nPhone: +12175550100\nEmail: ada@example.com",
     })
     expect(lifecycle.paymentTarget).toBeUndefined()
+    // Known issues 17: the order keeps the batches captured for it.
+    expect(lifecycle.checkoutPurchase).toEqual({
+      cartMigratedAt: 1,
+      allocations: [],
+    })
     expect(publisher.calls[0]!.rumor.tags).toContainEqual([
       "shipping",
       mugOption.id,
@@ -1272,6 +1560,53 @@ describe("T3 guest with an email only", () => {
     expect(publisher.calls).toHaveLength(0)
     expect(events.trace).toEqual([])
     expect(listSessionGuestOrderIds()).toEqual(guestOrdersBefore)
+  })
+
+  it("known issues 15: a signed-in account whose signer is unavailable or still loading is stopped with the signer message before anything is read, captured or sent; no guest key (was: a guest key, and the order went out under it when the form carried an email)", async () => {
+    const unavailable =
+      "Your Nostr account is connected, but its signer is unavailable. Reconnect it before sending this order. Nothing will be sent or paid until you reconnect."
+    const notReady =
+      "Your signer is not ready. Reconnect it, then try again. Nothing was sent."
+    const signerStates: Array<[Partial<CheckoutScope>, string]> = [
+      [
+        {
+          authSignerReadiness: "unavailable",
+          signerBlockedMessage: unavailable,
+        },
+        unavailable,
+      ],
+      [
+        { authSignerReadiness: "pending", signerBlockedMessage: null },
+        notReady,
+      ],
+    ]
+    for (const [signerState, message] of signerStates) {
+      for (const formShowsGuestFields of [false, true]) {
+        const { scope, events, publisher, cart } = render({
+          items: [cartItem(ebook)],
+          listings: [ebook],
+          shipping: { email: "buyer@example.com" },
+        })
+        const guestOrdersBefore = listSessionGuestOrderIds()
+
+        // The screen passes no signed pubkey or signer until the signer is ready.
+        await payCheckoutNow({
+          ...scope,
+          signedBuyerPubkey: null,
+          signer: null,
+          ...signerState,
+          form: { ...scope.form, isGuestCheckout: formShowsGuestFields },
+        })
+
+        expect(events.errors).toEqual([message])
+        expect(events.steps).toEqual([])
+        expect(events.trace).toEqual([])
+        expect(publisher.calls).toHaveLength(0)
+        expect(cart!.captured).toHaveLength(0)
+        expect(listSessionGuestOrderIds()).toEqual(guestOrdersBefore)
+        expect(scope.paymentInFlight.current).toBe(false)
+      }
+    }
   })
 })
 
@@ -1481,6 +1816,43 @@ describe("T7 an interrupted checkout found on reload", () => {
     }
   })
 
+  it("known issues 23: an order another tab saved after the screen's lookup answered still stops both flows before the purchase is captured (was: the stale all-clear let a second order go out)", async () => {
+    const trace: Trace = []
+    const interruptedCart: BuyerOrderCart = {
+      items: [cartItem(notebook)],
+      capturePurchase: async (purchaseId) => ({
+        purchaseId,
+        reviewFingerprint: "reviewed",
+        allocations: [],
+      }),
+      consumePurchase: async () => {
+        trace.push("consume")
+        throw new Error("The tab closed.")
+      },
+    }
+    // The other tab: its order is saved and still needs recovery.
+    const other = render({
+      items: [cartItem(notebook)],
+      listings: [notebook],
+      cart: interruptedCart,
+    })
+    await placeCheckoutOrder(other.scope)
+    await eventually(() => expect(trace).toEqual(["consume"]))
+
+    // This tab's screen looked before that and found nothing.
+    for (const run of [payCheckoutNow, placeCheckoutOrder]) {
+      const stale = render({
+        items: [cartItem(notebook)],
+        listings: [notebook],
+        savedOrderLookup: findCheckoutOrderRecoveryForPurchase,
+      })
+      await run(stale.scope)
+      expect(stale.events.errors.at(-1)).toBe(SAVED_ORDER_BLOCK)
+      expect(stale.publisher.calls).toHaveLength(0)
+      expect(stale.events.trace).not.toContain("capture")
+    }
+  })
+
   it("Triage 3: an order sent while the shipping read failed is still found for this purchase, so no second order is sent", async () => {
     const interruptedCart: BuyerOrderCart = {
       items: [cartItem(mug)],
@@ -1567,9 +1939,8 @@ describe("T7 an interrupted checkout found on reload", () => {
     expect(scope.paymentInFlight.current).toBe(false)
   })
 
-  it("PINNED: when the session changes while the recovery marker is cleared, the marker is put back after the cart was already consumed", async () => {
+  it("known issues 16: when the session changes once the cart was consumed, the marker is cleared all the same, so it never points at a purchase that left the cart (was pinned: the marker was put back)", async () => {
     let consumed = false
-    let checksAfterConsume = 0
     const trace: Trace = []
     const cart: BuyerOrderCart = {
       items: [cartItem(ebook)],
@@ -1587,31 +1958,25 @@ describe("T7 an interrupted checkout found on reload", () => {
       items: [cartItem(ebook)],
       listings: [ebook],
       cart,
-      session: () => {
-        if (!consumed) return true
-        checksAfterConsume += 1
-        return checksAfterConsume === 1
-      },
+      // The buyer session is current until the purchase is consumed.
+      session: () => !consumed,
     })
 
     await placeCheckoutOrder(scope)
     const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
-    await eventually(() => expect(checksAfterConsume).toBe(2))
     await eventually(async () => {
-      expect((await saved(orderId))?.checkoutRecoveryPending).toBe(true)
+      expect((await saved(orderId))?.checkoutRecoveryPending).toBe(false)
     })
     expect(trace).toEqual(["consume"])
-    expect(attempts()).toContain(orderId)
-
-    // The same rule, called directly: a session change between the two checks.
-    let calls = 0
-    await expect(
-      resolveCheckoutOrderAttempt(scope, orderId, () => ++calls === 1)
-    ).rejects.toThrow(
-      "The accepted order remains recoverable because the buyer session changed."
-    )
-    expect((await saved(orderId))?.checkoutRecoveryPending).toBe(true)
-    expect(attempts()).toContain(orderId)
+    expect(attempts()).not.toContain(orderId)
+    // The same lines put in the cart again are a new purchase: this order
+    // does not block it, and Orders would not consume it.
+    const found = await findCheckoutOrderRecoveryForPurchase({
+      purchase: scope.selectedPurchase,
+      accountPubkey: BUYER,
+      nowMs: Date.now(),
+    })
+    expect(found?.order.orderId).not.toBe(orderId)
   })
 })
 
@@ -1718,6 +2083,71 @@ describe("T8 checkout flows and the armed zap out", () => {
   })
 })
 
+describe("known issues 18: pay now's pointer to order first follows the flows the app offers", () => {
+  /** What pay now says when `change` stops it; nothing is sent. */
+  async function said(
+    orderFirstOffered: boolean,
+    change: Partial<CheckoutScope>
+  ): Promise<string | null | undefined> {
+    const { scope, events, publisher } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      orderFirstOffered,
+    })
+    await payCheckoutNow({ ...scope, ...change })
+    expect(publisher.calls).toHaveLength(0)
+    return events.errors.at(-1)
+  }
+
+  it("both flows: unchanged; pay now only: a blocked order says it cannot be paid at checkout, and a wait says nothing more (was: 'You can still send the order first.' from core in both, removed only by the screen matching its wording)", async () => {
+    const stale = { selectedPaymentTargetIsStale: true }
+    const unconfirmed = {
+      merchantTrust: { profileEvidenceState: "unavailable" as const },
+    }
+    expect(await said(true, stale)).toBe(
+      "The previously selected wallet is unavailable. Choose another payment target before zap out. You can still send the order first."
+    )
+    expect(await said(false, stale)).toBe(
+      "The previously selected wallet is unavailable. Choose another payment target before zap out."
+    )
+    expect(await said(true, unconfirmed)).toBe(
+      "The merchant payment profile could not be confirmed from relays. You can still send the order first."
+    )
+    expect(await said(false, unconfirmed)).toBe(
+      "The merchant payment profile could not be confirmed from relays. This order cannot be paid at checkout until that changes."
+    )
+  })
+
+  it("one renderer for the screen's messages and core's", () => {
+    const reason = "Shipping needs coordination with the merchant."
+    const wait = "Choose another payment target before zap out."
+    expect(
+      [true, false].map((orderFirstOffered) => [
+        checkoutMessageText(
+          { text: reason, fallback: "blocked" },
+          orderFirstOffered
+        ),
+        checkoutMessageText(
+          { text: wait, fallback: "meanwhile" },
+          orderFirstOffered
+        ),
+        checkoutMessageText({ text: wait, fallback: null }, orderFirstOffered),
+      ])
+    ).toEqual([
+      [
+        `${reason} You can still send the order first.`,
+        `${wait} You can still send the order first.`,
+        wait,
+      ],
+      [
+        `${reason} This order cannot be paid at checkout until that changes.`,
+        wait,
+        wait,
+      ],
+    ])
+  })
+})
+
 // --- T9 ----------------------------------------------------------------------
 
 /** What the screen shows when an attempt stopped after the order was staged. */
@@ -1794,7 +2224,8 @@ function hangingPublisher(stopAt: "before_staging" | "after_staging") {
     }
     return never()
   }) as Publish
-  return { publish, calls, release, outcome }
+  // It never reaches acceptance, so it never starts the post-acceptance work.
+  return { publish, calls, release, outcome, postAcceptanceStarts: 0 }
 }
 
 describe("T9 every press ends: a message, Orders, or a send that says so (paid-run finding 2)", () => {
@@ -1915,6 +2346,30 @@ describe("T9 every press ends: a message, Orders, or a send that says so (paid-r
     expect(attempts()).not.toContain(orderId)
   })
 
+  it("a signer that never approves the order is inside the same limit: the message names the signer as well as the relay", async () => {
+    // Core signs the order inside the publish, before staging, so a signer
+    // that never answers stops the publish where this publisher waits.
+    for (const press of [placeCheckoutOrder, payCheckoutNow]) {
+      const publisher = hangingPublisher("before_staging")
+      const { scope, events } = render({
+        items: [cartItem(ebook)],
+        listings: [ebook],
+        publisher,
+      })
+      scope.deps = { ...scope.deps, relayTimeoutMs: RELAY_LIMIT_MS }
+
+      await press(scope)
+
+      expect(events.errors).toEqual([
+        null,
+        "Your signer or the relay didn't answer in time; the order was not sent. Try again.",
+      ])
+      expect(publisher.calls).toHaveLength(1)
+      expect(events.navigations).toHaveLength(0)
+      publisher.release()
+    }
+  })
+
   it("an order publish that staged the order and then never answers: the recovery message and Orders, never a fresh retry", async () => {
     for (const [press, listing] of [
       [placeCheckoutOrder, ebook],
@@ -1991,5 +2446,182 @@ describe("T9 every press ends: a message, Orders, or a send that says so (paid-r
     expect(stagingDone).toBe(true)
     expect(error).toBeInstanceOf(BuyerOrderPublishError)
     expect(shouldPreserveCheckoutOrderAttempt(error)).toBe(true)
+  })
+
+  it("known issues 5: a relay that accepts the order after the limit: the buyer's own copy and the companion notice start then (were never started)", async () => {
+    const relayAccepts = gate()
+    let postAcceptanceStarts = 0
+    const published = publishOrderWithinRelayTimeLimit(
+      async (limitGate) => {
+        await limitGate.stageOrderRelayDeliveryFn(
+          {} as Parameters<typeof stageOrderRelayDelivery>[0]
+        )
+        await relayAccepts.opened
+        return {
+          buyerSelfCopyError: null,
+          localCacheError: null,
+          deliveryRoute: "declared_inbox",
+          companionNotification: Promise.resolve("sent"),
+          startPostAcceptanceWork: async () => {
+            postAcceptanceStarts += 1
+            return {
+              buyerSelfCopyError: null,
+              localCacheError: null,
+              companionNotification: "sent",
+            }
+          },
+        }
+      },
+      {
+        shouldContinue: () => true,
+        timeoutMs: RELAY_LIMIT_MS,
+        forgetAttempt: () => {},
+        stage: (async () =>
+          ({}) as Awaited<
+            ReturnType<typeof stageOrderRelayDelivery>
+          >) as typeof stageOrderRelayDelivery,
+      }
+    )
+
+    const error = await published.catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(BuyerOrderPublishError)
+    expect(postAcceptanceStarts).toBe(0)
+
+    relayAccepts.open()
+    await eventually(() => expect(postAcceptanceStarts).toBe(1))
+  })
+})
+
+// --- T10 ---------------------------------------------------------------------
+
+/** The recovery actions the Orders screen offers for a saved order right now. */
+async function ordersRecoveryFlags(orderId: string) {
+  const lifecycle = await saved(orderId)
+  const flags = deriveBuyerOrderActions({
+    vm: buildOrderViewModel({ orderId, merchantPubkey: MERCHANT, lifecycle }),
+    lifecycle,
+    conversationMessages: undefined,
+    checkoutHandOffRunning: isCheckoutHandOffRunning(orderId),
+  })
+  return {
+    marker: lifecycle?.checkoutRecoveryPending,
+    finish: flags.showFinishAcceptedOrderRecovery,
+    continuePayment: flags.showContinueAcceptedCheckout,
+  }
+}
+
+/** A promise and the function that settles it. */
+function gate() {
+  let open!: () => void
+  const opened = new Promise<void>((resolve) => {
+    open = resolve
+  })
+  return { opened, open }
+}
+
+describe("T10 the hand-off to Orders (2026-11-25 paid-run finding)", () => {
+  it("pay later: while checkout consumes the cart and clears its marker, Orders offers no recovery; once done, none is needed", async () => {
+    const consume = gate()
+    const { cart: recording } = recordingCart([cartItem(mug)], [])
+    const { scope, publisher } = render({
+      items: [cartItem(mug)],
+      shippingOptions: [mugOption],
+      listings: [mug],
+      shipping: US_ADDRESS,
+      cart: {
+        ...recording,
+        consumePurchase: async (claim) => {
+          await consume.opened
+          await recording.consumePurchase(claim)
+        },
+      },
+    })
+
+    await placeCheckoutOrder(scope)
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+
+    // Orders opens on the order while checkout is still handing it over.
+    expect(isCheckoutHandOffRunning(orderId)).toBe(true)
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: false,
+      continuePayment: false,
+    })
+
+    consume.open()
+    await eventually(() =>
+      expect(isCheckoutHandOffRunning(orderId)).toBe(false)
+    )
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: false,
+      finish: false,
+      continuePayment: false,
+    })
+  })
+
+  it("when the hand-off fails, the marker stays and Orders offers to finish saving the order", async () => {
+    const { scope, publisher } = render({
+      items: [cartItem(mug)],
+      shippingOptions: [mugOption],
+      listings: [mug],
+      shipping: US_ADDRESS,
+      cart: {
+        items: [cartItem(mug)],
+        capturePurchase: async (purchaseId) => ({
+          purchaseId,
+          reviewFingerprint: "reviewed",
+          allocations: [],
+        }),
+        consumePurchase: async () => {
+          throw new Error("The cart could not be saved.")
+        },
+      },
+    })
+
+    await placeCheckoutOrder(scope)
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+
+    await eventually(() =>
+      expect(isCheckoutHandOffRunning(orderId)).toBe(false)
+    )
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: true,
+      continuePayment: false,
+    })
+  })
+
+  it("pay now: while the payment starts, Orders offers no Continue payment; a payment that never started offers it after", async () => {
+    const payment = gate()
+    const { scope, publisher } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      runOrderPayment: async () => {
+        await payment.opened
+        return undefined as never
+      },
+    })
+
+    await payCheckoutNow(scope)
+    const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
+
+    expect(isCheckoutHandOffRunning(orderId)).toBe(true)
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: false,
+      continuePayment: false,
+    })
+
+    // This fake payment never asked for an invoice: no progress, so the
+    // checkout leaves the marker and Orders offers to continue the payment.
+    payment.open()
+    await eventually(() =>
+      expect(isCheckoutHandOffRunning(orderId)).toBe(false)
+    )
+    expect(await ordersRecoveryFlags(orderId)).toEqual({
+      marker: true,
+      finish: false,
+      continuePayment: true,
+    })
   })
 })

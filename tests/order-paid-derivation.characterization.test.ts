@@ -2,9 +2,9 @@
  * Characterisation tests: what makes an order count as "paid" on each side.
  *
  * Buyer side: `buildOrderViewModel` / `isBuyerOrderPaid`
- * (`apps/market/src/lib/order-view.ts`).
+ * (`templates/shop/src/lib/order-view.ts`).
  * Merchant side: `getMerchantConversationState` / `getMerchantConversationQueue`
- * (`apps/merchant/src/lib/order-phase.ts`).
+ * (`templates/sell/src/lib/order-phase.ts`).
  *
  * These pin what the code does today, ahead of the restructure (map step 0d).
  * They describe current behaviour; they do not judge it. Tests whose name

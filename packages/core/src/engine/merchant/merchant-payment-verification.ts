@@ -1,13 +1,91 @@
 import { decodeLightningInvoicePaymentHash } from "../../protocol/checkout/lightning-invoice"
 import type { NwcLookupInvoiceResult } from "../../wallets/nwc/nwc"
 import type {
+  MerchantPaymentRefusal,
   MerchantPaymentVerificationCandidate,
   MerchantPaymentVerificationResult,
 } from "../../protocol/orders/merchant-payment-verification"
+import type { OrderSchema } from "../../protocol/orders/order-schema"
+import type { PricingRateInput } from "../../protocol/pricing"
+import { getProductsByIds } from "../catalog/commerce"
+import { publishMerchantAcceptedInventory } from "./fulfilment/acceptance-publication"
+import {
+  createMerchantStockDecisionStore,
+  type MerchantFulfilmentDependencies,
+  type MerchantFulfilmentStores,
+} from "./fulfilment/scope"
+import {
+  acceptMerchantOrderOnDevice,
+  type MerchantOrderAcceptanceSession,
+} from "./merchant-order-acceptance"
+import {
+  recordOrderPaid,
+  runBackgroundOrderAction,
+} from "./merchant-order-action"
 import {
   publishMerchantOrderMessage,
   type PublishMerchantOrderMessageResult,
 } from "./merchant-order-publish"
+
+/**
+ * Before the automatic check publishes paid for an order not yet accepted,
+ * it accepts the order as Confirm payment does: the price check at the
+ * seller's current rate (never the buyer's price), stock set aside once, the
+ * accepted listing published; no `accepted` message. A listing publish that
+ * cannot finish stays saved for "Retry acceptance publication". Returns why
+ * acceptance refused the order, or null once it is accepted. Throws when the
+ * session changed, which is not a refusal.
+ */
+export async function acceptMerchantOrderForWalletPayment(
+  input: MerchantOrderAcceptanceSession & {
+    order: OrderSchema
+    pricingRate: PricingRateInput
+    decisions?: MerchantFulfilmentStores["decisions"]
+  },
+  deps: Pick<
+    MerchantFulfilmentDependencies,
+    "getProductsByIds" | "resumeAcceptedOrderPublication"
+  > = {}
+): Promise<string | null> {
+  const session: MerchantOrderAcceptanceSession = {
+    merchantPubkey: input.merchantPubkey,
+    authenticatedPubkey: input.authenticatedPubkey,
+    shouldContinue: input.shouldContinue,
+  }
+  try {
+    // Every listing of the order, read as the Orders screen reads them, so a
+    // newer revision is seen here too; acceptance reads none again.
+    const { data } = await (deps.getProductsByIds ?? getProductsByIds)(
+      [...new Set(input.order.items.map((item) => item.productId))],
+      {
+        includeMarketHidden: true,
+        accountPubkey: input.merchantPubkey,
+        authenticatedPubkey: input.authenticatedPubkey,
+        shouldContinue: input.shouldContinue,
+      }
+    )
+    await acceptMerchantOrderOnDevice({
+      ...session,
+      order: input.order,
+      orderProducts: data,
+      pricingRate: input.pricingRate,
+      decisions: input.decisions ?? createMerchantStockDecisionStore(),
+      getProductsByIds: async () => ({ data: [] }),
+    })
+  } catch (error) {
+    if (!input.shouldContinue()) throw error
+    return (
+      (error instanceof Error && error.message) ||
+      "The order could not be accepted."
+    )
+  }
+  await publishMerchantAcceptedInventory({
+    ...session,
+    orderId: input.order.id,
+    resume: deps.resumeAcceptedOrderPublication,
+  })
+  return null
+}
 
 /**
  * The paid status the automatic check publishes once the merchant's own
@@ -54,25 +132,56 @@ function getMerchantPaymentEvidenceKey(
   ])
 }
 
+/**
+ * One pass: look up each candidate's invoice in the seller's wallet; for
+ * each settled one, accept the order first when it is not yet accepted,
+ * then publish paid. A refused order is left for the seller and remembered.
+ */
 export async function verifyMerchantPaymentCandidates({
+  merchantPubkey,
   candidates,
+  readAt,
   confirmedEvidence,
+  refusedEvidence,
+  refusalInputs,
   lookupInvoice,
+  acceptOrder,
   publishConfirmation,
 }: {
+  merchantPubkey: string
   candidates: MerchantPaymentVerificationCandidate[]
+  /** When the candidates' conversations were read. */
+  readAt: number
   confirmedEvidence: Set<string>
+  /** Refusals by evidence key, kept between passes. */
+  refusedEvidence: Map<string, MerchantPaymentRefusal>
+  /**
+   * What a refusal depends on besides the order (the seller's rate). A
+   * refused order is not tried again until this changes or it is accepted.
+   */
+  refusalInputs: string
   lookupInvoice: (
     candidate: MerchantPaymentVerificationCandidate
   ) => Promise<NwcLookupInvoiceResult>
+  /** Accept an order not yet accepted: null, or why acceptance refused it. */
+  acceptOrder: (
+    candidate: MerchantPaymentVerificationCandidate
+  ) => Promise<string | null>
   publishConfirmation: (
     candidate: MerchantPaymentVerificationCandidate
   ) => Promise<void>
 }): Promise<MerchantPaymentVerificationResult> {
-  const pendingCandidates = candidates.filter(
-    (candidate) =>
-      !confirmedEvidence.has(getMerchantPaymentEvidenceKey(candidate))
-  )
+  const refused: MerchantPaymentRefusal[] = []
+  const pendingCandidates = candidates.filter((candidate) => {
+    const key = getMerchantPaymentEvidenceKey(candidate)
+    if (confirmedEvidence.has(key)) return false
+    const refusal = refusedEvidence.get(key)
+    if (refusal && !candidate.accepted && refusal.inputs === refusalInputs) {
+      refused.push(refusal)
+      return false
+    }
+    return true
+  })
   let checked = 0
   let verified = 0
   let lookupFailures = 0
@@ -104,14 +213,45 @@ export async function verifyMerchantPaymentCandidates({
     )
   }
 
-  for (const match of matches) {
-    if (paymentHashCounts.get(match.paymentHash) !== 1) continue
-    await publishConfirmation(match.candidate)
-    confirmedEvidence.add(getMerchantPaymentEvidenceKey(match.candidate))
+  const publishErrors: unknown[] = []
+  for (const { candidate, paymentHash } of matches) {
+    if (paymentHashCounts.get(paymentHash) !== 1) continue
+    const key = getMerchantPaymentEvidenceKey(candidate)
+    const order = { merchantPubkey, orderId: candidate.orderId }
+    let outcome: { value: string | null } | null
+    try {
+      // Left alone while the seller acts on the order in this tab; the next
+      // pass reads it again.
+      outcome = await runBackgroundOrderAction(order, readAt, async () => {
+        const refusal = candidate.accepted ? null : await acceptOrder(candidate)
+        if (refusal !== null) return refusal
+        await publishConfirmation(candidate)
+        recordOrderPaid(order)
+        return null
+      })
+    } catch (error) {
+      // One order's failed publish must not hold back the others. It stays
+      // out of confirmedEvidence, so the next pass tries it again.
+      publishErrors.push(error)
+      continue
+    }
+    if (!outcome) continue
+    if (outcome.value !== null) {
+      const refusal = {
+        orderId: candidate.orderId,
+        reason: outcome.value,
+        inputs: refusalInputs,
+      }
+      refusedEvidence.set(key, refusal)
+      refused.push(refusal)
+      continue
+    }
+    refusedEvidence.delete(key)
+    confirmedEvidence.add(key)
     verified += 1
   }
 
-  return { checked, verified, lookupFailures }
+  return { checked, verified, lookupFailures, publishErrors, refused }
 }
 
 function isNwcSettlementMatch(

@@ -4,7 +4,8 @@
 // views, and the MerchantOrderScope the fulfilment workflow runs over.
 //
 // The screen does not remount per order: the reset effect clears this state
-// when the selection changes, and must run before the journal effect.
+// when the selection changes, and must run before the journal effect. The
+// invoice form resets and fills itself (useMerchantInvoiceForm).
 import {
   useCallback,
   useEffect,
@@ -20,16 +21,13 @@ import {
   type MerchantFulfilmentStores,
   type MerchantOrderScope,
 } from "../engine/merchant/fulfilment/index"
-import { readMerchantAcceptedOrder } from "../engine/merchant/merchant-order-acceptance"
+import {
+  hasUnpublishedAcceptedInventory,
+  readMerchantAcceptedOrder,
+} from "../engine/merchant/merchant-order-acceptance"
 import type { PublishMerchantOrderMessageResult } from "../engine/merchant/merchant-order-publish"
 import { getLocalProductStockRecoveryForOrder } from "../platform-web/storage-dexie/local-product-stock"
 import { buildLocalProductRetryNotice } from "../protocol/catalog/product-delivery-notice"
-import {
-  convertCommerceAmountToSats,
-  isValidLud16Address,
-} from "../protocol/checkout/lightning-invoice"
-import { getProfilePaymentAddress } from "../protocol/identity/profile-frontier"
-import type { MerchantInvoiceActionSource } from "../protocol/orders/merchant-invoice-rules"
 import { matchesMerchantOrderAcceptance } from "../protocol/orders/merchant-order-acceptance"
 import type { MerchantPaymentConfirmationTarget } from "../protocol/orders/merchant-order-action-view"
 import {
@@ -39,18 +37,20 @@ import {
 import {
   deriveMerchantOrderStockView,
   deriveMerchantOrderView,
+  getSelectedOrderNotice,
   normalizeInvoiceCurrencyChoice,
+  type MerchantOrderNotice,
   type MerchantReopenInput,
   type StockDeliveryState,
 } from "../protocol/orders/merchant-order-view"
 import type { MerchantConversationSummary } from "../protocol/orders/order-conversation-summary"
 import type { MerchantOrderAction } from "../protocol/orders/order-status"
-import { normalizeCurrencyAmount } from "../protocol/pricing/index"
-import { useMerchantPaymentAutomation } from "./useMerchantPaymentAutomation"
+import { useMerchantInvoiceForm } from "./useMerchantInvoiceForm"
 import {
   merchantOrderQueryKeys,
   type MerchantOrders,
 } from "./useMerchantOrders"
+import { useTimeBoundaryNow } from "./useTimeBoundaryNow"
 
 /** The delivery result of an order message, shown on the order it was sent for. */
 export type AcceptedOrderNotice = {
@@ -59,24 +59,6 @@ export type AcceptedOrderNotice = {
   orderId: string
   label: string
   delivery: PublishMerchantOrderMessageResult
-}
-
-const pendingInvoiceQueryTokens = new WeakMap<
-  MerchantConversationSummary,
-  string
->()
-let nextPendingInvoiceQueryToken = 0
-
-function getPendingInvoiceQueryToken(
-  conversation: MerchantConversationSummary | null
-): string {
-  if (!conversation) return "none"
-  const existing = pendingInvoiceQueryTokens.get(conversation)
-  if (existing) return existing
-  nextPendingInvoiceQueryToken += 1
-  const token = `selection-${nextPendingInvoiceQueryToken}`
-  pendingInvoiceQueryTokens.set(conversation, token)
-  return token
 }
 
 export type MerchantOrder = ReturnType<typeof useMerchantOrder>
@@ -95,21 +77,12 @@ export function useMerchantOrder(
     isCurrentOrderAction,
     isCurrentOrderAccount,
     queryClient,
-    btcUsdRate,
-    merchantProfileQuery,
-    weblnAvailable,
     orderProductsQuery,
-    invalidateOrderQueries,
     invalidateProductQueries,
+    btcUsdRate,
   } = orders
   const [orderDetailsOpen, setOrderDetailsOpen] = useState(false)
   const [messagesOpen, setMessagesOpen] = useState(false)
-  const [invoice, setInvoice] = useState("")
-  const [invoiceSourceOverride, setInvoiceSourceOverride] =
-    useState<MerchantInvoiceActionSource | null>(null)
-  const [invoiceAmount, setInvoiceAmount] = useState("")
-  const [invoiceCurrency, setInvoiceCurrency] = useState("USD")
-  const [invoiceNote, setInvoiceNote] = useState("")
   const [carrier, setCarrier] = useState("")
   const [trackingNumber, setTrackingNumber] = useState("")
   const [trackingUrl, setTrackingUrl] = useState("")
@@ -145,23 +118,6 @@ export function useMerchantOrder(
   const fulfilmentStores = fulfilmentStoresRef.current
   const merchantInvoiceModule = fulfilmentStores.invoices
   const selectedOrderResetRef = useRef<string | null>(null)
-  const invoiceAmountNumber = useMemo(() => {
-    const amount = Number(invoiceAmount)
-    if (!Number.isFinite(amount) || amount < 0) return 0
-    const normalized = normalizeCurrencyAmount(amount, invoiceCurrency)
-    return normalized.status === "ok" ? normalized.amount : 0
-  }, [invoiceAmount, invoiceCurrency])
-  const invoiceAmountSats = useMemo(
-    () =>
-      invoiceCurrency
-        ? convertCommerceAmountToSats(
-            invoiceAmountNumber,
-            invoiceCurrency,
-            btcUsdRate
-          )
-        : null,
-    [btcUsdRate, invoiceAmountNumber, invoiceCurrency]
-  )
 
   useLayoutEffect(() => {
     orderActionLockRef.current = false
@@ -174,33 +130,6 @@ export function useMerchantOrder(
   const flash = useCallback((message: string) => {
     setSuccessFlash(message)
   }, [])
-
-  const nwc = useMerchantPaymentAutomation()
-  const invoiceSource: MerchantInvoiceActionSource =
-    invoiceSourceOverride ??
-    (nwc.receivingWalletId ? "wallet" : "profile_lud16")
-  const profileLud16 =
-    getProfilePaymentAddress(merchantProfileQuery.profileContext) ?? ""
-  const profileInvoiceAvailable = isValidLud16Address(profileLud16)
-  const nwcInvoiceAvailable =
-    !!nwc.connection && nwc.canCreateInvoices && nwc.addressStatus === "match"
-  const selectedInvoiceSourceAvailable =
-    invoiceSource === "wallet"
-      ? !!nwc.receivingWalletId
-      : invoiceSource === "profile_lud16"
-        ? profileInvoiceAvailable
-        : invoiceSource === "webln"
-          ? weblnAvailable
-          : invoiceSource === "nwc"
-            ? nwcInvoiceAvailable
-            : true
-  /** The create-invoice button's guard, apart from a pending order action. */
-  const invoiceReady = !(
-    !selectedInvoiceSourceAvailable ||
-    !(invoiceAmountNumber > 0) ||
-    !invoiceAmountSats ||
-    (invoiceSource === "manual" && !invoice.trim())
-  )
 
   const selectedOrderContextRef = useRef({
     merchantPubkey: pubkey,
@@ -232,10 +161,6 @@ export function useMerchantOrder(
     acceptedOrderNotice.merchantPubkey === pubkey &&
     acceptedOrderNotice.buyerPubkey === selected?.buyerPubkey &&
     acceptedOrderNotice.orderId === selected?.orderId
-  const pendingInvoiceQueryToken = useMemo(
-    () => getPendingInvoiceQueryToken(selected),
-    [selected]
-  )
   const selectedStockDecisionId = selected
     ? `${pubkey ?? "none"}:${selected.id}`
     : null
@@ -283,7 +208,21 @@ export function useMerchantOrder(
     (!!acceptedInventoryQuery.data && !acceptedInventory)
   const inventoryAcceptanceReady =
     acceptedInventoryQuery.isSuccess && !inventoryAcceptanceConflict
-  const [inventoryNotice, setInventoryNotice] = useState("")
+  // Whether a listing revision the accepted stock left is still undelivered.
+  // Read again after every stock move (the accepted-inventory refresh) and,
+  // while one is pending, every few seconds until its delivery settles.
+  const acceptedInventoryPublicationQuery = useQuery({
+    queryKey: merchantOrderQueryKeys.acceptedInventoryPublication(
+      pubkey,
+      selected?.orderId,
+      acceptedInventory?.acceptedAt
+    ),
+    queryFn: () => hasUnpublishedAcceptedInventory(acceptedInventory!),
+    enabled: !!pubkey && !!acceptedInventory,
+    refetchInterval: (query) => (query.state.data ? 5_000 : false),
+  })
+  const [inventoryNotice, setInventoryNotice] =
+    useState<MerchantOrderNotice | null>(null)
   const selectedOrderCurrency =
     selectedOrderMessage?.type === "order"
       ? selectedOrderMessage.payload.currency
@@ -332,24 +271,11 @@ export function useMerchantOrder(
     setStockDecisionHydratedSelectionId(selectedId)
     setOrderDetailsOpen(false)
     setMessagesOpen(false)
-    setInvoice("")
-    setInvoiceSourceOverride(null)
-    setInvoiceAmount("")
-    setInvoiceCurrency("USD")
-    setInvoiceNote("")
     setCarrier("")
     setTrackingNumber("")
     setTrackingUrl("")
     setShippingNote("")
     setReplyNote("")
-    const firstOrder = selected?.messages?.find(
-      (message) => message.type === "order"
-    )
-    if (firstOrder?.type !== "order") return
-    setInvoiceAmount(String(firstOrder.payload.subtotal))
-    setInvoiceCurrency(
-      normalizeInvoiceCurrencyChoice(firstOrder.payload.currency)
-    )
   }, [pubkey, selected, selectedStockDecisionId])
 
   useEffect(() => {
@@ -392,8 +318,19 @@ export function useMerchantOrder(
     inventoryAcceptanceConflict,
     inventoryAcceptanceReady,
     paymentConfirmationTarget,
+    // An unreadable state keeps the retry available.
+    acceptedInventoryUnpublished:
+      acceptedInventoryPublicationQuery.data ??
+      acceptedInventoryPublicationQuery.isError,
   })
   const { merchantOrderState, canSendInvoice, selectedInvoiceScope } = orderView
+  const { paymentPriceWarning, paymentPriceBlocker, ...invoiceForm } =
+    useMerchantInvoiceForm(orders, {
+      selectionId: selectedStockDecisionId,
+      order: selectedOrder,
+      accepted: !!acceptedInventory,
+      paymentAcceptsOrder: !acceptedInventory && !merchantOrderState.accepted,
+    })
 
   // Not memoised: the decision store is read on every render.
   const stockView = deriveMerchantOrderStockView({
@@ -412,8 +349,18 @@ export function useMerchantOrder(
     merchantOrderState,
     stockDecisionStore: fulfilmentStores.decisions,
   })
+  // The saved invoice status depends on the order and its invoice messages
+  // (one delivered makes a pending invoice accepted), not on the
+  // conversation object, which every inbox refresh replaces.
   const pendingInvoiceQuery = useQuery({
-    queryKey: merchantOrderQueryKeys.pendingInvoice(pendingInvoiceQueryToken),
+    queryKey: merchantOrderQueryKeys.pendingInvoice(
+      selectedInvoiceScope,
+      (selected?.messages ?? [])
+        .flatMap((message) =>
+          message.type === "payment_request" ? [message.id] : []
+        )
+        .sort()
+    ),
     enabled: canSendInvoice && !!selectedInvoiceScope,
     queryFn: async () => {
       try {
@@ -423,6 +370,26 @@ export function useMerchantOrder(
       }
     },
   })
+  // A saved invoice is offered until it expires: its status is read again at
+  // that moment (one timer, no polling).
+  const savedInvoice = pendingInvoiceQuery.data
+  const savedInvoiceExpiresAtMs =
+    canSendInvoice && selectedInvoiceScope && savedInvoice?.state !== "none"
+      ? (savedInvoice?.expiresAt ?? 0) * 1_000
+      : 0
+  const savedInvoiceExpiry = useMemo(
+    () => (savedInvoiceExpiresAtMs > 0 ? [savedInvoiceExpiresAtMs] : []),
+    [savedInvoiceExpiresAtMs]
+  )
+  const savedInvoiceClock = useTimeBoundaryNow(savedInvoiceExpiry)
+  const refetchSavedInvoice = pendingInvoiceQuery.refetch
+  useEffect(() => {
+    if (
+      savedInvoiceExpiresAtMs > 0 &&
+      savedInvoiceClock >= savedInvoiceExpiresAtMs
+    )
+      void refetchSavedInvoice()
+  }, [refetchSavedInvoice, savedInvoiceClock, savedInvoiceExpiresAtMs])
 
   // Built every render: React Query runs a mutation's mutationFn and
   // onSuccess from the render before the click.
@@ -432,15 +399,20 @@ export function useMerchantOrder(
     captureFreshOrderAuthority,
     isCurrentOrderAction,
     isCurrentOrderAccount,
-    isCurrentSelectedOrder,
     selected,
     selectedOrder,
     view: orderView,
     orderProducts: orderProductsQuery.data?.data ?? [],
+    pricingRate: btcUsdRate,
     sessionStockDecisionKeys,
     lock: orderActionLockRef,
     stores: fulfilmentStores,
-    setInventoryNotice,
+    setInventoryNotice: (message) =>
+      setInventoryNotice(
+        selectedStockDecisionId
+          ? { orderKey: selectedStockDecisionId, message }
+          : null
+      ),
     setStockDelivery,
     updateSessionStockDecisionKeys: setSessionStockDecisionKeys,
     flash,
@@ -456,7 +428,6 @@ export function useMerchantOrder(
         queryKey: merchantOrderQueryKeys.stockJournal(merchantPubkey, orderId),
       }),
     refreshProducts: invalidateProductQueries,
-    refreshOrderHistory: invalidateOrderQueries,
   }
 
   return {
@@ -470,31 +441,18 @@ export function useMerchantOrder(
     stockView,
     acceptedInventory,
     inventoryAcceptanceConflict,
-    inventoryNotice,
+    inventoryNotice: getSelectedOrderNotice(
+      inventoryNotice,
+      selectedStockDecisionId
+    ),
     acceptedOrderNotice,
     setAcceptedOrderNotice,
     acceptedInvoiceCheckpointFailure,
     pendingInvoiceQuery,
     invoiceForm: {
-      invoice,
-      setInvoice,
-      setInvoiceSourceOverride,
-      invoiceAmount,
-      setInvoiceAmount,
-      invoiceCurrency,
-      setInvoiceCurrency,
-      invoiceNote,
-      setInvoiceNote,
-      invoiceSource,
-      invoiceAmountNumber,
-      invoiceAmountSats,
+      ...invoiceForm,
       selectedOrderCurrency,
       invoiceCurrencyUnsupported,
-      invoiceReady,
-      nwc,
-      profileInvoiceAvailable,
-      nwcInvoiceAvailable,
-      weblnAvailable,
     },
     shippingForm: {
       carrier,
@@ -521,6 +479,8 @@ export function useMerchantOrder(
       reopenConfirmationError,
       setReopenConfirmationError,
       setPaymentConfirmationTarget,
+      paymentPriceWarning,
+      paymentPriceBlocker,
     },
     setStockDelivery,
     scope: orderScope,

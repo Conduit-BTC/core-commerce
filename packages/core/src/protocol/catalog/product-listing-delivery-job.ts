@@ -1,6 +1,6 @@
 // Product listing delivery jobs: the exact clones, the immutable-intent comparisons and the replay-attempt step the outbox relies on.
 
-import type { SignedPublicNostrEvent } from "../kernel"
+import { sameSignedPublicEvent, type SignedPublicNostrEvent } from "../kernel"
 import type {
   ProductListingDeliveryJob,
   ProductListingRelayDeliveryStatus,
@@ -9,7 +9,6 @@ import type {
 import {
   cloneRelayDelivery,
   cloneSignedEvent,
-  signedEventMatches,
 } from "./product-deletion-delivery-job"
 
 export function cloneRelayTargets(
@@ -42,7 +41,7 @@ export function signedEventsMatch(
   return (
     left.length === right.length &&
     left.every((event, index) =>
-      right[index] ? signedEventMatches(event, right[index]) : false
+      right[index] ? sameSignedPublicEvent(event, right[index]) : false
     )
   )
 }
@@ -76,10 +75,50 @@ export function isProductListingEventReplayEligible(
   )
 }
 
+/** The device's selected revision of one product coordinate. */
+export interface ProductWriteRevision {
+  eventId: string | null
+  eventCreatedAt: number | null
+  deletionCreatedAt: number
+  exactEventDeleted: boolean
+}
+
+/** Only the coordinate's current, undeleted revision may be published. */
+export function isCurrentProductWriteRevision(
+  current: ProductWriteRevision,
+  event: Pick<SignedPublicNostrEvent, "id" | "created_at">
+): boolean {
+  return (
+    current.eventId === event.id &&
+    current.eventCreatedAt === event.created_at &&
+    !current.exactEventDeleted &&
+    event.created_at > current.deletionCreatedAt
+  )
+}
+
 export function isRetryableStatus(
   status: ProductListingRelayDeliveryStatus
 ): boolean {
   return status === "pending" || status === "timed_out"
+}
+
+/** Attempts after which a live listing's missed relay pair is settled. */
+export const MAX_DELIVERED_PAIR_ATTEMPTS = 10
+
+/**
+ * Whether a relay pair still needs delivering. Once the listing is live
+ * ("delivered"), a pair that has missed it this many times is settled: it
+ * keeps its status (not delivered to that relay) and is no longer retried.
+ */
+export function isOpenRelayPair(
+  job: Pick<ProductListingDeliveryJob, "state">,
+  pair: { status: ProductListingRelayDeliveryStatus; attemptCount: number }
+): boolean {
+  return (
+    isRetryableStatus(pair.status) &&
+    (job.state !== "delivered" ||
+      pair.attemptCount < MAX_DELIVERED_PAIR_ATTEMPTS)
+  )
 }
 
 export function startedDeliveryAttempt(

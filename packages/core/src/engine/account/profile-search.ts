@@ -8,8 +8,8 @@ import { config } from "../../config"
 import type { CachedProfile, Profile } from "../../protocol/identity/model"
 import { loadCachedSellerPubkeys as defaultLoadSellerPubkeys } from "../../platform-web/storage-dexie/product-repository"
 import {
+  forEachCachedProfilePage,
   loadCachedProfileRowsByPubkey as defaultLoadCachedProfileRows,
-  loadCachedProfileRowsUpTo,
 } from "../../platform-web/storage-dexie/profile-repository"
 import {
   filterEligibleAccountRelayTargets,
@@ -66,7 +66,6 @@ const NETWORK_CONNECT_TIMEOUT_MS = 1_500
 const NETWORK_FETCH_TIMEOUT_MS = 3_000
 const PROFILE_SEARCH_NETWORK_BUDGET_MS =
   NETWORK_CONNECT_TIMEOUT_MS + NETWORK_FETCH_TIMEOUT_MS
-const LOCAL_CACHE_SCAN_LIMIT = 5_000
 // Keep scoped kind-0 filters small enough for public relays that reject or
 // truncate very large authors arrays. This is a transport batch size, not an
 // account-discovery limit.
@@ -119,7 +118,8 @@ interface ProfileSearchQuery {
 interface ProfileSearchDependencies {
   /** Whole-query relay budget; overridden only by deterministic tests. */
   networkBudgetMs: number
-  loadCachedProfiles: () => Promise<CachedProfile[]>
+  /** Visits every cached profile, a page at a time. */
+  scanCachedProfiles: (visit: (rows: CachedProfile[]) => void) => Promise<void>
   /** Targeted read for the pubkeys a relay returned. */
   loadCachedProfileRows: (
     pubkeys: readonly string[]
@@ -213,7 +213,7 @@ async function defaultPlanSearchRelayTargets(
 
 const defaultDependencies: ProfileSearchDependencies = {
   networkBudgetMs: PROFILE_SEARCH_NETWORK_BUDGET_MS,
-  loadCachedProfiles: () => loadCachedProfileRowsUpTo(LOCAL_CACHE_SCAN_LIMIT),
+  scanCachedProfiles: (visit) => forEachCachedProfilePage(visit),
   loadCachedProfileRows: defaultLoadCachedProfileRows,
   loadSellerPubkeys: defaultLoadSellerPubkeys,
   planSearchRelayTargets: defaultPlanSearchRelayTargets,
@@ -479,27 +479,31 @@ export async function searchCachedProfiles(
   const authorSet = authorPubkeys ? new Set(authorPubkeys) : null
 
   let profileCache: ProfileSearchDeviceReadState = "read"
-  const cachedRows: CachedProfile[] = await (
+  let candidates: ProfileSearchMatch[] = []
+  // Only matches are kept; the unscoped scan pages through the whole cache.
+  const collect = (rows: Iterable<CachedProfile>) => {
+    for (const row of rows) {
+      if (authorSet && !authorSet.has(row.pubkey.toLowerCase())) continue
+      const match = toMatch(
+        projectCachedProfile(row),
+        "local_cache",
+        normalizedQuery,
+        { createdAt: row.eventCreatedAt, eventId: row.eventId }
+      )
+      if (match) candidates.push(match)
+    }
+  }
+  await (
     authorPubkeys
       ? deps
           .loadCachedProfileRows(authorPubkeys)
-          .then((rows) => [...rows.values()])
-      : deps.loadCachedProfiles()
+          .then((rows) => collect(rows.values()))
+      : deps.scanCachedProfiles(collect)
   ).catch(() => {
+    // As before, a failed read shows no cached rows, not a partial list.
     profileCache = "unavailable"
-    return []
+    candidates = []
   })
-  const candidates: ProfileSearchMatch[] = []
-  for (const row of cachedRows) {
-    if (authorSet && !authorSet.has(row.pubkey.toLowerCase())) continue
-    const match = toMatch(
-      projectCachedProfile(row),
-      "local_cache",
-      normalizedQuery,
-      { createdAt: row.eventCreatedAt, eventId: row.eventId }
-    )
-    if (match) candidates.push(match)
-  }
 
   const sellers = await flagSellers(
     candidates,

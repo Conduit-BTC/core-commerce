@@ -7,7 +7,7 @@ import type { InboxDeclarationResolution } from "../messaging/inbox-declaration-
 import type {
   PublicRelayReadDiagnosticsResult,
   PublicRelayReadResult,
-} from "../../platform-web/relay/relay-reader"
+} from "./relay-results"
 import type {
   AccountNetworkCoverage,
   AccountNetworkReadAvailability,

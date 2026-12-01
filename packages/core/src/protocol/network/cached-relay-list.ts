@@ -1,7 +1,7 @@
 // Relay lists as cached: the row conversions and the NIP-01 winner rule.
 
 import type { CachedRelayList } from "./model"
-import { tryNormalizeRelayUrl } from "./relay-url"
+import { uniqueRelayUrls } from "./relay-url"
 
 export interface RelayList {
   pubkey: string
@@ -13,19 +13,6 @@ export interface RelayList {
   lookupState?: "network" | "fresh-cache" | "stale-cache"
   sourceRelayUrls?: string[]
   cachedAt: number
-}
-
-export function dedupeUrls(urls: readonly string[]): string[] {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const raw of urls) {
-    const normalized = tryNormalizeRelayUrl(raw)
-    if (!normalized.ok) continue
-    if (seen.has(normalized.url)) continue
-    seen.add(normalized.url)
-    out.push(normalized.url)
-  }
-  return out
 }
 
 export function toCachedRow(list: RelayList): CachedRelayList {
@@ -43,12 +30,12 @@ export function toCachedRow(list: RelayList): CachedRelayList {
 export function fromCachedRow(row: CachedRelayList): RelayList {
   return {
     pubkey: row.pubkey,
-    readRelayUrls: dedupeUrls(row.readRelayUrls ?? []),
-    writeRelayUrls: dedupeUrls(row.writeRelayUrls ?? []),
+    readRelayUrls: uniqueRelayUrls(row.readRelayUrls ?? []),
+    writeRelayUrls: uniqueRelayUrls(row.writeRelayUrls ?? []),
     eventCreatedAt: row.eventCreatedAt ?? 0,
     eventId: row.eventId,
     sourceRelayUrls: row.sourceRelayUrls
-      ? dedupeUrls(row.sourceRelayUrls)
+      ? uniqueRelayUrls(row.sourceRelayUrls)
       : undefined,
     cachedAt: row.cachedAt ?? 0,
   }

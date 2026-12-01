@@ -6,6 +6,7 @@ import type { CachedOrderMessage } from "../../protocol/orders"
 import { db, type ConduitDB } from "./database"
 import {
   INBOX_DECODE_RULES_VERSION,
+  isAutoRecoverableDecode,
   type InboxDecodeState,
   type InboxCipher,
   type InboxProjection,
@@ -259,10 +260,15 @@ export class CommerceInboxStore {
       }
     )
   }
+  /**
+   * `retry`: true claims any unopened row again (an explicit retry);
+   * "recoverable" claims, besides queued rows, only those an automatic retry
+   * may open again (`isAutoRecoverableDecode`).
+   */
   async claim(
     id: string,
     owner: string,
-    retry = false
+    retry: boolean | "recoverable" = false
   ): Promise<InboxWrapperRow | undefined> {
     return await this.database.transaction(
       "rw",
@@ -282,16 +288,19 @@ export class CommerceInboxStore {
         )
           return
         const changedRules = row.rulesVersion !== INBOX_DECODE_RULES_VERSION
-        if (retry && ["opened", "unrelated"].includes(row.state)) return
+        const reopen =
+          retry === true ||
+          (retry === "recoverable" && isAutoRecoverableDecode(row))
+        if (reopen && ["opened", "unrelated"].includes(row.state)) return
         if (
           !changedRules &&
-          !retry &&
+          !reopen &&
           row.state !== "queued" &&
           row.state !== "waiting_for_signer" &&
           row.state !== "opening"
         )
           return
-        if (!changedRules && !retry && row.attempts >= 3) return
+        if (!changedRules && !reopen && row.attempts >= 3) return
         const next: InboxWrapperRow = {
           ...row,
           state: "waiting_for_signer",
@@ -548,28 +557,68 @@ export class CommerceInboxStore {
       }
     )
   }
-  /** Retain a tombstone so late pages and new decoder rules cannot resurrect it. */
+  /**
+   * Retain a tombstone so late pages and new decoder rules cannot resurrect
+   * it. `author` is the deletion's verified sender (this account or the
+   * other party); its tombstones and deletions only reach its own records.
+   */
   async deleteRecords(ids: readonly string[], author: string): Promise<void> {
     this.assertCurrent()
-    await this.database.commerceInboxDeletions.bulkPut(
-      ids
-        .filter((id) => /^[0-9a-f]{64}$/.test(id))
-        .map((logicalId) => ({
-          id: this.key(`${author}:${logicalId}`),
-          accountPubkey: this.principal,
-          logicalId,
-          author,
-          observedAt: Date.now(),
-        }))
-    )
-    for (const { row, projection } of await this.projections()) {
-      const sender = projectionIdentity(projection).author
-      if (ids.includes(row.logicalId) && sender === author)
-        await this.database.commerceInboxRecords.update(row.id, {
-          deleted: true,
-        })
+    if (!/^[0-9a-f]{64}$/.test(author))
+      throw new Error("An inbox deletion needs its author's public key")
+    const keys = [...new Set(ids)].map((id) => this.key(id))
+    const revision = (row?: InboxProjectionRow) =>
+      row ? `${row.deleted ? "deleted" : ""}:${row.value.nonce.join(",")}` : ""
+    // Open the records outside the transaction (IndexedDB cannot wait on
+    // WebCrypto), then write tombstones and deletions together unless one of
+    // the records changed in between.
+    for (let attempt = 0; attempt < 32; attempt++) {
+      const seen = await this.database.commerceInboxRecords.bulkGet(keys)
+      const authored: string[] = []
+      for (const row of seen) {
+        if (!row || row.deleted) continue
+        const projection = await this.open<InboxProjection>(
+          row.value,
+          row.logicalId
+        )
+        if (projectionIdentity(projection).author === author)
+          authored.push(row.id)
+      }
+      const committed = await this.database.transaction(
+        "rw",
+        this.database.commerceInboxRecords,
+        this.database.commerceInboxDeletions,
+        async () => {
+          this.assertCurrent()
+          const current = await this.database.commerceInboxRecords.bulkGet(keys)
+          if (
+            current.some(
+              (row, index) => revision(row) !== revision(seen[index])
+            )
+          )
+            return false
+          await this.database.commerceInboxDeletions.bulkPut(
+            ids
+              .filter((id) => /^[0-9a-f]{64}$/.test(id))
+              .map((logicalId) => ({
+                id: this.key(`${author}:${logicalId}`),
+                accountPubkey: this.principal,
+                logicalId,
+                author,
+                observedAt: Date.now(),
+              }))
+          )
+          for (const id of authored)
+            await this.database.commerceInboxRecords.update(id, {
+              deleted: true,
+            })
+          this.assertCurrent()
+          return true
+        }
+      )
+      if (committed) return
     }
-    this.assertCurrent()
+    throw new Error("Inbox record changed concurrently; retry the deletion")
   }
   /** Encrypt first; atomically replace each legacy row. Restart repeats safely. */
   async migrateLegacy(): Promise<void> {

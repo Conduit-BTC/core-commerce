@@ -16,15 +16,12 @@ import type {
   PendingOwnerRelayListDistribution,
 } from "./model"
 import type { RelayPreference } from "./relay-list-codec"
-import { HEX_64 as HEX_PUBKEY } from "../kernel/hex"
+import { normalizeHexPubkey } from "../kernel/pubkey"
 
 export function normalizeOwnerRelayListPubkey(
   pubkey: string
 ): NormalizedOwnerRelayListPubkey | null {
-  const normalized = pubkey.trim().toLowerCase()
-  return HEX_PUBKEY.test(normalized)
-    ? (normalized as NormalizedOwnerRelayListPubkey)
-    : null
+  return normalizeHexPubkey(pubkey) as NormalizedOwnerRelayListPubkey | null
 }
 
 export function cloneRecord(
@@ -107,16 +104,11 @@ export interface OwnerRelayListResolution {
   observation: OwnerRelayListObservation
 }
 
-export function cloneOwnerEventEvidence(
-  evidence: OwnerRelayListEventEvidence
-): OwnerRelayListEventEvidence {
-  return { ...structuredClone(evidence), signedEvent: evidence.signedEvent }
-}
-
-export function cloneOwnerPendingDistribution(
-  pending: PendingOwnerRelayListDistribution
-): PendingOwnerRelayListDistribution {
-  return { ...structuredClone(pending), signedEvent: pending.signedEvent }
+/** A deep copy that keeps the signed event object, and so its verification. */
+export function cloneKeepingSignedEvent<
+  T extends { signedEvent: SignedPublicNostrEvent },
+>(value: T): T {
+  return { ...structuredClone(value), signedEvent: value.signedEvent }
 }
 
 export function toSignedOwnerRelayListEvent(
@@ -172,12 +164,12 @@ export function resolutionFromRecord(
     state: facts.state,
     preferences: usable ? structuredClone(usable.preferences) : [],
     stale: facts.stale,
-    current: current ? cloneOwnerEventEvidence(current) : undefined,
+    current: current ? cloneKeepingSignedEvent(current) : undefined,
     lastUsable: record.lastUsable
-      ? cloneOwnerEventEvidence(record.lastUsable)
+      ? cloneKeepingSignedEvent(record.lastUsable)
       : undefined,
     pendingDistribution: record.pendingDistribution
-      ? cloneOwnerPendingDistribution(record.pendingDistribution)
+      ? cloneKeepingSignedEvent(record.pendingDistribution)
       : undefined,
     lookup: { ...record.latestLookup },
     observation,

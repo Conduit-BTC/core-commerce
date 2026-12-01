@@ -1,4 +1,5 @@
 import { EVENT_KINDS } from "./kinds"
+import { normalizeHexPubkey } from "./pubkey"
 
 const PROFILE_FIELD_KEYS = new Map<string, string>([
   ["name", "name"],
@@ -35,12 +36,6 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function hasText(value: unknown): boolean {
   return typeof value === "string" && value.trim().length > 0
-}
-
-export function normalizeHexPubkey(value: string | undefined): string | null {
-  const trimmed = value?.trim().toLowerCase()
-  if (!trimmed || !/^[0-9a-f]{64}$/.test(trimmed)) return null
-  return trimmed
 }
 
 export function countMeaningfulProfileFields(

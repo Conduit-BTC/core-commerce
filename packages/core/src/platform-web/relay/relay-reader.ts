@@ -18,6 +18,12 @@ import {
   normalizeSecureOrIsolatedE2eRelayUrls,
 } from "../../engine/runtime/relay-settings"
 import { tryNormalizeRelayUrl } from "../../protocol/network"
+import type {
+  PublicRelayReadDiagnosticsResult,
+  PublicRelayReadOutcome,
+  PublicRelayReadResult,
+  PublicRelayReadSourceStatus,
+} from "../../protocol/network/relay-results"
 import {
   isRelayRateLimited,
   partitionByHealth,
@@ -175,6 +181,12 @@ export interface PublicRelayReadOptions {
   signal?: AbortSignal
   /** Preserve one search relay's response order through verification and limiting. */
   preserveEventOrder?: boolean
+  /**
+   * Each event a relay sends that matches the filter, as it arrives, before
+   * any signature check: the caller verifies what it uses. Lets a caller
+   * act on an event a relay sent before the read ends or is cancelled.
+   */
+  onCandidateEvent?: (event: SignedPublicNostrEvent) => void
   /** Cumulative verified observations after each relay finishes; not final coverage. */
   onProgress?: (result: PublicRelayReadResult) => void
   /** Per-source discovery over the same executor and coverage snapshots. */
@@ -189,72 +201,10 @@ interface PublicRelayReadProgress {
   result?: PublicRelayReadResult
 }
 
-type PublicRelayReadOutcome =
-  | "eose"
-  | "closed"
-  | "auth_required"
-  | "rejected"
-  | "rate_limited"
-  | "disconnected"
-  | "connect_timeout"
-  | "timeout"
-  | "cancelled"
-  | "malformed"
-  | "resource_limit"
-  | "verification_failed"
-  | "unavailable"
-export interface PublicRelayReadSourceStatus {
-  /** False for a required source omitted before I/O; attempt sets stay factual. */
-  attempted?: false
-  relayUrl: string
-  status: "success" | "partial" | "failed"
-  /** Distinct verified event ids selected from this source; copies are counted separately. */
-  eventCount: number
-  /** Structurally matching events rejected by id or signature verification. */
-  rejectedEventCount?: number
-  malformedEventCount?: number
-  duplicateEventCount?: number
-  unusableEventCount?: number
-  eoseReceived?: boolean
-  outcome?: PublicRelayReadOutcome
-  /** Content-free rejection category; never retain the relay message. */
-  failureReason?: "rate_limited"
-}
-
-export interface PublicRelayReadResult {
-  events: VerifiedNostrEvent[]
-  relays: PublicRelayReadSourceStatus[]
-  eventSourceRelayUrls?: Record<string, string[]>
-  /** Actual I/O attempts, distinct from policy/health-suppressed candidates. */
-  attemptedRelayUrls?: string[]
-  requestedRelayUrls?: string[]
-  readCoverage?: "complete" | "partial" | "unavailable" | "cancelled"
-  phase?: "progressive" | "terminal"
-  startedAt?: number
-  observedAt?: number
-  /** Fresh within this operation only; domain caches decide stale/conflicting. */
-  freshness?: "current"
-  /** A bounded relay plan never establishes global absence. */
-  globalAbsence?: false
-  /**
-   * Exact relays that passed final source-policy admission and consumed this
-   * completed read's bounded attempt budget. Older injected adapters may omit
-   * this field; coverage callers must then fall back to their requested plan.
-   */
-  admittedRelayUrls?: string[]
-  /**
-   * True only when every returned event completed id and Schnorr verification
-   * through this module's bounded worker-backed pipeline.
-   */
-}
-
-export interface PublicRelayReadDiagnosticsResult extends Partial<PublicRelayReadResult> {
-  events: VerifiedNostrEvent[]
-  attemptedRelayUrls: string[]
-  successfulRelayUrls: string[]
-  failedRelayUrls: string[]
-  /** Relays whose response reached the filter limit and may be truncated. */
-  cappedRelayUrls?: string[]
+export type {
+  PublicRelayReadDiagnosticsResult,
+  PublicRelayReadResult,
+  PublicRelayReadSourceStatus,
 }
 
 const MAX_CONCURRENT_RELAY_READS = 8
@@ -688,6 +638,7 @@ function readRelayEvents(
     | "maxEventsPerRelay"
     | "maxBytesPerRelay"
     | "shouldContinue"
+    | "onCandidateEvent"
   > = {}
 ): Promise<{
   events: RawNostrEvent[]
@@ -831,6 +782,7 @@ function readRelayEvents(
             (eventLimit === null || events.length < rawFrameLimit)
           ) {
             events.push(raw)
+            bounds.onCandidateEvent?.(raw)
           } else if (!validateEvent(raw)) {
             malformedEventCount += 1
           } else {
@@ -974,6 +926,7 @@ async function fetchEventsFromRelay(
     | "maxFramesPerRelay"
     | "maxEventsPerRelay"
     | "maxBytesPerRelay"
+    | "onCandidateEvent"
   >,
   rateLimitedAtPlan = false
 ): Promise<FetchEventsFromRelayResult | null> {

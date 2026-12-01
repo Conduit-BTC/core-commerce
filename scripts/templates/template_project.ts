@@ -1,13 +1,15 @@
 // Generates a template project: a standalone app made from one of the
-// monorepo's apps, with the component kit copied in and core as a built
-// package. Shared by the shop template (create_shop.ts, from the buyer app)
-// and the seller template (create_sell.ts, from the seller app); check
-// both with `bun run template:check`.
+// template sources (templates/shop, templates/sell), with the component kit
+// copied in and core as a built package. The template sources are full apps
+// that build inside the monorepo; Conduit's own apps are made from them too
+// (scripts/conduit/make_apps.ts). Shared by the shop template
+// (create_shop.ts) and the seller template (create_sell.ts); check both with
+// `bun run template:check`.
 //
 // What it writes, for a template spec (SHOP, SELL below):
-// - the app (tracked and new files), without what the spec's appLeftOut
-//   lists: test fixtures, monorepo build files, monorepo-only dotenv modes,
-//   Conduit artwork;
+// - the template source (tracked and new files), without its standalone/
+//   folder, the files standalone/ replaces and what the spec's sourceLeftOut
+//   lists (monorepo-only dotenv modes and workbench config);
 // - packages/ui/src as src/ui (and the Tailwind preset beside it), with every
 //   @conduit/ui import rewritten to a relative path, without Conduit's legal
 //   pages;
@@ -15,10 +17,11 @@
 // - packages/core/dist as vendor/conduit-core/dist, without source maps, and
 //   a package.json whose exports point at it, installed with a file:
 //   dependency;
-// - the template's own files (templates/<id>) on top (AGENTS.md, README.md,
-//   .env.example, the standalone build files, the store settings,
-//   index.html, neutral icons and placeholder legal pages); its package.json
-//   gets the spec's package name and the app's and the kit's dependencies.
+// - templates/<id>/standalone on top: the files whose standalone form
+//   differs from the monorepo form (package.json, tsconfig.json,
+//   vite.config.ts, tailwind.config.js, src/vite-env.d.ts, .gitignore); its
+//   package.json gets the spec's package name and the template source's and
+//   the kit's dependencies.
 // The output directory must be outside the repository and absent or empty.
 // Core must be built first (bun run --filter @conduit/core build).
 import { execFileSync } from "node:child_process"
@@ -46,52 +49,44 @@ export interface TemplateSpec {
   id: string
   /** What the project is, in messages and the vendored core's manifest. */
   title: string
-  /** The monorepo app the project is made from. */
-  app: string
-  /** The template's own files, copied on top of the app. */
-  overlay: string
-  /** The store-settings file; the overlay must provide it (generic values). */
+  /** The template source: the app, in its monorepo form. */
+  source: string
+  /** The standalone forms of the source's monorepo files, copied on top. */
+  standalone: string
+  /** The store-settings file; the source must provide it (generic values). */
   configFile: string
   /** The generated project's package name. */
   packageName: string
-  /** Paths under the app that the generated project does not get. */
-  appLeftOut: Array<[RegExp, string]>
+  /** Paths under the source that the generated project does not get. */
+  sourceLeftOut: Array<[RegExp, string]>
 }
+
+const MONOREPO_MODES: [RegExp, string] = [
+  /^\.env\.(mainnet|prod-relays|production)$/,
+  "monorepo dev and CI modes",
+]
 
 export const SHOP: TemplateSpec = {
   id: "shop",
   title: "shop template",
-  app: "apps/market",
-  overlay: "templates/shop",
+  source: "templates/shop",
+  standalone: "templates/shop/standalone",
   configFile: "shop.config.ts",
   packageName: "my-shop",
-  appLeftOut: [
-    [/^src\/test-fixtures\//, "browser-test harness pages"],
+  sourceLeftOut: [
     [/^vite\.ui\.config\.ts$/, "component workbench config (monorepo only)"],
-    [/^\.env\.(mainnet|prod-relays|production)$/, "monorepo dev and CI modes"],
-    [
-      /^(package\.json|tsconfig\.json|vite\.config\.ts|tailwind\.config\.js)$/,
-      "replaced by templates/shop",
-    ],
-    [/^public\/images\/logo\/logo-full-bg\.svg$/, "Conduit logo artwork"],
+    MONOREPO_MODES,
   ],
 }
 
 export const SELL: TemplateSpec = {
   id: "sell",
   title: "seller template",
-  app: "apps/merchant",
-  overlay: "templates/sell",
+  source: "templates/sell",
+  standalone: "templates/sell/standalone",
   configFile: "sell.config.ts",
   packageName: "my-shop-seller",
-  appLeftOut: [
-    [/^\.env\.(mainnet|prod-relays|production)$/, "monorepo dev and CI modes"],
-    [
-      /^(package\.json|tsconfig\.json|vite\.config\.ts|tailwind\.config\.js)$/,
-      "replaced by templates/sell",
-    ],
-    [/^public\/images\/logo\/logo-full-bg\.svg$/, "Conduit logo artwork"],
-  ],
+  sourceLeftOut: [MONOREPO_MODES],
 }
 
 export const TEMPLATES: Record<string, TemplateSpec> = {
@@ -105,7 +100,7 @@ function kitLeftOut(spec: TemplateSpec): Array<[RegExp, string]> {
     [/^vite-env\.d\.ts$/, "kit's own env typing (the app's covers it)"],
     [
       /^(legal\/versions\/.*|components\/(ProductLegalVersion\.ts|ProductLegalPageLayout\.tsx|ProductPrivacyPolicy\.tsx|ProductTermsOfService\.tsx))$/,
-      `Conduit's legal pages (${spec.overlay} has placeholders)`,
+      `Conduit's legal pages (${spec.source} has placeholders)`,
     ],
   ]
 }
@@ -161,7 +156,7 @@ function fail(message: string): never {
   process.exit(1)
 }
 
-function listFiles(root: string): Rel[] {
+export function listFiles(root: string): Rel[] {
   // Tracked and new (not ignored) files: the working tree, without build
   // output or installed packages, in a stable order.
   const out = execFileSync(
@@ -176,7 +171,7 @@ function listFiles(root: string): Rel[] {
     .sort()
 }
 
-function walk(root: string, skip: readonly string[] = []): Rel[] {
+export function walk(root: string, skip: readonly string[] = []): Rel[] {
   const files: Rel[] = []
   const visit = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true }).sort(
@@ -420,26 +415,31 @@ export function createTemplate(spec: TemplateSpec, out: string): void {
     else writeFileSync(path, text)
   }
 
-  // 1. The app.
-  const appRoot = join(repo, spec.app)
-  for (const file of listFiles(spec.app)) {
-    const reason = leftOut(file, spec.appLeftOut)
+  // 1. The template source, without standalone/ and the files it replaces.
+  const sourceRoot = join(repo, spec.source)
+  const sourceFiles = listFiles(spec.source)
+  const standaloneFiles = listFiles(spec.standalone)
+  if (!sourceFiles.includes(spec.configFile))
+    fail(`${spec.source} has no ${spec.configFile}`)
+  for (const file of sourceFiles) {
+    if (file.startsWith("standalone/")) continue // step 4
+    const reason = standaloneFiles.includes(file)
+      ? `monorepo forms (replaced by ${spec.standalone})`
+      : leftOut(file, spec.sourceLeftOut)
     if (reason) {
       dropped.set(reason, (dropped.get(reason) ?? 0) + 1)
       continue
     }
-    const source = join(appRoot, file)
-    const text = isText(file)
-      ? renameKitMentions(
-          rewriteImports(
-            readFileSync(source, "utf8"),
-            source,
-            join(out, file),
-            out,
-            appRoot
+    const source = join(sourceRoot, file)
+    // Markdown (AGENTS.md, README.md) is copied as written: its imports are
+    // examples for the generated project.
+    const raw = isText(file) ? readFileSync(source, "utf8") : null
+    const text =
+      raw === null || file.endsWith(".md")
+        ? raw
+        : renameKitMentions(
+            rewriteImports(raw, source, join(out, file), out, sourceRoot)
           )
-        )
-      : null
     put(file, text, source)
     count("app", text)
   }
@@ -529,41 +529,36 @@ export function createTemplate(spec: TemplateSpec, out: string): void {
   put(`${CORE_OUT}/package.json`, vendorText, "")
   count("core", vendorText)
 
-  // 4. The template's own files on top; its package.json gets the package
-  // name and the dependencies.
-  const appManifest = readJson(join(appRoot, "package.json"))
+  // 4. The standalone forms on top; package.json gets the package name and
+  // the dependencies.
+  const sourceManifest = readJson(join(sourceRoot, "package.json"))
   const kitManifest = readJson(join(repo, "packages/ui/package.json"))
   const typescript: Record<string, [string, string]> = {
     "@typescript/native": ["typescript", "^7.0.2"],
   }
-  const templateRoot = join(repo, spec.overlay)
-  const overlayFiles = listFiles(spec.overlay)
-  // The app's own store settings carry its owner's values; the overlay's
-  // generic copy replaces them.
-  if (!overlayFiles.includes(spec.configFile))
-    fail(`${spec.overlay} has no ${spec.configFile}`)
-  for (const file of overlayFiles) {
-    const source = join(templateRoot, file)
+  const standaloneRoot = join(repo, spec.standalone)
+  for (const file of standaloneFiles) {
+    const source = join(standaloneRoot, file)
     let text = isText(file) ? readFileSync(source, "utf8") : null
     if (file === "package.json") {
       const manifest = { name: spec.packageName, ...readJson(source) }
-      // The overlay's own dependencies (its scripts') come first; the app's
-      // and the kit's versions win.
+      // The standalone manifest's own dependencies (its scripts') come
+      // first; the source's and the kit's versions win.
       manifest.dependencies = sortedRecord({
         ...(manifest.dependencies as Record<string, string>),
         ...withoutWorkspace(kitManifest.dependencies),
-        ...withoutWorkspace(appManifest.dependencies),
+        ...withoutWorkspace(sourceManifest.dependencies),
         "@conduit/core": `file:./${CORE_OUT}`,
       })
       manifest.devDependencies = sortedRecord({
         ...(manifest.devDependencies as Record<string, string>),
         ...withoutWorkspace(kitManifest.devDependencies, typescript),
-        ...withoutWorkspace(appManifest.devDependencies, typescript),
+        ...withoutWorkspace(sourceManifest.devDependencies, typescript),
       })
       text = `${JSON.stringify(manifest, null, 2)}\n`
     }
     put(file, text, source)
-    count("template", text)
+    count("standalone", text)
   }
 
   const forbidden = [...findForbidden(out), ...findVendorEscapes(out)]
@@ -573,11 +568,11 @@ export function createTemplate(spec: TemplateSpec, out: string): void {
   const title = spec.title[0]!.toUpperCase() + spec.title.slice(1)
   console.log(`${title} written to ${out}`)
   for (const [part, label] of [
-    ["app", `app (${spec.app})`],
+    ["app", `template source (${spec.source})`],
     ["kit", `component kit (${KIT} -> ${KIT_OUT})`],
     ["core", `built core (${CORE}/dist -> ${CORE_OUT})`],
     ["relay", `local relay (${LOCAL_RELAY} -> scripts/local-relay.ts)`],
-    ["template", `template files (${spec.overlay})`],
+    ["standalone", `standalone forms (${spec.standalone})`],
   ] as const) {
     const entry = written.get(part) ?? { files: 0, lines: 0 }
     console.log(`  ${label}: ${entry.files} files, ${entry.lines} text lines`)

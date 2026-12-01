@@ -4,6 +4,7 @@ import type {
   NetworkPreferenceRelayOutcome,
 } from "./model"
 import { summarizeAccountNetworkReadback } from "./account-network-evidence"
+import { assertTimestamp } from "./account-network-local-state"
 
 interface NetworkPreferencePublishObservation {
   relayUrl: string
@@ -44,12 +45,6 @@ const READBACK_STRENGTH: Record<NetworkPreferenceReadbackStatus, number> = {
   observed: 3,
 }
 
-function assertTimestamp(value: number): void {
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new Error("Network preference observation time must be valid")
-  }
-}
-
 function indexObservations<T extends { relayUrl: string }>(
   observations: readonly T[] | undefined,
   plannedRelayUrls: ReadonlySet<string>,
@@ -73,7 +68,7 @@ export function applyNetworkPreferenceDistributionOutcomes(
   outcomes: readonly NetworkPreferenceRelayOutcome[],
   update: NetworkPreferenceDistributionOutcomeUpdate
 ): NetworkPreferenceRelayOutcome[] {
-  assertTimestamp(update.observedAt)
+  assertTimestamp(update.observedAt, "Network preference observedAt")
   const plannedRelayUrls = new Set(outcomes.map((outcome) => outcome.relayUrl))
   if (plannedRelayUrls.size !== outcomes.length) {
     throw new Error("Network preference distribution plan must be unique")

@@ -43,7 +43,10 @@ export default [
     },
   },
   {
-    files: ["apps/*/src/**/*.{ts,tsx,js,jsx}"],
+    files: [
+      "templates/*/src/**/*.{ts,tsx,js,jsx}",
+      "conduit/*/src/**/*.{ts,tsx,js,jsx}",
+    ],
     linterOptions: { reportUnusedDisableDirectives: "error" },
     rules: {
       "no-restricted-syntax": [

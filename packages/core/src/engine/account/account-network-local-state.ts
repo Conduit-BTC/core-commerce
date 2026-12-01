@@ -298,12 +298,18 @@ export function subscribeAccountNetworkLocalState(
   const subscription = observeAccountNetworkLocalStateRow(
     normalizedPubkey
   ).subscribe({
-    next: (record) =>
-      observer.onChange(
-        record
+    next: (record) => {
+      let state: AccountNetworkLocalState | undefined
+      try {
+        state = record
           ? normalizeAccountNetworkLocalState(record, normalizedPubkey)
           : undefined
-      ),
+      } catch (error) {
+        observer.onError(error)
+        return
+      }
+      observer.onChange(state)
+    },
     error: (error) => observer.onError(error),
   })
   return () => subscription.unsubscribe()

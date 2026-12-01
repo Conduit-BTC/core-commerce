@@ -10,6 +10,7 @@ export {
 } from "./engine/account/account-network-mutation"
 export { readLatestFollowLists } from "./engine/account/follows"
 export {
+  __resetPrivateInboxSetupForTests,
   defaultPrivateInboxRelayUrls,
   ensurePrivateInbox,
   type EnsurePrivateInboxDependencies,
@@ -91,6 +92,7 @@ export {
   type PublishMerchantOrderMessageResult,
 } from "./engine/merchant/merchant-order-publish"
 export {
+  acceptMerchantOrderForWalletPayment,
   publishMerchantWalletPaymentConfirmation,
   verifyMerchantPaymentCandidates,
 } from "./engine/merchant/merchant-payment-verification"
@@ -132,10 +134,7 @@ export {
   RelayPublishDiagnosticsError,
 } from "./engine/runtime/relay-publish"
 export { authorizeCurrentCheckoutItems } from "./engine/shop/checkout-authorization"
-export {
-  findCheckoutOrderRecoveryForPurchase,
-  resolveCheckoutOrderAttempt,
-} from "./engine/shop/checkout-session/order-attempt"
+export { findCheckoutOrderRecoveryForPurchase } from "./engine/shop/checkout-session/order-attempt"
 export { payCheckoutNow } from "./engine/shop/checkout-session/pay-now"
 export { placeCheckoutOrder } from "./engine/shop/checkout-session/place-order"
 export type {
@@ -261,7 +260,7 @@ export {
   getCartPublicZapPolicy,
   groupCartPurchases,
 } from "./protocol/cart/cart-model"
-export type { CartPurchaseClaim } from "./protocol/cart/cart-repository-rules"
+export type { CartPurchaseBatches } from "./protocol/cart/cart-repository-rules"
 export { hasExactLiveProductAvailabilityEvidence } from "./protocol/catalog/commerce-read-model"
 export { evaluateListingAvailability } from "./protocol/catalog/listing-availability"
 export type {
@@ -286,6 +285,7 @@ export {
   type OrderStockAdjustment,
 } from "./protocol/catalog/product-stock"
 export {
+  checkoutMessageText,
   deriveCheckoutAutoZapState,
   deriveCheckoutEligibility,
 } from "./protocol/checkout/checkout-eligibility"
@@ -351,11 +351,12 @@ export { parseRelayListEvent } from "./protocol/network/relay-list-events"
 export { deriveBuyerOrderActions } from "./protocol/orders/buyer-order-actions"
 export type { MerchantPendingInvoice } from "./protocol/orders/merchant-invoice-rules"
 export { matchesMerchantOrderAcceptance } from "./protocol/orders/merchant-order-acceptance"
-export type { MerchantPaymentConfirmationTarget } from "./protocol/orders/merchant-order-action-view"
 export {
-  getMerchantOrderDeliveryRecipients,
-  type PublishMerchantOrderMessageInput,
-} from "./protocol/orders/merchant-order-delivery"
+  getOrderItemPriceBindingError,
+  suggestOrderInvoiceAmountSats,
+} from "./protocol/orders/order-price-binding"
+export type { MerchantPaymentConfirmationTarget } from "./protocol/orders/merchant-order-action-view"
+export type { PublishMerchantOrderMessageInput } from "./protocol/orders/merchant-order-delivery"
 export {
   canMerchantIssueOrderInvoice,
   getMerchantConversationQueue,
@@ -446,5 +447,5 @@ export {
   shippingPolicyQuoteSchema,
 } from "./protocol/shipping/shipping-policy-quote"
 export { useBtcUsdRate, useDisplayBtcUsdRate } from "./react/useBtcUsdRate"
-export type { InboxDeclarationStatus } from "./react/useInboxDeclaration"
+export type { InboxDeclarationStatus } from "./protocol/messaging/inbox-declaration-resolution"
 export { getNwcUriFingerprint } from "./wallets/nwc/nwc"

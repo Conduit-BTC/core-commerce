@@ -5,17 +5,31 @@ import {
 } from "../../platform-web/storage-dexie/merchant-acceptance-privacy"
 import { verifySignedEventBatches } from "../../platform-web/relay/relay-reader"
 import { merchantOrderAcceptanceBindings } from "../../protocol/orders/merchant-order-acceptance-bindings"
-import { matchesMerchantOrderAcceptance } from "../../protocol/orders/merchant-order-acceptance"
+import {
+  isInventoryPublicationPending,
+  matchesMerchantOrderAcceptance,
+} from "../../protocol/orders/merchant-order-acceptance"
 import type { MerchantInventoryAcceptedOrder } from "../../db"
-import { normalizeCurrencyIdentity } from "../../protocol/pricing"
+import {
+  normalizeCurrencyIdentity,
+  type PricingRateInput,
+} from "../../protocol/pricing"
+import {
+  getOrderItemPriceBindingError,
+  getOrderSubtotalBindingError,
+} from "../../protocol/orders/order-price-binding"
 import { recoverMerchantInventoryProduct } from "./merchant-inventory-recovery"
 import {
   orderSchema,
   type OrderSchema,
 } from "../../protocol/orders/order-schema"
 import type { ProductSchema } from "../../protocol/catalog/product-schema"
+import type { CommerceProductRecord } from "../../protocol/catalog/product-selection"
+import type { ProductStockDecision } from "../../protocol/catalog/product-stock"
 import { parseProductEvent } from "../../protocol/catalog/product-event"
 import { getAccountSigner } from "../account/session-signer"
+import { getProductsByIds } from "../catalog/commerce"
+import { withMerchantStockLock } from "./product-stock"
 import { waitForVisibleDocument } from "../../platform-web/signers/interactive-signer"
 import {
   compareReplaceableEventFrontiers,
@@ -30,14 +44,17 @@ import {
   type MerchantInventoryPriorStockAdjustment,
 } from "../../platform-web/storage-dexie/merchant-inventory"
 import {
+  bulkGetMerchantInventoryProductRows,
   getMerchantInventoryAcceptedOrderRowByOrderId,
   getMerchantInventoryAcceptedOrderRowForOrder,
-  getMerchantInventoryProductRowForOrderItem,
   withDefaultDatabase,
 } from "../../platform-web/storage-dexie/merchant-inventory-default-database"
-import { loadCachedProductTombstoneRowsByMerchantPubkey } from "../../platform-web/storage-dexie/product-tombstone-repository"
+import {
+  loadCachedProductTombstoneRowsByMerchantPubkey,
+  productDeletionEvidenceKey,
+} from "../../platform-web/storage-dexie/product-tombstone-repository"
 
-interface MerchantOrderAcceptanceSession {
+export interface MerchantOrderAcceptanceSession {
   merchantPubkey: string
   authenticatedPubkey: string | null
   shouldContinue: () => boolean
@@ -133,6 +150,18 @@ export async function readMerchantAcceptedOrder(input: {
   return saved
 }
 
+/** Whether a listing revision the accepted order's stock left is still undelivered. */
+export async function hasUnpublishedAcceptedInventory(
+  accepted: Pick<MerchantInventoryAcceptedOrder, "items">
+): Promise<boolean> {
+  const products = await bulkGetMerchantInventoryProductRows(
+    accepted.items.map((item) => item.productCoordinate)
+  )
+  return products.some((product) =>
+    product?.publicationJobs.some(isInventoryPublicationPending)
+  )
+}
+
 /** Cancel releases the order's accepted stock on this device; reopen reserves it again. */
 export async function moveMerchantOrderStock(
   input: MerchantOrderAcceptanceSession & {
@@ -186,6 +215,10 @@ export async function acceptMerchantOrder(
     order: OrderSchema
     products: readonly ProductSchema[]
     priorStockAdjustments?: readonly MerchantInventoryPriorStockAdjustment[]
+    /** Required to check the sats quote of fiat-priced lines. */
+    pricingRate?: PricingRateInput
+    /** The merchant chose to accept the buyer's price below the listing. */
+    buyerQuoteAccepted?: boolean
   }
 ) {
   assertSession(input)
@@ -205,9 +238,23 @@ export async function acceptMerchantOrder(
       throw new Error("Order ID has conflicting accepted terms.")
     return { replayed: true, order: previous }
   }
+  const subtotalError = getOrderSubtotalBindingError(order)
+  if (subtotalError) throw new Error(subtotalError)
+  // The checks read each product row once (here) and the tombstones once (at
+  // first use). The stock transaction reads both again and refuses a changed
+  // terms baseline or deletion evidence stored meanwhile.
+  const coordinates = [...new Set(order.items.map((item) => item.productId))]
+  const committedRows = new Map(
+    (await bulkGetMerchantInventoryProductRows(coordinates)).map(
+      (row, index) => [coordinates[index]!, row]
+    )
+  )
+  let tombstones:
+    | Awaited<ReturnType<typeof loadCachedProductTombstoneRowsByMerchantPubkey>>
+    | undefined
   const items: MerchantInventoryOrderItem[] = []
   for (const item of order.items) {
-    const committed = await getMerchantInventoryProductRowForOrderItem(item)
+    const committed = committedRows.get(item.productId)
     const observed = strongestObservedProduct(input.products, item.productId)
     if (
       committed &&
@@ -227,7 +274,7 @@ export async function acceptMerchantOrder(
       throw new Error(
         "A newer independent product revision needs inventory reconciliation."
       )
-    const tombstones = await loadCachedProductTombstoneRowsByMerchantPubkey(
+    tombstones ??= await loadCachedProductTombstoneRowsByMerchantPubkey(
       input.merchantPubkey
     )
     const source = committed?.signedProductEvent ?? observed
@@ -259,26 +306,36 @@ export async function acceptMerchantOrder(
       throw new Error(
         "Order source currency does not match its normalized currency."
       )
-    // Explicit merchant acceptance honors the original order quote. Current
-    // listing metadata remains the stock projection baseline, not a repricing.
-    const recovery = await withDefaultDatabase(
-      recoverMerchantInventoryProduct,
-      {
-        productCoordinate: product.id,
-        merchantPubkey: input.merchantPubkey,
-        signedProductEvent: source,
-        authenticatedPubkey: input.authenticatedPubkey,
-        shouldContinue: input.shouldContinue,
-      }
+    // The buyer's quote is honored only at or above the signed listing price,
+    // unless the merchant explicitly accepts it; it is never repriced.
+    const priceBindingError = getOrderItemPriceBindingError(
+      item,
+      product,
+      input.pricingRate ?? null,
+      { buyerQuoteAccepted: input.buyerQuoteAccepted }
     )
-    if (recovery.state === "unsafe_conflict")
-      throw new Error(
-        "Known inventory evidence needs reconciliation before accepting this product."
+    if (priceBindingError) throw new Error(priceBindingError)
+    if (!committed) {
+      const recovery = await withDefaultDatabase(
+        recoverMerchantInventoryProduct,
+        {
+          productCoordinate: product.id,
+          merchantPubkey: input.merchantPubkey,
+          signedProductEvent: source,
+          authenticatedPubkey: input.authenticatedPubkey,
+          shouldContinue: input.shouldContinue,
+        }
       )
-    if (recovery.product.sourceProductEvent.id !== productTermsEventId)
-      throw new Error(
-        "The product changed during acceptance. Review it and try again."
-      )
+      if (recovery.state === "unsafe_conflict")
+        throw new Error(
+          "Known inventory evidence needs reconciliation before accepting this product."
+        )
+      if (recovery.product.sourceProductEvent.id !== productTermsEventId)
+        throw new Error(
+          "The product changed during acceptance. Review it and try again."
+        )
+      committedRows.set(item.productId, recovery.product)
+    }
     items.push({
       productCoordinate: item.productId,
       method: "ordinary",
@@ -308,5 +365,81 @@ export async function acceptMerchantOrder(
     },
     items,
     priorStockAdjustments: input.priorStockAdjustments,
+    deletionEvidence: productDeletionEvidenceKey(tombstones ?? []),
+  })
+}
+
+/** Reads listings by coordinate; `getProductsByIds` and its test overrides fit. */
+type ReadProducts = (
+  productIds: string[],
+  options: NonNullable<Parameters<typeof getProductsByIds>[1]>
+) => Promise<{ data: readonly CommerceProductRecord[] }>
+
+/**
+ * Accept the order on this device, as Accept order, Confirm payment and the
+ * automatic payment check do: a product with no inventory row here is read
+ * again for its freshest listing, the stock decisions saved for the order
+ * count, and acceptance runs under the stock lock.
+ */
+export async function acceptMerchantOrderOnDevice(
+  input: MerchantOrderAcceptanceSession & {
+    order: OrderSchema
+    /** The order's listings already read. */
+    orderProducts: readonly CommerceProductRecord[]
+    pricingRate?: PricingRateInput
+    decisions: {
+      getPersisted(
+        merchantPubkey: string,
+        orderId: string,
+        productAddressId: string
+      ): ProductStockDecision | null
+    }
+    buyerQuoteAccepted?: boolean
+    getProductsByIds?: ReadProducts
+  }
+) {
+  const { merchantPubkey: pubkey, authenticatedPubkey, order } = input
+  const productIds = [...new Set(order.items.map((item) => item.productId))]
+  const inventory = await bulkGetMerchantInventoryProductRows(productIds)
+  const unresolved = productIds.filter((_, index) => !inventory[index])
+  const resolved = unresolved.length
+    ? await (input.getProductsByIds ?? getProductsByIds)(unresolved, {
+        includeMarketHidden: true,
+        accountPubkey: pubkey,
+        authenticatedPubkey,
+        shouldContinue: input.shouldContinue,
+      })
+    : null
+  return withMerchantStockLock(pubkey, () => {
+    const priorStockAdjustments = productIds.flatMap((productCoordinate) => {
+      const decision = input.decisions.getPersisted(
+        pubkey,
+        order.id,
+        productCoordinate
+      )
+      if (!decision || decision.kind === "declined") return []
+      if (!decision.adjustment)
+        throw new Error("The saved order stock decision needs review.")
+      return [
+        {
+          productCoordinate,
+          quantity: decision.adjustment.quantity,
+          shortfall: decision.adjustment.shortfall,
+          targetMode: decision.adjustment.targetMode,
+        },
+      ]
+    })
+    return acceptMerchantOrder({
+      merchantPubkey: pubkey,
+      authenticatedPubkey,
+      shouldContinue: input.shouldContinue,
+      order,
+      products: [...input.orderProducts, ...(resolved?.data ?? [])].map(
+        (record) => record.product
+      ),
+      priorStockAdjustments,
+      pricingRate: input.pricingRate,
+      buyerQuoteAccepted: input.buyerQuoteAccepted,
+    })
   })
 }

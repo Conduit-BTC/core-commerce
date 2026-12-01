@@ -30,11 +30,11 @@ import {
   type PublishWithPlannerResult,
 } from "../runtime/relay-publish"
 import {
+  applyOwnerRelayTransportAuthority,
   getCommerceWriteRelayUrls,
   normalizeOwnerSelectedRelayUrls,
-  normalizeSecureOrIsolatedE2eRelayUrls,
 } from "../runtime/relay-settings"
-import { normalizeRelayUrl, tryNormalizeRelayUrl } from "../../protocol/network"
+import { normalizeRelayUrl } from "../../protocol/network"
 import {
   buildShopperPresetsDocument,
   byteLength,
@@ -132,33 +132,6 @@ async function readShopperRelayAuthority(
     }
     return null
   }
-}
-
-function applyShopperRelayTransportAuthority(
-  relayUrls: readonly string[],
-  ownerSelectedRelayUrls: readonly string[]
-): string[] {
-  const ownerSelected = new Set(
-    normalizeOwnerSelectedRelayUrls(ownerSelectedRelayUrls)
-  )
-  const remotelyEligible = new Set(
-    normalizeSecureOrIsolatedE2eRelayUrls(relayUrls)
-  )
-  const accepted: string[] = []
-  const seen = new Set<string>()
-  for (const rawRelayUrl of relayUrls) {
-    const normalized = tryNormalizeRelayUrl(rawRelayUrl)
-    if (!normalized.ok || seen.has(normalized.url)) continue
-    if (
-      !remotelyEligible.has(normalized.url) &&
-      !ownerSelected.has(normalized.url)
-    ) {
-      continue
-    }
-    seen.add(normalized.url)
-    accepted.push(normalized.url)
-  }
-  return accepted
 }
 
 function secureRandomBytes(length: number): Uint8Array {
@@ -282,7 +255,7 @@ export async function fetchShopperPresets(
         ...plan.relayUrls,
         ...config.corePublicFallbackRelayUrls,
       ]
-  const relayUrls = applyShopperRelayTransportAuthority(
+  const relayUrls = applyOwnerRelayTransportAuthority(
     plannedRelayUrls,
     ownerSelectedRelayUrls
   )

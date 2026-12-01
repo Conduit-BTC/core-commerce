@@ -14,7 +14,7 @@ import type {
   CheckoutProductFulfillmentResolver,
   CheckoutShippingOptionReader,
 } from "../../protocol/checkout/checkout-authorization"
-import { getPriceSats, type PricingRateInput } from "../../protocol/pricing"
+import type { PricingRateInput } from "../../protocol/pricing"
 import {
   getCartShippingOptionCoordinates,
   prepareCartFulfillment,
@@ -23,51 +23,6 @@ import {
   hasCurrentShippingPolicyEvidence,
   type ParsedShippingOption,
 } from "../../protocol/shipping/shipping-option"
-
-/**
- * A trusted submit caller may replace rate provenance only after independently
- * authenticating the final rate. This comparison is not economic authority:
- * all reviewed SAT amounts and every signed shipping/source term must remain
- * identical, and the returned items retain the complete fresh rate evidence.
- */
-function hasSameReviewedPricingTerms(input: {
-  reviewed: readonly CartItem[]
-  current: readonly CartItem[]
-  reviewedRateInput: PricingRateInput
-  currentRateInput: PricingRateInput
-}): boolean {
-  const comparableItems = (items: readonly CartItem[]) =>
-    items.map((item) =>
-      item.shippingPolicyQuote
-        ? {
-            ...item,
-            shippingPolicyQuote: {
-              ...item.shippingPolicyQuote,
-              pricingRate: null,
-            },
-          }
-        : item
-    )
-  if (
-    getCartCommerceFingerprint(comparableItems(input.reviewed)) !==
-    getCartCommerceFingerprint(comparableItems(input.current))
-  )
-    return false
-  const reviewedByProduct = new Map(
-    input.reviewed.map((item) => [item.productId, item])
-  )
-  return input.current.every((item) => {
-    const reviewed = reviewedByProduct.get(item.productId)
-    if (!reviewed) return false
-    const reviewedPrice = getPriceSats(reviewed, input.reviewedRateInput)
-    const currentPrice = getPriceSats(item, input.currentRateInput)
-    return (
-      !!reviewedPrice &&
-      !!currentPrice &&
-      reviewedPrice.sats === currentPrice.sats
-    )
-  })
-}
 
 /**
  * Rebuilds one checkout snapshot from authoritative 30402 and 30406 reads.
@@ -82,10 +37,6 @@ export async function authorizeCurrentCheckoutItems(input: {
   readShippingOptions: CheckoutShippingOptionReader
   destination?: { country: string; subdivision?: string; postalCode?: string }
   rateInput?: PricingRateInput
-  /** Caller-owned opt-in, only after authenticating a signed final rate. */
-  allowPricingRateEvidenceRefresh?: boolean
-  /** Rate used to display the cart whose exact SAT terms the buyer reviewed. */
-  reviewedRateInput?: PricingRateInput
   resolveProductFulfillment?: CheckoutProductFulfillmentResolver
 }): Promise<CheckoutAuthorizationResult> {
   // Only supported fulfillment can reach authorization; never reinterpret an
@@ -186,17 +137,10 @@ export async function authorizeCurrentCheckoutItems(input: {
     input.rateInput ?? null
   )
 
-  const unchanged =
-    input.allowPricingRateEvidenceRefresh === true
-      ? hasSameReviewedPricingTerms({
-          reviewed: input.reviewedItems,
-          current: prepared.items,
-          reviewedRateInput: input.reviewedRateInput ?? null,
-          currentRateInput: input.rateInput ?? null,
-        })
-      : getCartCommerceFingerprint(prepared.items) ===
-        getCartCommerceFingerprint(input.reviewedItems)
-  if (!unchanged) {
+  if (
+    getCartCommerceFingerprint(prepared.items) !==
+    getCartCommerceFingerprint(input.reviewedItems)
+  ) {
     return { status: "changed" }
   }
 

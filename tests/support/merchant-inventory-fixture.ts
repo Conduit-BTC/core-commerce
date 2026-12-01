@@ -35,6 +35,11 @@ type SwappedTable =
   | "commerceInboxKeys"
   | "productListingOutbox"
   | "localProductWriteIntents"
+  | "productDeletionOutbox"
+  | "localProductWriteFrontiers"
+  | "products"
+  | "localProductShippingOutbox"
+  | "profiles"
 
 /**
  * Swap the inventory, stock checkpoint, tombstone and inbox-key tables (plus
@@ -111,6 +116,7 @@ export function listing(
     key?: Uint8Array
     type?: string[]
     extraTags?: string[][]
+    price?: string[]
   } = {}
 ): SignedPublicNostrEvent {
   return plain(
@@ -121,7 +127,7 @@ export function listing(
       tags: [
         ["d", name],
         ["title", name],
-        ["price", "10", "SATS"],
+        options.price ?? ["price", "10", "SATS"],
         options.type ?? ["type", "simple", "digital"],
         ["image", "https://images.example/product.png"],
         ...(options.stock === undefined

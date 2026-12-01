@@ -8,6 +8,7 @@ import type { ProductListingDeliveryJob } from "../../protocol/catalog"
 export interface ProductListingOutboxRepository {
   add(job: ProductListingDeliveryJob): Promise<void>
   get(id: string): Promise<ProductListingDeliveryJob | undefined>
+  /** Pending and partial jobs, and delivered jobs with a relay pair still to settle. */
   listUndelivered(): Promise<ProductListingDeliveryJob[]>
   /** Optional for injected repositories that do not support terminal recovery. */
   listFailed?(merchantPubkey: string): Promise<ProductListingDeliveryJob[]>

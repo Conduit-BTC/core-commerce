@@ -184,9 +184,11 @@ describe("rulings of 2026-11-24 on the copies left apart", () => {
   })
 
   it("a profile whose only content is an unusable picture address is empty (profile reads counted it)", () => {
-    expect(hasProfileContent({ picture: "http://localhost/a.png" })).toBe(false)
     expect(
-      hasProfileContent({ picture: "https://image.nostr.build/a.png" })
+      hasProfileContent({ pubkey, picture: "http://localhost/a.png" })
+    ).toBe(false)
+    expect(
+      hasProfileContent({ pubkey, picture: "https://image.nostr.build/a.png" })
     ).toBe(true)
   })
 

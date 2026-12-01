@@ -12,6 +12,7 @@ import {
   __resetAccountNetworkMutationLocksForTests,
   __resetInboxDeclarationCache,
   __resetOwnerRelayListEvidenceForTests,
+  __resetPrivateInboxSetupForTests,
   admitPublicEvent,
   createInMemoryAccountNetworkLocalStateRepository,
   createInMemoryAccountNetworkMutationRepository,
@@ -25,6 +26,11 @@ import {
   type SignedPublicNostrEvent,
   type VerifiedNostrEvent,
 } from "../src/internal"
+import {
+  publishAccountNetworkMutation,
+  reviewAccountNetworkMutation,
+} from "../src/engine/account/account-network-mutation"
+import { reconcileAccountNetworkPreferences } from "../src/engine/account/network-preferences"
 
 const secretKey = new Uint8Array(32).fill(57)
 const pubkey = getPublicKey(secretKey)
@@ -158,6 +164,36 @@ function harness(
   }
 }
 
+/** The tabs' shared lock: each run starts once the one before it ended. */
+function sharedTabLock() {
+  const tails = new Map<string, Promise<unknown>>()
+  return <T>(name: string, run: () => Promise<T>) => {
+    const next = (tails.get(name) ?? Promise.resolve()).then(run, run)
+    tails.set(
+      name,
+      next.catch(() => undefined)
+    )
+    return next
+  }
+}
+
+/** A signer whose prompt stays open until `approve()`; `signing` once open. */
+function heldSigner(signer: NostrEventSigner) {
+  let atSigner!: () => void
+  const signing = new Promise<void>((resolve) => (atSigner = resolve))
+  let approve!: () => void
+  const approved = new Promise<void>((resolve) => (approve = resolve))
+  const held: NostrEventSigner = {
+    ...signer,
+    signEvent: async (event) => {
+      atSigner()
+      await approved
+      return signer.signEvent(event)
+    },
+  }
+  return { signer: held, signing, approve }
+}
+
 describe("ensurePrivateInbox", () => {
   it("lists the app's default relay as the default inbox", () => {
     expect(defaultPrivateInboxRelayUrls()).toEqual([relayA])
@@ -238,6 +274,84 @@ describe("ensurePrivateInbox", () => {
     expect(first.status).toBe("created")
     expect(second).toEqual(first)
     expect(test.signed).toHaveLength(1)
+  })
+
+  it("known issues 16: two tabs at once take turns; the second finds the first's declaration and signs nothing (was: each tab signed one)", async () => {
+    const test = harness()
+    const dependencies = { ...test.dependencies, requestLock: sharedTabLock() }
+    // The first tab's signer prompt stays open until the second tab started.
+    const firstTab = heldSigner(test.signer)
+
+    const first = ensurePrivateInbox({
+      pubkey,
+      signer: firstTab.signer,
+      dependencies,
+    })
+    await firstTab.signing
+    // Another tab shares no run with this one.
+    __resetPrivateInboxSetupForTests()
+    const second = ensurePrivateInbox({
+      pubkey,
+      signer: test.signer,
+      dependencies,
+    })
+    firstTab.approve()
+
+    expect((await first).status).toBe("created")
+    expect(await second).toEqual({
+      status: "already_ready",
+      relayUrls: [relayA],
+    })
+    expect(test.signed).toHaveLength(1)
+  })
+
+  it("known issues 17: Network settings in one tab and checkout's inbox setup in another take turns; the setup finds the list Network settings staged and signs nothing (was: both signed, and Network settings failed)", async () => {
+    const test = harness()
+    const requestLock = sharedTabLock()
+    // Network settings makes relay B the account's relay and private inbox;
+    // its signer prompt stays open while checkout starts in the other tab.
+    const reviewed = reviewAccountNetworkMutation(
+      await reconcileAccountNetworkPreferences(
+        pubkey,
+        test.dependencies.reconcileOptions
+      ),
+      {
+        type: "set_roles",
+        relays: [
+          { url: relayB, read: true, publish: true, privateInbox: true },
+        ],
+        removedRelayUrls: [],
+      }
+    )
+    const settingsTab = heldSigner(test.signer)
+    const settings = publishAccountNetworkMutation({
+      reviewed,
+      authenticatedPubkey: pubkey,
+      signer: settingsTab.signer,
+      dependencies: { ...test.dependencies.mutation, requestLock },
+    })
+    await settingsTab.signing
+    // The checkout tab shares nothing in memory with the settings tab.
+    __resetAccountNetworkMutationLocksForTests()
+    const checkout = ensurePrivateInbox({
+      pubkey,
+      signer: test.signer,
+      dependencies: { ...test.dependencies, requestLock },
+    })
+    // Checkout goes as far as it can before the prompt is approved.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    settingsTab.approve()
+
+    expect((await settings).status).toBe("staged")
+    expect(await checkout).toEqual({
+      status: "already_ready",
+      relayUrls: [relayB],
+    })
+    // Network settings' relay list and inbox list; nothing from checkout.
+    expect(test.signed.map((event) => [event.kind, event.tags])).toEqual([
+      [10002, [["r", relayB]]],
+      [10050, [["relay", relayB]]],
+    ])
   })
 
   it("lookup_partial: never publishes", async () => {
@@ -331,5 +445,78 @@ describe("ensurePrivateInbox", () => {
       ).status
     ).toBe("failed")
     expect(test.inboxLookups()).toBe(0)
+  })
+})
+
+describe("Network settings in two tabs", () => {
+  /** A Network settings review making `relayUrl` the relay and private inbox. */
+  async function reviewInboxOn(
+    test: ReturnType<typeof harness>,
+    relayUrl: string
+  ) {
+    return reviewAccountNetworkMutation(
+      await reconcileAccountNetworkPreferences(
+        pubkey,
+        test.dependencies.reconcileOptions
+      ),
+      {
+        type: "set_roles",
+        relays: [
+          { url: relayUrl, read: true, publish: true, privateInbox: true },
+        ],
+        removedRelayUrls: [],
+      }
+    )
+  }
+
+  it("known issues 17: a review that waited while the other tab staged is refused before signing, so the user reviews again (was: it silently replaced the other tab's lists)", async () => {
+    const test = harness()
+    const dependencies = {
+      ...test.dependencies.mutation,
+      requestLock: sharedTabLock(),
+    }
+    // Both tabs review before either one commits.
+    const firstReview = await reviewInboxOn(test, relayB)
+    const secondReview = await reviewInboxOn(test, relayA)
+    const firstTab = heldSigner(test.signer)
+    const first = publishAccountNetworkMutation({
+      reviewed: firstReview,
+      authenticatedPubkey: pubkey,
+      signer: firstTab.signer,
+      dependencies,
+    })
+    await firstTab.signing
+    // The second tab shares nothing in memory with the first.
+    __resetAccountNetworkMutationLocksForTests()
+    let secondTabSignatures = 0
+    const second = publishAccountNetworkMutation({
+      reviewed: secondReview,
+      authenticatedPubkey: pubkey,
+      signer: {
+        ...test.signer,
+        signEvent: async (event) => {
+          secondTabSignatures += 1
+          return test.signer.signEvent(event)
+        },
+      },
+      dependencies,
+    })
+    // The second tab goes as far as it can before the first is approved.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    firstTab.approve()
+
+    expect((await first).status).toBe("staged")
+    expect(
+      await second.then(
+        () => null,
+        (error: unknown) => error
+      )
+    ).toMatchObject({
+      code: "evidence_changed",
+      message: "Durable signed Network evidence changed before staging.",
+    })
+    expect(secondTabSignatures).toBe(0)
+    const stored = await dependencies.repository!.get(pubkey)
+    expect(stored.inboxDeclaration?.current.secureRelayUrls).toEqual([relayB])
   })
 })

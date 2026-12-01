@@ -77,6 +77,29 @@ export interface ConduitConfig {
   nip89MarketDTag: string
   nip89MerchantDTag: string
   checkoutPricingPolicy: "signed-v1" | "invoice-historical-1pct-v1"
+  /**
+   * A fixed BTC/USD rate, and fiat rates per USD as JSON, used instead of
+   * the rate providers (local development). "" when not set.
+   */
+  fixedRates: { btcUsd: string; fiatUsd: string }
+  /** The build the app runs (About page, bug reports, deployment links). */
+  build: {
+    appVersion: string
+    commitSha: string | null
+    shortCommitSha: string | null
+    branch: string | null
+    buildTime: string | null
+    /** The app's source repository; "" when the build names none. */
+    sourceUrl: string
+    releaseChannel: string
+    deploymentProfile: string
+    publicConfigDigest: string | null
+    publicFeatures: {
+      dmCompatibilityOrderRoutingEnabled: boolean
+      /** Whether an existing account may sign in with its secret key. */
+      localKeySignerEnabled: boolean
+    }
+  }
   app: {
     /** The store name used in interface text. */
     name: string

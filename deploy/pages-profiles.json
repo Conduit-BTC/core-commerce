@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "apps": {
-    "market": {
-      "package": "@conduit/market",
-      "outputDirectory": "apps/market/dist",
+    "template-shop": {
+      "package": "@conduit/template-shop",
+      "outputDirectory": "templates/shop/dist",
       "cloudflareProject": "conduit-market",
       "cloudflareStagingProject": null
     },
-    "merchant": {
-      "package": "@conduit/merchant",
-      "outputDirectory": "apps/merchant/dist",
+    "template-sell": {
+      "package": "@conduit/template-sell",
+      "outputDirectory": "templates/sell/dist",
       "cloudflareProject": "conduit-merchant",
       "cloudflareStagingProject": null
     }

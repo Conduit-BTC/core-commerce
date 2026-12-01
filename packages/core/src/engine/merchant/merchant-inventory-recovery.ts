@@ -39,9 +39,9 @@ export async function recoverMerchantInventoryProduct(input: {
   shouldContinue?: () => boolean
   signal?: AbortSignal
 }): Promise<MerchantInventoryRecoveryResult> {
-  const { merchantPubkey, productCoordinate, signedProductEvent } = input
+  const { db, merchantPubkey, productCoordinate, signedProductEvent } = input
   const existing = await getMerchantInventoryProductRowForRecovery(
-    input,
+    db,
     productCoordinate
   )
   if (existing)
@@ -99,6 +99,7 @@ export async function recoverMerchantInventoryProduct(input: {
   )
     throw new Error("Merchant recovery session changed")
   return recoverMerchantInventoryProductTransaction(
+    db,
     input,
     productCoordinate,
     merchantPubkey,

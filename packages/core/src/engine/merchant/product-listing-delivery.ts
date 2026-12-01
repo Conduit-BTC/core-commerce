@@ -19,15 +19,19 @@ import type { OwnerRelayListEvidenceRepository } from "../runtime/owner-relay-li
 import { getConfiguredIsolatedE2eRelayUrl } from "../runtime/relay-settings"
 import { tryNormalizeRelayUrl } from "../../protocol/network"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
+import { normalizeHexPubkey } from "../../protocol/kernel/pubkey"
 import {
   cloneJob,
   cloneRelayTargets,
+  isCurrentProductWriteRevision,
+  isOpenRelayPair,
   isProductListingEventReplayEligible,
   isRetryableStatus,
   relayTargetsMatch,
   shippingPrerequisitesMatch,
   signedEventsMatch,
   startedDeliveryAttempt,
+  type ProductWriteRevision,
 } from "../../protocol/catalog/product-listing-delivery-job"
 import { cloneSignedEvent } from "../../protocol/catalog/product-deletion-delivery-job"
 import {
@@ -37,7 +41,10 @@ import {
   isTerminalRecoverableProductListingJob,
 } from "../../protocol/catalog/product-listing-delivery-family"
 import type { ProductListingOutboxRepository } from "../ports/product-listing-outbox-repository"
-import { dexieProductListingOutboxRepository } from "../../platform-web/storage-dexie/product-listing-outbox-repository"
+import {
+  dexieProductListingOutboxRepository,
+  readCurrentListingRevision,
+} from "../../platform-web/storage-dexie/product-listing-outbox-repository"
 import { getProductDeletionOutboxRow } from "../../platform-web/storage-dexie/product-deletion-outbox-repository"
 import { loadLocalProductWriteIntentRowsByListingJob } from "../../platform-web/storage-dexie/local-product-write-intent-repository"
 import { getLocalProductShippingOutboxRow } from "../../platform-web/storage-dexie/product-shipping-outbox-repository"
@@ -47,24 +54,37 @@ import type {
 } from "../../protocol/catalog/product-listing-delivery-plan"
 
 const DEFAULT_RETRY_DELAY_MS = 30_000
+const MAX_RETRY_DELAY_MS = 30 * 60_000
 const MAX_PAIR_DELIVERY_CONCURRENCY = 6
 
+/**
+ * Run every item, at most `limit` at a time. A failing item does not stop the
+ * others; the first failure is thrown only once every item has settled, so no
+ * pair is still publishing or writing its outcome after the caller has the
+ * result and the delivery lock is released.
+ */
 async function runWithConcurrency<T>(
   items: readonly T[],
   limit: number,
   operation: (item: T, index: number) => Promise<void>
 ): Promise<void> {
   let nextIndex = 0
+  const failures: unknown[] = []
   const workerCount = Math.min(Math.max(1, limit), items.length)
   await Promise.all(
     Array.from({ length: workerCount }, async () => {
       while (nextIndex < items.length) {
         const index = nextIndex
         nextIndex += 1
-        await operation(items[index]!, index)
+        try {
+          await operation(items[index]!, index)
+        } catch (error) {
+          failures.push(error)
+        }
       }
     })
   )
+  if (failures.length > 0) throw failures[0]
 }
 
 /**
@@ -110,6 +130,10 @@ export interface ProductListingDeliveryOptions {
   >
   now?: () => number
   retryDelayMs?: number
+  /** The device's current revision of a listing's coordinate; local storage by default. */
+  readCurrentListingRevision?: (
+    event: SignedPublicNostrEvent
+  ) => Promise<ProductWriteRevision>
   isCompanionDeletionDurable?: (
     eventId: string,
     listingJobId: string
@@ -180,9 +204,9 @@ function normalizeShippingPrerequisiteIds(
   return ids
 }
 
-function normalizeMerchantPubkey(raw: string): string {
-  const normalized = raw.trim().toLowerCase()
-  if (!/^[0-9a-f]{64}$/.test(normalized)) {
+function requireMerchantPubkey(raw: string): string {
+  const normalized = normalizeHexPubkey(raw)
+  if (!normalized) {
     throw new Error("Product listing delivery requires a valid merchant pubkey")
   }
   return normalized
@@ -290,6 +314,27 @@ export function getRetryDelayMs(options?: { retryDelayMs?: number }): number {
     : DEFAULT_RETRY_DELAY_MS
 }
 
+/** The retry delay after `failures` misses in a row: doubling, at most 30 minutes. */
+export function backoffRetryDelayMs(
+  failures: number,
+  retryDelayMs: number
+): number {
+  const exponent = Math.min(Math.max(1, failures) - 1, 16)
+  return Math.max(
+    retryDelayMs,
+    Math.min(MAX_RETRY_DELAY_MS, retryDelayMs * 2 ** exponent)
+  )
+}
+
+/** When a missed relay pair of a live listing is next due: backoff from its last miss. */
+function relayPairRetryAt(
+  pair: ProductListingDeliveryJob["relayDelivery"][number],
+  retryDelayMs: number
+): number {
+  const lastMissAt = Math.max(pair.lastAttemptAt ?? 0, pair.timedOutAt ?? 0)
+  return lastMissAt + backoffRetryDelayMs(pair.attemptCount, retryDelayMs)
+}
+
 export function getCurrentAuthenticatedPubkey(
   options: Pick<
     ProductListingDeliveryOptions,
@@ -313,12 +358,25 @@ function hasReplayEligibleEvent(job: ProductListingDeliveryJob): boolean {
   )
 }
 
-function hasRetryableReplayPair(job: ProductListingDeliveryJob): boolean {
-  return job.relayDelivery.some(
+/** Replay pairs still to deliver; a live listing's settled pairs are left out. */
+function openReplayPairs(
+  job: ProductListingDeliveryJob,
+  state: ProductListingDeliveryState = job.state
+): ProductListingDeliveryJob["relayDelivery"] {
+  return job.relayDelivery.filter(
     (delivery) =>
       isProductListingEventReplayEligible(job, delivery.eventId) &&
-      isRetryableStatus(delivery.status)
+      isOpenRelayPair({ state }, delivery)
   )
+}
+
+/**
+ * A listing is live ("delivered") once one relay has the whole family; its
+ * other relay pairs keep being retried, with a growing delay per pair, until
+ * each settles. Until then (pending, partial) every pair retries each 30 s.
+ */
+function isDeliveringState(state: ProductListingDeliveryState): boolean {
+  return state === "pending" || state === "partial" || state === "delivered"
 }
 
 function deriveDeliveryState(
@@ -338,14 +396,18 @@ function reconcileJob(
   retryDelayMs: number
 ): ProductListingDeliveryJob {
   const state = deriveDeliveryState(job)
+  const openPairs = isDeliveringState(state) ? openReplayPairs(job, state) : []
   return {
     ...job,
     state,
     nextRetryAt:
-      hasRetryableReplayPair(job) &&
-      (state === "pending" || state === "partial")
-        ? timestamp + retryDelayMs
-        : undefined,
+      openPairs.length === 0
+        ? undefined
+        : state === "delivered"
+          ? Math.min(
+              ...openPairs.map((pair) => relayPairRetryAt(pair, retryDelayMs))
+            )
+          : timestamp + retryDelayMs,
     updatedAt: timestamp,
   }
 }
@@ -355,7 +417,7 @@ export function prepareProductListingDeliveryJob(
   input: PersistProductListingDeliveryInput,
   options: ProductListingDeliveryOptions = {}
 ): ProductListingDeliveryJob {
-  const merchantPubkey = normalizeMerchantPubkey(input.merchantPubkey)
+  const merchantPubkey = requireMerchantPubkey(input.merchantPubkey)
   assertSignedProductFamily({
     merchantPubkey,
     signedEvents: input.signedEvents,
@@ -440,26 +502,23 @@ export async function persistProductListingDelivery(
 ): Promise<ProductListingDeliveryJob> {
   const job = prepareProductListingDeliveryJob(input, options)
   const repository = getRepository(options)
-  const existing = await repository.get(job.id)
-  if (existing) {
-    if (!sameProductListingImmutableIntent(existing, job)) {
-      throw new Error(
-        "A product listing delivery job already exists with a different immutable intent"
-      )
+  let existing = await repository.get(job.id)
+  if (!existing) {
+    try {
+      await repository.add(job)
+      return cloneJob(job)
+    } catch (error) {
+      // Another route/tab may have won the same insert race.
+      existing = await repository.get(job.id)
+      if (!existing) throw error
     }
-    return cloneJob(existing)
   }
-  try {
-    await repository.add(job)
-  } catch (error) {
-    const raced = await repository.get(job.id)
-    if (!raced || !sameProductListingImmutableIntent(raced, job)) {
-      throw error
-    }
-    return cloneJob(raced)
+  if (!sameProductListingImmutableIntent(existing, job)) {
+    throw new Error(
+      "A product listing delivery job already exists with a different immutable intent"
+    )
   }
-
-  return cloneJob(job)
+  return cloneJob(existing)
 }
 
 async function isCompanionDeletionDurable(
@@ -593,10 +652,18 @@ async function markDeliveryRunStarted(
 async function markDeliveryAttemptStarted(
   repository: ProductListingOutboxRepository,
   id: string,
-  eventId: string,
+  event: SignedPublicNostrEvent,
   relayUrl: string,
-  timestamp: number
+  timestamp: number,
+  options: ProductListingDeliveryOptions
 ): Promise<ProductListingDeliveryJob | null> {
+  // Every repository goes through this check. Dexie's claim repeats it in
+  // the same transaction as the claim.
+  const readRevision =
+    options.readCurrentListingRevision ?? readCurrentListingRevision
+  if (!isCurrentProductWriteRevision(await readRevision(event), event))
+    return null
+  const eventId = event.id
   if (repository.claimReplayAttempt)
     return repository.claimReplayAttempt(id, eventId, relayUrl, timestamp)
   return repository.update(id, (current) => {
@@ -678,11 +745,13 @@ async function deliverProductListingJobUnlocked(
 
   const immutableSignedEvents = stored.signedEvents.map(cloneSignedEvent)
   const immutableRelayTargets = cloneRelayTargets(stored.relayTargets)
-  const retryablePairs = stored.relayDelivery.filter(
+  // A live listing's missed pairs each wait out their own backoff.
+  const runAt = getNow(options)
+  const retryablePairs = openReplayPairs(stored).filter(
     (delivery) =>
-      isProductListingEventReplayEligible(stored, delivery.eventId) &&
-      isRetryableStatus(delivery.status) &&
-      shippingEligibleRelays.has(delivery.relayUrl)
+      shippingEligibleRelays.has(delivery.relayUrl) &&
+      (stored.state !== "delivered" ||
+        relayPairRetryAt(delivery, retryDelayMs) <= runAt)
   )
   if (retryablePairs.length === 0) {
     return await repository.update(id, (current) =>
@@ -748,9 +817,10 @@ async function deliverProductListingJobUnlocked(
       const current = await markDeliveryAttemptStarted(
         repository,
         id,
-        event.id,
+        event,
         target.relayUrl,
-        getNow(options)
+        getNow(options),
+        options
       )
       if (!current) return
       if (
@@ -883,7 +953,7 @@ export async function getRejectedProductListingDeliveries(
   merchantPubkey: string,
   options: ProductListingDeliveryOptions = {}
 ): Promise<ProductListingDeliveryJob[]> {
-  const normalizedPubkey = normalizeMerchantPubkey(merchantPubkey)
+  const normalizedPubkey = requireMerchantPubkey(merchantPubkey)
   const repository = getRepository(options)
   if (!repository.listFailed) {
     throw new Error("Product listing outbox cannot inspect failed jobs")
@@ -903,21 +973,57 @@ export async function getRejectedProductListingDeliveries(
     .map(cloneJob)
 }
 
+/**
+ * A pending or partial job is due at its retry time. A live listing is due
+ * only when a missed pair is past its backoff and its relay is still allowed:
+ * a relay the account no longer writes to never makes the job due.
+ */
+async function isDueProductListingDelivery(
+  job: ProductListingDeliveryJob,
+  timestamp: number,
+  options: ProductListingDeliveryOptions
+): Promise<boolean> {
+  if (job.state !== "delivered")
+    return job.nextRetryAt === undefined || job.nextRetryAt <= timestamp
+  const retryDelayMs = getRetryDelayMs(options)
+  const dueRelayUrls = new Set(
+    openReplayPairs(job)
+      .filter((pair) => relayPairRetryAt(pair, retryDelayMs) <= timestamp)
+      .map((pair) => pair.relayUrl)
+  )
+  if (dueRelayUrls.size === 0) return false
+  const allowed = await filterEligibleAccountRelayTargets({
+    accountPubkey: job.merchantPubkey,
+    authenticatedPubkey: getCurrentAuthenticatedPubkey(options),
+    targets: job.relayTargets
+      .filter((target) => dueRelayUrls.has(target.relayUrl))
+      .map((target) =>
+        getProductListingDeliveryRelayTarget(target, job.merchantPubkey)
+      ),
+    operation: "write",
+    repository: options.accountNetworkLocalStateRepository,
+    ownerRelayListEvidenceRepository: options.ownerRelayListEvidenceRepository,
+  })
+  return allowed.length > 0
+}
+
 export async function getPendingProductListingDeliveries(
   options: ProductListingDeliveryOptions & { dueOnly?: boolean } = {}
 ): Promise<ProductListingDeliveryJob[]> {
   const timestamp = getNow(options)
-  const jobs = await getRepository(options).listUndelivered()
+  const jobs = (await getRepository(options).listUndelivered()).filter(
+    (job) =>
+      openReplayPairs(job).length > 0 &&
+      isDeliveringState(job.state) &&
+      job.readyForDelivery !== false
+  )
+  const due = options.dueOnly
+    ? await Promise.all(
+        jobs.map((job) => isDueProductListingDelivery(job, timestamp, options))
+      )
+    : null
   return jobs
-    .filter(
-      (job) =>
-        hasRetryableReplayPair(job) &&
-        (job.state === "pending" || job.state === "partial") &&
-        job.readyForDelivery !== false &&
-        (!options.dueOnly ||
-          job.nextRetryAt === undefined ||
-          job.nextRetryAt <= timestamp)
-    )
+    .filter((_, index) => !due || due[index])
     .sort(
       (left, right) =>
         left.createdAt - right.createdAt || left.id.localeCompare(right.id)

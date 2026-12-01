@@ -1,4 +1,4 @@
-// Merchant order delivery: the request to publish a merchant order message and the recipients its delivery mode names.
+// Merchant order delivery: the request to publish a merchant order message and its delivery mode.
 export type MerchantOrderDelivery = "buyer_and_self" | "self_only"
 
 export interface PublishMerchantOrderMessageInput {
@@ -26,15 +26,4 @@ export interface PublishMerchantOrderMessageInput {
   paidInvoiceConfirmation?: { invoice: string; amountMsats: number }
   /** The durable inventory decision fixes the accepted notification's identity. */
   inventoryAcceptanceAt?: number
-}
-
-export function getMerchantOrderDeliveryRecipients(
-  input: Pick<
-    PublishMerchantOrderMessageInput,
-    "merchantPubkey" | "buyerPubkey" | "delivery"
-  >
-): string[] {
-  return input.delivery === "self_only"
-    ? [input.merchantPubkey]
-    : [input.buyerPubkey, input.merchantPubkey]
 }

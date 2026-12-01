@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { createRequire } from "node:module"
 const { QueryClient } = createRequire(
-  new URL("../apps/market/package.json", import.meta.url)
+  new URL("../templates/shop/package.json", import.meta.url)
 )("@tanstack/react-query")
 import {
   config,

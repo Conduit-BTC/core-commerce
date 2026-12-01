@@ -2,6 +2,7 @@
 
 import type { SignedPublicNostrEvent } from "../kernel"
 import { HEX_64 } from "../kernel/hex"
+import { normalizeHexPubkey } from "../kernel/pubkey"
 import { createDefaultAccountNetworkRoutingPolicy } from "./account-network-routing-policy"
 import type { AccountNetworkLocalState } from "./model"
 
@@ -30,10 +31,7 @@ export function assertTimestamp(value: unknown, label: string): number {
 export function normalizeAccountNetworkPubkey(
   pubkey: string
 ): NormalizedAccountNetworkPubkey | null {
-  const normalized = pubkey.trim().toLowerCase()
-  return HEX_64.test(normalized)
-    ? (normalized as NormalizedAccountNetworkPubkey)
-    : null
+  return normalizeHexPubkey(pubkey) as NormalizedAccountNetworkPubkey | null
 }
 
 export function requireAccountPubkey(

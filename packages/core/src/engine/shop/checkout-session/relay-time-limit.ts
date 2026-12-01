@@ -12,8 +12,14 @@ import type { CheckoutScope } from "./scope"
 /** Above every bound a working relay step has (a read ends within about 31 s). */
 export const CHECKOUT_RELAY_TIMEOUT_MS = 60_000
 
+/**
+ * The order publish's limit also covers the signer's approval of the order:
+ * the order is signed inside the publish, before it is staged, and staging is
+ * what the no-duplicate guarantee below turns on. A signer slower than the
+ * limit ends here too, so the message names both.
+ */
 export const CHECKOUT_RELAY_TIMEOUT_MESSAGE =
-  "Couldn't reach a relay; the order was not sent. Check your connection and try again."
+  "Your signer or the relay didn't answer in time; the order was not sent. Try again."
 
 export function checkoutRelayTimeoutMs(scope: CheckoutScope): number {
   return scope.deps?.relayTimeoutMs ?? CHECKOUT_RELAY_TIMEOUT_MS
@@ -60,7 +66,10 @@ type OrderPublishGate = {
  * the buyer may send again without a duplicate. When staging began first,
  * the order may already be on a relay: the limit waits for the local staging
  * to settle and then fails as a staged order, which checkout routes to the
- * staged-order recovery path, never to a fresh retry. `stage` is a test seam.
+ * staged-order recovery path, never to a fresh retry. A relay that accepts
+ * the order later, while this tab still runs the publish, starts its
+ * post-acceptance work then (the buyer's own copy and the companion notice),
+ * as checkout would have. `stage` is a test seam.
  */
 export async function publishOrderWithinRelayTimeLimit(
   publish: (gate: OrderPublishGate) => Promise<BuyerMessageDeliveryResult>,
@@ -79,23 +88,25 @@ export async function publishOrderWithinRelayTimeLimit(
 ): Promise<BuyerMessageDeliveryResult> {
   let timedOut = false
   let staging: Promise<unknown> | null = null
+  const work = publish({
+    shouldContinue: () => (!timedOut || staging !== null) && shouldContinue(),
+    stageOrderRelayDeliveryFn: (input, options) => {
+      if (timedOut) {
+        // Never staged, so never sent: drop the attempt core just remembered.
+        forgetAttempt(input.lifecycle.orderId)
+        relayTimedOut()
+      }
+      const staged = stage(input, options)
+      staging = staged
+      return staged
+    },
+  })
   return withinRelayTimeLimit(
-    publish({
-      shouldContinue: () => (!timedOut || staging !== null) && shouldContinue(),
-      stageOrderRelayDeliveryFn: (input, options) => {
-        if (timedOut) {
-          // Never staged, so never sent: drop the attempt core just remembered.
-          forgetAttempt(input.lifecycle.orderId)
-          relayTimedOut()
-        }
-        const staged = stage(input, options)
-        staging = staged
-        return staged
-      },
-    }),
+    work,
     async () => {
       timedOut = true
       if (!staging) relayTimedOut()
+      void work.then((late) => late.startPostAcceptanceWork?.()).catch(() => {})
       await staging.catch(() => {})
       throw new BuyerOrderPublishError(
         "No relay confirmed the order in time.",

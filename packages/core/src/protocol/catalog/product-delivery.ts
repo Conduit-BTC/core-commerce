@@ -5,6 +5,7 @@ import type {
   ProductDeletionDeliveryJob,
   ProductListingDeliveryJob,
 } from "./model"
+import type { PublishWithPlannerResult } from "../network/relay-results"
 
 type ProductFamilyRecoveryRecord = {
   eventId: string
@@ -125,6 +126,14 @@ function getExactCurrentListingFamilyDTags(
 }
 
 export type ProductWriteAction = "publish" | "delete"
+
+export interface ProductWriteDeliveryResult extends PublishWithPlannerResult {
+  /** An exact companion tombstone that remains actionable after a common listing ACK. */
+  outstandingDeletion?: {
+    jobId: string
+    delivery: PublishWithPlannerResult
+  }
+}
 
 export function reconcilePendingProductDeletionRetry<
   TState extends { action: ProductWriteAction },
