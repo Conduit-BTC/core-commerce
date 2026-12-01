@@ -38,7 +38,8 @@ changed freely, without touching the commerce logic.
   any npm release.
 - Conduit's apps are generated on demand: `bun run build:packages`, then
   `bun run conduit:build` writes them into `apps/` (ignored by git) and
-  builds `apps/market/dist` and `apps/merchant/dist`.
+  builds `apps/market/dist` and `apps/merchant/dist`. It refuses an
+  `apps/` folder that is not empty: delete `apps/` before building again.
 
 ## Layout
 
@@ -159,7 +160,7 @@ bun run typecheck && bun run lint && bun test   # typecheck includes the test fi
 bun run test:browser           # Playwright
 bun run template:check         # generates both templates, builds them, scans for leftover branding
 bun run conduit:check          # Conduit's overlay still applies cleanly to the templates
-bun run conduit:build          # builds Conduit's apps (after bun run build:packages); not run in CI
+bun run conduit:build          # builds Conduit's apps (after build:packages; delete apps/ first to rebuild); not in CI
 bun run api:check              # public API of @conduit/core unchanged (bun run api:update to accept a change)
 bun run boundaries:check && bun run cycles:check
 ```
