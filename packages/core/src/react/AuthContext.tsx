@@ -36,6 +36,8 @@ import {
   normalizeSignerConnectError,
   connectNip07SignerForAuth,
   resolveFailedAuthAttempt,
+  AuthConnectionInvariantError,
+  shouldRetireRemoteSignerAfterRestoreFailure,
 } from "../platform-web/signers/auth-connect"
 import { sleep } from "../platform-web/signers/signing-retry"
 import {
@@ -48,7 +50,6 @@ import {
   pairRemoteSigner,
   pairRemoteSignerFromNostrConnect,
   persistRemoteSignerSession,
-  requiresRemoteSignerSessionCleanup,
   restoreRemoteSigner,
   verifyRemoteSignerConnection,
   type RemoteSignerAdapterInvalidation,
@@ -214,16 +215,6 @@ interface AuthProviderProps {
    * resolved against the page origin; an absolute URL is used as given.
    */
   signerClientIcon?: string
-}
-
-class AuthConnectionInvariantError extends Error {
-  constructor(
-    readonly code: "authority" | "storage",
-    message: string
-  ) {
-    super(message)
-    this.name = "AuthConnectionInvariantError"
-  }
 }
 
 async function waitForNip07(timeoutMs: number): Promise<boolean> {
@@ -1075,8 +1066,7 @@ export function AuthProvider({
         const strictRemoteRestoreFailure =
           mode === "restore" &&
           storedSession?.type === "nip46" &&
-          (normalizedError instanceof AuthConnectionInvariantError ||
-            requiresRemoteSignerSessionCleanup(normalizedError))
+          shouldRetireRemoteSignerAfterRestoreFailure(normalizedError)
         if (strictRemoteRestoreFailure) {
           const revocation = revokeAuthSessionAuthority(
             storedSession,
