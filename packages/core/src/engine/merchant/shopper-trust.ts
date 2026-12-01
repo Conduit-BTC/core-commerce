@@ -6,10 +6,7 @@ import type { Filter } from "nostr-tools"
  * Relay results and cached projections are bounded evidence, not global truth.
  */
 
-import type {
-  CachedShopperTrustSignal,
-  CachedShopperTrustSnapshot,
-} from "../../protocol/identity/model"
+import type { CachedShopperTrustSnapshot } from "../../protocol/identity/model"
 import type { ShopperTrustEvidenceCache } from "../ports/shopper-trust-evidence-cache"
 import { dexieShopperTrustEvidenceCache as defaultCache } from "../../platform-web/storage-dexie/shopper-trust-snapshot-repository"
 import { filterEligibleAccountRelayTargets } from "../account/account-network-local-state"
@@ -21,11 +18,6 @@ import {
 } from "../../protocol/network/relay-authority"
 import { getFollowListPubkeySet } from "../../protocol/identity/follow-list"
 import { EVENT_KINDS } from "../../protocol/kernel"
-import {
-  decodeLightningInvoiceAmount,
-  parseZapReceiptDescription,
-  validateZapInvoiceDescriptionBinding,
-} from "../../protocol/checkout"
 import {
   fetchSignedEventsFanoutDetailed,
   type PublicRelayReadOptions,
@@ -39,18 +31,41 @@ import {
   applyOwnerRelayTransportAuthority,
   getOwnerSelectedReadWriteRelayUrls,
 } from "../runtime/relay-settings"
-import { tryNormalizeRelayUrl } from "../../protocol/network"
 import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import { normalizeHexPubkey } from "../../protocol/kernel/pubkey"
 import {
-  NIP56_REPORT_TYPES,
   SHOPPER_TRUST_CACHE_FRESH_MS,
   SHOPPER_TRUST_DEGRADED_CACHE_RETRY_MS,
   type Nip56ReportType,
   type ShopperTrustCoverage,
   type ShopperTrustEvidence,
-  type ShopperTrustSignal,
 } from "../../protocol/identity/shopper-trust"
+import {
+  buildEvidence,
+  cachedSnapshotNeedsShortRetry,
+  coverageFromRead,
+  emptyCoverage,
+  evidenceToRow,
+  mergeCoverage,
+  networkSignal,
+  preferBoundedCount,
+  preferOldestEventTimestamp,
+  rowToEvidence,
+  snapshotId,
+  unavailableSignal,
+} from "../../protocol/identity/shopper-trust-evidence"
+import {
+  compareEventsNewestFirst,
+  dedupeEventCandidates,
+  eventTagsPubkey,
+  isWithinFutureTolerance,
+  latestEventsByAuthor,
+  parseZapCandidate,
+  reportType,
+  reportWasDeleted,
+  type ZapCandidate,
+} from "../../protocol/identity/shopper-trust-events"
+import { interleaveRelayGroups } from "../../protocol/identity/shopper-trust-relay-groups"
 
 const CONTACT_LIST_LIMIT = 10
 const FOLLOWER_CANDIDATE_LIMIT = 500
@@ -62,13 +77,9 @@ const REPORTER_CAP = 250
 const SHOPPER_TRUST_RELAY_CAP = 6
 const AUTHOR_HINT_RELAY_CAP = 4
 const AUTHOR_READ_RELAY_CAP = 8
-const FUTURE_EVENT_TOLERANCE_SECONDS = 5 * 60
 const READ_TIMEOUT_MS = 5_000
 const FALLBACK_EVENT_VERIFICATION_CAP = 512
 const EMBEDDED_ZAP_REQUEST_VERIFICATION_CAP = 128
-const MAX_ZAP_EVENT_TAGS = 128
-const MAX_ZAP_DESCRIPTION_CHARS = 64 * 1024
-const MAX_ZAP_INVOICE_CHARS = 16 * 1024
 const ZAP_PARSE_YIELD_INTERVAL = 8
 
 const ACCOUNT_ACTIVITY_KINDS = [
@@ -118,162 +129,9 @@ type ReadResult = {
   coverage: ShopperTrustCoverage
 }
 
-type ZapParties = {
-  requestId: string
-  senderPubkey: string
-  recipientPubkey: string
-}
-
-type ZapCandidate = ZapParties & {
-  request: SignedPublicNostrEvent
-}
-
-type ZapCandidateParseResult = {
-  candidate: ZapCandidate | null
-  truncated: boolean
-}
-
 type ZapObservation = {
   count: number
   truncated: boolean
-}
-
-function snapshotId(merchantPubkey: string, shopperPubkey: string): string {
-  return `v2:${merchantPubkey}:${shopperPubkey}`
-}
-
-function interleaveRelayGroups(
-  groups: readonly (readonly string[])[],
-  limit: number
-): string[] {
-  const selected: string[] = []
-  const seen = new Set<string>()
-  const maxLength = Math.max(0, ...groups.map((group) => group.length))
-
-  for (let index = 0; index < maxLength; index += 1) {
-    for (const group of groups) {
-      const relayUrl = group[index]
-      if (!relayUrl || seen.has(relayUrl)) continue
-      seen.add(relayUrl)
-      selected.push(relayUrl)
-      if (selected.length >= limit) return selected
-    }
-  }
-
-  return selected
-}
-
-function emptyCoverage(attemptedRelays = 0): ShopperTrustCoverage {
-  return {
-    attemptedRelays,
-    responsiveRelays: 0,
-    transportComplete: false,
-    completeForPlan: false,
-    truncated: false,
-  }
-}
-
-function mergeCoverage(
-  coverages: readonly ShopperTrustCoverage[],
-  truncated = false
-): ShopperTrustCoverage {
-  if (coverages.length === 0) return emptyCoverage()
-
-  return {
-    attemptedRelays: Math.max(
-      ...coverages.map((coverage) => coverage.attemptedRelays)
-    ),
-    responsiveRelays: Math.min(
-      ...coverages.map((coverage) => coverage.responsiveRelays)
-    ),
-    transportComplete: coverages.every(
-      (coverage) => coverage.transportComplete
-    ),
-    completeForPlan: coverages.every((coverage) => coverage.completeForPlan),
-    truncated: truncated || coverages.some((coverage) => coverage.truncated),
-  }
-}
-
-function toSignedEventCandidate(value: unknown): SignedPublicNostrEvent | null {
-  const candidate = value
-  if (!candidate || typeof candidate !== "object") return null
-
-  const event = candidate as Partial<SignedPublicNostrEvent>
-  if (
-    typeof event.id !== "string" ||
-    typeof event.pubkey !== "string" ||
-    typeof event.created_at !== "number" ||
-    typeof event.kind !== "number" ||
-    typeof event.content !== "string" ||
-    typeof event.sig !== "string" ||
-    !Array.isArray(event.tags) ||
-    !event.tags.every(
-      (tag) =>
-        Array.isArray(tag) && tag.every((entry) => typeof entry === "string")
-    )
-  ) {
-    return null
-  }
-
-  return event as SignedPublicNostrEvent
-}
-
-function dedupeEventCandidates(
-  events: readonly unknown[]
-): SignedPublicNostrEvent[] {
-  const byId = new Map<string, SignedPublicNostrEvent>()
-  for (const event of events) {
-    const candidate = toSignedEventCandidate(event)
-    if (candidate) byId.set(candidate.id, candidate)
-  }
-  return [...byId.values()]
-}
-
-function coverageFromRead(
-  result: PublicRelayReadResult,
-  plannedRelayUrls: readonly string[],
-  truncated = false
-): ShopperTrustCoverage {
-  const plannedRelays = new Set(plannedRelayUrls)
-  const statusByRelay = new Map(
-    result.relays
-      .filter(({ relayUrl }) => plannedRelays.has(relayUrl))
-      .map((relay) => [relay.relayUrl, relay] as const)
-  )
-  const attemptedRelays = plannedRelays.size
-  const responsiveRelays = [...statusByRelay.values()].filter(
-    ({ status }) => status !== "failed"
-  ).length
-  const completeForPlan =
-    attemptedRelays > 0 &&
-    statusByRelay.size === attemptedRelays &&
-    responsiveRelays === attemptedRelays &&
-    [...statusByRelay.values()].every(({ status }) => status === "success")
-
-  return {
-    attemptedRelays,
-    responsiveRelays,
-    transportComplete: completeForPlan,
-    completeForPlan,
-    truncated,
-  }
-}
-
-function compareEventsNewestFirst(
-  left: SignedPublicNostrEvent,
-  right: SignedPublicNostrEvent
-): number {
-  if (left.created_at !== right.created_at) {
-    return right.created_at - left.created_at
-  }
-  return left.id.localeCompare(right.id)
-}
-
-function isWithinFutureTolerance(
-  event: SignedPublicNostrEvent,
-  nowSeconds: number
-): boolean {
-  return event.created_at <= nowSeconds + FUTURE_EVENT_TOLERANCE_SECONDS
 }
 
 async function safeRead(
@@ -359,384 +217,6 @@ function isTrustAbortError(error: unknown): boolean {
   )
 }
 
-function networkSignal<T>(
-  value: T,
-  coverage: ShopperTrustCoverage,
-  observedAt: number
-): ShopperTrustSignal<T> {
-  if (coverage.responsiveRelays === 0) {
-    return {
-      state: "unavailable",
-      value: null,
-      source: "none",
-      coverage,
-    }
-  }
-
-  return {
-    state:
-      coverage.completeForPlan && !coverage.truncated ? "available" : "partial",
-    value,
-    source: "network",
-    observedAt,
-    coverage,
-  }
-}
-
-function unavailableSignal<T>(
-  coverage: ShopperTrustCoverage
-): ShopperTrustSignal<T> {
-  return {
-    state: "unavailable",
-    value: null,
-    source: "none",
-    coverage,
-  }
-}
-
-function cacheSignal<T>(
-  signal: CachedShopperTrustSignal<T>,
-  stale: boolean
-): ShopperTrustSignal<T> {
-  const state = stale && signal.value !== null ? "stale" : signal.state
-
-  return {
-    ...signal,
-    state,
-    source: signal.value === null ? "none" : "cache",
-  }
-}
-
-function preferNetwork<T>(
-  network: ShopperTrustSignal<T>,
-  cached: ShopperTrustSignal<T> | undefined
-): ShopperTrustSignal<T> {
-  if (network.state !== "unavailable" || !cached?.value) return network
-  return {
-    ...cached,
-    state: "stale",
-    source: "cache",
-  }
-}
-
-function preferBoundedCount<T>(
-  network: ShopperTrustSignal<T>,
-  cached: ShopperTrustSignal<T> | undefined,
-  count: (value: T) => number
-): ShopperTrustSignal<T> {
-  const preferred = preferNetwork(network, cached)
-  if (
-    network.state === "unavailable" ||
-    !network.value ||
-    !cached?.value ||
-    count(network.value) >= count(cached.value)
-  ) {
-    return preferred
-  }
-
-  // A bounded or partially responsive relay scan cannot prove that stronger
-  // previously observed evidence disappeared. Retain the prior aggregate and
-  // mark it stale while carrying the current scan's coverage diagnostics.
-  return {
-    ...cached,
-    state: "stale",
-    source: "cache",
-    coverage: network.coverage,
-  }
-}
-
-function preferOldestEventTimestamp(
-  network: ShopperTrustEvidence["oldestEvent"],
-  cached: ShopperTrustEvidence["oldestEvent"] | undefined
-): ShopperTrustEvidence["oldestEvent"] {
-  const preferred = preferNetwork(network, cached)
-  const cachedTimestamp = cached?.value?.timestamp
-  if (
-    network.state === "unavailable" ||
-    !cached ||
-    cachedTimestamp === null ||
-    cachedTimestamp === undefined
-  ) {
-    return preferred
-  }
-
-  const networkTimestamp = network.value?.timestamp
-  if (
-    typeof networkTimestamp === "number" &&
-    networkTimestamp <= cachedTimestamp
-  ) {
-    return network
-  }
-
-  // Preserve the oldest valid signed-event timestamp already observed when a
-  // narrower later scan omits that event. This remains an author-provided event
-  // date, never evidence of account creation or age.
-  return {
-    ...network,
-    value: { timestamp: cachedTimestamp },
-    source: "cache",
-    observedAt: cached.observedAt,
-  }
-}
-
-function snapshotSource(
-  signals: readonly ShopperTrustSignal<unknown>[]
-): ShopperTrustEvidence["source"] {
-  const sources = new Set(
-    signals.map(({ source }) => source).filter((source) => source !== "none")
-  )
-  if (sources.size === 0) return "none"
-  if (sources.size > 1) return "mixed"
-  return sources.has("cache") ? "cache" : "network"
-}
-
-function buildEvidence(input: {
-  merchantPubkey: string
-  shopperPubkey: string
-  oldestEvent: ShopperTrustEvidence["oldestEvent"]
-  followersObserved: ShopperTrustEvidence["followersObserved"]
-  followsInCommon: ShopperTrustEvidence["followsInCommon"]
-  zapsSent: ShopperTrustEvidence["zapsSent"]
-  zapsReceived: ShopperTrustEvidence["zapsReceived"]
-  reportsFromNetwork: ShopperTrustEvidence["reportsFromNetwork"]
-  refreshedAt?: number
-}): ShopperTrustEvidence {
-  const signals: ShopperTrustSignal<unknown>[] = [
-    input.oldestEvent,
-    input.followersObserved,
-    input.followsInCommon,
-    input.zapsSent,
-    input.zapsReceived,
-    input.reportsFromNetwork,
-  ]
-
-  return {
-    ...input,
-    source: snapshotSource(signals),
-    degraded: signals.some(({ state }) => state !== "available"),
-  }
-}
-
-function rowToEvidence(
-  row: CachedShopperTrustSnapshot,
-  stale: boolean
-): ShopperTrustEvidence {
-  return buildEvidence({
-    merchantPubkey: row.merchantPubkey,
-    shopperPubkey: row.shopperPubkey,
-    oldestEvent: cacheSignal(row.oldestEvent, stale),
-    followersObserved: cacheSignal(row.followersObserved, stale),
-    followsInCommon: cacheSignal(row.followsInCommon, stale),
-    zapsSent: cacheSignal(row.zapsSent, stale),
-    zapsReceived: cacheSignal(row.zapsReceived, stale),
-    reportsFromNetwork: cacheSignal(
-      {
-        ...row.reportsFromNetwork,
-        value: row.reportsFromNetwork.value
-          ? { ...row.reportsFromNetwork.value, byType: {} }
-          : null,
-      },
-      stale
-    ),
-    refreshedAt: row.cachedAt,
-  })
-}
-
-function signalToCache<T>(
-  signal: ShopperTrustSignal<T>
-): CachedShopperTrustSignal<T> {
-  return {
-    state: signal.state,
-    value: signal.value,
-    observedAt: signal.observedAt,
-    coverage: signal.coverage,
-  }
-}
-
-function evidenceToRow(
-  evidence: ShopperTrustEvidence,
-  cachedAt: number
-): CachedShopperTrustSnapshot {
-  return {
-    id: snapshotId(evidence.merchantPubkey, evidence.shopperPubkey),
-    merchantPubkey: evidence.merchantPubkey,
-    shopperPubkey: evidence.shopperPubkey,
-    oldestEvent: signalToCache(evidence.oldestEvent),
-    followersObserved: signalToCache(evidence.followersObserved),
-    followsInCommon: signalToCache(evidence.followsInCommon),
-    zapsSent: signalToCache(evidence.zapsSent),
-    zapsReceived: signalToCache(evidence.zapsReceived),
-    reportsFromNetwork: {
-      ...signalToCache(evidence.reportsFromNetwork),
-      value: evidence.reportsFromNetwork.value
-        ? {
-            count: evidence.reportsFromNetwork.value.count,
-            reporterCount: evidence.reportsFromNetwork.value.reporterCount,
-          }
-        : null,
-    },
-    degraded: evidence.degraded,
-    cachedAt,
-  }
-}
-
-function eventIsNewer(
-  candidate: SignedPublicNostrEvent,
-  current: SignedPublicNostrEvent
-): boolean {
-  return compareEventsNewestFirst(candidate, current) < 0
-}
-
-function latestEventsByAuthor(
-  events: readonly SignedPublicNostrEvent[]
-): Map<string, SignedPublicNostrEvent> {
-  const latest = new Map<string, SignedPublicNostrEvent>()
-  for (const event of events) {
-    const current = latest.get(event.pubkey)
-    if (!current || eventIsNewer(event, current)) {
-      latest.set(event.pubkey, event)
-    }
-  }
-  return latest
-}
-
-function eventTagsPubkey(
-  event: SignedPublicNostrEvent,
-  pubkey: string
-): boolean {
-  return getFollowListPubkeySet(event).has(pubkey)
-}
-
-function isValidEventCoordinate(value: string): boolean {
-  const match = /^(\d+):([0-9a-f]{64}):(.*)$/.exec(value)
-  if (!match) return false
-  const kind = Number(match[1])
-  return (
-    Number.isSafeInteger(kind) &&
-    (kind === 0 ||
-      kind === 3 ||
-      (kind >= 10_000 && kind < 20_000) ||
-      (kind >= 30_000 && kind < 40_000))
-  )
-}
-
-function parseZapCandidate(
-  event: SignedPublicNostrEvent,
-  nowSeconds: number
-): ZapCandidateParseResult {
-  if (
-    event.kind !== EVENT_KINDS.ZAP_RECEIPT ||
-    event.created_at > nowSeconds + FUTURE_EVENT_TOLERANCE_SECONDS
-  ) {
-    return { candidate: null, truncated: false }
-  }
-  if (event.tags.length > MAX_ZAP_EVENT_TAGS) {
-    return { candidate: null, truncated: true }
-  }
-
-  const recipientTags = event.tags.filter(([name]) => name === "p")
-  const senderTags = event.tags.filter(([name]) => name === "P")
-  const eventReferenceTags = event.tags.filter(([name]) => name === "e")
-  const coordinateTags = event.tags.filter(([name]) => name === "a")
-  const descriptions = event.tags.filter(([name]) => name === "description")
-  const invoices = event.tags.filter(([name]) => name === "bolt11")
-  if (
-    recipientTags.length !== 1 ||
-    senderTags.length > 1 ||
-    eventReferenceTags.length > 1 ||
-    coordinateTags.length > 1 ||
-    (eventReferenceTags.length === 1 &&
-      !/^[0-9a-f]{64}$/.test(eventReferenceTags[0]?.[1] ?? "")) ||
-    (coordinateTags.length === 1 &&
-      !isValidEventCoordinate(coordinateTags[0]?.[1] ?? "")) ||
-    descriptions.length !== 1 ||
-    invoices.length !== 1
-  ) {
-    return { candidate: null, truncated: false }
-  }
-
-  const recipientPubkey = normalizeHexPubkey(recipientTags[0]?.[1] ?? "")
-  const description = descriptions[0]?.[1]
-  const invoice = invoices[0]?.[1]
-  if (!recipientPubkey || !description || !invoice) {
-    return { candidate: null, truncated: false }
-  }
-  if (
-    description.length > MAX_ZAP_DESCRIPTION_CHARS ||
-    invoice.length > MAX_ZAP_INVOICE_CHARS
-  ) {
-    return { candidate: null, truncated: true }
-  }
-
-  const request = toSignedEventCandidate(
-    parseZapReceiptDescription(description)
-  )
-  if (
-    !request ||
-    request.kind !== EVENT_KINDS.ZAP_REQUEST ||
-    event.created_at < request.created_at - 5
-  ) {
-    return { candidate: null, truncated: false }
-  }
-
-  const requestRecipientTags = request.tags.filter(([name]) => name === "p")
-  const requestRelayTags = request.tags.filter(([name]) => name === "relays")
-  const requestRecipientPubkey = normalizeHexPubkey(
-    requestRecipientTags[0]?.[1] ?? ""
-  )
-  const senderPubkey = normalizeHexPubkey(request.pubkey)
-  const receiptSenderPubkey =
-    senderTags.length === 1
-      ? normalizeHexPubkey(senderTags[0]?.[1] ?? "")
-      : null
-  if (
-    requestRecipientTags.length !== 1 ||
-    requestRelayTags.length !== 1 ||
-    !requestRelayTags[0]
-      ?.slice(1)
-      .some((relayUrl) => tryNormalizeRelayUrl(relayUrl).ok) ||
-    !requestRecipientPubkey ||
-    requestRecipientPubkey !== recipientPubkey ||
-    !senderPubkey ||
-    (senderTags.length === 1 && receiptSenderPubkey !== senderPubkey) ||
-    !validateZapInvoiceDescriptionBinding({
-      invoice,
-      zapRequestJson: description,
-    }).ok
-  ) {
-    return { candidate: null, truncated: false }
-  }
-
-  const requestAmountTags = request.tags.filter(([name]) => name === "amount")
-  if (requestAmountTags.length > 1) {
-    return { candidate: null, truncated: false }
-  }
-  if (requestAmountTags.length === 1) {
-    const rawAmount = requestAmountTags[0]?.[1] ?? ""
-    const requestAmount = /^\d+$/.test(rawAmount)
-      ? Number(rawAmount)
-      : Number.NaN
-    const invoiceAmount = decodeLightningInvoiceAmount(invoice).msats
-    if (
-      !Number.isSafeInteger(requestAmount) ||
-      requestAmount <= 0 ||
-      invoiceAmount !== requestAmount
-    ) {
-      return { candidate: null, truncated: false }
-    }
-  }
-
-  return {
-    candidate: {
-      requestId: request.id,
-      senderPubkey,
-      recipientPubkey,
-      request,
-    },
-    truncated: false,
-  }
-}
-
 async function countZaps(
   events: readonly SignedPublicNostrEvent[],
   expected: { direction: "sent" | "received"; shopperPubkey: string },
@@ -787,35 +267,6 @@ async function countZaps(
     count: requestIds.size,
     truncated: parseTruncated || verification.truncated,
   }
-}
-
-function reportType(
-  event: SignedPublicNostrEvent,
-  shopperPubkey: string
-): Nip56ReportType | null {
-  const target = event.tags.find(
-    ([name, pubkey]) => name === "p" && pubkey === shopperPubkey
-  )
-  const rawType = target?.[2]?.trim().toLowerCase()
-  return NIP56_REPORT_TYPES.includes(
-    rawType as (typeof NIP56_REPORT_TYPES)[number]
-  )
-    ? (rawType as (typeof NIP56_REPORT_TYPES)[number])
-    : null
-}
-
-function reportWasDeleted(
-  report: SignedPublicNostrEvent,
-  deletions: readonly SignedPublicNostrEvent[]
-): boolean {
-  return deletions.some(
-    (deletion) =>
-      deletion.kind === EVENT_KINDS.DELETION &&
-      deletion.pubkey === report.pubkey &&
-      deletion.tags.some(
-        ([name, eventId]) => name === "e" && eventId === report.id
-      )
-  )
 }
 
 type ShopperTrustOwnerRelayAuthority = {
@@ -1185,28 +636,6 @@ async function persistCached(
   } catch {
     // Public evidence cache is a performance hint, never a source of truth.
   }
-}
-
-function cachedSnapshotNeedsShortRetry(
-  row: CachedShopperTrustSnapshot
-): boolean {
-  const signals = [
-    row.oldestEvent,
-    row.followersObserved,
-    row.followsInCommon,
-    row.zapsSent,
-    row.zapsReceived,
-    row.reportsFromNetwork,
-  ]
-
-  return signals.some(
-    (signal) =>
-      signal.state === "partial" ||
-      signal.state === "unavailable" ||
-      signal.state === "stale" ||
-      signal.coverage.truncated ||
-      !(signal.coverage.transportComplete ?? signal.coverage.completeForPlan)
-  )
 }
 
 export async function getShopperTrustEvidence(
