@@ -6,7 +6,7 @@ here.
 
 ## Summary (2026-11-30)
 
-53 open · 23 decisions · 204 completed
+56 open · 23 decisions · 204 completed
 
 ⬜ is still open or waiting for the owner, ✅ is fixed or gone; checked
 against the code on branch `known-issues-25` on 2026-11-30 unless a row says
@@ -69,6 +69,9 @@ otherwise. The sections below are the history, with the details.
 | ⬜  | Payment price blocker can be stale until Orders is refreshed          | sell: Orders                                         | Seller orders screen (batch 24)   |
 | ⬜  | Two seller tabs can still both publish paid for one order             | `engine/merchant/merchant-order-action.ts`           | Seller orders screen (batch 25)   |
 | ⬜  | Two acceptance publications at once can sign one listing twice        | `storage-dexie/merchant-inventory.ts`                | Seller orders screen (batch 25)   |
+| ⬜  | "Wallets: Needs completion" ignores a working receiving wallet        | sell: home, header                                   | Template-pair run (2026-12-01)    |
+| ⬜  | Invoice error hides which receiving wallet failed (stale default)     | `engine/merchant/fulfilment/invoice-actions.ts`      | Template-pair run (2026-12-01)    |
+| ⬜  | Extension account switch silently changes the other tab's account     | shop and sell: sign-in                               | Template-pair run (2026-12-01)    |
 
 ### Decisions for the owner
 
@@ -512,7 +515,15 @@ say `apps/`). Summary, so the sections can be read as history:
   hidden tab the accepted listing's signature waits for the tab to be shown
   (as everywhere), and paid waits with it, as in Confirm payment. Scenario
   cases T5b. Logged under "From the seller orders screen": two tabs, and
-  two acceptance publications at once.
+  two acceptance publications at once. Correction (2026-12-01): in the app
+  as it is, the automatic check only looks up invoices the seller's app
+  created from its receiving wallet (`loadMerchantInvoiceReceivingAuthority`
+  requires a saved invoice with source `wallet`), and the seller can create
+  one only for an accepted order (`canMerchantIssueOrderInvoice`). A pay-now
+  invoice fetched from the seller's Lightning address is never confirmed
+  automatically. So the 10-sat case was reached only in tests that stub the
+  wallet lookup; the accept-first step is a safeguard for that path, and the
+  per-order guard is what applies to real orders today.
 
 ## Triage (2026-11-23)
 
@@ -1114,7 +1125,9 @@ so a fix has to change that case.
   leaves it for the seller when the check fails. The owner chose (b): the
   check accepts with `acceptMerchantOrderForWalletPayment`, the acceptance
   Confirm payment runs (`acceptMerchantOrderOnDevice`), then publishes paid;
-  a refusal is left for the seller (T5b).
+  a refusal is left for the seller (T5b). Correction (2026-12-01): not
+  reachable in the app today, since the check only looks up invoices the
+  seller created after accepting (see the status review's batch 25 bullet).
 - Logged (known-issues-25): the guard that keeps the automatic check and
   the Orders screen off one order at once, and stops a second paid message,
   is per tab (`merchant-order-action.ts`). Two seller tabs (two checks, or a
@@ -1351,3 +1364,48 @@ rate and the listing were set up on the local relay only.
 - Test procedure: a template shop lists only curated and followed sellers,
   so a test seller needs a follow from the test shopper (or a scratch edit of
   the curated list) before its product shows.
+
+## From the template-pair run (2026-12-01)
+
+Run by the owner on the shop and seller templates generated from
+`known-issues-25` (#68), on a local relay only (Vite mock mode,
+`VITE_LIGHTNING_NETWORK=mainnet`), with LNbits wallets over NWC for both
+sides (coinos was down) and no seller Lightning address, so the seller
+worked invoice-only. Test seller "Mugworks", test shopper, 21-sat mug, 1-sat
+shipping, set up on the local relay only.
+
+- Worked with real money: order first, the seller accepted (listing signed
+  with the extension, stock 5 → 3) and sent an invoice from the LNbits
+  receiving wallet; the shopper paid it with "Pay with wallet"; 10 s after
+  the shopper's payment proof the seller app published paid with evidence
+  `merchant_wallet` on its own, exactly once. LNbits returned the payment
+  secret in its replies (coinos did not).
+- Worked: Confirm payment received offered before an invoice on an accepted
+  order (batch 22), with the wallet check in its dialog; cancelling that
+  order returned its stock.
+- Not run: the pay-now items (the payment panel's report step, the price
+  warning on Confirm payment, the wallet-constraint note) need a seller
+  Lightning address.
+- Open: "Wallets: Needs completion" on the seller's home and header checks
+  only for a profile Lightning address (`isPaymentsComplete`), so a seller
+  with a working receiving wallet is told setup is incomplete. Nothing is
+  blocked (`paymentCapability` is already `invoice_only`). Recommended:
+  show "Invoice only" with "Add a Lightning address so buyers can pay at
+  checkout", and "Needs completion" only when there is neither.
+- Open: the seller's invoice source "My receiving wallet" is the first
+  wallet marked as the default for receiving. With a coinos wallet still
+  marked default while coinos was down, every invoice failed with "Open the
+  selected receiving wallet in Wallets and try again.", which names neither
+  the wallet nor the cause (the provider's error is replaced on purpose, as
+  it can carry secrets). Recommended: name the wallet, and say when it did
+  not answer.
+- Open: with an extension that holds one account at a time and both apps
+  open in one browser, switching the extension's account for one tab
+  silently changes the other tab's account on its next read or reload. The
+  shop then showed the seller's (empty) Orders, and an order-read notice
+  appeared until a reload. Recommended: notice when the signer's account no
+  longer matches the session and ask to sign in again.
+- Test procedure: automatic payment confirmation can only be seen on an
+  order-first order whose invoice the seller created from its receiving
+  wallet; give the shop its own sign-in key (or a second browser profile)
+  when the extension holds the seller's account.
