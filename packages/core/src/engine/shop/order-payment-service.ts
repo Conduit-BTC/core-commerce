@@ -968,6 +968,10 @@ function assertAdmittedPaymentAddress(
       throw new OrderPaymentAuthorityError(
         "The merchant's payment address changed. Check the updated address on Orders before retrying. No payment was attempted."
       )
+    case "current_profile_unheld":
+      throw new OrderPaymentAuthorityError(
+        "The merchant's newest profile could not be read from relays. Check the merchant's payment address on Orders before retrying. No payment was attempted."
+      )
     case "not_eligible":
       throw new OrderPaymentAuthorityError(
         "This order no longer accepts payment with its saved Lightning address."

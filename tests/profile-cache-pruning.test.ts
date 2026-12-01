@@ -19,6 +19,16 @@
  * - The newest-first scan reads the `cachedAt` index a page at a time instead
  *   of loading every key before the first page.
  *
+ * Second fix-up after review (PR #77):
+ * - A kept frontier without its content counted as "no profile known", so an
+ *   order retry (its address check, its stored-profile check and the final
+ *   check before the wallet) paid the saved address although the device had
+ *   seen a newer profile. Those checks now read the frontier with the row and
+ *   stop the payment, unless the same attempt's relay read returned a
+ *   profile at least as new.
+ * - Network profile search compared relay results with the row alone, so it
+ *   suggested an older name that opening the profile refuses.
+ *
  * The real Dexie tables on in-memory IndexedDB; relay reads are stubbed.
  */
 import { afterEach, beforeEach, expect, test } from "bun:test"
@@ -33,14 +43,23 @@ import { db } from "../packages/core/src/platform-web/storage-dexie/database"
 import {
   __resetCommerceTestOverrides,
   __setCommerceTestOverrides,
+  claimOrderLifecyclePayment,
+  fenceClaimedOrderLifecyclePaymentAuthority,
   getProtectedReadAuthorization,
+  runOrderRetryPayment,
   type NostrKeySigner,
+  type OrderPaymentContext,
+  type OrderPaymentDependencies,
 } from "../packages/core/src/internal"
+import { assessOrderPaymentAddress } from "../packages/core/src/protocol/checkout/order-payment-address"
 import {
   __resetProfileCacheTestOverrides,
   retainSelectedProfileRows,
 } from "../packages/core/src/engine/account/profile-cache"
-import { searchCachedProfiles } from "../packages/core/src/engine/account/profile-search"
+import {
+  searchCachedProfiles,
+  searchNetworkProfiles,
+} from "../packages/core/src/engine/account/profile-search"
 import {
   __resetProtectedReadSigner,
   installProtectedReadSigner,
@@ -49,6 +68,7 @@ import { readFreshMerchantLud16 } from "../packages/core/src/engine/shop/checkou
 import type { CheckoutScope } from "../packages/core/src/engine/shop/checkout-session/scope"
 import { CommerceInboxStore } from "../packages/core/src/platform-web/storage-dexie/commerce-inbox-store"
 import { forEachCachedProfilePage } from "../packages/core/src/platform-web/storage-dexie/profile-repository"
+import { admitFixture } from "./helpers/public-event"
 import { stubFetch } from "./support/fetch-stub"
 import {
   installMerchantInventoryTestDb,
@@ -487,4 +507,238 @@ test("the scan keeps its order, ties by pubkey across pages, without reading eve
   expect(visited).toEqual(expected)
   // Loading every key first read all 200 index entries before the first page.
   expect(readBeforeFirstPage).toBeLessThanOrEqual(40)
+})
+
+// --- Second fix-up item 1: a retry pays no address a kept newer profile may replace ---
+
+const savedAddress = "old@shop.test"
+const PROFILE_UNHELD =
+  "The merchant's newest profile could not be read from relays. Check the merchant's payment address on Orders before retrying. No payment was attempted."
+
+/** A delivered order to the seller whose first payment attempt failed. */
+async function failedOrder() {
+  const orderId = crypto.randomUUID()
+  const context: OrderPaymentContext = {
+    orderId,
+    buyerPubkey: "b".repeat(64),
+    merchantPubkey: seller,
+    merchantLud16: savedAddress,
+    zapMode: "private_checkout",
+    zapContent: "",
+    totalSats: 100,
+    totalMsats: 100_000,
+    items: [],
+    paymentTarget: { type: "manual" },
+  }
+  await testDb.orderLifecycles.put({
+    orderId,
+    buyerPubkey: context.buyerPubkey,
+    merchantPubkey: seller,
+    merchantLightningAddress: savedAddress,
+    checkoutMode: "private_checkout",
+    zapContent: "",
+    items: [],
+    itemSubtotalSats: 100,
+    shippingCostSats: 0,
+    totalSats: 100,
+    totalMsats: 100_000,
+    currency: "SATS",
+    addressValidity: "not_required",
+    shippingZoneEligibility: "not_required",
+    orderDeliveryStatus: "sent",
+    invoiceStatus: "failed",
+    paymentStatus: "failed",
+    proofDeliveryStatus: "not_started",
+    zapReceiptStatus: "not_applicable",
+    paymentTarget: { type: "manual" },
+    phase: "in_progress",
+    createdAt: 1,
+    updatedAt: 1,
+  } as OrderLifecycle)
+  // The first wallet step records the call and stops the attempt there.
+  const walletCalls: string[] = []
+  const dependencies: Partial<OrderPaymentDependencies> = {
+    rememberOrderPaymentClaim: () => true,
+    clearOrderPaymentClaim: () => true,
+    fetchLnurlPayMetadata: async (address) => {
+      walletCalls.push(address)
+      throw new Error("The wallet step was reached.")
+    },
+  }
+  return { context, walletCalls, dependencies }
+}
+
+async function clearProfiles() {
+  __resetProfileCacheTestOverrides()
+  await testDb.profiles.clear()
+  await testDb.profileFrontiers.clear()
+}
+
+// The profile that replaced the saved address, and the older one that holds it.
+const replaced = sellerProfile(100, { name: "Shop", lud16: savedAddress })
+const replacing = sellerProfile(200, { name: "Shop", lud16: "new@shop.test" })
+const kept = {
+  pubkey: seller,
+  eventId: replacing.id,
+  eventCreatedAt: replacing.created_at,
+}
+
+test("a retry for a pruned merchant whose relays return only an older profile pays nothing", async () => {
+  await clearProfiles()
+  // What pruning leaves (see the first fix-up test): the id and time, no row.
+  await testDb.profileFrontiers.put(kept)
+  relayEvents = [replaced]
+  const order = await failedOrder()
+
+  const result = await runOrderRetryPayment(
+    order.context,
+    undefined,
+    order.dependencies
+  )
+
+  expect(order.walletCalls).toEqual([])
+  expect(result.error).toBe(PROFILE_UNHELD)
+  expect(await testDb.profiles.get(seller)).toBeUndefined()
+})
+
+test("a retry whose stored row is older than the kept frontier pays nothing", async () => {
+  await clearProfiles()
+  // A tab running version-1 code stored the older profile after the prune.
+  await testDb.profiles.put(storedRow(replaced, 1))
+  await testDb.profileFrontiers.put(kept)
+  relayEvents = [replaced]
+  const order = await failedOrder()
+
+  const result = await runOrderRetryPayment(
+    order.context,
+    undefined,
+    order.dependencies
+  )
+
+  expect(order.walletCalls).toEqual([])
+  expect(result.error).toBe(PROFILE_UNHELD)
+})
+
+test("the final check before the wallet reads the kept frontier with the row", async () => {
+  await clearProfiles()
+  const order = await failedOrder()
+  await testDb.orderLifecycles.update(order.context.orderId, {
+    invoiceStatus: "not_requested",
+    paymentStatus: "not_started",
+  })
+  const claim = await claimOrderLifecyclePayment({
+    orderId: order.context.orderId,
+    paymentClaimId: "claim-1",
+    buyerPubkey: order.context.buyerPubkey,
+    merchantPubkey: seller,
+    merchantLightningAddress: savedAddress,
+    checkoutMode: "private_checkout",
+    zapContent: "",
+    totalSats: 100,
+    totalMsats: 100_000,
+    items: [],
+    paymentTarget: { type: "manual" },
+  })
+  expect(claim.status).toBe("claimed")
+  await testDb.profileFrontiers.put(kept)
+  const fence = async () => {
+    const fenced = await fenceClaimedOrderLifecyclePaymentAuthority(
+      order.context.orderId,
+      "claim-1",
+      seller
+    )
+    if (fenced.status !== "fenced") throw new Error("The claim was lost.")
+    return fenced.selectedProfileContext
+  }
+
+  // A row older than the frontier, then no row at all.
+  await testDb.profiles.put(storedRow(replaced, 1))
+  const withOlderRow = await fence()
+  expect(assessOrderPaymentAddress(withOlderRow, seller, savedAddress)).toBe(
+    "current_profile_unheld"
+  )
+  expect(withOlderRow.unheldFrontier).toEqual({
+    eventId: replacing.id,
+    eventCreatedAt: 200,
+  })
+  await testDb.profiles.delete(seller)
+  expect(assessOrderPaymentAddress(await fence(), seller, savedAddress)).toBe(
+    "current_profile_unheld"
+  )
+})
+
+test("a retry for a merchant this device has never seen still pays the saved address", async () => {
+  await clearProfiles()
+  // No row, no frontier, and the relays return nothing: as before the fix.
+  relayEvents = []
+  const order = await failedOrder()
+
+  const result = await runOrderRetryPayment(
+    order.context,
+    undefined,
+    order.dependencies
+  )
+
+  expect(order.walletCalls).toEqual([savedAddress])
+  expect(result.error).toBe("The wallet step was reached.")
+})
+
+test("a retry whose relays return the kept profile itself pays as before", async () => {
+  await clearProfiles()
+  const keptWithAddress = sellerProfile(300, {
+    name: "Shop",
+    lud16: savedAddress,
+  })
+  await testDb.profileFrontiers.put({
+    pubkey: seller,
+    eventId: keptWithAddress.id,
+    eventCreatedAt: 300,
+  })
+  relayEvents = [replaced, keptWithAddress]
+  const order = await failedOrder()
+
+  const result = await runOrderRetryPayment(
+    order.context,
+    undefined,
+    order.dependencies
+  )
+
+  expect(order.walletCalls).toEqual([savedAddress])
+  expect((await testDb.profiles.get(seller))?.rawContent).toBe(
+    keptWithAddress.content
+  )
+  expect(result.error).toBe("The wallet step was reached.")
+})
+
+// --- Second fix-up item 2: network search respects kept frontiers ---
+
+test("network search does not suggest a profile older than the one this device kept", async () => {
+  await clearProfiles()
+  const older = sellerProfile(100, { name: "Zebra Goods" })
+  const newer = sellerProfile(200, { name: "Plain Goods" })
+  const admittedOlder = await admitFixture(older)
+  await testDb.profileFrontiers.put({
+    pubkey: seller,
+    eventId: newer.id,
+    eventCreatedAt: 200,
+  })
+  const search = () =>
+    searchNetworkProfiles(
+      { query: "zebra" },
+      {
+        planSearchRelayTargets: () => [{ url: relay, grants: [] }],
+        loadSellerPubkeys: async () => new Set<string>(),
+        fetchEvents: async () => ({
+          events: [admittedOlder],
+          relays: [{ relayUrl: relay, status: "success", eventCount: 1 }],
+          eventSourceRelayUrls: {},
+        }),
+      }
+    )
+
+  // Pruned: only the frontier is left.
+  expect((await search()).matches).toEqual([])
+  // A version-1 tab stored the older profile again after the prune.
+  await testDb.profiles.put(storedRow(older, 1))
+  expect((await search()).matches).toEqual([])
 })
