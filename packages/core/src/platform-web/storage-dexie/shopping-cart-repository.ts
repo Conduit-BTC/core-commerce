@@ -17,7 +17,6 @@ import {
   getMerchantAddedAt,
   getTrackedRemoval,
   materializeLines,
-  mergeMemoryCart,
   removeAllocatedBatches,
   sanitizeCartItemImage,
   selectCartItemSnapshot,
@@ -61,18 +60,8 @@ let resumeListenersInstalled = false
 let memoryRecord: CanonicalCartRecord | null = null
 let publishedRecord: CanonicalCartRecord | null = null
 let operationQueue: Promise<void> = Promise.resolve()
-/**
- * The stored cart this tab's in-memory cart was taken from, and its batches
- * with their quantities then, less what purchases took out of both since.
- */
-let memoryFork: { migratedAt: number; batches: Map<string, number> } | null =
-  null
-/** Purchases captured from the in-memory cart, not consumed yet: purchase id to claim key. */
-const memoryClaims = new Map<string, string>()
-const claimKey = (purchase: CartPurchaseBatches) =>
-  purchase.storedRemoval?.removalId ??
-  purchase.removalId ??
-  JSON.stringify(purchase.allocations)
+/** The stored cart this tab's in-memory cart was taken from, and its batches. */
+let memoryFork: { migratedAt: number; batches: Set<string> } | null = null
 
 /**
  * Batches bought from the in-memory cart that are still in the stored cart,
@@ -462,10 +451,7 @@ function enqueue<T>(operation: () => Promise<T>): Promise<T> {
 async function refreshCanonical(): Promise<void> {
   if (!snapshot.hydrated) return
   await removeWaitingFromStoredCart()
-  if (snapshot.persistenceMode !== "persistent") {
-    await rejoinStoredCart()
-    return
-  }
+  if (snapshot.persistenceMode !== "persistent") return
   try {
     publishRecord(await loadCanonicalRecord(), "persistent")
   } catch {
@@ -525,7 +511,12 @@ async function initialize(): Promise<void> {
     if (legacy.status !== "unsupported") {
       markLegacyCutover(record.migratedAt)
     }
-    observeStoredCart()
+    unsubscribeFromCanonical ??= subscribeToShoppingCartChanges({
+      onChange: () => void enqueue(refreshCanonical),
+      onError: () => {
+        // Focus/pageshow reconciliation remains available after observer error.
+      },
+    })
     installResumeListeners()
   } catch {
     memoryRecord = createRecordFromLegacy(legacy.items)
@@ -533,68 +524,6 @@ async function initialize(): Promise<void> {
     // A bought-batch removal waiting from an earlier load is retried on resume.
     installResumeListeners()
   }
-}
-
-function observeStoredCart(): void {
-  unsubscribeFromCanonical ??= subscribeToShoppingCartChanges({
-    onChange: () => void enqueue(refreshCanonical),
-    onError: () => {
-      // Focus/pageshow reconciliation remains available after observer error.
-    },
-  })
-}
-
-/**
- * Back to the stored cart once storage works again, on the next write or
- * when the tab is shown: this tab's in-memory cart is merged into it
- * (`mergeMemoryCart`) and the tab follows the stored cart from then on. Not
- * while a purchase captured from the in-memory cart may still be consumed,
- * since its batches are the memory cart's. False when the tab stays in memory.
- */
-async function rejoinStoredCart(): Promise<boolean> {
-  if (
-    snapshot.persistenceMode !== "memory" ||
-    memoryClaims.size > 0 ||
-    typeof window === "undefined"
-  )
-    return false
-  const memory = cloneRecord(memoryRecord ?? createEmptyRecord())
-  let merged: CanonicalCartRecord
-  try {
-    await removeWaitingFromStoredCart()
-    merged = await withCanonicalRecord(async (record, stored) => {
-      if (mergeMemoryCart(record, memory, memoryFork)) {
-        record.revision += 1
-        record.updatedAt = Date.now()
-        await db.shoppingCarts.put(keepUnreadableLines(record, stored))
-      }
-      return record
-    })
-  } catch {
-    return false
-  }
-  memoryRecord = null
-  memoryFork = null
-  publishRecord(merged, "persistent")
-  observeStoredCart()
-  return true
-}
-
-/** A consumed purchase: no longer waited for, nor counted in the fork. */
-function settlePurchase(purchase: CartPurchaseBatches, inMemory: boolean) {
-  const key = claimKey(purchase)
-  for (const [id, claim] of memoryClaims)
-    if (claim === key) memoryClaims.delete(id)
-  const fork = memoryFork
-  if (!inMemory || !fork || !isFromCart(purchase, fork.migratedAt)) return
-  // Taken out of the memory cart, and out of the stored cart by its removal.
-  for (const { lineId, batches } of purchase.allocations)
-    for (const batch of batches) {
-      const key = batchKey(lineId, batch.id)
-      const quantity = fork.batches.get(key)
-      if (quantity !== undefined)
-        fork.batches.set(key, Math.max(0, quantity - batch.quantity))
-    }
 }
 
 function initializeCartRepository(): Promise<void> {
@@ -620,7 +549,6 @@ export async function mutateCartWithFactory(
 ): Promise<CartMutationResult> {
   await initializeCartRepository()
   return enqueue(async () => {
-    await rejoinStoredCart()
     const mutation = createMutation()
     const inMemory = (record: CanonicalCartRecord) =>
       purchase ? removeFromMemory(record, purchase) : mutation(record)
@@ -634,10 +562,7 @@ export async function mutateCartWithFactory(
         memoryRecord = record
         publishRecord(record, "memory")
       }
-      if (purchase) {
-        settlePurchase(purchase, true)
-        keepPurchaseRemoved(purchase)
-      }
+      if (purchase) keepPurchaseRemoved(purchase)
       return { before, after: materializeLines(record.lines), changed }
     }
 
@@ -667,7 +592,6 @@ export async function mutateCartWithFactory(
         requireProductEvidence
       )
       publishRecord(committed, "persistent")
-      if (purchase) settlePurchase(purchase, false)
       return { before, after, changed }
     } catch (error) {
       if (error instanceof CartVerificationUnavailableError) throw error
@@ -681,10 +605,7 @@ export async function mutateCartWithFactory(
       memoryRecord = record
       after = materializeLines(record.lines)
       publishRecord(record, "memory")
-      if (purchase) {
-        settlePurchase(purchase, true)
-        keepPurchaseRemoved(purchase)
-      }
+      if (purchase) keepPurchaseRemoved(purchase)
       return { before, after, changed }
     }
   })
@@ -701,11 +622,9 @@ function fallBackToMemory(): CanonicalCartRecord {
   if (publishedRecord && snapshot.persistenceMode === "persistent") {
     memoryFork = {
       migratedAt: publishedRecord.migratedAt,
-      batches: new Map(
+      batches: new Set(
         publishedRecord.lines.flatMap((line) =>
-          line.batches.map(
-            (batch) => [batchKey(line.id, batch.id), batch.quantity] as const
-          )
+          line.batches.map((batch) => batchKey(line.id, batch.id))
         )
       ),
     }
@@ -893,7 +812,6 @@ export async function installCheckoutIntentPurchase(
 ): Promise<CheckoutIntentInstallResult> {
   await initializeCartRepository()
   return enqueue(async () => {
-    await rejoinStoredCart()
     if (snapshot.persistenceMode !== "persistent")
       return { status: "storage_unavailable" }
     const incoming = groupCartPurchases([...proposed])
@@ -1069,7 +987,7 @@ export async function captureCartPurchase(
         lineId: line.id,
         batches: line.batches.map((batch) => ({ ...batch })),
       }))
-    const claim: CartPurchaseClaim = {
+    return {
       purchaseId,
       reviewFingerprint,
       ...(stored
@@ -1077,8 +995,6 @@ export async function captureCartPurchase(
         : getForkRemoval(allocations)),
       allocations,
     }
-    if (!stored) memoryClaims.set(purchaseId, claimKey(claim))
-    return claim
   })
 }
 
