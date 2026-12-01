@@ -64,7 +64,9 @@ export async function finishAcceptedOrderRecovery(
   }
   // The batches checkout saved name exactly this order's purchase: consuming
   // them once checkout has removes nothing, and an identical purchase put in
-  // the cart since stays. A record without them matches lines by content.
+  // the cart since stays. A purchase from an in-memory cart saved its stored
+  // removal, applied once whoever applies it first. A record without either
+  // matches lines by content.
   const purchase =
     lifecycle.checkoutPurchase ??
     (await captureMatchingPurchase(cart, lifecycle))

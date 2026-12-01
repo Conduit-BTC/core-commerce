@@ -10,7 +10,8 @@ const READ_INTERVAL_MS = 30_000
 /**
  * While `blocked`, reads the wallet's balance and budget again: at once,
  * then every 30 s and when the tab is shown again, at most every 10 s from
- * the end of the last read (a read itself clears the block while it runs).
+ * the end of the last read. The block holds while a read runs (the amounts
+ * last read stand until one replaces them).
  */
 export function useBlockedWalletRefresh(
   walletId: string | null,

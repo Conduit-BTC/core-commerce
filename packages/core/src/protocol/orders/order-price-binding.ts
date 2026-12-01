@@ -1,8 +1,10 @@
 // Binds a buyer's order quote to the merchant's signed listing prices.
 import type { ProductSchema } from "../catalog/product-schema"
+import { CHECKOUT_QUOTE_MAX_AGE_MS } from "../checkout/checkout-payment"
 import {
   getPriceSats,
   isFiatCurrencyCode,
+  isPricingRateQuoteFresh,
   normalizeCurrencyIdentity,
   type PricingRateInput,
 } from "../pricing"
@@ -21,6 +23,28 @@ function isBelow(quoted: number, listed: number): boolean {
   return quoted < listed - 1e-9 * Math.max(1, Math.abs(listed))
 }
 
+/**
+ * The rate a fiat line is checked at: an observed quote older than checkout
+ * allows (e.g. the stored one the rate query falls back to) is no rate. A
+ * configured rate is used however old.
+ */
+function currentRate(
+  rateInput: PricingRateInput,
+  nowMs: number
+): PricingRateInput {
+  return typeof rateInput === "object" &&
+    !isPricingRateQuoteFresh(rateInput, nowMs, CHECKOUT_QUOTE_MAX_AGE_MS)
+    ? null
+    : rateInput
+}
+
+type OrderPriceBindingOptions = {
+  fiatQuoteAccepted?: boolean
+  buyerQuoteAccepted?: boolean
+  /** The time a rate's age is measured at; now by default. */
+  nowMs?: number
+}
+
 function listingSourcePrice(product: ProductSchema) {
   return (
     product.sourcePrice ?? {
@@ -33,8 +57,8 @@ function listingSourcePrice(product: ProductSchema) {
 
 /**
  * Why an order line quotes less than the signed product price, or null when
- * the quote is at or above it. Fiat lines need a rate: their sats quote may
- * trail the current conversion only by `FIAT_ORDER_QUOTE_RATE_TOLERANCE`.
+ * the quote is at or above it. Fiat lines need a current rate: their sats
+ * quote may trail its conversion only by `FIAT_ORDER_QUOTE_RATE_TOLERANCE`.
  * `fiatQuoteAccepted` skips that rate check for an order already accepted.
  * `buyerQuoteAccepted` skips every price comparison, for a merchant who chose
  * to accept the buyer's price; the line must still be well formed.
@@ -46,7 +70,8 @@ export function getOrderItemPriceBindingError(
   {
     fiatQuoteAccepted = false,
     buyerQuoteAccepted = false,
-  }: { fiatQuoteAccepted?: boolean; buyerQuoteAccepted?: boolean } = {}
+    nowMs = Date.now(),
+  }: OrderPriceBindingOptions = {}
 ): string | null {
   if (product.priceEvidenceMalformed)
     return "The signed product has no valid price."
@@ -69,7 +94,8 @@ export function getOrderItemPriceBindingError(
     return "Order line is missing the signed product's source price."
   }
   if (buyerQuoteAccepted || (fiat && fiatQuoteAccepted)) return null
-  const listed = getPriceSats(product, fiat ? rateInput : null, {
+  const rate = fiat ? currentRate(rateInput, nowMs) : null
+  const listed = getPriceSats(product, rate, {
     currencyPolicy: "historical",
   })
   if (!listed)
@@ -79,7 +105,7 @@ export function getOrderItemPriceBindingError(
   const floor = fiat
     ? Math.max(
         1,
-        Math.floor(listed.sats * (1 - FIAT_ORDER_QUOTE_RATE_TOLERANCE))
+        Math.ceil(listed.sats * (1 - FIAT_ORDER_QUOTE_RATE_TOLERANCE))
       )
     : listed.sats
   return item.priceAtPurchase < floor ? BELOW_LISTING : null
@@ -116,26 +142,26 @@ export function suggestOrderInvoiceAmountSats(
   order: OrderSchema,
   products: readonly ProductSchema[],
   rateInput: PricingRateInput,
-  options: { fiatQuoteAccepted?: boolean; buyerQuoteAccepted?: boolean } = {}
+  options: OrderPriceBindingOptions = {}
 ): OrderInvoiceSuggestion {
   const subtotalError = getOrderSubtotalBindingError(order)
   if (subtotalError) return { status: "below_listing", reason: subtotalError }
   const merchant = order.merchantPubkey.toLowerCase()
+  // A line that cannot be checked does not hide a later line's blocker.
+  let unverified = false
   for (const item of order.items) {
     const product = products.find(
       (candidate) =>
         candidate.id === item.productId &&
         candidate.pubkey.toLowerCase() === merchant
     )
-    if (!product) return { status: "unverified" }
-    const error = getOrderItemPriceBindingError(
-      item,
-      product,
-      rateInput,
-      options
-    )
-    if (error === RATE_REQUIRED) return { status: "unverified" }
-    if (error) return { status: "below_listing", reason: error }
+    const error = product
+      ? getOrderItemPriceBindingError(item, product, rateInput, options)
+      : null
+    if (!product || error === RATE_REQUIRED) unverified = true
+    else if (error) return { status: "below_listing", reason: error }
   }
-  return { status: "bound", amountSats: order.subtotal }
+  return unverified
+    ? { status: "unverified" }
+    : { status: "bound", amountSats: order.subtotal }
 }

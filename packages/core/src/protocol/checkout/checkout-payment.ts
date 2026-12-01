@@ -21,7 +21,8 @@ import {
 import { allocateShippingPolicyCosts } from "../shipping/shipping-policy-pricing"
 import type { CartItem } from "../cart/cart-model"
 
-const CHECKOUT_QUOTE_MAX_AGE_MS = DEFAULT_PRICING_RATE_MAX_AGE_MS
+/** How old a rate quote may be for a new sats price; merchant review too. */
+export const CHECKOUT_QUOTE_MAX_AGE_MS = DEFAULT_PRICING_RATE_MAX_AGE_MS
 
 export type CheckoutZapVisibility = "public_zap" | "private_checkout"
 
