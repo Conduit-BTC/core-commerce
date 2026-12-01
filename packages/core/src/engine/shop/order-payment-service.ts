@@ -297,6 +297,24 @@ type ProofDeliveryDependencies = Pick<
   | "recordOrderPaymentProofDelivery"
 >
 
+/**
+ * The storage and publishing checkout uses, handed to the receipt observer it
+ * starts, so the observer's proof delivery goes through the same ones.
+ */
+function proofDeliveryDependenciesOf(
+  dependencies: ProofDeliveryDependencies
+): ProofDeliveryDependencies {
+  return {
+    claimOrderPaymentProofDelivery: dependencies.claimOrderPaymentProofDelivery,
+    renewOrderPaymentProofDeliveryClaim:
+      dependencies.renewOrderPaymentProofDeliveryClaim,
+    publishBuyerOrderMessage: dependencies.publishBuyerOrderMessage,
+    updatePaymentAttempt: dependencies.updatePaymentAttempt,
+    recordOrderPaymentProofDelivery:
+      dependencies.recordOrderPaymentProofDelivery,
+  }
+}
+
 interface OrderReceiptObservationDependencies extends ProofDeliveryDependencies {
   getOrderLifecycle: typeof getOrderLifecycle
   waitForZapReceipt: typeof waitForZapReceipt
@@ -1912,7 +1930,7 @@ async function runOrderPaymentInternal(
           void dependencies.observeOrderPublicZapReceipt(
             orderId,
             ctx.buyerIdentity,
-            {},
+            proofDeliveryDependenciesOf(dependencies),
             ctx.accountPubkey,
             ctx.authenticatedPubkey,
             ctx.shouldContinue,
@@ -2079,7 +2097,7 @@ async function runOrderPaymentInternal(
         void dependencies.observeOrderPublicZapReceipt(
           orderId,
           ctx.buyerIdentity,
-          {},
+          proofDeliveryDependenciesOf(dependencies),
           ctx.accountPubkey,
           ctx.authenticatedPubkey,
           ctx.shouldContinue,
