@@ -50,6 +50,32 @@ import type {
 } from "../../protocol/checkout"
 import type { StoredShoppingCart } from "../../protocol/cart"
 
+/** A shipping job as stored, with the field version 2 indexes. */
+export type LocalProductShippingOutboxRow = LocalProductShippingJob & {
+  pendingSince?: number
+}
+
+/** `pendingSince` of a shipping job every relay has acknowledged. */
+const SHIPPING_JOB_FINISHED = -1
+
+/**
+ * The `pendingSince` index value of a shipping job: its `createdAt` while a
+ * relay has not acknowledged it, so pending jobs list oldest first, and -1
+ * once every relay has (a job with no relays has nothing to send). A
+ * malformed row counts as pending, so the index never hides one.
+ */
+export function shippingJobPendingSince(job: LocalProductShippingJob): number {
+  const { relayUrls, acknowledgedRelayUrls, createdAt } = job
+  if (
+    Array.isArray(relayUrls) &&
+    Array.isArray(acknowledgedRelayUrls) &&
+    relayUrls.every((relayUrl) => acknowledgedRelayUrls.includes(relayUrl))
+  ) {
+    return SHIPPING_JOB_FINISHED
+  }
+  return Number.isFinite(createdAt) && createdAt >= 0 ? createdAt : 0
+}
+
 export class ConduitDB extends Dexie {
   orders!: EntityTable<StoredOrder, "id">
   messages!: EntityTable<StoredMessage, "id">
@@ -80,7 +106,7 @@ export class ConduitDB extends Dexie {
   productListingOutbox!: EntityTable<ProductListingDeliveryJob, "id">
   localProductWriteIntents!: EntityTable<LocalProductWriteIntent, "id">
   localProductWriteFrontiers!: EntityTable<LocalProductWriteFrontier, "id">
-  localProductShippingOutbox!: EntityTable<LocalProductShippingJob, "id">
+  localProductShippingOutbox!: EntityTable<LocalProductShippingOutboxRow, "id">
   localProductStockCheckpoints!: EntityTable<LocalProductStockCheckpoint, "id">
   inboxDeclarationEvidence!: EntityTable<
     InboxDeclarationEvidenceRecord,
@@ -107,8 +133,8 @@ export class ConduitDB extends Dexie {
     super(databaseName, options)
 
     // The schema restarted at version 1 for this repository. Data in the
-    // earlier database (see retired-databases.ts) is not migrated. Later schema changes add
-    // `version(2)` and upward as usual.
+    // earlier database (see retired-databases.ts) is not migrated. Each later
+    // schema change adds the next version below and leaves this one as it is.
     this.version(1).stores({
       orders: "id, buyerPubkey, merchantPubkey, status, createdAt",
       messages: "id, senderPubkey, recipientPubkey, kind, createdAt, read",
@@ -179,10 +205,61 @@ export class ConduitDB extends Dexie {
       merchantInventoryProducts: "coordinate, merchantPubkey",
       merchantInventoryAcceptedOrders: "orderId, merchantPubkey, acceptedAt",
     })
+
+    // Version 2 (2026-12-01): two indexes, so the shipping outbox lists
+    // pending jobs without reading finished ones and a shipping event's write
+    // intent is found without reading every intent. Every other table is
+    // unchanged; write intents already hold `shippingEventIds`.
+    this.version(2)
+      .stores({
+        localProductWriteIntents:
+          "id, merchantPubkey, listingJobId, committedAt, *shippingEventIds",
+        localProductShippingOutbox:
+          "id, merchantPubkey, createdAt, pendingSince",
+      })
+      .upgrade((transaction) =>
+        transaction
+          .table<LocalProductShippingOutboxRow>("localProductShippingOutbox")
+          .toCollection()
+          .modify((job) => {
+            job.pendingSince = shippingJobPendingSince(job)
+          })
+      )
   }
 }
 
+export type DatabaseConnectionState = "open" | "blocked" | "replaced"
+
+/**
+ * Handle a schema upgrade made by another tab. When another tab opens a
+ * newer version, close this connection for good and report "replaced": code
+ * built for this schema must not keep writing to the newer one, which is what
+ * Dexie's default does (it closes, then reopens on the next call). While this
+ * tab's own upgrade waits for other tabs to close, report "blocked"; report
+ * "open" each time the database opens.
+ */
+export function watchDatabaseConnection(
+  database: Dexie,
+  report: (state: DatabaseConnectionState) => void
+): void {
+  database.on("blocked", () => report("blocked"))
+  database.on("ready", () => report("open"), true)
+  database.on("versionchange", () => {
+    database.close({ disableAutoOpen: true })
+    report("replaced")
+    // Skips Dexie's default handler, which would allow the reopen.
+    return false
+  })
+}
+
 export const db = new ConduitDB()
+
+// The root API is frozen, so the page reads the connection state from this
+// attribute on <html> (DatabaseUpdateNotice in @conduit/ui shows the notice).
+watchDatabaseConnection(db, (state) => {
+  if (typeof document === "undefined") return
+  document.documentElement.setAttribute("data-database-connection", state)
+})
 
 /**
  * Observe committed wallet descriptor mutations in this document and other

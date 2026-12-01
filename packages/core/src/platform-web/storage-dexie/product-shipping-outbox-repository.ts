@@ -9,7 +9,11 @@ import {
   sameRelayPlan,
 } from "../../protocol/shipping/local-product-shipping-job"
 import { sameSignedPublicEvent } from "../../protocol/kernel"
-import { db } from "./database"
+import {
+  db,
+  shippingJobPendingSince,
+  type LocalProductShippingOutboxRow,
+} from "./database"
 import { currentProductWriteRevision } from "./local-product-coordinate-lock"
 
 export function createDexieProductShippingOutboxRepository(helpers: {
@@ -26,7 +30,8 @@ export function createDexieProductShippingOutboxRepository(helpers: {
     const shippingJob = await db.localProductShippingOutbox.get(eventId)
     if (!shippingJob) return undefined
     const intents = await db.localProductWriteIntents
-      .filter((intent) => intent.shippingEventIds.includes(eventId))
+      .where("shippingEventIds")
+      .equals(eventId)
       .toArray()
     if (intents.length !== 1 || !intents[0]?.listingJobId) {
       throw new Error("Shipping delivery lacks a unique committed intent")
@@ -80,18 +85,29 @@ export function createDexieProductShippingOutboxRepository(helpers: {
       )
     },
     async listPendingIds() {
-      // No index tells finished jobs apart, so every row is still read, one
-      // at a time; only pending jobs are kept.
-      const jobs = await db.localProductShippingOutbox
-        .filter((job) =>
-          job.relayUrls.some(
-            (relayUrl) => !job.acknowledgedRelayUrls.includes(relayUrl)
-          )
+      // Index keys only: pending ids, oldest first (ties by id), and whether
+      // every row carries the index field.
+      const outbox = db.localProductShippingOutbox
+      const read = () =>
+        db.transaction("r", outbox, () =>
+          Promise.all([
+            outbox.count(),
+            outbox.orderBy("pendingSince").count(),
+            outbox.where("pendingSince").aboveOrEqual(0).primaryKeys(),
+          ])
         )
-        .toArray()
-      return jobs
-        .sort((left, right) => left.createdAt - right.createdAt)
-        .map((job) => job.id)
+      const [rows, indexed, pendingIds] = await read()
+      if (indexed === rows) return pendingIds
+      // A tab still running version-1 code reopens the upgraded database by
+      // itself and writes rows without the field. Fill it in, once.
+      await db.transaction("rw", outbox, () =>
+        outbox
+          .filter((job) => job.pendingSince !== shippingJobPendingSince(job))
+          .modify((job) => {
+            job.pendingSince = shippingJobPendingSince(job)
+          })
+      )
+      return (await read())[2]
     },
     acknowledge(eventId, relayUrl, expected) {
       return db.transaction(
@@ -118,10 +134,11 @@ export function createDexieProductShippingOutboxRepository(helpers: {
           if (current.acknowledgedRelayUrls.includes(relayUrl)) {
             return cloneJob(current)
           }
-          const updated = {
+          const updated: LocalProductShippingOutboxRow = {
             ...current,
             acknowledgedRelayUrls: [...current.acknowledgedRelayUrls, relayUrl],
           }
+          updated.pendingSince = shippingJobPendingSince(updated)
           await db.localProductShippingOutbox.put(updated)
           return cloneJob(updated)
         }
