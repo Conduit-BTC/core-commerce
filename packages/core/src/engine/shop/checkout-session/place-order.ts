@@ -36,12 +36,22 @@ import {
   resolveCheckoutOrderAttempt,
   trackCheckoutHandOff,
 } from "./order-attempt"
+import { readFreshMerchantLud16 } from "./pay-now-steps"
 import {
   checkoutRelayTimeoutMs,
   publishOrderWithinRelayTimeLimit,
+  waitForSellerInbox,
   withinRelayTimeLimit,
 } from "./relay-time-limit"
 import type { CheckoutScope } from "./scope"
+
+/**
+ * How long order first waits for the merchant's fresh profile read before it
+ * records the address the screen rendered instead: the seller inbox lookup's
+ * own bound (3 s to connect, 6 s to read). Order first needs no address, so
+ * the read runs beside the inbox setup and never holds "Send order" longer.
+ */
+export const ORDER_FIRST_PROFILE_READ_MS = 9_000
 
 /** Send the order without paying; Orders takes over once a relay accepts it. */
 export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
@@ -59,7 +69,7 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
     checkoutRecoveryIsChecking,
     checkoutRecoveryBlockingMessage,
     checkoutEvidenceIsChecking,
-    merchantLud16,
+    merchantLud16: renderedMerchantLud16,
     cart,
     paymentInFlight: paymentInFlightRef,
     setError,
@@ -111,12 +121,25 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
   setStep("signing")
 
   try {
+    // The Lightning address both flows record: the one read fresh first
+    // (pay now's rule), when it confirms the profile within the cap. A read
+    // that fails, times out or cannot confirm it records the address the
+    // screen rendered, and the order goes on: order first needs none.
+    const freshMerchantLud16 = withinRelayTimeLimit(
+      readFreshMerchantLud16(scope, selectedMerchant).then(
+        (read) => (read.confirmed ? read.lud16 : renderedMerchantLud16),
+        () => renderedMerchantLud16
+      ),
+      () => renderedMerchantLud16,
+      scope.deps?.orderFirstProfileReadMs ?? ORDER_FIRST_PROFILE_READ_MS
+    )
     // Best effort: past the limit the order goes on without the inbox.
     await withinRelayTimeLimit(
       ensureBuyerPrivateInbox(),
       () => undefined,
       relayTimeoutMs
     )
+    const merchantLud16 = await freshMerchantLud16
     const freshPricingRate = await getFreshPricingRateInput(
       scope,
       checkoutItems
@@ -213,7 +236,7 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
       buyerIdentityKind,
       merchantPubkey: selectedMerchant,
       checkoutMode: "pay_later",
-      merchantLightningAddress: merchantLud16 ?? undefined,
+      merchantLightningAddress: merchantLud16,
       items: buildLifecycleItems(items),
       itemSubtotalSats: checkoutPricing.itemSubtotalSats,
       shippingCostSats:
@@ -234,6 +257,7 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
       checkoutPurchase: getStoredPurchaseBatches(purchaseClaim),
     }
 
+    await waitForSellerInbox(scope)
     setStep("sending")
 
     const delivery = await publishOrderWithinRelayTimeLimit(

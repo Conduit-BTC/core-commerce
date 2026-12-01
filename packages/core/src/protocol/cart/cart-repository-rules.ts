@@ -1,7 +1,12 @@
 import { compareReplaceableEventFrontiers } from "../kernel/signed-event"
 import { normalizePublicMediaUrl } from "../network/network-target-safety"
 import { isFiatCurrencyCode } from "../pricing"
-import { getCartCommerceFingerprint, type CartItem } from "./cart-model"
+import {
+  getCartCommerceFingerprint,
+  getCartItemKey,
+  getCartLineFulfillmentId,
+  type CartItem,
+} from "./cart-model"
 import type { StoredShoppingCart } from "./model"
 
 export const LEGACY_CART_STORAGE_KEY = "conduit:cart"
@@ -320,6 +325,66 @@ export function selectCartItemSnapshot(
   }
   if (hasStrictlyOlderProductRevision(current, candidate)) return current
   return refreshQuoteDerivedFields(current, candidate)
+}
+
+/**
+ * This tab's in-memory cart moved back into the stored cart once storage
+ * works again, every line kept. `fork` holds the batches the memory cart was
+ * read from, with their quantities then (less what purchases took out of
+ * both since): such a batch keeps the stored cart's quantity, less what was
+ * taken off it here; a batch added here is added to the stored line for the
+ * same product, or as a new line. Without a fork of this stored cart (the
+ * memory cart came from elsewhere), only lines the stored cart lacks are
+ * added. Mutates `stored`; true when it changed.
+ */
+export function mergeMemoryCart(
+  stored: CanonicalCartRecord,
+  memory: CanonicalCartRecord,
+  fork: { migratedAt: number; batches: ReadonlyMap<string, number> } | null
+): boolean {
+  const forked = fork?.migratedAt === stored.migratedAt ? fork.batches : null
+  const lineKey = (item: CartItem) =>
+    JSON.stringify([getCartItemKey(item), getCartLineFulfillmentId(item)])
+  const kept = new Map<string, number>()
+  let changed = false
+  for (const line of memory.lines) {
+    let target = stored.lines.find(
+      (entry) => lineKey(entry.item) === lineKey(line.item)
+    )
+    if (target && !forked) continue
+    for (const batch of line.batches) {
+      const key = cartBatchKey(line.id, batch.id)
+      if (forked?.has(key)) {
+        kept.set(key, batch.quantity)
+        continue
+      }
+      if (target) target.item = selectCartItemSnapshot(target.item, line.item)
+      else {
+        target = { id: takeId(stored, "line"), item: line.item, batches: [] }
+        stored.lines.push(target)
+      }
+      target.batches.push({
+        id: takeId(stored, "batch"),
+        quantity: batch.quantity,
+      })
+      changed = true
+    }
+  }
+  for (const [key, quantity] of forked ?? []) {
+    let taken = quantity - (kept.get(key) ?? 0)
+    for (const line of stored.lines)
+      for (const batch of line.batches) {
+        if (taken <= 0 || cartBatchKey(line.id, batch.id) !== key) continue
+        const removed = Math.min(taken, batch.quantity)
+        batch.quantity -= removed
+        taken -= removed
+        changed = true
+      }
+  }
+  for (const line of stored.lines)
+    line.batches = line.batches.filter((batch) => batch.quantity > 0)
+  stored.lines = stored.lines.filter((line) => line.batches.length > 0)
+  return changed
 }
 
 export function materializeLines(lines: readonly CartLine[]): CartItem[] {

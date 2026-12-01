@@ -158,6 +158,7 @@ export function useCheckoutActions(
     firstFastUnavailableReason,
     directCheckoutEligible,
     pricingOnlyFastCheckoutBlocker,
+    waitForSellerInbox,
   } = offer
 
   function updateShipping<K extends keyof ShippingFormState>(
@@ -311,6 +312,7 @@ export function useCheckoutActions(
     setWeblnAvailable,
     validateCheckoutDetailsForSubmit,
     ensureBuyerPrivateInbox,
+    waitForSellerInbox,
     getFreshLnurlMetadata,
     hasWebLN,
     refreshShippingOptions: () => {

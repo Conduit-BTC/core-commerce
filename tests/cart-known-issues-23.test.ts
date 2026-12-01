@@ -236,7 +236,14 @@ describe("known issues 23: cart lines in storage", () => {
       ["Hat", 1],
     ])
     const stored = (await fixture.stored())!.lines as CartLine[]
-    expect(stored.map((entry) => entry.item.title)).toEqual(["Mug", "Cup"])
+    // Known issues 28: tab A's Hat, added in memory, is stored now too (was:
+    // memory only), under ids of the stored cart, not the Scarf's.
+    expect(stored.map((entry) => entry.item.title)).toEqual([
+      "Mug",
+      "Cup",
+      "Hat",
+    ])
+    expect(stored[2]?.id).not.toBe("line:10")
   })
 
   it("a load whose first storage read failed retries a waiting removal when the tab is shown again (was: only on the next load)", async () => {

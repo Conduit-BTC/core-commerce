@@ -1,3 +1,4 @@
+import { Fragment } from "react"
 import {
   AlertCircle,
   AlertTriangle,
@@ -77,6 +78,11 @@ import {
   SHIPPING_PHONE_ERROR_ID,
   shippingFieldLabel,
 } from "../lib/checkout-validation"
+import {
+  getCheckoutSendStatus,
+  getCheckoutStepCrumbs,
+  type CheckoutStepCrumb,
+} from "../lib/checkout-steps"
 
 type PriceFormatter = (
   price: CommercePriceLike,
@@ -255,15 +261,9 @@ function SpinnerIcon({ className = "h-5 w-5" }: { className?: string }) {
 }
 
 function CheckoutBreadcrumb({
-  current,
-  detailsLabel = "Shipping",
-  includesShippingStep = true,
-  onShippingClick,
+  steps = [{ label: "Checkout", current: true }],
 }: {
-  current: "order" | "shipping" | "send-order"
-  detailsLabel?: string
-  includesShippingStep?: boolean
-  onShippingClick?: () => void
+  steps?: CheckoutStepCrumb[]
 }) {
   const linkClassName =
     "transition-colors hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
@@ -281,39 +281,17 @@ function CheckoutBreadcrumb({
       <Link to="/cart" className={linkClassName}>
         Cart
       </Link>
-      {current === "order" && (
-        <>
+      {steps.map((step) => (
+        <Fragment key={step.label}>
           <span>/</span>
-          <span className={currentClassName}>Checkout</span>
-        </>
-      )}
-      {current !== "order" && includesShippingStep && (
-        <>
-          <span>/</span>
-          {current === "send-order" && onShippingClick ? (
-            // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
-            <button
-              type="button"
-              onClick={onShippingClick}
-              className={linkClassName}
-            >
-              {detailsLabel}
-            </button>
-          ) : (
-            <span
-              className={current === "shipping" ? currentClassName : undefined}
-            >
-              {detailsLabel}
-            </span>
-          )}
-        </>
-      )}
-      {current === "send-order" && (
-        <>
-          <span>/</span>
-          <span className={currentClassName}>Send Order</span>
-        </>
-      )}
+          <span
+            aria-current={step.current ? "step" : undefined}
+            className={step.current ? currentClassName : undefined}
+          >
+            {step.label}
+          </span>
+        </Fragment>
+      ))}
     </nav>
   )
 }
@@ -684,6 +662,7 @@ function CheckoutPage() {
     directCheckoutEligible,
     pricingOnlyFastCheckoutBlocker,
     showFastCheckoutSurface,
+    findingSellerInbox,
   } = offer
   const {
     paymentInFlightRef,
@@ -696,6 +675,11 @@ function CheckoutPage() {
   } = actions
 
   const payAction = payAtCheckoutAction(selectedPaymentTarget, isGuestCheckout)
+  const sendStatus = getCheckoutSendStatus({
+    step,
+    privateInboxSigning,
+    findingSellerInbox,
+  })
   // A send or pay is running: the action buttons say so, beside the error slot.
   const sendInProgress = step === "signing" || step === "sending"
   const sendingLabel = (
@@ -817,7 +801,7 @@ function CheckoutPage() {
     const choices = search.merchant ? matchingMerchantPurchases : purchaseGroups
     return (
       <div className="space-y-6">
-        <CheckoutBreadcrumb current="order" />
+        <CheckoutBreadcrumb />
         <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-8 sm:p-10">
           <h1 className="text-balance text-4xl font-semibold text-[var(--text-primary)]">
             Choose a purchase before ordering
@@ -885,7 +869,7 @@ function CheckoutPage() {
   if (checkoutItems.length === 0 && step !== "signing" && step !== "sending") {
     return (
       <div className="space-y-6">
-        <CheckoutBreadcrumb current="order" />
+        <CheckoutBreadcrumb />
         <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-8 sm:p-10">
           <h1 className="text-4xl font-semibold tracking-tight text-[var(--text-primary)]">
             Cart is empty
@@ -913,7 +897,7 @@ function CheckoutPage() {
   if (signInRequiredForCheckout) {
     return (
       <div className="space-y-6">
-        <CheckoutBreadcrumb current="order" />
+        <CheckoutBreadcrumb />
         <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-8 sm:p-10">
           <h1 className="text-4xl font-semibold tracking-tight text-[var(--text-primary)]">
             Sign in to check out
@@ -969,24 +953,29 @@ function CheckoutPage() {
 
   return (
     <div className="space-y-6">
-      <CheckoutBreadcrumb current="order" includesShippingStep={false} />
+      <CheckoutBreadcrumb
+        steps={getCheckoutStepCrumbs(
+          step,
+          requiresCheckoutDetailsStep
+            ? isShippingCheckout
+              ? "Delivery details"
+              : "Contact"
+            : null
+        )}
+      />
 
       <h1 className="text-balance text-3xl font-semibold text-[var(--text-primary)] sm:text-4xl">
         Checkout
       </h1>
 
-      {(step === "signing" || step === "sending") && (
+      {sendStatus && (
         <div
           role="status"
           aria-live="polite"
           className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[var(--text-primary)]"
         >
           <SpinnerIcon className="h-5 w-5 animate-spin" />
-          {privateInboxSigning
-            ? "Setting up private messaging so the merchant can reply to you. Approve the relay list in your signer."
-            : step === "signing"
-              ? "Confirm the order in your signer. Checkout will continue after approval."
-              : "Sending your order to the merchant…"}
+          {sendStatus}
         </div>
       )}
 

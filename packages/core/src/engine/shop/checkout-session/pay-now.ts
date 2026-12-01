@@ -63,6 +63,7 @@ import {
 import {
   checkoutRelayTimeoutMs,
   publishOrderWithinRelayTimeLimit,
+  waitForSellerInbox,
 } from "./relay-time-limit"
 import type { CheckoutScope } from "./scope"
 
@@ -370,6 +371,7 @@ export async function payCheckoutNow(
       purchaseClaim,
     })
 
+    await waitForSellerInbox(scope)
     const orderDelivery = await publishOrderWithinRelayTimeLimit(
       (gate) =>
         (scope.deps?.publishBuyerOrderMessage ?? publishBuyerOrderMessage)(

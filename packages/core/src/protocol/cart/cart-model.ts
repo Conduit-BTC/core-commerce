@@ -605,6 +605,9 @@ export function getCartCommerceFingerprint(items: readonly CartItem[]): string {
       .map((item) => ({
         merchantPubkey: item.merchantPubkey,
         productId: item.productId,
+        // A renamed listing reads as changed, as a repriced one does: the
+        // buyer reviewed the line under this title.
+        title: item.title,
         familyProductId: item.familyProductId ?? null,
         selectedSpecifications:
           item.selectedSpecifications?.map((specification) => ({

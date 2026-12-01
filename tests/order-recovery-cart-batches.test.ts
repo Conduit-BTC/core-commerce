@@ -207,19 +207,21 @@ describe("known issues 26: a purchase from the in-memory cart", () => {
     const { tab, claim, lifecycle } = await buyTwoOfThreeInMemory()
     fixture.storageWorks()
     await tab.consumeCartPurchase(claim)
-    // Wait for the queued stored-cart write: one Mug is left.
+    // Wait for the queued stored-cart write. Known issues 28: the tab then
+    // moves back to the stored cart with the Mug it took off in memory, so
+    // none is left (was: one, the minus stayed in memory).
     await tab.mutateCartWithFactory(() => () => false)
     const other = await fixture.openTab()
+    expect(mugs(other)).toEqual([])
+    await addMug(other)
     expect(mugs(other)).toEqual([["Mug", 1]])
-    await addMug(other, "line:1")
-    expect(mugs(other)).toEqual([["Mug", 2]])
 
     // Payment stopped (at the profile check); after a reload, Continue
     // payment finishes the recovery.
     const reloaded = await fixture.openTab()
     await finishInOrders(reloaded, lifecycle)
 
-    expect(mugs(reloaded)).toEqual([["Mug", 2]])
+    expect(mugs(reloaded)).toEqual([["Mug", 1]])
   })
 
   it("its cleanup never reached the stored cart: the recovery takes out the two bought, once (was: none, the cart no longer matched)", async () => {

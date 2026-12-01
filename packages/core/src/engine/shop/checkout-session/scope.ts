@@ -114,6 +114,11 @@ export interface CheckoutScope {
   validateCheckoutDetailsForSubmit: () => boolean
   /** Sets up the buyer's private inbox when missing; never throws. */
   ensureBuyerPrivateInbox: () => Promise<void>
+  /**
+   * Waits for the seller's inbox lookup checkout started when it opened (the
+   * screen says "Finding the seller's inbox…" meanwhile); never throws.
+   */
+  waitForSellerInbox: () => Promise<void>
   /** LNURL-pay metadata for the address, from the shared cache while fresh. */
   getFreshLnurlMetadata: (lud16: string) => Promise<LnurlPayMetadata>
   hasWebLN: () => boolean
@@ -124,8 +129,10 @@ export interface CheckoutScope {
 }
 
 /**
- * Overrides for tests; each call replaces the call of the same name, and
- * relayTimeoutMs the relay time limit (CHECKOUT_RELAY_TIMEOUT_MS).
+ * Overrides for tests; each call replaces the call of the same name,
+ * relayTimeoutMs the relay time limit (CHECKOUT_RELAY_TIMEOUT_MS), and
+ * orderFirstProfileReadMs order first's cap on its fresh profile read
+ * (ORDER_FIRST_PROFILE_READ_MS).
  */
 export type CheckoutSessionDependencies = Partial<{
   publishBuyerOrderMessage: typeof publishBuyerOrderMessage
@@ -134,4 +141,5 @@ export type CheckoutSessionDependencies = Partial<{
   getShippingOptionsByCoordinates: typeof getShippingOptionsByCoordinates
   findCheckoutOrderRecoveryForPurchase: typeof findCheckoutOrderRecoveryForPurchase
   relayTimeoutMs: number
+  orderFirstProfileReadMs: number
 }>

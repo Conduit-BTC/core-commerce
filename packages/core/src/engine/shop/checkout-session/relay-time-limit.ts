@@ -47,6 +47,19 @@ export async function withinRelayTimeLimit<T>(
   }
 }
 
+/**
+ * Before the order is published: the seller's inbox lookup checkout started
+ * when it opened, whose result the publish reuses. Best effort within the
+ * limit; past it, or when the lookup failed, the publish looks it up itself.
+ */
+export function waitForSellerInbox(scope: CheckoutScope): Promise<void> {
+  return withinRelayTimeLimit(
+    scope.waitForSellerInbox(),
+    () => undefined,
+    checkoutRelayTimeoutMs(scope)
+  )
+}
+
 /** Throws the relay timeout message: the order was not sent. */
 export function relayTimedOut(): never {
   throw new Error(CHECKOUT_RELAY_TIMEOUT_MESSAGE)

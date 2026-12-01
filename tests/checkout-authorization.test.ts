@@ -11,6 +11,8 @@
  * Known issues batch 3: a simple listing with spec tags that entered the cart
  * through a checkout link always read "changed" (the import kept the specs,
  * the rebuild dropped them).
+ * Known issues batch 28: a listing whose only change is its title is refused
+ * too (the cart fingerprint left the title out, so it read "ok").
  */
 import { beforeAll, describe, expect, it } from "bun:test"
 import {
@@ -27,6 +29,7 @@ import {
 
 const withStock: Record<number, SignedListing> = {}
 let repriced: SignedListing
+let retitled: SignedListing
 const specs = [
   { key: "material", value: "cotton" },
   { key: "size", value: "M" },
@@ -60,6 +63,14 @@ beforeAll(async () => {
     format: "digital",
     stock: 5,
     revision: 9,
+  })
+  retitled = await signedListing({
+    dTag: "ebook",
+    title: "Ebook, second edition",
+    price: 100,
+    format: "digital",
+    stock: 5,
+    revision: 10,
   })
 })
 
@@ -111,6 +122,11 @@ describe("Triage 4: lines are bound to the fresh signed listing", () => {
   it("a changed signed price is refused", async () => {
     const items = [cartItem(withStock[5]!, 1)]
     expect((await authorize(items, repriced.product)).status).toBe("changed")
+  })
+
+  it("known issues 28: a changed title alone is refused, as a changed price is (was: ok)", async () => {
+    const items = [cartItem(withStock[5]!, 1)]
+    expect((await authorize(items, retitled.product)).status).toBe("changed")
   })
 
   it("a cart line from another merchant's listing is refused", async () => {

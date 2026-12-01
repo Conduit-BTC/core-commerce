@@ -169,25 +169,17 @@ export type FreshMerchantPaymentTerms = {
 }
 
 /**
- * Reads the merchant's profile again (no cache, complete payment evidence,
- * within the relay time limit) and requires its Lightning address, sets up
- * the signed-in buyer's private inbox and reads the address's LNURL metadata.
- * Throws the message to show otherwise. Called once `getPayNowStart` passed,
- * so a checkout that is not a guest's has a ready signer.
+ * The merchant's Lightning address read fresh, the first thing once a send
+ * passed its guards: the profile read again (no cache, complete payment
+ * evidence, within the relay time limit). Both flows record this address
+ * with the order, and pay now pays it. `confirmed` is false when the read
+ * could not confirm the profile. Throws the relay message past the limit.
  */
-export async function readFreshMerchantPaymentTerms(
+export async function readFreshMerchantLud16(
   scope: CheckoutScope,
   merchantPubkey: string
-): Promise<FreshMerchantPaymentTerms> {
-  const {
-    signedBuyerPubkey,
-    authGeneration,
-    authGenerationRef,
-    isGuestCheckout,
-    ensureBuyerPrivateInbox,
-    getFreshLnurlMetadata,
-  } = scope
-  const relayTimeoutMs = checkoutRelayTimeoutMs(scope)
+): Promise<{ confirmed: boolean; lud16: string | undefined }> {
+  const { signedBuyerPubkey, authGeneration, authGenerationRef } = scope
   const refreshedProfileResult = await withinRelayTimeLimit(
     (scope.deps?.getProfiles ?? getProfiles)({
       pubkeys: [merchantPubkey],
@@ -200,7 +192,7 @@ export async function readFreshMerchantPaymentTerms(
       shouldContinue: () => authGenerationRef.current === authGeneration,
     }),
     relayTimedOut,
-    relayTimeoutMs
+    checkoutRelayTimeoutMs(scope)
   )
   const refreshedProfileState = getMerchantPaymentProfileState({
     isLoading: false,
@@ -211,15 +203,36 @@ export async function readFreshMerchantPaymentTerms(
       refreshedProfileResult.profileContexts[merchantPubkey]
     ),
   })
-  const merchantLud16 = getMerchantPaymentLud16({
-    profileState: refreshedProfileState,
-    lud16: getProfilePaymentAddress(
-      refreshedProfileResult.profileContexts[merchantPubkey]
-    ),
-  })
-  if (refreshedProfileState !== "available") {
-    throw new Error(say(scope, PROFILE_UNCONFIRMED))
+  return {
+    confirmed: refreshedProfileState === "available",
+    lud16: getMerchantPaymentLud16({
+      profileState: refreshedProfileState,
+      lud16: getProfilePaymentAddress(
+        refreshedProfileResult.profileContexts[merchantPubkey]
+      ),
+    }),
   }
+}
+
+/**
+ * Reads the merchant's profile again (`readFreshMerchantLud16`) and requires
+ * its Lightning address, sets up the signed-in buyer's private inbox and
+ * reads the address's LNURL metadata. Throws the message to show otherwise.
+ * Called once `getPayNowStart` passed, so a checkout that is not a guest's
+ * has a ready signer.
+ */
+export async function readFreshMerchantPaymentTerms(
+  scope: CheckoutScope,
+  merchantPubkey: string
+): Promise<FreshMerchantPaymentTerms> {
+  const { isGuestCheckout, ensureBuyerPrivateInbox, getFreshLnurlMetadata } =
+    scope
+  const relayTimeoutMs = checkoutRelayTimeoutMs(scope)
+  const { confirmed, lud16: merchantLud16 } = await readFreshMerchantLud16(
+    scope,
+    merchantPubkey
+  )
+  if (!confirmed) throw new Error(say(scope, PROFILE_UNCONFIRMED))
   if (!merchantLud16) {
     throw new Error(
       say(scope, {
