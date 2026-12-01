@@ -50,13 +50,14 @@ changed freely, without touching the commerce logic.
 | `scripts/conduit`   | `make_apps.ts` writes Conduit's apps, `build_apps.ts` builds them, `check_apps.ts` checks them.                |
 | `tests`             | Unit, scenario and browser tests.                                                                              |
 | `docs/architecture` | How the code is organised, decisions, known issues and the hand-off notes.                                     |
+| `deploy/`           | Build profiles the Vite configs read (`scripts/vite/deployment_profile.ts`); nothing is deployed from CI.      |
 
 ## Use the templates
 
-Requires [Bun](https://bun.sh) 1.4 or later. A store is two projects that
-work as one: a **shop** for shoppers and a **seller app** for the seller.
-They meet on Nostr, so they need no server of their own; each builds to a
-static site.
+Requires [Bun](https://bun.sh) 1.3.5 or later (the version CI uses). A
+store is two projects that work as one: a **shop** for shoppers and a
+**seller app** for the seller. They meet on Nostr, so they need no server of
+their own; each builds to a static site.
 
 **1. Generate the two projects** (from a clone of this repository, into
 folders outside it):
@@ -142,6 +143,7 @@ Checks:
 
 ```sh
 bun run typecheck && bun run lint && bun test
+bun run typecheck:tests        # type-checks the test files
 bun run test:browser           # Playwright
 bun run template:check         # generates both templates, builds them, scans for leftover branding
 bun run conduit:check          # Conduit's overlay still applies cleanly to the templates
@@ -175,7 +177,9 @@ the price binding at acceptance. Next:
 
 ## More
 
-- [`docs/architecture/handoff.md`](docs/architecture/handoff.md): current state and next steps in detail.
+- [`docs/architecture/known-issues.md`](docs/architecture/known-issues.md): open items, owner decisions and what each batch fixed (summary tables at the top).
+- [`docs/architecture/money-path-findings.md`](docs/architecture/money-path-findings.md): payment and order risks found by the characterisation tests, with their status.
+- [`docs/architecture/handoff.md`](docs/architecture/handoff.md): the hand-off notes from the restructure (2026-11-22 to 2026-11-24); history, not the current state.
 - [`docs/architecture/blueprint.md`](docs/architecture/blueprint.md): the target layout and the template contract.
 - [`docs/architecture/decisions-log.md`](docs/architecture/decisions-log.md): decisions with dates.
 - [`SECURITY.md`](SECURITY.md): reporting security issues.
