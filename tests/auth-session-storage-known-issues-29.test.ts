@@ -2,16 +2,29 @@
  * Sign-in session storage edge cases (known issues 29): the session write
  * reads back what it wrote, so a write the browser dropped or another tab
  * replaced is not reported saved, and session equality ignores the order a
- * record's keys were written in. Storage is a Map; no browser, no relay.
+ * record's keys were written in. A restore whose refreshed metadata is not
+ * saved keeps the remote signer pairing. Storage is a Map; no browser, no
+ * relay.
  */
 import { describe, expect, it } from "bun:test"
 import {
+  AUTH_REVISION_STORAGE_KEY,
   AUTH_STORAGE_KEY,
+  claimAuthRevision,
   readAuthSession,
+  revokeAuthSessionAuthority,
   rollbackAuthSession,
   writeAuthSession,
 } from "../packages/core/src/platform-web/storage/auth-session-store"
-import { persistRemoteSignerSession } from "../packages/core/src/platform-web/signers/remote-signer"
+import {
+  persistRemoteSignerSession,
+  restoreRemoteSigner,
+} from "../packages/core/src/platform-web/signers/remote-signer"
+import {
+  AuthConnectionInvariantError,
+  shouldRetireRemoteSignerAfterRestoreFailure,
+} from "../packages/core/src/platform-web/signers/auth-connect"
+import { retireAuthSession } from "../packages/core/src/engine/account/auth-session-lifecycle"
 import type { RemoteSignerKeyVault } from "../packages/core/src/platform-web/signers/remote-signer-vault"
 import {
   authSessionsEqual,
@@ -187,5 +200,78 @@ describe("known issues 29: session equality ignores key order", () => {
     ).toBe(false)
     expect(storage.getItem(AUTH_STORAGE_KEY)).toBeNull()
     expect(removed).toEqual([nip46.clientKeyId])
+  })
+})
+
+describe("known issues 29: a restore whose metadata is not saved keeps the pairing", () => {
+  const clientKey = "c".repeat(64)
+
+  /** A paired remote signer as a page load finds it. */
+  async function savedPairing(key = clientKey) {
+    const storage = new MapStorage()
+    const saved: Nip46AuthSession = { ...nip46, authClaim: "claim-0" }
+    storage.setItem(AUTH_REVISION_STORAGE_KEY, "claim-0")
+    expect(writeAuthSession(saved, storage)).toBe(true)
+    const vault = keyVault()
+    await vault.vault.store(saved.clientKeyId, key)
+    return { storage, saved, ...vault }
+  }
+
+  /** The storage side of AuthContext's restore failure handler. */
+  async function handleRestoreFailure(
+    failure: unknown,
+    { storage, saved, vault }: Awaited<ReturnType<typeof savedPairing>>
+  ) {
+    if (!shouldRetireRemoteSignerAfterRestoreFailure(failure)) return
+    revokeAuthSessionAuthority(saved, storage, {
+      sessionDisposition: "discard",
+    })
+    await retireAuthSession(saved, {
+      storage,
+      keyVault: vault,
+      withLock: async (task) => task(),
+    })
+  }
+
+  it("only the refreshed metadata write is dropped: the restore fails, the pairing key and session stay for a later attempt (was: key deleted)", async () => {
+    const pairing = await savedPairing()
+    const { storage, saved, vault, keys, removed } = pairing
+    storage.dropped.add(AUTH_STORAGE_KEY)
+    const claim = claimAuthRevision(storage)
+    expect(claim.persisted).toBe(true)
+    expect(
+      await persistRemoteSignerSession(
+        {
+          session: { ...saved, authClaim: claim.revision },
+          clientPrivateKey: clientKey,
+          clientKeyAlreadyPersisted: true,
+        },
+        storage,
+        vault
+      )
+    ).toBe(false)
+
+    await handleRestoreFailure(
+      new AuthConnectionInvariantError("storage", "not saved"),
+      pairing
+    )
+    expect(removed).toEqual([])
+    expect(keys.get(saved.clientKeyId)).toBe(clientKey)
+    storage.dropped.clear()
+    expect(readAuthSession(storage)).toEqual(saved)
+  })
+
+  it("an unreadable pairing key still retires the pairing (unchanged)", async () => {
+    const pairing = await savedPairing("not a key")
+    const { storage, saved, vault, removed } = pairing
+    const failure = await restoreRemoteSigner(saved, {
+      keyVault: vault,
+      authStorage: storage,
+    }).catch((error: unknown) => error)
+    expect((failure as Error).message).toContain("key is unavailable")
+
+    await handleRestoreFailure(failure, pairing)
+    expect(removed).toEqual([saved.clientKeyId])
+    expect(storage.getItem(AUTH_STORAGE_KEY)).toBeNull()
   })
 })
