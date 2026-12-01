@@ -3,6 +3,8 @@
 // - every overlay file differs from the template's file of the same path, or
 //   is new (the overlay holds only what makes Conduit's apps differ);
 // - every path an overlay's .remove list names exists in the template;
+// - each overlay's package.json declares exactly its template's dependencies
+//   (a dependency update must change both);
 // - the apps can be written (make_apps runs without error).
 // With --against <dir>, the written apps are also compared byte for byte with
 // <dir>/market and <dir>/merchant, e.g. apps/ from the apps-archive branch:
@@ -18,7 +20,12 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { listFiles, walk } from "../templates/template_project"
-import { CONDUIT_APPS, makeConduitApps, removedPaths } from "./make_apps"
+import {
+  CONDUIT_APPS,
+  makeConduitApps,
+  overlayDependenciesMatch,
+  removedPaths,
+} from "./make_apps"
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const againstIndex = process.argv.indexOf("--against")
@@ -40,6 +47,10 @@ try {
       )
         problems.push(`${app.overlay}/${file}: same as ${app.template}/${file}`)
     }
+    if (!overlayDependenciesMatch(app))
+      problems.push(
+        `${app.overlay}/package.json: dependencies differ from ${app.template}/package.json`
+      )
     for (const path of removedPaths(app))
       if (!template.has(path))
         problems.push(

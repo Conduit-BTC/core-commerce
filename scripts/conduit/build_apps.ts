@@ -9,27 +9,21 @@
 // Usage: bun install && bun run build:packages && bun run conduit:build
 //        (set CONDUIT_DEPLOYMENT_PROFILE as for `bun run build`)
 // Output: apps/market/dist and apps/merchant/dist.
-import { readFileSync, symlinkSync } from "node:fs"
+import { symlinkSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { CONDUIT_APPS, makeConduitApps } from "./make_apps"
+import {
+  CONDUIT_APPS,
+  makeConduitApps,
+  overlayDependenciesMatch,
+} from "./make_apps"
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const out = join(repo, "apps")
 
-const dependencies = (path: string) => {
-  const manifest = JSON.parse(readFileSync(join(repo, path), "utf8")) as {
-    dependencies?: unknown
-    devDependencies?: unknown
-  }
-  return JSON.stringify([manifest.dependencies, manifest.devDependencies])
-}
 for (const app of CONDUIT_APPS)
-  if (
-    dependencies(`${app.overlay}/package.json`) !==
-    dependencies(`${app.template}/package.json`)
-  ) {
+  if (!overlayDependenciesMatch(app)) {
     console.error(
       `${app.overlay}/package.json lists other dependencies than ${app.template}/package.json; install them for apps/${app.name} instead.`
     )
