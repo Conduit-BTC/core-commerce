@@ -27,8 +27,11 @@ changed freely, without touching the commerce logic.
     first, the seller's invoice confirmed paid automatically by the seller's
     wallet, stock set aside on accept and returned on cancel.
 - Acceptance now checks every order line against the signed listing price
-  (Devin's #59, ported in batch 24), and the automatic payment check accepts
-  an order the same way before marking it paid (batch 25).
+  (Devin's #59, ported in batch 24). The automatic payment check confirms
+  only invoices the seller created from their receiving wallet, which the
+  seller can send only after accepting the order; it would also accept an
+  unaccepted order with the same price check first (batch 25, a safeguard
+  the screens do not reach today).
 - Open defects, owner decisions and what each batch fixed are in
   [`docs/architecture/known-issues.md`](docs/architecture/known-issues.md)
   (summary tables at the top). More fixes and a security review come before
@@ -64,6 +67,7 @@ folders outside it):
 
 ```sh
 bun install
+bun run build:packages                               # builds core and ui; the generators need core built
 bun scripts/templates/create_shop.ts ../my-shop      # the shop
 bun scripts/templates/create_sell.ts ../my-seller    # its seller app
 ```
@@ -88,18 +92,22 @@ local relay:
 cd ../my-shop
 bun install
 bun run relay                 # terminal 1: local relay on ws://127.0.0.1:7777
-# add VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 to .env in both projects
+# in both projects: echo VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 > .env.mock.local
 bun run dev:mock              # terminal 2: the shop on http://localhost:3000
-bun run sample-product        # terminal 3: one sample listing on the local relay
+bun run sample-product        # terminal 3: one sample listing; open the page it prints
 
 cd ../my-seller
 bun install
 bun run dev:mock              # the seller app on http://localhost:3001
 ```
 
-Sign in with throwaway keys, never real ones (the shop's `AGENTS.md` shows
-how to make one). Locally the two pair by port: shop on 3000, seller app
-on 3001.
+Put `VITE_E2E_RELAY_URL` in `.env.mock.local`, not `.env`: Vite reads that
+file only in mock mode, and outside mock mode the app stops at start-up
+with "VITE_E2E_RELAY_URL is only allowed in Vite mock mode". The
+sample product comes from a fresh seller key, so it is not in the shop's
+product list; open the page `sample-product` prints. Sign in with throwaway
+keys, never real ones (the shop's `AGENTS.md` shows how to make one).
+Locally the two pair by port: shop on 3000, seller app on 3001.
 
 **5. Set up the store in the seller app.** As the seller:
 
@@ -109,18 +117,23 @@ on 3001.
 - **Wallets**: connect a wallet over Nostr Wallet Connect (NWC) that can
   create and look up invoices (`make_invoice`, `lookup_invoice`), and
   choose "Make default for merchant invoices" in its menu. Invoices the
-  seller sends from it are confirmed paid automatically. (The "Wallets: Needs completion" badge
-  only checks for a Lightning address; it does not block anything.)
+  seller sends from it are confirmed paid automatically. (The "Wallets:
+  Needs completion" badge only checks for a Lightning address; it does not
+  block anything.)
 - **Shipping**: at least one shipping rate for physical products.
 - **Products**: publish listings. A shop lists the sellers in its curated
   list (`src/data/market-merchants.json`, empty in the template) and the
-  sellers a signed-in shopper follows; add your seller's public key to the
-  curated list so visitors see the products.
+  sellers a signed-in shopper follows. For the live shop, add the public key
+  of the seller account that publishes on your real relay (not a mock-mode
+  test key: listings published in mock mode stay on the local relay).
 
 **6. Pair and deploy.** Put the same `app` block (`app.name`,
 `app.clientTag`, `app.shopUrl`, `app.sellerAppUrl`) in both settings files
 (`shop.config.ts` and `sell.config.ts`), then `bun run check` and deploy
-each `dist/` folder to any static host. With real money, use your own keys
+each `dist/` folder to a static host. Both apps use browser paths (for
+example `/products/...` and `/orders?order=...`), so the host must serve
+`index.html` for any path it has no file for (a "single-page app" fallback);
+without it, direct product and order links return 404. With real money, use your own keys
 and wallets, and test one small order end to end first.
 
 To pick up a newer core later, generate again and move your changes across.
@@ -142,8 +155,7 @@ template also needs `VITE_DEFAULT_RELAY_URL` in its `.env` (see its
 Checks:
 
 ```sh
-bun run typecheck && bun run lint && bun test
-bun run typecheck:tests        # type-checks the test files
+bun run typecheck && bun run lint && bun test   # typecheck includes the test files
 bun run test:browser           # Playwright
 bun run template:check         # generates both templates, builds them, scans for leftover branding
 bun run conduit:check          # Conduit's overlay still applies cleanly to the templates
