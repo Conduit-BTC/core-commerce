@@ -7,27 +7,40 @@ app** (sellers publish products, handle orders, invoices, shipping and
 messages). Each starter is meant to be opened with a coding assistant and
 changed freely, without touching the commerce logic.
 
-## Status (2026-11-25)
+## Status (2026-12-01)
 
 **Private and pre-release. Not for production use by others yet.**
 
 - `@conduit/core` is **not published to npm**. The templates carry their own
-  built copy of core (see "Start a shop or seller app" below), so nothing
-  needs npm today.
-- Verified on 2026-11-25 with real Lightning payments on a local relay, both
-  for Conduit's apps and for a generated shop and seller pair: pay at
-  checkout, merchant invoice confirmed automatically by the seller's wallet,
-  stock reserved and returned on accept, cancel and reopen, ship and complete.
-- Open defects and their status are in
-  [`docs/architecture/known-issues.md`](docs/architecture/known-issues.md).
-  More bug fixing and a security review come before any npm release.
-- The templates are the source of the screens (since 2026-11-25). Conduit's
-  own shop and seller app are the templates plus the `conduit/` overlay
-  (`bun scripts/conduit/make_apps.ts <dir>` writes them). To build them, run
-  `bun run build:packages`, then `bun run conduit:build`: it writes them into
-  `apps/` (generated, ignored by git) and builds `apps/market/dist` and
-  `apps/merchant/dist`. The former `apps/` folder is kept on the
-  `apps-archive` branch.
+  built copy of core (see "Use the templates" below), so nothing needs npm
+  today.
+- The template inversion and 25 batches of fixes were merged on 2026-12-01
+  (#30 to #68, merge commit `591c43ba`). The templates are the source of the
+  screens; Conduit's own shop and seller app are the templates plus the
+  `conduit/` overlay. The former `apps/` folder is kept on the
+  `apps-archive` branch, and the stacked branches are kept for reference.
+- Verified with real Lightning payments on a local relay:
+  - 2026-11-30, Conduit's apps: pay at checkout with a connected wallet, an
+    outside-wallet payment reported by the buyer, order first, cancel and
+    reopen, ship and complete.
+  - 2026-12-01, a generated shop and seller pair with LNbits wallets: order
+    first, the seller's invoice confirmed paid automatically by the seller's
+    wallet, stock set aside on accept and returned on cancel.
+- Acceptance now checks every order line against the signed listing price
+  (Devin's #59, ported in batch 24). The automatic payment check confirms
+  only invoices the seller created from their receiving wallet, which the
+  seller can send only after accepting the order; it would also accept an
+  unaccepted order with the same price check first (batch 25, a safeguard
+  the screens do not reach today).
+- Open defects, owner decisions and what each batch fixed are in
+  [`docs/architecture/known-issues.md`](docs/architecture/known-issues.md)
+  (summary tables at the top). More fixes and a security review come before
+  any npm release.
+- Conduit's apps are generated on demand: `bun run build:packages`, then
+  `bun run conduit:build` writes them into `apps/` (ignored by git) and
+  builds `apps/market/dist` and `apps/merchant/dist`. It refuses an
+  output folder that is not empty: delete `apps/market` and `apps/merchant`
+  before building again.
 
 ## Layout
 
@@ -42,25 +55,88 @@ changed freely, without touching the commerce logic.
 | `scripts/conduit`   | `make_apps.ts` writes Conduit's apps, `build_apps.ts` builds them, `check_apps.ts` checks them.                |
 | `tests`             | Unit, scenario and browser tests.                                                                              |
 | `docs/architecture` | How the code is organised, decisions, known issues and the hand-off notes.                                     |
+| `deploy/`           | Build profiles the Vite configs read (`scripts/vite/deployment_profile.ts`); nothing is deployed from CI.      |
 
-## Start a shop or seller app
+## Use the templates
 
-Requires [Bun](https://bun.sh) 1.4 or later. Clone this repository once,
-then generate a standalone project outside it:
+Requires [Bun](https://bun.sh) 1.3.5 or later (the version CI uses). A
+store is two projects that work as one: a **shop** for shoppers and a
+**seller app** for the seller. They meet on Nostr, so they need no server of
+their own; each builds to a static site.
+
+**1. Generate the two projects** (from a clone of this repository, into
+folders outside it):
 
 ```sh
 bun install
-bun scripts/templates/create_shop.ts ../my-shop      # a shop
+bun run build:packages                               # builds core and ui; the generators need core built
+bun scripts/templates/create_shop.ts ../my-shop      # the shop
 bun scripts/templates/create_sell.ts ../my-seller    # its seller app
 ```
 
 Each generated project is self-contained: core is included, built, in
 `vendor/conduit-core/`, so it installs and builds without npm and without
-this repository. Open it and read its `README.md` and `AGENTS.md` (the guide
-for coding assistants: store settings, where the branding lives, recipes and
-hard rules). A shop and a seller app pair up through their store settings
-(`app.sellerAppUrl` in the shop, `app.shopUrl` in the seller app) and a
-shared relay; both `AGENTS.md` files explain how.
+this repository.
+
+**2. Read the guides.** Open each project with your coding assistant and
+start with its `AGENTS.md`: store settings, where the branding lives,
+recipes, and the rules a change must keep. `README.md` is the short
+version.
+
+**3. Set the relay.** In each project, `cp .env.example .env` and set
+`VITE_DEFAULT_RELAY_URL` to the **same** `wss://` relay in both. It must
+accept NIP-17 private messages: orders and updates travel there.
+
+**4. Try it without real money first.** Mock mode keeps everything on a
+local relay:
+
+```sh
+cd ../my-shop
+bun install
+bun run relay                 # terminal 1: local relay on ws://127.0.0.1:7777
+# in both projects: echo VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 > .env.mock.local
+bun run dev:mock              # terminal 2: the shop on http://localhost:3000
+bun run sample-product        # terminal 3: one sample listing; open the page it prints
+
+cd ../my-seller
+bun install
+bun run dev:mock              # the seller app on http://localhost:3001
+```
+
+Put `VITE_E2E_RELAY_URL` in `.env.mock.local`, not `.env`: Vite reads that
+file only in mock mode, and outside mock mode the app stops at start-up
+with "VITE_E2E_RELAY_URL is only allowed in Vite mock mode". The
+sample product comes from a fresh seller key, so it is not in the shop's
+product list; open the page `sample-product` prints. Sign in with throwaway
+keys, never real ones (the shop's `AGENTS.md` shows how to make one).
+Locally the two pair by port: shop on 3000, seller app on 3001.
+
+**5. Set up the store in the seller app.** As the seller:
+
+- **Profile**: name, picture and, for pay at checkout, a **Lightning
+  address**. Without one the store is invoice-only: buyers send orders and
+  the seller sends an invoice after accepting.
+- **Wallets**: connect a wallet over Nostr Wallet Connect (NWC) that can
+  create and look up invoices (`make_invoice`, `lookup_invoice`), and
+  choose "Make default for merchant invoices" in its menu. Invoices the
+  seller sends from it are confirmed paid automatically. (The "Wallets:
+  Needs completion" badge only checks for a Lightning address; it does not
+  block anything.)
+- **Shipping**: at least one shipping rate for physical products.
+- **Products**: publish listings. A shop lists the sellers in its curated
+  list (`src/data/market-merchants.json`, empty in the template) and the
+  sellers a signed-in shopper follows. For the live shop, add the public key
+  of the seller account that publishes on your real relay (not a mock-mode
+  test key: listings published in mock mode stay on the local relay).
+
+**6. Pair and deploy.** Put the same `app` block (`app.name`,
+`app.clientTag`, `app.shopUrl`, `app.sellerAppUrl`) in both settings files
+(`shop.config.ts` and `sell.config.ts`), then `bun run check` and deploy
+each `dist/` folder to a static host. Both apps use browser paths (for
+example `/products/...` and `/orders?order=...`), so the host must serve
+`index.html` for any path it has no file for (a "single-page app" fallback);
+without it, direct product and order links return 404. With real money, use your own keys
+and wallets, and test one small order end to end first.
 
 To pick up a newer core later, generate again and move your changes across.
 That step goes away once core is published.
@@ -81,11 +157,11 @@ template also needs `VITE_DEFAULT_RELAY_URL` in its `.env` (see its
 Checks:
 
 ```sh
-bun run typecheck && bun run lint && bun test
+bun run typecheck && bun run lint && bun test   # typecheck includes the test files
 bun run test:browser           # Playwright
 bun run template:check         # generates both templates, builds them, scans for leftover branding
 bun run conduit:check          # Conduit's overlay still applies cleanly to the templates
-bun run conduit:build          # builds Conduit's apps (after bun run build:packages); not run in CI
+bun run conduit:build          # builds Conduit's apps (after build:packages; delete apps/market and apps/merchant to rebuild); not in CI
 bun run api:check              # public API of @conduit/core unchanged (bun run api:update to accept a change)
 bun run boundaries:check && bun run cycles:check
 ```
@@ -100,21 +176,24 @@ Rules that apply to every change and every test:
 
 ## Roadmap
 
-Done on 2026-11-25: the defects from that day's paid run, and the inversion
-(the templates became the source; `apps/` moved to the `apps-archive`
-branch). Next:
+Done by 2026-12-01: the inversion (the templates became the source;
+`apps/` moved to the `apps-archive` branch), real-payment runs for both
+Conduit's apps and a generated pair, Devin's review of the whole stack, and
+the price binding at acceptance. Next:
 
-1. Repeat the real-payment run after the inversion (Conduit's apps from
-   `make_apps.ts`, and a generated shop and seller pair).
-2. Rename the protocol tag names that still say "conduit" (for example
+1. The open items in `known-issues.md`, as small PRs off `main`.
+2. The owner decisions listed there.
+3. Rename the protocol tag names that still say "conduit" (for example
    `conduit_shipping_table`) once, in core: write the new names, read old and
-   new.
-3. Security review and bug fixing, then publish `@conduit/core` to npm, and
-   possibly the two templates as their own template repositories.
+   new; then a real-payment run.
+4. Security review, then publish `@conduit/core` to npm, and possibly the two
+   templates as their own template repositories.
 
 ## More
 
-- [`docs/architecture/handoff.md`](docs/architecture/handoff.md): current state and next steps in detail.
+- [`docs/architecture/known-issues.md`](docs/architecture/known-issues.md): open items, owner decisions and what each batch fixed (summary tables at the top).
+- [`docs/architecture/money-path-findings.md`](docs/architecture/money-path-findings.md): payment and order risks found by the characterisation tests, with their status.
+- [`docs/architecture/handoff.md`](docs/architecture/handoff.md): the hand-off notes from the restructure (2026-11-22 to 2026-11-24); history, not the current state.
 - [`docs/architecture/blueprint.md`](docs/architecture/blueprint.md): the target layout and the template contract.
 - [`docs/architecture/decisions-log.md`](docs/architecture/decisions-log.md): decisions with dates.
 - [`SECURITY.md`](SECURITY.md): reporting security issues.

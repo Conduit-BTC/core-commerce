@@ -1,5 +1,11 @@
 # Handoff
 
+> **History (2026-12-01).** These notes describe the restructure as it
+> stood on 2026-11-24. Since then the templates became the source, the work
+> moved to stacked PRs, and everything was merged into `main` on 2026-12-01
+> (#68). For the current state read the root `README.md` and the summary at
+> the top of `known-issues.md`.
+
 Written 2026-11-22 and last updated 2026-11-24, for a new session picking
 this work up on another machine.
 Read this first, then `plan.md`, `blueprint.md` and section 7 of
