@@ -100,6 +100,18 @@ export function parseAuthSession(raw: string | null): AuthSession | null {
   }
 }
 
+/** JSON with every object's keys sorted, so the order a record was built in does not count. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner && typeof inner === "object" && !Array.isArray(inner)
+      ? Object.fromEntries(
+          Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        )
+      : inner
+  )
+}
+
+/** The same session, whatever order its keys were written in. */
 export function authSessionsEqual(
   left: AuthSession | null,
   right: AuthSession | null
@@ -111,7 +123,7 @@ export function authSessionsEqual(
     const { removalPending: _removalPending, ...rest } = session
     return rest
   }
-  return JSON.stringify(identity(left)) === JSON.stringify(identity(right))
+  return canonicalJson(identity(left)) === canonicalJson(identity(right))
 }
 
 export function shouldRetireAuthSessionAfterAuthorityChange(

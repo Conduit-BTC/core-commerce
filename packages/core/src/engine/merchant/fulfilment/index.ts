@@ -17,11 +17,10 @@ export {
   resendMerchantOrderInvoice,
 } from "./invoice-actions"
 export {
-  runMerchantOrderStockUpdate,
+  updateMerchantOrderStock,
   type MerchantStockUpdatePayload,
 } from "./stock-update"
 export {
   getUnsettledStockDeliveries,
   recoverMerchantOrderStockUpdate,
-  settleMerchantOrderStockUpdate,
 } from "./stock-settlement"

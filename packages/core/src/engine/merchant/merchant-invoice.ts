@@ -249,7 +249,9 @@ async function acquireInvoice(
   receivingWallet?: ReceivingWalletBinding
 }> {
   const memo = `${getStoreName()} order ${orderId}`
-  if (dependencies.isMockPayments()) {
+  // A pasted invoice is sent as pasted, and checked as one, with mock
+  // payments on too; only the sources that generate one use the mock invoice.
+  if (dependencies.isMockPayments() && source.type !== "manual") {
     return {
       invoice: dependencies.makeMockInvoice({ amountSats, memo }).invoice,
       source: "mock",

@@ -20,6 +20,8 @@ interface OrderStockPanelProps {
   adjustments: OrderStockAdjustment[]
   stockMutationDisabledKeys?: ReadonlySet<string>
   unpublishedStockKeys?: ReadonlySet<string>
+  /** Lines whose signed update is awaiting delivery: shown, locked. */
+  pendingStockKeys?: ReadonlySet<string>
   delivery: OrderStockDeliveryView | null
   deliveryNeedsAttention: boolean
   pending: boolean
@@ -159,6 +161,7 @@ export function OrderStockPanel({
   adjustments,
   stockMutationDisabledKeys = new Set<string>(),
   unpublishedStockKeys = new Set<string>(),
+  pendingStockKeys = new Set<string>(),
   delivery,
   deliveryNeedsAttention,
   pending,
@@ -239,6 +242,7 @@ export function OrderStockPanel({
       {adjustments.map((adjustment) => {
         const restockingRequired = adjustment.shortfall > 0
         const unpublished = unpublishedStockKeys.has(adjustment.key)
+        const awaitingDelivery = pendingStockKeys.has(adjustment.key)
         const canPublishStock = !stockMutationDisabledKeys.has(adjustment.key)
         const showCalculatedStock =
           adjustment.currentStock !== adjustment.nextStock
@@ -266,6 +270,21 @@ export function OrderStockPanel({
                   {adjustment.nextStock}, but no relay accepted it. Sign a new
                   listing with the current relay settings; this will not
                   subtract stock again.
+                </p>
+              </div>
+            )}
+            {awaitingDelivery && (
+              <div className="mb-3 space-y-1">
+                <StatusPill variant="info" className="text-[10px]">
+                  Awaiting delivery
+                </StatusPill>
+                <p className="text-pretty text-xs leading-5 text-[var(--text-secondary)]">
+                  The signed update changes stock for{" "}
+                  <span className="font-semibold">{adjustment.title}</span>:{" "}
+                  <span className="font-mono tabular-nums">
+                    {`${adjustment.currentStock} → ${adjustment.nextStock}`}
+                  </span>
+                  . It can change again once its delivery above is settled.
                 </p>
               </div>
             )}
@@ -302,7 +321,7 @@ export function OrderStockPanel({
                   or coordinate a refund if you cannot fulfill it.
                 </p>
               </>
-            ) : !unpublished ? (
+            ) : !unpublished && !awaitingDelivery ? (
               <p className="text-pretty text-sm leading-6 text-[var(--text-primary)]">
                 Mark {adjustment.quantity} ×{" "}
                 <span className="font-semibold">{adjustment.title}</span> sold.

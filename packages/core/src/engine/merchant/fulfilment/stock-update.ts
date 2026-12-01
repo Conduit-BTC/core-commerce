@@ -1,7 +1,7 @@
 // The seller's manual stock update for one order: update, republish an
 // unpublished revision, or retry a signed one. The Orders screen's stock
-// mutation body over a MerchantOrderScope; settlement is in
-// stock-settlement.ts.
+// mutation body over a MerchantOrderScope, run with its settlement
+// (stock-settlement.ts) behind the order action lock.
 import {
   buildLocalProductDeliveryNotice,
   type ProductDeliveryNotice,
@@ -34,7 +34,10 @@ import {
   checkpointSignedOrderStockDeliveryWithHeldLock,
   confirmExactPendingStockDelivery,
 } from "../product-stock"
+import { runExclusiveOrderActionOn } from "../merchant-order-action"
+import { actionOrder } from "./order-actions"
 import type { MerchantOrderScope } from "./scope"
+import { settleMerchantOrderStockUpdate } from "./stock-settlement"
 
 export type MerchantStockUpdatePayload =
   | {
@@ -60,7 +63,24 @@ export type MerchantStockUpdateResult = Awaited<
   ReturnType<typeof runMerchantOrderStockUpdate>
 >
 
-/** Sign and deliver the stock revision; not behind the order action lock. */
+/**
+ * The Orders screen's stock update: sign and deliver, then settle, behind
+ * the order action lock, so it cannot run beside an accept, confirm, cancel
+ * or message on the order. A failure is left for
+ * recoverMerchantOrderStockUpdate.
+ */
+export function updateMerchantOrderStock(
+  scope: MerchantOrderScope,
+  payload: MerchantStockUpdatePayload
+): Promise<void> {
+  const target = actionOrder(scope.merchantPubkey, payload.orderId)
+  return runExclusiveOrderActionOn(scope.lock, target, async () => {
+    const result = await runMerchantOrderStockUpdate(scope, payload)
+    await settleMerchantOrderStockUpdate(scope, result, payload)
+  })
+}
+
+/** Sign and deliver the stock revision; updateMerchantOrderStock holds the lock. */
 export async function runMerchantOrderStockUpdate(
   scope: MerchantOrderScope,
   payload: MerchantStockUpdatePayload

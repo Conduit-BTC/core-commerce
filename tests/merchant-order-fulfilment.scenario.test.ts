@@ -63,6 +63,7 @@ import {
   sendMerchantOrderNote,
   sendMerchantShippingUpdate,
   settleMerchantOrderStockUpdate,
+  updateMerchantOrderStock,
   verifyMerchantPaymentCandidates,
   type MerchantFulfilmentDependencies,
   type MerchantInvoiceForm,
@@ -2148,7 +2149,7 @@ describe("T8 recovery after a reload", () => {
     return { orderId, names, offers, pending }
   }
 
-  it("restores the unsettled pending update as the retry, drops the settled one, and offers neither line for another update", async () => {
+  it("restores the unsettled pending update as the retry and shows its line locked, drops the settled one, and offers neither line for another update", async () => {
     const { orderId, offers, pending } = await legacyStockUpdates()
     const [open, settled] = pending
     world.stores.decisions.set(
@@ -2208,15 +2209,32 @@ describe("T8 recovery after a reload", () => {
       )
     ).toEqual([open!.adjustment.key])
 
-    const stock = stockView(
-      stockDelivery,
-      new Set([`${merchant}:${open!.adjustment.key}`])
+    // Known issues 29: the restored retry's line is shown as signed and
+    // locked, by its awaiting delivery alone (was: hidden, by the delivery
+    // and by the session key both).
+    const sessionKey = `${merchant}:${open!.adjustment.key}`
+    for (const sessionKeys of [new Set([sessionKey]), new Set<string>()]) {
+      const stock = stockView(stockDelivery, sessionKeys)
+      expect(stock.stockAdjustments).toEqual([stockDelivery.adjustment])
+      expect([...stock.pendingStockKeys]).toEqual([open!.adjustment.key])
+      expect([...stock.stockMutationDisabledKeys]).toEqual([
+        open!.adjustment.key,
+      ])
+      expect(stock.unpublishedStockKeys.size).toBe(0)
+      expect(stock.selectedStockDelivery).toBe(stockDelivery)
+      expect(stock.stockDeliveryCanRetry).toBe(true)
+    }
+    // With no delivery shown (hidden for now), the session key still hides it.
+    expect(stockView(null, new Set([sessionKey])).stockAdjustments).toEqual([])
+    // A delivered update no longer awaits: the line follows its saved decision.
+    const delivered = stockView(
+      {
+        ...stockDelivery,
+        notice: { ...stockDelivery.notice, state: "delivered" },
+      },
+      new Set()
     )
-    expect(stock.stockAdjustments).toEqual([])
-    expect(stock.selectedStockDelivery).toBe(stockDelivery)
-    expect(stock.stockDeliveryCanRetry).toBe(true)
-    // The awaiting delivery alone hides the line, without the session key.
-    expect(stockView(stockDelivery, new Set()).stockAdjustments).toEqual([])
+    expect(delivered.pendingStockKeys.size).toBe(0)
   })
 
   it("a retry every relay acknowledges saves the decision, retires the pending update and drops the session key", async () => {
@@ -2339,5 +2357,183 @@ describe("T8 recovery after a reload", () => {
     await recoverMerchantOrderStockUpdate(scope, error, payload)
     expect(world.stockDeliveries).toHaveLength(1)
     expect(world.refreshes).toEqual(["products"])
+  })
+})
+
+// --- Known issues 29 ---------------------------------------------------------
+
+describe("known issues 29: messages and manual stock updates take the order action lock", () => {
+  const busy = "Another order action is already in progress."
+
+  /** Hold the next order message of `type` until released. */
+  function holdOrderMessage(type: string) {
+    const publish = world.deps.publishMerchantOrderMessage!
+    let release!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
+    let entered!: () => void
+    const reached = new Promise<void>((resolve) => (entered = resolve))
+    world.deps.publishMerchantOrderMessage = (async (input) => {
+      if (input.type !== type) return publish(input)
+      world.deps.publishMerchantOrderMessage = publish
+      entered()
+      await released
+      return publish(input)
+    }) as typeof publish
+    return { reached, release }
+  }
+
+  /** Hold the next stock relay delivery until released. */
+  function holdStockDelivery() {
+    const deliver = world.deps.deliverQueuedProductListings!
+    let release!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
+    let entered!: () => void
+    const reached = new Promise<void>((resolve) => (entered = resolve))
+    world.deps.deliverQueuedProductListings = (async (
+      ...args: Parameters<typeof deliver>
+    ) => {
+      world.deps.deliverQueuedProductListings = deliver
+      entered()
+      await released
+      return deliver(...args)
+    }) as typeof deliver
+    return { reached, release }
+  }
+
+  /** A pending order with a signed stock update saved for its line, as a reload restores it. */
+  async function orderWithStockRetry() {
+    const { orderId, names, offers } = await placeOrder([{ quantity: 2 }])
+    const { orderSummary } = await render(orderId)
+    const [adjustment] = buildOrderStockAdjustments({
+      orderId,
+      merchantPubkey: merchant,
+      items: orderSummary!.items,
+      productRecords: offers.map((offered) => offered.record),
+    })
+    const signedEvent = listing(names[0]!, {
+      stock: adjustment!.nextStock,
+      createdAt: 1_700_000_500,
+    })
+    expect(
+      world.stores.pending.set(merchant, {
+        orderId,
+        adjustment: adjustment!,
+        signedEvent,
+      })
+    ).toBe(true)
+    world.listingDelivery = {
+      attemptedRelayUrls: ["wss://one.example", "wss://two.example"],
+      successfulRelayUrls: ["wss://one.example", "wss://two.example"],
+      failedRelayUrls: [],
+      rejectedRelayUrls: [],
+    }
+    const payload = {
+      action: "retry" as const,
+      orderId,
+      adjustment: adjustment!,
+      signedEvent,
+      previousNotice: buildLocalProductRetryNotice("publish"),
+    }
+    return { orderId, names, adjustment: adjustment!, payload }
+  }
+
+  it("a message: an accept of the order is refused while it sends, and it is refused while an accept runs (was: both ran)", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+
+    const message = holdOrderMessage("message")
+    const sending = sendMerchantOrderNote(
+      (await render(orderId)).scope,
+      "On its way"
+    )
+    await message.reached
+    expect(
+      await failureOf(
+        advanceMerchantOrderStatus((await render(orderId)).scope, {
+          nextStatus: "accepted",
+        })
+      )
+    ).toBe(busy)
+    message.release()
+    await sending
+    expect(await acceptedRow(orderId)).toBeUndefined()
+    expect(statusMessages()).toEqual([])
+
+    const status = holdOrderMessage("status_update")
+    const accepting = advanceMerchantOrderStatus(
+      (await render(orderId)).scope,
+      { nextStatus: "accepted" }
+    )
+    await status.reached
+    expect(
+      await failureOf(
+        sendMerchantOrderNote((await render(orderId)).scope, "Hello")
+      )
+    ).toBe(busy)
+    status.release()
+    await accepting
+    expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(
+      world.published
+        .filter((input) => input.type === "message")
+        .map((input) => input.payload)
+    ).toEqual([{ note: "On its way" }])
+    expect(world.lock.current).toBe(false)
+  })
+
+  it("a manual stock update and its settlement hold the order: an accept or a message is refused while it runs, and it is refused while an accept runs (was: both ran)", async () => {
+    const { orderId, adjustment, payload } = await orderWithStockRetry()
+
+    const delivery = holdStockDelivery()
+    const updateScope = (await render(orderId)).scope
+    // The settlement's last steps see the lock still held.
+    const heldWhileSettling: boolean[] = []
+    updateScope.refreshStockJournal = async () => {
+      heldWhileSettling.push(world.lock.current)
+    }
+    const updating = updateMerchantOrderStock(updateScope, payload)
+    await delivery.reached
+    const { scope } = await render(orderId)
+    expect(
+      await failureOf(
+        advanceMerchantOrderStatus(scope, { nextStatus: "accepted" })
+      )
+    ).toBe(busy)
+    expect(await failureOf(sendMerchantOrderNote(scope, "Hello"))).toBe(busy)
+    delivery.release()
+    await updating
+    // Settled inside the same hold: the decision is saved and the merchant told.
+    expect(
+      world.stores.decisions.get(merchant, orderId, adjustment.addressId)?.kind
+    ).toBe("applied")
+    expect(world.flashes).toEqual([`Stock updated for ${adjustment.title}`])
+    expect(heldWhileSettling).toEqual([true])
+    expect(await acceptedRow(orderId)).toBeUndefined()
+    expect(world.published).toEqual([])
+    expect(world.lock.current).toBe(false)
+
+    // The other way round, on a second order: a stock update is refused while
+    // an accept of its order runs.
+    const second = await orderWithStockRetry()
+    const status = holdOrderMessage("status_update")
+    const accepting = advanceMerchantOrderStatus(
+      (await render(second.orderId)).scope,
+      { nextStatus: "accepted" }
+    )
+    await status.reached
+    const queued = world.events.filter((event) => event === "queue").length
+    expect(
+      await failureOf(
+        updateMerchantOrderStock(
+          (await render(second.orderId)).scope,
+          second.payload
+        )
+      )
+    ).toBe(busy)
+    status.release()
+    await accepting
+    expect(world.events.filter((event) => event === "queue")).toHaveLength(
+      queued
+    )
+    expect(world.lock.current).toBe(false)
   })
 })

@@ -7,8 +7,7 @@
 import { useMutation } from "@tanstack/react-query"
 import {
   recoverMerchantOrderStockUpdate,
-  runMerchantOrderStockUpdate,
-  settleMerchantOrderStockUpdate,
+  updateMerchantOrderStock,
   type MerchantStockUpdatePayload,
 } from "../engine/merchant/fulfilment/index"
 import { SignedProductDeliveryError } from "../protocol/catalog/product-publishing-rules"
@@ -26,14 +25,13 @@ export function useMerchantOrderStock(order: MerchantOrder) {
   const { selectedStockDelivery, stockDeliveryCanRetry } = order.stockView
   const orderScope = order.scope
 
+  // The update and its settlement hold the order action lock together.
   const stockUpdateMutation = useMutation({
     mutationFn: (payload: MerchantStockUpdatePayload) =>
-      runMerchantOrderStockUpdate(orderScope, payload),
+      updateMerchantOrderStock(orderScope, payload),
     onMutate: (payload) => {
       if (payload.action !== "retry") setStockDelivery(null)
     },
-    onSuccess: (result, payload) =>
-      settleMerchantOrderStockUpdate(orderScope, result, payload),
     onError: (error, payload) =>
       recoverMerchantOrderStockUpdate(orderScope, error, payload),
   })

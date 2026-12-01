@@ -74,7 +74,10 @@ export {
   recoverMerchantOrderStockUpdate,
   settleMerchantOrderStockUpdate,
 } from "./engine/merchant/fulfilment/stock-settlement"
-export { runMerchantOrderStockUpdate } from "./engine/merchant/fulfilment/stock-update"
+export {
+  runMerchantOrderStockUpdate,
+  updateMerchantOrderStock,
+} from "./engine/merchant/fulfilment/stock-update"
 export { recoverMerchantInventoryProduct } from "./engine/merchant/merchant-inventory-recovery"
 export {
   type CreateMerchantInvoiceInput,
