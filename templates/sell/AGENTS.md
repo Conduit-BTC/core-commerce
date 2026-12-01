@@ -86,8 +86,10 @@ price lookups (BTC/USD rate) still go to public price services.
 Invoices in mock mode: a wallet, the Lightning address, a browser wallet or
 NWC is not asked; a fake invoice the shop cannot pay is sent instead. An
 invoice pasted by hand is sent as pasted, after the same checks as outside
-mock mode (a valid invoice for the order total, not expired), so paste only
-an invoice you are ready to have paid.
+mock mode (a valid invoice for the order total, not expired, on the app's
+network), so in mock mode it must be a regtest invoice (`lnbcrt…`); a
+mainnet, testnet or signet invoice is refused. Paste only an invoice you are
+ready to have paid.
 
 Pay-now orders on a local relay: a shop's "Hold to zap out" is a public zap,
 whose receipt (kind 9735) your Lightning address provider publishes to the
