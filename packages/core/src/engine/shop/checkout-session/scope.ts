@@ -131,8 +131,8 @@ export interface CheckoutScope {
 /**
  * Overrides for tests; each call replaces the call of the same name,
  * relayTimeoutMs the relay time limit (CHECKOUT_RELAY_TIMEOUT_MS), and
- * orderFirstProfileReadMs order first's cap on its fresh profile read
- * (ORDER_FIRST_PROFILE_READ_MS).
+ * bestEffortLookupMs the cap on the seller inbox wait and order first's
+ * fresh profile read (BEST_EFFORT_LOOKUP_MS).
  */
 export type CheckoutSessionDependencies = Partial<{
   publishBuyerOrderMessage: typeof publishBuyerOrderMessage
@@ -141,5 +141,5 @@ export type CheckoutSessionDependencies = Partial<{
   getShippingOptionsByCoordinates: typeof getShippingOptionsByCoordinates
   findCheckoutOrderRecoveryForPurchase: typeof findCheckoutOrderRecoveryForPurchase
   relayTimeoutMs: number
-  orderFirstProfileReadMs: number
+  bestEffortLookupMs: number
 }>

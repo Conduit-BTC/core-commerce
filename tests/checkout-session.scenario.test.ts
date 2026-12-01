@@ -1498,12 +1498,12 @@ describe("known issues 28: order first records the Lightning address pay now wou
       items: [cartItem(ebook)],
       listings: [ebook],
     })
-    // The cap (ORDER_FIRST_PROFILE_READ_MS, about 9 s) at 30 ms; the relay
-    // limit, which bounds the read itself, at 2 s.
+    // The cap (BEST_EFFORT_LOOKUP_MS, 9 s) at 30 ms; the relay limit, which
+    // bounds the read itself, at 2 s.
     scope.deps = {
       ...scope.deps,
       getProfiles: never,
-      orderFirstProfileReadMs: 30,
+      bestEffortLookupMs: 30,
       relayTimeoutMs: 2_000,
     }
 
@@ -1549,19 +1549,32 @@ describe("known issues 28: the seller's inbox lookup started when checkout opene
     })
   }
 
-  it("a lookup that never answers is best effort: past the limit the order is still sent", async () => {
-    const { scope, events, publisher } = render({
-      items: [cartItem(ebook)],
-      listings: [ebook],
-      waitForSellerInbox: never,
+  for (const [flow, press] of [
+    ["order first", placeCheckoutOrder],
+    ["pay now", payCheckoutNow],
+  ] as const) {
+    it(`${flow}: a lookup that never answers is waited for at most its own cap, then the order is sent (was: the relay limit, 60 s)`, async () => {
+      const { scope, events, publisher } = render({
+        items: [cartItem(ebook)],
+        listings: [ebook],
+        waitForSellerInbox: never,
+      })
+      // The cap (BEST_EFFORT_LOOKUP_MS, 9 s) at 30 ms; the relay limit far
+      // above the test's time (finite: a timer past 2^31 ms fires at once).
+      scope.deps = {
+        ...scope.deps,
+        bestEffortLookupMs: 30,
+        relayTimeoutMs: 600_000,
+      }
+
+      const started = Date.now()
+      await press(scope)
+
+      expect(Date.now() - started).toBeLessThan(1_000)
+      expect(events.errors).toEqual([null])
+      expect(publisher.calls).toHaveLength(1)
     })
-    scope.deps = { ...scope.deps, relayTimeoutMs: RELAY_LIMIT_MS }
-
-    await placeCheckoutOrder(scope)
-
-    expect(events.errors).toEqual([null])
-    expect(publisher.calls).toHaveLength(1)
-  })
+  }
 })
 
 // --- T3 ----------------------------------------------------------------------
