@@ -56,10 +56,14 @@ function selectRetainedProfileRow(
 ): CachedProfile | undefined {
   const pending = unpersistedProfileRows.get(pubkey)
   if (!pending) return durable
-  if (!hasKnownProfileFrontier(durable)) return pending
-  if (compareCachedProfileFrontiers(durable, pending) >= 0) {
+  if (
+    hasKnownProfileFrontier(durable) &&
+    compareCachedProfileFrontiers(durable, pending) >= 0
+  ) {
     unpersistedProfileRows.delete(pubkey)
   }
+  // A pruned account's kept frontier (an id and time, no content) still
+  // outranks an older row this session failed to store.
   return retainStrongestCachedProfileRow(durable, pending)
 }
 

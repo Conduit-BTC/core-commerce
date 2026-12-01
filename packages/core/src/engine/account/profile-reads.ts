@@ -677,8 +677,9 @@ export async function getProfiles(
     )
     const usesUnconfirmedCachedResult =
       cacheRetention?.rows.some((row) => {
-        if (!hasProfileContent(row) && !hasKnownProfileFrontier(row))
-          return false
+        // A pruned profile's kept frontier names the newest kind-0 without
+        // its content: unconfirmed unless the relays returned that event.
+        if (!hasProfileContent(row) && !row.eventId) return false
         const liveRow = liveRowsByPubkey.get(row.pubkey)
         return (
           !liveRow ||

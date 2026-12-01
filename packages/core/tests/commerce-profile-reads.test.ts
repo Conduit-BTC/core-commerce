@@ -28,6 +28,7 @@ const testDb = new ConduitDB(`profile-reads-${crypto.randomUUID()}`, {
   IDBKeyRange,
 })
 const originalProfiles = db.profiles
+const originalProfileFrontiers = db.profileFrontiers
 const originalFetch = globalThis.fetch
 const originalWebSocket = globalThis.WebSocket
 const originalConfig = { ...config }
@@ -104,6 +105,7 @@ async function useSignedAuthorRelay() {
 beforeAll(async () => {
   await testDb.open()
   db.profiles = testDb.profiles
+  db.profileFrontiers = testDb.profileFrontiers
   const transaction = spyOn(db, "transaction").mockImplementation(
     testDb.transaction.bind(testDb)
   )
@@ -113,6 +115,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   __resetCommerceTestOverrides()
   await testDb.profiles.clear()
+  await testDb.profileFrontiers.clear()
   clockMs = 1_000_000
   networkAttempts = 0
   fetchCount = 0
@@ -156,6 +159,7 @@ afterEach(() => {
 afterAll(async () => {
   restoreTransaction()
   db.profiles = originalProfiles
+  db.profileFrontiers = originalProfileFrontiers
   await testDb.delete()
 })
 

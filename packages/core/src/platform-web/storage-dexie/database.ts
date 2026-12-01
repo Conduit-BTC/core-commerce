@@ -55,6 +55,18 @@ export type LocalProductShippingOutboxRow = LocalProductShippingJob & {
   pendingSince?: number
 }
 
+/**
+ * The newest signed kind-0 seen for an account when its profile row was
+ * pruned: its event id and `created_at`, enough to refuse an older profile a
+ * relay returns later. Profile rows are display cache; these rows are never
+ * pruned. A newer profile row stored since outranks this one.
+ */
+export interface ProfileFrontierRow {
+  pubkey: string
+  eventId: string
+  eventCreatedAt: number
+}
+
 /** `pendingSince` of a shipping job every relay has acknowledged. */
 const SHIPPING_JOB_FINISHED = -1
 
@@ -92,6 +104,7 @@ export class ConduitDB extends Dexie {
     "coordinate"
   >
   profiles!: EntityTable<CachedProfile, "pubkey">
+  profileFrontiers!: EntityTable<ProfileFrontierRow, "pubkey">
   orderMessages!: EntityTable<CachedOrderMessage, "id">
   relayLists!: EntityTable<CachedRelayList, "pubkey">
   ownerRelayListEvidence!: EntityTable<OwnerRelayListEvidenceRecord, "pubkey">
@@ -208,14 +221,18 @@ export class ConduitDB extends Dexie {
 
     // Version 2 (2026-12-01): two indexes, so the shipping outbox lists
     // pending jobs without reading finished ones and a shipping event's write
-    // intent is found without reading every intent. Every other table is
-    // unchanged; write intents already hold `shippingEventIds`.
+    // intent is found without reading every intent, and one table, which
+    // keeps the newest signed profile of an account whose profile row was
+    // pruned (it starts empty: no row has been pruned before version 2).
+    // Every other table is unchanged; write intents already hold
+    // `shippingEventIds`.
     this.version(2)
       .stores({
         localProductWriteIntents:
           "id, merchantPubkey, listingJobId, committedAt, *shippingEventIds",
         localProductShippingOutbox:
           "id, merchantPubkey, createdAt, pendingSince",
+        profileFrontiers: "pubkey",
       })
       .upgrade((transaction) =>
         transaction
@@ -234,16 +251,33 @@ export type DatabaseConnectionState = "open" | "blocked" | "replaced"
  * Handle a schema upgrade made by another tab. When another tab opens a
  * newer version, close this connection for good and report "replaced": code
  * built for this schema must not keep writing to the newer one, which is what
- * Dexie's default does (it closes, then reopens on the next call). While this
- * tab's own upgrade waits for other tabs to close, report "blocked"; report
- * "open" each time the database opens.
+ * Dexie's default does (it closes, then reopens on the next call). The same
+ * when this tab opens a database a newer build already upgraded: Dexie then
+ * retries the open without a version and succeeds, and no `versionchange`
+ * comes. While this tab's own upgrade waits for other tabs to close, report
+ * "blocked"; report "open" each time the database opens.
  */
 export function watchDatabaseConnection(
   database: Dexie,
   report: (state: DatabaseConnectionState) => void
 ): void {
   database.on("blocked", () => report("blocked"))
-  database.on("ready", () => report("open"), true)
+  database.on(
+    "ready",
+    () => {
+      // Dexie stores version n as native version 10n (plus a few when it
+      // patches a schema in place); `verno` stays the highest version this
+      // build declares.
+      const installed = Math.floor(database.backendDB().version / 10)
+      if (installed > database.verno) {
+        database.close({ disableAutoOpen: true })
+        report("replaced")
+        return
+      }
+      report("open")
+    },
+    true
+  )
   database.on("versionchange", () => {
     database.close({ disableAutoOpen: true })
     report("replaced")
