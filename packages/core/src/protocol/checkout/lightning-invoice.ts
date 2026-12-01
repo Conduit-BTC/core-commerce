@@ -105,7 +105,7 @@ export function appendOmfZapoutMarker(tags: string[][]): string[][] {
 }
 
 /** Cash App consumes an already validated mainnet invoice. */
-export function getCashAppLightningUrl(
+export function getCashAppLightningUrlForNetwork(
   invoice: string,
   expectedAmountSats: number | null,
   lightningNetwork: LightningDeploymentNetwork,
@@ -118,7 +118,7 @@ export function getCashAppLightningUrl(
     getLightningInvoiceNetwork(invoice) !== "mainnet" ||
     !decodeLightningInvoicePaymentHash(invoice) ||
     !isValidLightningInvoice(invoice) ||
-    !validateLightningInvoiceForPayment({
+    !validateLightningInvoiceForPaymentOnNetwork({
       invoice,
       expectedAmountMsats: expectedAmountSats * 1_000,
       lightningNetwork,
@@ -457,7 +457,7 @@ function getExpectedLightningNetworks(
   return []
 }
 
-export function isInvoiceCompatibleWithCurrentNetwork(
+export function isInvoiceCompatibleWithNetwork(
   invoice: string,
   lightningNetwork: LightningDeploymentNetwork
 ): boolean {
@@ -466,7 +466,7 @@ export function isInvoiceCompatibleWithCurrentNetwork(
   return expected.includes(actual)
 }
 
-export function getLightningNetworkMismatchMessage(
+export function getLightningNetworkMismatchMessageForNetwork(
   invoice: string,
   lightningNetwork: LightningDeploymentNetwork
 ): string | null {
@@ -764,7 +764,7 @@ export type LightningInvoiceValidation =
   | { ok: true; metadata: LightningInvoiceMetadata }
   | { ok: false; reason: string; metadata: LightningInvoiceMetadata }
 
-export function validateLightningInvoiceForPayment({
+export function validateLightningInvoiceForPaymentOnNetwork({
   invoice,
   expectedAmountMsats,
   expectedNetwork,
@@ -787,14 +787,17 @@ export function validateLightningInvoiceForPayment({
   if (
     expectedNetwork
       ? actualNetwork !== expectedNetwork
-      : !isInvoiceCompatibleWithCurrentNetwork(invoice, lightningNetwork)
+      : !isInvoiceCompatibleWithNetwork(invoice, lightningNetwork)
   ) {
     return {
       ok: false,
       reason:
         expectedNetwork && actualNetwork !== "unknown"
           ? `This invoice is for ${actualNetwork}, but ${expectedNetwork} was required.`
-          : (getLightningNetworkMismatchMessage(invoice, lightningNetwork) ??
+          : (getLightningNetworkMismatchMessageForNetwork(
+              invoice,
+              lightningNetwork
+            ) ??
             "The invoice returned by the merchant is for a different Lightning network."),
       metadata,
     }

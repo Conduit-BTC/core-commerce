@@ -7,8 +7,8 @@
 // The checkout screen calls this hook after useCheckoutSession and before
 // useCheckoutActions; the effects keep the order they had in the screen.
 // The state setters it calls are useCheckoutSession's. They are stable, so
-// each deps array is the one the screen had; the lint rule cannot see that
-// across hooks and is silenced on those lines.
+// listing them in the deps arrays (the lint rule cannot see that across
+// hooks) runs each effect exactly when the screen's did.
 import { useCallback, useEffect, useMemo } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getShippingOptionsByCoordinates } from "../engine/catalog/shipping"
@@ -287,8 +287,7 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
       )
       setZapContentEdited(false)
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-    [checkoutItems]
+    [checkoutItems, setZapContent, setZapContentEdited, setZapMode]
   )
 
   useEffect(() => {
@@ -299,8 +298,7 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
         shopUrl: getConfiguredAppOrigins().market,
       })
     )
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-  }, [checkoutItems, zapContentEdited])
+  }, [checkoutItems, setZapContent, zapContentEdited])
 
   useEffect(() => {
     if (isGuestCheckout) return
@@ -310,15 +308,13 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     ) {
       setZapMode("private_checkout")
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-  }, [isGuestCheckout, publicZapPolicy.publicZapsAllowed, zapMode])
+  }, [isGuestCheckout, publicZapPolicy.publicZapsAllowed, setZapMode, zapMode])
 
   useEffect(() => {
     if (!zapContentEditable && zapContentEdited) {
       setZapContentEdited(false)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-  }, [zapContentEditable, zapContentEdited])
+  }, [setZapContentEdited, zapContentEditable, zapContentEdited])
 
   useEffect(() => {
     if (!paymentPathEnabled) {
@@ -333,16 +329,14 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
       window.clearTimeout(timer)
       window.removeEventListener("focus", check)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-  }, [paymentPathEnabled])
+  }, [paymentPathEnabled, setWeblnAvailable])
 
   useEffect(() => {
     if (isGuestCheckout) return
     if (lnurlPayAvailable && !lnurlAllowsNostr) {
       setZapMode("private_checkout")
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters are stable
-  }, [isGuestCheckout, lnurlAllowsNostr, lnurlPayAvailable])
+  }, [isGuestCheckout, lnurlAllowsNostr, lnurlPayAvailable, setZapMode])
 
   const { pricingPreviewIsStale, pricingRefreshState, refreshCheckoutPricing } =
     useCheckoutPriceRefresh(checkoutSession, checkoutItems, pricingPreview)

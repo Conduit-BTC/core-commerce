@@ -11,12 +11,12 @@ import { finalizeEvent, getPublicKey } from "nostr-tools"
 import {
   SessionSigner,
   activateAccountSigner,
-  db,
   type NostrKeySigner,
   type OrderSchema,
   type ProductSchema,
   type SignedPublicNostrEvent,
 } from "../../packages/core/src/internal"
+import { db } from "../../packages/core/src/platform-web/storage-dexie/database"
 import { ConduitDB } from "../../packages/core/src/db"
 import {
   __resetProtectedReadSigner,

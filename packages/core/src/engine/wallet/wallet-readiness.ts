@@ -3,13 +3,14 @@ import type {
   NwcSessionBudgetState,
 } from "../../wallets/nwc/buyer-nwc-session"
 import type { WalletPaymentConstraint } from "../../protocol/checkout/wallet-readiness"
+import { formatSats } from "../../protocol/pricing"
 
 export function getKnownWalletPaymentConstraint({
   amountMsats,
   balance,
   budget,
   methods,
-  formatSatsAmount = (sats) => `${sats.toLocaleString()} sats`,
+  formatSatsAmount = formatSats,
 }: {
   amountMsats: number | null
   balance: NwcSessionBalanceState

@@ -338,7 +338,6 @@ export {
   isStorefrontFollowScopeEqual,
   storefrontFollowReducer,
 } from "./protocol/identity/storefront-follow-state"
-export { type ConduitBrowserLocation } from "./protocol/kernel/app-links"
 export { getClientErrorMessage } from "./protocol/kernel/client-error"
 export {
   formatNpub,
@@ -347,6 +346,7 @@ export {
   getProfileName,
   normalizeSafeHttpUrl,
   pubkeyToNpub,
+  titleCase,
 } from "./protocol/kernel/format"
 export { EVENT_KINDS } from "./protocol/kernel/kinds"
 export { normalizePubkey } from "./protocol/kernel/pubkey"
@@ -435,6 +435,7 @@ export {
   compareCommercePrices,
   formatApproxUsdFromSats,
   formatBitcoinBaseUnits,
+  formatSats,
   getComparablePriceValue,
   getCurrencyAmountStep,
   getProductCardPriceDisplay,
@@ -484,10 +485,7 @@ export {
   type ShippingTableDraft,
   buildShippingPolicyFromDraft,
   changeShippingPolicyOrigin,
-  createShippingPolicyDraft,
-  createShippingRuleDraft,
   getProductShippingMeasurements,
-  shippingPolicyToDraft,
 } from "./protocol/shipping/shipping-policy-form"
 export {
   type ShippingPolicy,
@@ -531,10 +529,7 @@ export {
   reconcileRelaySettingsDraftRows,
 } from "./engine/account/relay-settings-draft"
 export { getAccountSigner } from "./engine/account/session-signer"
-export {
-  buildMarketProductShareUrl,
-  inferConduitAppOrigin,
-} from "./engine/catalog/app-links"
+export { buildMarketProductShareUrl } from "./engine/catalog/app-links"
 export {
   type CommerceQueryMeta,
   type CommerceResult,
@@ -606,6 +601,11 @@ export {
   signAndPublishProductWriteBundle,
 } from "./engine/merchant/product-publishing"
 export { repairSupersededStagedProductWrite } from "./engine/merchant/product-staged-repair"
+export {
+  createShippingPolicyDraft,
+  createShippingRuleDraft,
+  shippingPolicyToDraft,
+} from "./engine/merchant/shipping-policy-draft"
 export {
   type ShippingPolicyRevision,
   fetchMerchantShippingPolicy,

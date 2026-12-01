@@ -1,4 +1,8 @@
-import type { MarketProductFamily, Product } from "@conduit/core"
+import {
+  titleCase,
+  type MarketProductFamily,
+  type Product,
+} from "@conduit/core"
 
 interface ProductVariationAxisOption {
   value: string
@@ -29,13 +33,6 @@ const PRESENTATION_COLLATOR = new Intl.Collator(undefined, {
   numeric: true,
   sensitivity: "base",
 })
-
-function titleCase(value: string): string {
-  return value
-    .trim()
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (character) => character.toUpperCase())
-}
 
 function getSpecificationValue(product: Product, key: string): string {
   return (

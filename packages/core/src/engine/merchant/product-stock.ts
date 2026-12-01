@@ -1,6 +1,7 @@
 import type { SignedPublicNostrEvent } from "../../protocol/kernel/signed-event"
 import {
   MAX_STORED_STOCK_DECISIONS,
+  isPendingStockDeliverySettled,
   type OrderStockAdjustment,
 } from "../../protocol/catalog/product-stock"
 import type {
@@ -131,11 +132,7 @@ export async function checkpointSignedOrderStockDeliveryWithHeldLock(
       pending.orderId,
       pending.adjustment.addressId
     )
-    if (
-      pendingDecision?.kind === "applied" ||
-      (pendingDecision?.kind === "unpublished" &&
-        pendingDecision.localEventId === pending.signedEvent.id)
-    ) {
+    if (isPendingStockDeliverySettled(pending, pendingDecision)) {
       // The decision was committed first; a failed cleanup may leave an
       // old checkpoint in storage. Its final decision supersedes it even
       // when another cleanup attempt also fails.

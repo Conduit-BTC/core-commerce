@@ -1,5 +1,5 @@
 # @conduit/core
-# 608 names: 456 value, 148 type, 4 value+type
+# 608 names: 457 value, 147 type, 4 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AcceptedOrderNotice
@@ -33,7 +33,6 @@ type       CommerceProductRecord
 type       CommerceQueryMeta
 type       CommerceReadPolicy
 type       CommerceResult
-type       ConduitBrowserLocation
 value      ConduitSessionProvider
 type       CountryOption
 type       CurrentUser
@@ -274,6 +273,7 @@ value      formatProductRelayUrls
 value      formatProductTags
 value      formatProductVariationImageInput
 value      formatPubkey
+value      formatSats
 value      generateProductVariationRows
 value      getAccountSigner
 value      getBrowseBackgroundHydrationPubkeys
@@ -406,7 +406,6 @@ value      hasFreshProfilePaymentAddress
 value      hasPhysicalItemsMissingShippingZone
 value      hasUnpublishedRelayRoleChanges
 value      hasWebLN
-value      inferConduitAppOrigin
 value      initializeCheckoutShippingSession
 value      isAccountNetworkRelayCommerceRelevant
 value      isAccountNetworkRelayRowOrderEligible
@@ -550,6 +549,7 @@ value      startProductListingDeliveryWorker
 value      storefrontFollowReducer
 value      subscribeLocalProductDeletionChanges
 value      subscribeToProductCacheChanges
+value      titleCase
 value      tryNormalizeRelayUrl
 value      updateProductVariationAxis
 value      updateProductVariationInheritance

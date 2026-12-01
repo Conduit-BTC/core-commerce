@@ -47,9 +47,12 @@ export function formatProductReference(productId: string): {
   }
 }
 
+/** One line for a conversation list; the inbox projections keep the raw status. */
 export function getConversationPreview(
   message: ParsedOrderMessage,
-  formatAmount: OrderAmountFormatter = defaultOrderAmountDisplay
+  formatAmount: OrderAmountFormatter = defaultOrderAmountDisplay,
+  formatStatus: (status: string) => string = (status) =>
+    getOrderStatusDisplay(status).label
 ): string {
   switch (message.type) {
     case "order":
@@ -61,7 +64,7 @@ export function getConversationPreview(
     case "status_update":
       return (
         message.payload.note ??
-        `Status updated to ${getOrderStatusDisplay(message.payload.status).label}`
+        `Status updated to ${formatStatus(message.payload.status)}`
       )
     case "shipping_update":
       return message.payload.note ?? "Shipping updated"

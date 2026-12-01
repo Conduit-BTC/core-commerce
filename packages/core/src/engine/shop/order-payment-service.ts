@@ -207,6 +207,7 @@ export interface OrderPaymentContext {
 
 export interface OrderPaymentDependencies {
   getOrderLifecycle: typeof getOrderLifecycle
+  bindMerchantInvoiceForPayment: typeof bindMerchantInvoiceForPayment
   getOrderLifecyclePaymentAdmission: typeof getOrderLifecyclePaymentAdmission
   loadSelectedProfileContext: typeof loadSelectedProfileContext
   checkOrderPaymentAddressUpdate: typeof checkOrderPaymentAddressUpdate
@@ -227,6 +228,7 @@ export interface OrderPaymentDependencies {
   recordOrderPaymentProofDelivery: typeof recordOrderPaymentProofDelivery
   recordOrderPaymentWalletSuccessRecovery: typeof recordOrderPaymentWalletSuccessRecovery
   renewOrderLifecyclePaymentClaim: typeof renewOrderLifecyclePaymentClaim
+  renewOrderPaymentProofDeliveryClaim: typeof renewOrderPaymentProofDeliveryClaim
   publishBuyerOrderMessage: typeof publishBuyerOrderMessage
   savePaymentAttempt: typeof savePaymentAttempt
   updatePaymentAttempt: typeof updatePaymentAttempt
@@ -241,8 +243,13 @@ export interface OrderPaymentDependencies {
   observeOrderPublicZapReceipt: typeof observeOrderPublicZapReceipt
 }
 
+/** Calls the module binding when used, so a test's spy on order-publish applies. */
+const publishThroughModule: typeof publishBuyerOrderMessage = (...args) =>
+  publishBuyerOrderMessage(...args)
+
 const defaultOrderPaymentDependencies: OrderPaymentDependencies = {
   getOrderLifecycle,
+  bindMerchantInvoiceForPayment,
   getOrderLifecyclePaymentAdmission,
   loadSelectedProfileContext,
   checkOrderPaymentAddressUpdate,
@@ -263,7 +270,8 @@ const defaultOrderPaymentDependencies: OrderPaymentDependencies = {
   recordOrderPaymentProofDelivery,
   recordOrderPaymentWalletSuccessRecovery,
   renewOrderLifecyclePaymentClaim,
-  publishBuyerOrderMessage,
+  renewOrderPaymentProofDeliveryClaim,
+  publishBuyerOrderMessage: publishThroughModule,
   savePaymentAttempt,
   updatePaymentAttempt,
   rememberOrderPaymentClaim,
@@ -279,7 +287,17 @@ const defaultOrderPaymentDependencies: OrderPaymentDependencies = {
   observeOrderPublicZapReceipt,
 }
 
-interface OrderReceiptObservationDependencies {
+/** The storage and publishing a payment proof delivery goes through. */
+type ProofDeliveryDependencies = Pick<
+  OrderPaymentDependencies,
+  | "claimOrderPaymentProofDelivery"
+  | "renewOrderPaymentProofDeliveryClaim"
+  | "publishBuyerOrderMessage"
+  | "updatePaymentAttempt"
+  | "recordOrderPaymentProofDelivery"
+>
+
+interface OrderReceiptObservationDependencies extends ProofDeliveryDependencies {
   getOrderLifecycle: typeof getOrderLifecycle
   waitForZapReceipt: typeof waitForZapReceipt
   recordObservedOrderPaymentReceipt: typeof recordObservedOrderPaymentReceipt
@@ -296,6 +314,11 @@ const defaultOrderReceiptObservationDependencies: OrderReceiptObservationDepende
     recordOrderPaymentReceiptTimeout,
     savePaymentAttempt,
     deliverReceiptLinkedProof,
+    claimOrderPaymentProofDelivery,
+    renewOrderPaymentProofDeliveryClaim,
+    publishBuyerOrderMessage: publishThroughModule,
+    updatePaymentAttempt,
+    recordOrderPaymentProofDelivery,
   }
 
 type Listener = (state: OrderPaymentRuntimeState) => void
@@ -310,13 +333,11 @@ const receiptObservers = new Set<string>()
 
 function startProofDeliveryClaimHeartbeat(
   orderId: string,
-  proofDeliveryClaimId: string
+  proofDeliveryClaimId: string,
+  renewClaim: ProofDeliveryDependencies["renewOrderPaymentProofDeliveryClaim"]
 ): () => void {
   const timer = setInterval(() => {
-    void renewOrderPaymentProofDeliveryClaim(
-      orderId,
-      proofDeliveryClaimId
-    ).catch(() => {
+    void renewClaim(orderId, proofDeliveryClaimId).catch(() => {
       console.warn(
         "Payment-proof delivery lease renewal failed; guarded delivery remains recoverable."
       )
@@ -436,24 +457,32 @@ export function isMerchantInvoicePaymentActionBound(
 /** Bind the exact projected invoice before exposing it to an external wallet. */
 export async function prepareMerchantInvoicePaymentAction(
   action: MerchantInvoicePaymentAction,
-  reopenEvidence?: MerchantInvoiceReopenEvidence
+  reopenEvidence?: MerchantInvoiceReopenEvidence,
+  dependencyOverrides: Partial<OrderPaymentDependencies> = {}
 ): Promise<OrderLifecycle> {
-  const lifecycle = await getOrderLifecycle(action.orderId)
+  const dependencies = {
+    ...defaultOrderPaymentDependencies,
+    ...dependencyOverrides,
+  }
+  const lifecycle = await dependencies.getOrderLifecycle(action.orderId)
   const validation = validateMerchantInvoicePaymentAction(lifecycle, action, {
     reopenEvidence,
   })
   if (!validation.ok) throw new Error(validation.reason)
   if (!lifecycle) throw new Error("Order payment state is unavailable.")
 
-  const binding = await bindMerchantInvoiceForPayment(action.orderId, {
-    buyerPubkey: action.recipientPubkey,
-    merchantPubkey: action.senderPubkey,
-    totalMsats: lifecycle.totalMsats,
-    invoice: validation.invoice,
-    paymentHash: validation.paymentHash,
-    expiresAt: validation.expiresAt,
-    ...(reopenEvidence ? { reopenEvidence } : {}),
-  })
+  const binding = await dependencies.bindMerchantInvoiceForPayment(
+    action.orderId,
+    {
+      buyerPubkey: action.recipientPubkey,
+      merchantPubkey: action.senderPubkey,
+      totalMsats: lifecycle.totalMsats,
+      invoice: validation.invoice,
+      paymentHash: validation.paymentHash,
+      expiresAt: validation.expiresAt,
+      ...(reopenEvidence ? { reopenEvidence } : {}),
+    }
+  )
   emit(action.orderId, { lifecycle: binding.lifecycle })
   if (binding.status !== "bound") {
     throw new Error(
@@ -553,14 +582,15 @@ async function deliverReceiptLinkedProof(
   proofDeliveryClaimId?: string,
   accountPubkey?: string | null,
   authenticatedPubkey?: string | null,
-  shouldContinue?: () => boolean
+  shouldContinue?: () => boolean,
+  dependencies: ProofDeliveryDependencies = defaultOrderPaymentDependencies
 ): Promise<void> {
   if (lifecycle.proofDeliveryStatus === "sent") return
 
   const claimId = proofDeliveryClaimId ?? generateId()
   let locked = lifecycle
   if (!proofDeliveryClaimId) {
-    const lockedResult = await claimOrderPaymentProofDelivery(
+    const lockedResult = await dependencies.claimOrderPaymentProofDelivery(
       lifecycle.orderId,
       claimId
     )
@@ -572,7 +602,8 @@ async function deliverReceiptLinkedProof(
 
   const stopHeartbeat = startProofDeliveryClaimHeartbeat(
     locked.orderId,
-    claimId
+    claimId,
+    dependencies.renewOrderPaymentProofDeliveryClaim
   )
   try {
     const content = buildLifecyclePaymentProofContentJson(locked, {
@@ -589,48 +620,77 @@ async function deliverReceiptLinkedProof(
       content,
       createdAt: locked.zapRequestCreatedAt,
     })
-
-    let proofPublished = false
-    let deliveryNotice: string | null = null
-    try {
-      const proofDelivery = await publishBuyerOrderMessage(
-        proofRumor,
-        locked.merchantPubkey,
-        buyerIdentity ?? locked.buyerPubkey,
-        {
-          signerInteraction: "background_external",
-          accountPubkey,
-          authenticatedPubkey,
-          shouldContinue,
-        }
-      )
-      proofPublished = true
-      deliveryNotice = getDeliveryNotice(proofDelivery, "Payment proof")
-    } catch {
-      // Payment remains proven by the exact receipt; delivery can be retried.
-    }
-    const proofDeliveryStatus = proofPublished ? "sent" : "retry_needed"
-    await updatePaymentAttempt(locked.orderId, { proofDeliveryStatus }).catch(
-      () =>
-        console.warn(
-          "Failed to persist the local payment-proof delivery outcome."
-        )
+    await publishAndRecordPaymentProof(
+      locked.orderId,
+      locked,
+      proofRumor,
+      claimId,
+      { buyerIdentity, accountPubkey, authenticatedPubkey, shouldContinue },
+      dependencies,
+      { recordsLastError: false }
     )
-    try {
-      const recorded = await recordOrderPaymentProofDelivery(
-        locked.orderId,
-        proofDeliveryStatus,
-        proofPublished ? { deliveryNotice: deliveryNotice ?? undefined } : {},
-        claimId
-      )
-      emit(locked.orderId, { lifecycle: recorded.lifecycle })
-    } catch {
-      console.warn(
-        "Failed to persist the order payment-proof delivery outcome."
-      )
-    }
   } finally {
     stopHeartbeat()
+  }
+}
+
+/** Publish a proof, then save the outcome on the payment attempt and order. */
+async function publishAndRecordPaymentProof(
+  orderId: string,
+  locked: OrderLifecycle,
+  proofRumor: ReturnType<typeof buildPaymentProofRumor>,
+  proofDeliveryClaimId: string,
+  session: Pick<
+    OrderPaymentContext,
+    "buyerIdentity" | "accountPubkey" | "authenticatedPubkey" | "shouldContinue"
+  >,
+  dependencies: ProofDeliveryDependencies,
+  { recordsLastError }: { recordsLastError: boolean }
+): Promise<void> {
+  let proofPublished = false
+  let deliveryNotice: string | null = null
+  try {
+    const proofDelivery = await dependencies.publishBuyerOrderMessage(
+      proofRumor,
+      locked.merchantPubkey,
+      session.buyerIdentity ?? locked.buyerPubkey,
+      {
+        signerInteraction: "background_external",
+        accountPubkey: session.accountPubkey,
+        authenticatedPubkey: session.authenticatedPubkey,
+        shouldContinue: session.shouldContinue,
+      }
+    )
+    proofPublished = true
+    deliveryNotice = getDeliveryNotice(proofDelivery, "Payment proof")
+  } catch {
+    // The payment stays recorded; proof delivery can be retried.
+  }
+  const proofDeliveryStatus = proofPublished ? "sent" : "retry_needed"
+  await dependencies
+    .updatePaymentAttempt(orderId, { proofDeliveryStatus })
+    .catch(() =>
+      console.warn(
+        "Failed to persist the local payment-proof delivery outcome."
+      )
+    )
+  try {
+    const recorded = await dependencies.recordOrderPaymentProofDelivery(
+      orderId,
+      proofDeliveryStatus,
+      proofPublished
+        ? {
+            ...(recordsLastError ? { lastError: undefined } : {}),
+            deliveryNotice: deliveryNotice ?? undefined,
+          }
+        : recordsLastError
+          ? { lastError: "Proof delivery failed" }
+          : {},
+      proofDeliveryClaimId
+    )
+    emit(orderId, { lifecycle: recorded.lifecycle })
+  } catch {
+    console.warn("Failed to persist the order payment-proof delivery outcome.")
   }
 }
 
@@ -670,7 +730,8 @@ export async function observeOrderPublicZapReceipt(
         undefined,
         accountPubkey,
         authenticatedPubkey,
-        shouldContinue
+        shouldContinue,
+        dependencies
       )
       return
     }
@@ -766,7 +827,8 @@ export async function observeOrderPublicZapReceipt(
           proofDeliveryClaimId,
           accountPubkey,
           authenticatedPubkey,
-          shouldContinue
+          shouldContinue,
+          dependencies
         )
       }
       return
@@ -1912,7 +1974,8 @@ async function runOrderPaymentInternal(
       )
       stopProofDeliveryHeartbeat = startProofDeliveryClaimHeartbeat(
         orderId,
-        paymentClaimId
+        paymentClaimId,
+        dependencies.renewOrderPaymentProofDeliveryClaim
       )
 
       const proofContent = isLightningPaymentPreimageForInvoice(
@@ -2167,7 +2230,9 @@ export async function runOrderPrivateFallback(
   }
   if (!dependencies.rememberOrderPaymentClaim(ctx.orderId, paymentClaimId)) {
     const message = "Recoverable payment storage is unavailable."
-    const lifecycle = await getOrderLifecycle(ctx.orderId).catch(() => null)
+    const lifecycle = await dependencies
+      .getOrderLifecycle(ctx.orderId)
+      .catch(() => null)
     emit(ctx.orderId, {
       running: false,
       stage: null,
@@ -2256,11 +2321,13 @@ export async function resendOrderProof(
   accountPubkey?: string | null,
   authenticatedPubkey?: string | null,
   shouldContinue?: () => boolean,
-  dependencyOverrides: Partial<
-    Pick<OrderPaymentDependencies, "publishBuyerOrderMessage">
-  > = {}
+  dependencyOverrides: Partial<OrderPaymentDependencies> = {}
 ): Promise<OrderPaymentRuntimeState | undefined> {
-  const lifecycle = await getOrderLifecycle(orderId)
+  const dependencies = {
+    ...defaultOrderPaymentDependencies,
+    ...dependencyOverrides,
+  }
+  const lifecycle = await dependencies.getOrderLifecycle(orderId)
   if (
     !lifecycle ||
     lifecycle.paymentStatus !== "paid" ||
@@ -2271,7 +2338,7 @@ export async function resendOrderProof(
     return runtimeStates.get(orderId)
   }
   const proofDeliveryClaimId = generateId()
-  const proofClaim = await claimOrderPaymentProofDelivery(
+  const proofClaim = await dependencies.claimOrderPaymentProofDelivery(
     orderId,
     proofDeliveryClaimId
   )
@@ -2280,7 +2347,8 @@ export async function resendOrderProof(
   const locked = proofClaim.lifecycle
   const stopHeartbeat = startProofDeliveryClaimHeartbeat(
     orderId,
-    proofDeliveryClaimId
+    proofDeliveryClaimId,
+    dependencies.renewOrderPaymentProofDeliveryClaim
   )
   try {
     const content = buildLifecycleResendProofContentJson(locked)
@@ -2295,51 +2363,15 @@ export async function resendOrderProof(
           ? locked.zapRequestCreatedAt
           : undefined,
     })
-    let proofPublished = false
-    let deliveryNotice: string | null = null
-    try {
-      const proofDelivery = await (
-        dependencyOverrides.publishBuyerOrderMessage ?? publishBuyerOrderMessage
-      )(
-        proofRumor,
-        locked.merchantPubkey,
-        buyerIdentity ?? locked.buyerPubkey,
-        {
-          signerInteraction: "background_external",
-          accountPubkey,
-          authenticatedPubkey,
-          shouldContinue,
-        }
-      )
-      proofPublished = true
-      deliveryNotice = getDeliveryNotice(proofDelivery, "Payment proof")
-    } catch {
-      // The payment remains paid; only proof delivery needs another attempt.
-    }
-    const proofDeliveryStatus = proofPublished ? "sent" : "retry_needed"
-    await updatePaymentAttempt(orderId, { proofDeliveryStatus }).catch(() =>
-      console.warn(
-        "Failed to persist the local payment-proof delivery outcome."
-      )
+    await publishAndRecordPaymentProof(
+      orderId,
+      locked,
+      proofRumor,
+      proofDeliveryClaimId,
+      { buyerIdentity, accountPubkey, authenticatedPubkey, shouldContinue },
+      dependencies,
+      { recordsLastError: true }
     )
-    try {
-      const recorded = await recordOrderPaymentProofDelivery(
-        orderId,
-        proofDeliveryStatus,
-        proofPublished
-          ? {
-              lastError: undefined,
-              deliveryNotice: deliveryNotice ?? undefined,
-            }
-          : { lastError: "Proof delivery failed" },
-        proofDeliveryClaimId
-      )
-      emit(orderId, { lifecycle: recorded.lifecycle })
-    } catch {
-      console.warn(
-        "Failed to persist the order payment-proof delivery outcome."
-      )
-    }
     return runtimeStates.get(orderId)
   } finally {
     stopHeartbeat()
@@ -2366,9 +2398,14 @@ export async function submitExternalPaymentProof(
     invoice: string
     paymentHash: string
     expiresAt: number
-  }
+  },
+  dependencyOverrides: Partial<OrderPaymentDependencies> = {}
 ): Promise<OrderPaymentRuntimeState | undefined> {
   if (inFlight.has(orderId)) return runtimeStates.get(orderId)
+  const dependencies = {
+    ...defaultOrderPaymentDependencies,
+    ...dependencyOverrides,
+  }
   inFlight.add(orderId)
   let stopProofDeliveryHeartbeat: (() => void) | null = null
   try {
@@ -2384,7 +2421,7 @@ export async function submitExternalPaymentProof(
     if (merchantInvoiceAction && merchantInvoiceAction.orderId !== orderId) {
       throw new Error("The invoice does not belong to this order.")
     }
-    const lifecycle = await getOrderLifecycle(orderId)
+    const lifecycle = await dependencies.getOrderLifecycle(orderId)
     if (shouldContinue?.() === false) return runtimeStates.get(orderId)
     const activeReplacementValidation = lifecycle?.invoice
       ? validateLightningInvoiceForPayment({
@@ -2462,7 +2499,7 @@ export async function submitExternalPaymentProof(
     }
 
     const proofDeliveryClaimId = generateId()
-    const proofClaim = await claimExternalOrderPaymentProof(
+    const proofClaim = await dependencies.claimExternalOrderPaymentProof(
       orderId,
       proofDeliveryClaimId,
       {
@@ -2522,10 +2559,11 @@ export async function submitExternalPaymentProof(
     const locked = proofClaim.lifecycle
     stopProofDeliveryHeartbeat = startProofDeliveryClaimHeartbeat(
       orderId,
-      proofDeliveryClaimId
+      proofDeliveryClaimId,
+      dependencies.renewOrderPaymentProofDeliveryClaim
     )
     try {
-      await savePaymentAttempt({
+      await dependencies.savePaymentAttempt({
         id: orderId,
         orderId,
         buyerPubkey: locked.buyerPubkey,
@@ -2554,49 +2592,15 @@ export async function submitExternalPaymentProof(
       currency: "SATS",
       content,
     })
-    let proofPublished = false
-    let deliveryNotice: string | null = null
-    try {
-      const proofDelivery = await publishBuyerOrderMessage(
-        proofRumor,
-        locked.merchantPubkey,
-        buyerIdentity ?? locked.buyerPubkey,
-        {
-          signerInteraction: "background_external",
-          accountPubkey,
-          authenticatedPubkey,
-          shouldContinue,
-        }
-      )
-      proofPublished = true
-      deliveryNotice = getDeliveryNotice(proofDelivery, "Payment proof")
-    } catch {
-      // Buyer attestation remains durable; proof delivery may be retried.
-    }
-    const proofDeliveryStatus = proofPublished ? "sent" : "retry_needed"
-    await updatePaymentAttempt(orderId, { proofDeliveryStatus }).catch(() =>
-      console.warn(
-        "Failed to persist the local payment-proof delivery outcome."
-      )
+    await publishAndRecordPaymentProof(
+      orderId,
+      locked,
+      proofRumor,
+      proofDeliveryClaimId,
+      { buyerIdentity, accountPubkey, authenticatedPubkey, shouldContinue },
+      dependencies,
+      { recordsLastError: true }
     )
-    try {
-      const recorded = await recordOrderPaymentProofDelivery(
-        orderId,
-        proofDeliveryStatus,
-        proofPublished
-          ? {
-              lastError: undefined,
-              deliveryNotice: deliveryNotice ?? undefined,
-            }
-          : { lastError: "Proof delivery failed" },
-        proofDeliveryClaimId
-      )
-      emit(orderId, { lifecycle: recorded.lifecycle })
-    } catch {
-      console.warn(
-        "Failed to persist the order payment-proof delivery outcome."
-      )
-    }
     return runtimeStates.get(orderId)
   } finally {
     stopProofDeliveryHeartbeat?.()

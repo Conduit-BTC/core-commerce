@@ -5,7 +5,10 @@ import {
   buildLocalProductRetryNotice,
   buildProductDeliveryNotice,
 } from "../../../protocol/catalog/product-delivery-notice"
-import type { PendingProductStockDelivery } from "../../../protocol/catalog/product-stock"
+import {
+  isPendingStockDeliverySettled,
+  type PendingProductStockDelivery,
+} from "../../../protocol/catalog/product-stock"
 import { SignedProductDeliveryError } from "../../../protocol/catalog/product-publishing-rules"
 import type { StockDeliveryState } from "../../../protocol/orders/merchant-order-view"
 import {
@@ -103,20 +106,17 @@ export async function settleMerchantOrderStockUpdate(
         ).find((row) => row.checkpoint.state === "pending")
       : scope.stores.pending
           .getForOrder(merchantPubkey, payload.orderId)
-          .find((pending) => {
-            const decision = scope.stores.decisions.get(
-              merchantPubkey,
-              pending.orderId,
-              pending.adjustment.addressId
-            )
-            return (
-              decision?.kind !== "applied" &&
-              !(
-                decision?.kind === "unpublished" &&
-                decision.localEventId === pending.signedEvent.id
+          .find(
+            (pending) =>
+              !isPendingStockDeliverySettled(
+                pending,
+                scope.stores.decisions.get(
+                  merchantPubkey,
+                  pending.orderId,
+                  pending.adjustment.addressId
+                )
               )
-            )
-          })
+          )
     if (nextPendingDelivery) {
       scope.setStockDelivery({
         orderId: result.journal
@@ -211,16 +211,12 @@ export async function recoverMerchantOrderStockUpdate(
         ) {
           return false
         }
-        const decision = scope.stores.decisions.getPersisted(
-          pubkey,
-          pending.orderId,
-          pending.adjustment.addressId
-        )
-        return (
-          decision?.kind !== "applied" &&
-          !(
-            decision?.kind === "unpublished" &&
-            decision.localEventId === pending.signedEvent.id
+        return !isPendingStockDeliverySettled(
+          pending,
+          scope.stores.decisions.getPersisted(
+            pubkey,
+            pending.orderId,
+            pending.adjustment.addressId
           )
         )
       }) ?? null
@@ -284,18 +280,17 @@ export function getUnsettledStockDeliveries(
   pubkey: string,
   orderId: string
 ): PendingProductStockDelivery[] {
-  return stores.pending.getForOrder(pubkey, orderId).filter((pending) => {
-    const decision = stores.decisions.get(
-      pubkey,
-      pending.orderId,
-      pending.adjustment.addressId
+  return stores.pending
+    .getForOrder(pubkey, orderId)
+    .filter(
+      (pending) =>
+        !isPendingStockDeliverySettled(
+          pending,
+          stores.decisions.get(
+            pubkey,
+            pending.orderId,
+            pending.adjustment.addressId
+          )
+        )
     )
-    return (
-      decision?.kind !== "applied" &&
-      !(
-        decision?.kind === "unpublished" &&
-        decision.localEventId === pending.signedEvent.id
-      )
-    )
-  })
 }

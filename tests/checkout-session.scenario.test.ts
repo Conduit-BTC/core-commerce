@@ -32,7 +32,6 @@ import {
   buildOrderViewModel,
   checkoutMessageText,
   consumeHudZapIntent,
-  db,
   DEFAULT_CHECKOUT_SHIPPING,
   deriveBuyerOrderActions,
   deriveCheckoutAutoZapState,
@@ -77,6 +76,7 @@ import {
   type SelectedProfileContext,
   type ShippingFormState,
 } from "../packages/core/src/internal"
+import { db } from "../packages/core/src/platform-web/storage-dexie/database"
 import { finalizeEvent, generateSecretKey } from "nostr-tools/pure"
 import {
   CHECKOUT_RELAY_TIMEOUT_MESSAGE,

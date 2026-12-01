@@ -13,10 +13,10 @@ import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
 import { admitPublicEvent } from "../src/internal"
 import {
-  db,
   type CachedProduct,
   type CachedProductTombstone,
 } from "../src/internal"
+import { db } from "../src/platform-web/storage-dexie/database"
 import { ConduitDB } from "../src/db"
 import {
   __resetCommerceTestOverrides,

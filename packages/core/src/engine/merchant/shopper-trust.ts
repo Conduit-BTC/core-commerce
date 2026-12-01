@@ -9,7 +9,7 @@ import type { Filter } from "nostr-tools"
 import type {
   CachedShopperTrustSignal,
   CachedShopperTrustSnapshot,
-} from "../../db"
+} from "../../protocol/identity/model"
 import type { ShopperTrustEvidenceCache } from "../ports/shopper-trust-evidence-cache"
 import { dexieShopperTrustEvidenceCache as defaultCache } from "../../platform-web/storage-dexie/shopper-trust-snapshot-repository"
 import { filterEligibleAccountRelayTargets } from "../account/account-network-local-state"

@@ -17,6 +17,7 @@
 import { isKnownOrderStatus, type KnownOrderStatus } from "./order-schema"
 import type { ParsedOrderMessage } from "./order-message"
 import type { PaymentEvidenceKind } from "./model"
+import { titleCase } from "../kernel/format"
 
 type OrderStatusTone = "success" | "info" | "warning" | "error" | "neutral"
 
@@ -388,15 +389,6 @@ export function isMerchantOrderAccepted(state: MerchantOrderState): boolean {
   )
 }
 
-function titleCase(value: string): string {
-  return (
-    value
-      .replace(/[_-]+/g, " ")
-      .trim()
-      .replace(/\b\w/g, (char) => char.toUpperCase()) || "Unknown"
-  )
-}
-
 export function getOrderStatusDisplay(
   status: string | null | undefined
 ): OrderStatusDisplay {
@@ -404,7 +396,7 @@ export function getOrderStatusDisplay(
   // A copy, so a caller that changes it cannot change the shared table.
   return isKnownOrderStatus(normalized)
     ? { ...ORDER_STATUS_DISPLAYS[normalized] }
-    : { tone: "neutral", label: titleCase(status ?? "") }
+    : { tone: "neutral", label: titleCase(status ?? "") || "Unknown" }
 }
 
 const ORDER_STATUS_DISPLAYS: Record<KnownOrderStatus, OrderStatusDisplay> = {

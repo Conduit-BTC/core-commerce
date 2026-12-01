@@ -9,12 +9,12 @@ import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { createHash } from "node:crypto"
 import {
   createSelectedProfileContext,
-  db,
   type OrderLifecycle,
   type PrivateMessageEvent,
   type OrderPaymentContext,
   type OrderPaymentDependencies,
 } from "../../packages/core/src/internal"
+import { db } from "../../packages/core/src/platform-web/storage-dexie/database"
 import { ConduitDB } from "../../packages/core/src/db"
 import {
   bolt11PaymentHashField,

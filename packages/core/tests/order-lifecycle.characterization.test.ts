@@ -25,7 +25,6 @@ import {
   claimOrderLifecycleUpdatedAddressPayment,
   claimOrderPaymentProofDelivery,
   createOrderLifecycle,
-  db,
   deriveOrderLifecyclePhase,
   fenceClaimedOrderLifecyclePaymentAuthority,
   getOrderLifecycle,
@@ -51,6 +50,7 @@ import {
   type OrderPaymentClaimInput,
   type StoredPaymentAttempt,
 } from "../src/internal"
+import { db } from "../src/platform-web/storage-dexie/database"
 import { ConduitDB } from "../src/db"
 import {
   bolt11PaymentHashField,

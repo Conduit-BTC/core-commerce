@@ -24,7 +24,6 @@ import {
   claimOrderLifecyclePayment,
   confirmMerchantPayment,
   createSelectedProfileContext,
-  db,
   getMerchantConversationQueue,
   getMerchantConversationState,
   getPaymentEvidenceLabel,
@@ -50,6 +49,7 @@ import {
   type PublishMerchantOrderMessageInput,
   type StoredPaymentAttempt,
 } from "../packages/core/src/internal"
+import { db } from "../packages/core/src/platform-web/storage-dexie/database"
 import { ConduitDB } from "../packages/core/src/db"
 import { getMerchantPaymentVerificationCandidates } from "../packages/core/src/protocol/orders/merchant-payment-verification"
 import {

@@ -1,4 +1,5 @@
 import {
+  formatSats as formatSatsInLocale,
   getOrderPublicZapSigner,
   isMerchantOrderAccepted,
   type OrderLifecycle,
@@ -349,8 +350,7 @@ function computeOrderTimelineStatuses(
 
 export function buildOrderTimeline(
   vm: OrderViewModel,
-  formatSats: (sats: number) => string = (sats) =>
-    `${sats.toLocaleString()} sats`
+  formatSats: (sats: number) => string = formatSatsInLocale
 ): StatusStepperRow[] {
   const statuses = computeOrderTimelineStatuses(vm)
   const merchantConfirmedOnly = isPaidOnMerchantConfirmationOnly(vm)

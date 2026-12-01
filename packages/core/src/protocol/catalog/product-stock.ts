@@ -21,6 +21,18 @@ export interface PendingProductStockDelivery {
   savedAt: number
 }
 
+/** Whether the saved decision already settled this pending stock delivery. */
+export function isPendingStockDeliverySettled(
+  pending: Pick<PendingProductStockDelivery, "signedEvent">,
+  decision: ProductStockDecision | null | undefined
+): boolean {
+  return (
+    decision?.kind === "applied" ||
+    (decision?.kind === "unpublished" &&
+      decision.localEventId === pending.signedEvent.id)
+  )
+}
+
 interface OrderStockItem {
   productId: string
   quantity: number

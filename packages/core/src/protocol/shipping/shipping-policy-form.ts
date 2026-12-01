@@ -43,17 +43,25 @@ export interface ShippingPolicyDraft {
   international: ShippingTableDraft
 }
 
-export function createShippingRuleDraft(country = ""): ShippingRuleDraft {
+/** Gives each new draft row its id; the caller supplies it, so the rules stay pure. */
+export type ShippingDraftIdSource = () => string
+
+export function createShippingRuleDraftWithIds(
+  newId: ShippingDraftIdSource,
+  country = ""
+): ShippingRuleDraft {
   return {
-    id: crypto.randomUUID(),
+    id: newId(),
     country,
     subdivision: "",
     postalPrefix: "",
-    bands: [{ id: crypto.randomUUID(), maxWeight: "", price: "" }],
+    bands: [{ id: newId(), maxWeight: "", price: "" }],
   }
 }
 
-export function createShippingPolicyDraft(): ShippingPolicyDraft {
+export function createShippingPolicyDraftWithIds(
+  newId: ShippingDraftIdSource
+): ShippingPolicyDraft {
   return {
     title: "Standard shipping",
     originCountry: "",
@@ -61,7 +69,7 @@ export function createShippingPolicyDraft(): ShippingPolicyDraft {
     domestic: {
       enabled: true,
       freeShippingThreshold: "",
-      rules: [createShippingRuleDraft()],
+      rules: [createShippingRuleDraftWithIds(newId)],
     },
     international: { enabled: false, freeShippingThreshold: "", rules: [] },
   }
@@ -180,8 +188,9 @@ export function buildShippingPolicyFromDraft(
   return policy
 }
 
-export function shippingPolicyToDraft(
-  policy: ShippingPolicy
+export function shippingPolicyToDraftWithIds(
+  policy: ShippingPolicy,
+  newId: ShippingDraftIdSource
 ): ShippingPolicyDraft {
   const money = (minor: number) => {
     if (!Number.isSafeInteger(minor) || minor < 0)
@@ -199,13 +208,13 @@ export function shippingPolicyToDraft(
         ? ""
         : money(input.freeShippingThresholdMinor),
     rules: (input?.rules ?? []).map((rule) => ({
-      id: crypto.randomUUID(),
+      id: newId(),
       country: rule.country,
       customArea: !!rule.subdivision || !!rule.postalPrefix,
       subdivision: rule.subdivision ?? "",
       postalPrefix: rule.postalPrefix ?? "",
       bands: rule.bands.map((band) => ({
-        id: crypto.randomUUID(),
+        id: newId(),
         maxWeight: String(band.maxWeightGrams),
         price: money(band.priceMinor),
       })),
