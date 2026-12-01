@@ -49,21 +49,141 @@ export type CartPurchaseClaim = {
     lineId: string
     batches: CartQuantityBatch[]
   }>
+  /**
+   * A purchase from this tab's in-memory cart: what it takes out of the
+   * stored cart that cart was read from (none for batches added in memory).
+   */
+  storedRemoval?: CartStoredRemoval
 }
 
-/** What consuming a purchase removes: exactly these batches of that cart. */
+/**
+ * Quantities an order takes out of a stored cart, once: the cart records
+ * `removalId` when it applies them, so the cleanup after the order and its
+ * recovery in Orders, applying the same removal, never take them twice.
+ */
+export type CartStoredRemoval = {
+  cartMigratedAt: number
+  allocations: CartPurchaseClaim["allocations"]
+  removalId: string
+}
+
+/**
+ * What consuming a purchase removes: exactly these batches of that cart, or,
+ * with a `removalId`, those quantities once.
+ */
 export type CartPurchaseBatches = Pick<
   CartPurchaseClaim,
-  "cartMigratedAt" | "allocations"
->
+  "cartMigratedAt" | "allocations" | "storedRemoval"
+> & { removalId?: string }
 
-/** The batches an order keeps to consume later: only a stored cart's name it. */
+/**
+ * The batches an order keeps to consume later: a stored cart's, or the
+ * stored removal of a purchase from an in-memory cart.
+ */
 export function getStoredPurchaseBatches(
   claim: CartPurchaseClaim
 ): CartPurchaseBatches | undefined {
   return claim.cartMigratedAt === undefined
-    ? undefined
+    ? claim.storedRemoval
     : { cartMigratedAt: claim.cartMigratedAt, allocations: claim.allocations }
+}
+
+/** The removal a purchase takes out of a stored cart once, if it has one. */
+export function getTrackedRemoval(
+  purchase: CartPurchaseBatches
+): CartStoredRemoval | undefined {
+  const { cartMigratedAt, allocations, removalId } = purchase
+  return (
+    purchase.storedRemoval ??
+    (cartMigratedAt === undefined || removalId === undefined
+      ? undefined
+      : { cartMigratedAt, allocations, removalId })
+  )
+}
+
+export const cartBatchKey = (lineId: string, batchId: string) =>
+  JSON.stringify([lineId, batchId])
+
+/**
+ * Bought quantities to take out of one stored cart (its `migratedAt`):
+ * `quantities[i]` of `batches[i]` (a `cartBatchKey`), the whole batch in an
+ * entry without them, as older builds wrote. The cart records `id` when it
+ * applies one, so a replay subtracts nothing.
+ */
+export type CartRemoval = {
+  migratedAt: number
+  batches: string[]
+  quantities?: number[]
+  id?: string
+}
+
+export function toCartRemoval(removal: CartStoredRemoval): CartRemoval {
+  const taken = removal.allocations.flatMap(({ lineId, batches }) =>
+    batches.map((batch) => ({
+      key: cartBatchKey(lineId, batch.id),
+      quantity: batch.quantity,
+    }))
+  )
+  return {
+    migratedAt: removal.cartMigratedAt,
+    batches: taken.map(({ key }) => key),
+    quantities: taken.map(({ quantity }) => quantity),
+    id: removal.removalId,
+  }
+}
+
+/** Applied removal ids a stored cart keeps; far more than ever wait at once. */
+const APPLIED_REMOVALS_KEPT = 32
+
+/**
+ * Take the removals for this cart out of it (a batch left empty goes), each
+ * once: one whose id the cart recorded, or that came earlier in the list, is
+ * skipped, and the ids applied are recorded. Whether anything was taken.
+ */
+export function applyCartRemovals(
+  record: CanonicalCartRecord,
+  waiting: readonly CartRemoval[]
+): boolean {
+  const applied = Array.isArray(record.appliedRemovals)
+    ? record.appliedRemovals
+    : []
+  const seen = new Set(applied)
+  const removals: CartRemoval[] = []
+  for (const removal of waiting) {
+    if (removal.migratedAt !== record.migratedAt) continue
+    if (removal.id) {
+      if (seen.has(removal.id)) continue
+      seen.add(removal.id)
+    }
+    removals.push(removal)
+  }
+  const bought = new Map<string, number>()
+  for (const removal of removals)
+    removal.batches.forEach((key, index) =>
+      bought.set(
+        key,
+        (bought.get(key) ?? 0) +
+          (removal.quantities?.[index] ?? Number.MAX_SAFE_INTEGER)
+      )
+    )
+  let changed = false
+  for (const line of record.lines) {
+    line.batches = line.batches.flatMap((batch) => {
+      const taken = bought.get(cartBatchKey(line.id, batch.id)) ?? 0
+      if (taken <= 0) return [batch]
+      changed = true
+      return batch.quantity > taken
+        ? [{ ...batch, quantity: batch.quantity - taken }]
+        : []
+    })
+  }
+  if (!changed) return false
+  record.lines = record.lines.filter((line) => line.batches.length > 0)
+  record.appliedRemovals = [
+    ...applied,
+    ...removals.flatMap((removal) => (removal.id ? [removal.id] : [])),
+  ].slice(-APPLIED_REMOVALS_KEPT)
+  return true
 }
 
 /**

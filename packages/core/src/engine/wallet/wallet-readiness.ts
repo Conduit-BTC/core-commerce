@@ -28,11 +28,10 @@ export function getKnownWalletPaymentConstraint({
 
   if (amountMsats === null) return null
 
-  if (
-    balance.status === "available" &&
-    balance.balanceMsats !== null &&
-    balance.balanceMsats < amountMsats
-  ) {
+  // Only a read sets the amounts. A read again ("checking"), or one that
+  // failed, keeps those last read: a block they set holds until a read
+  // shows enough.
+  if (balance.balanceMsats !== null && balance.balanceMsats < amountMsats) {
     return {
       code: "insufficient_balance",
       reason: "Connected wallet balance is below this invoice total.",
@@ -44,11 +43,7 @@ export function getKnownWalletPaymentConstraint({
     }
   }
 
-  if (
-    budget.status === "available" &&
-    budget.remainingMsats !== null &&
-    budget.remainingMsats < amountMsats
-  ) {
+  if (budget.remainingMsats !== null && budget.remainingMsats < amountMsats) {
     return {
       code: "budget_exhausted",
       reason: "Connected wallet budget is below this invoice total.",

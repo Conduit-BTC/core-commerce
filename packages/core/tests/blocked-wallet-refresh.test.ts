@@ -63,8 +63,8 @@ it("known issues 23: a balance that blocks pay now is read again at once, and wh
   await view.rerender(true)
   expect(reads).toEqual(["wallet-1"])
 
-  // The read itself lifts the block while it runs, then the low balance
-  // blocks again: no second read so soon.
+  // The block lifts and returns (e.g. the order total changed): no second
+  // read so soon.
   await view.rerender(false)
   await view.rerender(true)
   expect(reads).toEqual(["wallet-1"])

@@ -235,10 +235,11 @@ export interface OrderLifecycle {
   /** Checkout must recover this exact staged order before another submit. */
   checkoutRecoveryPending?: boolean
   /**
-   * The cart batches checkout captured for this order, from the stored cart.
-   * Finishing the recovery in Orders consumes exactly these; a record without
-   * them (saved before they were, or bought from an in-memory cart) matches
-   * the cart lines by content.
+   * The cart batches checkout captured for this order, from the stored cart,
+   * or, bought from an in-memory cart, the removal its cleanup applies to the
+   * stored cart (once, by its id). Finishing the recovery in Orders consumes
+   * exactly these; a record without them (saved before they were, or bought
+   * from a cart never stored) matches the cart lines by content.
    */
   checkoutPurchase?: CartPurchaseBatches
   /**

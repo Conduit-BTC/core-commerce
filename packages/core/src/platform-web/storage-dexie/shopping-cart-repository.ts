@@ -11,13 +11,17 @@ import {
   CartChangedDuringCheckoutError,
   LEGACY_CART_CUTOVER_VERSION,
   LEGACY_CART_STORAGE_KEY,
+  applyCartRemovals,
+  cartBatchKey as batchKey,
   getCartReviewFingerprint,
   getMerchantAddedAt,
+  getTrackedRemoval,
   materializeLines,
   removeAllocatedBatches,
   sanitizeCartItemImage,
   selectCartItemSnapshot,
   takeId,
+  toCartRemoval,
   type CanonicalCartRecord,
   type CartLine,
   type CartMutationResult,
@@ -25,6 +29,7 @@ import {
   type CartPurchaseBatches,
   type CartPurchaseClaim,
   type CartQuantityBatch,
+  type CartRemoval,
   type CartRepositorySnapshot,
   type CheckoutIntentInstallResult,
   type RecordMutation,
@@ -62,22 +67,12 @@ let memoryFork: { migratedAt: number; batches: Set<string> } | null = null
  * Batches bought from the in-memory cart that are still in the stored cart,
  * kept in localStorage until a write takes them out, so a reload does not
  * bring them back. Batch ids are never reused within one stored cart (its
- * `migratedAt`), so these name exactly what was bought: `quantities[i]` of
- * `batches[i]` (the whole batch in an entry without them, as older builds
- * wrote). The stored cart records `id` when it applies one, so a replay
- * (another tab, or a reload before the entry was cleared) subtracts nothing.
+ * `migratedAt`), so these name exactly what was bought; a replay (another
+ * tab, a reload before the entry was cleared, or the order's recovery)
+ * subtracts nothing.
  */
-type WaitingRemoval = {
-  migratedAt: number
-  batches: string[]
-  quantities?: number[]
-  id?: string
-}
+type WaitingRemoval = CartRemoval
 const WAITING_REMOVALS_KEY = "conduit:cart-bought-batches:v1"
-/** Applied removal ids a stored cart keeps; far more than ever wait at once. */
-const APPLIED_REMOVALS_KEPT = 32
-const batchKey = (lineId: string, batchId: string) =>
-  JSON.stringify([lineId, batchId])
 
 function createEmptyRecord(migratedAt = Date.now()): CanonicalCartRecord {
   return {
@@ -680,27 +675,39 @@ function writeWaitingRemovals(entries: WaitingRemoval[]): void {
  * A purchase consumed while this tab's cart is in memory. A claim captured
  * from a stored cart removes here only the batches this tab read from that
  * stored cart: batches added here since may carry the same ids as the ones
- * bought.
+ * bought. A stored removal comes out once.
  */
 function removeFromMemory(
   record: CanonicalCartRecord,
   purchase: CartPurchaseBatches
 ): boolean {
+  const { cartMigratedAt, removalId } = purchase
   if (!isFromCart(purchase, record.migratedAt)) return false
-  const fork = memoryFork
   const allocations =
-    purchase.cartMigratedAt === undefined
+    cartMigratedAt === undefined
       ? purchase.allocations
-      : purchase.allocations.map(({ lineId, batches }) => ({
-          lineId,
-          batches: batches.filter(
-            (batch) =>
-              fork !== null &&
-              fork.migratedAt === purchase.cartMigratedAt &&
-              fork.batches.has(batchKey(lineId, batch.id))
-          ),
-        }))
-  return removeAllocatedBatches(record, allocations)
+      : forkAllocations(cartMigratedAt, purchase.allocations)
+  return cartMigratedAt === undefined || removalId === undefined
+    ? removeAllocatedBatches(record, allocations)
+    : applyCartRemovals(record, [
+        toCartRemoval({ cartMigratedAt, allocations, removalId }),
+      ])
+}
+
+/** The batches of `allocations` this tab read from that stored cart. */
+function forkAllocations(
+  cartMigratedAt: number,
+  allocations: CartPurchaseClaim["allocations"]
+): CartPurchaseClaim["allocations"] {
+  const fork = memoryFork
+  return allocations.map(({ lineId, batches }) => ({
+    lineId,
+    batches: batches.filter(
+      (batch) =>
+        fork?.migratedAt === cartMigratedAt &&
+        fork.batches.has(batchKey(lineId, batch.id))
+    ),
+  }))
 }
 
 /**
@@ -708,31 +715,42 @@ function removeFromMemory(
  * taken out of the stored cart too, next in the queue if storage works
  * again, else on a later resume or load. A claim captured from a stored cart
  * names that cart's batches, all of them; one captured from this tab's
- * in-memory cart names it only for the batches the tab read from its stored
- * cart (batches added in memory were never stored). The order flow does not
- * wait on the write.
+ * in-memory cart carries its stored removal, under the id its order keeps.
+ * The order flow does not wait on the write.
  */
 function keepPurchaseRemoved(purchase: CartPurchaseBatches): void {
-  const fork = memoryFork
-  const migratedAt = purchase.cartMigratedAt ?? fork?.migratedAt
-  if (migratedAt === undefined) return
-  const taken = purchase.allocations.flatMap(({ lineId, batches }) =>
-    batches.flatMap((batch) => {
-      const key = batchKey(lineId, batch.id)
-      return purchase.cartMigratedAt !== undefined || fork?.batches.has(key)
-        ? [{ key, quantity: batch.quantity }]
-        : []
-    })
-  )
-  if (taken.length === 0) return
-  const entry: WaitingRemoval = {
-    migratedAt,
-    batches: taken.map(({ key }) => key),
-    quantities: taken.map(({ quantity }) => quantity),
-    id: crypto.randomUUID(),
-  }
-  writeWaitingRemovals([...readWaitingRemovals(), entry])
+  const { cartMigratedAt, allocations } = purchase
+  const removal =
+    getTrackedRemoval(purchase) ??
+    (cartMigratedAt === undefined
+      ? undefined
+      : { cartMigratedAt, allocations, removalId: crypto.randomUUID() })
+  if (!removal) return
+  const entry = toCartRemoval(removal)
+  if (entry.batches.length === 0) return
+  const waiting = readWaitingRemovals()
+  if (!waiting.some((other) => other.id === entry.id))
+    writeWaitingRemovals([...waiting, entry])
   void enqueue(() => removeWaitingFromStoredCart(entry))
+}
+
+/**
+ * What a purchase from this tab's in-memory cart takes out of the stored
+ * cart it was read from: the batches read from there, under a new id.
+ */
+function getForkRemoval(
+  allocations: CartPurchaseClaim["allocations"]
+): Pick<CartPurchaseClaim, "storedRemoval"> {
+  const fork = memoryFork
+  return fork
+    ? {
+        storedRemoval: {
+          cartMigratedAt: fork.migratedAt,
+          allocations: forkAllocations(fork.migratedAt, allocations),
+          removalId: crypto.randomUUID(),
+        },
+      }
+    : {}
 }
 
 /**
@@ -752,40 +770,7 @@ async function removeWaitingFromStoredCart(
   let written: StoredShoppingCart | null
   try {
     written = await withCanonicalRecord(async (record, stored) => {
-      const applied = Array.isArray(record.appliedRemovals)
-        ? record.appliedRemovals
-        : []
-      const removals = waiting.filter(
-        (removal) =>
-          removal.migratedAt === record.migratedAt &&
-          !(removal.id && applied.includes(removal.id))
-      )
-      const bought = new Map<string, number>()
-      for (const removal of removals)
-        removal.batches.forEach((key, index) =>
-          bought.set(
-            key,
-            (bought.get(key) ?? 0) +
-              (removal.quantities?.[index] ?? Number.MAX_SAFE_INTEGER)
-          )
-        )
-      let changed = false
-      for (const line of record.lines) {
-        line.batches = line.batches.flatMap((batch) => {
-          const taken = bought.get(batchKey(line.id, batch.id)) ?? 0
-          if (taken <= 0) return [batch]
-          changed = true
-          return batch.quantity > taken
-            ? [{ ...batch, quantity: batch.quantity - taken }]
-            : []
-        })
-      }
-      if (!changed) return null
-      record.lines = record.lines.filter((line) => line.batches.length > 0)
-      record.appliedRemovals = [
-        ...applied,
-        ...removals.flatMap((removal) => (removal.id ? [removal.id] : [])),
-      ].slice(-APPLIED_REMOVALS_KEPT)
+      if (!applyCartRemovals(record, waiting)) return null
       record.revision += 1
       record.updatedAt = Date.now()
       const next = keepUnreadableLines(
@@ -996,16 +981,19 @@ export async function captureCartPurchase(
         item.cartLineId ? [item.cartLineId] : []
       )
     )
+    const allocations = record.lines
+      .filter((line) => lineIds.has(line.id))
+      .map((line) => ({
+        lineId: line.id,
+        batches: line.batches.map((batch) => ({ ...batch })),
+      }))
     return {
       purchaseId,
       reviewFingerprint,
-      ...(stored ? { cartMigratedAt: record.migratedAt } : {}),
-      allocations: record.lines
-        .filter((line) => lineIds.has(line.id))
-        .map((line) => ({
-          lineId: line.id,
-          batches: line.batches.map((batch) => ({ ...batch })),
-        })),
+      ...(stored
+        ? { cartMigratedAt: record.migratedAt }
+        : getForkRemoval(allocations)),
+      allocations,
     }
   })
 }
@@ -1018,15 +1006,19 @@ function isFromCart(purchase: CartPurchaseBatches, migratedAt: number) {
 /**
  * Remove a placed order's purchase: exactly the batches captured for it, and
  * only from the cart they were captured from. Batches already gone are a
- * no-op, so consuming the same purchase again removes nothing.
+ * no-op, and a stored removal is applied once, so consuming the same
+ * purchase again removes nothing.
  */
 export function consumeCartPurchase(
   claim: CartPurchaseBatches
 ): Promise<CartMutationResult> {
+  const tracked = getTrackedRemoval(claim)
   return mutateCartWithFactory(
     () => (record) =>
-      isFromCart(claim, record.migratedAt) &&
-      removeAllocatedBatches(record, claim.allocations),
+      tracked
+        ? applyCartRemovals(record, [toCartRemoval(tracked)])
+        : isFromCart(claim, record.migratedAt) &&
+          removeAllocatedBatches(record, claim.allocations),
     false,
     claim
   )
