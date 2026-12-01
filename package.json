@@ -88,7 +88,7 @@
     "@types/bun": "^1.4.5",
     "@types/node": "26.6.6",
     "@typescript/native": "npm:typescript@^7.0.2",
-    "dependency-cruiser": "18.8.0",
+    "dependency-cruiser": "18.9.0",
     "dexie": "^4.4.7",
     "eslint": "^10.15.0",
     "eslint-plugin-react": "^7.37.4",
