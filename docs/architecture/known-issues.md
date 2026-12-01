@@ -789,10 +789,9 @@ Small:
   source without saying so.
 - Fixed (checked 2026-11-30, known-issues-19): the component kit's workbench is neither typechecked nor built by the
   checks, so a later cut of the export list could break it unnoticed.
-- Gone in part (checked 2026-12-01; `src/db/index.ts` no longer exports
-  `db`, `3fc860ef`; `src/internal.ts:206` still does, for the tests): `db` is
-  still exported by `src/internal.ts` and `src/db/index.ts` for the
-  ten test files that use it.
+- Gone in part (checked 2026-12-01): `src/db/index.ts` no longer exports
+  `db` (`3fc860ef`); only `src/internal.ts:206` still does, for the test
+  files that use it. (Original note: `db` was exported by both.)
 
 ## From the payment evidence change (2026-11-23)
 
@@ -1466,11 +1465,11 @@ three Dependabot updates that followed it.
   in. Fixed in `cross-spawn` 7.1.0; a pin would go in the root
   `package.json` `overrides`. Not caused by the merge: `main` had 7.0.6
   before it.
-- Fixed in #71 (override raised to 8.5.34, `source-map-js` to 1.2.4). The
-  root `package.json` `overrides` pins `postcss` to 8.5.32, so a
-  Dependabot bump of `postcss` in the templates alone does not take effect
-  (Dependabot #66). The templates already ask for `^8.5.33` while the
-  lockfile holds 8.5.32. The override and the templates must move together.
+- Fixed in #71: the root `package.json` `overrides` pinned `postcss` to
+  8.5.32, so Dependabot's bump of `postcss` in the templates alone (#66)
+  would not have taken effect (the templates asked for `^8.5.33` while the
+  lockfile held 8.5.32). #71 raised the override to 8.5.34 (and
+  `source-map-js` to 1.2.4) together with the templates.
 - Devin's review comments left after the merge, from #60, #61, #68 and the
   Dependabot PRs (replies are on each thread):
   - Fixed (known-issues-26, #72). Checkout (#60): when a low balance or budget starts the automatic wallet
