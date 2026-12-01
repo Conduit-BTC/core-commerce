@@ -6,24 +6,27 @@ here.
 
 ## Summary (2026-12-01)
 
-66 open · 23 decisions · 211 completed
+65 open · 20 decisions · 214 completed
 
-⬜ is still open or waiting for the owner, ✅ is fixed or gone; checked
-against the code on `main` after the merge (#68, merge commit `591c43ba`)
-unless a row says otherwise. The sections below are the history, with the
-details.
+⬜ is still open or waiting for the owner, ✅ is fixed or gone. The last
+column names the section below where the item was logged (Open, Decisions)
+or where it was fixed (Completed); the details are there. Every Open and
+Decisions row was rechecked against the code on `main` on 2026-12-01 (after
+batch 26, #72, and #71); a "Batch 23 (Devin …)" value means the item was
+logged during batch 23, not fixed there. The sections below are the history.
 
 Money-path items: 30 open, see `money-path-findings.md` (Checklist).
 
 ### Open
 
-|     | Item                                                                  | Where                                                | Section / batch                   |
+|     | Item                                                                  | Where                                                | Logged in                         |
 | --- | --------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------- |
 | ⬜  | Payment service calls storage directly in five places                 | `engine/shop/order-payment-service.ts`               | App logic move; next to fix       |
 | ⬜  | Shipping policy form calls `crypto.randomUUID()` in protocol          | `protocol/shipping/shipping-policy-form.ts`          | App logic move; next to fix       |
 | ⬜  | Price preference hook holds browser storage and module state          | `react/useShopperPricePreference.ts`                 | App logic move; next to fix       |
 | ⬜  | Conversation `textQuery` and thread `limit` never applied             | `engine/catalog/commerce.ts`                         | Core split; next to fix           |
 | ⬜  | No pinned test for the evidence wait or the fresh-profile check       | `tests/checkout-session.scenario.test.ts`            | Status review: next to fix        |
+| ⬜  | Refunds not built (owner: log it, do not build now)                   | cancel dialog, order status                          | Status review 2026-11-30          |
 | ⬜  | Mock mode has no buyer payment path                                   | shop: order payment                                  | Order and payment runs            |
 | ⬜  | coinos returns no payment secret; shop payment stays unclear          | NWC wallet (coinos)                                  | Payment runs 2026-11-24, -25, -30 |
 | ⬜  | Buyer proof verification never run with a real wallet                 | `merchant-payment-verification.ts`                   | Order and payment runs            |
@@ -43,8 +46,6 @@ Money-path items: 30 open, see `money-path-findings.md` (Checklist).
 | ⬜  | Old wallet-confirmation checkpoints stop a run (dev profiles)         | seller payment automation                            | Payment evidence change           |
 | ⬜  | Checkout waits up to about 9 s for the inbox lookup                   | shop: checkout                                       | Automatic inbox work              |
 | ⬜  | Four wallet functions share names with protocol ones                  | `engine/wallet/lightning-network.ts`                 | Core split                        |
-| ⬜  | Two different NIP-09 deletion rules (not re-checked)                  | checkout and order acceptance                        | Core split                        |
-| ⬜  | `env` quote and missing-rate messages (not re-checked)                | shop: checkout pricing                               | Core split                        |
 | ⬜  | About 600 lines of pure helpers inside shopper trust                  | `engine/merchant/shopper-trust.ts`                   | Core split                        |
 | ⬜  | Sign-in session storage edge cases (no read-back, key order)          | `platform-web/storage/auth-session-store.ts`         | Core split                        |
 | ⬜  | Cart storage failure keeps the tab in memory until reload             | `shopping-cart-repository.ts`                        | Other refactor's notes            |
@@ -88,7 +89,7 @@ Money-path items: 30 open, see `money-path-findings.md` (Checklist).
 
 ### Decisions for the owner
 
-|     | Item                                                                | Where                                                              | Section / batch                              |
+|     | Item                                                                | Where                                                              | Logged in                                    |
 | --- | ------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------- |
 | ⬜  | A second invoice can go out (rec.: (a) block while unexpired)       | `canMerchantIssueOrderInvoice`                                     | Status review, decision 1                    |
 | ⬜  | Unknown NWC empty-wallet code (rec.: capture it; lower priority)    | NWC wallets                                                        | Status review, decision 2; update 2026-11-30 |
@@ -106,17 +107,14 @@ Money-path items: 30 open, see `money-path-findings.md` (Checklist).
 | ⬜  | Stuck paired-deletion stage can never be repaired                   | `storage-dexie/local-product-write.ts`                             | Status review                                |
 | ⬜  | `accepted`/`paymentConfirmed` after cancel (rec.: keep)             | `protocol/orders/order-summary.ts`                                 | Status review                                |
 | ⬜  | Tell the shopper a cart line was set aside?                         | shop: cart                                                         | Status review                                |
-| ⬜  | Refunds (owner: log it, do not build now)                           | cancel dialog, order status                                        | Status review 2026-11-30                     |
-| ⬜  | Curated seller list: hex only, own file, empty by default           | `templates/shop/src/data/market-merchants.json`                    | Real-payment run 2026-11-25                  |
+| ⬜  | Curated seller list: hex only, own file; empty shop gives no hint   | `templates/shop/src/data/market-merchants.json`, shop: products    | Real-payment run 2026-11-25                  |
 | ⬜  | Tip dialog and seller app keep mission copy                         | `ProjectTip.tsx`, sell: Orders                                     | Real-payment run 2026-11-24 (rebrand)        |
-| ⬜  | New shop's empty catalog says only "No product listings found yet." | shop: products                                                     | Real-payment run 2026-11-24 (rebrand)        |
-| ⬜  | Template order notification has no seller-app link                  | `templates/shop/shop.config.ts`                                    | Real-payment run 2026-11-24 (rebrand)        |
 | ⬜  | Generated projects install without a lockfile (pin versions or not) | `scripts/templates/check_template.ts`                              | Status review (batch 23, Devin #31)          |
 | ⬜  | Pages projects publish the template builds, not Conduit's apps      | `deploy/pages-profiles.json`, `conduit:build`                      | Status review (batch 23, Devin #30)          |
 
 ### Completed
 
-|     | Item                                                                                                                                                                                                                                                                                                                                                                                                                                              | Where                                                             | Section / batch               |
+|     | Item                                                                                                                                                                                                                                                                                                                                                                                                                                              | Where                                                             | Fixed in                      |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------- |
 | ✅  | Inbox list to private addresses; fiat decimals; cart-to-order matching; price binding; stock at checkout; unknown proof state; shipping counted as paid; no-price and visibility tags; buyer secret checked against the invoice; Conduit identity in the template (3); old `conduit` database deleted on load                                                                                                                                     | checkout, orders, catalog, template                               | Triage 1-12, 2026-11-23/24    |
 | ✅  | Same-name copies merged (2 rounds); dead-code lists; automatic check matches pay-now invoices; local port pairing; cancel releases stock; manual confirmation publishes stock; `merchantAcceptanceBinding` in protocol; boundary test example; five removed functions (dashboard stats, Orders table reads, `legacy/`, direct-message store, auth revision); two seller-screen leftovers                                                          | core, sell Orders                                                 | Before the batches            |
@@ -148,6 +146,7 @@ Money-path items: 30 open, see `money-path-findings.md` (Checklist).
 | ✅  | Auto-confirmed pay-now order skipped the price check and stock; automatic and manual confirmation of one order at once                                                                                                                                                                                                                                                                                                                            | automatic payment check, sell Orders                              | Batch 25                      |
 | ✅  | Conduit overlays updated with the templates, checked in CI; `postcss` and `source-map-js` overrides raised                                                                                                                                                                                                                                                                                                                                        | `conduit/*/package.json`, `scripts/conduit/`, root `package.json` | #71 (Devin on Dependabot PRs) |
 | ✅  | Stale stored rate accepted a fiat order; 10% allowance rounded down; invoice suggestion hid a later blocker; wallet re-read lifted the pay-now block; order recovery removed unbought cart units                                                                                                                                                                                                                                                  | price binding, checkout, cart                                     | Batch 26 (#72, Devin #60/#61) |
+| ✅  | Two different NIP-09 deletion rules and the `env` quote and missing-rate messages (gone with the anonymous checkout's `authorizeAnonZapCheckout`, deleted in `3fc860ef`; details under the core split); template order notification with no seller-app link (owner's ruling 2026-11-24: `sellerAppUrl` empty by default, pairing explained in both `AGENTS.md`; details under the 2026-11-24 payment run)                                         | anonymous checkout, template                                      | Rechecked 2026-12-01          |
 
 ## Status review (2026-11-26)
 
@@ -412,7 +411,9 @@ say `apps/`). Summary, so the sections can be read as history:
   (0 balance, budget, no `pay_invoice`) hid pay now together with its
   explanation (now shown under the payment selector with a switch to the
   manual invoice).
-- Decision for the owner (new, 2026-11-30): refunds. Cancelling a paid order
+- Decided (checked 2026-12-01; owner's ruling in this bullet and in
+  `decisions-log.md`, 2026-11-30: logged, not built now; moved to the Open
+  table): decision for the owner (new, 2026-11-30): refunds. Cancelling a paid order
   returns nothing (the cancel dialog says so) and nothing tells the buyer a
   refund is due. Owner: log it, do not build it now. A refund would need a
   seller wallet that can pay (the seller app only creates and looks up
@@ -456,7 +457,9 @@ say `apps/`). Summary, so the sections can be read as history:
 - Logged (known-issues-23, Devin): CI runs Bun 1.3.5 while the README and
   `@types/bun` say 1.4 (a CI change for the owner; update 2026-12-01: the
   README was aligned to 1.3.5 in #69, "Bun 1.3.5 or later (the version CI
-  uses)", not merged yet; `@types/bun` still says 1.4); a mistyped
+  uses)", not merged yet; `@types/bun` still says 1.4; checked 2026-12-01:
+  #69 is merged, root `package.json:88` still asks for `@types/bun`
+  `^1.4.5`); a mistyped
   `VITE_LIGHTNING_NETWORK` passes `template:check` and stops the app at load;
   a delivered listing whose only due relay lacks a shipping ACK is picked
   again every pass without a send; a deletion job with no allowed relay
@@ -786,7 +789,9 @@ Small:
   source without saying so.
 - Fixed (checked 2026-11-30, known-issues-19): the component kit's workbench is neither typechecked nor built by the
   checks, so a later cut of the export list could break it unnoticed.
-- `db` is still exported by `src/internal.ts` and `src/db/index.ts` for the
+- Gone in part (checked 2026-12-01; `src/db/index.ts` no longer exports
+  `db`, `3fc860ef`; `src/internal.ts:206` still does, for the tests): `db` is
+  still exported by `src/internal.ts` and `src/db/index.ts` for the
   ten test files that use it.
 
 ## From the payment evidence change (2026-11-23)
@@ -961,10 +966,17 @@ Noticed while splitting the legacy files; none was caused by the move.
   signatures; the package root exports the config-bound ones.
 - Fixed (checked 2026-11-30, known-issues-13): `waitForZapReceipt` can run about 3.5 seconds past its timeout, and a
   timeout of 0 still does one read.
-- Two different NIP-09 deletion rules: the anonymous checkout bounds both `e`
+- Gone (checked 2026-12-01; the anonymous checkout's rule was in
+  `authorizeAnonZapCheckout`, deleted in `3fc860ef`; the catalog rule
+  checkout reads through, `protocol/catalog/product-deletion.ts:214`, bounds
+  only addresses by time and lowercases keys, as acceptance does,
+  `engine/merchant/merchant-order-acceptance.ts:71`): two different NIP-09
+  deletion rules: the anonymous checkout bounds both `e`
   and `a` tags by timestamp and compares the address exactly; order acceptance
   bounds only `a` tags and lowercases author and event id.
-- Fixed in part (checked 2026-11-30; triage 10, `b4b5857f`: the address and tag; the other two not re-checked): the anonymous checkout hard-codes `https://shop.conduit.market/` and the
+- Gone (checked 2026-12-01; the `env` quote and missing-rate messages were
+  in `authorizeAnonZapCheckout`, deleted in `3fc860ef`; neither message is
+  in the code now): fixed in part (checked 2026-11-30; triage 10, `b4b5857f`: the address and tag; the other two not re-checked): the anonymous checkout hard-codes `https://shop.conduit.market/` and the
   `conduit-market` client tag; a quote with source `env` is rejected as
   "stale"; a missing rate with fiat shipping surfaces as "requires
   merchant-coordinated shipping".
@@ -987,7 +999,10 @@ Noticed while splitting the legacy files; none was caused by the move.
   although a `now` parameter is in scope.
 - Gone (checked 2026-11-30): `storeCachedDirectMessages` looks up the ambient signer at write time and
   returns silently when signed out, the hazard the order-message path avoids.
-- `ConversationListQuery.textQuery` exists and the capability says text search
+- Gone in part (checked 2026-12-01; `getDirectMessageConversationList` was
+  deleted in `3fc860ef`; `textQuery` and `DirectMessageThreadQuery.limit`
+  are still never applied, `engine/catalog/commerce.ts:3779-3838`, `:3844`):
+  `ConversationListQuery.textQuery` exists and the capability says text search
   is supported, but no conversation read applies it;
   `getDirectMessageConversationList` ignores `limit` and `counterpartyPubkey`;
   `DirectMessageThreadQuery.limit` is never applied.
@@ -1286,8 +1301,15 @@ shipping and completion all worked with real money. Found:
   - The tip dialog and the seller app keep mission copy without the word
     "Conduit" ("Help us build a more open market.", "Support the
     project."); tips are off in the templates.
-  - A new shop's empty catalog reads only "No product listings found yet."
-  - A template shop's order notification has no seller-app link (no
+  - Duplicate (checked 2026-12-01; folded into the curated seller list
+    decision under the 2026-11-25 run, which asks for an empty state saying
+    where to add sellers; the text is still at
+    `templates/shop/src/routes/products/index.tsx:724`): a new shop's empty
+    catalog reads only "No product listings found yet."
+  - Decided (checked 2026-12-01; owner's rulings of 2026-11-24 in
+    `decisions-log.md`: `sellerAppUrl` empty by default and both `AGENTS.md`
+    explain pairing; carried out in `19d2be24`, `templates/shop/AGENTS.md:109`,
+    `templates/shop/shop.config.ts:27`): a template shop's order notification has no seller-app link (no
     `sellerAppUrl` by default), so Conduit's merchant app shows it as an
     ordinary message, not a machine notification. The order itself arrives
     as usual (order run in template mode).
@@ -1346,7 +1368,9 @@ typecheck:tests`, in CI); `template:check` and `conduit:check` run in CI.
   hand-off subscription, the 5 s re-read for the acceptance retry) has no
   test (no DOM in `bun test`); the rules behind them are tested. The next
   browser run should look at the Orders pages right after checkout.
-- Open, held for the owner (2026-11-26): the curated seller list takes only
+- Open, held for the owner (2026-11-26; checked 2026-12-01: unchanged, and
+  it also covers the empty-catalog text logged under the 2026-11-24 run):
+  the curated seller list takes only
   hex keys, lives in its own data file rather than `shop.config.ts`, and a
   new template shop shows no products until it is filled (list its paired
   seller by default, or an empty state saying where to add sellers).
