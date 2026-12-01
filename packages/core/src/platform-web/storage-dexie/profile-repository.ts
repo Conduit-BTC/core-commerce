@@ -15,11 +15,15 @@ const PROFILE_CACHE_LIMIT = 5_000
 // profiles rather than on every write.
 const PROFILE_CACHE_PRUNE_AT = 5_500
 
+/**
+ * Each account's stored profile, by pubkey (see `readStoredProfiles`): a
+ * pruned account's kept frontier, without content, outranks an older row.
+ */
 export async function loadCachedProfileRowsByPubkey(
   pubkeys: readonly string[]
 ): Promise<Map<string, CachedProfile>> {
   if (pubkeys.length === 0) return new Map()
-  const rows = await db.profiles.bulkGet([...pubkeys])
+  const rows = await bulkGetCachedProfileRows([...pubkeys])
   return new Map(
     rows
       .filter((row): row is CachedProfile => !!row)
@@ -110,7 +114,7 @@ function profileFrontierOf(
  * a profile to show nor an address to pay. Call inside a transaction over
  * both tables.
  */
-async function readStoredProfiles(pubkeys: string[]) {
+export async function readStoredProfiles(pubkeys: string[]) {
   const rows = await db.profiles.bulkGet(pubkeys)
   const frontiers = await db.profileFrontiers.bulkGet(pubkeys)
   const selected = pubkeys.map((pubkey, index): CachedProfile | undefined => {

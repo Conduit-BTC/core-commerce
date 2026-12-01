@@ -33,6 +33,7 @@ type OrderPaymentAddressCheck =
         | "not_eligible"
         | "current_address_unusable"
         | "current_address_changed"
+        | "current_profile_unheld"
     }
   | { status: "updated"; update: OrderPaymentAddressUpdate }
 
@@ -125,6 +126,7 @@ async function checkOrderPaymentAddress(
   )
   if (
     assessment === "current_address_unusable" ||
+    assessment === "current_profile_unheld" ||
     assessment === "unavailable"
   ) {
     return { status: assessment }

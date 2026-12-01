@@ -20,14 +20,18 @@ export function assessOrderPaymentAddress(
   | "unchanged"
   | "unavailable"
   | "current_address_unusable"
-  | "current_address_changed" {
+  | "current_address_changed"
+  | "current_profile_unheld" {
   if (context?.persistence === "unavailable") {
     throw new Error(
       "Saved profile authority is unavailable. Restore local storage and check the payment address again."
     )
   }
-  if (context?.profile.pubkey !== merchantPubkey || !context.frontier) {
-    return "unavailable"
+  if (context?.profile.pubkey !== merchantPubkey) return "unavailable"
+  // A newer profile this device has seen but cannot read may have replaced
+  // the saved address: unlike no profile at all, it never admits payment.
+  if (!context.frontier) {
+    return context.unheldFrontier ? "current_profile_unheld" : "unavailable"
   }
   const address = getProfilePaymentAddress(context)
   if (!address) return "current_address_unusable"

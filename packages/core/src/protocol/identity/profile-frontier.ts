@@ -358,6 +358,13 @@ export interface SelectedProfileContext {
     rawContent: string
     validity: "valid" | "malformed"
   }
+  /**
+   * Without `frontier`: the newest kind-0 this device has seen, by id and
+   * time only, its content not held here (say the row was pruned, or a tab
+   * running older code stored an older one since). Neither a profile to show
+   * nor an address to pay, and it outranks every older profile.
+   */
+  unheldFrontier?: { eventId: string; eventCreatedAt: number }
   freshness: "observed" | "retained" | "unobserved"
   persistence: "durable" | "session" | "unknown" | "unavailable"
   /** Complete bounded network evidence; never a claim of global absence. */
