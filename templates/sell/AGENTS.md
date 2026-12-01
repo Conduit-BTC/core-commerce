@@ -71,7 +71,9 @@ Use mock mode against the local relay. Nothing reaches a public relay;
 price lookups (BTC/USD rate) still go to public price services.
 
 1. Terminal 1: `bun run relay`
-2. In `.env` add `VITE_E2E_RELAY_URL=ws://127.0.0.1:7777`.
+2. Put `VITE_E2E_RELAY_URL=ws://127.0.0.1:7777` in `.env.mock.local` (not
+   `.env`: Vite reads `.env.mock.local` only in mock mode, and outside mock
+   mode the app stops at start-up when the setting is present).
    Terminal 2: `bun run dev:mock`. The menu shows a `mock` badge.
 3. Sign in with a throwaway key, never a real one:
    `bun -e 'import { generateSecretKey, nip19 } from "nostr-tools"; console.log(nip19.nsecEncode(generateSecretKey()))'`
