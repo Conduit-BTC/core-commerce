@@ -50,7 +50,19 @@ export function overlayDependenciesMatch(app: ConduitApp): boolean {
       dependencies?: unknown
       devDependencies?: unknown
     }
-    return JSON.stringify([manifest.dependencies, manifest.devDependencies])
+    // Key order does not matter: sort each list before comparing.
+    const sorted = (list: unknown) =>
+      list && typeof list === "object"
+        ? Object.fromEntries(
+            Object.entries(list as Record<string, unknown>).sort(([a], [b]) =>
+              a.localeCompare(b)
+            )
+          )
+        : list
+    return JSON.stringify([
+      sorted(manifest.dependencies),
+      sorted(manifest.devDependencies),
+    ])
   }
   return (
     dependencies(`${app.overlay}/package.json`) ===
