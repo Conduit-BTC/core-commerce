@@ -6,7 +6,7 @@ here.
 
 ## Summary (2026-11-30)
 
-56 open · 23 decisions · 204 completed
+57 open · 23 decisions · 204 completed
 
 ⬜ is still open or waiting for the owner, ✅ is fixed or gone; checked
 against the code on branch `known-issues-25` on 2026-11-30 unless a row says
@@ -72,6 +72,7 @@ otherwise. The sections below are the history, with the details.
 | ⬜  | "Wallets: Needs completion" ignores a working receiving wallet        | sell: home, header                                   | Template-pair run (2026-12-01)    |
 | ⬜  | Invoice error hides which receiving wallet failed (stale default)     | `engine/merchant/fulfilment/invoice-actions.ts`      | Template-pair run (2026-12-01)    |
 | ⬜  | Extension account switch silently changes the other tab's account     | shop and sell: sign-in                               | Template-pair run (2026-12-01)    |
+| ⬜  | Messages count in the header stays after the messages are read        | shop and sell: header, Messages                      | Template-pair run (2026-12-01)    |
 
 ### Decisions for the owner
 
@@ -1405,6 +1406,9 @@ shipping, set up on the local relay only.
   shop then showed the seller's (empty) Orders, and an order-read notice
   appeared until a reload. Recommended: notice when the signer's account no
   longer matches the session and ask to sign in again.
+- Open (owner, UI): the direct-message count in the header stays the same
+  after the buyer or seller opens the messages, reads them and closes them;
+  it should drop as messages are read.
 - Test procedure: automatic payment confirmation can only be seen on an
   order-first order whose invoice the seller created from its receiving
   wallet; give the shop its own sign-in key (or a second browser profile)
