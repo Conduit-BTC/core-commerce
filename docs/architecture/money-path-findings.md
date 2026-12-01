@@ -24,38 +24,38 @@ checked against `main` at `4da9ec1b` (after #68, merge commit `591c43ba`) on
 
 ### Open
 
-|     | Item                                                                    | Where (now)                                            | Section / batch                                     |
-| --- | ----------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------- |
-| ⬜  | `createOrderLifecycle` replaces the whole record and resets `createdAt` | `platform-web/storage-dexie/order-lifecycle.ts:81`     | Buyer payment record                                |
-| ⬜  | `patchOrderLifecycle` has no guard and no transaction                   | `platform-web/storage-dexie/order-lifecycle.ts:1711`   | Buyer payment record                                |
-| ⬜  | Claim owner can mark paid with no invoice or secret                     | `platform-web/storage-dexie/order-lifecycle.ts:695`    | Buyer payment record                                |
-| ⬜  | Wallet-success recovery marks paid with no claim or state check         | `platform-web/storage-dexie/order-lifecycle.ts:1260`   | Buyer payment record                                |
-| ⬜  | Conclusive-proof checks accept any non-empty payment secret             | `platform-web/storage-dexie/order-lifecycle.ts:1330`   | Buyer payment record                                |
-| ⬜  | External report: buyer's word, unchecked invoice, cancelled orders      | `platform-web/storage-dexie/order-lifecycle.ts:1090`   | Buyer payment record                                |
-| ⬜  | Proof delivery claim does not check that the order is paid              | `platform-web/storage-dexie/order-lifecycle.ts:928`    | Buyer payment record                                |
-| ⬜  | Paid on a matching `zapRequestId` alone                                 | `platform-web/storage-dexie/order-lifecycle.ts:793`    | Buyer payment record                                |
-| ⬜  | Reconcile: missing lease counts as expired; stale claim kept            | `platform-web/storage-dexie/order-lifecycle.ts:1372`   | Buyer payment record                                |
-| ⬜  | No stored payment target always reads `snapshot_mismatch`               | `protocol/checkout/order-lifecycle-rules.ts:323`       | Buyer payment record                                |
-| ⬜  | Payment target replaced while another tab holds the claim               | `platform-web/storage-dexie/order-lifecycle.ts:524`    | Buyer payment record                                |
-| ⬜  | Legacy reconcile: paid without proof, back to payable, receipt dropped  | `platform-web/storage-dexie/order-lifecycle.ts:1580`   | Buyer payment record                                |
-| ⬜  | Failed payment on a delivered order reads `in_progress`                 | `protocol/checkout/order-lifecycle-rules.ts:60`        | Buyer payment record                                |
-| ⬜  | First-use inventory row kept when acceptance fails on stock             | `engine/merchant/merchant-order-acceptance.ts:318`     | Merchant acceptance and inventory                   |
-| ⬜  | Untracked stock accepts any quantity and bumps the revision             | `platform-web/storage-dexie/merchant-inventory.ts:367` | Merchant acceptance and inventory                   |
-| ⬜  | Inventory publication drops signing and publish errors                  | `platform-web/storage-dexie/merchant-inventory.ts:592` | Merchant acceptance and inventory (batch 2 in part) |
-| ⬜  | Another merchant's acceptance with the same order id is a conflict      | `engine/merchant/merchant-order-acceptance.ts:133`     | Merchant acceptance and inventory                   |
-| ⬜  | Summary roles come from the first order message                         | `protocol/orders/order-summary.ts:161`                 | What counts as paid                                 |
-| ⬜  | Status null with no updates; a later "accepted" replaces "paid"         | `protocol/orders/order-status.ts:218`                  | What counts as paid                                 |
-| ⬜  | Message parser compares no order id, author or amount                   | `protocol/orders/order-message.ts:348`                 | What counts as paid                                 |
-| ⬜  | No local record: the buyer's own proof message shows paid               | `engine/shop/order-tracking/view-model.ts:293`         | What counts as paid                                 |
-| ⬜  | Payment attempt, proof publish and attempt update failures swallowed    | `engine/shop/order-payment-service.ts:1889`            | Other                                               |
-| ⬜  | Invoice module: caller's amount, mock skips checks, `delivery_unknown`  | `engine/merchant/merchant-invoice.ts:561`              | Other (batch 24 in part)                            |
-| ⬜  | Shipping allocation: `amountSats` wins over `amountMinor` unchecked     | `protocol/shipping/shipping-policy-allocation.ts:13`   | Other                                               |
-| ⬜  | Lightning address published lowercased (also in `known-issues.md`)      | `react/useWalletAddress.ts:81`                         | Real-payment run                                    |
-| ⬜  | Untested: the seller's order message as the app builds it               | `engine/merchant/merchant-order-publish.ts:105`        | Not covered by the tests                            |
-| ⬜  | Untested: the shipping-quote group wire form                            | `protocol/orders/order-message.ts:51`                  | Not covered by the tests                            |
-| ⬜  | Untested: the order publishers, NIP-17 wrapping, relay delivery         | `engine/shop/order-publish.ts:376`                     | Not covered by the tests (in part since)            |
-| ⬜  | Untested: the shipping-policy path of `buildCheckoutPricingIntent`      | `protocol/checkout/checkout-payment.ts:173`            | Not covered by the tests (in part since)            |
-| ⬜  | Untested: payment automation hook, routes, behaviour across tabs        | `react/useMerchantPaymentAutomation.tsx`               | Not covered by the tests (in part since)            |
+|     | Item                                                                   | Where (now)                                            | Section / batch                                     |
+| --- | ---------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------- |
+| ⬜  | `createOrderLifecycle` resets the record (only tests call it today)    | `platform-web/storage-dexie/order-lifecycle.ts:81`     | Buyer payment record                                |
+| ⬜  | `patchOrderLifecycle` has no guard and no transaction                  | `platform-web/storage-dexie/order-lifecycle.ts:1711`   | Buyer payment record                                |
+| ⬜  | Claim owner can mark paid with no invoice or secret                    | `platform-web/storage-dexie/order-lifecycle.ts:695`    | Buyer payment record                                |
+| ⬜  | Wallet-success recovery marks paid with no claim or state check        | `platform-web/storage-dexie/order-lifecycle.ts:1260`   | Buyer payment record                                |
+| ⬜  | Conclusive-proof checks accept any non-empty payment secret            | `platform-web/storage-dexie/order-lifecycle.ts:1330`   | Buyer payment record                                |
+| ⬜  | External report: buyer's word, unchecked invoice, cancelled orders     | `platform-web/storage-dexie/order-lifecycle.ts:1090`   | Buyer payment record                                |
+| ⬜  | Proof delivery claim does not check that the order is paid             | `platform-web/storage-dexie/order-lifecycle.ts:928`    | Buyer payment record                                |
+| ⬜  | Paid on a matching `zapRequestId` alone                                | `platform-web/storage-dexie/order-lifecycle.ts:793`    | Buyer payment record                                |
+| ⬜  | Reconcile: missing lease counts as expired; stale claim kept           | `platform-web/storage-dexie/order-lifecycle.ts:1372`   | Buyer payment record                                |
+| ⬜  | No stored payment target always reads `snapshot_mismatch`              | `protocol/checkout/order-lifecycle-rules.ts:323`       | Buyer payment record                                |
+| ⬜  | Payment target replaced while another tab holds the claim              | `platform-web/storage-dexie/order-lifecycle.ts:524`    | Buyer payment record                                |
+| ⬜  | Legacy reconcile: paid without proof, back to payable, receipt dropped | `platform-web/storage-dexie/order-lifecycle.ts:1580`   | Buyer payment record                                |
+| ⬜  | Failed payment on a delivered order reads `in_progress`                | `protocol/checkout/order-lifecycle-rules.ts:60`        | Buyer payment record                                |
+| ⬜  | First-use inventory row kept when acceptance fails on stock            | `engine/merchant/merchant-order-acceptance.ts:318`     | Merchant acceptance and inventory                   |
+| ⬜  | Untracked stock accepts any quantity and bumps the revision            | `platform-web/storage-dexie/merchant-inventory.ts:367` | Merchant acceptance and inventory                   |
+| ⬜  | Inventory publication drops signing and publish errors                 | `platform-web/storage-dexie/merchant-inventory.ts:592` | Merchant acceptance and inventory (batch 2 in part) |
+| ⬜  | Another merchant's acceptance with the same order id is a conflict     | `engine/merchant/merchant-order-acceptance.ts:133`     | Merchant acceptance and inventory                   |
+| ⬜  | Summary roles come from the first order message                        | `protocol/orders/order-summary.ts:161`                 | What counts as paid                                 |
+| ⬜  | Status null with no updates; a later "accepted" replaces "paid"        | `protocol/orders/order-status.ts:218`                  | What counts as paid                                 |
+| ⬜  | Message parser compares no order id, author or amount                  | `protocol/orders/order-message.ts:348`                 | What counts as paid                                 |
+| ⬜  | No local record: the buyer's own proof message shows paid              | `engine/shop/order-tracking/view-model.ts:293`         | What counts as paid                                 |
+| ⬜  | Payment attempt, proof publish and attempt update failures swallowed   | `engine/shop/order-payment-service.ts:1889`            | Other                                               |
+| ⬜  | Invoice module: caller's amount, mock skips checks, `delivery_unknown` | `engine/merchant/merchant-invoice.ts:561`              | Other (batch 24 in part)                            |
+| ⬜  | Shipping allocation: `amountSats` wins over `amountMinor` unchecked    | `protocol/shipping/shipping-policy-allocation.ts:13`   | Other                                               |
+| ⬜  | Lightning address published lowercased (also in `known-issues.md`)     | `react/useWalletAddress.ts:81`                         | Real-payment run                                    |
+| ⬜  | Untested: the seller's order message as the app builds it              | `engine/merchant/merchant-order-publish.ts:105`        | Not covered by the tests                            |
+| ⬜  | Untested: the shipping-quote group wire form                           | `protocol/orders/order-message.ts:51`                  | Not covered by the tests                            |
+| ⬜  | Untested: the order publishers, NIP-17 wrapping, relay delivery        | `engine/shop/order-publish.ts:376`                     | Not covered by the tests (in part since)            |
+| ⬜  | Untested: the shipping-policy path of `buildCheckoutPricingIntent`     | `protocol/checkout/checkout-payment.ts:173`            | Not covered by the tests (in part since)            |
+| ⬜  | Untested: payment automation hook, routes, behaviour across tabs       | `react/useMerchantPaymentAutomation.tsx`               | Not covered by the tests (in part since)            |
 
 ### Decisions for the owner
 
@@ -126,6 +126,9 @@ checking (`platform-web/storage-dexie/merchant-inventory.ts:293`).
 - `createOrderLifecycle` (130-142) replaces the whole record, including paid
   state and proof, and resets `createdAt`. Now
   `platform-web/storage-dexie/order-lifecycle.ts:81`.
+  Note (2026-12-01): only tests call it today; checkout stages the record
+  through `order-relay-delivery-repository.ts`, which keeps an existing
+  compatible record. It is still exported (`internal.ts`), so it stays open.
 - `patchOrderLifecycle` (2033-2044) has no guard and no transaction. It can set
   paid, turn paid into failed (payable again), and lose concurrent updates. Now
   `platform-web/storage-dexie/order-lifecycle.ts:1711`.

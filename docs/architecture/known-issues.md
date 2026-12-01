@@ -86,7 +86,7 @@ Money-path items: 30 open, see `money-path-findings.md` (Checklist).
 | ⬜  | Inbox setup records relay acknowledgments only after all answer       | `engine/account/account-network-mutation.ts`             | After the merge (Devin #60)         |
 | ⬜  | Fiat invoice prefill blank on another device after acceptance         | `react/useMerchantInvoiceForm.ts`                        | After the merge (Devin #61)         |
 | ⬜  | Accept-first safeguard: cross-tab cancel, no Retry, stale notice      | `engine/merchant/merchant-payment-verification.ts`       | After the merge (Devin #68)         |
-| ⬜  | Conduit overlay manifests must match templates; CI does not check     | `conduit/*/package.json`, `scripts/conduit/`             | After the merge (Devin, Dependabot) |
+| ⬜  | Conduit overlay manifests must match templates (fix: #71)             | `conduit/*/package.json`, `scripts/conduit/`             | After the merge (Devin, Dependabot) |
 | ⬜  | `tldts` update forgets saved referrals from suffix domains            | `protocol/checkout/` referral source                     | After the merge (Devin #67)         |
 
 ### Decisions for the owner
@@ -1485,7 +1485,9 @@ three Dependabot updates that followed it.
     `conduit/sell/package.json`). `bun run conduit:build` requires them to
     be identical and stops; `conduit:check`, which CI runs, does not compare
     them. Dependency updates must change both, and the check should compare
-    them.
+    them. On `main` today the overlays match (those PRs were not merged);
+    #71 applies the updates to both and makes `conduit:check` compare the
+    manifests, and closes the Dependabot PRs.
   - `tldts` 7.6 (#67): `normalizeCheckoutSourceDomain` no longer accepts
     `softr.app`, so a referral saved from `store.softr.app` by the older
     build is cleared when the shopper comes back.
