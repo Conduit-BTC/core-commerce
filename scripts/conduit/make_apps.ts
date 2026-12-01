@@ -38,6 +38,26 @@ export const CONDUIT_APPS: ConduitApp[] = [
 const REMOVE_LIST = ".remove"
 
 /** The paths conduit/<id>/.remove lists (blank lines and # comments skipped). */
+/**
+ * The overlay's package.json declares exactly the template's dependencies.
+ * Conduit's apps install with the template's modules, so a dependency update
+ * must change both files; `conduit:check` and `conduit:build` refuse a pair
+ * that differs.
+ */
+export function overlayDependenciesMatch(app: ConduitApp): boolean {
+  const dependencies = (path: string) => {
+    const manifest = JSON.parse(readFileSync(join(repo, path), "utf8")) as {
+      dependencies?: unknown
+      devDependencies?: unknown
+    }
+    return JSON.stringify([manifest.dependencies, manifest.devDependencies])
+  }
+  return (
+    dependencies(`${app.overlay}/package.json`) ===
+    dependencies(`${app.template}/package.json`)
+  )
+}
+
 export function removedPaths(app: ConduitApp): string[] {
   const path = join(repo, app.overlay, REMOVE_LIST)
   if (!existsSync(path)) return []
