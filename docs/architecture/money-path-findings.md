@@ -14,81 +14,95 @@ full, with line numbers marked ~ approximate, measured at `32723376`. Current
 paths, in the checklist and the "now" notes, are under `packages/core/src/`
 unless given in full.
 
-## Checklist (2026-12-02)
+## Checklist (2026-12-03)
 
-33 open · 0 decisions · 15 fixed, gone or accepted
+8 open · 0 decisions · 47 fixed, gone or accepted
 
 ⬜ is still open or waiting for the owner, ✅ is fixed, gone or accepted;
 checked against `main` at `4da9ec1b` (after #68, merge commit `591c43ba`) on
 2026-12-01. Updated on 2026-12-02 at `dd795d6a` (after batches 27-31, #74,
 #75 and #82) for the owner's decisions of that day (`decisions-log.md`), with
-the line numbers moved to that commit. An Open row that starts "Decided:" is
-work the owner has chosen. The sections below are the history, with the
-details.
+the line numbers moved to that commit. Updated on 2026-12-03 for batch 32
+(#84), money-path batches 35-37 (#85-#87) and C1 (#92): 32 rows closed (3
+by batch 32, 29 of the 30 checklist items by batches 35-37; the payment
+automation hook's render and routes are still untested), 7 follow-ups added.
+The rows they closed keep their `dd795d6a` paths; the new rows' line numbers
+are at `640a7e17`. Owner's release scope (2026-12-02): the open rows wait
+until after the first npm release (0.1.0). The sections below are the
+history, with the details.
 
 ### Open
 
-|     | Item                                                                   | Where (now)                                            | Section / batch                                     |
-| --- | ---------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------- |
-| ⬜  | `createOrderLifecycle` resets the record (only tests call it today)    | `platform-web/storage-dexie/order-lifecycle.ts:82`     | Buyer payment record                                |
-| ⬜  | `patchOrderLifecycle` has no guard and no transaction                  | `platform-web/storage-dexie/order-lifecycle.ts:1721`   | Buyer payment record                                |
-| ⬜  | Claim owner can mark paid with no invoice or secret                    | `platform-web/storage-dexie/order-lifecycle.ts:696`    | Buyer payment record                                |
-| ⬜  | Wallet-success recovery marks paid with no claim or state check        | `platform-web/storage-dexie/order-lifecycle.ts:1270`   | Buyer payment record                                |
-| ⬜  | Conclusive-proof checks accept any non-empty payment secret            | `platform-web/storage-dexie/order-lifecycle.ts:1340`   | Buyer payment record                                |
-| ⬜  | External report: buyer's word, unchecked invoice, cancelled orders     | `platform-web/storage-dexie/order-lifecycle.ts:1100`   | Buyer payment record                                |
-| ⬜  | Proof delivery claim does not check that the order is paid             | `platform-web/storage-dexie/order-lifecycle.ts:938`    | Buyer payment record                                |
-| ⬜  | Paid on a matching `zapRequestId` alone                                | `platform-web/storage-dexie/order-lifecycle.ts:803`    | Buyer payment record                                |
-| ⬜  | Reconcile: missing lease counts as expired; stale claim kept           | `platform-web/storage-dexie/order-lifecycle.ts:1382`   | Buyer payment record                                |
-| ⬜  | No stored payment target always reads `snapshot_mismatch`              | `protocol/checkout/order-lifecycle-rules.ts:323`       | Buyer payment record                                |
-| ⬜  | Payment target replaced while another tab holds the claim              | `platform-web/storage-dexie/order-lifecycle.ts:525`    | Buyer payment record                                |
-| ⬜  | Legacy reconcile: paid without proof, back to payable, receipt dropped | `platform-web/storage-dexie/order-lifecycle.ts:1590`   | Buyer payment record                                |
-| ⬜  | Failed payment on a delivered order reads `in_progress`                | `protocol/checkout/order-lifecycle-rules.ts:60`        | Buyer payment record                                |
-| ⬜  | First-use inventory row kept when acceptance fails on stock            | `engine/merchant/merchant-order-acceptance.ts:318`     | Merchant acceptance and inventory                   |
-| ⬜  | Untracked stock accepts any quantity and bumps the revision            | `platform-web/storage-dexie/merchant-inventory.ts:367` | Merchant acceptance and inventory                   |
-| ⬜  | Inventory publication drops signing and publish errors                 | `platform-web/storage-dexie/merchant-inventory.ts:592` | Merchant acceptance and inventory (batch 2 in part) |
-| ⬜  | Another merchant's acceptance with the same order id is a conflict     | `engine/merchant/merchant-order-acceptance.ts:133`     | Merchant acceptance and inventory                   |
-| ⬜  | Summary roles come from the first order message                        | `protocol/orders/order-summary.ts:164`                 | What counts as paid                                 |
-| ⬜  | Status null with no updates; a later "accepted" replaces "paid"        | `protocol/orders/order-status.ts:219`                  | What counts as paid                                 |
-| ⬜  | Message parser compares no order id, author or amount                  | `protocol/orders/order-message.ts:348`                 | What counts as paid                                 |
-| ⬜  | No local record: the buyer's own proof message shows paid              | `engine/shop/order-tracking/view-model.ts:293`         | What counts as paid                                 |
-| ⬜  | Payment attempt, proof publish and attempt update failures swallowed   | `engine/shop/order-payment-service.ts:1973`            | Other                                               |
-| ⬜  | Invoice module: caller's amount, mock skips checks, `delivery_unknown` | `engine/merchant/merchant-invoice.ts:563`              | Other (batches 24 and 29 in part)                   |
-| ⬜  | Shipping allocation: `amountSats` wins over `amountMinor` unchecked    | `protocol/shipping/shipping-policy-allocation.ts:13`   | Other                                               |
-| ⬜  | Lightning address published lowercased (also in `known-issues.md`)     | `react/useWalletAddress.ts:81`                         | Real-payment run                                    |
-| ⬜  | Untested: the seller's order message as the app builds it              | `engine/merchant/merchant-order-publish.ts:105`        | Not covered by the tests                            |
-| ⬜  | Untested: the shipping-quote group wire form                           | `protocol/orders/order-message.ts:51`                  | Not covered by the tests                            |
-| ⬜  | Untested: the order publishers, NIP-17 wrapping, relay delivery        | `engine/shop/order-publish.ts:380`                     | Not covered by the tests (in part since)            |
-| ⬜  | Untested: the shipping-policy path of `buildCheckoutPricingIntent`     | `protocol/checkout/checkout-payment.ts:174`            | Not covered by the tests (in part since)            |
-| ⬜  | Untested: payment automation hook, routes, behaviour across tabs       | `react/useMerchantPaymentAutomation.tsx`               | Not covered by the tests (in part since)            |
-| ⬜  | Decided: block a new invoice while the last one sent can still be paid | `protocol/orders/merchant-order-phase.ts:178`          | What counts as paid; owner decision 2026-12-02 (D1) |
-| ⬜  | Decided: a saved paid update refused for changed tags is sent as saved | `engine/merchant/merchant-order-publish.ts:184`        | `known-issues.md`; owner decision 2026-12-02 (D4)   |
-| ⬜  | Orders' retry doesn't say why payment was blocked (profile unheld)     | `engine/shop/order-tracking/payment-actions.ts`        | Profile cache pruning (Devin #77)                   |
+|     | Item                                                                                             | Where (now)                                                                                 | Section / batch                                          |
+| --- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| ⬜  | Untested: payment automation hook render and routes (across tabs tested since batch 37)          | `react/useMerchantPaymentAutomation.tsx`                                                    | Not covered by the tests (in part since); batch 37 (#87) |
+| ⬜  | Refusals before a retry claim are kept in runtime state, not shown on Orders                     | `engine/shop/order-tracking/payment-actions.ts:179`                                         | Batch 32 (#84)                                           |
+| ⬜  | Proof-claim leases still treat a missing lease as expired                                        | `platform-web/storage-dexie/order-lifecycle.ts:832` (and `:964`, `:1310`, `:1596`, `:1601`) | Buyer payment record; batch 35 (#85)                     |
+| ⬜  | Next-lease timer doesn't know the last-write fallback (re-checked on the next refresh)           | `protocol/checkout/order-payment-recovery.ts:3`                                             | Buyer payment record; batch 35 (#85)                     |
+| ⬜  | A refused external payment report gives the buyer no message                                     | `engine/shop/order-payment-service.ts:2435`                                                 | Buyer payment record; batch 35 (#85)                     |
+| ⬜  | No local record with a proof: "Payment sent" waiting while "Receipt sent" is complete (cosmetic) | `templates/shop/src/lib/order-view.ts`                                                      | What counts as paid; batch 36 (#86)                      |
+| ⬜  | Acceptance rows keyed by order id alone: two shops on one device can't both accept one id        | `platform-web/storage-dexie/database.ts:219`                                                | Merchant acceptance and inventory; batch 36 (#86)        |
+| ⬜  | The automatic paid check ignores the inventory publish result                                    | `engine/merchant/merchant-payment-verification.ts:88`                                       | Merchant acceptance and inventory; batch 36 (#86)        |
 
 ### Decisions for the owner
 
-None. The owner decided the three on 2026-12-02 (`decisions-log.md`): the
-second invoice is now an Open row (D1); the other two are kept as they are
-(Done).
+None. The owner decided the earlier three on 2026-12-02 (D1, built in
+batch 32; D2 and D6, kept), and the questions from batches 35-37 the same day
+(`decisions-log.md`): money path A, B, D and E keep today's behaviour, C
+(the seller's free invoice amount) gets a warning, built in batch 33; of the
+batch 37 pins, A is kept and B and C were built in batch 34.
 
 ### Done
 
-|     | Item                                                                     | Where (now)                                             | Section / batch                                           |
-| --- | ------------------------------------------------------------------------ | ------------------------------------------------------- | --------------------------------------------------------- |
-| ✅  | Possible double payment after a wallet throw                             | `engine/shop/order-payment-service.ts:2161`             | Most serious; `299068c8`                                  |
-| ✅  | Stored product deletion never blocked acceptance                         | `engine/merchant/merchant-order-acceptance.ts:85`       | Most serious; `299068c8`                                  |
-| ✅  | Acceptance and the automatic paid check skipped the listing price        | `engine/merchant/merchant-order-acceptance.ts:241`      | Merchant acceptance; batches 24 and 25                    |
-| ✅  | A shipping update or shipped status counted as paid                      | `protocol/orders/order-status.ts:346`                   | What counts as paid; `01dc7734` (triage 7)                |
-| ✅  | Buyer view and summary disagreed on shipping as paid                     | `engine/shop/order-tracking/view-model.ts:295`          | What counts as paid; `01dc7734`                           |
-| ✅  | Proof evidence checked only that the fields were present                 | `protocol/orders/order-message.ts:294`                  | What counts as paid; `01dc7734` (triage 6, 9)             |
-| ✅  | Wallet value that is not the payment secret sent as proof                | `engine/shop/order-payment-service.ts:2003`             | Real-payment run; `d719d406`                              |
-| ✅  | Stock panel wording (publishing at once accepted by the owner)           | `templates/sell/src/components/OrderStockPanel.tsx:192` | Real-payment run; `d719d406`                              |
-| ✅  | Order screen copy: retry, waiting, invoice source, flashing notices      | `templates/shop/src/lib/order-view.ts:201`              | Real-payment run; batch 1                                 |
-| ✅  | Local build's order notification linked to the live seller app           | `engine/catalog/app-links.ts:60`                        | Real-payment run; `ee851b96`, `b4b5857f`                  |
-| ✅  | 2-3 wallet requests per cart, checkout or orders visit                   | `react/useWallets.ts:328`                               | Real-payment run; batch 2                                 |
-| ✅  | Untested: zap receipt watch, new address or invoice, resend, invoice pay | `tests/buyer-order-tracking.scenario.test.ts`           | Not covered by the tests; `6cc75d8d`, batch 13            |
-| ✅  | Untested: external payment report beyond the no-signer path              | `tests/buyer-order-tracking.scenario.test.ts`           | Not covered by the tests; `6cc75d8d`, `87fd0847`          |
-| ✅  | `accepted` and `paymentConfirmed` stay true after a cancellation (kept)  | `protocol/orders/order-summary.ts:226`                  | What counts as paid; owner decision 2026-12-02 (D6: keep) |
-| ✅  | Buyer's checked payment secret does not make the seller side paid (kept) | `engine/merchant/merchant-payment-verification.ts:140`  | Real-payment run; owner decision 2026-12-02 (D2: keep)    |
+|     | Item                                                                                    | Where (now)                                               | Section / batch                                                           |
+| --- | --------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------- |
+| ✅  | Possible double payment after a wallet throw                                            | `engine/shop/order-payment-service.ts:2161`               | Most serious; `299068c8`                                                  |
+| ✅  | Stored product deletion never blocked acceptance                                        | `engine/merchant/merchant-order-acceptance.ts:85`         | Most serious; `299068c8`                                                  |
+| ✅  | Acceptance and the automatic paid check skipped the listing price                       | `engine/merchant/merchant-order-acceptance.ts:241`        | Merchant acceptance; batches 24 and 25                                    |
+| ✅  | A shipping update or shipped status counted as paid                                     | `protocol/orders/order-status.ts:346`                     | What counts as paid; `01dc7734` (triage 7)                                |
+| ✅  | Buyer view and summary disagreed on shipping as paid                                    | `engine/shop/order-tracking/view-model.ts:295`            | What counts as paid; `01dc7734`                                           |
+| ✅  | Proof evidence checked only that the fields were present                                | `protocol/orders/order-message.ts:294`                    | What counts as paid; `01dc7734` (triage 6, 9)                             |
+| ✅  | Wallet value that is not the payment secret sent as proof                               | `engine/shop/order-payment-service.ts:2003`               | Real-payment run; `d719d406`                                              |
+| ✅  | Stock panel wording (publishing at once accepted by the owner)                          | `templates/sell/src/components/OrderStockPanel.tsx:192`   | Real-payment run; `d719d406`                                              |
+| ✅  | Order screen copy: retry, waiting, invoice source, flashing notices                     | `templates/shop/src/lib/order-view.ts:201`                | Real-payment run; batch 1                                                 |
+| ✅  | Local build's order notification linked to the live seller app                          | `engine/catalog/app-links.ts:60`                          | Real-payment run; `ee851b96`, `b4b5857f`                                  |
+| ✅  | 2-3 wallet requests per cart, checkout or orders visit                                  | `react/useWallets.ts:328`                                 | Real-payment run; batch 2                                                 |
+| ✅  | Untested: zap receipt watch, new address or invoice, resend, invoice pay                | `tests/buyer-order-tracking.scenario.test.ts`             | Not covered by the tests; `6cc75d8d`, batch 13                            |
+| ✅  | Untested: external payment report beyond the no-signer path                             | `tests/buyer-order-tracking.scenario.test.ts`             | Not covered by the tests; `6cc75d8d`, `87fd0847`                          |
+| ✅  | `accepted` and `paymentConfirmed` stay true after a cancellation (kept)                 | `protocol/orders/order-summary.ts:226`                    | What counts as paid; owner decision 2026-12-02 (D6: keep)                 |
+| ✅  | Buyer's checked payment secret does not make the seller side paid (kept)                | `engine/merchant/merchant-payment-verification.ts:140`    | Real-payment run; owner decision 2026-12-02 (D2: keep)                    |
+| ✅  | `createOrderLifecycle` reset the record (removed)                                       | `platform-web/storage-dexie/order-lifecycle.ts` (removed) | Buyer payment record; batch 35 (#85)                                      |
+| ✅  | `patchOrderLifecycle` writes only the two notice fields, in a transaction               | `platform-web/storage-dexie/order-lifecycle.ts:1721`      | Buyer payment record; batch 35 (#85)                                      |
+| ✅  | Claim-fenced paid write needs the invoice and a wallet secret                           | `platform-web/storage-dexie/order-lifecycle.ts:696`       | Buyer payment record; batch 35 (#85)                                      |
+| ✅  | Wallet-success recovery needs the record's own invoice and a secret                     | `platform-web/storage-dexie/order-lifecycle.ts:1270`      | Buyer payment record; batch 35 (#85)                                      |
+| ✅  | Conclusive proof with a non-matching wallet secret stays paid (kept)                    | `platform-web/storage-dexie/order-lifecycle.ts:1340`      | Buyer payment record; batch 35 (#85); owner decision 2026-12-02 (A: keep) |
+| ✅  | External report: stored invoice validated; cancelled orders accepted (kept)             | `platform-web/storage-dexie/order-lifecycle.ts:1100`      | Buyer payment record; batch 35 (#85); owner decision 2026-12-02 (B: keep) |
+| ✅  | Proof delivery claim needs a paid order                                                 | `platform-web/storage-dexie/order-lifecycle.ts:938`       | Buyer payment record; batch 35 (#85)                                      |
+| ✅  | Zap receipt re-validated against the record's own request (`receipt_mismatch`)          | `platform-web/storage-dexie/order-lifecycle.ts:803`       | Buyer payment record; batch 35 (#85)                                      |
+| ✅  | Payment claim without a lease lasts one lease from the last write; stale claim released | `platform-web/storage-dexie/order-lifecycle.ts:1382`      | Buyer payment record; batch 35 (#85)                                      |
+| ✅  | No stored payment target reads `snapshot_mismatch` (the guard, kept)                    | `protocol/checkout/order-lifecycle-rules.ts:323`          | Buyer payment record; batch 35 (#85): accepted                            |
+| ✅  | Payment target not replaced while another tab holds the claim                           | `platform-web/storage-dexie/order-lifecycle.ts:525`       | Buyer payment record; batch 35 (#85)                                      |
+| ✅  | Legacy reconcile keeps paid and the receipt (shape with no secret kept)                 | `platform-web/storage-dexie/order-lifecycle.ts:1590`      | Buyer payment record; batch 35 (#85)                                      |
+| ✅  | Failed payment on a delivered order reads `failed`                                      | `protocol/checkout/order-lifecycle-rules.ts:60`           | Buyer payment record; batch 35 (#85)                                      |
+| ✅  | Refused acceptance leaves no first-use inventory row                                    | `engine/merchant/merchant-order-acceptance.ts:318`        | Merchant acceptance and inventory; batch 36 (#86)                         |
+| ✅  | No-debit acceptance keeps the revision (untracked stock: any quantity, by design)       | `platform-web/storage-dexie/merchant-inventory.ts:367`    | Merchant acceptance and inventory; batch 36 (#86)                         |
+| ✅  | Inventory publication returns its signing or publish failure                            | `platform-web/storage-dexie/merchant-inventory.ts:592`    | Merchant acceptance and inventory; batch 36 (#86)                         |
+| ✅  | Accepted-order read scoped to the merchant                                              | `engine/merchant/merchant-order-acceptance.ts:133`        | Merchant acceptance and inventory; batch 36 (#86)                         |
+| ✅  | Summary roles only from order messages that agree                                       | `protocol/orders/order-summary.ts:164`                    | What counts as paid; batch 36 (#86)                                       |
+| ✅  | Paid never goes back to pending, invoiced or accepted (null kept)                       | `protocol/orders/order-status.ts:219`                     | What counts as paid; batch 36 (#86)                                       |
+| ✅  | Message parser checks order tag, buyer and merchant (amount tag kept)                   | `protocol/orders/order-message.ts:348`                    | What counts as paid; batch 36 (#86)                                       |
+| ✅  | No local record: own proof shows "Payment proof sent / Waiting for merchant"            | `engine/shop/order-tracking/view-model.ts:293`            | What counts as paid; batch 36 (#86); owner decision 2026-12-02 (E: keep)  |
+| ✅  | Failures after a paid wallet result recorded in `lastError`                             | `engine/shop/order-payment-service.ts:1973`               | Other; batch 36 (#86)                                                     |
+| ✅  | Invoice module: free amount warned on (C), mock and `delivery_unknown` kept             | `engine/merchant/merchant-invoice.ts:563`                 | Other; batch 36 (#86); owner decision 2026-12-02 (C), batch 33 (#88)      |
+| ✅  | Shipping allocation: not reachable (the quote schema re-derives `amountSats`)           | `protocol/shipping/shipping-policy-allocation.ts:13`      | Other; batch 36 (#86): accepted                                           |
+| ✅  | Lightning address published as typed (the fetch lowercases, LUD-16)                     | `react/useWalletAddress.ts:81`                            | Real-payment run; batch 36 (#86); owner decision 2026-12-02 (D)           |
+| ✅  | Untested: the seller's order message as the app builds it                               | `engine/merchant/merchant-order-publish.ts:105`           | Not covered by the tests; batch 37 (#87)                                  |
+| ✅  | Untested: the shipping-quote group wire form                                            | `protocol/orders/order-message.ts:51`                     | Not covered by the tests; batch 37 (#87)                                  |
+| ✅  | Untested: the order publishers, NIP-17 wrapping, relay delivery                         | `engine/shop/order-publish.ts:380`                        | Not covered by the tests; batch 37 (#87)                                  |
+| ✅  | Untested: the shipping-policy path of `buildCheckoutPricingIntent`                      | `protocol/checkout/checkout-payment.ts:174`               | Not covered by the tests; batch 37 (#87)                                  |
+| ✅  | No new invoice while the last one sent can still be paid                                | `protocol/orders/merchant-order-phase.ts:178`             | What counts as paid; batch 32 (#84), owner decision 2026-12-02 (D1)       |
+| ✅  | A saved paid update refused for changed labels is sent as saved                         | `engine/merchant/merchant-order-publish.ts:184`           | `known-issues.md`; batch 32 (#84), owner decision 2026-12-02 (D4)         |
+| ✅  | Orders' retry says why payment was blocked (profile unheld)                             | `engine/shop/order-tracking/payment-actions.ts`           | Profile cache pruning; batch 32 (#84) (Devin #77)                         |
 
 ## Most serious — both fixed
 
@@ -378,11 +392,12 @@ Both were fixed before the merge.
   as new. This fails safe: no payment goes to the older address. The same
   case makes the seller's own invoice issuance and profile edit refuse until
   a fresh read (open in `known-issues.md`).
-- Open (Devin, #77): when the address check returns
+- Fixed in batch 32 (#84; was open, Devin #77): when the address check returns
   `current_profile_unheld`, `retryBuyerOrderPayment` on Orders falls
   through to the retry service and drops its error, so no payment starts
   (safe) but the buyer isn't told why. It should show the "newest profile
-  could not be read" message.
+  could not be read" message. Orders' retry now shows it, and the
+  `not_eligible` reason, before any service or wallet call.
 
 ## Not covered by the tests
 
@@ -426,3 +441,85 @@ Both were fixed before the merge.
   (`packages/core/tests/orders-hooks-wiring.test.ts`); the automation hook
   (`react/useMerchantPaymentAutomation.tsx`), the routes and most cross-tab
   behaviour are not.
+
+## Batches 32 and 35-37 (2026-12-02)
+
+Merged on `main`: batch 32 (#84) and money-path batches 35 (#85), 36 (#86)
+and 37 (#87), merged together locally first (gate green, 1,079 tests), then
+C1 (#92). Each behaviour change has a test that fails before it; batch 37
+adds tests only. The owner's decisions of 2026-12-02 are in
+`decisions-log.md`.
+
+- Batch 32 (#84): no new invoice while one the order's messages say was sent
+  can still be paid (D1); a saved paid update whose send failed is sent as
+  saved when only the seller app's `client` labels changed (D4); Orders'
+  retry says why a payment was blocked (Devin #77).
+- Batch 35 (#85), the buyer's payment record: `createOrderLifecycle` is
+  removed; `patchOrderLifecycle` writes only `checkoutRecoveryPending` and
+  `deliveryNotice`, in one transaction; a claim-fenced paid write needs the
+  invoice and a non-empty secret; wallet-success recovery needs the record's
+  own handed-off invoice and a secret (no claim or state check on purpose: a
+  payment that went through stays paid); an external report's stored
+  invoice must be for the order total and match any recorded hash; a proof
+  delivery claim needs a paid order; a zap receipt is re-validated against
+  the record's own zap request, invoice, amount, LNURL, signer and deadline
+  (`receipt_mismatch`); a claim without a lease lasts one lease from the
+  record's last write, and an expired claim with nothing to recover is
+  released; a payment target is not replaced while another tab holds the
+  claim; legacy reconcile keeps paid and the saved receipt; a failed payment
+  on a delivered order reads `failed`. Kept: no stored target reads
+  `snapshot_mismatch` (the retry saves the target before claiming); paid
+  with proof pending and an invoice but no secret (the shape older code
+  saved for a buyer's report). Decided: conclusive proof with a
+  non-matching wallet secret stays paid (A: a real NWC wallet returned a
+  UUID for a real payment); external reports on cancelled orders are still
+  accepted (B: the signal that a refund is owed).
+- Batch 36 (#86), acceptance, inventory and what counts as paid: a refused
+  acceptance leaves no first-use inventory row; an acceptance that debits
+  nothing keeps the revision (untracked stock still accepts any quantity,
+  by design); inventory publication returns its signing or publish failure
+  and keeps the job; `readMerchantAcceptedOrder` is scoped to the merchant;
+  summary roles come only from order messages that agree; paid never goes
+  back to pending, invoiced or accepted; an order message whose order tag,
+  buyer or merchant disagrees with its tags, author or recipient is
+  refused; failures after a paid wallet result go to the order's
+  `lastError`; the Lightning address is published as typed. Kept: a null
+  status with no updates (read as pending everywhere); the invoice module's
+  mock mode and `delivery_unknown`; shipping allocation (not reachable: the
+  quote schema re-derives `amountSats`). Decided: the seller may set any
+  invoice amount, and the form warns when it differs from the order total
+  (C, built in batch 33, #88); the invoice fetch keeps lowercasing the
+  Lightning address (D, LUD-16); with no local record the buyer's own proof
+  shows "Payment proof sent / Waiting for merchant" (E).
+- Batch 37 (#87), tests only, on the real code with only relays faked: the
+  seller's order message for each status; the shipping-quote group wire
+  form; both order publishers (NIP-17 seal and wrap, inbox routing, relay
+  refusals, the staged checkout path); the shipping-policy path of
+  `buildCheckoutPricingIntent`; payment automation across two tabs sharing
+  one database (engine level; the React hook and routes are still
+  untested). Pinned and decided: a tampered quote priced by
+  `buildCheckoutPricingIntent` is kept (A: re-preparing the cart and the
+  order schema guard it; the pinned test is a tripwire); the order schema
+  re-derives each line's shipping share (B) and the tab that loses a
+  payment-automation race counts the order as confirmed (C), both built in
+  batch 34 (#89).
+- C1 (#92): the seller's checks take shipping only from the seller's signed
+  shipping-policy quote, never the buyer's figure (the `known-issues.md`
+  row). An order whose shipped lines have no quote is not confirmed
+  automatically and gets no invoice prefill; the seller confirms it by hand.
+  For 0.1.0 that includes fixed per-listing and coordinated shipping
+  (owner, 2026-12-02).
+- Logged (Open rows): other refusals before a retry claim ("Order payment
+  state is unavailable.", "Payment details no longer match the delivered
+  order.", "This order already has an active or completed payment state.",
+  a changed session) go to runtime state and are not shown, because
+  `retryBuyerOrderPayment` ignores that state's error; no wallet is called
+  (batch 32). Proof-claim leases still treat a missing lease as expired;
+  `getNextOrderPaymentLeaseExpiry` doesn't know the last-write fallback, so
+  a claim without a lease is re-checked only on the next refresh;
+  `submitExternalPaymentProof` returns silently when the claim is refused,
+  now including an invalid stored invoice (batch 35). With no local record
+  and a proof, the shop's timeline shows "Payment sent" waiting while
+  "Receipt sent" is complete (cosmetic); acceptance rows are keyed by order
+  id alone, so two shops on one device can't both accept the same order id;
+  the automatic paid check ignores the inventory publish result (batch 36).

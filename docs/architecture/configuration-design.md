@@ -1,6 +1,11 @@
 # Configuration design (issue #80 and the hardcoded-values audit)
 
-Status: agreed 2026-12-02; phases C1-C5 in progress. The audit behind it is
+Status: agreed 2026-12-02; first pass done 2026-12-03: C0 (#90), C1 (#92),
+C2 (#94), C3 (#95), C4 (#91), C5 (#96); every key is listed in the generated
+[`docs/CONFIGURATION.md`](../CONFIGURATION.md). Skipped, with the reasons in
+the PRs: `listing.requireImage`, `messages.maxLength` and the checkout-link
+byte limits (#95); the audit's tuning rows that would need values threaded
+through protocol or many files (#96). The audit behind it is
 [`configuration-audit.md`](configuration-audit.md).
 
 ## Goals
