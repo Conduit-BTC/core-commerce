@@ -7,6 +7,7 @@ import {
   normalizeFacetValues,
   type MarketBrowseSearch,
   type MarketBrowseSortOption,
+  config,
   getDefaultCatalogSource,
   MERCHANT_PAGE_SIZE,
   useShopperPricing,
@@ -34,6 +35,7 @@ import {
 import { ResolvedProductGridCard } from "../../components/ResolvedProductGridCard"
 import { SellerCard } from "../../components/SellerCard"
 import { useMarketBrowseModel } from "../../hooks/useMarketBrowseModel"
+import { getEmptyCatalogMessage } from "../../lib/marketBrowseModel"
 import {
   MERCHANT_SEARCH_PREVIEW_SIZE,
   PRODUCT_PAGE_SIZE as PAGE_SIZE,
@@ -717,11 +719,12 @@ function ProductsPage() {
         !productsQuery.isHydrating &&
         resultPresentation.kind === "complete_empty" && (
           <div className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] p-4 text-sm text-[var(--text-secondary)]">
-            {browseModel.isSearching
-              ? browseModel.isRemoteSearchEligible
-                ? "No matching products found in this Market view."
-                : "No cached products match this search."
-              : "No product listings found yet."}
+            {getEmptyCatalogMessage({
+              isSearching: browseModel.isSearching,
+              isRemoteSearchEligible: browseModel.isRemoteSearchEligible,
+              curatedListEmpty:
+                config.catalog.curatedMerchantPubkeys.length === 0,
+            })}
           </div>
         )}
 

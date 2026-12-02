@@ -41,6 +41,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  getStoreTipMessage,
   Input,
   Label,
   MessagingReadinessNotice,
@@ -548,6 +549,7 @@ function OrdersWorkspace() {
     selectedOrderCurrency,
     invoiceCurrencyUnsupported,
     invoicePriceWarning,
+    invoiceTotalWarning,
     invoiceReady,
     nwc,
     profileInvoiceAvailable,
@@ -983,8 +985,8 @@ function OrdersWorkspace() {
                         <section className={panelCard}>
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-sm text-[var(--text-secondary)]">
-                              Glad you fulfilled this order? Support the
-                              project.
+                              {getStoreTipMessage() ??
+                                "This order is complete. Leave a tip if you like."}
                             </p>
                             <MerchantProjectTip className="min-h-11 text-[var(--link-text)]" />
                           </div>
@@ -1465,6 +1467,14 @@ function OrdersWorkspace() {
                                             </>
                                           )}
                                         </div>
+                                        {invoiceTotalWarning && (
+                                          <p
+                                            role="status"
+                                            className="text-xs text-[var(--warning-text)]"
+                                          >
+                                            {invoiceTotalWarning}
+                                          </p>
+                                        )}
 
                                         <Button
                                           type="button"

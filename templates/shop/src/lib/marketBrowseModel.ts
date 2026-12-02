@@ -183,3 +183,26 @@ export function getStoreTriggerLabel(selectedMerchants: readonly string[]) {
   if (selectedMerchants.length === 1) return "1 merchant"
   return `${selectedMerchants.length} merchants`
 }
+
+/**
+ * What the products page says when a complete read found no listings. While
+ * the curated seller list is empty it also says where to add sellers.
+ */
+export function getEmptyCatalogMessage({
+  isSearching,
+  isRemoteSearchEligible,
+  curatedListEmpty,
+}: {
+  isSearching: boolean
+  isRemoteSearchEligible: boolean
+  curatedListEmpty: boolean
+}): string {
+  if (isSearching) {
+    return isRemoteSearchEligible
+      ? "No matching products found in this Market view."
+      : "No cached products match this search."
+  }
+  return curatedListEmpty
+    ? "No product listings found yet. Add sellers' keys to src/data/market-merchants.json to show their products."
+    : "No product listings found yet."
+}

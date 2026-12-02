@@ -42,7 +42,8 @@ const settings: ConduitSettingsInput = {
     // "combined"   both.
     // The shopper can still switch source on the page.
     defaultSource: "combined",
-    // The curated seller list: 64-character lowercase hex public keys.
+    // The curated seller list: 64-character lowercase hex public keys or
+    // npub1... keys (read as hex).
     // Kept in src/data/market-merchants.json; edit that file to change it.
     // An empty list leaves "curated" with no products.
     curatedMerchantPubkeys: MARKET_MERCHANT_PUBKEYS,

@@ -27,6 +27,7 @@ import {
   confirmBuyerPaymentAddressUpdate,
   continueAcceptedBuyerCheckout,
   continueBuyerPrivateFallback,
+  discardUnsentBuyerOrder,
   finishAcceptedOrderRecovery,
   payBuyerMerchantInvoice,
   prepareBuyerMerchantInvoice,
@@ -39,6 +40,10 @@ import {
   sendBuyerOrderReply,
   type BuyerOrderRow,
 } from "../engine/shop/order-tracking/index"
+import {
+  isUnsentOrderDiscardable,
+  UnsentOrderRelaysUnusableError,
+} from "../engine/runtime/order-relay-delivery"
 import { fetchStoreProducts } from "../engine/shop/store-products"
 import {
   getWalletDisplayLabels,
@@ -143,6 +148,8 @@ export function useBuyerOrderDetail(
   const [busy, setBusy] = useState(false)
   const [privateFallbackOpen, setPrivateFallbackOpen] = useState(false)
   const [recoveryError, setRecoveryError] = useState<string | null>(null)
+  /** A retry found no usable relay: the unsent order may be discarded. */
+  const [discardOffered, setDiscardOffered] = useState(false)
   const [paymentAddressUpdate, setPaymentAddressUpdate] =
     useState<OrderPaymentAddressUpdate | null>(null)
   const [replyText, setReplyText] = useState("")
@@ -395,6 +402,7 @@ export function useBuyerOrderDetail(
     actionsReady,
     busy,
     error: recoveryError,
+    discardOffered,
     flags: { ...flags, merchantInvoicePrepared },
     payment: {
       target: retryTarget,
@@ -438,7 +446,23 @@ export function useBuyerOrderDetail(
       finishRecovery: () =>
         withBusy(() => finishAcceptedOrderRecovery(scope, cart)),
       retryOrderDelivery: () =>
-        withBusy(() => retryStagedOrderDelivery(scope, cart)),
+        withBusy(async () => {
+          setDiscardOffered(false)
+          try {
+            await retryStagedOrderDelivery(scope, cart)
+          } catch (error) {
+            // Offered only for an order no relay accepted and no payment
+            // touched; the discard checks the saved order again.
+            if (
+              error instanceof UnsentOrderRelaysUnusableError &&
+              row.lifecycle &&
+              isUnsentOrderDiscardable(row.lifecycle, Date.now())
+            )
+              setDiscardOffered(true)
+            throw error
+          }
+        }),
+      discardUnsentOrder: () => withBusy(() => discardUnsentBuyerOrder(scope)),
       renewExpiredInvoice: canRenewExpiredInvoice
         ? () => withBusy(() => renewExpiredBuyerInvoice(scope, choice))
         : undefined,

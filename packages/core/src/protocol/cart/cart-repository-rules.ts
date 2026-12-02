@@ -34,6 +34,8 @@ export type CartRepositorySnapshot = {
   persistenceMode: CartPersistenceMode
   revision: number
   mutationSequence: number
+  /** Stored lines this tab cannot read: set aside, kept as they are. */
+  unreadableLineCount: number
 }
 
 export type CartPurchaseClaim = {

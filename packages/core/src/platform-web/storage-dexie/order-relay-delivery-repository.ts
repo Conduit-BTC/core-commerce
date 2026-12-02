@@ -30,5 +30,21 @@ export function createOrderRelayDeliveryRepository(
         await database.orderLifecycles.put(record)
         return { lifecycle: record, inserted: true }
       }),
+    discard: async (orderId, canDiscard) =>
+      database.transaction(
+        "rw",
+        [database.orderLifecycles, database.paymentAttempts],
+        async () => {
+          const current = await database.orderLifecycles.get(orderId)
+          if (!current || !canDiscard(current)) return false
+          const attempts = await database.paymentAttempts
+            .where("orderId")
+            .equals(orderId)
+            .count()
+          if (attempts > 0) return false
+          await database.orderLifecycles.delete(orderId)
+          return true
+        }
+      ),
   }
 }

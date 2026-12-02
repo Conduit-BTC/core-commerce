@@ -46,6 +46,17 @@ export type ProjectTipProps = {
   className?: string
 }
 
+/**
+ * The store's own tip message (`tips.message`), or null while it is the
+ * default ("Supporting <app.name>.") and neutral wording is shown instead.
+ */
+export function getStoreTipMessage(
+  tips: { message: string } = config.tips,
+  storeName: string = config.app.name
+): string | null {
+  return tips.message === `Supporting ${storeName}.` ? null : tips.message
+}
+
 export function ProjectTip({
   prepare,
   payInvoice,
@@ -284,7 +295,8 @@ export function ProjectTip({
             <div className="min-w-0 space-y-1">
               <DialogTitle className="text-balance">Leave a tip</DialogTitle>
               <DialogDescription className="text-pretty">
-                Help us build a more open market.
+                {getStoreTipMessage() ??
+                  `Support ${config.app.name} with a Lightning tip.`}
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -294,12 +306,7 @@ export function ProjectTip({
               className="space-y-3 text-pretty text-sm leading-6"
             >
               <p className="font-semibold text-[var(--text-primary)]">
-                Thank you for supporting our mission to build a more open
-                market.
-              </p>
-              <p className="text-[var(--text-secondary)]">
-                Your tip helps independent merchants and shoppers connect and
-                transact directly.
+                Thank you for your tip.
               </p>
               <Button type="button" onClick={reset}>
                 Done

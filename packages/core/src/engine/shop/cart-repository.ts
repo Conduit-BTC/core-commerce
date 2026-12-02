@@ -171,39 +171,61 @@ export function refreshAndIncrementCartRepositoryItem(
   input: CartItemInput,
   quantity = 1
 ): Promise<CartMutationResult> {
-  return mutateCart((record) => {
-    if (!identity.cartLineId) return false
-    const index = findLineIndex(record, identity)
-    if (index < 0) return false
+  return mutateCart((record) =>
+    refreshLine(record, identity, input, Math.max(1, Math.floor(quantity)))
+  )
+}
 
-    const line = record.lines[index]!
-    const requested = Math.max(1, Math.floor(quantity))
-    const current = line.batches.reduce((sum, batch) => sum + batch.quantity, 0)
-    const sanitized = sanitizeCartItemImage({
-      ...input,
-      quantity: current,
-    })
-    if (
-      sanitized.merchantPubkey !== line.item.merchantPubkey ||
-      sanitized.productId !== line.item.productId ||
-      !isSameCartLineFulfillment(line.item, sanitized)
-    ) {
-      return false
-    }
+/**
+ * Bring a rendered line up to a newer revision of its listing, as the
+ * shopper reviews it, without changing its quantity. Nothing is written when
+ * the listing is not newer, or no longer covers the line's quantity.
+ */
+export function refreshCartRepositoryItem(
+  identity: CartItemIdentity,
+  input: CartItemInput
+): Promise<CartMutationResult> {
+  return mutateCart((record) => refreshLine(record, identity, input, 0))
+}
 
-    const nextItem = selectCartItemSnapshot(line.item, sanitized)
-    if (
-      nextItem.stock === 0 ||
-      (typeof nextItem.stock === "number" &&
-        productQuantity(record, input) + requested > nextItem.stock)
-    ) {
-      return false
-    }
+/** Refresh a line from current product evidence and add `requested` units. */
+function refreshLine(
+  record: CanonicalCartRecord,
+  identity: CartItemIdentity,
+  input: CartItemInput,
+  requested: number
+): boolean {
+  if (!identity.cartLineId) return false
+  const index = findLineIndex(record, identity)
+  if (index < 0) return false
 
-    line.item = nextItem
-    appendBatch(record, line, requested)
-    return true
+  const line = record.lines[index]!
+  const current = line.batches.reduce((sum, batch) => sum + batch.quantity, 0)
+  const sanitized = sanitizeCartItemImage({
+    ...input,
+    quantity: current,
   })
+  if (
+    sanitized.merchantPubkey !== line.item.merchantPubkey ||
+    sanitized.productId !== line.item.productId ||
+    !isSameCartLineFulfillment(line.item, sanitized) ||
+    (requested === 0 && !hasStrictlyNewerProductRevision(line.item, sanitized))
+  ) {
+    return false
+  }
+
+  const nextItem = selectCartItemSnapshot(line.item, sanitized)
+  if (
+    nextItem.stock === 0 ||
+    (typeof nextItem.stock === "number" &&
+      productQuantity(record, input) + requested > nextItem.stock)
+  ) {
+    return false
+  }
+
+  line.item = nextItem
+  if (requested > 0) appendBatch(record, line, requested)
+  return true
 }
 
 export function decrementCartRepositoryItem(

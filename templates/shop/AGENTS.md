@@ -134,7 +134,7 @@ to pair:
 | `src/components/`                | Storefront components: header, product cards, cart bar, wallet and payment panels.                            |
 | `src/hooks/`                     | Storefront hooks, including the product feed hooks (`useProgressiveProducts.ts`).                             |
 | `src/lib/`                       | Storefront helpers and screen text rules.                                                                     |
-| `src/data/market-merchants.json` | The curated seller list (hex public keys). Empty (`[]`) in this template; see "Fill the curated seller list". |
+| `src/data/market-merchants.json` | The curated seller list (hex or npub keys). Empty (`[]`) in the template; see "Fill the curated seller list". |
 | `src/styles/index.css`           | App-level CSS (Tailwind entry).                                                                               |
 | `src/ui/`                        | The component kit: `components/`, `theme/`, `styles/`, `assets/`, `tailwind.preset.js`. Yours to restyle.     |
 | `public/`                        | Logo, icons, web manifest, placeholder images.                                                                |
@@ -156,14 +156,14 @@ the setting if one is not allowed.
 | `app.previewHostPairs`           | `[shop host, seller app host]` pairs        | Preview deployments of the shop and its seller app; links between the two stay within a pair. Default none; leave it out unless you deploy both.                                                                        |
 | `app.stagingHosts`               | host names                                  | Staging deployments, for a deployment check of the validated-order compatibility lane. Default none; leave it out.                                                                                                      |
 | `catalog.defaultSource`          | `"following"`, `"curated"`, `"combined"`    | The product source a signed-in shopper starts on: followed sellers, the curated list, or both (`"combined"` here). Signed-in shoppers can switch. A visitor who is not signed in always sees the curated list.          |
-| `catalog.curatedMerchantPubkeys` | hex public keys                             | The curated sellers; read from `src/data/market-merchants.json`, empty here. While it is empty, the curated list shows "No product listings found yet."                                                                 |
+| `catalog.curatedMerchantPubkeys` | hex or `npub1...` public keys               | The curated sellers; read from `src/data/market-merchants.json`, empty here. While it is empty, the products page says "No product listings found yet." and where to add sellers.                                       |
 | `checkout.flows`                 | one or both of `"pay_now"`, `"order_first"` | Which checkout flows are offered. Without `"pay_now"` a guest cannot check out and is asked to sign in.                                                                                                                 |
 | `checkout.guest.enabled`         | `true` / `false`                            | Whether a signed-out visitor may check out as a guest.                                                                                                                                                                  |
 | `checkout.guest.requirePhone`    | `true` / `false`                            | Whether a guest must give a phone number as well as an email.                                                                                                                                                           |
 | `tips.enabled`                   | `true` / `false` (`false` here)             | Whether the "Leave a Tip" entry is shown (footer, and on a paid order). `true` needs `tips.lightningAddress` and `tips.recipientPubkey`; without them core stops at start-up naming the missing setting.                |
 | `tips.lightningAddress`          | `"name@domain"`, or `null` (default)        | The Lightning address tips are paid to (its pay request is `https://<domain>/.well-known/lnurlp/<name>`).                                                                                                               |
 | `tips.recipientPubkey`           | 64-character lowercase hex, or `null`       | The Nostr public key of the tip recipient. A signed-in shopper's tip is a public zap naming this key; the thank-you waits for a zap receipt that names it.                                                              |
-| `tips.message`                   | non-empty text                              | The public note a signed-in shopper's tip posts, shown before they tip. Default `"Supporting <app.name>."`.                                                                                                             |
+| `tips.message`                   | non-empty text                              | The public note a signed-in shopper's tip posts, shown before they tip. Set, it is also the tip dialog's line. Default `"Supporting <app.name>."`.                                                                      |
 
 ### Branding: where it lives
 
@@ -264,20 +264,22 @@ render without the header and footer; keep links out of them as plain
 
 **Fill the curated seller list.** The list is empty in this template, so a
 visitor who is not signed in sees "No product listings found yet." on the
-products page, and a signed-in shopper sees the sellers they follow. Put
-the sellers' 64-character lowercase hex public keys in
-`src/data/market-merchants.json` as a JSON array (an `npub1...` key must be
-converted to hex first), for example
-`["<64-char hex public key>", "<64-char hex public key>"]`. Core checks each
-key at start-up. Visitors then see those sellers' listings, and the default
-`"combined"` source shows them beside the sellers a shopper follows.
+products page (with a line saying to add sellers to this file), and a
+signed-in shopper sees the sellers they follow. Put the sellers' public keys
+in `src/data/market-merchants.json` as a JSON array, each a 64-character
+lowercase hex key or an `npub1...` key, for example
+`["<64-char hex public key>", "npub1..."]`. Core reads an `npub` key as hex
+and stops at start-up naming any entry that is neither. Visitors then see
+those sellers' listings, and the default `"combined"` source shows them
+beside the sellers a shopper follows.
 
 **Show only a curated list of sellers.** Fill the list (above) and set
 `catalog.defaultSource: "curated"`. A signed-in shopper can still switch
 to "Following" on the products page (`MARKET_SOURCE_OPTIONS` in
 `src/components/MarketBrowseNavigation.tsx`).
 
-**Turn guest checkout off.** `checkout.guest.enabled: false`.
+**Turn guest checkout off.** `checkout.guest.enabled: false`. Tips (when
+on) stay open to visitors who are not signed in.
 
 **Offer one checkout flow.** `checkout.flows: ["pay_now"]` or
 `["order_first"]`. With only `"order_first"`, guests cannot order.
@@ -286,7 +288,8 @@ to "Following" on the products page (`MARKET_SOURCE_OPTIONS` in
 `tips.lightningAddress` to the Lightning address that receives them and
 `tips.recipientPubkey` to the recipient's Nostr public key (hex), and
 optionally `tips.message`. Tips go only there; core has no tip address of
-its own. Use the same values in the seller app's `sell.config.ts` if it
+its own. Visitors who are not signed in can tip too, even with guest
+checkout off. Use the same values in the seller app's `sell.config.ts` if it
 should offer tips too.
 
 **Add a page.** Create `src/routes/<name>.tsx`:

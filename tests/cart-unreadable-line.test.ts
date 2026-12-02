@@ -3,6 +3,10 @@
  * cart (the tab fell back to an empty, memory-only cart). Now only that line
  * is left out, of the cart and so of checkout, and it stays stored as it was.
  *
+ * Known issues batch 33 (owner decision D9): the line no longer just
+ * disappears. The cart counts the lines it set aside and says so ("One item
+ * couldn't be loaded and was set aside.").
+ *
  * The real cart repository runs over the real Dexie schema on in-memory
  * IndexedDB, with a minimal window so it takes its persistent path.
  */
@@ -20,6 +24,7 @@ import {
   getCartRepositorySnapshot,
   mutateCartWithFactory,
 } from "../packages/core/src/platform-web/storage-dexie/shopping-cart-repository"
+import { getSetAsideCartNotice } from "../templates/shop/src/lib/cart-readiness"
 
 const testDb = new ConduitDB(`cart-unreadable-line-${crypto.randomUUID()}`, {
   indexedDB,
@@ -113,5 +118,16 @@ describe("a stored cart with one line this build cannot read", () => {
     const stored = await testDb.shoppingCarts.get(CART_RECORD_ID)
     expect(stored?.lines).toHaveLength(2)
     expect(stored?.lines[1]).toEqual(brokenLine)
+  })
+
+  it("counts the line it set aside, and the cart says so", async () => {
+    expect(getCartRepositorySnapshot().unreadableLineCount).toBe(1)
+    expect(getSetAsideCartNotice(1)).toBe(
+      "One item couldn't be loaded and was set aside."
+    )
+    expect(getSetAsideCartNotice(3)).toBe(
+      "3 items couldn't be loaded and were set aside."
+    )
+    expect(getSetAsideCartNotice(0)).toBeNull()
   })
 })
