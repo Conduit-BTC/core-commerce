@@ -147,7 +147,9 @@ describe("display-only currency estimates", () => {
         ?.rate
     ).toBe(80_000)
     expect(JSON.parse(stored.get(DISPLAY_STORAGE)!).rate).toBe(80_000)
-    expect(queries.getQueryData(BTC_USD_RATE_QUERY_KEY)).toEqual(economic)
+    expect(
+      queries.getQueryData<BtcUsdRateQuote>(BTC_USD_RATE_QUERY_KEY)
+    ).toEqual(economic)
     expect(JSON.parse(stored.get(ECONOMIC_STORAGE)!)).toEqual(economic)
   })
 
@@ -164,9 +166,9 @@ describe("display-only currency estimates", () => {
       queryKey: BTC_USD_DISPLAY_RATE_QUERY_KEY,
       exact: true,
     })
-    expect(queries.getQueryData(BTC_USD_DISPLAY_RATE_QUERY_KEY)).toEqual(
-      display
-    )
+    expect(
+      queries.getQueryData<BtcUsdRateQuote>(BTC_USD_DISPLAY_RATE_QUERY_KEY)
+    ).toEqual(display)
     expect(JSON.parse(stored.get(DISPLAY_STORAGE)!)).toEqual(display)
     expect(calls.length).toBeGreaterThan(0)
   })
@@ -218,10 +220,12 @@ describe("display-only currency estimates", () => {
       80_000
     )
     expect(JSON.parse(stored.get(HISTORICAL_STORAGE)!).rate).toBe(80_000)
-    expect(queries.getQueryData(BTC_USD_RATE_QUERY_KEY)).toEqual(signed)
-    expect(queries.getQueryData(BTC_USD_DISPLAY_RATE_QUERY_KEY)).toEqual(
-      display
-    )
+    expect(
+      queries.getQueryData<BtcUsdRateQuote>(BTC_USD_RATE_QUERY_KEY)
+    ).toEqual(signed)
+    expect(
+      queries.getQueryData<BtcUsdRateQuote>(BTC_USD_DISPLAY_RATE_QUERY_KEY)
+    ).toEqual(display)
     expect(JSON.parse(stored.get(ECONOMIC_STORAGE)!)).toEqual(signed)
     expect(JSON.parse(stored.get(DISPLAY_STORAGE)!)).toEqual(display)
     config.fixedRates = { btcUsd: "", fiatUsd: "" }
