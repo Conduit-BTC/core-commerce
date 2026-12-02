@@ -17,6 +17,7 @@ import {
   type BtcUsdRateQuote,
   type PreparedProjectTip,
 } from "@conduit/core"
+import { useBrand } from "../brand"
 import { Button } from "./Button"
 import {
   Dialog,
@@ -88,6 +89,7 @@ export function ProjectTip({
   const openRef = useRef(false)
   const customAmountId = useId()
   const qrId = useId()
+  const cashAppOffered = useBrand().externalWalletLinks.includes("cash-app")
   const invoiceExpiresAt = tip
     ? decodeLightningInvoiceMetadata(tip.invoice).expiresAt
     : null
@@ -228,13 +230,14 @@ export function ProjectTip({
       expectedAmountMsats: tip.amountMsats,
       nowSeconds: Math.floor(Math.max(nowMs, Date.now()) / 1_000),
     }).ok
-  const cashAppUrl = tip
-    ? getCashAppLightningUrl(
-        tip.invoice,
-        tip.amountMsats / 1_000,
-        Math.floor(Math.max(nowMs, Date.now()) / 1_000)
-      )
-    : null
+  const cashAppUrl =
+    tip && cashAppOffered
+      ? getCashAppLightningUrl(
+          tip.invoice,
+          tip.amountMsats / 1_000,
+          Math.floor(Math.max(nowMs, Date.now()) / 1_000)
+        )
+      : null
 
   return (
     <>

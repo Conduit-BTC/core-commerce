@@ -10,6 +10,7 @@
 // The relays, the Lightning network and other deployment values are not here:
 // they come from the environment (.env), see src/env.ts.
 import type { ConduitSettingsInput } from "@conduit/core/config"
+import type { UiBrand } from "@conduit/ui"
 import { MARKET_MERCHANT_PUBKEYS } from "./src/lib/marketMerchants"
 
 const settings: ConduitSettingsInput = {
@@ -78,3 +79,47 @@ const settings: ConduitSettingsInput = {
 }
 
 export default settings
+
+// Conduit's brand for the shared components: links to outside services, the
+// theme's storage key and names, the checkout loading lines. The same in both
+// of Conduit's apps (conduit/sell/sell.config.ts holds a copy; packages/core/tests/ui-brand.test.ts
+// checks they match). The templates' brand is neutral.
+export const brand: UiBrand = {
+  onboardingUrl: "https://nstart.me",
+  externalWalletLinks: ["cash-app"],
+  checkoutLoadingLines: [
+    "HODLing the door…",
+    "Teaching ostriches to relay race…",
+    "Tiny money. Big adventure.",
+    "Somewhere, a banker just sighed.",
+    "Proof of patience…",
+    "Taking the secret warp pipe…",
+    "Checking behind the waterfall…",
+    "Rolling for initiative…",
+    "Calibrating the flux capacitor…",
+    "Resisting the urge to start another side quest…",
+    "Politely asking the progress bar to progress…",
+    "Doing computer things. Very important computer things.",
+    "Consulting the council of rubber ducks…",
+    "Giving the hamster a tiny espresso…",
+    "Loading a better loading message…",
+    "Teaching lightning some manners…",
+    "Giving the internet’s plumbing a pep talk…",
+    "Putting the fun in funds…",
+  ],
+  theme: {
+    // The key Conduit's apps have always used; nothing earlier to read.
+    storageKey: "conduit:theme-preference",
+    previousStorageKeys: [],
+    darkLabel: "Night Market",
+    lightLabel: "Day Market",
+  },
+  mediaFallbackLinks: {
+    name: "nostr.build",
+    homeUrl: "https://nostr.build/",
+    serviceUrl: "https://blossom.nostr.build/",
+    plansUrl: "https://account.nostr.build/plans",
+    termsUrl: "https://account.nostr.build/tos",
+    privacyUrl: "https://account.nostr.build/privacy",
+  },
+}

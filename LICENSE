@@ -23,7 +23,7 @@ SOFTWARE.
 Legal Content and Trademarks Exception
 
 The Product Privacy Policy and Product Terms of Service text in
-packages/ui/src/legal/versions/ is not licensed under the MIT License above.
+conduit/common/src/legal/versions/ is not licensed under the MIT License above.
 Copyright (c) 2026 Conduit Hodlings Inc. All rights reserved. You may reproduce
 and redistribute those unmodified files for source review, archival, and
 reference to the official Conduit Product Apps. No permission is granted to

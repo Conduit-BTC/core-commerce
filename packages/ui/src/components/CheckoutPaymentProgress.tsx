@@ -1,28 +1,11 @@
 import { useEffect, useState } from "react"
 import { LoaderCircle } from "lucide-react"
 
+import { useBrand } from "../brand"
 import { shuffleLoadingMessages } from "../checkout-loading-messages"
 
-const LOADING_LINES = [
-  "HODLing the door…",
-  "Teaching ostriches to relay race…",
-  "Tiny money. Big adventure.",
-  "Somewhere, a banker just sighed.",
-  "Proof of patience…",
-  "Taking the secret warp pipe…",
-  "Checking behind the waterfall…",
-  "Rolling for initiative…",
-  "Calibrating the flux capacitor…",
-  "Resisting the urge to start another side quest…",
-  "Politely asking the progress bar to progress…",
-  "Doing computer things. Very important computer things.",
-  "Consulting the council of rubber ducks…",
-  "Giving the hamster a tiny espresso…",
-  "Loading a better loading message…",
-  "Teaching lightning some manners…",
-  "Giving the internet’s plumbing a pep talk…",
-  "Putting the fun in funds…",
-] as const
+/** The line shown when the brand has no loading lines of its own. */
+const PLAIN_LOADING_LINE = "Preparing your payment…"
 
 export interface CheckoutPaymentProgressProps {
   pausing: boolean
@@ -34,11 +17,16 @@ export function CheckoutPaymentProgress({
   pausing,
   statusLabel,
 }: CheckoutPaymentProgressProps) {
-  const [loadingLines] = useState(() => shuffleLoadingMessages(LOADING_LINES))
+  const { checkoutLoadingLines } = useBrand()
+  const [loadingLines] = useState(() =>
+    checkoutLoadingLines.length > 0
+      ? shuffleLoadingMessages(checkoutLoadingLines)
+      : [PLAIN_LOADING_LINE]
+  )
   const [line, setLine] = useState(0)
 
   useEffect(() => {
-    if (pausing) return
+    if (pausing || loadingLines.length < 2) return
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)")
     let timer: ReturnType<typeof setInterval> | undefined
     const updateRotation = () => {
@@ -46,7 +34,7 @@ export function CheckoutPaymentProgress({
       timer = undefined
       if (!preference.matches) {
         timer = setInterval(
-          () => setLine((previous) => (previous + 1) % LOADING_LINES.length),
+          () => setLine((previous) => (previous + 1) % loadingLines.length),
           5_000
         )
       }
@@ -57,7 +45,7 @@ export function CheckoutPaymentProgress({
       clearInterval(timer)
       preference.removeEventListener("change", updateRotation)
     }
-  }, [pausing])
+  }, [loadingLines, pausing])
 
   const status = pausing
     ? "Pausing safely…"

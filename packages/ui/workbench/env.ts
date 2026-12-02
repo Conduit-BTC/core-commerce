@@ -52,6 +52,4 @@ export const conduitConfig = configureConduitApp({
   // do (DEV is a boolean at run time; this package types every env value as
   // a string).
   printRelayMap: String(import.meta.env.DEV) === "true",
-  // The first-party store name; core's default is neutral.
-  settings: { app: { name: "Conduit" } },
 })

@@ -7,6 +7,7 @@ import { createConduitBuildContract } from "../../scripts/vite/build_info.ts"
 import { coreResolveConditions } from "../../scripts/vite/core_conditions.ts"
 import { createRepositoryContributorsPlugin } from "../../scripts/vite/repository_contributors.ts"
 import { createThemeBootstrapPlugin } from "../../scripts/vite/theme_bootstrap.ts"
+import { brand } from "./shop.config.ts"
 
 const appDir = fileURLToPath(new URL(".", import.meta.url))
 const buildContract = createConduitBuildContract(appDir)
@@ -14,7 +15,7 @@ const buildContract = createConduitBuildContract(appDir)
 export default defineConfig(({ command }) => ({
   define: buildContract.define,
   plugins: [
-    createThemeBootstrapPlugin(),
+    createThemeBootstrapPlugin(brand.theme),
     TanStackRouterVite({ autoCodeSplitting: true }),
     react(),
     createRepositoryContributorsPlugin(),

@@ -1,24 +1,31 @@
 import {
+  DEFAULT_THEME_BRAND,
   DEFAULT_THEME_TOGGLE_CYCLE,
   NAMED_THEMES,
   SYSTEM_THEME_QUERY,
   THEME_ATTRIBUTE,
   THEME_COLOR_PROPERTY,
-  THEME_STORAGE_KEY,
   type ThemeId,
   type ThemePreference,
+  type ThemeStorageKeys,
 } from "./definitions"
 
 export {
+  DEFAULT_THEME_BRAND,
   DEFAULT_THEME_TOGGLE_CYCLE,
   NAMED_THEMES,
   SYSTEM_THEME_QUERY,
   THEME_ATTRIBUTE,
   THEME_COLOR_PROPERTY,
-  THEME_PREFERENCE_OPTIONS,
-  THEME_STORAGE_KEY,
+  getThemeLabel,
 } from "./definitions"
-export type { ThemeColorScheme, ThemeId, ThemePreference } from "./definitions"
+export type {
+  ThemeBrand,
+  ThemeColorScheme,
+  ThemeId,
+  ThemePreference,
+  ThemeStorageKeys,
+} from "./definitions"
 
 export type ThemeSnapshot = Readonly<{
   preference: ThemePreference
@@ -67,13 +74,30 @@ export function getNextThemePreferenceInCycle(
   return cycle[nextIndex]!
 }
 
+/**
+ * The saved choice: under keys.storageKey, or else under the first of
+ * keys.previousStorageKeys that holds anything (an earlier build's key). A
+ * choice found under a previous key is saved under keys.storageKey, so it is
+ * read from there afterwards.
+ */
 export function readThemePreference(
-  storage: ThemeStorage | null | undefined
+  storage: ThemeStorage | null | undefined,
+  keys: ThemeStorageKeys = DEFAULT_THEME_BRAND
 ): ThemePreference {
   if (!storage) return "system"
 
   try {
-    return parseThemePreference(storage.getItem(THEME_STORAGE_KEY))
+    const current = storage.getItem(keys.storageKey)
+    if (current !== null) return parseThemePreference(current)
+    for (const previousKey of keys.previousStorageKeys) {
+      const previous = storage.getItem(previousKey)
+      if (previous === null) continue
+      const preference = parseThemePreference(previous)
+      if (preference === previous)
+        persistThemePreference(storage, preference, keys)
+      return preference
+    }
+    return "system"
   } catch {
     return "system"
   }
@@ -81,12 +105,13 @@ export function readThemePreference(
 
 export function persistThemePreference(
   storage: ThemeStorage | null | undefined,
-  preference: ThemePreference
+  preference: ThemePreference,
+  keys: Pick<ThemeStorageKeys, "storageKey"> = DEFAULT_THEME_BRAND
 ): boolean {
   if (!storage) return false
 
   try {
-    storage.setItem(THEME_STORAGE_KEY, preference)
+    storage.setItem(keys.storageKey, preference)
     return true
   } catch {
     return false
@@ -127,6 +152,7 @@ let browserThemeSnapshot = SERVER_THEME_SNAPSHOT
 let browserThemeInitialized = false
 let browserStorage: Storage | null = null
 let browserSystemPreference: MediaQueryList | null = null
+let browserStorageKeys: ThemeStorageKeys = DEFAULT_THEME_BRAND
 
 function getBrowserStorage(): Storage | null {
   try {
@@ -170,7 +196,7 @@ function handleSystemPreferenceChange(): void {
 
 function handleStorageChange(event: StorageEvent): void {
   if (event.storageArea && event.storageArea !== browserStorage) return
-  if (event.key !== THEME_STORAGE_KEY && event.key !== null) return
+  if (event.key !== browserStorageKeys.storageKey && event.key !== null) return
   updateBrowserPreference(parseThemePreference(event.newValue))
 }
 
@@ -182,7 +208,14 @@ function createSystemPreferenceQuery(): MediaQueryList | null {
   }
 }
 
-export function initializeTheme(): void {
+/**
+ * Starts following the saved choice and the device setting. `keys` is the
+ * app's brand theme (its storage key and earlier keys); the first call
+ * decides them.
+ */
+export function initializeTheme(
+  keys: ThemeStorageKeys = DEFAULT_THEME_BRAND
+): void {
   if (
     browserThemeInitialized ||
     typeof window === "undefined" ||
@@ -192,9 +225,15 @@ export function initializeTheme(): void {
   }
 
   browserThemeInitialized = true
+  browserStorageKeys = {
+    storageKey: keys.storageKey,
+    previousStorageKeys: [...keys.previousStorageKeys],
+  }
   browserStorage = getBrowserStorage()
   browserSystemPreference = createSystemPreferenceQuery()
-  updateBrowserPreference(readThemePreference(browserStorage))
+  updateBrowserPreference(
+    readThemePreference(browserStorage, browserStorageKeys)
+  )
   browserSystemPreference?.addEventListener(
     "change",
     handleSystemPreferenceChange
@@ -207,7 +246,7 @@ export function setThemePreference(preference: ThemePreference): void {
   if (!browserThemeInitialized) return
 
   const parsedPreference = parseThemePreference(preference)
-  persistThemePreference(browserStorage, parsedPreference)
+  persistThemePreference(browserStorage, parsedPreference, browserStorageKeys)
   updateBrowserPreference(parsedPreference)
 }
 

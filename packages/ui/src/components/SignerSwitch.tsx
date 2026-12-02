@@ -27,6 +27,7 @@ import {
   type SignerEnvironmentInput,
   type SignerPlatform,
 } from "@conduit/core"
+import { useBrand } from "../brand"
 import { cn } from "../utils"
 
 export type SignerSwitchStatus =
@@ -97,8 +98,6 @@ export interface SignerConnectPanelProps {
   onReconnect?: () => Promise<void> | void
   onForget?: () => Promise<void> | void
 }
-
-const NSTART_URL = "https://nstart.me"
 
 // The sign-in title, which the dialog shows as "Sign in to" beside the logo.
 // A function: configuration is not available while modules are imported.
@@ -184,7 +183,19 @@ function ExtensionConnectButton({
   )
 }
 
+/** The host name shown for a link: the URL's host without "www.". */
+function linkHost(url: string): string {
+  try {
+    return new URL(url).host.replace(/^www\./, "")
+  } catch {
+    return url
+  }
+}
+
+/** "Need a Secret Key?" with the brand's onboarding link; nothing without one. */
 export function NoSignerSetupGuide({ className }: { className?: string }) {
+  const { onboardingUrl } = useBrand()
+  if (!onboardingUrl) return null
   return (
     <p
       className={cn(
@@ -197,12 +208,12 @@ export function NoSignerSetupGuide({ className }: { className?: string }) {
       </span>
       Go to{" "}
       <a
-        href={NSTART_URL}
+        href={onboardingUrl}
         target="_blank"
         rel="noopener noreferrer"
         className="text-primary-400 underline underline-offset-4"
       >
-        nstart.me
+        {linkHost(onboardingUrl)}
       </a>{" "}
       to set up your identity.
     </p>
