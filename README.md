@@ -207,8 +207,8 @@ each batch is one PR off `main`, with an order run on a local relay:
      evidence;
    - acceptance, inventory and what counts as paid (12): stock rows,
      untracked stock, dropped publish and payment errors, order roles and
-     status, message checks,
-     the invoice module, shipping amounts, the published Lightning address;
+     status, message checks, the invoice module, shipping amounts, the
+     published Lightning address;
    - the five untested areas: the seller's order message, the
      shipping-quote wire form, the order publishers and NIP-17 wrapping, the
      shipping-policy pricing path, and payment automation across tabs.
