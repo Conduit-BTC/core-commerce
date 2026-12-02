@@ -27,6 +27,7 @@ import {
   pubkeyToNpub,
   SHIPPING_COUNTRIES,
   config,
+  shippingCountriesExcept,
   useAuth,
   useConduitSession,
   useProfile,
@@ -1272,7 +1273,9 @@ function CartPage() {
                       value={estimateValue.country}
                       disabled={authPending}
                       searchPlaceholder="Search countries..."
-                      options={SHIPPING_COUNTRIES.map(({ code, name }) => ({
+                      options={shippingCountriesExcept(
+                        config.shipping.blockedCountries
+                      ).map(({ code, name }) => ({
                         value: code,
                         label: name,
                       }))}

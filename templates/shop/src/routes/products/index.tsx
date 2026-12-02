@@ -9,7 +9,6 @@ import {
   type MarketBrowseSortOption,
   config,
   getDefaultCatalogSource,
-  MERCHANT_PAGE_SIZE,
   useShopperPricing,
 } from "@conduit/core"
 import {
@@ -36,10 +35,7 @@ import { ResolvedProductGridCard } from "../../components/ResolvedProductGridCar
 import { SellerCard } from "../../components/SellerCard"
 import { useMarketBrowseModel } from "../../hooks/useMarketBrowseModel"
 import { getEmptyCatalogMessage } from "../../lib/marketBrowseModel"
-import {
-  MERCHANT_SEARCH_PREVIEW_SIZE,
-  PRODUCT_PAGE_SIZE as PAGE_SIZE,
-} from "../../lib/clientHydration"
+import { MERCHANT_SEARCH_PREVIEW_SIZE } from "../../lib/clientHydration"
 
 const SORT_OPTIONS: Array<{
   value: MarketBrowseSortOption
@@ -105,12 +101,15 @@ function FilterRemoveButton({
 function ProductsPage() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const [visibleCount, setVisibleCount] = useState(
+    config.browse.pageSizes.products
+  )
   const [connectOpen, setConnectOpen] = useState(false)
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false)
   const [merchantMenuOpen, setMerchantMenuOpen] = useState(false)
-  const [visibleMerchantCount, setVisibleMerchantCount] =
-    useState(MERCHANT_PAGE_SIZE)
+  const [visibleMerchantCount, setVisibleMerchantCount] = useState(
+    config.browse.pageSizes.sellers
+  )
   const hasAutoPromptedConnect = useRef(false)
   const hasMoreRef = useRef(false)
   const loadMoreObserverRef = useRef<IntersectionObserver | null>(null)
@@ -236,7 +235,7 @@ function ProductsPage() {
   }
 
   useEffect(() => {
-    setVisibleCount(PAGE_SIZE)
+    setVisibleCount(config.browse.pageSizes.products)
   }, [searchKey])
 
   useEffect(() => {
@@ -254,7 +253,9 @@ function ProductsPage() {
         // laid out by the time the user scrolls to it. Each reveal pushes the
         // sentinel back out of view, so it re-fires only on further scroll.
         if (entries[0]?.isIntersecting && hasMoreRef.current) {
-          setVisibleCount((current) => current + PAGE_SIZE)
+          setVisibleCount(
+            (current) => current + config.browse.pageSizes.products
+          )
         }
       },
       { rootMargin: "600px 0px" }
@@ -492,7 +493,7 @@ function ProductsPage() {
                     onClick={(event) => {
                       event.preventDefault()
                       setVisibleMerchantCount(
-                        (count) => count + MERCHANT_PAGE_SIZE
+                        (count) => count + config.browse.pageSizes.sellers
                       )
                     }}
                   >
@@ -686,11 +687,13 @@ function ProductsPage() {
       {/* Loading */}
       {productsQuery.isInitialLoading && (
         <ul className={PRODUCT_GRID_CLASS_NAME}>
-          {Array.from({ length: PAGE_SIZE }).map((_, idx) => (
-            <li key={idx}>
-              <ProductGridCardSkeleton />
-            </li>
-          ))}
+          {Array.from({ length: config.browse.pageSizes.products }).map(
+            (_, idx) => (
+              <li key={idx}>
+                <ProductGridCardSkeleton />
+              </li>
+            )
+          )}
         </ul>
       )}
 
@@ -812,7 +815,9 @@ function ProductsPage() {
           <div className="flex justify-center pt-2">
             <Button
               variant="outline"
-              onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+              onClick={() =>
+                setVisibleCount((c) => c + config.browse.pageSizes.products)
+              }
             >
               Show more
             </Button>

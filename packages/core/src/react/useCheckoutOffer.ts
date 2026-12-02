@@ -86,6 +86,7 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     signedBuyerPubkey,
     payNowOffered,
     guestContactRequirements,
+    shippingRules,
     isGuestCheckout,
     selectedPurchase,
     selectedMerchant,
@@ -187,6 +188,7 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     isShippingCheckout,
     isAllDigital,
     guestContactRequirements,
+    shippingRules,
   }
   const checkoutAvailability = {
     availabilityByProductId:

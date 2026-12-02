@@ -35,6 +35,11 @@ import {
   type RecordMutation,
 } from "../../protocol/cart/cart-repository-rules"
 import type { StoredShoppingCart } from "../../protocol/cart/model"
+import {
+  CHECKOUT_INTENT_MAX_ITEMS,
+  CHECKOUT_INTENT_MAX_QUANTITY_PER_LINE,
+  CHECKOUT_INTENT_MAX_UNITS,
+} from "../../protocol/checkout/checkout-intent"
 import { isRecord } from "../../protocol/kernel/replaceable-safety"
 import { admitPublicEvent } from "../relay/public-event-verification"
 import { getLocalStorage } from "../storage/browser-storage"
@@ -824,7 +829,7 @@ export async function installCheckoutIntentPurchase(
     if (
       incoming.length !== 1 ||
       proposed.length === 0 ||
-      proposed.length > 20 ||
+      proposed.length > CHECKOUT_INTENT_MAX_ITEMS ||
       !Number.isSafeInteger(expectedRevision) ||
       expectedRevision < 0 ||
       new Set(proposed.map((item) => item.productId)).size !==
@@ -833,11 +838,12 @@ export async function installCheckoutIntentPurchase(
         (item) =>
           !Number.isSafeInteger(item.quantity) ||
           item.quantity < 1 ||
-          item.quantity > 99 ||
+          item.quantity > CHECKOUT_INTENT_MAX_QUANTITY_PER_LINE ||
           item.merchantPubkey !== incoming[0]?.merchantPubkey ||
           (item.stock !== undefined && item.quantity > item.stock)
       ) ||
-      proposed.reduce((sum, item) => sum + item.quantity, 0) > 100
+      proposed.reduce((sum, item) => sum + item.quantity, 0) >
+        CHECKOUT_INTENT_MAX_UNITS
     ) {
       return { status: "invalid_purchase" }
     }

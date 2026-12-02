@@ -1,6 +1,7 @@
 // The seller's shipping policy form drafts with fresh row ids. The draft rules
 // in protocol/shipping/shipping-policy-form.ts take the id source as an
 // argument; this module gives them the platform's random UUIDs.
+import { config } from "../../config"
 import {
   createShippingPolicyDraftWithIds,
   createShippingRuleDraftWithIds,
@@ -19,7 +20,10 @@ export function createShippingRuleDraft(
 }
 
 export function createShippingPolicyDraft(): ShippingPolicyDraft {
-  return createShippingPolicyDraftWithIds(newDraftRowId)
+  return createShippingPolicyDraftWithIds(
+    newDraftRowId,
+    config.listing.defaultCurrency
+  )
 }
 
 export function shippingPolicyToDraft(

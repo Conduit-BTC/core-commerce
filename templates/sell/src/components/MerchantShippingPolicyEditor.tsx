@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   fetchMerchantShippingPolicy,
   publishMerchantShippingPolicy,
-  SUPPORTED_PRODUCT_PRICE_CURRENCIES,
+  config,
   useAuth,
   withdrawMerchantShippingPolicy,
   type ShippingPolicy,
@@ -38,7 +38,10 @@ import {
 } from "@conduit/ui"
 
 import { ShippingTableEditor } from "./ShippingTableEditor"
-import { countryOptions, ShippingPolicyPreview } from "./ShippingPolicyPreview"
+import {
+  shippingCountryOptions,
+  ShippingPolicyPreview,
+} from "./ShippingPolicyPreview"
 
 function errorMessage(error: unknown): string {
   if (
@@ -328,7 +331,7 @@ export function MerchantShippingPolicyEditor() {
               <Combobox
                 id="policy-origin"
                 value={draft.originCountry}
-                options={countryOptions}
+                options={shippingCountryOptions()}
                 placeholder="Choose origin country"
                 searchPlaceholder="Search countries"
                 onValueChange={(originCountry) =>
@@ -346,7 +349,10 @@ export function MerchantShippingPolicyEditor() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {SUPPORTED_PRODUCT_PRICE_CURRENCIES.map((currency) => (
+                  {(config.listing.currencies.includes(draft.currency)
+                    ? config.listing.currencies
+                    : [draft.currency, ...config.listing.currencies]
+                  ).map((currency) => (
                     <SelectItem key={currency} value={currency}>
                       {currency}
                     </SelectItem>

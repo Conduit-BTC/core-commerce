@@ -5,7 +5,7 @@ import {
   getCategorySuggestionOptions,
   normalizeFacetValues,
   type ProductCatalogSourceMode,
-  ACCOUNT_SUGGESTION_LIMIT,
+  config,
   limitAccountMatches,
   isRemoteMarketSearchEligible,
   MARKET_SEARCH_SETTLE_MS,
@@ -60,7 +60,10 @@ export function useMarketHeaderSuggestions(input: {
     fallbackNetworkEnabled:
       !input.pageSuppliesCatalog &&
       settledQuery === normalizedQuery &&
-      isRemoteMarketSearchEligible(normalizedQuery),
+      isRemoteMarketSearchEligible(
+        normalizedQuery,
+        config.search.minRemoteQueryLength
+      ),
     accountSearchSettleMs: MARKET_SEARCH_SETTLE_MS,
     hydrateSellerProfiles: false,
     query,
@@ -71,7 +74,7 @@ export function useMarketHeaderSuggestions(input: {
       accountSearch.data
         ? limitAccountMatches(
             accountSearch.data.matches,
-            ACCOUNT_SUGGESTION_LIMIT
+            config.search.profileResults
           )
         : [],
     [accountSearch.data]

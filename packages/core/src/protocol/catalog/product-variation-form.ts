@@ -35,10 +35,29 @@ const MEASUREMENT_FIELDS = [
   "shippingHeightCm",
 ] as const
 
+// Ceilings. Families are read and edited up to these; a seller app's
+// `listing.variations` may set lower limits for publishing.
 export const MAX_PRODUCT_VARIATION_AXES = 3
 export const MAX_PRODUCT_VARIATION_COUNT = 64
 const MAX_PRODUCT_VARIATION_AXIS_VALUES = MAX_PRODUCT_VARIATION_COUNT
-const MAX_PRODUCT_VARIATION_VALUE_LENGTH = 40
+export const MAX_PRODUCT_VARIATION_VALUE_LENGTH = 40
+
+/**
+ * The seller app's variation limits (`config.listing.variations`), each at or
+ * below its ceiling: options per listing, combinations (and values per
+ * option), characters per value.
+ */
+export interface ProductVariationLimits {
+  maxAxes: number
+  maxCombinations: number
+  maxValueLength: number
+}
+
+const CEILING_VARIATION_LIMITS: ProductVariationLimits = {
+  maxAxes: MAX_PRODUCT_VARIATION_AXES,
+  maxCombinations: MAX_PRODUCT_VARIATION_COUNT,
+  maxValueLength: MAX_PRODUCT_VARIATION_VALUE_LENGTH,
+}
 
 export interface ProductVariationAxis {
   id: string
@@ -606,9 +625,10 @@ export function updateProductVariationAxis(
 
 export function addProductVariationAxis(
   state: ProductVariationFormState,
-  key = ""
+  key = "",
+  limits: Pick<ProductVariationLimits, "maxAxes"> = CEILING_VARIATION_LIMITS
 ): ProductVariationFormState {
-  if (state.axes.length >= MAX_PRODUCT_VARIATION_AXES) return state
+  if (state.axes.length >= limits.maxAxes) return state
   const existingIds = new Set(state.axes.map(({ id }) => id))
   let nextIndex = state.axes.reduce((next, axis) => {
     const index = Number(axis.id.match(/-(\d+)$/)?.[1])
@@ -878,12 +898,15 @@ export function getProductVariationFormError(
     preserveExistingFulfillment?: boolean
     shippingPricingMode?: string
     baseFormat?: string
+    /** The app's `listing.variations`; left out, the ceilings. */
+    limits?: ProductVariationLimits
   } = {}
 ): string | null {
   if (!state.enabled) return null
+  const limits = options.limits ?? CEILING_VARIATION_LIMITS
   if (state.axes.length === 0) return "Add at least one option."
-  if (state.axes.length > MAX_PRODUCT_VARIATION_AXES) {
-    return `Use ${MAX_PRODUCT_VARIATION_AXES} options or fewer.`
+  if (state.axes.length > limits.maxAxes) {
+    return `Use ${limits.maxAxes} options or fewer.`
   }
 
   const seenKeys = new Set<string>()
@@ -903,27 +926,30 @@ export function getProductVariationFormError(
     if (parsed.duplicates.length > 0) {
       return `Remove duplicate values from ${axis.key.trim()}.`
     }
-    if (parsed.tooLong.length > 0) {
-      return `Keep each ${axis.key.trim()} value to ${MAX_PRODUCT_VARIATION_VALUE_LENGTH} characters or fewer.`
+    if (
+      parsed.tooLong.length > 0 ||
+      parsed.values.some((value) => value.length > limits.maxValueLength)
+    ) {
+      return `Keep each ${axis.key.trim()} value to ${limits.maxValueLength} characters or fewer.`
     }
     if (parsed.values.length === 0) {
       return `Add at least one value for ${axis.key.trim()}.`
     }
-    if (parsed.values.length > MAX_PRODUCT_VARIATION_AXIS_VALUES) {
-      return `Use ${MAX_PRODUCT_VARIATION_AXIS_VALUES} values or fewer for ${axis.key.trim()}.`
+    if (parsed.values.length > limits.maxCombinations) {
+      return `Use ${limits.maxCombinations} values or fewer for ${axis.key.trim()}.`
     }
   }
 
   const includedRows = state.rows.filter((row) => row.included)
   if (includedRows.length === 0) {
     const cartesianCount = getProductVariationCartesianCount(state)
-    if (cartesianCount > MAX_PRODUCT_VARIATION_COUNT) {
-      return `These options create ${cartesianCount} combinations. Reduce the values to ${MAX_PRODUCT_VARIATION_COUNT} combinations or fewer.`
+    if (cartesianCount > limits.maxCombinations) {
+      return `These options create ${cartesianCount} combinations. Reduce the values to ${limits.maxCombinations} combinations or fewer.`
     }
     return "Make at least one combination available."
   }
-  if (includedRows.length > MAX_PRODUCT_VARIATION_COUNT) {
-    return `Keep the available combination count to ${MAX_PRODUCT_VARIATION_COUNT} or fewer.`
+  if (includedRows.length > limits.maxCombinations) {
+    return `Keep the available combination count to ${limits.maxCombinations} or fewer.`
   }
 
   const seenIdentities = new Set<string>()

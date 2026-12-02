@@ -32,13 +32,39 @@ import {
   getProductVariationFormError,
   reconcileProductVariationDraftResolution,
   type ProductVariationFormState,
+  type ProductVariationLimits,
 } from "./product-variation-form"
 
-const MIN_PRODUCT_TAG_COUNT = 3
+// The tag rules' defaults; the count and length are also ceilings a seller
+// app's `listing.tags` may lower.
+export const MIN_PRODUCT_TAG_COUNT = 3
 export const RECOMMENDED_MIN_PRODUCT_TAG_COUNT = 5
 export const RECOMMENDED_MAX_PRODUCT_TAG_COUNT = 12
 export const MAX_PRODUCT_TAG_COUNT = 24
 export const MAX_PRODUCT_TAG_LENGTH = 40
+
+/** A seller app's tag rules: `config.listing.tags`. */
+export interface ProductTagRules {
+  min: number
+  max: number
+  maxLength: number
+}
+
+/**
+ * A seller app's listing rules: its `config.listing`. Left out, every
+ * supported currency and the ceilings apply.
+ */
+export interface ProductListingRules {
+  currencies: readonly string[]
+  tags: ProductTagRules
+  variations: ProductVariationLimits
+}
+
+const DEFAULT_TAG_RULES: ProductTagRules = {
+  min: MIN_PRODUCT_TAG_COUNT,
+  max: MAX_PRODUCT_TAG_COUNT,
+  maxLength: MAX_PRODUCT_TAG_LENGTH,
+}
 
 export type ProductFulfillmentChoice = "digital" | "ship" | "preserve"
 
@@ -222,7 +248,8 @@ export function formatProductTags(tags: string[]): string {
 
 export function addProductTags(
   currentTagsCsv: string,
-  input: string
+  input: string,
+  rules: Pick<ProductTagRules, "max" | "maxLength"> = DEFAULT_TAG_RULES
 ): ProductTagEditResult {
   const tags = parseProductTags(currentTagsCsv)
   const seen = new Set(tags)
@@ -244,11 +271,11 @@ export function addProductTags(
       rejected.duplicates.push(candidate)
       continue
     }
-    if (canonicalTag.length > MAX_PRODUCT_TAG_LENGTH) {
+    if (canonicalTag.length > rules.maxLength) {
       rejected.tooLong.push(candidate)
       continue
     }
-    if (tags.length >= MAX_PRODUCT_TAG_COUNT) {
+    if (tags.length >= rules.max) {
       rejected.tooMany.push(candidate)
       continue
     }
@@ -311,6 +338,8 @@ export function validateProductPublishForm(
     presetShippingConfig?: ShippingConfig
     preserveExistingFulfillment?: boolean
     skipShippingMeasurements?: boolean
+    /** The seller app's `config.listing`; left out, the ceilings. */
+    rules?: ProductListingRules
   }
 ): ProductPublishFormValidation {
   const errors: Partial<Record<ProductPublishFormField, string>> = {}
@@ -318,6 +347,7 @@ export function validateProductPublishForm(
   const currency =
     form.currency.trim().toUpperCase() || DEFAULT_PRODUCT_PRICE_CURRENCY
   const tags = parseProductTags(form.tags)
+  const tagRules = options.rules?.tags ?? DEFAULT_TAG_RULES
   const isDigital = form.format === "digital"
   const hasFixedShipping =
     !options.preserveExistingFulfillment &&
@@ -345,6 +375,13 @@ export function validateProductPublishForm(
       errors,
       "price",
       error instanceof Error ? error.message : "Price must be greater than zero"
+    )
+  }
+  if (options.rules && !options.rules.currencies.includes(currency)) {
+    addError(
+      errors,
+      "price",
+      `${currency} is not offered here. Choose another currency.`
     )
   }
 
@@ -388,6 +425,7 @@ export function validateProductPublishForm(
           ? undefined
           : form.shippingPricingMode,
         baseFormat: form.format,
+        limits: options.rules?.variations,
       }
     )
     if (variationError) addError(errors, "variations", variationError)
@@ -440,19 +478,21 @@ export function validateProductPublishForm(
     }
   }
 
-  if (tags.length < MIN_PRODUCT_TAG_COUNT) {
+  if (tags.length < tagRules.min) {
     addError(
       errors,
       "tags",
-      `Add at least ${MIN_PRODUCT_TAG_COUNT} distinct tags.`
+      tagRules.min === 1
+        ? "Add at least 1 tag."
+        : `Add at least ${tagRules.min} distinct tags.`
     )
-  } else if (tags.length > MAX_PRODUCT_TAG_COUNT) {
-    addError(errors, "tags", `Use ${MAX_PRODUCT_TAG_COUNT} tags or fewer.`)
-  } else if (tags.some((tag) => tag.length > MAX_PRODUCT_TAG_LENGTH)) {
+  } else if (tags.length > tagRules.max) {
+    addError(errors, "tags", `Use ${tagRules.max} tags or fewer.`)
+  } else if (tags.some((tag) => tag.length > tagRules.maxLength)) {
     addError(
       errors,
       "tags",
-      `Keep each tag to ${MAX_PRODUCT_TAG_LENGTH} characters or fewer.`
+      `Keep each tag to ${tagRules.maxLength} characters or fewer.`
     )
   }
 

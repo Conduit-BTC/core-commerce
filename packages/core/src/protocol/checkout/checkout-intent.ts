@@ -4,7 +4,10 @@ import type { CheckoutSource } from "./checkout-attribution"
 
 export const CHECKOUT_INTENT_MAX_FRAGMENT_BYTES = 8 * 1024
 export const CHECKOUT_INTENT_MAX_JSON_BYTES = 6 * 1024
+// Ceilings. A store may lower the item and per-line limits
+// (`checkout.limits`); the byte and total-unit limits are fixed.
 export const CHECKOUT_INTENT_MAX_ITEMS = 20
+export const CHECKOUT_INTENT_MAX_QUANTITY_PER_LINE = 99
 export const CHECKOUT_INTENT_MAX_UNITS = 100
 
 export type CheckoutIntentItem = {

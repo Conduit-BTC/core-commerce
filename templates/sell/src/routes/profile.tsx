@@ -18,7 +18,7 @@ import {
   useProfile,
   useUpdateProfile,
   type ProfileFormValues,
-  PROFILE_FIELD_MAX_LENGTHS,
+  config,
   EMPTY_PROFILE_FORM,
   profileFormToUpdatePayload,
   profileToFormValues,
@@ -577,7 +577,7 @@ function ProfilePage() {
                           }))
                         }
                         placeholder="Satoshi Nakamoto"
-                        maxLength={PROFILE_FIELD_MAX_LENGTHS.displayName}
+                        maxLength={config.profile.maxLengths.displayName}
                         className={cn(
                           REQUIRED_FIELDS.includes("displayName") &&
                             !form.displayName
@@ -597,7 +597,7 @@ function ProfilePage() {
                           setForm((prev) => ({ ...prev, name: e.target.value }))
                         }
                         placeholder="satoshi"
-                        maxLength={PROFILE_FIELD_MAX_LENGTHS.name}
+                        maxLength={config.profile.maxLengths.name}
                       />
                     </div>
 
@@ -623,7 +623,7 @@ function ProfilePage() {
                           }))
                         }
                         placeholder="Tell buyers about your store and what you sell"
-                        maxLength={PROFILE_FIELD_MAX_LENGTHS.about}
+                        maxLength={config.profile.maxLengths.about}
                       />
                     </div>
 
@@ -682,7 +682,7 @@ function ProfilePage() {
                           }))
                         }
                         placeholder="_@your-domain.com"
-                        maxLength={PROFILE_FIELD_MAX_LENGTHS.nip05}
+                        maxLength={config.profile.maxLengths.nip05}
                       />
                     </div>
 

@@ -59,13 +59,15 @@ export function createShippingRuleDraftWithIds(
   }
 }
 
+/** `currency` is the app's `listing.defaultCurrency`. */
 export function createShippingPolicyDraftWithIds(
-  newId: ShippingDraftIdSource
+  newId: ShippingDraftIdSource,
+  currency: string = DEFAULT_PRODUCT_PRICE_CURRENCY
 ): ShippingPolicyDraft {
   return {
     title: "Standard shipping",
     originCountry: "",
-    currency: DEFAULT_PRODUCT_PRICE_CURRENCY,
+    currency,
     domestic: {
       enabled: true,
       freeShippingThreshold: "",

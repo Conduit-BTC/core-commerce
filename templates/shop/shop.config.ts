@@ -62,6 +62,15 @@ const settings: ConduitSettingsInput = {
       // false: email required, phone optional.
       requirePhone: false,
     },
+    // Limits on a checkout link (a link from another site that fills the
+    // cart and opens checkout); a link over either is refused. The cart
+    // itself has no such limit.
+    limits: {
+      // Most products in one link: 1 to 20.
+      maxLines: 20,
+      // Most units of one product: 1 to 99.
+      maxQuantityPerLine: 99,
+    },
   },
   pricing: {
     // How old an exchange rate may be, in milliseconds, before prices
@@ -80,6 +89,64 @@ const settings: ConduitSettingsInput = {
     // paying at checkout stays. 0: off. A whole number from 0 up.
     lowStockBuffer: 0,
   },
+  shipping: {
+    // Countries checkout does not offer or accept, as uppercase ISO codes. The
+    // fourteen below are locked: no store ships to them, and core stops at
+    // start-up if one is missing. Add codes ("FR") to block more.
+    blockedCountries: [
+      "AF",
+      "BY",
+      "CU",
+      "ER",
+      "HT",
+      "IR",
+      "KP",
+      "RU",
+      "SD",
+      "SS",
+      "SY",
+      "TM",
+      "UA",
+      "YE",
+    ],
+    // The countries whose delivery addresses are checked strictly (postal
+    // code format, and against the state and city). Any other country only
+    // gets "Review it carefully before paying". Some of "US", "CA", "GB",
+    // "AU", "NZ" (the countries with postal data).
+    strictAddressCountries: ["US", "CA", "GB", "AU", "NZ"],
+  },
+  browse: {
+    // How many products and sellers a page shows at first, and how many more
+    // "Show more" adds: 1 to 100.
+    pageSizes: { products: 12, sellers: 12 },
+  },
+  search: {
+    // The shortest query searched on relays; a shorter one searches this
+    // device only. 2 to 10.
+    minRemoteQueryLength: 2,
+    // How many accounts one account search asks for, before the Merchants
+    // page removes sellers it already lists: profileResults to 24.
+    accountCandidateLimit: 20,
+    // Account suggestions shown: 1 to accountCandidateLimit.
+    profileResults: 5,
+  },
+  profile: {
+    // The longest value each profile field accepts, in characters. Each may
+    // be lowered, not raised: these are the most core allows.
+    maxLengths: {
+      name: 50,
+      displayName: 100,
+      about: 500,
+      nip05: 100,
+      lud16: 100,
+    },
+  },
+  messages: {
+    // The largest file a private message may attach, in bytes: 1024 to
+    // 8388608 (8 MiB, the most core allows; files from others are read up to
+    // it).
+    maxAttachmentBytes: 8_388_608,
+  },
   tips: {
     // Off: no "Leave a Tip" entry and no tip can be prepared. To turn tips
     // on, set enabled: true and say where tips go: the Lightning address
@@ -92,6 +159,11 @@ const settings: ConduitSettingsInput = {
     // The public note a signed-in shopper's tip posts (a public zap). Left
     // out, as here, it is "Supporting <app.name>.".
     // message: "Supporting My Shop.",
+    // The smallest tip, in sats: 1 to 100000000 (1 BTC).
+    minSats: 100,
+    // The amounts offered as buttons, in sats, in this order; the first is
+    // preselected. 1 to 6 different amounts, each at least minSats.
+    presetsSats: [111, 1_111, 11_111],
   },
 }
 

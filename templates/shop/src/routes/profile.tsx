@@ -10,7 +10,6 @@ import {
   useAuth,
   useProfile,
   useUpdateProfile,
-  PROFILE_FIELD_MAX_LENGTHS,
   type Profile,
   type ProfileFormValues,
 } from "@conduit/core"
@@ -514,7 +513,7 @@ function ProfilePage() {
                         }))
                       }
                       placeholder="satoshi"
-                      maxLength={PROFILE_FIELD_MAX_LENGTHS.name}
+                      maxLength={config.profile.maxLengths.name}
                     />
                   </div>
 
@@ -530,7 +529,7 @@ function ProfilePage() {
                         }))
                       }
                       placeholder="Satoshi Nakamoto"
-                      maxLength={PROFILE_FIELD_MAX_LENGTHS.displayName}
+                      maxLength={config.profile.maxLengths.displayName}
                     />
                   </div>
 
@@ -547,7 +546,7 @@ function ProfilePage() {
                         }))
                       }
                       placeholder="A short bio"
-                      maxLength={PROFILE_FIELD_MAX_LENGTHS.about}
+                      maxLength={config.profile.maxLengths.about}
                     />
                   </div>
 
@@ -595,7 +594,7 @@ function ProfilePage() {
                         }))
                       }
                       placeholder="_@your-domain.com"
-                      maxLength={PROFILE_FIELD_MAX_LENGTHS.nip05}
+                      maxLength={config.profile.maxLengths.nip05}
                     />
                   </div>
 

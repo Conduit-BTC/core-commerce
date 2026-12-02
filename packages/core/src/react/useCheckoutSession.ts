@@ -214,6 +214,8 @@ export function useCheckoutSession({
   const guestContactRequirements = {
     requirePhone: config.checkout.guest.requirePhone,
   }
+  // Destinations and address checks (config.shipping).
+  const shippingRules = config.shipping
   const signedOutVisitor =
     !authPending && !accountPubkey && authSignerReadiness === "disconnected"
   const isGuestCheckout = config.checkout.guest.enabled && signedOutVisitor
@@ -469,6 +471,7 @@ export function useCheckoutSession({
     payNowOffered,
     orderFirstOffered,
     guestContactRequirements,
+    shippingRules,
     isGuestCheckout,
     signInRequiredForCheckout,
     shouldContinueBuyerSession,

@@ -23,7 +23,7 @@ import {
   groupDiscoveredSellers,
   isSellerCatalogEvidenceIncomplete,
   isSellerDirectoryUnavailable,
-  ACCOUNT_SUGGESTION_LIMIT,
+  config,
   limitAccountMatches,
   getProductSourceRelayHintsByPubkey,
   getPagedMerchantPubkeys,
@@ -31,7 +31,6 @@ import {
   isRemoteMarketSearchEligible,
   MARKET_SEARCH_QUERY_POLICY,
 } from "@conduit/core"
-import { ACCOUNT_SEARCH_CANDIDATE_LIMIT } from "../lib/accountSearch"
 import { getMerchantIdentityView } from "../lib/marketBrowseModel"
 import { useMerchantIdentities } from "./useMerchantIdentities"
 import { useProgressiveProducts } from "./useProgressiveProducts"
@@ -205,7 +204,8 @@ export function useSellerDirectory(input: {
         ? []
         : getPagedMerchantPubkeys(
             sellerPubkeys,
-            input.visibleSellerCount ?? 12
+            input.visibleSellerCount ?? config.browse.pageSizes.sellers,
+            config.browse.pageSizes.sellers
           ),
     deferBackgroundHydration: input.hydrateSellerProfiles === false,
     backgroundHydrationPubkeys: [],
@@ -222,7 +222,10 @@ export function useSellerDirectory(input: {
   const accountSearch = useProfileSearch(query, {
     readScope: "public_feed",
     enabled: enabled && eligibleAuthorPubkeys !== undefined,
-    limit: ACCOUNT_SEARCH_CANDIDATE_LIMIT,
+    // More than the suggestions shown (`search.profileResults`): the
+    // Merchants page first removes accounts it already lists as sellers, and
+    // fetching only the display cap could leave "Other accounts" empty.
+    limit: config.search.accountCandidateLimit,
     settleMs: input.accountSearchSettleMs,
     accountPubkey: connected ? pubkey : null,
     authorPubkeys: eligibleAuthorPubkeys,
@@ -257,7 +260,7 @@ export function useSellerDirectory(input: {
     () =>
       limitAccountMatches(
         excludeDiscoveredSellers(accountSearch.data?.matches ?? [], sellers),
-        ACCOUNT_SUGGESTION_LIMIT
+        config.search.profileResults
       ),
     [accountSearch.data, sellers]
   )
@@ -287,7 +290,10 @@ export function useSellerDirectory(input: {
   const refreshFallback = fallbackQuery.refetch
   const refreshAccountSearch = accountSearch.refetch
   const retry = useCallback(() => {
-    const remoteSearchEligible = isRemoteMarketSearchEligible(query)
+    const remoteSearchEligible = isRemoteMarketSearchEligible(
+      query,
+      config.search.minRemoteQueryLength
+    )
     if (input.fallbackNetworkEnabled && fallbackReady) void refreshFallback()
     else refreshCatalog()
     if (remoteSearchEligible) refreshAccountSearch()

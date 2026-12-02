@@ -549,3 +549,33 @@ export function buildProductFamilyChangePlan<
 
   return { desired, publish, remove }
 }
+
+const PRODUCT_D_TAG_SUFFIX_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"
+const PRODUCT_D_TAG_SUFFIX_LENGTH = 6
+
+/**
+ * The d-tag of a new product: its title as a lowercase slug ("product" when
+ * nothing is left), "-", and six random characters from 0-9 and a-z, drawn
+ * from the platform's cryptographic random source. Existing products keep
+ * their d-tag; this only names new ones.
+ */
+export function createProductDTag(
+  title: string,
+  randomBytes: (length: number) => Uint8Array = (length) =>
+    crypto.getRandomValues(new Uint8Array(length))
+): string {
+  const slug = title
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+  let suffix = ""
+  while (suffix.length < PRODUCT_D_TAG_SUFFIX_LENGTH) {
+    for (const byte of randomBytes(PRODUCT_D_TAG_SUFFIX_LENGTH)) {
+      // 252 = 7 × 36: dropping 252-255 keeps every character equally likely.
+      if (byte >= 252 || suffix.length === PRODUCT_D_TAG_SUFFIX_LENGTH) continue
+      suffix += PRODUCT_D_TAG_SUFFIX_ALPHABET[byte % 36]
+    }
+  }
+  return `${slug || "product"}-${suffix}`
+}

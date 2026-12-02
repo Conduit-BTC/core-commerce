@@ -74,7 +74,7 @@ function buildProjectTipRequest(input: {
   if (!senderPubkey || !/^[0-9a-f]{64}$/.test(senderPubkey)) {
     throw new Error("The tip signer is invalid.")
   }
-  validateProjectTipAmount(input.amountMsats / 1_000)
+  validateProjectTipAmount(input.amountMsats / 1_000, config.tips.minSats)
   if (!/^lnurl1[a-z0-9]+$/i.test(input.lnurl)) {
     throw new Error("The tip Lightning endpoint is invalid.")
   }
@@ -128,7 +128,10 @@ export async function prepareProjectTip(input: {
 }): Promise<PreparedProjectTip> {
   // The app's `tips` settings: off, no tip is prepared.
   const recipient = getProjectTipRecipient()
-  const amountMsats = validateProjectTipAmount(input.amountSats)
+  const amountMsats = validateProjectTipAmount(
+    input.amountSats,
+    config.tips.minSats
+  )
   const metadata = await fetchLnurlPayMetadata(recipient.lightningAddress)
   validateProjectTipMetadata(metadata, amountMsats)
   const senderPubkey = await input.signer.getPublicKey()

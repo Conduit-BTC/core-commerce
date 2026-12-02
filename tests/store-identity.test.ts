@@ -104,6 +104,8 @@ describe("store identity settings", () => {
       lightningAddress: null,
       recipientPubkey: null,
       message: "Supporting My Shop.",
+      minSats: 100,
+      presetsSats: [111, 1_111, 11_111],
     })
     expect(JSON.stringify(resolved)).not.toMatch(/conduit/i)
 
@@ -436,6 +438,11 @@ describe("store identity settings", () => {
     expect(
       defineConduitConfig({ network, tips: { ...conduitTips, enabled: false } })
         .tips
-    ).toEqual({ ...conduitTips, enabled: false })
+    ).toEqual({
+      ...conduitTips,
+      enabled: false,
+      minSats: 100,
+      presetsSats: [111, 1_111, 11_111],
+    })
   })
 })

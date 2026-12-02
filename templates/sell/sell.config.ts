@@ -66,6 +66,75 @@ const settings: ConduitSettingsInput = {
     // A whole number from 0 up.
     lowStockWarning: 5,
   },
+  listing: {
+    // The price currencies the product and shipping editors offer, in this
+    // order: some of "SATS", "USD", "AUD", "BRL", "CAD", "CHF", "CNY", "CZK",
+    // "DKK", "EUR", "GBP", "HKD", "HUF", "IDR", "ILS", "INR", "ISK", "JPY",
+    // "KRW", "MXN", "MYR", "NOK", "NZD", "PHP", "PLN", "RON", "SEK", "SGD",
+    // "THB", "TRY", "ZAR". A listing priced in a currency left out can not be
+    // published again until its currency is changed. Left out, as here: all.
+    // currencies: ["SATS", "USD", "EUR"],
+    // The currency new products and shipping policies start in; one of
+    // currencies.
+    defaultCurrency: "USD",
+    tags: {
+      // Fewest distinct tags to publish: 0 to max.
+      min: 3,
+      // Most tags: 1 to 24.
+      max: 24,
+      // Longest tag, in characters: 1 to 40.
+      maxLength: 40,
+      // The tag count the editor suggests, within min to max.
+      recommended: { min: 5, max: 12 },
+    },
+    variations: {
+      // Most options (size, colour, ...) per listing: 1 to 3.
+      maxAxes: 3,
+      // Most combinations of option values, and values per option: 1 to 64.
+      maxCombinations: 64,
+      // Longest option value, in characters: 1 to 40.
+      maxValueLength: 40,
+    },
+  },
+  shipping: {
+    // Countries the shipping editors do not offer, as uppercase ISO codes. The
+    // fourteen below are locked: no store ships to them, and core stops at
+    // start-up if one is missing. Add codes ("FR") to block more.
+    blockedCountries: [
+      "AF",
+      "BY",
+      "CU",
+      "ER",
+      "HT",
+      "IR",
+      "KP",
+      "RU",
+      "SD",
+      "SS",
+      "SY",
+      "TM",
+      "UA",
+      "YE",
+    ],
+    // (strictAddressCountries is the shop's; this app ignores it.)
+  },
+  profile: {
+    // The longest value each profile field accepts, in characters. Each may
+    // be lowered, not raised: these are the most core allows.
+    maxLengths: {
+      name: 50,
+      displayName: 100,
+      about: 500,
+      nip05: 100,
+      lud16: 100,
+    },
+  },
+  messages: {
+    // The largest file a private message may attach, in bytes: 1024 to
+    // 8388608 (8 MiB, the most core allows; files from others are read up to
+    // it).
+    maxAttachmentBytes: 8_388_608,
+  },
   tips: {
     // Off: no "Leave a Tip" entry and no tip can be prepared. To turn tips
     // on, set enabled: true and say where tips go: the Lightning address
@@ -78,6 +147,11 @@ const settings: ConduitSettingsInput = {
     // The public note a signed-in shopper's tip posts (a public zap). Left
     // out, as here, it is "Supporting <app.name>.".
     // message: "Supporting My Shop.",
+    // The smallest tip, in sats: 1 to 100000000 (1 BTC).
+    minSats: 100,
+    // The amounts offered as buttons, in sats, in this order; the first is
+    // preselected. 1 to 6 different amounts, each at least minSats.
+    presetsSats: [111, 1_111, 11_111],
   },
 }
 

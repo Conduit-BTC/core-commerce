@@ -25,6 +25,7 @@ import {
   type OrderQueueTab,
   type MerchantInvoiceActionSource,
   INVOICE_CURRENCY_OPTIONS,
+  ORDER_NOTE_MAX_LENGTH,
   type AcceptedOrderNotice,
   useMerchantOrder,
   useMerchantOrderActions,
@@ -1563,7 +1564,7 @@ function OrdersWorkspace() {
                                     </Label>
                                     <Input
                                       id="shipping-additional-notes"
-                                      maxLength={2000}
+                                      maxLength={ORDER_NOTE_MAX_LENGTH}
                                       value={shippingNote}
                                       onChange={(event) =>
                                         setShippingNote(event.target.value)

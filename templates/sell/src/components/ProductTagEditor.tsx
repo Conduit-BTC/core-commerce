@@ -2,12 +2,9 @@ import {
   getProductTagSuggestions,
   type ProductTagCatalogEntry,
   addProductTags,
+  config,
   formatProductTags,
-  MAX_PRODUCT_TAG_COUNT,
-  MAX_PRODUCT_TAG_LENGTH,
   parseProductTags,
-  RECOMMENDED_MAX_PRODUCT_TAG_COUNT,
-  RECOMMENDED_MIN_PRODUCT_TAG_COUNT,
   removeProductTagAtIndex,
 } from "@conduit/core"
 import {
@@ -52,6 +49,8 @@ export function ProductTagEditor({
   errorMessage,
   placeholder = "Add tag",
 }: ProductTagEditorProps) {
+  // The app's `listing.tags` rules.
+  const tagRules = config.listing.tags
   const inputRef = useRef<HTMLInputElement>(null)
   const isComposingRef = useRef(false)
   const isSelectingSuggestionRef = useRef(false)
@@ -97,7 +96,7 @@ export function ProductTagEditor({
   }, [popupOpen, suggestions])
 
   function commitTags(input: string): void {
-    const result = addProductTags(value, input)
+    const result = addProductTags(value, input, config.listing.tags)
     const nextValue = formatProductTags(result.tags)
     const nextFeedback = getProductTagEditFeedback(result)
 
@@ -176,7 +175,7 @@ export function ProductTagEditor({
     const pasted = event.clipboardData.getData("text")
     if (
       !pasted.includes(",") &&
-      `${draft}${pasted}`.trim().length <= MAX_PRODUCT_TAG_LENGTH
+      `${draft}${pasted}`.trim().length <= config.listing.tags.maxLength
     ) {
       return
     }
@@ -390,11 +389,11 @@ export function ProductTagEditor({
       )}
       <div id={hintId} className="text-xs leading-5 text-[var(--text-muted)]">
         Tags organize your store categories and help buyers search. Reuse a
-        consistent strategy across listings. Minimum 3; aim for{" "}
-        {RECOMMENDED_MIN_PRODUCT_TAG_COUNT}–{RECOMMENDED_MAX_PRODUCT_TAG_COUNT}.{" "}
-        {tags.length}/{MAX_PRODUCT_TAG_COUNT} tags used,{" "}
-        {MAX_PRODUCT_TAG_LENGTH} characters max each. Press comma, Enter, or
-        Add.
+        consistent strategy across listings.{" "}
+        {tagRules.min > 0 ? `Minimum ${tagRules.min}; aim` : "Aim"} for{" "}
+        {tagRules.recommended.min}–{tagRules.recommended.max}. {tags.length}/
+        {tagRules.max} tags used, {tagRules.maxLength} characters max each.
+        Press comma, Enter, or Add.
       </div>
     </div>
   )

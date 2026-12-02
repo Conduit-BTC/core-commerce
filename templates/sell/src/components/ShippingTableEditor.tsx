@@ -1,7 +1,9 @@
 import { Plus, Trash2 } from "lucide-react"
 import {
   SHIPPING_COUNTRIES,
+  config,
   createShippingRuleDraft,
+  shippingCountriesExcept,
   type ShippingTableDraft,
   US_LISTING_AREA_STATES,
   type ShippingWeightUnit,
@@ -134,9 +136,14 @@ export function ShippingTableEditor({
                         <Combobox
                           id={`${rule.id}-country`}
                           value={country}
-                          options={countries.filter(
-                            (entry) => entry.value !== originCountry
-                          )}
+                          options={shippingCountriesExcept(
+                            config.shipping.blockedCountries
+                          )
+                            .filter(({ code }) => code !== originCountry)
+                            .map(({ code, name }) => ({
+                              value: code,
+                              label: name,
+                            }))}
                           placeholder="Choose country"
                           searchPlaceholder="Search countries"
                           onValueChange={(value) =>

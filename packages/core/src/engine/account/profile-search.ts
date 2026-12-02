@@ -47,7 +47,6 @@ import {
   planProfileSearchRelayUrls,
   PROFILE_SEARCH_DEFAULT_LIMIT,
   PROFILE_SEARCH_MAX_RELAYS,
-  PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH,
   PROFILE_SEARCH_MIN_QUERY_LENGTH,
   rankProfileSearchMatches,
   resolveProfileSearchEvidence,
@@ -541,7 +540,8 @@ export async function searchNetworkProfiles(
     return emptyResult(query)
   }
 
-  if (normalizedQuery.length < PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH) {
+  // The app's `search.minRemoteQueryLength` (2 or more).
+  if (normalizedQuery.length < config.search.minRemoteQueryLength) {
     return emptyResult(query)
   }
   const authorPubkeys = normalizeProfileSearchAuthors(input.authorPubkeys)

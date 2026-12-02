@@ -141,8 +141,117 @@ describe("store settings", () => {
   const merchantB = "0123456789abcdef".repeat(4)
   type StoreSettings = Pick<
     ReturnType<typeof defineConduitConfig>,
-    "app" | "catalog" | "checkout" | "tips" | "pricing" | "inventory"
+    | "app"
+    | "catalog"
+    | "checkout"
+    | "tips"
+    | "pricing"
+    | "inventory"
+    | "listing"
+    | "shipping"
+    | "browse"
+    | "search"
+    | "profile"
+    | "messages"
   >
+  const pickSettings = (
+    resolved: ReturnType<typeof defineConduitConfig>
+  ): StoreSettings => ({
+    app: resolved.app,
+    catalog: resolved.catalog,
+    checkout: resolved.checkout,
+    tips: resolved.tips,
+    pricing: resolved.pricing,
+    inventory: resolved.inventory,
+    listing: resolved.listing,
+    shipping: resolved.shipping,
+    browse: resolved.browse,
+    search: resolved.search,
+    profile: resolved.profile,
+    messages: resolved.messages,
+  })
+  const allCurrencies = [
+    "SATS",
+    "USD",
+    "AUD",
+    "BRL",
+    "CAD",
+    "CHF",
+    "CNY",
+    "CZK",
+    "DKK",
+    "EUR",
+    "GBP",
+    "HKD",
+    "HUF",
+    "IDR",
+    "ILS",
+    "INR",
+    "ISK",
+    "JPY",
+    "KRW",
+    "MXN",
+    "MYR",
+    "NOK",
+    "NZD",
+    "PHP",
+    "PLN",
+    "RON",
+    "SEK",
+    "SGD",
+    "THB",
+    "TRY",
+    "ZAR",
+  ]
+  const lockedCountries = [
+    "AF",
+    "BY",
+    "CU",
+    "ER",
+    "HT",
+    "IR",
+    "KP",
+    "RU",
+    "SD",
+    "SS",
+    "SY",
+    "TM",
+    "UA",
+    "YE",
+  ]
+  const defaultPolicyGroups = {
+    listing: {
+      currencies: allCurrencies,
+      defaultCurrency: "USD",
+      tags: {
+        min: 3,
+        max: 24,
+        maxLength: 40,
+        recommended: { min: 5, max: 12 },
+      },
+      variations: { maxAxes: 3, maxCombinations: 64, maxValueLength: 40 },
+    },
+    shipping: {
+      blockedCountries: lockedCountries,
+      strictAddressCountries: ["US", "CA", "GB", "AU", "NZ"],
+    },
+    browse: { pageSizes: { products: 12, sellers: 12 } },
+    search: {
+      minRemoteQueryLength: 2,
+      accountCandidateLimit: 20,
+      profileResults: 5,
+    },
+    profile: {
+      maxLengths: {
+        name: 50,
+        displayName: 100,
+        about: 500,
+        nip05: 100,
+        lud16: 100,
+      },
+    },
+    messages: { maxAttachmentBytes: 8_388_608 },
+  }
 
   test("every setting has a neutral default", () => {
     const expected: StoreSettings = {
@@ -159,15 +268,19 @@ describe("store settings", () => {
         flows: ["pay_now", "order_first"],
         guest: { enabled: true, requirePhone: false },
         underpaymentTolerancePercent: 10,
+        limits: { maxLines: 20, maxQuantityPerLine: 99 },
       },
       tips: {
         enabled: false,
         lightningAddress: null,
         recipientPubkey: null,
         message: "Supporting My Shop.",
+        minSats: 100,
+        presetsSats: [111, 1_111, 11_111],
       },
       pricing: { rateMaxAgeMs: 300_000 },
       inventory: { lowStockBuffer: 0, lowStockWarning: 5 },
+      ...defaultPolicyGroups,
     }
     for (const resolved of [
       defineConduitConfig({ network }),
@@ -179,18 +292,17 @@ describe("store settings", () => {
         tips: {},
         pricing: {},
         inventory: {},
+        listing: { tags: { recommended: {} }, variations: {} },
+        shipping: {},
+        browse: { pageSizes: {} },
+        search: {},
+        profile: { maxLengths: {} },
+        messages: {},
       }),
       firstParty(),
       firstParty({ settings: {} }),
     ]) {
-      expect({
-        app: resolved.app,
-        catalog: resolved.catalog,
-        checkout: resolved.checkout,
-        tips: resolved.tips,
-        pricing: resolved.pricing,
-        inventory: resolved.inventory,
-      }).toEqual(expected)
+      expect(pickSettings(resolved)).toEqual(expected)
     }
   })
 
@@ -205,10 +317,28 @@ describe("store settings", () => {
         flows: ["order_first", "order_first"],
         guest: { enabled: false, requirePhone: true },
         underpaymentTolerancePercent: 2.5,
+        limits: { maxLines: 5, maxQuantityPerLine: 10 },
       },
-      tips: { enabled: false },
+      tips: { enabled: false, minSats: 500, presetsSats: [5_000, 500] },
       pricing: { rateMaxAgeMs: 60_000 },
       inventory: { lowStockBuffer: 3, lowStockWarning: 0 },
+      listing: {
+        currencies: ["EUR", "SATS"],
+        tags: { min: 1, max: 8, maxLength: 20 },
+        variations: { maxAxes: 2, maxCombinations: 16, maxValueLength: 12 },
+      },
+      shipping: {
+        blockedCountries: [...lockedCountries, "FR"],
+        strictAddressCountries: ["US"],
+      },
+      browse: { pageSizes: { products: 24, sellers: 6 } },
+      search: {
+        minRemoteQueryLength: 3,
+        accountCandidateLimit: 10,
+        profileResults: 3,
+      },
+      profile: { maxLengths: { about: 280 } },
+      messages: { maxAttachmentBytes: 1_048_576 },
     } as const
     const expected: StoreSettings = {
       app: {
@@ -228,26 +358,53 @@ describe("store settings", () => {
         flows: ["order_first"],
         guest: { enabled: false, requirePhone: true },
         underpaymentTolerancePercent: 2.5,
+        limits: { maxLines: 5, maxQuantityPerLine: 10 },
       },
       tips: {
         enabled: false,
         lightningAddress: null,
         recipientPubkey: null,
         message: "Supporting Corner Shop.",
+        minSats: 500,
+        presetsSats: [5_000, 500],
       },
       pricing: { rateMaxAgeMs: 60_000 },
       inventory: { lowStockBuffer: 3, lowStockWarning: 0 },
+      listing: {
+        currencies: ["EUR", "SATS"],
+        // USD is not offered: new listings start in the first currency.
+        defaultCurrency: "EUR",
+        // The suggested 5-12 moves inside the narrower 1-8.
+        tags: {
+          min: 1,
+          max: 8,
+          maxLength: 20,
+          recommended: { min: 5, max: 8 },
+        },
+        variations: { maxAxes: 2, maxCombinations: 16, maxValueLength: 12 },
+      },
+      shipping: {
+        blockedCountries: [...lockedCountries, "FR"],
+        strictAddressCountries: ["US"],
+      },
+      browse: { pageSizes: { products: 24, sellers: 6 } },
+      search: {
+        minRemoteQueryLength: 3,
+        accountCandidateLimit: 10,
+        profileResults: 3,
+      },
+      profile: {
+        maxLengths: {
+          name: 50,
+          displayName: 100,
+          about: 280,
+          nip05: 100,
+          lud16: 100,
+        },
+      },
+      messages: { maxAttachmentBytes: 1_048_576 },
     }
-    const pick = (
-      resolved: ReturnType<typeof defineConduitConfig>
-    ): StoreSettings => ({
-      app: resolved.app,
-      catalog: resolved.catalog,
-      checkout: resolved.checkout,
-      tips: resolved.tips,
-      pricing: resolved.pricing,
-      inventory: resolved.inventory,
-    })
+    const pick = pickSettings
     expect(pick(defineConduitConfig({ network, ...settings }))).toEqual(
       expected
     )
@@ -400,6 +557,138 @@ describe("store settings", () => {
       pricing: { rateMaxAgeMs: 45_000 },
       inventory: { lowStockBuffer: 2, lowStockWarning: 5 },
     })
+  })
+  test("config C3: each policy key throws past its range or ceiling, naming the key; never clamped", () => {
+    const define = (settings: unknown) =>
+      defineConduitConfig({
+        network,
+        ...(settings as Partial<Parameters<typeof defineConduitConfig>[0]>),
+      })
+    const prefix = "@conduit/core config:"
+    const whole = (key: string, min: number, max: number, value: unknown) =>
+      `${prefix} ${key} must be a whole number from ${min} to ${max}, not ${JSON.stringify(value)}.`
+    const cases: Array<[unknown, string]> = [
+      [{ tips: { minSats: 0 } }, whole("tips.minSats", 1, 100_000_000, 0)],
+      [
+        { tips: { minSats: 200, presetsSats: [150] } },
+        whole("tips.presetsSats[0]", 200, 100_000_000, 150),
+      ],
+      [
+        { tips: { presetsSats: [] } },
+        `${prefix} tips.presetsSats must list 1 to 6 different amounts, not [].`,
+      ],
+      [
+        { tips: { presetsSats: [200, 200] } },
+        `${prefix} tips.presetsSats must list 1 to 6 different amounts, not [200,200].`,
+      ],
+      [
+        { checkout: { limits: { maxLines: 21 } } },
+        whole("checkout.limits.maxLines", 1, 20, 21),
+      ],
+      [
+        { checkout: { limits: { maxQuantityPerLine: 100 } } },
+        whole("checkout.limits.maxQuantityPerLine", 1, 99, 100),
+      ],
+      [
+        { listing: { currencies: ["USD", "XYZ"] } },
+        `${prefix} listing.currencies[1] must be one of the supported price currencies (${allCurrencies.join(", ")}), not "XYZ".`,
+      ],
+      [
+        { listing: { currencies: [] } },
+        `${prefix} listing.currencies must be a non-empty list of the supported price currencies (${allCurrencies.join(", ")}).`,
+      ],
+      [
+        { listing: { currencies: ["EUR"], defaultCurrency: "USD" } },
+        `${prefix} listing.defaultCurrency must be one of listing.currencies (EUR), not "USD".`,
+      ],
+      [
+        { listing: { tags: { max: 25 } } },
+        whole("listing.tags.max", 1, 24, 25),
+      ],
+      [
+        { listing: { tags: { max: 4, min: 5 } } },
+        whole("listing.tags.min", 0, 4, 5),
+      ],
+      [
+        { listing: { tags: { maxLength: 41 } } },
+        whole("listing.tags.maxLength", 1, 40, 41),
+      ],
+      [
+        { listing: { tags: { recommended: { min: 2 } } } },
+        whole("listing.tags.recommended.min", 3, 24, 2),
+      ],
+      [
+        { listing: { variations: { maxAxes: 4 } } },
+        whole("listing.variations.maxAxes", 1, 3, 4),
+      ],
+      [
+        { listing: { variations: { maxCombinations: 65 } } },
+        whole("listing.variations.maxCombinations", 1, 64, 65),
+      ],
+      [
+        { listing: { variations: { maxValueLength: 41 } } },
+        whole("listing.variations.maxValueLength", 1, 40, 41),
+      ],
+      [
+        { shipping: { blockedCountries: ["FR"] } },
+        `${prefix} shipping.blockedCountries must keep the locked countries ${lockedCountries.join(" ")}; missing ${lockedCountries.join(" ")}. Add codes to block more; the locked ones can not be removed.`,
+      ],
+      [
+        { shipping: { blockedCountries: [...lockedCountries, "fr"] } },
+        `${prefix} shipping.blockedCountries[14] must be one of uppercase ISO country codes such as "FR", not "fr".`,
+      ],
+      [
+        { shipping: { strictAddressCountries: ["US", "DE"] } },
+        `${prefix} shipping.strictAddressCountries[1] must be one of the countries with postal data (US, CA, GB, AU, NZ), not "DE".`,
+      ],
+      [
+        { browse: { pageSizes: { products: 0 } } },
+        whole("browse.pageSizes.products", 1, 100, 0),
+      ],
+      [
+        { browse: { pageSizes: { sellers: 101 } } },
+        whole("browse.pageSizes.sellers", 1, 100, 101),
+      ],
+      [
+        { search: { minRemoteQueryLength: 1 } },
+        whole("search.minRemoteQueryLength", 2, 10, 1),
+      ],
+      [
+        { search: { accountCandidateLimit: 25 } },
+        whole("search.accountCandidateLimit", 1, 24, 25),
+      ],
+      [
+        { search: { accountCandidateLimit: 4, profileResults: 5 } },
+        whole("search.profileResults", 1, 4, 5),
+      ],
+      [
+        { profile: { maxLengths: { about: 501 } } },
+        whole("profile.maxLengths.about", 1, 500, 501),
+      ],
+      [
+        { messages: { maxAttachmentBytes: 8_388_609 } },
+        whole("messages.maxAttachmentBytes", 1024, 8_388_608, 8_388_609),
+      ],
+    ]
+    for (const [settings, message] of cases) {
+      expect(() => define(settings)).toThrow(message)
+    }
+    // The ceilings themselves are accepted.
+    expect(
+      pickSettings(
+        define({
+          checkout: { limits: { maxLines: 20, maxQuantityPerLine: 99 } },
+          tips: { minSats: 100_000_000, presetsSats: [100_000_000] },
+        })
+      ).checkout.limits
+    ).toEqual({ maxLines: 20, maxQuantityPerLine: 99 })
+    // Unset presets keep the defaults at or above a raised minimum.
+    expect(define({ tips: { minSats: 1_000 } }).tips.presetsSats).toEqual([
+      1_111, 11_111,
+    ])
+    expect(define({ tips: { minSats: 50_000 } }).tips.presetsSats).toEqual([
+      50_000,
+    ])
   })
 })
 
