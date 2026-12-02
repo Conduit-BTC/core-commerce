@@ -226,7 +226,6 @@ export {
   claimOrderLifecyclePrivateFallbackPayment,
   claimOrderLifecycleUpdatedAddressPayment,
   claimOrderPaymentProofDelivery,
-  createOrderLifecycle,
   fenceClaimedOrderLifecyclePaymentAuthority,
   getOrderLifecycle,
   listOrderLifecycles,

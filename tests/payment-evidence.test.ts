@@ -60,6 +60,7 @@ import {
   bolt11PaymentSecretField,
   makeSignedBolt11Fixture,
 } from "./support/signed-bolt11-fixture"
+import { makeZapReceiptFixture } from "./support/zap-receipt-fixture"
 
 const testDb = new ConduitDB(`payment-evidence-${crypto.randomUUID()}`, {
   indexedDB,
@@ -905,7 +906,13 @@ describe("the buyer's record: payment_secret where its own payment is recorded w
 
   it("recovery after the wallet reported success: the same check", async () => {
     const { invoice, paymentHash, preimage } = paidInvoice(21)
-    const good = await seed()
+    // The record holds the invoice handed to the wallet (money-path batch 35).
+    const handedOff = {
+      invoiceStatus: "received",
+      paymentStatus: "paying",
+      invoice,
+    } as const
+    const good = await seed(handedOff)
     await recordOrderPaymentWalletSuccessRecovery(good.orderId, {
       proofDeliveryStatus: "pending",
       invoice,
@@ -915,7 +922,7 @@ describe("the buyer's record: payment_secret where its own payment is recorded w
     expect((await stored(good.orderId))?.paymentStatus).toBe("paid")
     expect((await stored(good.orderId))?.paymentEvidence).toBe("payment_secret")
 
-    const wrong = await seed()
+    const wrong = await seed(handedOff)
     await recordOrderPaymentWalletSuccessRecovery(wrong.orderId, {
       proofDeliveryStatus: "pending",
       invoice,
@@ -984,17 +991,20 @@ describe("the buyer's record: payment_secret where its own payment is recorded w
     expect((await stored(reported.orderId))?.paymentStatus).toBe("paid")
     expect((await stored(reported.orderId))?.paymentEvidence).toBeUndefined()
 
+    const zap = makeZapReceiptFixture(merchant)
     const zapped = await seed({
+      checkoutMode: "public_zap",
+      publicZapSigner: "shopper",
       invoiceStatus: "received",
       paymentStatus: "paying",
-      invoice,
-      zapRequestId: "f".repeat(64),
+      zapReceiptStatus: "waiting",
+      ...zap.record,
     })
     expect(
       (
         await recordObservedOrderPaymentReceipt(zapped.orderId, {
-          zapRequestId: "f".repeat(64),
-          zapReceiptId: "d".repeat(64),
+          zapRequestId: zap.record.zapRequestId,
+          zapReceipt: zap.receipt,
           proofDeliveryStatus: "sent",
         })
       ).status

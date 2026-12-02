@@ -3,7 +3,7 @@ import {
   decodeLightningInvoicePaymentHash,
   isValidLud16Address,
   normalizeLightningInvoice,
-  type OrderLifecyclePhase,
+  validateZapReceiptEvent,
   type StoredPaymentAttempt,
   type OrderLifecycle,
   type OrderPaymentTarget,
@@ -17,6 +17,7 @@ import {
   hasEffectiveMerchantInvoiceReopenEvidence,
   ORDER_PAYMENT_CLAIM_LEASE_MS,
   ORDER_PROOF_DELIVERY_CLAIM_LEASE_MS,
+  getOrderPaymentClaimLeaseExpiresAt,
   LEGACY_ORDER_PAYMENT_RECOVERY_GRACE_MS,
   ORDER_PAYMENT_INTERRUPTED_BEFORE_WALLET_ERROR,
   ORDER_PAYMENT_INTERRUPTED_AFTER_WALLET_ERROR,
@@ -49,8 +50,10 @@ import {
 import {
   getPaymentSecretEvidence,
   getRecoveredPaymentSecret,
+  hasPublicReceiptContext,
   hasUnclearInvoice,
 } from "../../protocol/checkout/order-payment-rules"
+import type { SignedPublicNostrEvent } from "../../protocol/kernel"
 import { validateLightningInvoiceForPayment } from "../../engine/wallet/lightning-network"
 import { createRetainedSelectedProfileContext } from "../../engine/account/profile-cache"
 import { readStoredProfiles } from "./profile-repository"
@@ -65,33 +68,6 @@ import { readStoredProfiles } from "./profile-repository"
  * Privacy: callers must never forward sensitive fields (invoice, preimage,
  * shipping address, contact note) to telemetry. This module performs no logging.
  */
-
-type CreateOrderLifecycleInput = Omit<
-  OrderLifecycle,
-  "createdAt" | "updatedAt" | "phase"
-> & {
-  createdAt?: number
-  phase?: OrderLifecyclePhase
-}
-
-/**
- * Insert (or overwrite) a lifecycle record. Idempotent by `orderId`: re-running
- * checkout recovery for the same order updates the existing record rather than
- * creating a duplicate.
- */
-export async function createOrderLifecycle(
-  input: CreateOrderLifecycleInput
-): Promise<OrderLifecycle> {
-  const now = Date.now()
-  const record: OrderLifecycle = {
-    ...input,
-    phase: input.phase ?? deriveOrderLifecyclePhase(input),
-    createdAt: input.createdAt ?? now,
-    updatedAt: now,
-  }
-  await db.orderLifecycles.put(record)
-  return record
-}
 
 export async function getOrderLifecycle(
   orderId: string
@@ -733,6 +709,16 @@ export async function patchClaimedOrderLifecyclePayment(
       },
       now
     )
+    // The owner marks paid only with the wallet's result: the invoice it
+    // paid and the secret it returned (checked against the invoice where the
+    // proof is built; a value that does not check still means the wallet paid).
+    if (
+      updated.paymentStatus === "paid" &&
+      lifecycle.paymentStatus !== "paid" &&
+      (!updated.invoice || !updated.preimage)
+    ) {
+      return { status: "claim_mismatch", lifecycle }
+    }
     await db.orderLifecycles.put(updated)
     return { status: "patched", lifecycle: updated }
   })
@@ -799,12 +785,16 @@ export async function renewOrderLifecyclePaymentClaim(
   return patchClaimedOrderLifecyclePayment(orderId, paymentClaimId, {})
 }
 
-/** Exact NIP-57 evidence is authoritative and supersedes any in-flight owner. */
+/**
+ * Exact NIP-57 evidence is authoritative and supersedes any in-flight owner.
+ * The receipt is checked here against the record's own zap request, invoice,
+ * amount, LNURL and receipt signer, not only by the observer that found it.
+ */
 export async function recordObservedOrderPaymentReceipt(
   orderId: string,
   input: {
     zapRequestId: string
-    zapReceiptId: string
+    zapReceipt: SignedPublicNostrEvent
     proofDeliveryStatus: "pending" | "retry_needed" | "sent"
     proofDeliveryClaimId?: string
   }
@@ -814,6 +804,24 @@ export async function recordObservedOrderPaymentReceipt(
     if (!lifecycle) return { status: "missing", lifecycle: null }
     if (!input.zapRequestId || lifecycle.zapRequestId !== input.zapRequestId) {
       return { status: "request_mismatch", lifecycle }
+    }
+    if (
+      !hasPublicReceiptContext(lifecycle) ||
+      !validateZapReceiptEvent({
+        event: input.zapReceipt,
+        zapRequestId: lifecycle.zapRequestId,
+        requestCreatedAt: lifecycle.zapRequestCreatedAt,
+        recipientPubkey: lifecycle.merchantPubkey,
+        expectedAmountMsats: lifecycle.totalMsats,
+        expectedLnurl: lifecycle.zapLnurl,
+        expectedInvoice: lifecycle.invoice,
+        lnurlNostrPubkey: lifecycle.zapReceiptPubkey,
+        receiptNotAfterSeconds: Math.floor(
+          lifecycle.zapReceiptObservationDeadline / 1000
+        ),
+      })
+    ) {
+      return { status: "receipt_mismatch", lifecycle }
     }
 
     const now = Date.now()
@@ -854,7 +862,7 @@ export async function recordObservedOrderPaymentReceipt(
             }
           : {}),
         zapReceiptStatus: "observed",
-        zapReceiptId: input.zapReceiptId,
+        zapReceiptId: input.zapReceipt.id,
         lastError: undefined,
       },
       now
@@ -934,7 +942,10 @@ export async function recordOrderPaymentProofDelivery(
   })
 }
 
-/** Atomically acquire proof publication work across browser documents. */
+/**
+ * Atomically acquire proof publication work across browser documents. Only a
+ * paid order has a proof to send.
+ */
 export async function claimOrderPaymentProofDelivery(
   orderId: string,
   proofDeliveryClaimId: string,
@@ -946,6 +957,7 @@ export async function claimOrderPaymentProofDelivery(
     const normalizedClaimId = proofDeliveryClaimId.trim()
     if (
       !normalizedClaimId ||
+      lifecycle.paymentStatus !== "paid" ||
       lifecycle.proofDeliveryStatus === "sent" ||
       (lifecycle.proofDeliveryStatus === "pending" &&
         lifecycle.proofDeliveryClaimId !== normalizedClaimId &&
@@ -1141,18 +1153,19 @@ export async function claimExternalOrderPaymentProof(
       const admittedMerchantInvoice = merchantInvoice
         ? admitProjectedMerchantInvoice(lifecycle, merchantInvoice, now, true)
         : null
+      // The stored invoice, manual or the unclear attempt's own, must be a
+      // real invoice for this total whose hash is the one recorded, expired
+      // or not (a report has no expiry limit).
       const existingManualInvoiceIsAdmissible =
         !merchantInvoice &&
         !priorEvidence &&
         !!lifecycle.invoice &&
         (lifecycle.paymentStatus === "manual_required" ||
-          // The unclear attempt's own invoice, for this total, expired or
-          // not (as above: a manual invoice's report has no expiry limit).
-          (hasUnclearInvoice(lifecycle) &&
-            activeReplacementValidation?.ok === true &&
-            !!activeReplacementHash &&
-            activeReplacementHash.toLowerCase() ===
-              (lifecycle.paymentHash ?? activeReplacementHash).toLowerCase()))
+          hasUnclearInvoice(lifecycle)) &&
+        activeReplacementValidation?.ok === true &&
+        !!activeReplacementHash &&
+        activeReplacementHash.toLowerCase() ===
+          (lifecycle.paymentHash ?? activeReplacementHash).toLowerCase()
       const priorHistoryEntry = priorEvidence
         ? (lifecycle.priorExpiredManualInvoices ?? []).find(
             (entry) =>
@@ -1266,6 +1279,14 @@ export async function claimExternalOrderPaymentProof(
  * Recover after a wallet has returned success but a later local write failed.
  * The payment remains paid, its claim is released, and sent proof evidence is
  * never downgraded by the recovery path.
+ *
+ * The wallet's result counts only for the invoice this order handed to it:
+ * the claim recorded that invoice before the wallet call, and nothing that
+ * runs after (browser recovery marking it unclear, a payment report) removes
+ * it. Its claim may be gone by then, so no claim is required, and the state is
+ * not: a payment that went through stays recorded even on a cancelled order.
+ * A record without that invoice, or a result without a secret, is left as it
+ * is (the saved payment attempt still holds the result).
  */
 export async function recordOrderPaymentWalletSuccessRecovery(
   orderId: string,
@@ -1274,6 +1295,15 @@ export async function recordOrderPaymentWalletSuccessRecovery(
   return db.transaction("rw", db.orderLifecycles, async () => {
     const lifecycle = await db.orderLifecycles.get(orderId)
     if (!lifecycle) return { status: "missing", lifecycle: null }
+    if (
+      !input.preimage ||
+      !input.invoice ||
+      !lifecycle.invoice ||
+      normalizeLightningInvoice(lifecycle.invoice).toLowerCase() !==
+        normalizeLightningInvoice(input.invoice).toLowerCase()
+    ) {
+      return { status: "preserved", lifecycle }
+    }
     const now = Date.now()
     const hasLiveProofDeliveryClaim =
       !!lifecycle.proofDeliveryClaimId &&
@@ -1398,10 +1428,7 @@ export async function reconcileInterruptedOrderPayment(
       }
 
       const now = Date.now()
-      if (
-        typeof lifecycle.paymentClaimLeaseExpiresAt === "number" &&
-        lifecycle.paymentClaimLeaseExpiresAt > now
-      ) {
+      if (getOrderPaymentClaimLeaseExpiresAt(lifecycle) > now) {
         return { status: "claim_active", lifecycle }
       }
 
@@ -1528,7 +1555,15 @@ export async function reconcileInterruptedOrderPayment(
         return { status: "marked_ambiguous", lifecycle: ambiguous }
       }
 
-      return { status: "not_interrupted", lifecycle }
+      // Nothing to recover, but the expired claim is released so it no longer
+      // blocks the order; its status alone decides what may happen next.
+      const released = mergeOrderLifecyclePatch(
+        lifecycle,
+        { paymentClaimId: undefined },
+        now
+      )
+      await db.orderLifecycles.put(released)
+      return { status: "not_interrupted", lifecycle: released }
     }
   )
 }
@@ -1630,6 +1665,12 @@ export async function reconcileLegacyInterruptedOrderPayment(
             ),
             feeMsats: attempt.feeMsats,
             zapRequestId: attempt.zapRequestId,
+            ...(attempt.zapReceiptId
+              ? {
+                  zapReceiptId: attempt.zapReceiptId,
+                  zapReceiptStatus: "observed" as const,
+                }
+              : {}),
             lastError: undefined,
           },
           now
@@ -1660,13 +1701,15 @@ export async function reconcileLegacyInterruptedOrderPayment(
         return { status: "restored_paid", lifecycle: restored }
       }
 
+      // A private order older code marked paid stays paid: a buyer's payment
+      // report was saved this way (paid, proof pending, no secret), and paid
+      // is never turned back into payable, invoice or not.
       const publicZapSigner =
         lifecycle.publicZapSigner ??
         getOrderPublicZapSigner(lifecycle.checkoutMode)
       if (
         lifecycle.paymentStatus === "paid" &&
         lifecycle.proofDeliveryStatus === "pending" &&
-        !!lifecycle.invoice &&
         !publicZapSigner
       ) {
         const restored = mergeOrderLifecyclePatch(
@@ -1683,7 +1726,9 @@ export async function reconcileLegacyInterruptedOrderPayment(
         return { status: "restored_paid", lifecycle: restored }
       }
 
-      if (!lifecycle.invoice) {
+      // Only a payment that never got an invoice can be retried; a public zap
+      // already marked paid without one is held as unclear below instead.
+      if (!lifecycle.invoice && lifecycle.paymentStatus !== "paid") {
         const recovered = mergeOrderLifecyclePatch(
           lifecycle,
           {
@@ -1713,22 +1758,35 @@ export async function reconcileLegacyInterruptedOrderPayment(
   )
 }
 
+/** The fields an unfenced patch may write: none of them is payment state. */
+type OrderLifecycleNoticePatch = Partial<
+  Pick<OrderLifecycle, "checkoutRecoveryPending" | "deliveryNotice">
+>
+
 /**
- * Patch an existing lifecycle record. Recomputes `phase` from the merged status
- * fields unless the caller pins it explicitly (e.g. a `cancelled` transition).
- * No-op when the order is unknown locally.
+ * Patch the checkout recovery marker or the delivery notice of an existing
+ * record, in one transaction so a concurrent payment write is never lost.
+ * Payment, claim and phase fields go through the fenced writers above; any
+ * other key is dropped. No-op when the order is unknown locally.
  */
 export async function patchOrderLifecycle(
   orderId: string,
-  patch: Partial<Omit<OrderLifecycle, "orderId" | "createdAt">>
+  patch: OrderLifecycleNoticePatch
 ): Promise<OrderLifecycle | undefined> {
-  const existing = await db.orderLifecycles.get(orderId)
-  if (!existing) return undefined
-
-  const merged = mergeOrderLifecyclePatch(existing, patch)
-
-  await db.orderLifecycles.put(merged)
-  return merged
+  const allowed: OrderLifecycleNoticePatch = {}
+  if (Object.prototype.hasOwnProperty.call(patch, "checkoutRecoveryPending")) {
+    allowed.checkoutRecoveryPending = patch.checkoutRecoveryPending
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, "deliveryNotice")) {
+    allowed.deliveryNotice = patch.deliveryNotice
+  }
+  return db.transaction("rw", db.orderLifecycles, async () => {
+    const existing = await db.orderLifecycles.get(orderId)
+    if (!existing) return undefined
+    const merged = mergeOrderLifecyclePatch(existing, allowed)
+    await db.orderLifecycles.put(merged)
+    return merged
+  })
 }
 
 /**
