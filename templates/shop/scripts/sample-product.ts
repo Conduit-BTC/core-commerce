@@ -27,7 +27,7 @@ const event = finalizeEvent(
       // do not count). The page loads it from this host.
       [
         "image",
-        "https://images.unsplash.com/photo-1600267165477-6f0c7c77b0aa?auto=format&fit=crop&w=1200&q=60",
+        "https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=1200&q=60",
         "1200x800",
       ],
     ],
