@@ -7,26 +7,39 @@ app** (sellers publish products, handle orders, invoices, shipping and
 messages). Each starter is meant to be opened with a coding assistant and
 changed freely, without touching the commerce logic.
 
-## Status (2026-12-02)
+## Status (2026-12-03)
 
 **Private and pre-release. Not for production use by others yet.**
 
-- `@conduit-markets/core` 0.1.0 is packaged for npm (dist-tag `next`) but
-  **not published yet**. Generated projects depend on it from the npm
-  registry, so they install once it is published; until then
-  `bun run template:check` installs the packed tarball in its place (see
-  "Publish core" below).
-- The template inversion and 25 batches of fixes were merged on 2026-12-01
-  (#30 to #68, merge commit `591c43ba`). The templates are the source of the
-  screens; Conduit's own shop and seller app are the templates plus the
-  `conduit/` overlay. The former `apps/` folder is kept on the
-  `apps-archive` branch, and the stacked branches are kept for reference.
-- Batches 26 to 31 were merged on 2026-12-01 and 2026-12-02 (#72, #74, #75,
-  and #82, which carried #76 to #78). They close every open item from the
-  restructure. Batch 30 is the first database upgrade (version 2): a tab
-  left open on an older version shows "This page was updated in another
-  tab", and the profile cache keeps the newest 5,000 profiles. Dependency
-  pins #79 and #81 keep `bun audit` clean.
+- The first release is `@conduit-markets/core` 0.1.0 (MIT), packaged for npm
+  under the dist-tag `next` but **not published yet**. Generated projects
+  depend on it from the npm registry, so they install once it is published;
+  until then `bun run template:check` installs the packed tarball in its
+  place (see "Publish core" below).
+- Release scope (owner, 2026-12-02): only critical issues are fixed before
+  0.1.0, and fixes froze at batch 34. The remaining known issues wait until
+  after the release.
+- Merged since the last status: batches 32 to 34 (#84, #88, #89), which carry
+  out the owner's decisions of 2026-12-02; money-path batches 35 to 37 (#85
+  to #87), which close the money-path checklist apart from the seven
+  follow-ups they logged and one untested area (the payment automation
+  hook's render and routes); and the configuration pass, its design (#90)
+  and C1 to C5 (#91, #92, #94 to #96).
+- Configuration, first pass: store settings, relays and endpoints, and
+  integrator tuning (`advanced`) are typed keys, checked at start-up (a bad
+  value stops the app with one error listing every bad key) and listed with
+  their defaults and ranges in [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md)
+  (generated). Core names no Conduit relay or host, and the component kit no
+  Conduit wording; the templates name `relay.conduit.market` as their
+  default relay in their config file; Conduit's own values live in the
+  `conduit/` overlay.
+- Bun 1.3.5 everywhere: CI, the `@types/bun` version (#93) and the
+  development machine.
+- The templates are the source of the screens; Conduit's own shop and
+  seller app are the templates plus the `conduit/` overlay. The former
+  `apps/` folder is kept on the `apps-archive` branch. Batch 30 was the
+  first database upgrade (version 2): a tab left open on an older version
+  shows "This page was updated in another tab".
 - Verified with real Lightning payments on a local relay:
   - 2026-11-30, Conduit's apps: pay at checkout with a connected wallet, an
     outside-wallet payment reported by the buyer, order first, cancel and
@@ -35,20 +48,22 @@ changed freely, without touching the commerce logic.
     first, the seller's invoice confirmed paid automatically by the seller's
     wallet, stock set aside on accept and returned on cancel.
   - Every batch since runs the same order flow on a local relay with a
-    regtest invoice (stock 5 → 3).
-- Acceptance checks every order line against the signed listing price
-  (Devin's #59, ported in batch 24). The automatic payment check confirms
-  only invoices the seller created from their receiving wallet, which the
-  seller can send only after accepting the order.
+    regtest invoice (stock 5 → 3); the packaging PR ran it on a pair
+    installed from the packed core.
+- Acceptance checks every order line against the signed listing price, and
+  the seller's checks take shipping only from the seller's signed shipping
+  policy (C1); fixed per-listing and coordinated shipping are confirmed by
+  the seller by hand in 0.1.0. The automatic payment check confirms only
+  invoices the seller created from their receiving wallet, which the seller
+  can send only after accepting the order.
 - Open items:
   - [`docs/architecture/known-issues.md`](docs/architecture/known-issues.md):
-    63 open, 2 waiting for an owner decision.
+    49 open, 5 waiting for an owner decision. Three of the open ones need a
+    paid run.
   - [`docs/architecture/money-path-findings.md`](docs/architecture/money-path-findings.md):
-    33 open, none waiting for a decision.
-  - Both have summary tables at the top. The owner decided 16 open questions
-    on 2026-12-02 ([`decisions-log.md`](docs/architecture/decisions-log.md));
-    11 of them are work, listed as "Decided:" rows.
-  - More fixes and a security review come before any npm release.
+    8 open, none waiting for a decision.
+  - Both have summary tables at the top. The owner's decisions are in
+    [`decisions-log.md`](docs/architecture/decisions-log.md).
 - Conduit's apps are generated on demand: `bun run build:packages`, then
   `bun run conduit:build` writes them into `apps/` (ignored by git) and
   builds `apps/market/dist` and `apps/merchant/dist`. It refuses an
@@ -214,49 +229,26 @@ puts the monorepo `package.json` back.
 
 ## Roadmap
 
-Done by 2026-12-02: the inversion (the templates became the source;
+Done by 2026-12-03: the inversion (the templates became the source;
 `apps/` moved to the `apps-archive` branch), real-payment runs for both
-Conduit's apps and a generated pair, Devin's review of the whole stack, the
-price binding at acceptance, every restructure item (batches 26 to 31), the
-first database upgrade, and the owner's 16 decisions of 2026-12-02. Next,
-each batch is one PR off `main`, with an order run on a local relay:
+Conduit's apps and a generated pair, Devin's review of the whole stack,
+every restructure item (batches 26 to 31), the first database upgrade, the
+owner's decisions of 2026-12-02 (batches 32 to 34), the money-path
+checklist (batches 35 to 37), the configuration pass (C0 to C5) and the
+npm packaging. Next:
 
-1. **Batch 32, money and orders:**
-   - no second invoice while the first can still be paid (D1);
-   - a failed automatic "paid" message is retried as saved (D4);
-   - the wallet's own code on the "unclear" payment screen (D3);
-   - no price quote in order messages (D5);
-   - Orders says why a payment retry was blocked.
-2. **The money-path checklist** (`money-path-findings.md`, 30 items after
-   batch 32), in three batches:
-   - the buyer's payment record (13): every write that can mark an order
-     paid, or change who may pay it, checks its claim, its state and its
-     evidence;
-   - acceptance, inventory and what counts as paid (12): stock rows,
-     untracked stock, dropped publish and payment errors, order roles and
-     status, message checks, the invoice module, shipping amounts, the
-     published Lightning address;
-   - the five untested areas: the seller's order message, the
-     shipping-quote wire form, the order publishers and NIP-17 wrapping, the
-     shipping-policy pricing path, and payment automation across tabs.
-3. **Batch 33, shop and seller experience:**
-   - a Discard button for an unsent order (D8);
-   - a notice for a set-aside cart item (D9);
-   - the empty shop explains where to add sellers, and the list takes `npub`
-     keys (D10);
-   - neutral tip wording (D11) and the tips note in the guide (D12);
-   - Devin's checkout findings (a renamed item at the stock limit; the
-     signer prompt during the profile read).
-4. **Batch 34, infrastructure:** new projects ship with a lockfile (D15);
-   Conduit's project names leave the deployment profiles (D16); the
-   profile cache's pruning margin.
-5. `known-issues.md` and `money-path-findings.md` updated once those
-   batches merge; then the remaining open items, as small PRs off `main`.
-6. Rename the protocol tag names that still say "conduit" (for example
-   `conduit_shipping_table`) once, in core: write the new names, read old and
-   new; then a real-payment run.
-7. Security review, then publish `@conduit-markets/core` to npm, and possibly the two
-   templates as their own template repositories.
+1. **Publish** `@conduit-markets/core` 0.1.0 under `next` (the owner, with
+   npm; see "Publish core"), then re-lock both templates against the
+   published version (`bun run template:lock`) in one PR.
+2. **Rename the protocol tag names** that still say "conduit" (for example
+   `conduit_shipping_table`) once, in core: write the new names, read old
+   and new; then a real-payment run.
+3. **Security review.**
+4. Then the `latest` tag and 1.0, and possibly the two templates as their
+   own template repositories.
+5. **The deferred known issues** (`known-issues.md`, `money-path-findings.md`):
+   after 0.1.0, as small PRs off `main`, each with an order run on a local
+   relay; the ones that need a paid run at the next paid run.
 
 ## More
 
