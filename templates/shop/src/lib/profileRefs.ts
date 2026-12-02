@@ -1,4 +1,4 @@
-import { pubkeyToNpub } from "@conduit/core"
+import { pubkeyToNpub } from "@conduit-markets/core"
 
 let recentRelayHints: {
   pubkey: string

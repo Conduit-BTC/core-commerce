@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 
 import { reconcileOrderPaymentForDisplay } from "../packages/core/src/internal"
-import type { OrderLifecycle } from "@conduit/core"
+import type { OrderLifecycle } from "@conduit-markets/core"
 
 function lifecycle(
   orderId: string,

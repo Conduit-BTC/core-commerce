@@ -7,8 +7,8 @@ import {
   type ShopperTrustEvidence,
   type ShopperTrustSignal,
   type ShopperTrustSignalState,
-} from "@conduit/core"
-import { Button, StatusPill, type StatusPillProps } from "@conduit/ui"
+} from "@conduit-markets/core"
+import { Button, StatusPill, type StatusPillProps } from "@conduit-markets/ui"
 import { useId } from "react"
 import { getShopIdentityUrl } from "../lib/productShareLink"
 import { BuyerAvatar } from "./OrderListItem"

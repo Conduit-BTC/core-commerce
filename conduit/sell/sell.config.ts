@@ -1,6 +1,6 @@
 // Store settings for this seller app: the one file a store owner edits.
 //
-// src/env.ts passes the default export to @conduit/core when the app starts,
+// src/env.ts passes the default export to @conduit-markets/core when the app starts,
 // and `sellerApp` holds this app's own settings. Core's defaults are neutral
 // ("My Shop", no addresses); this app writes Conduit's values out in full,
 // the same as apps/market/shop.config.ts. Change a value, save, and reload
@@ -13,8 +13,8 @@
 import type {
   ConduitAppNetworkInput,
   ConduitSettingsInput,
-} from "@conduit/core/config"
-import type { UiBrand } from "@conduit/ui"
+} from "@conduit-markets/core/config"
+import type { UiBrand } from "@conduit-markets/ui"
 
 const settings: ConduitSettingsInput = {
   app: {

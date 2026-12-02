@@ -2,7 +2,7 @@ import {
   getConversationMessageDisplayContent,
   type OptimisticMessageDeliveryState,
   type ParsedDirectMessage,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { PrivateAttachment } from "./PrivateAttachment"
 import { LoaderCircle, RefreshCw } from "lucide-react"
 import { cn } from "../utils"

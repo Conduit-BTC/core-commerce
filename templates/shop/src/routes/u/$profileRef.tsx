@@ -1,4 +1,4 @@
-import { resolveProfileReference } from "@conduit/core"
+import { resolveProfileReference } from "@conduit-markets/core"
 import { createFileRoute, Navigate } from "@tanstack/react-router"
 import { validateIdentitySearch } from "../../lib/identitySearch"
 

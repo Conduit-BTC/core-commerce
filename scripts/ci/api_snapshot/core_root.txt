@@ -1,4 +1,4 @@
-# @conduit/core
+# @conduit-markets/core
 # 610 names: 459 value, 147 type, 4 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL

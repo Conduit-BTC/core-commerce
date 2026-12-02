@@ -10,9 +10,9 @@
 // the merchant confirms settlement, acceptance is implied: the remaining
 // choice is to fulfill or cancel/refund, not to accept a paid order again.
 //
-// Types mirror @conduit/ui's StatusPill variant and StatusStepperRow shape
+// Types mirror @conduit-markets/ui's StatusPill variant and StatusStepperRow shape
 // structurally so callers can pass the output straight through — without core
-// depending on @conduit/ui.
+// depending on @conduit-markets/ui.
 
 import { isKnownOrderStatus, type KnownOrderStatus } from "./order-schema"
 import type { ParsedOrderMessage } from "./order-message"

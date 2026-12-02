@@ -1,4 +1,4 @@
-import type { AccountInboxSendResult } from "@conduit/core"
+import type { AccountInboxSendResult } from "@conduit-markets/core"
 
 /** Recipient acceptance, device history and cross-device sync are distinct. */
 export function PrivateSendNotice({

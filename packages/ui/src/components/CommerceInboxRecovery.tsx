@@ -5,7 +5,7 @@ import {
   type CommerceInboxSnapshot,
   type DecodedCommerceMessage,
   type AccountInboxSendResult,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { Button } from "./Button"
 import { SearchInput } from "./SearchInput"
 import { Input } from "./Input"

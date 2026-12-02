@@ -6,8 +6,11 @@ import {
   type OrderViewModel,
   isCompletedMerchantStatus,
   isBuyerOrderPaid,
-} from "@conduit/core"
-import type { StatusStepperRow, StatusStepperRowStatus } from "@conduit/ui"
+} from "@conduit-markets/core"
+import type {
+  StatusStepperRow,
+  StatusStepperRowStatus,
+} from "@conduit-markets/ui"
 
 /** Show controlled copy, never an arbitrary provider response saved in lastError. */
 export function getOrderPaymentFailureDetail(

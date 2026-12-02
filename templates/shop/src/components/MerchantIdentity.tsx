@@ -6,7 +6,7 @@ import {
   useNip05Verification,
   type Profile,
   useBrainstormVerification,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 
 export function getPendingMerchantDisplayName(
   pubkey: string,

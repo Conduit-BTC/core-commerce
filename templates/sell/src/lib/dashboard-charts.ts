@@ -8,7 +8,7 @@ import {
   type PricingRateInput,
   getMerchantConversationPhase,
   type OrderPhaseTab,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 
 export interface TimeBucketPoint {
   /** Bucket start (ms). */

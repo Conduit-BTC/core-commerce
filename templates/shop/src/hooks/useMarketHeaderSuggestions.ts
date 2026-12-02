@@ -9,7 +9,7 @@ import {
   limitAccountMatches,
   isRemoteMarketSearchEligible,
   MARKET_SEARCH_SETTLE_MS,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 
 import {
   buildMarketHeaderSuggestionModel,

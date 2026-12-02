@@ -1,4 +1,4 @@
-// Must stay the first import: it configures @conduit/core before anything
+// Must stay the first import: it configures @conduit-markets/core before anything
 // below calls it.
 import "./configure-core"
 import { createElement, useEffect, useRef } from "react"

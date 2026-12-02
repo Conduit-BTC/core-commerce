@@ -1,4 +1,4 @@
-import { config, type ProductTagEditResult } from "@conduit/core"
+import { config, type ProductTagEditResult } from "@conduit-markets/core"
 
 export function getProductTagEditFeedback(
   result: ProductTagEditResult

@@ -22,7 +22,7 @@ export default defineConfig(({ command }) => ({
     buildContract.deploymentManifestPlugin,
   ],
   resolve: {
-    // A build consumes @conduit/core as built (packages/core/dist) and stops
+    // A build consumes @conduit-markets/core as built (packages/core/dist) and stops
     // when it is missing; the dev server reads its source.
     conditions: coreResolveConditions(command),
     dedupe: ["react", "react-dom"],

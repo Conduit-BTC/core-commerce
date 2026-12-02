@@ -6,10 +6,10 @@
     "jsx": "react-jsx",
     "paths": {
       "@/*": ["./src/*"],
-      "@conduit/core": ["../../packages/core/src"],
-      "@conduit/core/*": ["../../packages/core/src/*"],
-      "@conduit/ui": ["../../packages/ui/src"],
-      "@conduit/ui/*": ["../../packages/ui/src/*"]
+      "@conduit-markets/core": ["../../packages/core/src"],
+      "@conduit-markets/core/*": ["../../packages/core/src/*"],
+      "@conduit-markets/ui": ["../../packages/ui/src"],
+      "@conduit-markets/ui/*": ["../../packages/ui/src/*"]
     }
   },
   "include": ["src/**/*"],

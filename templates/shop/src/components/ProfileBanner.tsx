@@ -1,4 +1,4 @@
-import { normalizePublicMediaUrl } from "@conduit/core"
+import { normalizePublicMediaUrl } from "@conduit-markets/core"
 
 type ProfileBannerProps = {
   src?: string

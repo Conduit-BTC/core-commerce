@@ -1,4 +1,4 @@
-import type { ProtectedReadPresentationState } from "@conduit/core"
+import type { ProtectedReadPresentationState } from "@conduit-markets/core"
 
 export function getDirectMessageSearchEmptyCopy(
   state: ProtectedReadPresentationState

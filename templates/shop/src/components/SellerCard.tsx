@@ -3,8 +3,8 @@ import {
   formatNpub,
   pubkeyToNpub,
   type MerchantIdentityView,
-} from "@conduit/core"
-import { Badge } from "@conduit/ui"
+} from "@conduit-markets/core"
+import { Badge } from "@conduit-markets/ui"
 import { DeferredMerchantAvatar } from "./DeferredMerchantAvatar"
 
 /**

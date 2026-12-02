@@ -1,11 +1,11 @@
-# @conduit/core: entry points other than the root
+# @conduit-markets/core: entry points other than the root
 
 # Subpath patterns (any matching source file is importable)
 
 # Blocked subpaths
 blocked    ./protocol/kernel/verified-event-table
 
-# @conduit/core/config
+# @conduit-markets/core/config
 # 28 names: 16 value, 12 type, 0 value+type
 value      APP_RELAY_REGISTRY_VERSION
 type       AppRelayDefinition
@@ -36,7 +36,7 @@ value      resolveDmCompatibilityOrderRoutingEnabled
 value      resolveE2ePublicZapReceiptHints
 value      resolveE2eRelayIsolation
 
-# @conduit/core/engine/messaging/commerce-inbox
+# @conduit-markets/core/engine/messaging/commerce-inbox
 # 7 names: 3 value, 3 type, 1 value+type
 value+type CommerceInbox
 type       CommerceInboxDiagnostic
@@ -46,7 +46,7 @@ value      exportCommerceInboxDiagnostics
 value      getCommerceInbox
 value      readRetainedCommerceInbox
 
-# @conduit/core/protocol/orders/order-conversation-display
+# @conduit-markets/core/protocol/orders/order-conversation-display
 # 5 names: 3 value, 2 type, 0 value+type
 type       OrderAmountDisplay
 type       OrderAmountFormatter
@@ -54,20 +54,20 @@ value      defaultOrderAmountDisplay
 value      formatProductReference
 value      getConversationPreview
 
-# @conduit/core/react/useWalletAddress
+# @conduit-markets/core/react/useWalletAddress
 # 3 names: 1 value, 2 type, 0 value+type
 type       WalletAddressController
 type       WalletAddressSuggestion
 value      useWalletAddress
 
-# @conduit/core/react/useWallets
+# @conduit-markets/core/react/useWallets
 # 4 names: 2 value, 2 type, 0 value+type
 type       UseWalletsReturn
 type       WalletRuntimeState
 value      useWalletBalanceUpdates
 value      useWallets
 
-# @conduit/core/wallets/nwc/buyer-nwc-session
+# @conduit-markets/core/wallets/nwc/buyer-nwc-session
 # 14 names: 4 value, 9 type, 1 value+type
 value+type BuyerNwcSession
 type       NwcSessionBalanceState
@@ -84,7 +84,7 @@ value      closeBuyerNwcSession
 value      getBuyerNwcSession
 value      getBuyerNwcSessionSnapshots
 
-# @conduit/core/wallets/wallet-provider-label
+# @conduit-markets/core/wallets/wallet-provider-label
 # 3 names: 3 value, 0 type, 0 value+type
 value      getWalletNetworkLabel
 value      getWalletProviderDescription

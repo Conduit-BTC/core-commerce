@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react"
 import { ChevronRight } from "lucide-react"
-import { type MerchantConversationSummary } from "@conduit/core"
-import { ConversationCardScroller, StatusPill } from "@conduit/ui"
+import { type MerchantConversationSummary } from "@conduit-markets/core"
+import { ConversationCardScroller, StatusPill } from "@conduit-markets/ui"
 import { getMerchantConversationStatusDisplay } from "../lib/order-phase"
 import { BuyerAvatar } from "./OrderListItem"
 
@@ -42,7 +42,7 @@ export function OrderCardScroller({
         const statusDisplay = getMerchantConversationStatusDisplay(conversation)
         const name = buyerName(conversation.buyerPubkey, conversation)
         return (
-          // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
+          // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes.
           <button
             key={conversation.id}
             type="button"

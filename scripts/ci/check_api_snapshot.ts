@@ -9,14 +9,14 @@ import {
 
 // Usage: bun scripts/ci/check_api_snapshot.ts [--update]
 //
-// Two committed snapshots guard what the apps can see of @conduit/core:
+// Two committed snapshots guard what the apps can see of @conduit-markets/core:
 //   core_root.txt          every name exported by the root entry. Files may
 //                          move inside core; this list may not change unless
 //                          the change is intended and reviewed.
 //   core_entry_points.txt  the other subpaths in the package `exports` map and
 //                          the names each explicit one exports.
 
-const packageName = "@conduit/core"
+const packageName = "@conduit-markets/core"
 const packageDir = "packages/core"
 const snapshotDir = "scripts/ci/api_snapshot"
 const rootSnapshotPath = join(snapshotDir, "core_root.txt")

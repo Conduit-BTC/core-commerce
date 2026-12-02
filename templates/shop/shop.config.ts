@@ -1,6 +1,6 @@
 // Store settings for this storefront: the one file a store owner edits.
 //
-// src/env.ts passes this object to @conduit/core when the app starts. Every
+// src/env.ts passes this object to @conduit-markets/core when the app starts. Every
 // key is written out; change a value, save, and reload (the dev server) or
 // rebuild. Core checks the values at start-up and stops with a message naming
 // the setting if one is not allowed. vite.config.ts also reads app.name and
@@ -12,8 +12,8 @@
 import type {
   ConduitAppNetworkInput,
   ConduitSettingsInput,
-} from "@conduit/core/config"
-import type { UiBrand } from "@conduit/ui"
+} from "@conduit-markets/core/config"
+import type { UiBrand } from "@conduit-markets/ui"
 import { MARKET_MERCHANT_PUBKEYS } from "./src/lib/marketMerchants"
 
 const settings: ConduitSettingsInput = {
@@ -207,7 +207,7 @@ export default settings
 
 // The relays. Every relay role (reading, publishing, private inboxes, zap
 // receipts, remote-signer pairing) uses the default relay unless you list
-// more: see ConduitNetworkConfigInput in @conduit/core/config for appRelays,
+// more: see ConduitNetworkConfigInput in @conduit-markets/core/config for appRelays,
 // zapRelays, pairingRelays and the rest. VITE_DEFAULT_RELAY_URL in .env
 // replaces the default relay.
 export const network: ConduitAppNetworkInput = {

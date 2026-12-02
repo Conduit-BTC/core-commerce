@@ -6,7 +6,7 @@ import {
   formatProductTags,
   parseProductTags,
   removeProductTagAtIndex,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   useCallback,
   useEffect,
@@ -27,7 +27,7 @@ import {
   PopoverAnchor,
   PopoverContent,
   cn,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import { getProductTagEditFeedback } from "../lib/productForm"
 
 interface ProductTagEditorProps {
@@ -241,7 +241,7 @@ export function ProductTagEditor({
                   title={tag}
                 >
                   <span className="max-w-[12rem] truncate">{tag}</span>
-                  {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                  {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                   <button
                     type="button"
                     className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--surface)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
@@ -255,7 +255,7 @@ export function ProductTagEditor({
                   </button>
                 </span>
               ))}
-              {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+              {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
               <input
                 id={id}
                 ref={inputRef}

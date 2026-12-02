@@ -1,5 +1,5 @@
 {
-  "name": "@conduit/template-shop",
+  "name": "@conduit-markets/template-shop",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -15,8 +15,8 @@
     "preview:ui": "vite preview --config vite.ui.config.ts"
   },
   "dependencies": {
-    "@conduit/core": "workspace:*",
-    "@conduit/ui": "workspace:*",
+    "@conduit-markets/core": "workspace:*",
+    "@conduit-markets/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
     "lucide-react": "^1.83.0",

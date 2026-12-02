@@ -3,8 +3,8 @@ import {
   formatNpub,
   useAuth,
   useNip07Availability,
-} from "@conduit/core"
-import { SignerSwitch as SharedSignerSwitch } from "@conduit/ui"
+} from "@conduit-markets/core"
+import { SignerSwitch as SharedSignerSwitch } from "@conduit-markets/ui"
 
 type SignerSwitchProps = {
   open?: boolean

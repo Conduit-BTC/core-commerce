@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { createRequire } from "node:module"
-import { isCartHudPreparationEnabled } from "@conduit/core"
+import { isCartHudPreparationEnabled } from "@conduit-markets/core"
 import {
   merchantLnurlPreflightQueryOptions,
   merchantCartAvailabilityQueryKey,

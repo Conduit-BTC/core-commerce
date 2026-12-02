@@ -27,11 +27,11 @@ import {
   useShopperPresets,
   useMerchantLnurlPreflight,
   type MerchantCartReadiness,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   useWallets,
   type UseWalletsReturn,
-} from "@conduit/core/react/useWallets"
+} from "@conduit-markets/core/react/useWallets"
 import { getMerchantCapabilityFallbackMessage } from "../lib/cart-readiness"
 
 type MerchantCheckoutCapabilityView = {

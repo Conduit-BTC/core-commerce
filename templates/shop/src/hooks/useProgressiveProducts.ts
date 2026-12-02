@@ -44,7 +44,7 @@ import {
   hasAuthoritativeQuerySnapshot,
   selectProgressiveProductFrontier,
   getProductSourceRelayHintsByPubkey,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   isFollowListDiscoveryStale,
   isFollowListUnconfirmed,

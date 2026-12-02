@@ -18,7 +18,7 @@ import {
   type ProductImageUploadController,
   type ProductImageUploadPhase,
   type ProductImageUploadTarget,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { getMediaFallbackLinksFor, useBrand } from "../brand"
 import { Badge } from "./Badge"
 import { Button } from "./Button"

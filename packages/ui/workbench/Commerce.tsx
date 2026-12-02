@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { ArrowRight, Package } from "lucide-react"
-import { getShopperCardPriceDisplay } from "@conduit/core"
+import { getShopperCardPriceDisplay } from "@conduit-markets/core"
 import {
   Button,
   Card,
@@ -30,7 +30,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 
 export type ExampleState = "ready" | "loading" | "empty" | "error" | "pending"
 // From the workbench's public folder (templates/shop/public).

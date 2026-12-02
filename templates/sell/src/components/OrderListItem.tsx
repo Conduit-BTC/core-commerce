@@ -4,8 +4,13 @@ import {
   type Profile,
   getMerchantOrderPlacedAt,
   isMerchantGuestOrder,
-} from "@conduit/core"
-import { Avatar, AvatarFallback, AvatarImage, StatusPill } from "@conduit/ui"
+} from "@conduit-markets/core"
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  StatusPill,
+} from "@conduit-markets/ui"
 import {
   getMerchantBuyerDisplayName,
   getMerchantConversationStatusDisplay,
@@ -75,7 +80,7 @@ export function OrderListItem({
   const hasUpdatedDate =
     conversation.latestAt >= 0 && Number.isFinite(updatedDate.getTime())
   return (
-    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
+    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes.
     <button
       type="button"
       onClick={onClick}

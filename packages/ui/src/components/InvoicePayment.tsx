@@ -11,7 +11,7 @@ import {
   useTimeBoundaryNow,
   type BtcUsdRateQuote,
   type ShopperPricePreference,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { useBrand } from "../brand"
 import { Button } from "./Button"
 import { CashAppIcon } from "./CashAppIcon"

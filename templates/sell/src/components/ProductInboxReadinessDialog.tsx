@@ -1,5 +1,5 @@
 import { RefreshCw, Settings2, ShieldCheck } from "lucide-react"
-import type { InboxDeclarationStatus } from "@conduit/core"
+import type { InboxDeclarationStatus } from "@conduit-markets/core"
 import {
   AlertDialog,
   AlertDialogContent,
@@ -8,7 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import {
   getProductInboxPublishGuidance,
   getProductInboxSetupProgress,

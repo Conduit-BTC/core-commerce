@@ -3,7 +3,7 @@ import { useId } from "react"
 import {
   isSatsLikeCurrency as isSatsCurrency,
   type OrderSummary,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { formatMerchantOrderAmount } from "../lib/order-summary-display"
 
 type ProductLookup = Map<

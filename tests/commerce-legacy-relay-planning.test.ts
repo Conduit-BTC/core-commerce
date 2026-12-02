@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
 import { IDBKeyRange, indexedDB } from "fake-indexeddb"
-import { config } from "@conduit/core"
+import { config } from "@conduit-markets/core"
 import { ConduitDB } from "../packages/core/src/db"
 import {
   __resetCommerceTestOverrides,

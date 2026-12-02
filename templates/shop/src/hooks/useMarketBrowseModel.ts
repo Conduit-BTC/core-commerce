@@ -25,7 +25,7 @@ import {
   isRemoteMarketSearchEligible,
   MARKET_SEARCH_QUERY_POLICY,
   useShopperPresets,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   getStoreTriggerLabel,
   hasUnavailablePriceForBrowseSort,

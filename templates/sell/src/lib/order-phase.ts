@@ -11,7 +11,7 @@ import {
   isMerchantGuestOrder,
   getMerchantConversationQueue,
   getMerchantConversationState,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 
 export const ORDER_PHASE_OPTIONS: Array<{
   value: OrderQueueTab

@@ -1,4 +1,4 @@
-// Configures @conduit/core for code that runs outside an app: unit tests
+// Configures @conduit-markets/core for code that runs outside an app: unit tests
 // (`bun test` preloads this file, see bunfig.toml) and the scripts under
 // scripts/. Import it before anything else from core.
 //

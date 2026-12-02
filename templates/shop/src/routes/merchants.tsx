@@ -6,7 +6,7 @@ import {
   getDefaultCatalogSource,
   type ProductCatalogSourceMode,
   config,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   Avatar,
   AvatarFallback,
@@ -14,7 +14,7 @@ import {
   Badge,
   Button,
   Input,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import {
   MarketBrowseNavigation,
   parseMarketSource,

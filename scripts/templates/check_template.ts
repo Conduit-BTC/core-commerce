@@ -1,16 +1,23 @@
-// Checks the template projects end to end: builds core once, then for each
-// template generates the project into a temporary directory outside the
-// repository, installs it, typechecks and builds it, and fails on any
-// forbidden reference in the project's own files, the vendored core or the
-// built bundle, and on any visible Conduit branding in the project's files,
-// the vendored core or the built bundle (the brand scan: BRAND_ALLOWED in
-// template_project.ts lists the code names it lets through; the default relay,
-// TEMPLATE_DEFAULT_RELAY, only in the config file and the bundle; none of
-// Conduit's other hosts and keys, CONDUIT_VALUES, anywhere).
+// Checks the template projects end to end: packs core once (the npm package,
+// built, as `npm publish` would ship it: scripts/support/pack_core.ts), then
+// for each template generates the project into a temporary directory outside
+// the repository, installs it with core from that tarball, typechecks and
+// builds it, and fails on any forbidden reference in the project's own files,
+// the installed core or the built bundle, and on any visible Conduit branding
+// in the project's files, the installed core or the built bundle (the brand
+// scan: BRAND_ALLOWED in template_project.ts lists the code names it lets
+// through; the default relay, TEMPLATE_DEFAULT_RELAY, only in the config file
+// and the bundle; none of Conduit's other hosts and keys, CONDUIT_VALUES,
+// anywhere).
 //
-// The project installs from the lockfile it is generated with
-// (templates/<id>/standalone/bun.lock) with --frozen-lockfile, so a new
-// project installs exactly what this check built.
+// A generated project depends on "@conduit-markets/core" at packages/core's
+// version, from the npm registry. The check installs the packed tarball in
+// its place (only here: the project's files are put back before the scans),
+// so it tests the core in this working tree, before and after that version
+// is published. The project installs from the lockfile it is generated with
+// (templates/<id>/standalone/bun.lock): the install may change core's own
+// entry (registry or tarball) and nothing else, so a new project installs
+// exactly what this check built.
 //
 // Usage: bun scripts/templates/check_template.ts [shop] [sell] [--keep]
 //          [--update-lock]
@@ -22,9 +29,14 @@
 // the generated project by `bun install --lockfile-only`. A package the
 // project resolves anew (a range the repository's lockfile does not satisfy,
 // or one the repository pins with an override) gets a version at least
-// minimumReleaseAge old (the project's bunfig.toml). Then the check runs.
+// minimumReleaseAge old (the project's bunfig.toml; core is excluded, so a
+// just-published core locks at once). Core is locked from the registry when
+// its version is published there; until then from the packed tarball
+// (file:./core-<version>.tgz), and `bun run template:lock` must run again
+// once that version is published. Then the check runs.
 // Installing needs the npm registry for package metadata the local bun cache
 // does not hold; packages already in the cache are not downloaded again.
+import { createHash } from "node:crypto"
 import { execFileSync } from "node:child_process"
 import {
   copyFileSync,
@@ -38,13 +50,15 @@ import {
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { packTarball } from "../support/pack_core"
 import {
   BRAND_ALLOWED,
   CONDUIT_VALUES,
+  CORE_PACKAGE,
   TEMPLATE_DEFAULT_RELAY,
   findBrandMentions,
+  findCoreEscapes,
   findForbidden,
-  findVendorEscapes,
   LOCKFILE,
   TEMPLATES,
 } from "./template_project"
@@ -102,7 +116,8 @@ function bundleHits(project: string): string[] {
     for (const pattern of [
       "packages/core",
       "packages/ui",
-      "@conduit/ui",
+      "@conduit-markets/ui",
+      "@conduit/",
       "workspace:",
     ])
       if (text.includes(pattern))
@@ -135,13 +150,67 @@ function bundleBrandHits(project: string): string[] {
   return hits
 }
 
-step(
-  "build core",
-  "bun",
-  ["run", "--filter", "@conduit/core", "build"],
-  repo,
-  "(none yet)"
-)
+type Lockfile = {
+  workspaces: Record<string, { dependencies?: Record<string, string> }>
+  packages: Record<string, unknown>
+}
+
+/** bun.lock is JSON with trailing commas. */
+function parseLock(text: string): Lockfile {
+  return JSON.parse(text.replace(/,(\s*[}\]])/g, "$1")) as Lockfile
+}
+
+/** The lockfile without core's own entries (its spec and its package). */
+function withoutCore(lock: Lockfile): Lockfile {
+  const copy = structuredClone(lock)
+  delete copy.workspaces[""]?.dependencies?.[CORE_PACKAGE]
+  delete copy.packages[CORE_PACKAGE]
+  return copy
+}
+
+/**
+ * Runs `bun install <args>` in the project with core from the packed tarball
+ * instead of the registry (copied in as core-<version>.tgz), then puts the
+ * project's package.json back and removes the tarball copy.
+ */
+function installWithCoreTarball(
+  project: string,
+  tarball: string,
+  args: string[]
+): void {
+  const manifestPath = join(project, "package.json")
+  const manifestText = readFileSync(manifestPath, "utf8")
+  const manifest = JSON.parse(manifestText) as {
+    dependencies: Record<string, string>
+  }
+  // Bun caches a file: tarball by its path, and the version is the same on
+  // every run, so the check's install names the copy by its contents: it
+  // always installs the core just packed, never a cached earlier one. The
+  // lock refresh keeps the plain name the committed lockfile records.
+  const version = manifest.dependencies[CORE_PACKAGE]
+  const local = args.includes("--lockfile-only")
+    ? `core-${version}.tgz`
+    : `core-${version}-${createHash("sha256").update(readFileSync(tarball)).digest("hex").slice(0, 12)}.tgz`
+  copyFileSync(tarball, join(project, local))
+  manifest.dependencies[CORE_PACKAGE] = `file:./${local}`
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+  try {
+    step(
+      "install (core from the packed tarball)",
+      "bun",
+      ["install", ...args],
+      project,
+      project
+    )
+  } finally {
+    writeFileSync(manifestPath, manifestText)
+    rmSync(join(project, local), { force: true })
+  }
+}
+
+console.log("\n== pack core: bun scripts/support/pack_core.ts tarball")
+const coreTarball = packTarball(temp)
+console.log(`Packed ${coreTarball}`)
 const projects: string[] = []
 for (const spec of specs) {
   const project = join(temp, spec.id)
@@ -168,7 +237,24 @@ for (const spec of specs) {
         `"name": ${JSON.stringify(spec.packageName)}`
       )
     )
-    step("lock", "bun", ["install", "--lockfile-only"], project, project)
+    const seed = readFileSync(lockfile, "utf8")
+    console.log(
+      "\n== lock: bun install --lockfile-only (core from the registry)"
+    )
+    try {
+      execFileSync("bun", ["install", "--lockfile-only"], {
+        cwd: project,
+        stdio: "pipe",
+      })
+      console.log(`Locked ${CORE_PACKAGE} from the registry.`)
+    } catch (error) {
+      const output = String((error as { stderr?: unknown }).stderr ?? "")
+      console.log(
+        `${CORE_PACKAGE} could not be locked from the registry (not published yet?):\n  ${output.trim().split("\n").slice(-3).join("\n  ")}\nLocking it from the packed tarball; run \`bun run template:lock\` again once it is published.`
+      )
+      writeFileSync(lockfile, seed)
+      installWithCoreTarball(project, coreTarball, ["--lockfile-only"])
+    }
     copyFileSync(lockfile, join(repo, spec.standalone, LOCKFILE))
     console.log(`Wrote ${spec.standalone}/${LOCKFILE}`)
   } else if (!existsSync(lockfile)) {
@@ -177,19 +263,27 @@ for (const spec of specs) {
     )
     process.exit(1)
   }
-  step(
-    "install",
-    "bun",
-    ["install", "--frozen-lockfile", "--prefer-offline"],
-    project,
-    project
-  )
+  // The install may only change core's entries: anything else means the
+  // lockfile no longer matches the project.
+  const locked = readFileSync(lockfile, "utf8")
+  installWithCoreTarball(project, coreTarball, ["--prefer-offline"])
+  const changed =
+    JSON.stringify(withoutCore(parseLock(readFileSync(lockfile, "utf8")))) !==
+    JSON.stringify(withoutCore(parseLock(locked)))
+  writeFileSync(lockfile, locked)
+  if (changed) {
+    console.error(
+      `\ntemplate:check failed: installing changed ${spec.standalone}/${LOCKFILE} beyond core's entry. Run: bun run template:lock`
+    )
+    process.exit(1)
+  }
+  const installedCore = join(project, "node_modules", CORE_PACKAGE)
   step("typecheck", "bun", ["run", "typecheck"], project, project)
   step("build", "bun", ["run", "build"], project, project)
 
   const hits = [
     ...findForbidden(project),
-    ...findVendorEscapes(project),
+    ...findCoreEscapes(installedCore),
     ...bundleHits(project),
   ]
   if (hits.length) {
@@ -199,6 +293,10 @@ for (const spec of specs) {
   }
   const brand = [
     ...findBrandMentions(project, spec.configFile),
+    // Core's code, not its package metadata (repository links, license).
+    ...findBrandMentions(join(installedCore, "dist")).map(
+      (hit) => `node_modules/${CORE_PACKAGE}/dist/${hit}`
+    ),
     ...bundleBrandHits(project),
   ]
   if (brand.length) {
@@ -209,7 +307,7 @@ for (const spec of specs) {
     process.exit(1)
   }
   console.log(
-    `\n${spec.title}: no forbidden references in the project, vendored core or bundle, and no Conduit branding in any of them.`
+    `\n${spec.title}: no forbidden references in the project, installed core or bundle, and no Conduit branding in any of them.`
   )
 }
 if (keep)

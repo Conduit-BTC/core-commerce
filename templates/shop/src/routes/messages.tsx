@@ -21,7 +21,7 @@ import {
   SheetTrigger,
   OrderConversationMessage,
   ProtectedInboxNotice,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import { MessageCircleMore, Search, Store } from "lucide-react"
 import {
   config,
@@ -63,8 +63,8 @@ import {
   type OptimisticConversationScope,
   type BuyerConversation,
   useShopperPricing,
-} from "@conduit/core"
-import type { DirectConversationSummary } from "@conduit/core"
+} from "@conduit-markets/core"
+import type { DirectConversationSummary } from "@conduit-markets/core"
 import { requireAuth } from "../lib/auth"
 import { CopyButton } from "../components/CopyButton"
 import { ConversationProfilePicture } from "../components/ConversationProfilePicture"
@@ -142,7 +142,7 @@ function MerchantThreadRow({
   const latestMessage = messages[messages.length - 1]
 
   return (
-    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
+    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes.
     <button
       type="button"
       onClick={onClick}
@@ -212,7 +212,7 @@ function DmThreadRow({
   const name = getMerchantDisplayName(profile, conversation.counterpartyPubkey)
 
   return (
-    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
+    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes.
     <button
       type="button"
       onClick={onClick}
@@ -981,7 +981,7 @@ function MessagesWorkspace() {
               ["merchants", "Merchants"],
             ] as const
           ).map(([tab, label]) => (
-            // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
+            // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes.
             <button
               key={tab}
               type="button"
@@ -1123,7 +1123,7 @@ function MessagesWorkspace() {
                         Conversations
                       </div>
                       <SheetTrigger asChild>
-                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                         <button
                           type="button"
                           className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-elevated)] px-4 text-sm font-medium text-[var(--text-primary)] transition-[border-color,background-color] hover:border-[var(--text-secondary)]"
@@ -1490,7 +1490,7 @@ function MessagesWorkspace() {
                       Conversations
                     </div>
                     <SheetTrigger asChild>
-                      {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                      {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                       <button
                         type="button"
                         className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-elevated)] px-4 text-sm font-medium text-[var(--text-primary)] transition-[border-color,background-color] hover:border-[var(--text-secondary)]"
@@ -1655,7 +1655,7 @@ function MessagesWorkspace() {
 
                     <div className="border-t border-[var(--border)] px-6 py-4">
                       <div className="flex flex-col gap-3 sm:flex-row">
-                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                         <input
                           value={replyText}
                           onChange={(event) => setReplyText(event.target.value)}

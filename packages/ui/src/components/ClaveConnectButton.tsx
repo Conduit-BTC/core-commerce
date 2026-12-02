@@ -1,6 +1,6 @@
 import { Smartphone } from "lucide-react"
 import { Button } from "./Button"
-import { claveConnectUrl } from "@conduit/core"
+import { claveConnectUrl } from "@conduit-markets/core"
 import { cn } from "../utils"
 
 /**

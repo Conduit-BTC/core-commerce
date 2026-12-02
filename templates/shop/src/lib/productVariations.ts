@@ -2,7 +2,7 @@ import {
   titleCase,
   type MarketProductFamily,
   type Product,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 
 interface ProductVariationAxisOption {
   value: string

@@ -32,7 +32,7 @@ import {
   useShopperPricing,
   useCartLnurlPreflights,
   useCartReadiness,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   Avatar,
   AvatarFallback,
@@ -41,7 +41,7 @@ import {
   HoldToReleaseButton,
   StatusPill,
   cn,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import {
   useCallback,
   useEffect,
@@ -117,7 +117,7 @@ function PurchaseTab({
 }) {
   const context = getPurchaseContext(group)
   return (
-    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
+    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes.
     <button
       type="button"
       aria-pressed={selected}

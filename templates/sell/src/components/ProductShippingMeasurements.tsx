@@ -7,7 +7,7 @@ import {
   SHIPPING_WEIGHT_UNITS,
   type ShippingWeightUnit,
   type ProductPublishFormValues,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   InputWithSuffix,
   Label,
@@ -16,7 +16,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import { ShippingWeightInput } from "./ShippingWeightInput"
 
 type Measurements = Pick<

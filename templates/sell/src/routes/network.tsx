@@ -16,14 +16,14 @@ import {
   useAuth,
   useCommerceInbox,
   loadProductDraft,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   CommerceInboxRecovery,
   Button,
   RelaySettingsPanel,
   SignerRecoveryNotice,
   UnpublishedRelayChangesDialog,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import { requireAuth } from "../lib/auth"
 import {
   clearProductDraftReturnIntent,

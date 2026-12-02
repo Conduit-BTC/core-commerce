@@ -42,7 +42,7 @@ import {
   type AccountNetworkSettingsController,
   type AccountNetworkSettingsOperationPhase,
   type PreparedAccountNetworkSettingsChange,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { getResultPresentation } from "../result-presentation"
 import { cn } from "../utils"
 import { Button } from "./Button"

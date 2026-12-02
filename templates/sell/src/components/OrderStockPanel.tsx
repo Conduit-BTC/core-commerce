@@ -3,13 +3,13 @@ import {
   parseProductStockInput,
   type OrderStockAdjustment,
   type OrderStockTargetMode,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { useId, useState, type FormEvent } from "react"
-import { Button, cn, Input, Label, StatusPill } from "@conduit/ui"
+import { Button, cn, Input, Label, StatusPill } from "@conduit-markets/ui"
 import {
   getProductDeliveryNoticeVariant,
   type ProductDeliveryNotice,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 
 interface OrderStockDeliveryView {
   adjustment: OrderStockAdjustment

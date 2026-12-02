@@ -1,4 +1,4 @@
-import type { ProductSignerRequestProgress } from "@conduit/core"
+import type { ProductSignerRequestProgress } from "@conduit-markets/core"
 
 export function getProductSignerRequestMessage(
   progress: ProductSignerRequestProgress

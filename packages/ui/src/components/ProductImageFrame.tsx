@@ -1,6 +1,9 @@
 import { ImageOff } from "lucide-react"
 import { useEffect, useState } from "react"
-import { normalizePublicMediaUrl, type ProductImage } from "@conduit/core"
+import {
+  normalizePublicMediaUrl,
+  type ProductImage,
+} from "@conduit-markets/core"
 import { cn } from "../utils"
 
 interface ProductImageFrameProps {

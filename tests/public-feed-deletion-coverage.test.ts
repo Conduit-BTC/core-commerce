@@ -15,7 +15,7 @@ import {
   nip19,
   type Filter,
 } from "nostr-tools"
-import { config } from "@conduit/core"
+import { config } from "@conduit-markets/core"
 import { db } from "../packages/core/src/platform-web/storage-dexie/database"
 import { ConduitDB } from "../packages/core/src/db"
 import {

@@ -1,7 +1,7 @@
-import type { MerchantTrustContext } from "@conduit/core"
+import type { MerchantTrustContext } from "@conduit-markets/core"
 import { Store, Users } from "lucide-react"
 import type { ReactNode } from "react"
-import { Badge } from "@conduit/ui"
+import { Badge } from "@conduit-markets/ui"
 
 type MerchantTrustSummaryProps = {
   trust: MerchantTrustContext

@@ -134,7 +134,7 @@ test("core self-import policy sees type, runtime, dynamic and require imports", 
   try {
     writeFileSync(
       join(directory, "sample.ts"),
-      'import type { A } from "@conduit/core"; export { b } from "@conduit/core/b"; const c = import("@conduit/core/c"); const d = require("@conduit/core/d"); type E = import("@conduit/core/e").E; const description = "@conduit/core/not-an-import"; import(`@conduit/core/template`); import alias = require("@conduit/core/alias");'
+      'import type { A } from "@conduit-markets/core"; export { b } from "@conduit-markets/core/b"; const c = import("@conduit-markets/core/c"); const d = require("@conduit-markets/core/d"); type E = import("@conduit-markets/core/e").E; const description = "@conduit-markets/core/not-an-import"; import(`@conduit-markets/core/template`); import alias = require("@conduit-markets/core/alias");'
     )
     const imports = collectCoreSelfImports(directory)
     expect(imports).toHaveLength(7)
@@ -184,7 +184,7 @@ test("CLI reports failures without accepting or overwriting its baseline", () =>
     mkdirSync(join(directory, "scripts/ci"), { recursive: true })
     writeFileSync(
       join(directory, "packages/core/package.json"),
-      '{"name":"@conduit/core"}'
+      '{"name":"@conduit-markets/core"}'
     )
     writeFileSync(
       join(directory, "packages/core/tsconfig.json"),
@@ -232,7 +232,7 @@ test("workspace manifest aliases expose a cross-package cycle", async () => {
       mkdirSync(`${project}/src`, { recursive: true })
       writeFileSync(
         `${project}/package.json`,
-        JSON.stringify({ name: `@conduit/guard-${index}` })
+        JSON.stringify({ name: `@conduit-markets/guard-${index}` })
       )
       writeFileSync(
         `${project}/tsconfig.json`,
@@ -243,7 +243,7 @@ test("workspace manifest aliases expose a cross-package cycle", async () => {
       )
       writeFileSync(
         `${project}/src/index.ts`,
-        `import "@conduit/guard-${1 - index}";`
+        `import "@conduit-markets/guard-${1 - index}";`
       )
     }
     expect(findRuntimeCycles(await collectRuntimeGraph(projects))).toHaveLength(

@@ -1,8 +1,44 @@
 {
-  "name": "@conduit/core",
-  "version": "0.0.1",
-  "private": true,
+  "name": "@conduit-markets/core",
+  "version": "0.1.0",
+  "description": "Nostr commerce on Lightning: listings, orders, payments, wallets, storage and React hooks for Nostr shops and seller apps.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Conduit-BTC/core-commerce.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/Conduit-BTC/core-commerce/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/Conduit-BTC/core-commerce/issues"
+  },
+  "keywords": [
+    "nostr",
+    "lightning",
+    "bitcoin",
+    "commerce",
+    "nip-99",
+    "nwc",
+    "react"
+  ],
   "type": "module",
+  "sideEffects": [
+    "./dist/platform-web/relay/verify-worker.js"
+  ],
+  "engines": {
+    "node": ">=20",
+    "bun": ">=1.3.5"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
+  },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -67,7 +103,10 @@
   "scripts": {
     "build": "rm -rf dist tsconfig.tsbuildinfo && bun ../../node_modules/@typescript/native/bin/tsc && bun ../../scripts/support/finish_core_dist.ts",
     "typecheck": "bun ../../node_modules/@typescript/native/bin/tsc --noEmit",
-    "clean": "rm -rf dist tsconfig.tsbuildinfo"
+    "clean": "rm -rf dist tsconfig.tsbuildinfo",
+    "prepack": "bun ../../scripts/support/pack_core.ts prepack",
+    "postpack": "bun ../../scripts/support/pack_core.ts postpack",
+    "postpublish": "bun ../../scripts/support/pack_core.ts postpublish"
   },
   "dependencies": {
     "@getalby/sdk": "^9.0.0",

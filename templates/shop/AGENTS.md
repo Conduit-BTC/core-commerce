@@ -15,8 +15,8 @@ counterpart (see "Pairing with a seller app" below).
 - React 19, TanStack Router (file-based routes) and TanStack Query, Vite,
   Tailwind CSS 4, TypeScript. Package manager and script runner: `bun`.
 - All commerce logic (catalog reads, cart, checkout, orders, payments,
-  messages, relays, browser storage, sign-in) is in `@conduit/core`, a built
-  package in `vendor/conduit-core/`. You use it; you never change it.
+  messages, relays, browser storage, sign-in) is in `@conduit-markets/core`,
+  an npm package (in `node_modules/`). You use it; you never change it.
 
 ## Run, build, check
 
@@ -49,7 +49,7 @@ to other devices on your network (a phone, say), add `--host`:
   `network.defaultRelay`, is one `wss://` URL; every relay role (reading,
   publishing, private inboxes, zap receipts, remote-signer pairing) uses it
   unless `network` lists more (`appRelays`, `zapRelays`, `pairingRelays`; see
-  `ConduitNetworkConfigInput` in `@conduit/core/config`). A shopper who has
+  `ConduitNetworkConfigInput` in `@conduit-markets/core/config`). A shopper who has
   no private inbox gets one on the default relay, so the seller's order
   updates and messages reach them there; it must accept NIP-17 private
   messages. An inbox a shopper declared before is never changed.
@@ -148,7 +148,6 @@ to pair:
 | `public/`                        | Logo, icons, web manifest, placeholder images.                                                                |
 | `index.html`                     | The page shell. Title, description and social-card tags are added by `shopHead()` in `vite.config.ts`.        |
 | `scripts/`                       | `generate-routes.ts`, `local-relay.ts`, `sample-product.ts`.                                                  |
-| `vendor/conduit-core/`           | Built `@conduit/core`. Never edit.                                                                            |
 
 ### Settings (`shop.config.ts`)
 
@@ -221,7 +220,7 @@ data already on relays.
 
 One account is signed in at a time. Core keeps that one session in the
 browser and nothing else: no list of accounts, no account switcher. Two
-hooks from `@conduit/core` carry mkstack's names and shapes; both are a thin
+hooks from `@conduit-markets/core` carry mkstack's names and shapes; both are a thin
 layer over `useAuth` and hold no state of their own.
 
 - `useCurrentUser()` returns `{ user, metadata }`. `user` is
@@ -237,7 +236,7 @@ layer over `useAuth` and hold no state of their own.
   in as another account, `logout()` first.
 
 ```tsx
-import { useCurrentUser, useLoginActions } from "@conduit/core"
+import { useCurrentUser, useLoginActions } from "@conduit-markets/core"
 
 function AccountButton() {
   const { user, metadata } = useCurrentUser()
@@ -351,7 +350,7 @@ markup and classes freely; keep the props they pass on.
 `src/hooks/useProgressiveProducts.ts`:
 
 ```tsx
-import { useShopperPricing } from "@conduit/core"
+import { useShopperPricing } from "@conduit-markets/core"
 import { PRODUCT_GRID_CLASS_NAME } from "../components/ProductGridCard"
 import { ResolvedProductGridCard } from "../components/ResolvedProductGridCard"
 import { useProgressiveProducts } from "../hooks/useProgressiveProducts"
@@ -409,7 +408,7 @@ public but are what these hooks wrap; prefer the hooks.
   `@getalby/sdk` or `window.webln` in `src/`. Use core's hooks and functions
   (`useAuth`, `useConduitSession`, `useCart`, `useProfile`,
   `useShopperPricing`, `useProductCartFulfillment`, the feed hooks above, and
-  the rest of what `@conduit/core` exports). If something you need is not
+  the rest of what `@conduit-markets/core` exports). If something you need is not
   there, say so; do not work around it.
 - **Never mark an order paid, and never change payment, order or stock
   logic.** Payment status comes from proof or from the seller.
@@ -454,8 +453,8 @@ public but are what these hooks wrap; prefer the hooks.
   - Start payment and recovery steps only through the hook's `run`
     actions; do not rebuild them in the screen. If a request needs one
     changed, stop and say so.
-- **Do not edit `vendor/` or `node_modules/`.** A new core comes as a new
-  `vendor/conduit-core/` from the project that publishes it.
+- **Do not edit `node_modules/`.** A new core is a new version of
+  `@conduit-markets/core` in `package.json`.
 - **No test data on public relays.** Try orders and products in mock mode
   on the local relay only (`bun run relay`, `bun run dev:mock`,
   `bun run sample-product`). Deleting a Nostr event does not erase it.

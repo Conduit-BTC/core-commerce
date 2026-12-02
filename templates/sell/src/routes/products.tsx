@@ -119,7 +119,7 @@ import {
   type ProductVariationFormResult,
   type ShippingConfig,
   useBtcUsdRate,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   Badge,
   Button,
@@ -147,7 +147,7 @@ import {
   StatusPill,
   Textarea,
   cn,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import { ProductCombinationMatrix } from "../components/ProductCombinationMatrix"
 import { ListingAreaPicker } from "../components/ListingAreaPicker"
 import { ProductInboxReadinessDialog } from "../components/ProductInboxReadinessDialog"
@@ -181,7 +181,7 @@ import {
   getProductDeliveryNoticeVariant,
   resolveProductWriteDeliveryNotice,
   type ProductDeliveryNotice,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { getProductSignerRequestMessage } from "../lib/product-publishing"
 import {
   getProductShareHint,
@@ -3610,7 +3610,7 @@ function ProductsPage() {
                         )}
                         aria-disabled={productIsDigital}
                       >
-                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                         <input
                           type="checkbox"
                           checked={productCoordinatesShipping}
@@ -3658,7 +3658,7 @@ function ProductsPage() {
                         )}
                         aria-disabled={presetShippingZoneUnavailable}
                       >
-                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                         <input
                           type="checkbox"
                           checked={
@@ -3731,7 +3731,7 @@ function ProductsPage() {
 
               <div className="grid gap-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] p-3">
                 <label className="flex items-start gap-3 text-sm">
-                  {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                  {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                   <input
                     type="checkbox"
                     checked={form.publicZapEnabled}
@@ -3946,7 +3946,7 @@ function ProductsPage() {
                   Product options
                 </legend>
                 <label className="flex items-start gap-3 text-sm">
-                  {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                  {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                   <input
                     type="checkbox"
                     checked={form.variations.enabled}
@@ -4302,7 +4302,7 @@ function ProductsPage() {
                                         Stock
                                       </Label>
                                       <label className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-                                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                                         <input
                                           type="checkbox"
                                           checked={combination.inheritStock}
@@ -4359,7 +4359,7 @@ function ProductsPage() {
                                         Variation images
                                       </span>
                                       <label className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-                                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                                         <input
                                           type="checkbox"
                                           checked={combination.inheritImages}
@@ -4477,7 +4477,7 @@ function ProductsPage() {
                                           : `Shipping (${form.currency})`}
                                       </Label>
                                       <label className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-                                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                                         <input
                                           type="checkbox"
                                           checked={combination.inheritShipping}

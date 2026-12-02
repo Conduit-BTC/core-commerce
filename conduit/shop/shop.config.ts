@@ -1,6 +1,6 @@
 // Store settings for this storefront: the one file a store owner edits.
 //
-// src/env.ts passes this object to @conduit/core when the app starts. Core's
+// src/env.ts passes this object to @conduit-markets/core when the app starts. Core's
 // defaults are neutral ("My Shop", no addresses); this app writes Conduit's
 // values out in full, and every other key at its default. Change a value,
 // save, and reload (the dev server) or rebuild. Core checks the values at
@@ -12,8 +12,8 @@
 import type {
   ConduitAppNetworkInput,
   ConduitSettingsInput,
-} from "@conduit/core/config"
-import type { UiBrand } from "@conduit/ui"
+} from "@conduit-markets/core/config"
+import type { UiBrand } from "@conduit-markets/ui"
 import { MARKET_MERCHANT_PUBKEYS } from "./src/lib/marketMerchants"
 
 const settings: ConduitSettingsInput = {

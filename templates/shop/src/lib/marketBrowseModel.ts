@@ -14,7 +14,7 @@ import {
   type PricingRateInput,
   type Product,
   type Profile,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { compareCommercePrices, getComparablePriceValue } from "./pricing"
 
 type ProductFamiliesById = Record<

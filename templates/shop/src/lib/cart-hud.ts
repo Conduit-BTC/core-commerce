@@ -1,4 +1,4 @@
-import { normalizePubkey } from "@conduit/core"
+import { normalizePubkey } from "@conduit-markets/core"
 
 type CartHudRouteMode = "expanded" | "compact" | "suppressed"
 

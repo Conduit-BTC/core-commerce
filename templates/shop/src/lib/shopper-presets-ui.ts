@@ -1,7 +1,7 @@
 import type {
   ShopperPresetsValue,
   ShopperPresetsUnlockState,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 
 type ShopperPresetsUiState = {
   hasRemotePreset: boolean

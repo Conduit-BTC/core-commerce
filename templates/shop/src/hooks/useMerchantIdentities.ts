@@ -5,7 +5,7 @@ import {
   type PublicReadScope,
   type MerchantIdentityView,
   splitMerchantHydrationTargets,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { getMerchantIdentityFromMap } from "../lib/marketBrowseModel"
 
 interface UseMerchantIdentitiesInput {

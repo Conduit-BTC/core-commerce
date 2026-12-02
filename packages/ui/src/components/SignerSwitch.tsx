@@ -26,7 +26,7 @@ import {
   useSignerPairing,
   type SignerEnvironmentInput,
   type SignerPlatform,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { useBrand } from "../brand"
 import { cn } from "../utils"
 

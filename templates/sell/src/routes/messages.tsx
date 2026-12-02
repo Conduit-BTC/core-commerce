@@ -29,7 +29,7 @@ import {
   useOptimisticConversationMessages,
   type OptimisticConversationMessage,
   type OptimisticConversationScope,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   CommerceInboxRecovery,
   Button,
@@ -48,7 +48,7 @@ import {
   SheetTitle,
   SheetTrigger,
   toMessagingReadinessNoticeState,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import { DirectConversationListItem } from "../components/DirectConversationListItem"
 import { OrderCardScroller } from "../components/OrderCardScroller"
 import { BuyerAvatar } from "../components/OrderListItem"
@@ -637,7 +637,7 @@ function MessagesWorkspace() {
                   Conversations
                 </div>
                 <SheetTrigger asChild>
-                  {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                  {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                   <button
                     type="button"
                     className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-elevated)] px-4 text-sm font-medium text-[var(--text-primary)] transition-[border-color,background-color] hover:border-[var(--text-secondary)]"

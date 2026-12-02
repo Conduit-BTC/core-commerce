@@ -1,6 +1,6 @@
 // Generates a template project: a standalone app made from one of the
 // template sources (templates/shop, templates/sell), with the component kit
-// copied in and core as a built package. The template sources are full apps
+// copied in and core as an npm dependency. The template sources are full apps
 // that build inside the monorepo; Conduit's own apps are made from them too
 // (scripts/conduit/make_apps.ts). Shared by the shop template
 // (create_shop.ts) and the seller template (create_sell.ts); check both with
@@ -11,20 +11,17 @@
 //   folder, the files standalone/ replaces and what the spec's sourceLeftOut
 //   lists (monorepo-only dotenv modes and workbench config);
 // - packages/ui/src as src/ui (and the Tailwind preset beside it), with every
-//   @conduit/ui import rewritten to a relative path, without Conduit's legal
-//   pages;
+//   @conduit-markets/ui import rewritten to a relative path, without
+//   Conduit's legal pages;
 // - scripts/dev/relay_bun.ts as scripts/local-relay.ts (the mock-mode relay);
-// - packages/core/dist as vendor/conduit-core/dist, without source maps, and
-//   a package.json whose exports point at it, installed with a file:
-//   dependency;
 // - templates/<id>/standalone on top: the files whose standalone form
 //   differs from the monorepo form (package.json, tsconfig.json,
 //   vite.config.ts, tailwind.config.js, src/vite-env.d.ts, .gitignore,
 //   bunfig.toml) and the project's lockfile (bun.lock, refreshed by
-//   `bun run template:lock`); its package.json gets the spec's package name
-//   and the template source's and the kit's dependencies.
+//   `bun run template:lock`); its package.json gets the spec's package name,
+//   the template source's and the kit's dependencies, and core from the npm
+//   registry at packages/core's version ("@conduit-markets/core": "0.1.0").
 // The output directory must be outside the repository and absent or empty.
-// Core must be built first (bun run --filter @conduit/core build).
 import { execFileSync } from "node:child_process"
 import {
   copyFileSync,
@@ -40,9 +37,9 @@ import { fileURLToPath } from "node:url"
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const KIT = "packages/ui/src"
-const CORE = "packages/core"
 const KIT_OUT = "src/ui"
-const CORE_OUT = "vendor/conduit-core"
+/** Core's npm name: the one package of this repository a project depends on. */
+export const CORE_PACKAGE = "@conduit-markets/core"
 const LOCAL_RELAY = "scripts/dev/relay_bun.ts"
 /** The generated project's lockfile, kept in the template's standalone/. */
 export const LOCKFILE = "bun.lock"
@@ -50,7 +47,7 @@ export const LOCKFILE = "bun.lock"
 export interface TemplateSpec {
   /** Short name: create_<id>.ts, the check's project folder. */
   id: string
-  /** What the project is, in messages and the vendored core's manifest. */
+  /** What the project is, in messages. */
   title: string
   /** The template source: the app, in its monorepo form. */
   source: string
@@ -109,11 +106,13 @@ function kitLeftOut(spec: TemplateSpec): Array<[RegExp, string]> {
 }
 
 // Text that must not appear in the generated project's own files: core or
-// kit source, the monorepo's scripts and workspace links.
+// kit source, the kit's package name (the kit is copied in), the old package
+// scope, the monorepo's scripts and workspace links.
 export const FORBIDDEN = [
   "packages/core",
   "packages/ui",
-  "@conduit/ui",
+  "@conduit-markets/ui",
+  "@conduit/",
   "workspace:",
   "scripts/vite",
   "../../scripts/",
@@ -121,13 +120,16 @@ export const FORBIDDEN = [
 ]
 
 // Brand scan. Every case-insensitive "conduit" in the generated project's
-// text files (the vendored core included; comments count, they ship too)
+// text files and in the installed core's dist (comments count, they ship
+// too)
 // must be one of these code names or identifiers; anything left is visible
 // Conduit branding and fails `bun run template:check`. Each entry is removed
 // from a line before the line is checked, in this order.
 export const BRAND_ALLOWED: Array<[RegExp, string]> = [
-  [/@conduit\//g, "package names: @conduit/core, @conduit/ui"],
-  [/\bconduit-core\b/g, "the vendored core folder"],
+  [
+    /@conduit-markets\/(?:core|ui)\b/g,
+    "package names: @conduit-markets/core (and the kit's, in core's comments)",
+  ],
   [/virtual:conduit-repository-contributors/g, "a build-time module id"],
   [
     /\bconduit-(?:commerce|local-key|remote-signer-vault|remote-signer|auth-operation)\b/g,
@@ -159,7 +161,7 @@ export const TEMPLATE_DEFAULT_RELAY: [RegExp, string] = [
 // Conduit's own hosts and keys that do not contain the word "conduit" (the
 // brand scan catches those): Conduit's relay registry, zap and pairing
 // relays, its trust provider and its tip recipient. None may appear in a
-// generated project, the vendored core or the bundle.
+// generated project, the installed core or the bundle.
 export const CONDUIT_VALUES: readonly string[] = [
   "relay.ditto.pub",
   "search.brainstorm.world",
@@ -237,9 +239,9 @@ function asRelative(fromFile: string, target: string): string {
 
 /**
  * Rewrites the import specifiers of one copied file. `source` is where the
- * file is in the repository, `target` where it is in the output. @conduit/ui
- * and relative paths into the kit become paths to src/ui; any other relative
- * path that leaves the copied folder is an error.
+ * file is in the repository, `target` where it is in the output.
+ * @conduit-markets/ui and relative paths into the kit become paths to src/ui;
+ * any other relative path that leaves the copied folder is an error.
  */
 function rewriteImports(
   text: string,
@@ -251,10 +253,13 @@ function rewriteImports(
   return text.replace(IMPORT_SPECIFIER, (whole, lead, quote, spec: string) => {
     const [path, query = ""] = spec.split(/(?=\?)/)
     let next: string | null = null
-    if (path === "@conduit/ui" || path.startsWith("@conduit/ui/")) {
+    if (
+      path === "@conduit-markets/ui" ||
+      path.startsWith("@conduit-markets/ui/")
+    ) {
       next = asRelative(
         target,
-        join(out, KIT_OUT, path.slice("@conduit/ui".length))
+        join(out, KIT_OUT, path.slice("@conduit-markets/ui".length))
       )
     } else if (path.startsWith(".")) {
       const resolved = resolve(dirname(source), path)
@@ -282,7 +287,7 @@ function rewriteImports(
 function renameKitMentions(text: string): string {
   return text
     .replaceAll(`${KIT}/`, `${KIT_OUT}/`)
-    .replaceAll("@conduit/ui", KIT_OUT)
+    .replaceAll("@conduit-markets/ui", KIT_OUT)
 }
 
 function readJson(path: string): Record<string, unknown> {
@@ -303,18 +308,18 @@ function withoutWorkspace(
   for (const [name, version] of Object.entries(
     (deps ?? {}) as Record<string, string>
   )) {
-    if (name.startsWith("@conduit/")) continue
+    if (name.startsWith("@conduit-markets/")) continue // workspace packages
     const [newName, newVersion] = rename[name] ?? [name, version]
     result[newName] = newVersion
   }
   return result
 }
 
-/** Lines in the project's own files (not node_modules, dist or the vendored core) that contain a forbidden text. */
+/** Lines in the project's own files (not node_modules or dist) that contain a forbidden text. */
 export function findForbidden(project: string): string[] {
   const hits: string[] = []
   for (const file of walk(project, ["node_modules", ".git"])) {
-    if (/^(dist|vendor\/conduit-core\/dist)\//.test(file)) continue
+    if (/^dist\//.test(file)) continue
     if (!isText(file)) continue
     const lines = readFileSync(join(project, file), "utf8").split("\n")
     lines.forEach((line, index) => {
@@ -326,9 +331,8 @@ export function findForbidden(project: string): string[] {
 }
 
 /**
- * Lines in the project's text files, the vendored core included (not
- * node_modules or build output), that name Conduit other than as one of
- * BRAND_ALLOWED.
+ * Lines in the project's text files (not node_modules or build output) that
+ * name Conduit other than as one of BRAND_ALLOWED.
  */
 export function findBrandMentions(
   project: string,
@@ -375,9 +379,13 @@ function withoutExportsOf(
   )
 }
 
-/** Import specifiers in the vendored core that are not relative paths inside its dist or bare package names. */
-export function findVendorEscapes(project: string): string[] {
-  const dist = join(project, CORE_OUT, "dist")
+/**
+ * In the installed core package (`coreDir`): import specifiers that are not
+ * relative paths inside its dist or bare names of other packages, and any
+ * source folder.
+ */
+export function findCoreEscapes(coreDir: string): string[] {
+  const dist = join(coreDir, "dist")
   const hits: string[] = []
   for (const file of walk(dist)) {
     if (!/\.(js|d\.ts)$/.test(file)) continue
@@ -388,12 +396,13 @@ export function findVendorEscapes(project: string): string[] {
         ? relative(dist, resolve(dirname(join(dist, file)), spec)).startsWith(
             ".."
           )
-        : spec.startsWith("@conduit/") || spec.startsWith("/")
-      if (escapes) hits.push(`${CORE_OUT}/dist/${file}: ${spec}`)
+        : spec.startsWith("@conduit-markets/") ||
+          spec.startsWith("@conduit/") ||
+          spec.startsWith("/")
+      if (escapes) hits.push(`${CORE_PACKAGE}/dist/${file}: ${spec}`)
     }
   }
-  if (existsSync(join(project, CORE_OUT, "src")))
-    hits.push(`${CORE_OUT}/src exists`)
+  if (existsSync(join(coreDir, "src"))) hits.push(`${CORE_PACKAGE}/src exists`)
   return hits
 }
 
@@ -401,13 +410,15 @@ export function findVendorEscapes(project: string): string[] {
  * The generated project's package.json: the standalone manifest with the
  * spec's package name, and the dependencies of the standalone manifest (its
  * scripts'), the kit and the template source (the last two win), with core
- * as the vendored folder.
+ * from the npm registry at exactly packages/core's version.
  */
 export function standaloneManifest(
   spec: TemplateSpec
 ): Record<string, unknown> {
   const sourceManifest = readJson(join(repo, spec.source, "package.json"))
   const kitManifest = readJson(join(repo, "packages/ui/package.json"))
+  const coreVersion = readJson(join(repo, "packages/core/package.json"))
+    .version as string
   const typescript: Record<string, [string, string]> = {
     "@typescript/native": ["typescript", "^7.0.2"],
   }
@@ -419,7 +430,7 @@ export function standaloneManifest(
     ...(manifest.dependencies as Record<string, string>),
     ...withoutWorkspace(kitManifest.dependencies),
     ...withoutWorkspace(sourceManifest.dependencies),
-    "@conduit/core": `file:./${CORE_OUT}`,
+    [CORE_PACKAGE]: coreVersion,
   })
   manifest.devDependencies = sortedRecord({
     ...(manifest.devDependencies as Record<string, string>),
@@ -449,23 +460,6 @@ export function createTemplate(spec: TemplateSpec, out: string): void {
     fail(`${out} is inside the repository; generate outside it`)
   if (existsSync(out) && readdirSync(out).length > 0)
     fail(`${out} exists and is not empty`)
-
-  const coreManifest = readJson(join(repo, CORE, "package.json"))
-  const coreExports = coreManifest.exports as Record<
-    string,
-    { "conduit-built"?: { types: string; default: string } } | null
-  >
-  const missing = Object.values(coreExports)
-    .flatMap((entry) =>
-      entry?.["conduit-built"]
-        ? [entry["conduit-built"].types, entry["conduit-built"].default]
-        : []
-    )
-    .filter((path) => !existsSync(join(repo, CORE, path)))
-  if (missing.length)
-    fail(
-      `core is not built (missing ${missing[0]}${missing.length > 1 ? ` and ${missing.length - 1} more` : ""}). Run: bun run --filter @conduit/core build`
-    )
 
   const written = new Map<string, { files: number; lines: number }>()
   const dropped = new Map<string, number>()
@@ -559,44 +553,7 @@ export function createTemplate(spec: TemplateSpec, out: string): void {
   put("scripts/local-relay.ts", relay, "")
   count("relay", relay)
 
-  // 3. Core, built only: dist without source maps, and a manifest for it.
-  const coreDist = join(repo, CORE, "dist")
-  let maps = 0
-  for (const file of walk(coreDist)) {
-    if (file.endsWith(".map")) {
-      maps += 1
-      continue
-    }
-    const text = readFileSync(join(coreDist, file), "utf8").replace(
-      /\n\/\/# sourceMappingURL=\S+\s*$/,
-      "\n"
-    )
-    put(`${CORE_OUT}/dist/${file}`, text, "")
-    count("core", text)
-  }
-  dropped.set("core source maps (they point at core's source)", maps)
-  const vendorExports: Record<
-    string,
-    { types: string; default: string } | null
-  > = {}
-  for (const [key, entry] of Object.entries(coreExports))
-    vendorExports[key] = entry?.["conduit-built"] ?? null
-  const vendorManifest = {
-    name: coreManifest.name,
-    version: coreManifest.version,
-    description: `Built @conduit/core, vendored by the ${spec.title}. Do not edit.`,
-    type: "module",
-    main: vendorExports["."]!.default,
-    types: vendorExports["."]!.types,
-    exports: vendorExports,
-    dependencies: coreManifest.dependencies,
-    peerDependencies: coreManifest.peerDependencies,
-  }
-  const vendorText = `${JSON.stringify(vendorManifest, null, 2)}\n`
-  put(`${CORE_OUT}/package.json`, vendorText, "")
-  count("core", vendorText)
-
-  // 4. The standalone forms on top: package.json with the package name and
+  // 3. The standalone forms on top: package.json with the package name and
   // the dependencies, and the lockfile those were checked with (bun.lock).
   const standaloneRoot = join(repo, spec.standalone)
   for (const file of standaloneFiles) {
@@ -611,7 +568,7 @@ export function createTemplate(spec: TemplateSpec, out: string): void {
     count("standalone", text)
   }
 
-  const forbidden = [...findForbidden(out), ...findVendorEscapes(out)]
+  const forbidden = findForbidden(out)
   if (forbidden.length)
     fail(`forbidden references in ${out}:\n  ${forbidden.join("\n  ")}`)
 
@@ -620,7 +577,6 @@ export function createTemplate(spec: TemplateSpec, out: string): void {
   for (const [part, label] of [
     ["app", `template source (${spec.source})`],
     ["kit", `component kit (${KIT} -> ${KIT_OUT})`],
-    ["core", `built core (${CORE}/dist -> ${CORE_OUT})`],
     ["relay", `local relay (${LOCAL_RELAY} -> scripts/local-relay.ts)`],
     ["standalone", `standalone forms (${spec.standalone})`],
   ] as const) {

@@ -59,7 +59,7 @@ import {
   TabsList,
   TabsTrigger,
   Textarea,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 
 export function Controls() {
   const [selection, setSelection] = useState("")

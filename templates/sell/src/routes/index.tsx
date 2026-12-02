@@ -15,7 +15,7 @@ import {
   parseMerchantAuthHandoffSearch,
   type MerchantSetupReadiness,
   useMerchantReadinessState,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   ArrowRight,
   Package,
@@ -34,7 +34,7 @@ import {
   useState,
   type ComponentType,
 } from "react"
-import { Button, ProtectedInboxNotice, StatusPill } from "@conduit/ui"
+import { Button, ProtectedInboxNotice, StatusPill } from "@conduit-markets/ui"
 import {
   DashboardCharts,
   type DashboardChartDataByCard,
@@ -49,7 +49,7 @@ import {
   type DashboardRangePreset,
 } from "../lib/dashboard-charts"
 import { getDashboardOrderCounts } from "../lib/order-phase"
-import { useDisplayBtcUsdRate } from "@conduit/core"
+import { useDisplayBtcUsdRate } from "@conduit-markets/core"
 
 export const Route = createFileRoute("/")({
   validateSearch: parseMerchantAuthHandoffSearch,

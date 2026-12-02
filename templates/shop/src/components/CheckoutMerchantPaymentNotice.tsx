@@ -1,4 +1,4 @@
-import type { MerchantPaymentReadiness } from "@conduit/core"
+import type { MerchantPaymentReadiness } from "@conduit-markets/core"
 import { AlertTriangle, LoaderCircle } from "lucide-react"
 
 export function CheckoutMerchantPaymentNotice({

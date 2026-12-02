@@ -16,7 +16,7 @@ import {
   useNip07Availability,
   MerchantReadinessProvider,
   MerchantPaymentAutomationProvider,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   ErrorPage,
   NotFoundPage,
@@ -25,7 +25,7 @@ import {
   ThemeToggleButton,
   isProductLegalPath,
   isMobileSignerEnvironment,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import {
   MerchantSidebar,
   MerchantWorkspaceHeader,

@@ -1,4 +1,4 @@
-import type { useCheckoutSession } from "@conduit/core"
+import type { useCheckoutSession } from "@conduit-markets/core"
 
 type CheckoutStep = ReturnType<typeof useCheckoutSession>["step"]
 

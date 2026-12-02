@@ -4,7 +4,7 @@ import {
   type ElementRef,
 } from "react"
 import * as AvatarPrimitive from "@radix-ui/react-avatar"
-import { normalizePublicMediaUrl } from "@conduit/core"
+import { normalizePublicMediaUrl } from "@conduit-markets/core"
 import { cn } from "../utils"
 
 const Avatar = forwardRef<

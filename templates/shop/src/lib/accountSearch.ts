@@ -6,8 +6,8 @@ import {
   type ProfileSearchMatch,
   type ProfileSearchResult,
   type SellerEligibilityState,
-} from "@conduit/core"
-import type { SearchSuggestionItem } from "@conduit/ui"
+} from "@conduit-markets/core"
+import type { SearchSuggestionItem } from "@conduit-markets/ui"
 
 export function describeAccountSearchSource(
   result: ProfileSearchResult | undefined,

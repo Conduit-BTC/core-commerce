@@ -15,8 +15,9 @@ a shop".
 - React 19, TanStack Router (file-based routes) and TanStack Query, Vite,
   Tailwind CSS 4, TypeScript. Package manager and script runner: `bun`.
 - All commerce logic (listings and stock, order state, invoices, payment
-  checks, messages, relays, browser storage, sign-in) is in `@conduit/core`,
-  a built package in `vendor/conduit-core/`. You use it; you never change it.
+  checks, messages, relays, browser storage, sign-in) is in
+  `@conduit-markets/core`, an npm package (in `node_modules/`). You use it;
+  you never change it.
 
 ## Run, build, check
 
@@ -49,7 +50,7 @@ to other devices on your network (a phone, say), add `--host`:
   URL; every relay role (reading, publishing, private inboxes, zap receipts,
   remote-signer pairing) uses it unless `network` lists more (`appRelays`,
   `zapRelays`, `pairingRelays`; see `ConduitNetworkConfigInput` in
-  `@conduit/core/config`). A seller who has no private inbox gets one on the
+  `@conduit-markets/core/config`). A seller who has no private inbox gets one on the
   default relay, so buyers' orders and messages reach them there; it must
   accept NIP-17 private messages. An inbox a seller declared before is never
   changed. `vite.config.ts` refuses to start or build without a `wss://`
@@ -161,7 +162,6 @@ seller app reads them there. For a shop and this app to pair:
 | `public/`              | Logo, icons, web manifest, `places/` (the place lists for listing areas and shipping zones).               |
 | `index.html`           | The page shell. Title, description and social-card tags are added by `sellerHead()` in `vite.config.ts`.   |
 | `scripts/`             | `generate-routes.ts`, `local-relay.ts`.                                                                    |
-| `vendor/conduit-core/` | Built `@conduit/core`. Never edit.                                                                         |
 
 ### Pages
 
@@ -249,9 +249,9 @@ data already on relays.
 
 ## What the screens use from core
 
-Everything below is imported from `@conduit/core` unless a path is given.
+Everything below is imported from `@conduit-markets/core` unless a path is given.
 These are what the screens already call; use them, and the rest of what
-`@conduit/core` exports, rather than anything lower.
+`@conduit-markets/core` exports, rather than anything lower.
 
 - **Session and sign-in** (`src/main.tsx`, `src/routes/__root.tsx`):
   `AuthProvider`, `ConduitSessionProvider` (`appId="merchant"`), `useAuth`,
@@ -323,8 +323,8 @@ stock)`. The buttons an order offers come from core
 - **Wallet and automatic payment confirmation** (`src/routes/wallet.tsx`):
   `useMerchantPaymentAutomation` (its `wallets`, `canVerifyPayments`,
   `run`, `retry`), `useWalletBalanceUpdates` from
-  `@conduit/core/react/useWallets`, `useWalletAddress` from
-  `@conduit/core/react/useWalletAddress`, and the kit's `Wallets`. With a
+  `@conduit-markets/core/react/useWallets`, `useWalletAddress` from
+  `@conduit-markets/core/react/useWalletAddress`, and the kit's `Wallets`. With a
   receiving wallet connected over Nostr Wallet Connect, the app checks each
   open invoice against that wallet and publishes the payment confirmation
   when the wallet shows it paid. It runs only while the app is open.
@@ -340,7 +340,7 @@ stock)`. The buttons an order offers come from core
 
 One account is signed in at a time. Core keeps that one session in the
 browser and nothing else: no list of accounts, no account switcher. Two
-hooks from `@conduit/core` carry mkstack's names and shapes; both are a thin
+hooks from `@conduit-markets/core` carry mkstack's names and shapes; both are a thin
 layer over `useAuth` and hold no state of their own.
 
 - `useCurrentUser()` returns `{ user, metadata }`. `user` is
@@ -356,7 +356,7 @@ layer over `useAuth` and hold no state of their own.
   in as another account, `logout()` first.
 
 ```tsx
-import { useCurrentUser, useLoginActions } from "@conduit/core"
+import { useCurrentUser, useLoginActions } from "@conduit-markets/core"
 
 function AccountButton() {
   const { user, metadata } = useCurrentUser()
@@ -457,7 +457,7 @@ Rules).
 - **No direct relay, database or wallet access from the app.** Do not
   import `SimplePool`, `Relay` or `WebSocket` code, `dexie` or `indexedDB`,
   `@getalby/sdk` or `window.webln` in `src/`. Use core's hooks and functions
-  (the list above, and the rest of what `@conduit/core` exports). If
+  (the list above, and the rest of what `@conduit-markets/core` exports). If
   something you need is not there, say so; do not work around it.
   `localStorage` holds display preferences only (order sort, the product
   draft return path); never keys, wallet data, orders, payments or stock.
@@ -506,8 +506,8 @@ Rules).
   `pruneShopperTrustSnapshots`, `MerchantReadinessProvider` or
   `MerchantPaymentAutomationProvider`. If a request needs any of it
   changed, stop and say so.
-- **Do not edit `vendor/` or `node_modules/`.** A new core comes as a new
-  `vendor/conduit-core/` from the project that publishes it.
+- **Do not edit `node_modules/`.** A new core is a new version of
+  `@conduit-markets/core` in `package.json`.
 - **Test on a local relay only. No test data on public relays.** Try
   products, orders and payments in mock mode on the local relay
   (`bun run relay`, `bun run dev:mock`). Never publish test listings or

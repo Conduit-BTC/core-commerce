@@ -1,6 +1,6 @@
 import { Check, Copy } from "lucide-react"
 import { useState } from "react"
-import { pubkeyToNpub } from "@conduit/core"
+import { pubkeyToNpub } from "@conduit-markets/core"
 
 /**
  * Copy icon button. When `npub` is true (default), converts a hex pubkey to
@@ -29,7 +29,7 @@ export function CopyButton({
   }
 
   return (
-    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
+    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes.
     <button
       type="button"
       aria-label={copied ? "Copied" : label}

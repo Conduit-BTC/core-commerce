@@ -3,8 +3,11 @@ import type {
   ProfileSearchResult,
   FacetOption,
   SellerEligibilityState,
-} from "@conduit/core"
-import type { SearchSuggestionGroup, SearchSuggestionItem } from "@conduit/ui"
+} from "@conduit-markets/core"
+import type {
+  SearchSuggestionGroup,
+  SearchSuggestionItem,
+} from "@conduit-markets/ui"
 
 import {
   describeAccountSearchEvidence,

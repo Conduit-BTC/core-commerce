@@ -10,7 +10,7 @@ import {
   config,
   getDefaultCatalogSource,
   useShopperPricing,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   Badge,
   Button,
@@ -20,7 +20,7 @@ import {
   DropdownMenuTrigger,
   getResultPresentation,
   RefreshChip,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import { SignerSwitch } from "../../components/SignerSwitch"
 import { DeferredMerchantAvatar } from "../../components/DeferredMerchantAvatar"
 import {
@@ -86,7 +86,7 @@ function FilterRemoveButton({
   onClick: () => void
 }) {
   return (
-    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
+    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes.
     <button
       type="button"
       onClick={onClick}

@@ -17,7 +17,7 @@ import {
   saveShippingWeightUnitPreference,
   SHIPPING_WEIGHT_UNITS,
   type ShippingWeightUnit,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   AlertDialog,
   AlertDialogContent,
@@ -35,7 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
   SignedActionStatus,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 
 import { ShippingTableEditor } from "./ShippingTableEditor"
 import {

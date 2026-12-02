@@ -6,8 +6,8 @@ import {
   searchListingPlaces,
   type PlaceRow,
   US_LISTING_AREA_STATES,
-} from "@conduit/core"
-import { Button, Combobox, Label } from "@conduit/ui"
+} from "@conduit-markets/core"
+import { Button, Combobox, Label } from "@conduit-markets/ui"
 
 const countryOptions = SHIPPING_COUNTRIES.map((country) => ({
   value: country.code,

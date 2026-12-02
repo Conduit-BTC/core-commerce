@@ -13,9 +13,9 @@ import {
   prepareGuestProjectTip,
   getNwcPaymentReadiness,
   marketWalletPaymentCoordinator,
-} from "@conduit/core"
-import { ProjectTip, type ProjectTipPayResult } from "@conduit/ui"
-import { useWallets } from "@conduit/core/react/useWallets"
+} from "@conduit-markets/core"
+import { ProjectTip, type ProjectTipPayResult } from "@conduit-markets/ui"
+import { useWallets } from "@conduit-markets/core/react/useWallets"
 
 export function MarketProjectTip({ className }: { className?: string }) {
   // The app's `tips.enabled` setting: off, the tip entry is not rendered.

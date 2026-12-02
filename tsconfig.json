@@ -18,10 +18,10 @@
     "sourceMap": true,
     "composite": true,
     "paths": {
-      "@conduit/core": ["./packages/core/src"],
-      "@conduit/core/*": ["./packages/core/src/*"],
-      "@conduit/ui": ["./packages/ui/src"],
-      "@conduit/ui/*": ["./packages/ui/src/*"]
+      "@conduit-markets/core": ["./packages/core/src"],
+      "@conduit-markets/core/*": ["./packages/core/src/*"],
+      "@conduit-markets/ui": ["./packages/ui/src"],
+      "@conduit-markets/ui/*": ["./packages/ui/src/*"]
     }
   },
   "exclude": ["node_modules", "dist", "build"]

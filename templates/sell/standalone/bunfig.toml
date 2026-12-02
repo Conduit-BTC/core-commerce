@@ -3,3 +3,6 @@
 # to reduce exposure to fast-moving malicious package releases. Existing
 # bun.lock entries are not affected; this only applies to new resolution.
 minimumReleaseAge = 259200
+# Except the commerce package this project is built on, so a project can
+# install a core version as soon as it is published.
+minimumReleaseAgeExcludes = ["@conduit-markets/core"]

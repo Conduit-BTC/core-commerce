@@ -7,7 +7,7 @@ import {
   config,
   getProductCatalogQueryKey,
   getGlobalProductSearchQueryKey,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 
 test("public catalog freshness cannot reuse an evidence query or an old configured feed", () => {
   const original = config.commerceDiscoveryRelayUrls

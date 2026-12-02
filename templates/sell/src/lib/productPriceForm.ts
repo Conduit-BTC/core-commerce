@@ -4,7 +4,7 @@ import {
   type ProductFulfillmentFormat,
   type ProductShippingPricingMode,
   parsePlainDecimalAmount,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 
 export function getProductShippingCurrencyLabel(currency: string): string {
   const normalized = normalizeCurrencyCode(currency)

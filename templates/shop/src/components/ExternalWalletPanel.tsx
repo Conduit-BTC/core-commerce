@@ -12,8 +12,8 @@ import {
   type BtcUsdRateQuote,
   type ShopperPricePreference,
   type OrderViewModel,
-} from "@conduit/core"
-import { Button, InvoicePayment } from "@conduit/ui"
+} from "@conduit-markets/core"
+import { Button, InvoicePayment } from "@conduit-markets/ui"
 
 /**
  * External-wallet QR fallback (CND-120): shown when payment is manual_required,

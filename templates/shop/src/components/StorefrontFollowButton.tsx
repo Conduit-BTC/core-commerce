@@ -1,4 +1,4 @@
-import type { StorefrontFollowSaveState } from "@conduit/core"
+import type { StorefrontFollowSaveState } from "@conduit-markets/core"
 import {
   Check,
   LoaderCircle,
@@ -7,7 +7,7 @@ import {
   UserPlus,
 } from "lucide-react"
 
-import { Button, cn } from "@conduit/ui"
+import { Button, cn } from "@conduit-markets/ui"
 
 type StorefrontFollowButtonProps = {
   isFollowing: boolean
