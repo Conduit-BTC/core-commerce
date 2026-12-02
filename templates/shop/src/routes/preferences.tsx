@@ -23,6 +23,8 @@ import {
 import {
   DEFAULT_SHOPPER_PRESETS,
   SHIPPING_COUNTRIES,
+  config,
+  shippingCountriesExcept,
   SHOPPER_PRESET_PASSWORD_MAX_BYTES,
   SHOPPER_PAYMENT_RAILS,
   SUPPORTED_SHOPPER_DISPLAY_CURRENCIES,
@@ -69,12 +71,17 @@ export const Route = createFileRoute("/preferences")({
   component: PreferencesPage,
 })
 
-const COUNTRY_OPTIONS = SHIPPING_COUNTRIES.map((country) => ({
-  value: country.code,
-  label: country.name,
-  meta: country.code,
-  searchText: `${country.code} ${country.name}`,
-}))
+/** The destinations offered: not the store's `shipping.blockedCountries`. */
+function countryComboboxOptions() {
+  return shippingCountriesExcept(config.shipping.blockedCountries).map(
+    (country) => ({
+      value: country.code,
+      label: country.name,
+      meta: country.code,
+      searchText: `${country.code} ${country.name}`,
+    })
+  )
+}
 
 const PAYMENT_RAIL_LABELS: Record<ShopperPaymentRail, string> = {
   automatic: "Best available",
@@ -511,7 +518,7 @@ function PreferencesPage() {
                 id="preset-country"
                 value={draft.shipping.country}
                 selectedLabel={countryLabel}
-                options={COUNTRY_OPTIONS}
+                options={countryComboboxOptions()}
                 onValueChange={(value) => updateShipping("country", value)}
                 placeholder="Choose a country"
                 searchPlaceholder="Search countries"

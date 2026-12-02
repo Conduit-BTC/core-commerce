@@ -3,10 +3,10 @@ import {
   type PublicReadScope,
 } from "../engine/shop/public-feed-read-scope"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { config } from "../config"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   PROFILE_SEARCH_DEFAULT_LIMIT,
-  PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH,
   PROFILE_SEARCH_MIN_QUERY_LENGTH,
   normalizeProfileSearchText,
 } from "../protocol/identity/profile-search-ranking"
@@ -134,7 +134,7 @@ export function useProfileSearch(
   // A one-character query still answers from the device cache, but relays
   // only index enough text to answer from two characters up.
   const networkEligible =
-    eligible && normalized.length >= PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH
+    eligible && normalized.length >= config.search.minRemoteQueryLength
   const [settledQuery, setSettledQuery] = useState("")
   const queryClient = useQueryClient()
   /**

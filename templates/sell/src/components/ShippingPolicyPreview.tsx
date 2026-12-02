@@ -1,7 +1,8 @@
 import { useState } from "react"
 import {
+  config,
   previewShippingPolicy,
-  SHIPPING_COUNTRIES,
+  shippingCountriesExcept,
   shippingMinorUnitsToAmount,
   shippingMoneyToMinorUnits,
   type ShippingPolicy,
@@ -10,10 +11,28 @@ import {
 import { Combobox, Input, InputWithSuffix, Label } from "@conduit/ui"
 import { ShippingWeightInput } from "./ShippingWeightInput"
 
-export const countryOptions = SHIPPING_COUNTRIES.map(({ code, name }) => ({
-  value: code,
-  label: name,
-}))
+/** The countries the shipping editors offer: not the store's blocked ones. */
+/**
+ * Origin choices: where parcels leave from. Every shippable country,
+ * including ones the store blocks as destinations (a store may ship only
+ * abroad from its own country); the locked list is never shippable.
+ */
+export function shippingOriginCountryOptions(): {
+  value: string
+  label: string
+}[] {
+  return shippingCountriesExcept([]).map(({ code, name }) => ({
+    value: code,
+    label: name,
+  }))
+}
+
+/** Destination choices: shippable countries minus the store's blocked ones. */
+export function shippingCountryOptions(): { value: string; label: string }[] {
+  return shippingCountriesExcept(config.shipping.blockedCountries).map(
+    ({ code, name }) => ({ value: code, label: name })
+  )
+}
 const panel = "space-y-4 border-t border-[var(--border)] pt-4"
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Check the preview values."
@@ -94,7 +113,7 @@ export function ShippingPolicyPreview({
             id="shipping-preview-country"
             searchPlaceholder="Search countries"
             value={country}
-            options={countryOptions}
+            options={shippingCountryOptions()}
             placeholder="Choose country"
             onValueChange={setCountry}
           />

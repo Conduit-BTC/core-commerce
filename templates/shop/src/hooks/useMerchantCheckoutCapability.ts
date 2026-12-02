@@ -111,8 +111,8 @@ export function useMerchantCheckoutCapability(input: {
   const shippingAddress = buildShippingAddressFromForm(shippingPreset)
   const shippingPresetReady =
     isAllDigital ||
-    (validateShippingFields(shippingPreset).length === 0 &&
-      validateAddressConsistency(shippingAddress).canDirectPay)
+    (validateShippingFields(shippingPreset, config.shipping).length === 0 &&
+      validateAddressConsistency(shippingAddress, config.shipping).canDirectPay)
   const shippingDestinationReady = Boolean(
     isAllDigital ||
     (items.length > 0 &&

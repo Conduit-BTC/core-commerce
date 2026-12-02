@@ -1,9 +1,9 @@
+import { config } from "../../config"
 import { privateMessageCounterparty } from "../../protocol/messaging/private-message-delivery"
 import { createUploadAuth } from "nostr-tools/nipb7"
 import { normalizePublicHttpsUrl } from "../../protocol/network"
 import {
   encryptPrivateFileBytes,
-  MAX_PRIVATE_FILE_BYTES,
   buildPrivateFileRumor,
 } from "../../protocol/messaging"
 import {
@@ -11,7 +11,6 @@ import {
   loadMediaServerDraft,
 } from "../account/media-server-preferences"
 import { resolveProductImageUploadTarget } from "../../protocol/catalog/product-image-plan"
-import { config } from "../../config"
 import { encodeBlossomAuthorizationHeader } from "../../platform-web/media/blossom-auth"
 import { getAccountSigner } from "../account/session-signer"
 import {
@@ -31,7 +30,8 @@ export async function sendPrivateAttachment(
   file: File,
   replyTo?: string
 ): Promise<AccountInboxSendResult> {
-  if (file.size === 0 || file.size > MAX_PRIVATE_FILE_BYTES)
+  // The app's `messages.maxAttachmentBytes` (at most MAX_PRIVATE_FILE_BYTES).
+  if (file.size === 0 || file.size > config.messages.maxAttachmentBytes)
     throw new Error("Private file is outside the supported size range")
   const recipient = privateMessageCounterparty(principal, recipients)
   const authorization = getProtectedReadAuthorization(principal)

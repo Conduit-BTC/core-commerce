@@ -9,14 +9,6 @@ import {
 } from "@conduit/core"
 import type { SearchSuggestionItem } from "@conduit/ui"
 
-/**
- * Both account surfaces read one shared query, then narrow it themselves: the
- * header shows the first `ACCOUNT_SUGGESTION_LIMIT` rows, and the Merchants page
- * first removes accounts already listed as discovered merchants. Fetching the
- * display cap would let those removals empty the "Other accounts" row.
- */
-export const ACCOUNT_SEARCH_CANDIDATE_LIMIT = 20
-
 export function describeAccountSearchSource(
   result: ProfileSearchResult | undefined,
   loading: { device: boolean; network: boolean }

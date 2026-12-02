@@ -5,7 +5,7 @@ import {
   PROFILE_SEARCH_MIN_QUERY_LENGTH,
   getDefaultCatalogSource,
   type ProductCatalogSourceMode,
-  MERCHANT_PAGE_SIZE,
+  config,
 } from "@conduit/core"
 import {
   Avatar,
@@ -52,8 +52,9 @@ export const Route = createFileRoute("/merchants")({
 function MerchantsPage() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  const [visibleSellerCount, setVisibleSellerCount] =
-    useState(MERCHANT_PAGE_SIZE)
+  const [visibleSellerCount, setVisibleSellerCount] = useState(
+    config.browse.pageSizes.sellers
+  )
   const directory = useSellerDirectory({
     catalogSource: search.source ?? getDefaultCatalogSource(),
     query: search.q ?? "",
@@ -78,7 +79,7 @@ function MerchantsPage() {
   const queryInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
-    setVisibleSellerCount(MERCHANT_PAGE_SIZE)
+    setVisibleSellerCount(config.browse.pageSizes.sellers)
   }, [search.q, search.source])
 
   useEffect(() => {
@@ -201,7 +202,9 @@ function MerchantsPage() {
             type="button"
             variant="outline"
             onClick={() =>
-              setVisibleSellerCount((count) => count + MERCHANT_PAGE_SIZE)
+              setVisibleSellerCount(
+                (count) => count + config.browse.pageSizes.sellers
+              )
             }
           >
             {directory.query

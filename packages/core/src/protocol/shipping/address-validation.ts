@@ -98,7 +98,20 @@ export type AddressRegionRequirement = {
   label: string
 }
 
-type ProfiledCountryCode = "US" | "CA" | "GB" | "AU" | "NZ"
+/**
+ * The countries with postal data here: their postal codes must match the
+ * country's format, and are checked against the state and city. Other
+ * countries get a warning to review the address instead.
+ */
+export const STRICT_ADDRESS_COUNTRY_CODES = [
+  "US",
+  "CA",
+  "GB",
+  "AU",
+  "NZ",
+] as const
+
+type ProfiledCountryCode = (typeof STRICT_ADDRESS_COUNTRY_CODES)[number]
 
 type RegionPrefixRule = {
   prefix: string | RegExp | ((postalCode: string) => boolean)
@@ -743,8 +756,15 @@ function labelFor(field: AddressValidationField): string {
   }
 }
 
+/**
+ * `strictAddressCountries` (a store's `shipping.strictAddressCountries`,
+ * default all of `STRICT_ADDRESS_COUNTRY_CODES`) limits which of them are
+ * checked strictly; any other country is checked like one without postal
+ * data.
+ */
 export function validateAddressConsistency(
-  address: AddressForValidation
+  address: AddressForValidation,
+  rules: { strictAddressCountries?: readonly string[] } = {}
 ): AddressValidityResult {
   const country = normalizeHumanText(address.country).toUpperCase()
   const normalized: NormalizedAddressForValidation = {
@@ -789,7 +809,11 @@ export function validateAddressConsistency(
     if (cityIssue) issues.push(cityIssue)
   }
 
-  const profile = getProfile(country)
+  const profile =
+    rules.strictAddressCountries === undefined ||
+    rules.strictAddressCountries.includes(country)
+      ? getProfile(country)
+      : undefined
   if (!profile) {
     const regionRequirement = getAddressRegionRequirement(country)
     if (regionRequirement.required && !normalized.state) {

@@ -6,7 +6,8 @@ export const PROFILE_SEARCH_MIN_QUERY_LENGTH = 1
 /**
  * Relays index kind-0 text. A single character matches most of the network,
  * so the relay read starts one character later than the device scan; a short
- * query still answers from the cache instead of being ignored.
+ * query still answers from the cache instead of being ignored. The default,
+ * and the floor, of the app's `search.minRemoteQueryLength`.
  */
 export const PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH = 2
 export const PROFILE_SEARCH_DEFAULT_LIMIT = 5

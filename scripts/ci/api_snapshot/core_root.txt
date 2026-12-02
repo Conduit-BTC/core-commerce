@@ -1,5 +1,5 @@
 # @conduit/core
-# 607 names: 456 value, 147 type, 4 value+type
+# 610 names: 459 value, 147 type, 4 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AcceptedOrderNotice
@@ -81,6 +81,7 @@ type       MerchantShippingRevision
 type       MerchantShippingSettings
 type       MerchantTrustContext
 type       Nip05TrustStatus
+value      ORDER_NOTE_MAX_LENGTH
 type       OptimisticConversationMessage
 type       OptimisticConversationScope
 type       OptimisticMessageDeliveryState
@@ -234,6 +235,7 @@ value      createAcceptedInboxSendCheckpoint
 value      createEmptyProductVariationForm
 value      createParticipantMessageRumor
 value      createPrivateMessageRumor
+value      createProductDTag
 value      createProgressiveCatalogQuery
 value      createShippingPolicyDraft
 value      createShippingRuleDraft
@@ -532,6 +534,7 @@ value      selectProtectedReadRows
 value      sendAccountInboxRumor
 value      serializeShippingConfig
 value      setProductVariationCombinationIncluded
+value      shippingCountriesExcept
 value      shippingMinorUnitsToAmount
 value      shippingMoneyToMinorUnits
 value      shippingOptionToConfig

@@ -398,6 +398,7 @@ export {
   type ParsedOrderMessage,
   isPaymentProofEvidenceMessage,
 } from "./protocol/orders/order-message"
+export { ORDER_NOTE_MAX_LENGTH } from "./protocol/orders/order-schema"
 export {
   type OrderStatusDisplay,
   buildOrderStatusTimeline,
@@ -468,6 +469,7 @@ export {
 export {
   type CountryOption,
   SHIPPING_COUNTRIES,
+  shippingCountriesExcept,
 } from "./protocol/shipping/countries"
 export {
   type MerchantShippingReadResult,
@@ -584,7 +586,10 @@ export {
 } from "./engine/merchant/merchant-shipping-settings"
 export { classifyMerchantTipPaymentError } from "./engine/merchant/merchant-tip-payment"
 export { getProductDeletionDelivery } from "./engine/merchant/product-deletion-delivery"
-export { buildProductFamilyChangePlan } from "./engine/merchant/product-editor"
+export {
+  buildProductFamilyChangePlan,
+  createProductDTag,
+} from "./engine/merchant/product-editor"
 export {
   getProductInboxPublishStep,
   privateInboxSetupAllowsPublish,

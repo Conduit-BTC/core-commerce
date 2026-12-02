@@ -2,6 +2,7 @@ import {
   fetchLnurlInvoice,
   fetchLnurlPayMetadata,
 } from "../../wallets/lightning-address/lnurl"
+import { config } from "../../config"
 import { validateProjectTipAmount } from "../../protocol/checkout/project-tip-authorization"
 import { isValidLightningInvoice } from "../../protocol/checkout/lightning-invoice"
 import { validateLightningInvoiceForPayment } from "../wallet/lightning-network"
@@ -13,7 +14,7 @@ export async function prepareGuestProjectTip(
 ): Promise<PreparedProjectTip> {
   // The app's `tips` settings: off, no tip is prepared.
   const { lightningAddress } = getProjectTipRecipient()
-  const amountMsats = validateProjectTipAmount(amountSats)
+  const amountMsats = validateProjectTipAmount(amountSats, config.tips.minSats)
   const metadata = await fetchLnurlPayMetadata(lightningAddress)
   if (
     amountMsats < metadata.minSendable ||

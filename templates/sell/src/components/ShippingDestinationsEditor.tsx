@@ -2,6 +2,8 @@ import { useCallback, useId, useMemo, useState } from "react"
 import { Trash2, X } from "lucide-react"
 import {
   SHIPPING_COUNTRIES,
+  config,
+  shippingCountriesExcept,
   type CountryOption,
   type ShippingConfig,
   type ShippingCountryConfig,
@@ -145,14 +147,14 @@ function CountrySelector({
 }) {
   const options = useMemo(
     () =>
-      SHIPPING_COUNTRIES.filter(
-        (country) => !selected.includes(country.code)
-      ).map((country) => ({
-        value: country.code,
-        label: country.name,
-        meta: country.code,
-        searchText: `${country.code} ${country.name}`,
-      })),
+      shippingCountriesExcept(config.shipping.blockedCountries)
+        .filter((country) => !selected.includes(country.code))
+        .map((country) => ({
+          value: country.code,
+          label: country.name,
+          meta: country.code,
+          searchText: `${country.code} ${country.name}`,
+        })),
     [selected]
   )
 

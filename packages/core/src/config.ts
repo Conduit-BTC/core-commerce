@@ -14,6 +14,40 @@ import { normalizePubkey } from "./protocol/kernel/pubkey"
 import { isValidLud16Address } from "./protocol/checkout/lightning-invoice"
 import { normalizeRepositoryUrl } from "./protocol/kernel/format"
 import { MAX_STOCK } from "./protocol/catalog/product-stock"
+import {
+  DEFAULT_PRODUCT_PRICE_CURRENCY,
+  SUPPORTED_PRODUCT_PRICE_CURRENCIES,
+} from "./protocol/pricing"
+import {
+  MAX_PRODUCT_TAG_COUNT,
+  MAX_PRODUCT_TAG_LENGTH,
+  MIN_PRODUCT_TAG_COUNT,
+  RECOMMENDED_MAX_PRODUCT_TAG_COUNT,
+  RECOMMENDED_MIN_PRODUCT_TAG_COUNT,
+} from "./protocol/catalog/product-form"
+import {
+  MAX_PRODUCT_VARIATION_AXES,
+  MAX_PRODUCT_VARIATION_COUNT,
+  MAX_PRODUCT_VARIATION_VALUE_LENGTH,
+} from "./protocol/catalog/product-variation-form"
+import {
+  isCountryCode,
+  LOCKED_BLOCKED_SHIPPING_COUNTRY_CODES,
+} from "./protocol/shipping/countries"
+import { STRICT_ADDRESS_COUNTRY_CODES } from "./protocol/shipping/address-validation"
+import {
+  CHECKOUT_INTENT_MAX_ITEMS,
+  CHECKOUT_INTENT_MAX_QUANTITY_PER_LINE,
+} from "./protocol/checkout/checkout-intent"
+import { MERCHANT_PAGE_SIZE } from "./protocol/catalog/client-hydration"
+import { PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH } from "./protocol/identity/profile-search-ranking"
+import { ACCOUNT_SUGGESTION_LIMIT } from "./protocol/identity/account-search"
+import { PROFILE_FIELD_MAX_LENGTHS } from "./protocol/identity/profile-schema"
+import { MAX_PRIVATE_FILE_BYTES } from "./protocol/messaging/private-file-message"
+import {
+  PROJECT_TIP_AMOUNTS_SATS,
+  PROJECT_TIP_MIN_SATS,
+} from "./protocol/checkout/project-tip-authorization"
 import { normalizeBlossomServerRoot } from "./protocol/identity/media-server-list"
 import { normalizePublicHttpsUrl } from "./protocol/network/network-target-safety"
 
@@ -31,7 +65,8 @@ import { normalizePublicHttpsUrl } from "./protocol/network/network-target-safet
 // `conduitAppConfigInput`.
 //
 // The store settings (`ConduitSettingsInput`: store name and links, catalog,
-// checkout, tips and their recipient, pricing, inventory, media, trust) are
+// checkout, tips and their recipient, pricing, inventory, listing rules,
+// shipping, browse, search, profile and message limits, media, trust) are
 // plain values an app writes in code, not environment variables. Each has a
 // neutral default, so an app passes only the ones it changes.
 
@@ -440,6 +475,17 @@ export interface ConduitSettingsInput {
      * Default 10; 0 to 10, a whole number or one decimal (2.5).
      */
     underpaymentTolerancePercent?: number
+    /**
+     * Limits on a checkout link (a link from another site that fills the
+     * cart and opens checkout): a link over either is refused. The cart
+     * itself is not limited by these.
+     */
+    limits?: {
+      /** Most lines (products). Default 20; a whole number from 1 to 20. */
+      maxLines?: number
+      /** Most units of one product. Default 99; a whole number from 1 to 99. */
+      maxQuantityPerLine?: number
+    }
   }
   pricing?: {
     /**
@@ -484,6 +530,116 @@ export interface ConduitSettingsInput {
      */
     lowStockWarning?: number
   }
+  /** Seller app: what the product editor accepts. */
+  listing?: {
+    /**
+     * The price currencies the product and shipping editors offer, in the
+     * order shown: codes from SATS, USD and the other supported fiat
+     * currencies (`SUPPORTED_PRODUCT_PRICE_CURRENCIES`). A listing priced in
+     * a currency left out can not be published again until its currency is
+     * changed. Default: all supported currencies.
+     */
+    currencies?: readonly string[]
+    /**
+     * The currency a new product or shipping policy starts in; one of
+     * `currencies`. Default "USD", or the first of `currencies` when USD is
+     * not among them.
+     */
+    defaultCurrency?: string
+    tags?: {
+      /** Fewest distinct tags to publish. Default 3; 0 up to `max`. */
+      min?: number
+      /** Most tags. Default 24; `min` (at least 1) up to 24. */
+      max?: number
+      /** Longest tag, in characters. Default 40; 1 to 40. */
+      maxLength?: number
+      /**
+       * The tag count the editor suggests, from `min` to `max`. Default
+       * { min: 5, max: 12 }, brought inside [min, max] when those are
+       * narrower.
+       */
+      recommended?: { min?: number; max?: number }
+    }
+    variations?: {
+      /** Most options (size, colour, ...) per listing. Default 3; 1 to 3. */
+      maxAxes?: number
+      /**
+       * Most combinations of option values, and values per option.
+       * Default 64; 1 to 64.
+       */
+      maxCombinations?: number
+      /** Longest option value, in characters. Default 40; 1 to 40. */
+      maxValueLength?: number
+    }
+  }
+  /** Shop and seller app: shipping destinations and address checks. */
+  shipping?: {
+    /**
+     * Countries no destination list offers, as uppercase ISO codes ("FR").
+     * Must keep the locked countries (`LOCKED_BLOCKED_SHIPPING_COUNTRY_CODES`:
+     * AF BY CU ER HT IR KP RU SD SS SY TM UA YE), which no store ships to;
+     * add codes to block more. Shop: checkout refuses a blocked destination.
+     * Seller app: the shipping editors do not offer it. Default: the locked
+     * countries.
+     */
+    blockedCountries?: readonly string[]
+    /**
+     * Shop: the countries whose delivery addresses are checked strictly (the
+     * postal code must match the country's format, and is checked against
+     * the state and city). Any other country only gets "Review it carefully
+     * before paying". A subset of US, CA, GB, AU, NZ, the countries with
+     * postal data. Default: all five.
+     */
+    strictAddressCountries?: readonly string[]
+  }
+  /** Shop: the products and sellers pages. */
+  browse?: {
+    /**
+     * How many products and sellers a page shows at first, and how many
+     * more "Show more" adds. Default 12 each; a whole number from 1 to 100.
+     */
+    pageSizes?: { products?: number; sellers?: number }
+  }
+  /** Shop: account and product search. */
+  search?: {
+    /**
+     * The shortest query searched on relays; a shorter one searches this
+     * device only. Default 2; a whole number from 2 to 10.
+     */
+    minRemoteQueryLength?: number
+    /**
+     * How many accounts one account search asks for, before the Merchants
+     * page removes accounts it already lists. Default 20; from
+     * `profileResults` to 24 (what one relay read returns).
+     */
+    accountCandidateLimit?: number
+    /** Account suggestions shown. Default 5; from 1 to `accountCandidateLimit`. */
+    profileResults?: number
+  }
+  /** Shop and seller app: the profile form. */
+  profile?: {
+    /**
+     * The longest value each profile field accepts, in characters, at most
+     * the ceiling: name 50, displayName 100, about 500, nip05 100, lud16 100
+     * (`PROFILE_FIELD_MAX_LENGTHS`). Default: the ceilings.
+     */
+    maxLengths?: {
+      name?: number
+      displayName?: number
+      about?: number
+      nip05?: number
+      lud16?: number
+    }
+  }
+  /** Shop and seller app: private messages. */
+  messages?: {
+    /**
+     * The largest file this app attaches to a private message, in bytes.
+     * Files from others are read up to the ceiling, 8388608 (8 MiB).
+     * Default 8388608; a whole number from 1024 to 8388608.
+     */
+    maxAttachmentBytes?: number
+  }
   tips?: {
     /**
      * Whether the apps show the "Leave a Tip" entry. When true,
@@ -509,6 +665,17 @@ export interface ConduitSettingsInput {
      * they tip. Default "Supporting <app.name>.".
      */
     message?: string
+    /**
+     * The smallest tip, in sats. Default 100; a whole number from 1 to
+     * 100000000 (1 BTC).
+     */
+    minSats?: number
+    /**
+     * The amounts offered as buttons, in sats, in the order shown; the
+     * first is preselected. Default [111, 1111, 11111]; 1 to 6 different
+     * whole numbers, each from `minSats` to 100000000.
+     */
+    presetsSats?: readonly number[]
   }
   media?: {
     /**
@@ -773,6 +940,22 @@ function clientTagFromName(name: string): string {
   )
 }
 
+type ConduitSettingsKey =
+  | "app"
+  | "catalog"
+  | "checkout"
+  | "tips"
+  | "pricing"
+  | "inventory"
+  | "listing"
+  | "shipping"
+  | "browse"
+  | "search"
+  | "profile"
+  | "messages"
+  | "media"
+  | "trust"
+
 const RATE_SOURCES = Object.keys({
   mempool: true,
   coinbase: true,
@@ -868,17 +1051,7 @@ function resolvePublicHttpsSetting(
 function resolveConduitSettings(
   input: ConduitSettingsInput,
   pricingPolicy: ConduitConfig["checkoutPricingPolicy"] = "signed-v1"
-): Pick<
-  ConduitConfig,
-  | "app"
-  | "catalog"
-  | "checkout"
-  | "tips"
-  | "pricing"
-  | "inventory"
-  | "media"
-  | "trust"
-> {
+): Pick<ConduitConfig, ConduitSettingsKey> {
   const name: unknown = input.app?.name ?? "My Shop"
   if (typeof name !== "string" || !name.trim()) {
     throw new Error(
@@ -991,6 +1164,20 @@ function resolveConduitSettings(
         10,
         { min: 0, max: 10, decimals: 1 }
       ),
+      limits: {
+        maxLines: resolveNumberSetting(
+          input.checkout?.limits?.maxLines,
+          "checkout.limits.maxLines",
+          CHECKOUT_INTENT_MAX_ITEMS,
+          { min: 1, max: CHECKOUT_INTENT_MAX_ITEMS }
+        ),
+        maxQuantityPerLine: resolveNumberSetting(
+          input.checkout?.limits?.maxQuantityPerLine,
+          "checkout.limits.maxQuantityPerLine",
+          CHECKOUT_INTENT_MAX_QUANTITY_PER_LINE,
+          { min: 1, max: CHECKOUT_INTENT_MAX_QUANTITY_PER_LINE }
+        ),
+      },
     },
     tips: resolveTipSettings(input.tips, name.trim()),
     pricing: {
@@ -1019,6 +1206,42 @@ function resolveConduitSettings(
         { min: 0, max: MAX_STOCK }
       ),
     },
+    listing: resolveListingSettings(input.listing),
+    shipping: resolveShippingSettings(input.shipping),
+    browse: {
+      pageSizes: {
+        products: resolveNumberSetting(
+          input.browse?.pageSizes?.products,
+          "browse.pageSizes.products",
+          MERCHANT_PAGE_SIZE,
+          { min: 1, max: 100 }
+        ),
+        sellers: resolveNumberSetting(
+          input.browse?.pageSizes?.sellers,
+          "browse.pageSizes.sellers",
+          MERCHANT_PAGE_SIZE,
+          { min: 1, max: 100 }
+        ),
+      },
+    },
+    search: resolveSearchSettings(input.search),
+    profile: {
+      maxLengths: {
+        name: resolveProfileMaxLength(input, "name"),
+        displayName: resolveProfileMaxLength(input, "displayName"),
+        about: resolveProfileMaxLength(input, "about"),
+        nip05: resolveProfileMaxLength(input, "nip05"),
+        lud16: resolveProfileMaxLength(input, "lud16"),
+      },
+    },
+    messages: {
+      maxAttachmentBytes: resolveNumberSetting(
+        input.messages?.maxAttachmentBytes,
+        "messages.maxAttachmentBytes",
+        MAX_PRIVATE_FILE_BYTES,
+        { min: 1024, max: MAX_PRIVATE_FILE_BYTES }
+      ),
+    },
     media: {
       fallbackServer: resolvePublicHttpsSetting(
         input.media?.fallbackServer,
@@ -1036,6 +1259,209 @@ function resolveConduitSettings(
       ),
     },
   }
+}
+
+/**
+ * A list setting of codes from `allowed`: unset is the fallback; otherwise a
+ * non-empty list, each code allowed, without repeats.
+ */
+function resolveCodeListSetting(
+  value: unknown,
+  key: string,
+  fallback: readonly string[],
+  allowed: (code: string) => boolean,
+  allowedText: string,
+  options: { allowEmpty?: boolean } = {}
+): string[] {
+  if (value === undefined || value === null) return [...fallback]
+  if (!Array.isArray(value) || (value.length === 0 && !options.allowEmpty)) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} ${key} must be a ${options.allowEmpty ? "" : "non-empty "}list of ${allowedText}.`
+    )
+  }
+  const seen = new Set<string>()
+  for (const [index, code] of (value as unknown[]).entries()) {
+    if (typeof code !== "string" || !allowed(code)) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be one of ${allowedText}, not ${JSON.stringify(code)}.`
+      )
+    }
+    if (seen.has(code)) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} ${key} lists ${JSON.stringify(code)} twice.`
+      )
+    }
+    seen.add(code)
+  }
+  return [...seen]
+}
+
+/** The `listing` block: each limit at or below its ceiling in core. */
+function resolveListingSettings(
+  input: ConduitSettingsInput["listing"]
+): ConduitConfig["listing"] {
+  const supported: readonly string[] = SUPPORTED_PRODUCT_PRICE_CURRENCIES
+  const currencies = resolveCodeListSetting(
+    input?.currencies,
+    "listing.currencies",
+    supported,
+    (code) => supported.includes(code),
+    `the supported price currencies (${supported.join(", ")})`
+  )
+  const fallbackCurrency = currencies.includes(DEFAULT_PRODUCT_PRICE_CURRENCY)
+    ? DEFAULT_PRODUCT_PRICE_CURRENCY
+    : currencies[0]!
+  const defaultCurrency: unknown = input?.defaultCurrency ?? fallbackCurrency
+  if (
+    typeof defaultCurrency !== "string" ||
+    !currencies.includes(defaultCurrency)
+  ) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} listing.defaultCurrency must be one of listing.currencies (${currencies.join(", ")}), not ${JSON.stringify(defaultCurrency)}.`
+    )
+  }
+
+  const tags = input?.tags
+  const maxTags = resolveNumberSetting(
+    tags?.max,
+    "listing.tags.max",
+    MAX_PRODUCT_TAG_COUNT,
+    { min: 1, max: MAX_PRODUCT_TAG_COUNT }
+  )
+  const minTags = resolveNumberSetting(
+    tags?.min,
+    "listing.tags.min",
+    Math.min(MIN_PRODUCT_TAG_COUNT, maxTags),
+    { min: 0, max: maxTags }
+  )
+  // The suggested range defaults to 5-12, moved inside a narrower [min, max];
+  // a value the app writes must already be inside it.
+  const within = (value: number) => Math.min(Math.max(value, minTags), maxTags)
+  const recommendedMin = resolveNumberSetting(
+    tags?.recommended?.min,
+    "listing.tags.recommended.min",
+    within(RECOMMENDED_MIN_PRODUCT_TAG_COUNT),
+    { min: minTags, max: maxTags }
+  )
+  const recommendedMax = resolveNumberSetting(
+    tags?.recommended?.max,
+    "listing.tags.recommended.max",
+    Math.max(within(RECOMMENDED_MAX_PRODUCT_TAG_COUNT), recommendedMin),
+    { min: recommendedMin, max: maxTags }
+  )
+
+  const variations = input?.variations
+  return {
+    currencies,
+    defaultCurrency,
+    tags: {
+      min: minTags,
+      max: maxTags,
+      maxLength: resolveNumberSetting(
+        tags?.maxLength,
+        "listing.tags.maxLength",
+        MAX_PRODUCT_TAG_LENGTH,
+        { min: 1, max: MAX_PRODUCT_TAG_LENGTH }
+      ),
+      recommended: { min: recommendedMin, max: recommendedMax },
+    },
+    variations: {
+      maxAxes: resolveNumberSetting(
+        variations?.maxAxes,
+        "listing.variations.maxAxes",
+        MAX_PRODUCT_VARIATION_AXES,
+        { min: 1, max: MAX_PRODUCT_VARIATION_AXES }
+      ),
+      maxCombinations: resolveNumberSetting(
+        variations?.maxCombinations,
+        "listing.variations.maxCombinations",
+        MAX_PRODUCT_VARIATION_COUNT,
+        { min: 1, max: MAX_PRODUCT_VARIATION_COUNT }
+      ),
+      maxValueLength: resolveNumberSetting(
+        variations?.maxValueLength,
+        "listing.variations.maxValueLength",
+        MAX_PRODUCT_VARIATION_VALUE_LENGTH,
+        { min: 1, max: MAX_PRODUCT_VARIATION_VALUE_LENGTH }
+      ),
+    },
+  }
+}
+
+/** The `shipping` block: blocked countries keep the locked ones. */
+function resolveShippingSettings(
+  input: ConduitSettingsInput["shipping"]
+): ConduitConfig["shipping"] {
+  const locked: readonly string[] = LOCKED_BLOCKED_SHIPPING_COUNTRY_CODES
+  const blockedCountries = resolveCodeListSetting(
+    input?.blockedCountries,
+    "shipping.blockedCountries",
+    locked,
+    isCountryCode,
+    'uppercase ISO country codes such as "FR"'
+  )
+  const missing = locked.filter((code) => !blockedCountries.includes(code))
+  if (missing.length > 0) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} shipping.blockedCountries must keep the locked countries ${locked.join(" ")}; missing ${missing.join(" ")}. Add codes to block more; the locked ones can not be removed.`
+    )
+  }
+  const strict: readonly string[] = STRICT_ADDRESS_COUNTRY_CODES
+  return {
+    blockedCountries,
+    strictAddressCountries: resolveCodeListSetting(
+      input?.strictAddressCountries,
+      "shipping.strictAddressCountries",
+      strict,
+      (code) => strict.includes(code),
+      `the countries with postal data (${strict.join(", ")})`,
+      // [] turns strict postal checks off everywhere (validateAddressConsistency
+      // then uses the relaxed checks).
+      { allowEmpty: true }
+    ),
+  }
+}
+
+/** The `search` block. */
+function resolveSearchSettings(
+  input: ConduitSettingsInput["search"]
+): ConduitConfig["search"] {
+  // One relay read returns at most this many profiles per relay.
+  const candidateCeiling = 24
+  const accountCandidateLimit = resolveNumberSetting(
+    input?.accountCandidateLimit,
+    "search.accountCandidateLimit",
+    20,
+    { min: 1, max: candidateCeiling }
+  )
+  return {
+    minRemoteQueryLength: resolveNumberSetting(
+      input?.minRemoteQueryLength,
+      "search.minRemoteQueryLength",
+      PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH,
+      { min: PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH, max: 10 }
+    ),
+    accountCandidateLimit,
+    profileResults: resolveNumberSetting(
+      input?.profileResults,
+      "search.profileResults",
+      Math.min(ACCOUNT_SUGGESTION_LIMIT, accountCandidateLimit),
+      { min: 1, max: accountCandidateLimit }
+    ),
+  }
+}
+
+/** One `profile.maxLengths` field: 1 up to its ceiling. */
+function resolveProfileMaxLength(
+  input: ConduitSettingsInput,
+  field: keyof typeof PROFILE_FIELD_MAX_LENGTHS
+): number {
+  return resolveNumberSetting(
+    input.profile?.maxLengths?.[field],
+    `profile.maxLengths.${field}`,
+    PROFILE_FIELD_MAX_LENGTHS[field],
+    { min: 1, max: PROFILE_FIELD_MAX_LENGTHS[field] }
+  )
 }
 
 /** The `tips` block: off by default; turned on, it needs a recipient. */
@@ -1086,7 +1512,44 @@ function resolveTipSettings(
       `${CONFIG_ERROR_PREFIX} tips.recipientPubkey is required when tips.enabled is true: the Nostr public key of the tip recipient.`
     )
   }
-  return { enabled, lightningAddress, recipientPubkey, message: message.trim() }
+  const tipCeiling = 100_000_000
+  const minSats = resolveNumberSetting(
+    input?.minSats,
+    "tips.minSats",
+    PROJECT_TIP_MIN_SATS,
+    { min: 1, max: tipCeiling }
+  )
+  // Unset, the default amounts at or above the minimum (or the minimum).
+  const defaultPresets = PROJECT_TIP_AMOUNTS_SATS.filter(
+    (amount) => amount >= minSats
+  )
+  const presets: unknown =
+    input?.presetsSats ??
+    (defaultPresets.length > 0 ? defaultPresets : [minSats])
+  if (
+    !Array.isArray(presets) ||
+    presets.length === 0 ||
+    presets.length > 6 ||
+    new Set(presets).size !== presets.length
+  ) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} tips.presetsSats must list 1 to 6 different amounts, not ${JSON.stringify(presets)}.`
+    )
+  }
+  const presetsSats = (presets as unknown[]).map((amount, index) =>
+    resolveNumberSetting(amount ?? NaN, `tips.presetsSats[${index}]`, 0, {
+      min: minSats,
+      max: tipCeiling,
+    })
+  )
+  return {
+    enabled,
+    lightningAddress,
+    recipientPubkey,
+    message: message.trim(),
+    minSats,
+    presetsSats,
+  }
 }
 
 /** A build value, trimmed; null when empty. */
@@ -1400,6 +1863,12 @@ const CONDUIT_CONFIG_KEYS = Object.keys({
   tips: true,
   pricing: true,
   inventory: true,
+  listing: true,
+  shipping: true,
+  browse: true,
+  search: true,
+  profile: true,
+  messages: true,
   media: true,
   trust: true,
 } satisfies Record<keyof ConduitConfig, true>) as (keyof ConduitConfig)[]

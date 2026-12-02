@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
+  config,
   getMarketplaceProducts,
   normalizePubkey,
   useAuth,
@@ -30,10 +31,7 @@ import {
   hasUnavailablePriceForBrowseSort,
   sortBrowseProducts,
 } from "../lib/marketBrowseModel"
-import {
-  MERCHANT_SEARCH_PREVIEW_SIZE,
-  PRODUCT_PAGE_SIZE,
-} from "../lib/clientHydration"
+import { MERCHANT_SEARCH_PREVIEW_SIZE } from "../lib/clientHydration"
 import { useMerchantIdentities } from "./useMerchantIdentities"
 import { useProgressiveProducts } from "./useProgressiveProducts"
 
@@ -82,7 +80,8 @@ export function useMarketBrowseModel({
   const normalizedSearchQuery = search.q?.trim() ?? ""
   const isSearching = normalizedSearchQuery.length > 0
   const isRemoteSearchEligible = isRemoteMarketSearchEligible(
-    normalizedSearchQuery
+    normalizedSearchQuery,
+    config.search.minRemoteQueryLength
   )
   const productsQuery = useProgressiveProducts({
     readScope: "public_feed",
@@ -289,7 +288,7 @@ export function useMarketBrowseModel({
       Array.from(
         new Set(
           filtered
-            .slice(0, visibleCount + PRODUCT_PAGE_SIZE)
+            .slice(0, visibleCount + config.browse.pageSizes.products)
             .map((product) => product.pubkey)
         )
       ),
@@ -307,7 +306,8 @@ export function useMarketBrowseModel({
     return getBrowseBackgroundHydrationPubkeys({
       menuMerchantPubkeys: getPagedMerchantPubkeys(
         storeFacetSortProducts.map((product) => product.pubkey),
-        visibleMerchantCount
+        visibleMerchantCount,
+        config.browse.pageSizes.sellers
       ),
       selectedMerchantPubkeys: selectedMerchants,
       searchMerchantPubkeys: getPagedMerchantPubkeys(

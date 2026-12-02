@@ -1,3 +1,4 @@
+import { config, type ConduitConfig } from "../../config"
 import {
   checkoutSourceFromReferrer,
   normalizeCheckoutSourceDomain,
@@ -10,7 +11,6 @@ import {
 import {
   CHECKOUT_INTENT_MAX_FRAGMENT_BYTES,
   CHECKOUT_INTENT_MAX_JSON_BYTES,
-  CHECKOUT_INTENT_MAX_ITEMS,
   CHECKOUT_INTENT_MAX_UNITS,
   type CheckoutIntentItem,
   type CheckoutIntentParseResult,
@@ -33,7 +33,8 @@ function validEncodedParameters(fragment: string): boolean {
 
 function parseProduct(
   value: unknown,
-  quantity: unknown
+  quantity: unknown,
+  maxQuantity: number
 ): CheckoutIntentItem | null {
   if (
     typeof value !== "string" ||
@@ -45,7 +46,7 @@ function parseProduct(
     !reference ||
     !Number.isInteger(quantity) ||
     (quantity as number) < 1 ||
-    (quantity as number) > 99
+    (quantity as number) > maxQuantity
   )
     return null
   try {
@@ -59,10 +60,14 @@ function parseProduct(
   }
 }
 
-/** Parse the public fragment without reading relays or changing the cart. */
+/**
+ * Parse the public fragment without reading relays or changing the cart. A
+ * link over the store's `checkout.limits` (lines, units per line) is invalid.
+ */
 export function parseCheckoutIntentFragment(
   fragment: string,
-  referrer = ""
+  referrer = "",
+  limits: ConduitConfig["checkout"]["limits"] = config.checkout.limits
 ): CheckoutIntentParseResult {
   const raw = fragment.startsWith("#") ? fragment.slice(1) : fragment
   if (
@@ -109,7 +114,11 @@ export function parseCheckoutIntentFragment(
     const qty = params.get("qty")
     const quantity =
       qty === null ? 1 : /^[1-9][0-9]?$/.test(qty) ? Number(qty) : NaN
-    const item = parseProduct(params.get("buy"), quantity)
+    const item = parseProduct(
+      params.get("buy"),
+      quantity,
+      limits.maxQuantityPerLine
+    )
     if (!item) return { status: "invalid", error: "invalid_intent" }
     items = [item]
   } else {
@@ -138,7 +147,7 @@ export function parseCheckoutIntentFragment(
       Object.keys(body).some((key) => !["v", "items"].includes(key)) ||
       !Array.isArray(body.items) ||
       body.items.length < 1 ||
-      body.items.length > CHECKOUT_INTENT_MAX_ITEMS
+      body.items.length > limits.maxLines
     ) {
       return { status: "invalid", error: "invalid_intent" }
     }
@@ -151,7 +160,11 @@ export function parseCheckoutIntentFragment(
         Object.keys(row).some((key) => !["product", "quantity"].includes(key))
       )
         return { status: "invalid", error: "invalid_intent" }
-      const item = parseProduct(row.product, row.quantity)
+      const item = parseProduct(
+        row.product,
+        row.quantity,
+        limits.maxQuantityPerLine
+      )
       if (!item) return { status: "invalid", error: "invalid_intent" }
       items.push(item)
     }

@@ -10,8 +10,8 @@ import {
   fetchMerchantShippingPolicy,
   getMerchantShippingPolicyCoordinate,
   SHIPPING_COUNTRIES,
-  SUPPORTED_PRODUCT_PRICE_CURRENCIES,
   canonicalizeProductPrice,
+  createProductDTag,
   compileProductFulfillmentIntent,
   evaluateListingAvailability,
   getCachedMerchantStorefront,
@@ -88,8 +88,6 @@ import {
   canSubmitProductForm,
   getProductShippingPricingMode,
   isProductUsingPresetShippingZone,
-  MAX_PRODUCT_TAG_COUNT,
-  MAX_PRODUCT_TAG_LENGTH,
   prepareProductImages,
   reconcileProductFormFulfillmentResolution,
   reconcileProductFormShippingPreset,
@@ -107,7 +105,6 @@ import {
   getProductVariationFormState,
   getProductVariationRemovalCount,
   groupProductVariationRecords,
-  MAX_PRODUCT_VARIATION_AXES,
   MAX_PRODUCT_VARIATION_COUNT,
   mergeProductVariationAuthoringState,
   parseProductVariationImageInput,
@@ -252,7 +249,7 @@ function createEmptyProductForm(
     price: "0",
     stock: "",
     variations: createEmptyProductVariationForm(),
-    currency: shippingPolicy?.currency ?? DEFAULT_PRODUCT_PRICE_CURRENCY,
+    currency: shippingPolicy?.currency ?? config.listing.defaultCurrency,
     format: "physical",
     fulfillment: "ship",
     shippingPricingMode: shippingPolicy ? "weight_table" : "fixed",
@@ -306,16 +303,14 @@ function getProductVariationAuthoringTarget(
   }
 }
 
-function slugify(input: string): string {
-  return input
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-}
-
-function randomSuffix(): string {
-  return Math.random().toString(36).slice(2, 8)
+/**
+ * The currencies the editor offers (`listing.currencies`), and the product's
+ * own currency when the store no longer offers it, so the field still shows
+ * it.
+ */
+function listingCurrencyChoices(current: string): string[] {
+  const offered = config.listing.currencies
+  return current && !offered.includes(current) ? [current, ...offered] : offered
 }
 
 function getShippingCountryName(code: string, fallback?: string): string {
@@ -761,6 +756,7 @@ async function publishProduct(
       hasPresetShippingZone: isShippingComplete(presetShippingConfig),
       presetShippingConfig,
       preserveExistingFulfillment: preserveFulfillment,
+      rules: config.listing,
     }
   )
   if (!formValidation.canPublish) {
@@ -2191,6 +2187,7 @@ function ProductsPage() {
         hasPresetShippingZone,
         presetShippingConfig: effectiveShippingConfig,
         preserveExistingFulfillment: preservingFulfillment,
+        rules: config.listing,
       }
     )
     return productTableError
@@ -2209,9 +2206,9 @@ function ProductsPage() {
   ])
   const productTagFieldError =
     productFormValidation.errors.tags &&
-    (productFormValidation.tags.length > MAX_PRODUCT_TAG_COUNT ||
+    (productFormValidation.tags.length > config.listing.tags.max ||
       productFormValidation.tags.some(
-        (tag) => tag.length > MAX_PRODUCT_TAG_LENGTH
+        (tag) => tag.length > config.listing.tags.maxLength
       ))
       ? productFormValidation.errors.tags
       : null
@@ -3294,9 +3291,7 @@ function ProductsPage() {
                   merchantPubkey: draftOwnerPubkey,
                   form,
                   presetShippingConfig: effectiveShippingConfig,
-                  dTag:
-                    editing?.dTag ??
-                    `${slugify(form.title.trim()) || "product"}-${randomSuffix()}`,
+                  dTag: editing?.dTag ?? createProductDTag(form.title),
                   existing: editing ?? undefined,
                   ...(rejectedEditingRecovery
                     ? { recoveryJobId: rejectedEditingRecovery.job.id }
@@ -3375,7 +3370,7 @@ function ProductsPage() {
                       <SelectValue placeholder="Choose currency" />
                     </SelectTrigger>
                     <SelectContent>
-                      {SUPPORTED_PRODUCT_PRICE_CURRENCIES.map((currency) => (
+                      {listingCurrencyChoices(form.currency).map((currency) => (
                         <SelectItem key={currency} value={currency}>
                           {currency}
                         </SelectItem>
@@ -4022,13 +4017,15 @@ function ProductsPage() {
                           variant="outline"
                           disabled={
                             form.variations.axes.length >=
-                            MAX_PRODUCT_VARIATION_AXES
+                            config.listing.variations.maxAxes
                           }
                           onClick={() =>
                             setForm((previous) => ({
                               ...previous,
                               variations: addProductVariationAxis(
-                                previous.variations
+                                previous.variations,
+                                "",
+                                config.listing.variations
                               ),
                             }))
                           }

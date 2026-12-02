@@ -8,8 +8,6 @@ import {
   decodeLightningInvoiceMetadata,
   isPricingRateQuoteFresh,
   normalizeLightningInvoice,
-  PROJECT_TIP_AMOUNTS_SATS,
-  PROJECT_TIP_MIN_SATS,
   validateLightningInvoiceForPayment,
   validateProjectTipAmount,
   useTimeBoundaryNow,
@@ -69,10 +67,10 @@ export function ProjectTip({
   onRefreshRate,
   className,
 }: ProjectTipProps) {
+  // The app's tip amounts (`tips.minSats`, `tips.presetsSats`).
+  const { minSats, presetsSats } = config.tips
   const [open, setOpen] = useState(false)
-  const [amountInput, setAmountInput] = useState<string>(
-    String(PROJECT_TIP_AMOUNTS_SATS[0])
-  )
+  const [amountInput, setAmountInput] = useState<string>(String(presetsSats[0]))
   const [customAmount, setCustomAmount] = useState(false)
   const [tip, setTip] = useState<PreparedProjectTip | null>(null)
   const [phase, setPhase] = useState<
@@ -131,7 +129,7 @@ export function ProjectTip({
     onOpenChange?.(false)
     setPhase("select")
     setCustomAmount(false)
-    setAmountInput(String(PROJECT_TIP_AMOUNTS_SATS[0]))
+    setAmountInput(String(presetsSats[0]))
     setTip(null)
     setError(null)
     setCopyStatus(null)
@@ -141,7 +139,7 @@ export function ProjectTip({
   async function submit() {
     const amountSats = Number(amountInput)
     try {
-      validateProjectTipAmount(amountSats)
+      validateProjectTipAmount(amountSats, minSats)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Invalid amount.")
       return
@@ -320,7 +318,7 @@ export function ProjectTip({
               {phase === "select" && (
                 <>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    {PROJECT_TIP_AMOUNTS_SATS.map((amount) => (
+                    {presetsSats.map((amount) => (
                       <Button
                         key={amount}
                         type="button"
@@ -374,9 +372,7 @@ export function ProjectTip({
                     aria-controls={customAmountId}
                     onClick={() => {
                       setCustomAmount(!customAmount)
-                      setAmountInput(
-                        customAmount ? String(PROJECT_TIP_AMOUNTS_SATS[0]) : ""
-                      )
+                      setAmountInput(customAmount ? String(presetsSats[0]) : "")
                     }}
                   >
                     {customAmount
@@ -393,7 +389,7 @@ export function ProjectTip({
                       <Input
                         type="number"
                         inputMode="numeric"
-                        min={PROJECT_TIP_MIN_SATS}
+                        min={minSats}
                         step="1"
                         value={amountInput}
                         onChange={(event) => setAmountInput(event.target.value)}
@@ -401,7 +397,7 @@ export function ProjectTip({
                     </label>
                     {freshRateQuote &&
                       Number.isSafeInteger(amountSats) &&
-                      amountSats >= PROJECT_TIP_MIN_SATS && (
+                      amountSats >= minSats && (
                         <p className="text-xs text-[var(--text-secondary)]">
                           {formatApproxUsdFromSats(amountSats, freshRateQuote)}
                         </p>
@@ -412,13 +408,11 @@ export function ProjectTip({
                     className="h-11 w-full tabular-nums"
                     onClick={() => void submit()}
                     disabled={
-                      !Number.isSafeInteger(amountSats) ||
-                      amountSats < PROJECT_TIP_MIN_SATS
+                      !Number.isSafeInteger(amountSats) || amountSats < minSats
                     }
                   >
                     Send{" "}
-                    {Number.isSafeInteger(amountSats) &&
-                    amountSats >= PROJECT_TIP_MIN_SATS
+                    {Number.isSafeInteger(amountSats) && amountSats >= minSats
                       ? `${amountSats.toLocaleString()} sats`
                       : "tip"}
                   </Button>

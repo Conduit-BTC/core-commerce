@@ -161,6 +161,8 @@ export interface ConduitConfig {
      * may trail its conversion at the seller's current rate.
      */
     underpaymentTolerancePercent: number
+    /** Checkout links: most lines, and most units per line. */
+    limits: { maxLines: number; maxQuantityPerLine: number }
   }
   pricing: {
     /** How old an exchange rate may be for pricing, in milliseconds. */
@@ -174,6 +176,63 @@ export interface ConduitConfig {
     /** The seller app warns at or below this many units; 0 is off. */
     lowStockWarning: number
   }
+  /** The seller app's listing rules; each at or below its ceiling. */
+  listing: {
+    /** Price currencies the product and shipping editors offer. Never empty. */
+    currencies: string[]
+    /** The currency new products and shipping policies start in. */
+    defaultCurrency: string
+    tags: {
+      /** Fewest distinct tags a listing may publish with. */
+      min: number
+      /** Most tags a listing may carry. */
+      max: number
+      /** Longest tag, in characters. */
+      maxLength: number
+      /** The tag count the editor suggests, within [min, max]. */
+      recommended: { min: number; max: number }
+    }
+    variations: {
+      /** Most options (size, colour, ...) per listing. */
+      maxAxes: number
+      /** Most combinations, and values per option. */
+      maxCombinations: number
+      /** Longest option value, in characters. */
+      maxValueLength: number
+    }
+  }
+  shipping: {
+    /** ISO country codes no one can choose as a destination. */
+    blockedCountries: string[]
+    /** Countries whose postal codes are checked against their format. */
+    strictAddressCountries: string[]
+  }
+  browse: {
+    /** How many products and sellers a page shows, and each "more" adds. */
+    pageSizes: { products: number; sellers: number }
+  }
+  search: {
+    /** Shortest query sent to relays; shorter ones search this device only. */
+    minRemoteQueryLength: number
+    /** Accounts one account search asks for. */
+    accountCandidateLimit: number
+    /** Account suggestions shown. */
+    profileResults: number
+  }
+  profile: {
+    /** Longest value per profile field, each at or below its ceiling. */
+    maxLengths: {
+      name: number
+      displayName: number
+      about: number
+      nip05: number
+      lud16: number
+    }
+  }
+  messages: {
+    /** Largest private attachment this app sends, in bytes. */
+    maxAttachmentBytes: number
+  }
   tips: {
     /** Whether the apps show the "Leave a Tip" entry. */
     enabled: boolean
@@ -183,6 +242,10 @@ export interface ConduitConfig {
     recipientPubkey: string | null
     /** The public note of a signed-in shopper's zap. */
     message: string
+    /** The smallest tip, in sats. */
+    minSats: number
+    /** The amounts offered as buttons, in sats; the first is preselected. */
+    presetsSats: number[]
   }
   media: {
     /**

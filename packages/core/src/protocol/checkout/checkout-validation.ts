@@ -44,6 +44,17 @@ const SHIPPING_COUNTRY_CODES = new Set(
   SHIPPING_COUNTRIES.map((country) => country.code)
 )
 
+/**
+ * A store's destination rules, its `config.shipping`: countries it does not
+ * ship to on top of the locked ones, and the countries whose addresses are
+ * checked strictly. Left out, only the locked countries are refused and every
+ * country with postal data is strict.
+ */
+export interface ShippingCountryRules {
+  blockedCountries?: readonly string[]
+  strictAddressCountries?: readonly string[]
+}
+
 export const sanitizeShippingPhoneInput = sanitizePhoneInput
 
 /** Format only a valid locally parsed number; never guess the buyer's country. */
@@ -111,12 +122,17 @@ export function buildShippingAddressFromForm(
 // ─── Validation ───────────────────────────────────────────────────────────────
 
 export function validateShippingFields(
-  shipping: ShippingFormState
+  shipping: ShippingFormState,
+  rules: ShippingCountryRules = {}
 ): ShippingValidationError[] {
   const errors: ShippingValidationError[] = []
 
   const country = shipping.country.trim().toUpperCase()
-  if (!ISO_COUNTRY_RE.test(country) || !SHIPPING_COUNTRY_CODES.has(country)) {
+  if (
+    !ISO_COUNTRY_RE.test(country) ||
+    !SHIPPING_COUNTRY_CODES.has(country) ||
+    rules.blockedCountries?.includes(country)
+  ) {
     errors.push({
       field: "country",
       message: "Select a supported country",
@@ -143,16 +159,19 @@ export function validateShippingFields(
     })
   }
 
-  const addressResult = validateAddressConsistency({
-    name: getShippingRecipientName(shipping),
-    street: shipping.street,
-    city: shipping.city,
-    state: shipping.state,
-    postalCode: shipping.postalCode,
-    country,
-    email: shipping.email,
-    phone: shipping.phone,
-  })
+  const addressResult = validateAddressConsistency(
+    {
+      name: getShippingRecipientName(shipping),
+      street: shipping.street,
+      city: shipping.city,
+      state: shipping.state,
+      postalCode: shipping.postalCode,
+      country,
+      email: shipping.email,
+      phone: shipping.phone,
+    },
+    rules
+  )
 
   const hasNameError =
     errors.some((e) => e.field === "firstName") ||
@@ -169,20 +188,24 @@ export function validateShippingFields(
 }
 
 function validateContactFields(
-  shipping: ShippingFormState
+  shipping: ShippingFormState,
+  rules: ShippingCountryRules
 ): ShippingValidationError[] {
   const errors: ShippingValidationError[] = []
   const country = shipping.country.trim().toUpperCase()
-  const addressResult = validateAddressConsistency({
-    name: getShippingRecipientName(shipping),
-    street: shipping.street,
-    city: shipping.city,
-    state: shipping.state,
-    postalCode: shipping.postalCode,
-    country,
-    email: shipping.email,
-    phone: shipping.phone,
-  })
+  const addressResult = validateAddressConsistency(
+    {
+      name: getShippingRecipientName(shipping),
+      street: shipping.street,
+      city: shipping.city,
+      state: shipping.state,
+      postalCode: shipping.postalCode,
+      country,
+      email: shipping.email,
+      phone: shipping.phone,
+    },
+    rules
+  )
 
   for (const issue of addressResult.issues) {
     if (issue.field !== "email" && issue.field !== "phone") continue
@@ -230,10 +253,10 @@ function appendRequiredGuestContactErrors(
 
 export function validateGuestContactFields(
   shipping: ShippingFormState,
-  options?: { requirePhone?: boolean }
+  options: { requirePhone?: boolean } & ShippingCountryRules = {}
 ): ShippingValidationError[] {
   return appendRequiredGuestContactErrors(
-    validateContactFields(shipping),
+    validateContactFields(shipping, options),
     shipping,
     options
   )
@@ -241,10 +264,10 @@ export function validateGuestContactFields(
 
 export function validateGuestShippingFields(
   shipping: ShippingFormState,
-  options?: { requirePhone?: boolean }
+  options: { requirePhone?: boolean } & ShippingCountryRules = {}
 ): ShippingValidationError[] {
   return appendRequiredGuestContactErrors(
-    validateShippingFields(shipping),
+    validateShippingFields(shipping, options),
     shipping,
     options
   )

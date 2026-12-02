@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   fetchMerchantShippingPolicy,
   publishMerchantShippingPolicy,
-  SUPPORTED_PRODUCT_PRICE_CURRENCIES,
+  config,
   useAuth,
   withdrawMerchantShippingPolicy,
   type ShippingPolicy,
@@ -38,7 +38,10 @@ import {
 } from "@conduit/ui"
 
 import { ShippingTableEditor } from "./ShippingTableEditor"
-import { countryOptions, ShippingPolicyPreview } from "./ShippingPolicyPreview"
+import {
+  shippingOriginCountryOptions,
+  ShippingPolicyPreview,
+} from "./ShippingPolicyPreview"
 
 function errorMessage(error: unknown): string {
   if (
@@ -150,7 +153,9 @@ export function MerchantShippingPolicyEditor() {
   let policy: ShippingPolicy | null = null
   let validationError: string | null = null
   try {
-    policy = buildShippingPolicyFromDraft(draft)
+    policy = buildShippingPolicyFromDraft(draft, {
+      blockedCountries: config.shipping.blockedCountries,
+    })
   } catch (error) {
     validationError = errorMessage(error)
   }
@@ -328,7 +333,7 @@ export function MerchantShippingPolicyEditor() {
               <Combobox
                 id="policy-origin"
                 value={draft.originCountry}
-                options={countryOptions}
+                options={shippingOriginCountryOptions()}
                 placeholder="Choose origin country"
                 searchPlaceholder="Search countries"
                 onValueChange={(originCountry) =>
@@ -346,7 +351,10 @@ export function MerchantShippingPolicyEditor() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {SUPPORTED_PRODUCT_PRICE_CURRENCIES.map((currency) => (
+                  {(config.listing.currencies.includes(draft.currency)
+                    ? config.listing.currencies
+                    : [draft.currency, ...config.listing.currencies]
+                  ).map((currency) => (
                     <SelectItem key={currency} value={currency}>
                       {currency}
                     </SelectItem>

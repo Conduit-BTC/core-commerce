@@ -34,7 +34,13 @@ const COUNTRY_NAME_OVERRIDES: Record<string, string> = {
   VE: "Venezuela",
 }
 
-const UNAVAILABLE_SHIPPING_COUNTRY_CODES = [
+/**
+ * Countries no store ships to: no destination list offers them and checkout
+ * refuses them. A store's `shipping.blockedCountries` setting may add to this
+ * list, never remove from it. Fixed since #115 ("harden product pricing and
+ * shipping zones"); the code records no reason per country.
+ */
+export const LOCKED_BLOCKED_SHIPPING_COUNTRY_CODES = [
   "AF",
   "BY",
   "CU",
@@ -51,14 +57,39 @@ const UNAVAILABLE_SHIPPING_COUNTRY_CODES = [
   "YE",
 ] as const
 
-const UNAVAILABLE_SHIPPING_COUNTRY_CODE_SET = new Set<string>(
-  UNAVAILABLE_SHIPPING_COUNTRY_CODES
+const LOCKED_BLOCKED_SHIPPING_COUNTRY_CODE_SET = new Set<string>(
+  LOCKED_BLOCKED_SHIPPING_COUNTRY_CODES
 )
 
-export const SHIPPING_COUNTRIES: CountryOption[] = getData()
-  .filter((country) => !UNAVAILABLE_SHIPPING_COUNTRY_CODE_SET.has(country.code))
+const ALL_COUNTRIES: CountryOption[] = getData()
   .map((country) => ({
     code: country.code,
     name: COUNTRY_NAME_OVERRIDES[country.code] ?? country.name,
   }))
   .sort((a, b) => a.name.localeCompare(b.name))
+
+/** Whether `code` is an ISO 3166-1 alpha-2 country code (uppercase). */
+export function isCountryCode(code: string): boolean {
+  return ALL_COUNTRIES.some((country) => country.code === code)
+}
+
+/**
+ * Every country except the locked ones. Documents from other apps (shipping
+ * settings, shopper presets) are read against this list, so a store's own
+ * extra blocked countries never make another app's data unreadable.
+ */
+export const SHIPPING_COUNTRIES: CountryOption[] = ALL_COUNTRIES.filter(
+  (country) => !LOCKED_BLOCKED_SHIPPING_COUNTRY_CODE_SET.has(country.code)
+)
+
+/**
+ * The destinations a store offers: `SHIPPING_COUNTRIES` without the store's
+ * blocked countries (`config.shipping.blockedCountries`).
+ */
+export function shippingCountriesExcept(
+  blockedCountries: readonly string[]
+): CountryOption[] {
+  if (blockedCountries.length === 0) return SHIPPING_COUNTRIES
+  const blocked = new Set(blockedCountries)
+  return SHIPPING_COUNTRIES.filter((country) => !blocked.has(country.code))
+}

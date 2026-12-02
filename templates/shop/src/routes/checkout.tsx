@@ -13,6 +13,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import {
   SHIPPING_COUNTRIES,
   config,
+  shippingCountriesExcept,
   formatNpub,
   normalizePubkey,
   normalizePublicMediaUrl,
@@ -156,12 +157,17 @@ function payAtCheckoutAction(
     : { title: "Zap out with Lightning", subject: "Zap out" }
 }
 
-const COUNTRY_COMBOBOX_OPTIONS = SHIPPING_COUNTRIES.map((country) => ({
-  value: country.code,
-  label: country.name,
-  meta: country.code,
-  searchText: `${country.code} ${country.name}`,
-}))
+/** The destinations offered: not the store's `shipping.blockedCountries`. */
+function countryComboboxOptions() {
+  return shippingCountriesExcept(config.shipping.blockedCountries).map(
+    (country) => ({
+      value: country.code,
+      label: country.name,
+      meta: country.code,
+      searchText: `${country.code} ${country.name}`,
+    })
+  )
+}
 
 // ─── Session storage ──────────────────────────────────────────────────────────
 
@@ -1075,7 +1081,7 @@ function CheckoutPage() {
                           id={SHIPPING_FIELD_IDS.country}
                           value={shipping.country}
                           selectedLabel={getCountryLabel(shipping.country)}
-                          options={COUNTRY_COMBOBOX_OPTIONS}
+                          options={countryComboboxOptions()}
                           invalid={fieldInvalid("country")}
                           onValueChange={(countryCode) =>
                             updateShipping("country", countryCode)
@@ -1292,7 +1298,7 @@ function CheckoutPage() {
                               id="phone-country"
                               value={shipping.country}
                               selectedLabel={getCountryLabel(shipping.country)}
-                              options={COUNTRY_COMBOBOX_OPTIONS}
+                              options={countryComboboxOptions()}
                               onValueChange={(countryCode) =>
                                 updateShipping("country", countryCode)
                               }

@@ -19,6 +19,7 @@ import {
   validateGuestContactFields,
   validateGuestShippingFields,
   validateShippingFields,
+  type ShippingCountryRules,
   type ShippingFieldKey,
   type ShippingFormState,
   type ShippingValidationError,
@@ -35,6 +36,8 @@ export interface CheckoutForm {
   isShippingCheckout: boolean
   isAllDigital: boolean
   guestContactRequirements: { requirePhone: boolean }
+  /** The app's `config.shipping`; left out, the core defaults. */
+  shippingRules?: ShippingCountryRules
 }
 
 export const SHIPPING_VALIDATION_FIELDS: ShippingFieldKey[] = [
@@ -60,14 +63,15 @@ export function validateCheckoutDetails(
   nextShipping: ShippingFormState
 ): ShippingValidationError[] {
   const { isAllDigital, isGuestCheckout, guestContactRequirements } = form
+  const options = { ...guestContactRequirements, ...form.shippingRules }
   if (isAllDigital) {
     return isGuestCheckout
-      ? validateGuestContactFields(nextShipping, guestContactRequirements)
+      ? validateGuestContactFields(nextShipping, options)
       : []
   }
   return isGuestCheckout
-    ? validateGuestShippingFields(nextShipping, guestContactRequirements)
-    : validateShippingFields(nextShipping)
+    ? validateGuestShippingFields(nextShipping, options)
+    : validateShippingFields(nextShipping, form.shippingRules)
 }
 
 // ─── Build shipping address from form state ──────────────────────────────
@@ -157,16 +161,19 @@ export function computeAddressValidity(
       profiledCountry: true,
     }
   }
-  return validateAddressConsistency({
-    name: addr.name,
-    street: addr.street,
-    city: addr.city,
-    state: addr.state,
-    postalCode: addr.postalCode,
-    country: addr.country,
-    email: shipping.email,
-    phone: shipping.phone,
-  })
+  return validateAddressConsistency(
+    {
+      name: addr.name,
+      street: addr.street,
+      city: addr.city,
+      state: addr.state,
+      postalCode: addr.postalCode,
+      country: addr.country,
+      email: shipping.email,
+      phone: shipping.phone,
+    },
+    form.shippingRules
+  )
 }
 
 export function buildLifecycleItems(

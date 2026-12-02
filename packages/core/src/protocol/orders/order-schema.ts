@@ -15,6 +15,12 @@ import {
 import { EVENT_KINDS } from "../kernel"
 
 /**
+ * The longest order, status or shipping note, in characters. A ceiling: notes
+ * from other apps are read up to it, so it is not a store setting.
+ */
+export const ORDER_NOTE_MAX_LENGTH = 2000
+
+/**
  * Shipping address schema
  */
 const shippingAddressSchema = z.object({
@@ -168,7 +174,7 @@ export const orderSchema = z
       .optional(),
     shippingAddress: shippingAddressSchema.optional(),
     guestContact: orderGuestContactSchema.optional(),
-    note: z.string().max(2000).optional(),
+    note: z.string().max(ORDER_NOTE_MAX_LENGTH).optional(),
     createdAt: z.number(),
   })
   .superRefine((order, context) => {
@@ -365,7 +371,7 @@ export const paymentRequestMessageSchema = z.object({
   invoice: z.string().min(1),
   amount: z.number().min(0).optional(),
   currency: z.string().min(1).optional(),
-  note: z.string().max(2000).optional(),
+  note: z.string().max(ORDER_NOTE_MAX_LENGTH).optional(),
 })
 
 export type PaymentRequestMessageSchema = z.infer<
@@ -374,7 +380,7 @@ export type PaymentRequestMessageSchema = z.infer<
 
 export const statusUpdateMessageSchema = z.object({
   status: orderStatusSchema,
-  note: z.string().max(2000).optional(),
+  note: z.string().max(ORDER_NOTE_MAX_LENGTH).optional(),
   /** Event id of the merchant cancellation this correction reopens. */
   reopens: hex64Schema.optional(),
   /**
@@ -396,7 +402,7 @@ export const shippingUpdateMessageSchema = z.object({
   carrier: z.string().min(1).optional(),
   trackingNumber: z.string().min(1).optional(),
   trackingUrl: z.string().url().optional(),
-  note: z.string().max(2000).optional(),
+  note: z.string().max(ORDER_NOTE_MAX_LENGTH).optional(),
 })
 
 export type ShippingUpdateMessageSchema = z.infer<
@@ -404,13 +410,13 @@ export type ShippingUpdateMessageSchema = z.infer<
 >
 
 export const receiptMessageSchema = z.object({
-  note: z.string().max(2000).optional(),
+  note: z.string().max(ORDER_NOTE_MAX_LENGTH).optional(),
 })
 
 export type ReceiptMessageSchema = z.infer<typeof receiptMessageSchema>
 
 export const conversationMessageSchema = z.object({
-  note: z.string().min(1).max(2000),
+  note: z.string().min(1).max(ORDER_NOTE_MAX_LENGTH),
 })
 
 export type ConversationMessageSchema = z.infer<
@@ -486,7 +492,7 @@ export const paymentProofMessageSchema = z
     proofDeliveryStatus: z.string().min(1).optional(),
     verification: paymentProofVerificationSchema.optional(),
     /** Human-readable note. */
-    note: z.string().max(2000).optional(),
+    note: z.string().max(ORDER_NOTE_MAX_LENGTH).optional(),
   })
   .passthrough()
 
