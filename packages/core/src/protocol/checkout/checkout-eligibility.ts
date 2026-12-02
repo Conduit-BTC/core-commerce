@@ -68,6 +68,15 @@ interface CheckoutEligibilityInput {
    * offered (paying at checkout then stays as it is). Default 0.
    */
   lowStockBuffer?: number
+  /**
+   * The checkout items with the freshest stock checkout has read (a
+   * refreshed listing's count, else the cart's), for the low-stock rule.
+   * Default: `checkoutItems`.
+   */
+  lowStockItems?: readonly Pick<
+    CartItem,
+    "merchantPubkey" | "productId" | "quantity" | "stock"
+  >[]
 }
 
 export type CheckoutEligibility = ReturnType<typeof deriveCheckoutEligibility>
@@ -100,6 +109,7 @@ export function deriveCheckoutEligibility(input: CheckoutEligibilityInput) {
     checkoutShippingCost,
     payNowOffered,
     lowStockBuffer = 0,
+    lowStockItems = checkoutItems,
   } = input
   const { shipping, isShippingCheckout, isGuestCheckout } = form
   const destinationEligibility = !isShippingCheckout
@@ -176,7 +186,7 @@ export function deriveCheckoutEligibility(input: CheckoutEligibilityInput) {
     shippingState: shippingCheckoutState,
     shippingPriced: checkoutShippingCost.status !== "manual",
     addressValidForDirectPayment: currentAddressValidity.canDirectPay,
-    lowStockOrderFirst: isLowStockOrderFirst(checkoutItems, lowStockBuffer),
+    lowStockOrderFirst: isLowStockOrderFirst(lowStockItems, lowStockBuffer),
   }
   // Paying at checkout is one of the two flows. When the app does not offer
   // it (`payNowOffered` false) none of the eligibility values below is ever

@@ -1,3 +1,4 @@
+import { isLowStockOrderFirst } from "../checkout/checkout-validation"
 import type { LnurlPayMetadata } from "../checkout/lightning-invoice"
 
 /**
@@ -83,6 +84,7 @@ type MerchantZapBlocker =
   | "merchant_lightning_unavailable"
   | "lnurl_metadata_unavailable"
   | "amount_out_of_range"
+  | "low_stock_order_first"
 
 type MerchantCheckoutCapabilityOutcome =
   "preparing" | "zap_candidate" | "checkout_required" | "blocked"
@@ -106,6 +108,16 @@ type MerchantCheckoutCapabilityInput = {
   shippingReady: boolean
   lnurl: MerchantLnurlPreflight
   totalMsats: number | null
+  /**
+   * The purchase with the freshest stock read and the shop's low-stock
+   * buffer (0 where order first is not offered): a purchase the buffer sends
+   * to order first (`isLowStockOrderFirst`) cannot be paid at once. Default:
+   * no buffer.
+   */
+  lowStock?: {
+    items: Parameters<typeof isLowStockOrderFirst>[0]
+    buffer: number
+  }
 }
 
 export type MerchantCheckoutCapability = {
@@ -155,6 +167,12 @@ export function deriveMerchantCheckoutCapability(
   if (!input.walletReady) blockers.push("wallet_unavailable")
   if (!input.itemPricesAvailable) blockers.push("price_unavailable")
   if (!input.shippingReady) blockers.push("shipping_unavailable")
+  if (
+    input.lowStock &&
+    isLowStockOrderFirst(input.lowStock.items, input.lowStock.buffer)
+  ) {
+    blockers.push("low_stock_order_first")
+  }
   if (input.lnurl.status === "no_address") {
     blockers.push("merchant_lightning_unavailable")
   } else if (input.lnurl.status === "unavailable" || !input.lnurl.metadata) {

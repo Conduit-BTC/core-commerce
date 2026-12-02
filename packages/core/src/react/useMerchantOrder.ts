@@ -336,13 +336,17 @@ export function useMerchantOrder(
     nowMs: sentInvoiceClock,
   })
   const { merchantOrderState, canSendInvoice, selectedInvoiceScope } = orderView
-  const { paymentPriceWarning, paymentPriceBlocker, ...invoiceForm } =
-    useMerchantInvoiceForm(orders, {
-      selectionId: selectedStockDecisionId,
-      order: selectedOrder,
-      accepted: !!acceptedInventory,
-      paymentAcceptsOrder: !acceptedInventory && !merchantOrderState.accepted,
-    })
+  const {
+    paymentPriceWarning,
+    paymentPriceConsent,
+    paymentPriceBlocker,
+    ...invoiceForm
+  } = useMerchantInvoiceForm(orders, {
+    selectionId: selectedStockDecisionId,
+    order: selectedOrder,
+    accepted: !!acceptedInventory,
+    paymentAcceptsOrder: !acceptedInventory && !merchantOrderState.accepted,
+  })
 
   // Not memoised: the decision store is read on every render.
   const stockView = deriveMerchantOrderStockView({
@@ -492,6 +496,7 @@ export function useMerchantOrder(
       setReopenConfirmationError,
       setPaymentConfirmationTarget,
       paymentPriceWarning,
+      paymentPriceConsent,
       paymentPriceBlocker,
     },
     setStockDelivery,
