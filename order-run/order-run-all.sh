@@ -17,12 +17,21 @@ if [ "$TEMPLATE" = "1" ]; then
   # The default relay is an unresolvable .invalid host, so a leak past the local relay cannot reach anyone.
   (cd packages/core && bun run build > $R/core-build.log 2>&1) || { echo "core build failed"; exit 1; }
   bun scripts/templates/create_shop.ts $R/shop > $R/shop-generate.log 2>&1 || { echo "generate failed"; tail -5 $R/shop-generate.log; exit 1; }
+  # Generated projects depend on @conduit-markets/core from npm. Until it is published there (and to test this
+  # branch's core), pack core here and point each scratch project at the tarball, as template:check does.
+  if [ -f scripts/support/pack_core.ts ]; then
+    bun scripts/support/pack_core.ts tarball $R > $R/core-pack.log 2>&1 || { echo "core pack failed"; tail -5 $R/core-pack.log; exit 1; }
+    TGZ=$(ls $R/*.tgz | head -1)
+    use_core_tarball() { python3 -c "import json,sys; p=sys.argv[1]+'/package.json'; d=json.load(open(p)); d['dependencies']['@conduit-markets/core']='file:'+sys.argv[2]; json.dump(d,open(p,'w'),indent=2)" "$1" "$TGZ"; rm -f "$1/bun.lock"; }
+    use_core_tarball $R/shop
+  fi
   printf 'VITE_DEFAULT_RELAY_URL=wss://relay.invalid\n' > $R/shop/.env
   (cd $R/shop && bun install --prefer-offline > $R/shop-install.log 2>&1 && bun scripts/generate-routes.ts > /dev/null && VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 bunx vite build --mode mock > $R/shop-build.log 2>&1) || { echo "shop build failed"; tail -5 $R/shop-build.log $R/shop-install.log; exit 1; }
   if [ "$SELL_TEMPLATE" = "1" ]; then
     # Seller template too: a generated seller project replaces the merchant app (a shop + seller template pair).
     bun scripts/templates/create_sell.ts $R/sell > $R/sell-generate.log 2>&1 || { echo "sell generate failed"; tail -5 $R/sell-generate.log; exit 1; }
     printf 'VITE_DEFAULT_RELAY_URL=wss://relay.invalid\n' > $R/sell/.env
+    [ -n "$TGZ" ] && use_core_tarball $R/sell
     (cd $R/sell && bun install --prefer-offline > $R/sell-install.log 2>&1 && bun scripts/generate-routes.ts > /dev/null && VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 bunx vite build --mode mock > $R/merchant-build.log 2>&1) || { echo "sell build failed"; tail -5 $R/merchant-build.log $R/sell-install.log; exit 1; }
     MDIR=$R/sell
   else
