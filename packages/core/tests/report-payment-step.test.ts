@@ -13,6 +13,11 @@ import { createElement } from "react"
 import { renderToString } from "react-dom/server"
 import type { OrderViewModel } from "../src/internal"
 import { ExternalWalletPanel } from "../../../templates/shop/src/components/ExternalWalletPanel"
+import {
+  BrandProvider,
+  NEUTRAL_UI_BRAND,
+  type UiBrand,
+} from "../../ui/src/brand"
 import { makeSignedBolt11Fixture } from "../../../tests/support/signed-bolt11-fixture"
 
 const invoice = makeSignedBolt11Fixture({
@@ -20,31 +25,39 @@ const invoice = makeSignedBolt11Fixture({
   createdAt: Math.floor(Date.now() / 1_000),
 })
 
+// A store whose brand offers the Cash App link, as Conduit's does (the
+// neutral brand offers none).
+const cashAppBrand: UiBrand = {
+  ...NEUTRAL_UI_BRAND,
+  externalWalletLinks: ["cash-app"],
+}
+
 function renderPanel(onMarkPaid?: () => void): string {
+  const panel = createElement(ExternalWalletPanel, {
+    vm: {
+      invoice,
+      totalSats: 100,
+      checkoutMode: "private_checkout",
+      paymentStatus: "manual_required",
+      merchantInvoiceAction: null,
+      publicZapSigner: null,
+    } as unknown as OrderViewModel,
+    onMarkPaid,
+    onBeforeInvoiceUse: () => true,
+    onPrepareMerchantInvoice: async () => {},
+    preparationScope: "order-1",
+    merchantInvoicePrepared: true,
+    boundMerchantInvoiceExpiresAt: null,
+    busy: false,
+    guestSession: false,
+    autoDetectReceipt: false,
+    pricing: {
+      preference: { currency: "BITCOIN", bitcoinUnit: "sats" },
+      quote: null,
+    },
+  })
   return renderToString(
-    createElement(ExternalWalletPanel, {
-      vm: {
-        invoice,
-        totalSats: 100,
-        checkoutMode: "private_checkout",
-        paymentStatus: "manual_required",
-        merchantInvoiceAction: null,
-        publicZapSigner: null,
-      } as unknown as OrderViewModel,
-      onMarkPaid,
-      onBeforeInvoiceUse: () => true,
-      onPrepareMerchantInvoice: async () => {},
-      preparationScope: "order-1",
-      merchantInvoicePrepared: true,
-      boundMerchantInvoiceExpiresAt: null,
-      busy: false,
-      guestSession: false,
-      autoDetectReceipt: false,
-      pricing: {
-        preference: { currency: "BITCOIN", bitcoinUnit: "sats" },
-        quote: null,
-      },
-    })
+    createElement(BrandProvider, { brand: cashAppBrand, children: panel })
   )
 }
 

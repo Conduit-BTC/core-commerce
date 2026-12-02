@@ -1,6 +1,6 @@
 // The paths of the two legal pages, and the check the apps use to render them
-// without the product shell. The legal text itself is in ProductLegalVersion.ts
-// and legal/versions/.
+// without the product shell. The pages themselves are the app's own
+// (src/routes/privacy-policy.tsx, src/routes/terms-of-service.tsx).
 export const PRODUCT_PRIVACY_PATH = "/privacy-policy" as const
 export const PRODUCT_TERMS_PATH = "/terms-of-service" as const
 

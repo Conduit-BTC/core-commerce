@@ -27,17 +27,22 @@ import {
   pruneExpiredSessionGuestOrderSigningIdentities,
   ShopperPresetsProvider,
 } from "@conduit/core"
-import { DatabaseUpdateNotice, isProductLegalPath } from "@conduit/ui"
+import {
+  BrandProvider,
+  DatabaseUpdateNotice,
+  isProductLegalPath,
+} from "@conduit/ui"
 import { initializeTheme } from "@conduit/ui/theme"
 import poppinsMediumUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-500.woff2?url"
 import poppinsRegularUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-400.woff2?url"
 import poppinsSemiBoldUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-600.woff2?url"
+import { brand } from "../shop.config"
 import { routeTree } from "./routeTree.gen"
 import "@conduit/ui/styles/site.css"
 import "./styles/index.css"
 
 captureCheckoutIntentFragment()
-initializeTheme()
+initializeTheme(brand.theme)
 
 const queryClient = new QueryClient()
 
@@ -163,8 +168,10 @@ const root = createRoot(document.getElementById("root")!)
 if (isProductLegalEntry) {
   root.render(
     <StrictMode>
-      <RouterProvider router={router} />
-      <DatabaseUpdateNotice />
+      <BrandProvider brand={brand}>
+        <RouterProvider router={router} />
+        <DatabaseUpdateNotice />
+      </BrandProvider>
     </StrictMode>
   )
 } else {
@@ -179,20 +186,22 @@ if (isProductLegalEntry) {
 
   root.render(
     <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider signerClientIcon="/pwa-192x192.png">
-          <ConduitSessionProvider appId="market">
-            <MarketAuthQueryBoundary>
-              <ShopperPresetsProvider>
-                <MarketPricingWarmup />
-                <RouterProvider router={router} />
-              </ShopperPresetsProvider>
-            </MarketAuthQueryBoundary>
-          </ConduitSessionProvider>
-        </AuthProvider>
-        {SHOW_DEVTOOLS && <ReactQueryDevtools />}
-      </QueryClientProvider>
-      <DatabaseUpdateNotice />
+      <BrandProvider brand={brand}>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider signerClientIcon="/pwa-192x192.png">
+            <ConduitSessionProvider appId="market">
+              <MarketAuthQueryBoundary>
+                <ShopperPresetsProvider>
+                  <MarketPricingWarmup />
+                  <RouterProvider router={router} />
+                </ShopperPresetsProvider>
+              </MarketAuthQueryBoundary>
+            </ConduitSessionProvider>
+          </AuthProvider>
+          {SHOW_DEVTOOLS && <ReactQueryDevtools />}
+        </QueryClientProvider>
+        <DatabaseUpdateNotice />
+      </BrandProvider>
     </StrictMode>
   )
 }

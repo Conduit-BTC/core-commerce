@@ -33,6 +33,9 @@ import {
 } from "@conduit/ui"
 
 export type ExampleState = "ready" | "loading" | "empty" | "error" | "pending"
+// From the workbench's public folder (templates/shop/public).
+// Product images must be public https URLs (the frame refuses relative and
+// private ones), so the workbench uses a hosted placeholder.
 export const coffeeImage =
   "https://shop.conduit.market/images/placeholders/product.png"
 

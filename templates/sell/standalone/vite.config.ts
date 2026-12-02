@@ -2,7 +2,7 @@ import { defineConfig, loadEnv, type Plugin } from "vite"
 import react from "@vitejs/plugin-react-swc"
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite"
 import { createThemeBootstrapScript } from "./src/ui/theme/definitions.ts"
-import sellSettings from "./sell.config.ts"
+import sellSettings, { brand } from "./sell.config.ts"
 
 // The default relay is required: buyers and sellers reach each other
 // through it; use the same relay as your shop. Read from .env (see
@@ -26,7 +26,7 @@ function themeBootstrap(): Plugin {
         {
           tag: "script",
           attrs: { "data-seller-theme-bootstrap": "true" },
-          children: createThemeBootstrapScript(),
+          children: createThemeBootstrapScript(brand.theme),
           injectTo: "head-prepend",
         },
       ],

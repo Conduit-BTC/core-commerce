@@ -15,14 +15,19 @@ import {
   startProductDeletionDeliveryWorker,
   startProductListingDeliveryWorker,
 } from "@conduit/core"
-import { DatabaseUpdateNotice, isProductLegalPath } from "@conduit/ui"
+import {
+  BrandProvider,
+  DatabaseUpdateNotice,
+  isProductLegalPath,
+} from "@conduit/ui"
 import { initializeTheme } from "@conduit/ui/theme"
+import { brand } from "../sell.config"
 import { routeTree } from "./routeTree.gen"
 import { isMerchantPublicAboutPath } from "./lib/publicRoutes"
 import "@conduit/ui/styles/site.css"
 import "./styles/index.css"
 
-initializeTheme()
+initializeTheme(brand.theme)
 
 const queryClient = new QueryClient()
 
@@ -61,8 +66,10 @@ const root = createRoot(document.getElementById("root")!)
 if (isPublicEntry) {
   root.render(
     <StrictMode>
-      <RouterProvider router={router} />
-      <DatabaseUpdateNotice />
+      <BrandProvider brand={brand}>
+        <RouterProvider router={router} />
+        <DatabaseUpdateNotice />
+      </BrandProvider>
     </StrictMode>
   )
 } else {
@@ -71,16 +78,18 @@ if (isPublicEntry) {
 
   root.render(
     <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider signerClientIcon="/merchant-icon-192.png">
-          <ProductDeliveryWorkers />
-          <ConduitSessionProvider appId="merchant" allowGuest={false}>
-            <RouterProvider router={router} />
-          </ConduitSessionProvider>
-        </AuthProvider>
-        {SHOW_DEVTOOLS && <ReactQueryDevtools />}
-      </QueryClientProvider>
-      <DatabaseUpdateNotice />
+      <BrandProvider brand={brand}>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider signerClientIcon="/merchant-icon-192.png">
+            <ProductDeliveryWorkers />
+            <ConduitSessionProvider appId="merchant" allowGuest={false}>
+              <RouterProvider router={router} />
+            </ConduitSessionProvider>
+          </AuthProvider>
+          {SHOW_DEVTOOLS && <ReactQueryDevtools />}
+        </QueryClientProvider>
+        <DatabaseUpdateNotice />
+      </BrandProvider>
     </StrictMode>
   )
 }

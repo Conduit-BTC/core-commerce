@@ -12,6 +12,7 @@ import {
   type BtcUsdRateQuote,
   type ShopperPricePreference,
 } from "@conduit/core"
+import { useBrand } from "../brand"
 import { Button } from "./Button"
 import { CashAppIcon } from "./CashAppIcon"
 export type ExternalInvoicePaymentAction =
@@ -61,13 +62,16 @@ export function InvoicePayment({
     ...(metadata?.expiresAt == null ? [] : [metadata.expiresAt * 1_000]),
     ...(quote ? [quote.fetchedAt + DEFAULT_PRICING_RATE_MAX_AGE_MS + 1] : []),
   ])
-  const cashAppUrl = invoice
-    ? getCashAppLightningUrl(
-        invoice,
-        expectedAmountSats,
-        Math.floor(Math.max(nowMs, Date.now()) / 1_000)
-      )
-    : null
+  // Cash App is offered only when the brand lists it.
+  const cashAppOffered = useBrand().externalWalletLinks.includes("cash-app")
+  const cashAppUrl =
+    invoice && cashAppOffered
+      ? getCashAppLightningUrl(
+          invoice,
+          expectedAmountSats,
+          Math.floor(Math.max(nowMs, Date.now()) / 1_000)
+        )
+      : null
   const canPrepare = !invoice && !!onPrepareInvoice
   const sats = metadata?.msats == null ? null : metadata.msats / 1_000
   const exactAmount =
@@ -152,6 +156,7 @@ export function InvoicePayment({
             </Button>
           ) : (
             canPrepare &&
+            cashAppOffered &&
             cashAppPreparationAvailable && (
               <Button
                 size="sm"

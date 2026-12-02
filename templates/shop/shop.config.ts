@@ -9,6 +9,7 @@
 // The relays, the Lightning network and other deployment values are not here:
 // they come from the environment (.env), see src/env.ts.
 import type { ConduitSettingsInput } from "@conduit/core/config"
+import type { UiBrand } from "@conduit/ui"
 import { MARKET_MERCHANT_PUBKEYS } from "./src/lib/marketMerchants"
 
 const settings: ConduitSettingsInput = {
@@ -78,3 +79,34 @@ const settings: ConduitSettingsInput = {
 }
 
 export default settings
+
+// The brand: what the shared components show that is not a store setting
+// above. Neutral in this template; src/main.tsx passes it to the components
+// and vite.config.ts reads `theme` for the script that sets the theme before
+// the page paints.
+export const brand: UiBrand = {
+  // Where sign-in sends a visitor who has no Nostr key yet ("Need a Secret
+  // Key?"), an http(s) URL. null: no such link.
+  onboardingUrl: null,
+  // Wallet apps offered as a one-tap link when paying an invoice or a tip:
+  // "cash-app" (Cash App). Empty: Lightning wallet link, copy and QR only.
+  externalWalletLinks: [],
+  // Lines shown one at a time, shuffled, while checkout checks a payment.
+  // Empty: "Preparing your payment…".
+  checkoutLoadingLines: [],
+  theme: {
+    // The browser storage key that keeps the visitor's light or dark choice.
+    storageKey: "theme-preference",
+    // Keys this app kept that choice under before: read once, so returning
+    // visitors keep their theme. This template used the first until
+    // December 2026.
+    previousStorageKeys: ["conduit:theme-preference"],
+    // The names of the dark and light theme in the theme switch.
+    darkLabel: "Dark",
+    lightLabel: "Light",
+  },
+  // Links about the public media server a seller's image upload uses when
+  // they have set up none ({ name, homeUrl, serviceUrl, plansUrl, termsUrl,
+  // privacyUrl }). null: the server's address is shown without links.
+  mediaFallbackLinks: null,
+}

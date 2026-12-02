@@ -19,6 +19,7 @@ import {
   type ProductImageUploadPhase,
   type ProductImageUploadTarget,
 } from "@conduit/core"
+import { useBrand } from "../brand"
 import { Badge } from "./Badge"
 import { Button } from "./Button"
 import { Input } from "./Input"
@@ -136,6 +137,7 @@ export function ProductImageUrlCollectionField({
   uploadScopeId = id,
   networkSettingsHref = "/network",
 }: ProductImageUrlCollectionFieldProps) {
+  const { mediaFallbackLinks } = useBrand()
   const inputRefs = useRef<Array<HTMLInputElement | null>>([])
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const uploadButtonRef = useRef<HTMLButtonElement | null>(null)
@@ -758,17 +760,23 @@ export function ProductImageUrlCollectionField({
           "Choose the same image to retry the earlier fallback request. A different file will not be sent. Pasted image URLs remain available."
         ) : upload?.target.kind === "fallback" ? (
           <>
-            The public fallback permits one uploaded image per listing. For more
-            uploads, compare{" "}
-            <a
-              href="https://account.nostr.build/plans"
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-[var(--text-secondary)] underline underline-offset-2"
-            >
-              nostr.build plans
-            </a>
-            . Pasted image URLs do not count toward this limit.
+            The public fallback permits one uploaded image per listing.
+            {mediaFallbackLinks?.plansUrl ? (
+              <>
+                {" "}
+                For more uploads, compare{" "}
+                <a
+                  href={mediaFallbackLinks.plansUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-[var(--text-secondary)] underline underline-offset-2"
+                >
+                  {mediaFallbackLinks.name} plans
+                </a>
+                .
+              </>
+            ) : null}{" "}
+            Pasted image URLs do not count toward this limit.
           </>
         ) : upload?.target.kind === "pending" ? (
           "Checking your media server settings. Add by URL remains available."
@@ -795,52 +803,72 @@ export function ProductImageUrlCollectionField({
 
       {upload?.target.kind === "fallback" ? (
         <div className="rounded-[var(--radius-md)] border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-pretty text-xs leading-5 text-[var(--text-secondary)]">
-          <p>
-            No media server is configured, so this file uses{" "}
-            <a
-              href="https://nostr.build/"
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-[var(--text-primary)] underline underline-offset-2"
-            >
-              nostr.build
-            </a>
-            &apos;s third-party public{" "}
-            <a
-              href="https://blossom.nostr.build/"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-2"
-            >
-              Blossom service
-            </a>
-            . Availability and retention are not guaranteed. Review its{" "}
-            <a
-              href="https://account.nostr.build/tos"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-2"
-            >
-              Terms of Service
-            </a>{" "}
-            and{" "}
-            <a
-              href="https://account.nostr.build/privacy"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-2"
-            >
-              Privacy Policy
-            </a>
-            , or configure a media server in{" "}
-            <a
-              href={networkSettingsHref}
-              className="underline underline-offset-2"
-            >
-              Network settings
-            </a>
-            .
-          </p>
+          {mediaFallbackLinks ? (
+            <p>
+              No media server is configured, so this file uses{" "}
+              <a
+                href={mediaFallbackLinks.homeUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-[var(--text-primary)] underline underline-offset-2"
+              >
+                {mediaFallbackLinks.name}
+              </a>
+              &apos;s third-party public{" "}
+              <a
+                href={mediaFallbackLinks.serviceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-2"
+              >
+                Blossom service
+              </a>
+              . Availability and retention are not guaranteed. Review its{" "}
+              <a
+                href={mediaFallbackLinks.termsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-2"
+              >
+                Terms of Service
+              </a>{" "}
+              and{" "}
+              <a
+                href={mediaFallbackLinks.privacyUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-2"
+              >
+                Privacy Policy
+              </a>
+              , or configure a media server in{" "}
+              <a
+                href={networkSettingsHref}
+                className="underline underline-offset-2"
+              >
+                Network settings
+              </a>
+              .
+            </p>
+          ) : (
+            <p>
+              No media server is configured, so this file uses the third-party
+              public Blossom service at{" "}
+              <span className="font-mono text-[var(--text-primary)]">
+                {upload.target.serverUrl}
+              </span>
+              . Availability and retention are not guaranteed. Review that
+              service&apos;s terms and privacy policy, or configure a media
+              server in{" "}
+              <a
+                href={networkSettingsHref}
+                className="underline underline-offset-2"
+              >
+                Network settings
+              </a>
+              .
+            </p>
+          )}
         </div>
       ) : null}
 

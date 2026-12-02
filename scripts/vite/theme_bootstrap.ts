@@ -1,7 +1,15 @@
 import type { Plugin } from "vite"
-import { createThemeBootstrapScript } from "../../packages/ui/src/theme/definitions.ts"
+import {
+  createThemeBootstrapScript,
+  type ThemeStorageKeys,
+} from "../../packages/ui/src/theme/definitions.ts"
 
-export function createThemeBootstrapPlugin(): Plugin {
+/**
+ * Sets the saved theme before the page paints. `keys` is the app's brand
+ * theme (`brand.theme` in shop.config.ts / sell.config.ts), the same keys
+ * src/main.tsx gives initializeTheme; left out, the kit's neutral key.
+ */
+export function createThemeBootstrapPlugin(keys?: ThemeStorageKeys): Plugin {
   return {
     name: "conduit-theme-bootstrap",
     transformIndexHtml: {
@@ -11,7 +19,7 @@ export function createThemeBootstrapPlugin(): Plugin {
           {
             tag: "script",
             attrs: { "data-conduit-theme-bootstrap": "true" },
-            children: createThemeBootstrapScript(),
+            children: createThemeBootstrapScript(keys),
             injectTo: "head-prepend",
           },
         ]

@@ -229,29 +229,6 @@ export {
   isProductLegalPath,
 } from "./legal-paths"
 export {
-  PRODUCT_LEGAL_EFFECTIVE_DATE,
-  PRODUCT_LEGAL_EFFECTIVE_DATE_LABEL,
-  PRODUCT_LEGAL_LAST_UPDATED_DATE,
-  PRODUCT_LEGAL_LAST_UPDATED_DATE_LABEL,
-  PRODUCT_LEGAL_VERSION,
-  PRODUCT_LEGAL_VERSION_HISTORY,
-  PRODUCT_PRIVACY_CANONICAL_URL,
-  PRODUCT_TERMS_CANONICAL_URL,
-  WEBSITE_PRIVACY_URL,
-  WEBSITE_TERMS_URL,
-  getProductLegalHostMode,
-  isConduitProductLegalPreviewHostname,
-  isOfficialProductHostname,
-  type ProductLegalHostMode,
-} from "./ProductLegalVersion"
-export {
-  ProductLegalPageLayout,
-  type ProductLegalDocumentKind,
-  type ProductLegalPageLayoutProps,
-} from "./ProductLegalPageLayout"
-export { ProductPrivacyPolicy } from "./ProductPrivacyPolicy"
-export { ProductTermsOfService } from "./ProductTermsOfService"
-export {
   AboutPagePanel,
   type AboutPageBuildInfo,
   type AboutPageContributor,

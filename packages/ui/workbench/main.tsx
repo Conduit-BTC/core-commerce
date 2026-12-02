@@ -32,8 +32,9 @@ import { Controls, FormExample, Overlays, Settings } from "./Controls"
 import { Foundations } from "./Reference"
 import "@conduit/ui/styles/site.css"
 import "./styles.css"
+import { WORKBENCH_THEME_KEYS } from "./theme-keys"
 
-initializeTheme()
+initializeTheme(WORKBENCH_THEME_KEYS)
 const sections = [
   ["commerce", "Commerce"],
   ["foundations", "Foundations"],
@@ -66,7 +67,7 @@ function Workbench() {
         Skip to examples
       </a>
       <PageHeader
-        title="Conduit UI workbench"
+        title="UI workbench"
         description="Shared components · Shared foundation"
         className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 [&_h1]:text-2xl sm:[&_h1]:text-3xl [&_p]:text-sm"
         actions={<ThemeToggleButton />}
@@ -96,8 +97,8 @@ function Workbench() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="system">System</SelectItem>
-                    <SelectItem value="day-market">Day Market</SelectItem>
-                    <SelectItem value="night-market">Night Market</SelectItem>
+                    <SelectItem value="day-market">Light</SelectItem>
+                    <SelectItem value="night-market">Dark</SelectItem>
                   </SelectContent>
                 </Select>
               )}

@@ -221,7 +221,7 @@
   --shadow-dialog: 0 28px 80px rgba(0, 0, 0, 0.6);
 }
 
-/* Day Market preserves the current light value set. */
+/* The light theme ("day-market") preserves the current light value set. */
 :root[data-theme="day-market"] {
   color-scheme: light;
 
