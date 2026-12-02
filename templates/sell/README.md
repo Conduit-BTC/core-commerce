@@ -13,7 +13,7 @@ component kit (`src/ui/`) are yours to change.
 
 ```sh
 bun install
-cp .env.example .env     # set VITE_DEFAULT_RELAY_URL (the same as your shop's)
+cp .env.example .env     # optional settings; relays: sell.config.ts
 bun run dev              # http://localhost:3001
 ```
 
@@ -35,7 +35,7 @@ lives, what each screen uses from core, recipes and rules.
 
 Buyers order in a shop, a separate storefront project made from the shop
 template. Give both projects the same `app` settings (`name`, `clientTag`,
-`shopUrl`, `sellerAppUrl`) and the same `VITE_DEFAULT_RELAY_URL`: the
+`shopUrl`, `sellerAppUrl`) and the same default relay: the
 shop's `sellerAppUrl` is this app's address, and this app's `shopUrl` is the
 shop's. Orders reach this app either way; with matching settings the shop's
 order notices link to this app's order page and are recognised here.
@@ -50,9 +50,9 @@ order notices link to this app's order page and are recognised here.
   recorded in this browser; use one device for order handling.
 - Automatic payment checks run only while the app is open, with the
   receiving wallet connected.
-- New private inboxes are on your default relay (`VITE_SECOND_INBOX_RELAY_URL`
-  adds a second). The relays built into core still carry listings, profiles,
-  the inbox lists themselves and messages for inboxes on those relays.
+- The relays are `network` in `sell.config.ts`: by default one relay,
+  `network.defaultRelay`, does every job. New private inboxes are on it
+  (`VITE_SECOND_INBOX_RELAY_URL` adds a second).
 - The terms of service and privacy policy pages are placeholders. A store
   must publish its own before taking orders: replace
   `src/routes/terms-of-service.tsx` and `src/routes/privacy-policy.tsx`.

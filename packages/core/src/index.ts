@@ -849,4 +849,4 @@ export { useUpdateProfile } from "./react/useUpdateProfile"
 // configuration and utilities
 export { buildBugReportUrl } from "./bug-report"
 export { conduitBuildInfo, getCommitUrl } from "./build-info"
-export { CANONICAL_APP_RELAY_DEFINITIONS, config } from "./config"
+export { config } from "./config"

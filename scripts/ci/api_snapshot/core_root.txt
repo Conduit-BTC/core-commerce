@@ -1,5 +1,5 @@
 # @conduit/core
-# 611 names: 460 value, 147 type, 4 value+type
+# 610 names: 459 value, 147 type, 4 value+type
 value      ACCOUNT_SUGGESTION_LIMIT
 value      AMBER_INSTALL_URL
 type       AcceptedOrderNotice
@@ -16,7 +16,6 @@ type       BtcUsdRateQuote
 type       BuyerConversation
 type       BuyerOrderRow
 type       BuyerOrders
-value      CANONICAL_APP_RELAY_DEFINITIONS
 value      CONTACT_LIST_WRITES_AVAILABLE
 type       CardPriceLabel
 type       CartHudCheckoutCapability

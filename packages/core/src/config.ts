@@ -6,6 +6,7 @@ import {
   type AppRelayDefinition,
   type ConduitCheckoutFlow,
   type ConduitConfig,
+  type PricingRateSourceId,
   type RelayBucketConfig,
 } from "./protocol/network/app-relay-registry"
 import { HEX_64 as HEX_PUBKEY_PATTERN } from "./protocol/kernel/hex"
@@ -47,6 +48,8 @@ import {
   PROJECT_TIP_AMOUNTS_SATS,
   PROJECT_TIP_MIN_SATS,
 } from "./protocol/checkout/project-tip-authorization"
+import { normalizeBlossomServerRoot } from "./protocol/identity/media-server-list"
+import { normalizePublicHttpsUrl } from "./protocol/network/network-target-safety"
 
 // Configuration for @conduit/core.
 //
@@ -54,16 +57,18 @@ import {
 // object with `defineConduitConfig` and hands it over with `configure`, first
 // thing in its entry file. Until then every read of `config` throws.
 //
-// This file is also the one place relay endpoints are written down (the relay
-// policy check enforces that), so it carries a relay set as a preset: the
-// CANONICAL_* constants and `conduitAppConfigInput`. An app may pass its own
-// relays instead.
+// Core names no relay, host or service of its own: every relay role is
+// derived from `network.defaultRelay` and the optional lists beside it, and
+// each service (media server, trust provider) is off until the app names it.
+// An app writes its relays in its config file (shop.config.ts /
+// sell.config.ts, `network`) and its environment may add to them; see
+// `conduitAppConfigInput`.
 //
 // The store settings (`ConduitSettingsInput`: store name and links, catalog,
 // checkout, tips and their recipient, pricing, inventory, listing rules,
-// shipping, browse, search, profile and message limits) are plain values an
-// app writes in code, not environment variables. Each has a neutral default,
-// so an app passes only the ones it changes.
+// shipping, browse, search, profile and message limits, media, trust) are
+// plain values an app writes in code, not environment variables. Each has a
+// neutral default, so an app passes only the ones it changes.
 
 export {
   APP_RELAY_REGISTRY_VERSION,
@@ -71,129 +76,16 @@ export {
   type AppRelayNip65Mode,
   type ConduitCheckoutFlow,
   type ConduitConfig,
+  type PricingRateSourceId,
   type RelayBucketConfig,
   type RelayBucketId,
 } from "./protocol/network/app-relay-registry"
 
-export const CANONICAL_APP_RELAY_DEFINITIONS: readonly AppRelayDefinition[] = [
-  {
-    url: "wss://relay.conduit.market",
-    fallbackName: "Marketplace Relay",
-    fallbackIconUrl: "/images/logo/logo-icon.svg",
-    read: true,
-    write: true,
-    commerce: true,
-    privateInbox: true,
-    operator: "conduit",
-    nip65Preset: "read_write",
-    nip17Preset: true,
-  },
-  {
-    url: "wss://search.brainstorm.world",
-    fallbackName: "Brainstorm Search",
-    operator: "brainstorm",
-    read: false,
-    write: false,
-    commerce: false,
-    privateInbox: false,
-    nip65Preset: null,
-    nip17Preset: false,
-    qualificationNote:
-      "Search requires an observer or authentication. Automatic routing is pending qualification.",
-  },
-  {
-    url: "wss://relay.ditto.pub",
-    fallbackName: "Ditto Relay",
-    operator: "ditto",
-    read: true,
-    write: true,
-    commerce: true,
-    privateInbox: true,
-    nip65Preset: "read_write",
-    nip17Preset: true,
-  },
-]
-
-export const CANONICAL_APP_READ_RELAYS = CANONICAL_APP_RELAY_DEFINITIONS.filter(
-  (relay) => relay.read
-).map((relay) => relay.url)
-export const CANONICAL_APP_BACKPLANE_RELAYS =
-  CANONICAL_APP_RELAY_DEFINITIONS.filter(
-    (relay) => relay.operator === "conduit"
-  ).map((relay) => relay.url)
-export const CANONICAL_APP_WRITE_RELAYS =
-  CANONICAL_APP_RELAY_DEFINITIONS.filter((relay) => relay.write).map(
-    (relay) => relay.url
-  )
-export const CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS = CANONICAL_APP_READ_RELAYS
-/**
- * Clave's push-wake proxy only watches this relay. Keep it in the Nostr
- * Connect pairing set so a backgrounded Clave (iOS) is woken for later sign
- * requests; it is not a general read or write relay for the apps.
- */
-export const CLAVE_PUSH_RELAY = "wss://relay.powr.build"
-export const CANONICAL_COMMERCE_DISCOVERY_RELAYS =
-  CANONICAL_APP_RELAY_DEFINITIONS.filter((relay) => relay.commerce).map(
-    (relay) => relay.url
-  )
-// Market product NIP-50 uses the primary entry. Ditto remains a secondary
-// search index for other discovery paths.
-export const CANONICAL_SEARCH_INDEX_RELAYS = CANONICAL_APP_READ_RELAYS
-export const CANONICAL_DM_DECLARATION_DISCOVERY_RELAYS =
-  CANONICAL_APP_READ_RELAYS
-/**
- * Bounded compatibility reads for encrypted commerce messages, limited to the
- * protected app inbox relays (where new inboxes were declared before they
- * moved to the default relay) and aligned with the validated-order registry.
- * Do not use this set when creating a kind-10050 inbox declaration.
- */
-export const CANONICAL_COMMERCE_DM_FALLBACK_RELAYS =
-  CANONICAL_APP_RELAY_DEFINITIONS.filter((relay) => relay.privateInbox).map(
-    (relay) => relay.url
-  )
-/**
- * Validated-order compatibility routing (CND-208): explicit operator-approved
- * registry for temporary compatibility writes of validated kind-16 order
- * messages when a recipient has no usable kind-10050 declaration. Never
- * extend this with arbitrary NIP-65, local OUT, or public relays.
- */
-export const CANONICAL_DM_COMPATIBILITY_ORDER_RELAYS =
-  CANONICAL_COMMERCE_DM_FALLBACK_RELAYS
-export const CANONICAL_ZAP_PUBLIC_RELAYS = [
-  "wss://nos.lol",
-  "wss://relay.ditto.pub",
-  "wss://relay.primal.net",
-  "wss://relay.plebeian.market",
-]
-export const CANONICAL_DEFAULT_RELAYS = [
-  ...new Set([
-    ...CANONICAL_APP_BACKPLANE_RELAYS,
-    ...CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS,
-  ]),
-]
-/** Validation only for already-staged exact compatibility wraps. */
-export const HISTORICAL_COMPATIBILITY_ORDER_RELAYS = [
-  "wss://relay.conduit.market",
-  "wss://relay.ditto.pub",
-  "wss://conduit-congee.fly.dev",
-]
-export const RETIRED_CONDUIT_RELAY_URL = "wss://conduit-congee.fly.dev"
-const RETIRED_DEFAULT_RELAYS = new Set([RETIRED_CONDUIT_RELAY_URL])
-const FALLBACK_RELAY_URL = CANONICAL_APP_BACKPLANE_RELAYS[0]!
 const CONFIG_ERROR_PREFIX = "@conduit/core config:"
 const RELAY_DEBUG_BANNER = "RELAY MAP"
 
-function uniqueConfiguredRelayUrls(urls: readonly string[]): string[] {
-  return uniqueRelayUrlsExcluding(urls, RETIRED_DEFAULT_RELAYS)
-}
-
 function parseRelayList(raw: string): string[] {
-  return uniqueConfiguredRelayUrls(raw.split(","))
-}
-
-export function isRetiredDefaultRelayUrl(input: string): boolean {
-  const normalized = normalizeConfiguredRelayUrl(input)
-  return !!normalized && RETIRED_DEFAULT_RELAYS.has(normalized)
+  return uniqueRelayUrlsExcluding(raw.split(","))
 }
 
 export function resolveE2eRelayIsolation(
@@ -205,7 +97,7 @@ export function resolveE2eRelayIsolation(
     throw new Error("VITE_E2E_RELAY_URL is only allowed in Vite mock mode")
   }
 
-  const relayUrls = uniqueConfiguredRelayUrls([rawRelayUrl])
+  const relayUrls = uniqueRelayUrlsExcluding([rawRelayUrl])
   if (relayUrls.length !== 1) {
     throw new Error("VITE_E2E_RELAY_URL must contain one valid relay URL")
   }
@@ -264,10 +156,13 @@ export function applyE2eRelayIsolation(
     commerceDmFallbackRelayUrls: [...isolatedRelayUrls],
     dmInboxDefaultRelayUrls: [...isolatedRelayUrls],
     dmCompatibilityOrderRelayUrls: [...isolatedRelayUrls],
+    // Remote-signer pairing stays on the local relay too: a signer that cannot
+    // reach it does not pair, rather than the app opening a public relay.
+    pairingRelayUrls: [...isolatedRelayUrls],
     // Receipt hints in a signed request are not permission for network access.
     // The dedicated public-zap rehearsal still blocks all public transports.
     zapRelayUrls: publicZapReceiptHints
-      ? [...CANONICAL_ZAP_PUBLIC_RELAYS]
+      ? [...input.zapRelayUrls]
       : [...isolatedRelayUrls],
     nip89RelayHint: relayUrl,
   }
@@ -351,7 +246,7 @@ function formatEnvRelayDebugSource(input: {
 }
 
 function logRelayDebugConfig(input: {
-  codeDefaults: readonly string[]
+  configFileRelays: readonly string[]
   envSources: readonly {
     label: string
     raw: string
@@ -383,8 +278,8 @@ function logRelayDebugConfig(input: {
     [
       RELAY_DEBUG_BANNER,
       "",
-      "Code defaults:",
-      formatRelayDebugList(input.codeDefaults),
+      "Config file relays:",
+      formatRelayDebugList(input.configFileRelays),
       "",
       "Env relay vars loaded by this build:",
       ...input.envSources.map(formatEnvRelayDebugSource),
@@ -450,6 +345,28 @@ export interface ConduitNetworkConfigInput {
   backplaneRelays?: readonly string[]
   /** Relays named in public zap requests. Default: the default relay. */
   zapRelays?: readonly string[]
+  /**
+   * Relays a remote signer is paired over (Nostr Connect, NIP-46): the
+   * pairing link names them and the app waits there for the signer's answer.
+   * One to three wss:// URLs; the first is the one a signer is told first.
+   * Default: the default relay.
+   */
+  pairingRelays?: readonly string[]
+  /**
+   * Relays of earlier deployments that an order staged on this device may
+   * still name. A validated-order compatibility wrap staged before the
+   * current registry is retried only when every relay it names is in this
+   * list and one of them is a backplane or retired relay. Validation only:
+   * nothing new is sent to these relays because they are listed here.
+   * Default: none.
+   */
+  historicalOrderRelays?: readonly string[]
+  /**
+   * Relays the app no longer uses. They are left out of every relay list
+   * above and of the lists the environment adds, wherever they are written.
+   * Default: none.
+   */
+  retiredRelays?: readonly string[]
   /** Single-relay hint kept for older call sites. Default: the first backplane relay. */
   relayUrl?: string
   /** Extra general-purpose read relays. */
@@ -503,6 +420,15 @@ export interface ConduitSettingsInput {
      * with the staging deployment profile. Default: none.
      */
     stagingHosts?: readonly string[]
+    /**
+     * The new-issue page the apps' "Report a Bug" links open, an http(s)
+     * URL such as "https://github.com/you/your-shop/issues/new". The report's
+     * details (app, route, version, build) are added as query parameters
+     * named for a GitHub issue form ("bug_report.yml"). Default: the
+     * build's source repository's new-issue page (`build.sourceUrl`
+     * + "/issues/new") when the build names one; otherwise none (no link).
+     */
+    bugReportUrl?: string | null
   }
   catalog?: {
     /**
@@ -572,6 +498,19 @@ export interface ConduitSettingsInput {
      * milliseconds.
      */
     rateMaxAgeMs?: number
+    /**
+     * The built-in exchange-rate sources the apps may ask, by id; each is
+     * asked in its fixed order only when the ones before it fail. BTC/USD:
+     * "mempool" (mempool.space), "coinbase", "kraken"; fiat per USD:
+     * "frankfurter", "exchange-rate-api" (open.er-api.com), "floatrates",
+     * "ecb". Checkout under the "signed-v1" pricing policy asks mempool,
+     * coinbase, frankfurter and exchange-rate-api only; the other feeds ask
+     * mempool, coinbase, kraken, frankfurter, floatrates and ecb. At least
+     * one of "mempool" and "coinbase" (or "kraken" when the pricing policy is
+     * "invoice-historical-1pct-v1"). Default: all seven, public services
+     * not run by any store.
+     */
+    rateSources?: readonly PricingRateSourceId[]
   }
   inventory?: {
     /**
@@ -738,6 +677,28 @@ export interface ConduitSettingsInput {
      */
     presetsSats?: readonly number[]
   }
+  media?: {
+    /**
+     * The Blossom media server a seller's image upload (and a file sent in
+     * a private message) uses when the uploader has chosen none, an https
+     * origin such as "https://blossom.example.com". The app says so before
+     * the upload and never adds it to the uploader's own server list. null:
+     * no fallback; an uploader must add a media server first. An app built
+     * from a template may set it from VITE_BLOSSOM_SERVER_URL. Default: none.
+     */
+    fallbackServer?: string | null
+  }
+  trust?: {
+    /**
+     * A trust-signals endpoint of the Brainstorm kind (Brainstorm's
+     * trustSignals API answers this way): the
+     * shop posts `{"pubkeys": ["<hex>"]}` to it to learn whether a seller's
+     * NIP-05 address is verified by the provider's network, and marks the
+     * seller when it is. An https URL. null: the shop asks no one.
+     * Default: none.
+     */
+    verifyUrl?: string | null
+  }
 }
 
 /** What an app passes to `defineConduitConfig`. */
@@ -793,7 +754,8 @@ export interface ConduitConfigInput extends ConduitSettingsInput {
 
 const DEFAULT_RELAY_REQUIRED_MESSAGE =
   `${CONFIG_ERROR_PREFIX} network.defaultRelay is required and must be one relay URL (wss://...). ` +
-  "An app reads it from its environment (VITE_DEFAULT_RELAY_URL) and passes it to defineConduitConfig; " +
+  "An app writes it in its config file (network.defaultRelay in shop.config.ts or sell.config.ts) " +
+  "or reads it from its environment (VITE_DEFAULT_RELAY_URL), and passes it to defineConduitConfig; " +
   "core has no built-in fallback relay."
 
 function resolveSecondInboxRelay(value: unknown): string | null {
@@ -991,9 +953,104 @@ type ConduitSettingsKey =
   | "search"
   | "profile"
   | "messages"
+  | "media"
+  | "trust"
+
+const RATE_SOURCES = Object.keys({
+  mempool: true,
+  coinbase: true,
+  kraken: true,
+  frankfurter: true,
+  "exchange-rate-api": true,
+  floatrates: true,
+  ecb: true,
+} satisfies Record<PricingRateSourceId, true>) as PricingRateSourceId[]
+
+/**
+ * The `pricing.rateSources` list: known ids, at least one BTC/USD source the
+ * pricing policy's feeds ask. Unset is every source.
+ */
+function resolveRateSources(
+  value: unknown,
+  pricingPolicy: ConduitConfig["checkoutPricingPolicy"]
+): PricingRateSourceId[] {
+  if (value === undefined || value === null) return [...RATE_SOURCES]
+  if (!Array.isArray(value)) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} pricing.rateSources must be a list of ${quotedList(RATE_SOURCES)}.`
+    )
+  }
+  for (const source of value as unknown[]) {
+    if (!RATE_SOURCES.includes(source as PricingRateSourceId)) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} pricing.rateSources may only contain ${quotedList(RATE_SOURCES)}, not ${JSON.stringify(source)}.`
+      )
+    }
+  }
+  const sources = RATE_SOURCES.filter((source) => value.includes(source))
+  // Checkout under "signed-v1" asks mempool and coinbase for BTC/USD; every
+  // other feed asks kraken after them.
+  const bitcoinSources: PricingRateSourceId[] =
+    pricingPolicy === "signed-v1"
+      ? ["mempool", "coinbase"]
+      : ["mempool", "coinbase", "kraken"]
+  if (!sources.some((source) => bitcoinSources.includes(source))) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} pricing.rateSources must include a BTC/USD source: one of ${quotedList(bitcoinSources)} under the "${pricingPolicy}" pricing policy.`
+    )
+  }
+  return sources
+}
+
+/** An http(s) URL setting: unset or "" is null; anything else must parse. */
+function resolveHttpUrlSetting(
+  value: unknown,
+  key: string,
+  example: string
+): string | null {
+  if (value === undefined || value === null) return null
+  if (typeof value === "string" && !value.trim()) return null
+  let url: URL | null
+  try {
+    url = typeof value === "string" ? new URL(value.trim()) : null
+  } catch {
+    url = null
+  }
+  if (
+    !url ||
+    (url.protocol !== "https:" && url.protocol !== "http:") ||
+    url.username ||
+    url.password ||
+    url.hash
+  ) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} ${key} must be an http(s) URL such as "${example}", not ${JSON.stringify(value)}.`
+    )
+  }
+  return url.toString()
+}
+
+/** A public https setting (a service core calls): unset or "" is null. */
+function resolvePublicHttpsSetting(
+  value: unknown,
+  key: string,
+  example: string,
+  normalize: (raw: unknown) => string | null
+): string | null {
+  if (value === undefined || value === null) return null
+  if (typeof value === "string" && !value.trim()) return null
+  const url = typeof value === "string" ? normalize(value.trim()) : null
+  if (!url) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} ${key} must be a public https ${example}, not ${JSON.stringify(value)}.`
+    )
+  }
+  return url
+}
 
 function resolveConduitSettings(
-  input: ConduitSettingsInput
+  input: ConduitSettingsInput,
+  pricingPolicy: ConduitConfig["checkoutPricingPolicy"] = "signed-v1"
 ): Pick<ConduitConfig, ConduitSettingsKey> {
   const name: unknown = input.app?.name ?? "My Shop"
   if (typeof name !== "string" || !name.trim()) {
@@ -1077,6 +1134,11 @@ function resolveConduitSettings(
         input.app?.stagingHosts,
         "app.stagingHosts"
       ),
+      bugReportUrl: resolveHttpUrlSetting(
+        input.app?.bugReportUrl,
+        "app.bugReportUrl",
+        "https://github.com/you/your-shop/issues/new"
+      ),
     },
     catalog: {
       defaultSource: defaultSource as ProductCatalogSourceMode,
@@ -1124,6 +1186,10 @@ function resolveConduitSettings(
         "pricing.rateMaxAgeMs",
         300_000,
         { min: 30_000, max: 3_600_000 }
+      ),
+      rateSources: resolveRateSources(
+        input.pricing?.rateSources,
+        pricingPolicy
       ),
     },
     inventory: {
@@ -1174,6 +1240,22 @@ function resolveConduitSettings(
         "messages.maxAttachmentBytes",
         MAX_PRIVATE_FILE_BYTES,
         { min: 1024, max: MAX_PRIVATE_FILE_BYTES }
+      ),
+    },
+    media: {
+      fallbackServer: resolvePublicHttpsSetting(
+        input.media?.fallbackServer,
+        "media.fallbackServer",
+        'origin such as "https://blossom.example.com"',
+        normalizeBlossomServerRoot
+      ),
+    },
+    trust: {
+      verifyUrl: resolvePublicHttpsSetting(
+        input.trust?.verifyUrl,
+        "trust.verifyUrl",
+        'URL such as "https://trust.example.com/user/trustSignals"',
+        normalizePublicHttpsUrl
       ),
     },
   }
@@ -1493,6 +1575,28 @@ function resolveBuildInfo(input: ConduitConfigInput): ConduitConfig["build"] {
 }
 
 /**
+ * A list of relay URLs (`network.retiredRelays` and the like), in normal
+ * form without duplicates. Unset is empty; an entry that is not a relay URL
+ * throws, naming the setting.
+ */
+function resolveRelayListSetting(value: unknown, key: string): string[] {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} ${key} must be a list of relay URLs (wss://...).`
+    )
+  }
+  value.forEach((url: unknown, index) => {
+    if (typeof url !== "string" || !normalizeConfiguredRelayUrl(url)) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be a relay URL (wss://...), not ${JSON.stringify(url)}.`
+      )
+    }
+  })
+  return uniqueRelayUrlsExcluding(value as string[])
+}
+
+/**
  * Turn an app's settings into the resolved configuration core reads. Pure:
  * no environment, no browser. Throws on settings core cannot run with.
  */
@@ -1504,6 +1608,33 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
       : null
   if (!network || !defaultRelay) throw new Error(DEFAULT_RELAY_REQUIRED_MESSAGE)
   const secondInboxRelay = resolveSecondInboxRelay(network.secondInboxRelay)
+  const retiredRelayUrls = resolveRelayListSetting(
+    network.retiredRelays,
+    "network.retiredRelays"
+  )
+  const retiredRelaySet = new Set(retiredRelayUrls)
+  // Normal form, first-seen order, no duplicates and no retired relay.
+  const uniqueConfiguredRelayUrls = (urls: readonly string[]): string[] =>
+    uniqueRelayUrlsExcluding(urls, retiredRelaySet)
+  const historicalOrderRelayUrls = resolveRelayListSetting(
+    network.historicalOrderRelays,
+    "network.historicalOrderRelays"
+  )
+  const pairingRelayUrls = uniqueConfiguredRelayUrls(
+    network.pairingRelays === undefined
+      ? [defaultRelay]
+      : resolveRelayListSetting(network.pairingRelays, "network.pairingRelays")
+  )
+  if (
+    network.pairingRelays !== undefined &&
+    (pairingRelayUrls.length < 1 ||
+      pairingRelayUrls.length > 3 ||
+      !pairingRelayUrls.every((url) => url.startsWith("wss://")))
+  ) {
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} network.pairingRelays must list one to three wss:// relay URLs that are not retired, not ${JSON.stringify(network.pairingRelays)}.`
+    )
+  }
 
   const registry: readonly AppRelayDefinition[] = network.appRelays ?? [
     {
@@ -1583,7 +1714,11 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
   const dmCompatibilityOrderRelayUrls = uniqueConfiguredRelayUrls(
     registryUrls((relay) => relay.privateInbox)
   ).filter((url) => commerceDmFallbackRelaySet.has(url))
-  const settings = resolveConduitSettings(input)
+  const checkoutPricingPolicy: ConduitConfig["checkoutPricingPolicy"] =
+    input.checkoutPricingPolicy === "invoice-historical-1pct-v1"
+      ? "invoice-historical-1pct-v1"
+      : "signed-v1"
+  const settings = resolveConduitSettings(input, checkoutPricingPolicy)
   const dmCompatibilityOrderRoutingEnabled =
     resolveDmCompatibilityOrderRoutingEnabled({
       profileEnabled:
@@ -1638,6 +1773,9 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
       secondInboxRelay ?? "",
     ]),
     dmCompatibilityOrderRelayUrls,
+    pairingRelayUrls,
+    historicalOrderRelayUrls,
+    retiredRelayUrls,
     dmCompatibilityOrderRoutingEnabled,
     zapRelayUrls: uniqueConfiguredRelayUrls(zapPublicRelays),
     cacheApiUrl: input.cacheApiUrl?.trim() || null,
@@ -1651,10 +1789,7 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
     nip89MarketDTag: input.nip89?.marketDTag?.trim() || settings.app.clientTag,
     nip89MerchantDTag:
       input.nip89?.merchantDTag?.trim() || `${settings.app.clientTag}-merchant`,
-    checkoutPricingPolicy:
-      input.checkoutPricingPolicy === "invoice-historical-1pct-v1"
-        ? "invoice-historical-1pct-v1"
-        : "signed-v1",
+    checkoutPricingPolicy,
     fixedRates: {
       btcUsd: input.fixedRates?.btcUsd ?? "",
       fiatUsd: input.fixedRates?.fiatUsd ?? "",
@@ -1691,6 +1826,9 @@ const CONDUIT_CONFIG_KEYS = Object.keys({
   commerceDmFallbackRelayUrls: true,
   dmInboxDefaultRelayUrls: true,
   dmCompatibilityOrderRelayUrls: true,
+  pairingRelayUrls: true,
+  historicalOrderRelayUrls: true,
+  retiredRelayUrls: true,
   dmCompatibilityOrderRoutingEnabled: true,
   zapRelayUrls: true,
   cacheApiUrl: true,
@@ -1715,6 +1853,8 @@ const CONDUIT_CONFIG_KEYS = Object.keys({
   search: true,
   profile: true,
   messages: true,
+  media: true,
+  trust: true,
 } satisfies Record<keyof ConduitConfig, true>) as (keyof ConduitConfig)[]
 
 function notConfiguredError(key: string): Error {
@@ -1783,10 +1923,18 @@ export function isConduitConfigured(): boolean {
 }
 
 /**
- * The raw environment of an app that uses the preset above, one string per
- * variable ("" when unset), and the app's store settings. The app's env.ts
- * fills it from `import.meta.env`; scripts and tests fill it from
- * `process.env`.
+ * The relays an app writes in its config file (`network` in shop.config.ts
+ * or sell.config.ts): `ConduitNetworkConfigInput`, with the default relay
+ * optional because the environment may name it. See `conduitAppConfigInput`
+ * for how the environment's relay values are added.
+ */
+export type ConduitAppNetworkInput = Partial<ConduitNetworkConfigInput>
+
+/**
+ * The raw environment of an app, one string per variable ("" when unset),
+ * and what its config file writes: the store settings and the relays. The
+ * app's env.ts fills it from `import.meta.env`; scripts and tests fill it
+ * from `process.env`.
  */
 export interface ConduitAppEnv {
   /** Vite mode (MODE). */
@@ -1856,36 +2004,62 @@ export interface ConduitAppEnv {
    * app. Default: off.
    */
   printRelayMap?: boolean
+  /** VITE_BLOSSOM_SERVER_URL: replaces `settings.media.fallbackServer`. */
+  blossomServerUrl?: string
   /**
    * Store settings, written in the app's code and passed through as they
    * are. Not read from the environment. Default: every setting's default.
    */
   settings?: ConduitSettingsInput
+  /**
+   * The relays, written in the app's config file; the environment's relay
+   * variables are added to them (see `conduitAppConfigInput`). Default:
+   * none, so VITE_DEFAULT_RELAY_URL must name the default relay.
+   */
+  network?: ConduitAppNetworkInput
 }
 
 /**
- * Settings for an app that uses the preset: the canonical relay set above
- * plus the overrides its environment may carry. `VITE_DEFAULT_RELAY_URL`
- * overrides the default relay; unset (or unusable) it is the first
- * backplane relay. `VITE_SECOND_INBOX_RELAY_URL` adds a second relay to new
- * private inboxes; a malformed value throws.
+ * Settings for an app from its environment and config file. The relays are
+ * the config file's (`env.network`) with the environment's added:
+ * `VITE_DEFAULT_RELAY_URL` replaces the default relay (unset, unusable or
+ * retired, the config file's stays), `VITE_SECOND_INBOX_RELAY_URL`,
+ * `VITE_RELAY_URL` and `VITE_NIP89_RELAY_HINT` replace theirs when set (a
+ * malformed second inbox relay throws), and the lists in
+ * `VITE_DEFAULT_RELAYS`, `VITE_APP_WRITE_RELAY_URLS`,
+ * `VITE_PUBLIC_RELAY_URLS` and `VITE_COMMERCE_RELAY_URLS` are added to the
+ * config file's.
  */
 export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
+  const network = env.network ?? {}
+  const retired = new Set(uniqueRelayUrlsExcluding(network.retiredRelays ?? []))
+  const blossomServerUrl = env.blossomServerUrl?.trim()
   return {
     network: {
+      ...network,
       defaultRelay:
-        uniqueConfiguredRelayUrls([env.defaultRelayUrl])[0] ??
-        FALLBACK_RELAY_URL,
-      secondInboxRelay: env.secondInboxRelayUrl,
-      appRelays: CANONICAL_APP_RELAY_DEFINITIONS,
-      backplaneRelays: CANONICAL_APP_BACKPLANE_RELAYS,
-      zapRelays: CANONICAL_ZAP_PUBLIC_RELAYS,
-      relayUrl: env.relayUrl,
-      additionalDefaultRelays: parseRelayList(env.defaultRelays),
-      additionalAppWriteRelays: parseRelayList(env.appWriteRelayUrls),
-      additionalPublicRelays: parseRelayList(env.publicRelayUrls),
-      additionalCommerceRelays: parseRelayList(env.commerceRelayUrls),
-      nip89RelayHint: env.nip89RelayHint,
+        uniqueRelayUrlsExcluding([env.defaultRelayUrl], retired)[0] ??
+        network.defaultRelay ??
+        "",
+      secondInboxRelay: env.secondInboxRelayUrl || network.secondInboxRelay,
+      relayUrl: env.relayUrl || network.relayUrl,
+      additionalDefaultRelays: [
+        ...(network.additionalDefaultRelays ?? []),
+        ...parseRelayList(env.defaultRelays),
+      ],
+      additionalAppWriteRelays: [
+        ...(network.additionalAppWriteRelays ?? []),
+        ...parseRelayList(env.appWriteRelayUrls),
+      ],
+      additionalPublicRelays: [
+        ...(network.additionalPublicRelays ?? []),
+        ...parseRelayList(env.publicRelayUrls),
+      ],
+      additionalCommerceRelays: [
+        ...(network.additionalCommerceRelays ?? []),
+        ...parseRelayList(env.commerceRelayUrls),
+      ],
+      nip89RelayHint: env.nip89RelayHint || network.nip89RelayHint,
     },
     // Checked by defineConduitConfig, which names the variable on a bad value.
     lightningNetwork: env.lightningNetwork as LightningNetwork,
@@ -1924,31 +2098,30 @@ export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
       publicConfigDigest: env.publicConfigDigest,
       localKeySignerEnabled: env.localKeySigner !== "false",
     },
-    app: env.settings?.app,
-    catalog: env.settings?.catalog,
-    checkout: env.settings?.checkout,
-    tips: env.settings?.tips,
-    pricing: env.settings?.pricing,
-    inventory: env.settings?.inventory,
-    listing: env.settings?.listing,
-    shipping: env.settings?.shipping,
-    browse: env.settings?.browse,
-    search: env.settings?.search,
-    profile: env.settings?.profile,
-    messages: env.settings?.messages,
+    // The store settings pass through as written, but for the media server
+    // the environment may name.
+    ...env.settings,
+    media: blossomServerUrl
+      ? { ...env.settings?.media, fallbackServer: blossomServerUrl }
+      : env.settings?.media,
   }
 }
 
 /**
- * Configure core for an app that uses the preset, from its raw environment,
- * and in dev builds (`printRelayMap`) print the relay map to the browser
- * console.
+ * Configure core for an app from its raw environment and config file, and in
+ * dev builds (`printRelayMap`) print the relay map to the browser console.
  */
 export function configureConduitApp(env: ConduitAppEnv): ConduitConfig {
   const resolved = configure(defineConduitConfig(conduitAppConfigInput(env)))
   if (!env.printRelayMap) return resolved
   logRelayDebugConfig({
-    codeDefaults: uniqueConfiguredRelayUrls(CANONICAL_DEFAULT_RELAYS),
+    configFileRelays: uniqueRelayUrlsExcluding([
+      env.network?.defaultRelay ?? "",
+      ...(env.network?.backplaneRelays ?? []),
+      ...(env.network?.appRelays ?? [])
+        .filter((relay) => relay.read)
+        .map((relay) => relay.url),
+    ]),
     envSources: [
       {
         label: "VITE_E2E_RELAY_URL",
@@ -1958,17 +2131,17 @@ export function configureConduitApp(env: ConduitAppEnv): ConduitConfig {
       {
         label: "VITE_RELAY_URL",
         raw: env.relayUrl,
-        relays: uniqueConfiguredRelayUrls([env.relayUrl]),
+        relays: uniqueRelayUrlsExcluding([env.relayUrl]),
       },
       {
         label: "VITE_DEFAULT_RELAY_URL",
         raw: env.defaultRelayUrl,
-        relays: uniqueConfiguredRelayUrls([env.defaultRelayUrl]),
+        relays: uniqueRelayUrlsExcluding([env.defaultRelayUrl]),
       },
       {
         label: "VITE_SECOND_INBOX_RELAY_URL",
         raw: env.secondInboxRelayUrl,
-        relays: uniqueConfiguredRelayUrls([env.secondInboxRelayUrl]),
+        relays: uniqueRelayUrlsExcluding([env.secondInboxRelayUrl]),
       },
       {
         label: "VITE_DEFAULT_RELAYS",

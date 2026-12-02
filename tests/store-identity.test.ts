@@ -5,7 +5,10 @@ import {
   generateSecretKey,
   getPublicKey,
 } from "nostr-tools/pure"
-import merchantSettings, { sellerApp } from "../conduit/sell/sell.config"
+import merchantSettings, {
+  network as conduitNetwork,
+  sellerApp,
+} from "../conduit/sell/sell.config"
 import conduitCuratedSellers from "../conduit/shop/src/data/market-merchants.json"
 import { parseMarketSource } from "../templates/shop/src/components/MarketBrowseNavigation"
 import {
@@ -75,7 +78,14 @@ const conduitApp = {
     "conduit-market-signet.pages.dev",
     "conduit-merchant-signet.pages.dev",
   ],
+  bugReportUrl: "https://github.com/Conduit-BTC/conduit-mono/issues/new",
 } satisfies ConduitSettingsInput["app"]
+// The media server and trust provider core used to name itself (before
+// config phase C2), now Conduit's settings.
+const conduitMedia = { fallbackServer: "https://blossom.nostr.build" }
+const conduitTrust = {
+  verifyUrl: "https://api.brainstorm.world/user/trustSignals",
+}
 // Where tips went when core held them as constants (before 2026-11-24).
 const conduitTips = {
   enabled: true,
@@ -95,6 +105,7 @@ describe("store identity settings", () => {
       clientTag: "my-shop",
       previewHostPairs: [],
       stagingHosts: [],
+      bugReportUrl: null,
     })
     expect(resolved.nip89MarketDTag).toBe("my-shop")
     expect(resolved.nip89MerchantDTag).toBe("my-shop-merchant")
@@ -128,9 +139,13 @@ describe("store identity settings", () => {
     expect(marketSettings.app).toEqual(conduitApp)
     expect(marketSettings.tips).toEqual(conduitTips)
     // The seller app writes the same values (conduit/sell/sell.config.ts).
+    expect(marketSettings.media).toEqual(conduitMedia)
+    expect(marketSettings.trust).toEqual(conduitTrust)
     expect(merchantSettings).toEqual({
       app: conduitApp,
       tips: conduitTips,
+      media: conduitMedia,
+      trust: conduitTrust,
     })
     expect(sellerApp).toEqual({
       nip89HandlerDTag: "conduit-merchant",
@@ -168,8 +183,15 @@ describe("store identity settings", () => {
       conduitAppConfigInput({
         ...env,
         nip89MerchantDTag: "conduit-merchant",
-        // Tips were on by default then, to core's fixed recipient.
-        settings: { app: conduitApp, tips: conduitTips },
+        // Tips were on by default then, to core's fixed recipient; the media
+        // server and trust provider were core's too.
+        settings: {
+          app: conduitApp,
+          tips: conduitTips,
+          media: conduitMedia,
+          trust: conduitTrust,
+        },
+        network: conduitNetwork,
       })
     )
     const after = defineConduitConfig(
@@ -177,6 +199,7 @@ describe("store identity settings", () => {
         ...env,
         nip89MerchantDTag: sellerApp.nip89HandlerDTag || "",
         settings: merchantSettings,
+        network: conduitNetwork,
       })
     )
     expect(after).toEqual(before)

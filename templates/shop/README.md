@@ -12,7 +12,7 @@ component kit (`src/ui/`) are yours to change.
 
 ```sh
 bun install
-cp .env.example .env     # set VITE_DEFAULT_RELAY_URL
+cp .env.example .env     # optional settings; relays: shop.config.ts
 bun run dev              # http://localhost:3000
 ```
 
@@ -41,10 +41,9 @@ and rules.
   template is its counterpart. Set
   `app.sellerAppUrl` so the order notification a seller receives links to
   it.
-- New private inboxes are on your default relay (`VITE_SECOND_INBOX_RELAY_URL`
-  adds a second). The relays built into core still carry product listings,
-  profiles, the inbox lists themselves and messages for inboxes on those
-  relays.
+- The relays are `network` in `shop.config.ts`: by default one relay,
+  `network.defaultRelay`, does every job. New private inboxes are on it
+  (`VITE_SECOND_INBOX_RELAY_URL` adds a second).
 - The terms of service and privacy policy pages are placeholders. A store
   must publish its own before taking orders: replace
   `src/routes/terms-of-service.tsx` and `src/routes/privacy-policy.tsx`.

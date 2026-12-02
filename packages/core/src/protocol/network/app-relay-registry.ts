@@ -36,6 +36,8 @@ export interface AppRelayDefinition {
   operator?: string
   /** A membership decision can precede qualification of an executable role. */
   qualificationNote?: string
+  /** Relay settings label this relay "Secondary relay". Default false. */
+  secondary?: boolean
   nip65Preset: AppRelayNip65Mode
   nip17Preset: boolean
 }
@@ -45,6 +47,20 @@ export interface AppRelayDefinition {
  * the invoice the merchant sends afterwards ("order_first").
  */
 export type ConduitCheckoutFlow = "pay_now" | "order_first"
+
+/**
+ * A built-in exchange-rate source. BTC/USD: "mempool" (mempool.space),
+ * "coinbase", "kraken". Fiat per USD: "frankfurter", "exchange-rate-api"
+ * (open.er-api.com), "floatrates", "ecb".
+ */
+export type PricingRateSourceId =
+  | "mempool"
+  | "coinbase"
+  | "kraken"
+  | "frankfurter"
+  | "exchange-rate-api"
+  | "floatrates"
+  | "ecb"
 
 /** The resolved configuration every part of core reads. */
 export interface ConduitConfig {
@@ -66,6 +82,15 @@ export interface ConduitConfig {
   commerceDmFallbackRelayUrls: string[]
   dmInboxDefaultRelayUrls: string[]
   dmCompatibilityOrderRelayUrls: string[]
+  /** Relays a remote signer is paired over (Nostr Connect); one to three. */
+  pairingRelayUrls: string[]
+  /**
+   * Relays of earlier deployments that an order staged on this device may
+   * still name: validation of staged compatibility wraps only.
+   */
+  historicalOrderRelayUrls: string[]
+  /** Relays the app no longer uses; left out of every relay list. */
+  retiredRelayUrls: string[]
   /** Redeploy-controlled flag for the validated-order compatibility lane. */
   dmCompatibilityOrderRoutingEnabled: boolean
   zapRelayUrls: string[]
@@ -113,6 +138,8 @@ export interface ConduitConfig {
     previewHostPairs: Array<readonly [string, string]>
     /** Hosts of staging deployments. */
     stagingHosts: string[]
+    /** The new-issue page bug reports open, or null when there is none. */
+    bugReportUrl: string | null
   }
   catalog: {
     /** The catalog source a shopper starts on. */
@@ -140,6 +167,8 @@ export interface ConduitConfig {
   pricing: {
     /** How old an exchange rate may be for pricing, in milliseconds. */
     rateMaxAgeMs: number
+    /** The built-in exchange-rate sources the app may ask. Never empty. */
+    rateSources: PricingRateSourceId[]
   }
   inventory: {
     /** Checkout sends the order first when a purchase leaves fewer units; 0 is off. */
@@ -217,6 +246,20 @@ export interface ConduitConfig {
     minSats: number
     /** The amounts offered as buttons, in sats; the first is preselected. */
     presetsSats: number[]
+  }
+  media: {
+    /**
+     * The Blossom server an upload uses when the uploader has chosen none
+     * (https origin), or null: they must choose one first.
+     */
+    fallbackServer: string | null
+  }
+  trust: {
+    /**
+     * The trust-signals endpoint asked whether a seller's NIP-05 is verified
+     * by its provider's network, or null: not asked.
+     */
+    verifyUrl: string | null
   }
 }
 

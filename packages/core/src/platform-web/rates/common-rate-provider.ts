@@ -2,6 +2,7 @@ import type {
   BtcUsdRateQuote,
   PricingFiatSource,
 } from "../../protocol/pricing/index"
+import type { PricingRateSourceId } from "../../protocol/network/app-relay-registry"
 
 /** Fixed public destinations. A caller cannot supply an upstream URL. */
 export const PRICING_PROVIDER_URLS = {
@@ -33,6 +34,11 @@ type CommonPricingRateOptions = {
   totalTimeoutMs?: number
   /** Fixed provider identifiers, outcome and elapsed time only; no payloads. */
   onProviderAttempt?: (event: PricingProviderAttempt) => void
+  /**
+   * The sources this feed may ask (setting `pricing.rateSources`), each in
+   * its fixed order. Default: all of this feed's.
+   */
+  sources?: readonly PricingRateSourceId[]
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -334,6 +340,8 @@ export async function fetchCommonPricingRateQuote(
     ...required,
     ...(options.preferredFiatCurrencies ?? []),
   ])
+  const allowed = (source: PricingRateSourceId) =>
+    !options.sources || options.sources.includes(source)
   const overall = new AbortController()
   const timer = setTimeout(() => overall.abort(), totalTimeoutMs)
   const attempt = async <T>(
@@ -362,6 +370,7 @@ export async function fetchCommonPricingRateQuote(
   }
   const btc = async () => {
     for (const provider of ["mempool", "coinbase", "kraken"] as const) {
+      if (!allowed(provider)) continue
       if (overall.signal.aborted) break
       try {
         return await attempt(provider, (json) =>
@@ -379,6 +388,7 @@ export async function fetchCommonPricingRateQuote(
     if (options.includeFiatRates !== true && !desired.length)
       return { rates, sources }
     for (const provider of ["frankfurter", "floatrates", "ecb"] as const) {
+      if (!allowed(provider)) continue
       if (overall.signal.aborted) break
       try {
         const result = await attempt(provider, (json) => {

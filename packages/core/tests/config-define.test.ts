@@ -1,13 +1,17 @@
 import { describe, expect, test } from "bun:test"
 import {
-  CANONICAL_ZAP_PUBLIC_RELAYS,
   conduitAppConfigInput,
   config,
   configure,
   defineConduitConfig,
   isConduitConfigured,
   type ConduitAppEnv,
+  type PricingRateSourceId,
 } from "../src/config"
+import {
+  network as conduitNetwork,
+  sellerApp as conduitSellerApp,
+} from "../../../conduit/sell/sell.config"
 
 const emptyEnv: ConduitAppEnv = {
   mode: "",
@@ -32,8 +36,24 @@ const emptyEnv: ConduitAppEnv = {
   checkoutPricingPolicy: "",
   runtimeHostname: null,
 }
+// Conduit's apps: their environment and the relays their config file writes
+// (conduit/sell/sell.config.ts, `network`).
 const firstParty = (env: Partial<ConduitAppEnv> = {}) =>
-  defineConduitConfig(conduitAppConfigInput({ ...emptyEnv, ...env }))
+  defineConduitConfig(
+    conduitAppConfigInput({ ...emptyEnv, network: conduitNetwork, ...env })
+  )
+// Conduit's zap relays, from the same config file.
+const CONDUIT_ZAP_RELAYS = [...(conduitNetwork.zapRelays ?? [])]
+// Every built-in exchange-rate source: core's default.
+const ALL_RATE_SOURCES: PricingRateSourceId[] = [
+  "mempool",
+  "coinbase",
+  "kraken",
+  "frankfurter",
+  "exchange-rate-api",
+  "floatrates",
+  "ecb",
+]
 // The identity Conduit's apps write out (conduit/shop/shop.config.ts,
 // conduit/sell/sell.config.ts); core's own defaults are neutral.
 const conduitApp = {
@@ -50,7 +70,7 @@ const conduitApp = {
   ],
 } as const
 const conduitEnv: Partial<ConduitAppEnv> = {
-  nip89MerchantDTag: "conduit-merchant",
+  nip89MerchantDTag: conduitSellerApp.nip89HandlerDTag ?? "",
   settings: { app: conduitApp },
 }
 
@@ -262,6 +282,7 @@ describe("store settings", () => {
         clientTag: "my-shop",
         previewHostPairs: [],
         stagingHosts: [],
+        bugReportUrl: null,
       },
       catalog: { defaultSource: "combined", curatedMerchantPubkeys: [] },
       checkout: {
@@ -278,7 +299,7 @@ describe("store settings", () => {
         minSats: 100,
         presetsSats: [111, 1_111, 11_111],
       },
-      pricing: { rateMaxAgeMs: 300_000 },
+      pricing: { rateMaxAgeMs: 300_000, rateSources: ALL_RATE_SOURCES },
       inventory: { lowStockBuffer: 0, lowStockWarning: 5 },
       ...defaultPolicyGroups,
     }
@@ -348,6 +369,7 @@ describe("store settings", () => {
         clientTag: "corner-shop",
         previewHostPairs: [],
         stagingHosts: [],
+        bugReportUrl: null,
       },
       catalog: {
         defaultSource: "following",
@@ -368,7 +390,7 @@ describe("store settings", () => {
         minSats: 500,
         presetsSats: [5_000, 500],
       },
-      pricing: { rateMaxAgeMs: 60_000 },
+      pricing: { rateMaxAgeMs: 60_000, rateSources: ALL_RATE_SOURCES },
       inventory: { lowStockBuffer: 3, lowStockWarning: 0 },
       listing: {
         currencies: ["EUR", "SATS"],
@@ -706,7 +728,7 @@ describe("first-party app configuration", () => {
     expect(resolved.corePublicFallbackRelayUrls).toEqual(app)
     expect(resolved.dmInboxDefaultRelayUrls).toEqual([app[0]])
     expect(resolved.dmCompatibilityOrderRelayUrls).toEqual(app)
-    expect(resolved.zapRelayUrls).toEqual(CANONICAL_ZAP_PUBLIC_RELAYS)
+    expect(resolved.zapRelayUrls).toEqual(CONDUIT_ZAP_RELAYS)
     expect(resolved.appRelayDefinitions.map((relay) => relay.url)).toEqual([
       app[0],
       "wss://search.brainstorm.world",
@@ -770,7 +792,7 @@ describe("first-party app configuration", () => {
         e2eRelayUrl: "ws://127.0.0.1:7791",
         e2ePublicZapReceiptHints: "true",
       }).zapRelayUrls
-    ).toEqual(CANONICAL_ZAP_PUBLIC_RELAYS)
+    ).toEqual(CONDUIT_ZAP_RELAYS)
   })
 
   test("accepts only the four Lightning networks and names the setting otherwise", () => {

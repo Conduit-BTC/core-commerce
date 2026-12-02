@@ -6,31 +6,18 @@
 blocked    ./protocol/kernel/verified-event-table
 
 # @conduit/core/config
-# 42 names: 32 value, 10 type, 0 value+type
+# 28 names: 16 value, 12 type, 0 value+type
 value      APP_RELAY_REGISTRY_VERSION
 type       AppRelayDefinition
 type       AppRelayNip65Mode
-value      CANONICAL_APP_BACKPLANE_RELAYS
-value      CANONICAL_APP_READ_RELAYS
-value      CANONICAL_APP_RELAY_DEFINITIONS
-value      CANONICAL_APP_WRITE_RELAYS
-value      CANONICAL_COMMERCE_DISCOVERY_RELAYS
-value      CANONICAL_COMMERCE_DM_FALLBACK_RELAYS
-value      CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS
-value      CANONICAL_DEFAULT_RELAYS
-value      CANONICAL_DM_COMPATIBILITY_ORDER_RELAYS
-value      CANONICAL_DM_DECLARATION_DISCOVERY_RELAYS
-value      CANONICAL_SEARCH_INDEX_RELAYS
-value      CANONICAL_ZAP_PUBLIC_RELAYS
-value      CLAVE_PUSH_RELAY
 type       ConduitAppEnv
+type       ConduitAppNetworkInput
 type       ConduitCheckoutFlow
 type       ConduitConfig
 type       ConduitConfigInput
 type       ConduitNetworkConfigInput
 type       ConduitSettingsInput
-value      HISTORICAL_COMPATIBILITY_ORDER_RELAYS
-value      RETIRED_CONDUIT_RELAY_URL
+type       PricingRateSourceId
 type       RelayBucketConfig
 type       RelayBucketId
 value      applyE2eRelayIsolation
@@ -43,7 +30,6 @@ value      getRelayBucketConfigs
 value      isConduitConfigured
 value      isMainnet
 value      isMockPayments
-value      isRetiredDefaultRelayUrl
 value      isSignet
 value      isTestnet
 value      resolveDmCompatibilityOrderRoutingEnabled

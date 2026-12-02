@@ -17,7 +17,7 @@ const env: ConduitAppEnv = {
   e2eRelayUrl: "",
   e2ePublicZapReceiptHints: "",
   relayUrl: "",
-  defaultRelayUrl: "",
+  defaultRelayUrl: "wss://relay.shop.example",
   secondInboxRelayUrl: "",
   defaultRelays: "",
   appWriteRelayUrls: "",

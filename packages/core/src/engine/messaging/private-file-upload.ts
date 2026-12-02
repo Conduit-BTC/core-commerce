@@ -51,6 +51,7 @@ export async function sendPrivateAttachment(
     signerAvailable: true,
     resolution,
     localDraft: loadMediaServerDraft(principal),
+    fallbackServer: config.media.fallbackServer,
   })
   if (target.kind !== "configured" && target.kind !== "fallback")
     throw new Error("Configure a usable media server in Network")
