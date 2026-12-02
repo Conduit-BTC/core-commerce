@@ -143,7 +143,7 @@ describe("runOrderPayment with a saved wallet", () => {
     expect(isOrderPaymentRunning(f.context.orderId)).toBe(false)
   })
 
-  it("a failed proof publish is swallowed: the order stays paid with the proof queued for retry", async () => {
+  it("money-path 36: a failed proof publish is recorded with its reason (was: swallowed); the order stays paid with the proof queued for retry", async () => {
     const f = await fixture({
       publish: async () => {
         throw new Error("relay down")
@@ -154,9 +154,33 @@ describe("runOrderPayment with a saved wallet", () => {
     const saved = await f.saved()
     expect(saved?.paymentStatus).toBe("paid")
     expect(saved?.proofDeliveryStatus).toBe("retry_needed")
+    expect(saved?.lastError).toBe("Proof delivery failed: relay down.")
     expect(
       (await db.paymentAttempts.get(f.context.orderId))?.proofDeliveryStatus
     ).toBe("retry_needed")
+  })
+
+  it("money-path 36: a payment attempt that cannot be saved or updated is recorded on the order (was: only a console warning); the order stays paid and the proof is sent", async () => {
+    const f = await fixture()
+    f.dependencies.savePaymentAttempt = async () => {
+      throw new Error("quota exceeded")
+    }
+    f.dependencies.updatePaymentAttempt = async () => {
+      throw new Error("no such attempt")
+    }
+    const result = await runOrderPayment(f.context, f.dependencies)
+    expect(result.error).toBeNull()
+    const saved = await f.saved()
+    expect(saved?.paymentStatus).toBe("paid")
+    expect(saved?.preimage).toBe(
+      realPreimages.get(f.calls.invoicesRequested[0]!)
+    )
+    expect(saved?.proofDeliveryStatus).toBe("sent")
+    expect(saved?.lastError).toBe(
+      "The payment attempt could not be saved on this device: quota exceeded. The proof delivery status could not be saved on the payment attempt: no such attempt."
+    )
+    expect(f.calls.proofs).toHaveLength(1)
+    expect(f.calls.invoicesPaid).toHaveLength(1)
   })
 
   it("a definite wallet failure is recorded as failed, and the next run requests a new invoice with the same wallet idempotency key", async () => {

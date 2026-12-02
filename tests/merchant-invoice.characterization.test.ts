@@ -17,7 +17,9 @@ import {
   loadMerchantInvoiceReceivingAuthority,
   type CreateMerchantInvoiceInput,
 } from "../packages/core/src/internal"
+import { config, configure } from "../packages/core/src/config"
 import { createDefaultMerchantInvoiceModule } from "../packages/core/src/engine/merchant/merchant-invoice"
+import { canMockInvoice } from "../packages/core/src/engine/wallet/mock-invoice"
 import * as inbox from "../packages/core/src/engine/messaging/commerce-inbox"
 import {
   MemoryStore,
@@ -642,46 +644,65 @@ describe("invoice sources", () => {
     expect(h.published[0]?.payload.invoice).toBe(saved!.invoice)
   })
 
-  it("known issues 29: with mock payments on, a pasted invoice is sent as pasted and checked as one, and no mock invoice is made (was: ignored, and a mock invoice sent)", async () => {
-    const mockInvoices: string[] = []
-    const h = harness({
-      isMockPayments: () => true,
-      makeMockInvoice: ({ amountSats, memo }) => {
-        mockInvoices.push(`mock:${amountSats}:${memo}`)
-        return { invoice: `mock:${amountSats}:${memo}` }
-      },
-    })
-    const pasted = invoiceFixture()
-    const input = request({ source: { type: "manual", invoice: pasted } })
-    await h.module.createAndDeliver(input)
-    const saved = await h.store.get(merchant, input.orderId)
-    expect(saved?.source).toBe("manual")
-    expect(saved?.invoice).toBe(pasted)
-    expect(saved?.invoiceExpiresAt).toBe(EXPIRES_AT)
-    expect(h.published).toHaveLength(1)
-    expect(h.published[0]?.payload.invoice).toBe(pasted)
+  // Devin, #82: this case used to turn on the generator's mock flag only,
+  // with the configured network left at mainnet, so a mainnet invoice was
+  // pasted and the network check in mock mode was never run. Mock mode is
+  // the configured network "mock" (VITE_LIGHTNING_NETWORK=mock), and the
+  // flag follows it.
+  it("known issues 29: in mock mode, a pasted invoice is sent as pasted and checked as one (regtest accepted, mainnet refused), and no mock invoice is made (was: ignored, and a mock invoice sent)", async () => {
+    const original = { ...config }
+    configure({ ...original, lightningNetwork: "mock" })
+    try {
+      const mockInvoices: string[] = []
+      const h = harness({
+        isMockPayments: canMockInvoice,
+        makeMockInvoice: ({ amountSats, memo }) => {
+          mockInvoices.push(`mock:${amountSats}:${memo}`)
+          return { invoice: `mock:${amountSats}:${memo}` }
+        },
+      })
+      expect(canMockInvoice()).toBe(true)
+      const pasted = invoiceFixture({ hrp: "lnbcrt1000n" })
+      const input = request({ source: { type: "manual", invoice: pasted } })
+      await h.module.createAndDeliver(input)
+      const saved = await h.store.get(merchant, input.orderId)
+      expect(saved?.source).toBe("manual")
+      expect(saved?.invoice).toBe(pasted)
+      expect(saved?.invoiceExpiresAt).toBe(EXPIRES_AT)
+      expect(h.published).toHaveLength(1)
+      expect(h.published[0]?.payload.invoice).toBe(pasted)
 
-    // Checked as today: a pasted invoice for another amount, or not an
-    // invoice at all, is refused; nothing is saved or sent.
-    const writes = h.store.history.length
-    await expect(
-      h.module.createAndDeliver(
-        request({
-          source: {
-            type: "manual",
-            invoice: invoiceFixture({ hrp: "lnbc2000n" }),
-          },
-        })
+      // Checked as one: a mainnet invoice, one for another amount, or not
+      // an invoice at all, is refused; nothing is saved or sent.
+      const writes = h.store.history.length
+      await expect(
+        h.module.createAndDeliver(
+          request({ source: { type: "manual", invoice: invoiceFixture() } })
+        )
+      ).rejects.toThrow(
+        "This invoice is for mainnet, but this app is currently running in mock/regtest mode."
       )
-    ).rejects.toThrow("The invoice amount does not match this order total.")
-    await expect(
-      h.module.createAndDeliver(
-        request({ source: { type: "manual", invoice: "not-an-invoice" } })
-      )
-    ).rejects.toThrow()
-    expect(h.store.history).toHaveLength(writes)
-    expect(h.published).toHaveLength(1)
-    expect(mockInvoices).toEqual([])
+      await expect(
+        h.module.createAndDeliver(
+          request({
+            source: {
+              type: "manual",
+              invoice: invoiceFixture({ hrp: "lnbcrt2000n" }),
+            },
+          })
+        )
+      ).rejects.toThrow("The invoice amount does not match this order total.")
+      await expect(
+        h.module.createAndDeliver(
+          request({ source: { type: "manual", invoice: "not-an-invoice" } })
+        )
+      ).rejects.toThrow()
+      expect(h.store.history).toHaveLength(writes)
+      expect(h.published).toHaveLength(1)
+      expect(mockInvoices).toEqual([])
+    } finally {
+      configure(original)
+    }
   })
 
   it("a saved wallet invoice keeps its receiving-wallet binding, which is returned only for the exact invoice, amount and buyer", async () => {

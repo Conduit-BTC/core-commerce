@@ -6,6 +6,7 @@ import {
 } from "./order-status"
 import { normalizeLightningInvoice } from "../checkout/lightning-invoice"
 import { hasUnclearInvoice } from "../checkout/order-payment-rules"
+import type { UnclearWalletAnswer } from "../checkout/payment-rails"
 import type { BuyerConversationSummary } from "./order-conversation-summary"
 import type {
   OrderAddressValidity,
@@ -145,6 +146,12 @@ export interface OrderViewModel {
 
   /** True when the buyer has a concrete next action (drives the list marker). */
   actionNeeded: boolean
+
+  /**
+   * On an unclear payment, what the wallet answered: its error code, and its
+   * message when short and safe to show. Absent otherwise.
+   */
+  unclearWalletAnswer?: UnclearWalletAnswer
 
   /** Latest merchant invoice projected into an Orders-owned action. */
   merchantInvoiceAction: MerchantInvoiceAction | null
@@ -488,6 +495,16 @@ export function deriveOrderHeaderStatus(vm: OrderViewModel): OrderHeaderStatus {
     return {
       tone: "info",
       primaryLabel: "Merchant confirmation",
+      detailLabel: "Waiting for merchant",
+      actionNeeded: false,
+      showSpinner: true,
+    }
+  }
+  // The buyer's own proof read back with no record here: sent, not paid (D2).
+  if (vm.proofDeliveryStatus === "sent") {
+    return {
+      tone: "info",
+      primaryLabel: "Payment proof sent",
       detailLabel: "Waiting for merchant",
       actionNeeded: false,
       showSpinner: true,

@@ -4,113 +4,98 @@ Bugs and rough edges found during the restructure and deliberately not fixed
 yet. Money-path items are in `money-path-findings.md` and are not repeated
 here.
 
-## Summary (2026-12-01)
+## Summary (2026-12-02)
 
-65 open · 20 decisions · 214 completed
+63 open · 2 decisions · 254 completed
 
-⬜ is still open or waiting for the owner, ✅ is fixed or gone. The last
-column names the section below where the item was logged (Open, Decisions)
-or where it was fixed (Completed); the details are there. Every Open and
-Decisions row was rechecked against the code on `main` on 2026-12-01 (after
-batch 26, #72, and #71); a "Batch 23 (Devin …)" value means the item was
-logged during batch 23, not fixed there. The sections below are the history.
+⬜ is still open or waiting for the owner, ✅ is fixed, gone or decided. The
+last column names the section below where the item was logged (Open,
+Decisions) or where it was fixed (Completed); the details are there. Every
+Open and Decisions row was rechecked against the code on `main` on
+2026-12-01 (after batch 26, #72, and #71) and updated on 2026-12-02 for
+batches 27-31 (#74, #75, and #82, which carried #76-#78), the pins #79 and
+#81, and the owner's decisions of 2026-12-01 and 2026-12-02. A "Batch 23
+(Devin …)" value means the item was logged during batch 23, not fixed
+there. An Open row that starts "Decided:" is work the owner has chosen
+(`decisions-log.md`, 2026-12-02); "Watch:" waits until it is seen. The
+sections below are the history.
 
-Money-path items: 30 open, see `money-path-findings.md` (Checklist).
+Money-path items: 33 open, see `money-path-findings.md` (Checklist).
 
 ### Open
 
-|     | Item                                                                  | Where                                                | Logged in                         |
-| --- | --------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------- |
-| ⬜  | Payment service calls storage directly in five places                 | `engine/shop/order-payment-service.ts`               | App logic move; next to fix       |
-| ⬜  | Shipping policy form calls `crypto.randomUUID()` in protocol          | `protocol/shipping/shipping-policy-form.ts`          | App logic move; next to fix       |
-| ⬜  | Price preference hook holds browser storage and module state          | `react/useShopperPricePreference.ts`                 | App logic move; next to fix       |
-| ⬜  | Conversation `textQuery` and thread `limit` never applied             | `engine/catalog/commerce.ts`                         | Core split; next to fix           |
-| ⬜  | No pinned test for the evidence wait or the fresh-profile check       | `tests/checkout-session.scenario.test.ts`            | Status review: next to fix        |
-| ⬜  | Refunds not built (owner: log it, do not build now)                   | cancel dialog, order status                          | Status review 2026-11-30          |
-| ⬜  | Mock mode has no buyer payment path                                   | shop: order payment                                  | Order and payment runs            |
-| ⬜  | coinos returns no payment secret; shop payment stays unclear          | NWC wallet (coinos)                                  | Payment runs 2026-11-24, -25, -30 |
-| ⬜  | Buyer proof verification never run with a real wallet                 | `merchant-payment-verification.ts`                   | Order and payment runs            |
-| ⬜  | Buyer not told their receipt had no verifiable proof                  | shop: order page                                     | Order and payment runs            |
-| ⬜  | Lightning address saved lowercased                                    | `react/useWalletAddress.ts`                          | Order and payment runs            |
-| ⬜  | Seller Orders page hung once past 30 s (not reproduced)               | sell: Orders                                         | Order and payment runs            |
-| ⬜  | Home page "Products couldn't be loaded" on a local relay (not re-run) | shop: home                                           | Order run after the core split    |
-| ⬜  | Mock mode ignores a pasted BOLT11 and sends a fake invoice            | `engine/merchant/merchant-invoice.ts`                | Order run after the core split    |
-| ⬜  | Image URL on `example.com` refused as not public                      | sell: product form                                   | Order run after the core split    |
-| ⬜  | A title-only listing change passes checkout authorization             | `engine/shop/checkout-authorization.ts`              | App logic move                    |
-| ⬜  | Referral source must be the registrable domain itself                 | `protocol/checkout/checkout-attribution.ts`          | App logic move                    |
-| ⬜  | Publishing workflow comment sits in the rules file                    | `protocol/orders/order-publish-rules.ts`             | App logic move                    |
-| ⬜  | Restructure map uses old app paths                                    | `docs/architecture/restructure-map.md`, `.json`      | App logic move                    |
-| ⬜  | `db` still exported from `internal.ts` for tests                      | `src/internal.ts`                                    | Settings and export steps         |
-| ⬜  | Order paid from buyer's proof with no record: no evidence line        | shop: order page                                     | Payment evidence change           |
-| ⬜  | Explicit merchant confirmation looks like an older paid message       | `protocol/orders/order-status.ts`                    | Payment evidence change           |
-| ⬜  | Old wallet-confirmation checkpoints stop a run (dev profiles)         | seller payment automation                            | Payment evidence change           |
-| ⬜  | Checkout waits up to about 9 s for the inbox lookup                   | shop: checkout                                       | Automatic inbox work              |
-| ⬜  | Four wallet functions share names with protocol ones                  | `engine/wallet/lightning-network.ts`                 | Core split                        |
-| ⬜  | About 600 lines of pure helpers inside shopper trust                  | `engine/merchant/shopper-trust.ts`                   | Core split                        |
-| ⬜  | Sign-in session storage edge cases (no read-back, key order)          | `platform-web/storage/auth-session-store.ts`         | Core split                        |
-| ⬜  | Cart storage failure keeps the tab in memory until reload             | `shopping-cart-repository.ts`                        | Other refactor's notes            |
-| ⬜  | Messages and manual stock updates run outside the order lock          | `engine/merchant/fulfilment/`                        | Seller orders screen              |
-| ⬜  | Settled-stock filter still copied inline                              | `fulfilment/stock-settlement.ts`                     | Seller orders screen              |
-| ⬜  | Pending stock line hidden, two locks for one job (T8)                 | sell: Orders                                         | Seller orders screen              |
-| ⬜  | Order first and pay now record different Lightning addresses          | `engine/shop/checkout-session/`                      | Checkout screen                   |
-| ⬜  | Checkout "shipping" and "payment" steps render the same               | shop: checkout                                       | Checkout screen                   |
-| ⬜  | Checkout hooks carry lint-disable lines on deps arrays                | `react/useCheckoutOffer.ts`, `useCheckoutActions.ts` | Checkout screen                   |
-| ⬜  | Unused root exports `ConduitBrowserLocation`, `inferConduitAppOrigin` | `src/index.ts`                                       | Checkout screen                   |
-| ⬜  | Reads allow private `wss` hosts for foreign read grants               | relay reads                                          | Real-payment run 2026-11-24       |
-| ⬜  | `@types/bun` says 1.4; CI runs Bun 1.3.5                              | `.github/workflows/ci.yml`                           | Batch 23 (Devin #31)              |
-| ⬜  | A mistyped `VITE_LIGHTNING_NETWORK` passes the template build         | `scripts/templates/check_template.ts`                | Batch 23 (Devin #38)              |
-| ⬜  | Listing job held only by a missing shipping ACK stays due             | `engine/merchant/product-listing-delivery.ts`        | Batch 23 (Devin #43)              |
-| ⬜  | Two seller tabs can both send a listing pair past backoff or cap      | `storage-dexie/product-listing-outbox-repository.ts` | Batch 23 (Devin #43)              |
-| ⬜  | No allowed relay also skips a deletion job's local tombstone repair   | `engine/merchant/product-deletion-delivery.ts`       | Batch 23 (Devin #44)              |
-| ⬜  | Shipping draft cleared with no owner check; kept after a late accept  | `engine/shop/checkout-session/`                      | Batch 23 (Devin #47)              |
-| ⬜  | An old account's refetch can abort the new account's Network read     | `react/useAccountNetworkPreferences.ts`              | Batch 23 (Devin #52)              |
-| ⬜  | Files over 500 lines still grow (invoice module, batches 23-25)       | `engine/merchant/merchant-invoice.ts` and others     | Batch 23 (Devin #52)              |
-| ⬜  | Saved wallet that lost `pay_invoice` gets only the stale-wallet text  | `protocol/checkout/checkout-eligibility.ts`          | Batch 23 (Devin #57)              |
-| ⬜  | Seven test gaps from Devin's review (listed under batch 23)           | `tests/`, `packages/core/tests/`                     | Batch 23 (Devin)                  |
-| ⬜  | Order shipping cost is the buyer's figure; 0 passes the price checks  | `protocol/orders/order-price-binding.ts`             | Seller orders screen (batch 24)   |
-| ⬜  | No invoice prefill for orders past the 100-product lookup             | `react/useMerchantOrders.ts`                         | Seller orders screen (batch 24)   |
-| ⬜  | Accepted order's invoice prefill blank after a listing price rise     | `react/useMerchantInvoiceForm.ts`                    | Seller orders screen (batch 24)   |
-| ⬜  | Payment price blocker can be stale until Orders is refreshed          | sell: Orders                                         | Seller orders screen (batch 24)   |
-| ⬜  | Two seller tabs can still both publish paid for one order             | `engine/merchant/merchant-order-action.ts`           | Seller orders screen (batch 25)   |
-| ⬜  | Two acceptance publications at once can sign one listing twice        | `storage-dexie/merchant-inventory.ts`                | Seller orders screen (batch 25)   |
-| ⬜  | "Wallets: Needs completion" ignores a working receiving wallet        | sell: home, header                                   | Template-pair run (2026-12-01)    |
-| ⬜  | Invoice error hides which receiving wallet failed (stale default)     | `engine/merchant/fulfilment/invoice-actions.ts`      | Template-pair run (2026-12-01)    |
-| ⬜  | Extension account switch silently changes the other tab's account     | shop and sell: sign-in                               | Template-pair run (2026-12-01)    |
-| ⬜  | Messages count in the header stays after the messages are read        | shop and sell: header, Messages                      | Template-pair run (2026-12-01)    |
-| ⬜  | `Bun audit` fails on `main`: `cross-spawn` 7.0.6 advisory (Windows)   | root `package.json` `overrides`                      | After the merge (2026-12-01)      |
-| ⬜  | Inbox setup records relay acknowledgments only after all answer       | `engine/account/account-network-mutation.ts`         | After the merge (Devin #60)       |
-| ⬜  | Fiat invoice prefill blank on another device after acceptance         | `react/useMerchantInvoiceForm.ts`                    | After the merge (Devin #61)       |
-| ⬜  | Accept-first safeguard: cross-tab cancel, no Retry, stale notice      | `engine/merchant/merchant-payment-verification.ts`   | After the merge (Devin #68)       |
-| ⬜  | `tldts` update forgets saved referrals from suffix domains            | `protocol/checkout/` referral source                 | After the merge (Devin #67)       |
-| ⬜  | Invoice suggestion not recomputed as the exchange rate ages           | `react/useMerchantInvoiceForm.ts`                    | After the merge (batch 26)        |
-| ⬜  | Fiat acceptance in a hidden tab waits for the rate to refresh         | `react/useBtcUsdRate.ts`, sell Orders                | After the merge (batch 26)        |
-| ⬜  | Tracked cart removal is once only while its id is among the last 32   | `protocol/cart/cart-repository-rules.ts`             | After the merge (batch 26)        |
-| ⬜  | A tab with no stored cart still matches recovery by content           | `engine/shop/order-tracking/recovery-actions.ts`     | After the merge (batch 26)        |
+|     | Item                                                                                                | Where                                                            | Logged in                                    |
+| --- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------- |
+| ⬜  | Refunds not built (owner: log it, do not build now)                                                 | cancel dialog, order status                                      | Status review 2026-11-30                     |
+| ⬜  | Mock mode has no buyer payment path                                                                 | shop: order payment                                              | Order and payment runs                       |
+| ⬜  | coinos returns no payment secret; shop payment stays unclear                                        | NWC wallet (coinos)                                              | Payment runs 2026-11-24, -25, -30            |
+| ⬜  | Buyer proof verification never run with a real wallet                                               | `merchant-payment-verification.ts`                               | Order and payment runs                       |
+| ⬜  | Buyer not told their receipt had no verifiable proof                                                | shop: order page                                                 | Order and payment runs                       |
+| ⬜  | Lightning address saved lowercased                                                                  | `react/useWalletAddress.ts`                                      | Order and payment runs                       |
+| ⬜  | Cart storage failure keeps the tab in memory until reload (batch 28 fix reverted; six design notes) | `shopping-cart-repository.ts`                                    | Other refactor's notes; batch 28 (Devin #75) |
+| ⬜  | Reads allow private `wss` hosts for foreign read grants                                             | relay reads                                                      | Real-payment run 2026-11-24                  |
+| ⬜  | `@types/bun` says 1.4; CI runs Bun 1.3.5                                                            | `.github/workflows/ci.yml`                                       | Batch 23 (Devin #31)                         |
+| ⬜  | A mistyped `VITE_LIGHTNING_NETWORK` passes the template build                                       | `scripts/templates/check_template.ts`                            | Batch 23 (Devin #38)                         |
+| ⬜  | Listing job held only by a missing shipping ACK stays due                                           | `engine/merchant/product-listing-delivery.ts`                    | Batch 23 (Devin #43)                         |
+| ⬜  | Two seller tabs can both send a listing pair past backoff or cap                                    | `storage-dexie/product-listing-outbox-repository.ts`             | Batch 23 (Devin #43)                         |
+| ⬜  | No allowed relay also skips a deletion job's local tombstone repair                                 | `engine/merchant/product-deletion-delivery.ts`                   | Batch 23 (Devin #44)                         |
+| ⬜  | Shipping draft cleared with no owner check; kept after a late accept                                | `engine/shop/checkout-session/`                                  | Batch 23 (Devin #47)                         |
+| ⬜  | An old account's refetch can abort the new account's Network read                                   | `react/useAccountNetworkPreferences.ts`                          | Batch 23 (Devin #52)                         |
+| ⬜  | Files over 500 lines still grow (invoice module, batches 23-25)                                     | `engine/merchant/merchant-invoice.ts` and others                 | Batch 23 (Devin #52)                         |
+| ⬜  | Saved wallet that lost `pay_invoice` gets only the stale-wallet text                                | `protocol/checkout/checkout-eligibility.ts`                      | Batch 23 (Devin #57)                         |
+| ⬜  | Seven test gaps from Devin's review (listed under batch 23)                                         | `tests/`, `packages/core/tests/`                                 | Batch 23 (Devin)                             |
+| ⬜  | Order shipping cost is the buyer's figure; 0 passes the price checks                                | `protocol/orders/order-price-binding.ts`                         | Seller orders screen (batch 24)              |
+| ⬜  | No invoice prefill for orders past the 100-product lookup                                           | `react/useMerchantOrders.ts`                                     | Seller orders screen (batch 24)              |
+| ⬜  | Accepted order's invoice prefill blank after a listing price rise                                   | `react/useMerchantInvoiceForm.ts`                                | Seller orders screen (batch 24)              |
+| ⬜  | Payment price blocker can be stale until Orders is refreshed                                        | sell: Orders                                                     | Seller orders screen (batch 24)              |
+| ⬜  | Two seller tabs can still both publish paid for one order                                           | `engine/merchant/merchant-order-action.ts`                       | Seller orders screen (batch 25)              |
+| ⬜  | Two acceptance publications at once can sign one listing twice                                      | `storage-dexie/merchant-inventory.ts`                            | Seller orders screen (batch 25)              |
+| ⬜  | "Wallets: Needs completion" ignores a working receiving wallet                                      | sell: home, header                                               | Template-pair run (2026-12-01)               |
+| ⬜  | Invoice error hides which receiving wallet failed (stale default)                                   | `engine/merchant/fulfilment/invoice-actions.ts`                  | Template-pair run (2026-12-01)               |
+| ⬜  | Extension account switch silently changes the other tab's account                                   | shop and sell: sign-in                                           | Template-pair run (2026-12-01)               |
+| ⬜  | Messages count in the header stays after the messages are read                                      | shop and sell: header, Messages                                  | Template-pair run (2026-12-01)               |
+| ⬜  | Inbox setup records relay acknowledgments only after all answer                                     | `engine/account/account-network-mutation.ts`                     | After the merge (Devin #60)                  |
+| ⬜  | Fiat invoice prefill blank on another device after acceptance                                       | `react/useMerchantInvoiceForm.ts`                                | After the merge (Devin #61)                  |
+| ⬜  | Accept-first safeguard: cross-tab cancel, no Retry, stale notice                                    | `engine/merchant/merchant-payment-verification.ts`               | After the merge (Devin #68)                  |
+| ⬜  | Invoice suggestion not recomputed as the exchange rate ages                                         | `react/useMerchantInvoiceForm.ts`                                | After the merge (batch 26)                   |
+| ⬜  | Fiat acceptance in a hidden tab waits for the rate to refresh                                       | `react/useBtcUsdRate.ts`, sell Orders                            | After the merge (batch 26)                   |
+| ⬜  | Tracked cart removal is once only while its id is among the last 32                                 | `protocol/cart/cart-repository-rules.ts`                         | After the merge (batch 26)                   |
+| ⬜  | A tab with no stored cart still matches recovery by content                                         | `engine/shop/order-tracking/recovery-actions.ts`                 | After the merge (batch 26)                   |
+| ⬜  | Decided: block a new invoice while the last one sent can still be paid                              | `canMerchantIssueOrderInvoice`                                   | Owner decision 2026-12-02 (D1)               |
+| ⬜  | Decided: show the wallet's code on "unclear"; capture the empty-wallet code                         | NWC wallets, shop: order payment                                 | Owner decision 2026-12-02 (D3)               |
+| ⬜  | Decided: a saved paid update refused for changed tags is sent as saved                              | `engine/merchant/merchant-order-publish.ts`                      | Owner decision 2026-12-02 (D4)               |
+| ⬜  | Decided: send `pricingQuote` in neither order flow                                                  | `engine/shop/checkout-session/`                                  | Owner decision 2026-12-02 (D5)               |
+| ⬜  | Decided: unusable saved relays: "contact the seller, or discard" and Discard                        | `engine/runtime/order-relay-delivery.ts`, shop: Orders           | Owner decision 2026-12-02 (D8)               |
+| ⬜  | Decided: a one-line cart notice when a cart line was set aside                                      | shop: cart                                                       | Owner decision 2026-12-02 (D9)               |
+| ⬜  | Decided: empty shop says where to add sellers; curated list takes `npub`                            | `templates/shop/src/data/market-merchants.json`, shop: products  | Owner decision 2026-12-02 (D10)              |
+| ⬜  | Decided: neutral tip wording, or the store's own tip message                                        | `ProjectTip.tsx`, sell: Orders                                   | Owner decision 2026-12-02 (D11)              |
+| ⬜  | Decided: tips ignore guest checkout; say so in the settings guide                                   | `templates/shop/AGENTS.md`                                       | Owner decision 2026-12-02 (D12)              |
+| ⬜  | Watch: stuck paired-deletion stage; a discard button once a seller hits it                          | `storage-dexie/local-product-write.ts`                           | Owner decision 2026-12-02 (D13)              |
+| ⬜  | Decided: generated projects ship with a lockfile                                                    | `scripts/templates/`                                             | Owner decision 2026-12-02 (D15)              |
+| ⬜  | Decided: remove Conduit's project names from the deployment profiles                                | `deploy/pages-profiles.json`                                     | Owner decision 2026-12-02 (D16)              |
+| ⬜  | `withTimeout` in protocol runs real timers (no clock port yet)                                      | `protocol/kernel/timeout.ts`                                     | Batch 27 (Devin #74)                         |
+| ⬜  | Seller with no inbox list: the send looks it up again, past the 9 s cap                             | `engine/shop/checkout-session/relay-time-limit.ts`               | Batch 28 (Devin #75)                         |
+| ⬜  | Follow-list re-read rule sits in the shop template, not core                                        | `templates/shop/src/lib/marketBrowseModel.ts`                    | Batch 28 (Devin #75)                         |
+| ⬜  | Sign-in storage: revocation markers never removed; the removal journal                              | `platform-web/storage/auth-session-store.ts`                     | Batch 29 (#76)                               |
+| ⬜  | Message box and order buttons not greyed out while the other runs                                   | sell: Orders                                                     | Batch 29 (#76)                               |
+| ⬜  | Two full scans of write intents left (`listingJobId`, `stockCheckpointId`)                          | `storage-dexie/local-product-write.ts`, `local-product-stock.ts` | Batch 30 (#77)                               |
+| ⬜  | Three old tables still to drop at the next database version                                         | `storage-dexie/database.ts`                                      | Batch 30 (#77)                               |
+| ⬜  | Unscoped local profile search can show a row rewritten older                                        | `storage-dexie/profile-repository.ts`                            | Batch 30 (Devin re-review #77)               |
+| ⬜  | Seller's own invoice and profile edit refuse after a version-1 rewrite                              | `storage-dexie/profile-repository.ts`                            | Batch 30 (Devin re-review #77)               |
+| ⬜  | No tests cover shopper trust (the move is byte-identical)                                           | `protocol/identity/shopper-trust-*.ts`                           | Batch 31 (#78)                               |
+| ⬜  | Timing-flaky tests: `merchant-saved-invoice-query`, `private-inbox-pending-list`                    | `packages/core/tests/`                                           | Batch 31 (#78)                               |
+| ⬜  | Checkout stays blocked after a renamed item is reviewed at the stock limit (remove and re-add)      | shop: product page, cart; `getCartCommerceFingerprint`           | After batches 27-31 (Devin #75)              |
+| ⬜  | Seller inbox age measured from different clocks; a send can wait on a fresh read unshown            | `react/useSellerInboxLookup.ts`, `private-message-routing.ts`    | After batches 27-31 (Devin #75)              |
+| ⬜  | The signer prompt can show while checkout still reads the seller's profile                          | `checkout-session/place-order.ts`, `checkout-steps.ts`           | After batches 27-31 (Devin #75)              |
+| ⬜  | Over 500 protected profiles keep the cache above the prune trigger; each new one re-reads           | `storage-dexie/profile-repository.ts`                            | After batches 27-31 (Devin #82)              |
+| ⬜  | Mock-mode invoice test sets the mock flag, not the network (regtest/mainnet untested)               | `tests/merchant-invoice.characterization.test.ts`                | After batches 27-31 (Devin #82)              |
 
 ### Decisions for the owner
 
-|     | Item                                                                | Where                                                              | Logged in                                    |
-| --- | ------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------- |
-| ⬜  | A second invoice can go out (rec.: (a) block while unexpired)       | `canMerchantIssueOrderInvoice`                                     | Status review, decision 1                    |
-| ⬜  | Unknown NWC empty-wallet code (rec.: capture it; lower priority)    | NWC wallets                                                        | Status review, decision 2; update 2026-11-30 |
-| ⬜  | Buyer's payment secret making the seller side paid                  | `isMerchantOrderPaid`                                              | Status review, decision 3                    |
-| ⬜  | Display copies blocked by the root name list                        | `formatSats`, `titleCase`, `withTimeout`, `getConversationPreview` | Status review, decision 4                    |
-| ⬜  | First schema bump to index write intents                            | `storage-dexie/database.ts`                                        | Status review (batch 12)                     |
-| ⬜  | Whether and how to prune the profile cache                          | profile cache                                                      | Status review (batch 12)                     |
-| ⬜  | `listPendingIds` still reads every outbox row                       | shipping outbox                                                    | Status review (batch 12)                     |
-| ⬜  | Saved paid update refused when tags changed (re-stage or keep)      | `merchant-order-publish.ts`                                        | Status review (batch 13)                     |
-| ⬜  | Send `pricingQuote` in both order flows or neither                  | `engine/shop/checkout-session/`                                    | Status review (batch 15)                     |
-| ⬜  | Tips ignore guest checkout setting (rec.: (a) document it)          | tip dialog                                                         | Status review (batch 16)                     |
-| ⬜  | Stale Network settings review replaces newer lists                  | Network settings                                                   | Status review (batch 17)                     |
-| ⬜  | Identical purchase blocked while a pay-now marker is pending        | shop: checkout                                                     | Status review (batch 17)                     |
-| ⬜  | Retry on unusable saved relays gives no next step                   | `engine/runtime/order-relay-delivery.ts`                           | Status review                                |
-| ⬜  | Stuck paired-deletion stage can never be repaired                   | `storage-dexie/local-product-write.ts`                             | Status review                                |
-| ⬜  | `accepted`/`paymentConfirmed` after cancel (rec.: keep)             | `protocol/orders/order-summary.ts`                                 | Status review                                |
-| ⬜  | Tell the shopper a cart line was set aside?                         | shop: cart                                                         | Status review                                |
-| ⬜  | Curated seller list: hex only, own file; empty shop gives no hint   | `templates/shop/src/data/market-merchants.json`, shop: products    | Real-payment run 2026-11-25                  |
-| ⬜  | Tip dialog and seller app keep mission copy                         | `ProjectTip.tsx`, sell: Orders                                     | Real-payment run 2026-11-24 (rebrand)        |
-| ⬜  | Generated projects install without a lockfile (pin versions or not) | `scripts/templates/check_template.ts`                              | Status review (batch 23, Devin #31)          |
-| ⬜  | Pages projects publish the template builds, not Conduit's apps      | `deploy/pages-profiles.json`, `conduit:build`                      | Status review (batch 23, Devin #30)          |
+|     | Item                                                                        | Where                                  | Logged in            |
+| --- | --------------------------------------------------------------------------- | -------------------------------------- | -------------------- |
+| ⬜  | A refused authority claim at restore still retires the remote pairing       | `platform-web/signers/auth-connect.ts` | Batch 29 (Devin #76) |
+| ⬜  | Closed orders hide a pending stock change; should they offer stock retries? | `protocol/catalog/product-stock.ts`    | Batch 29 (Devin #76) |
 
 ### Completed
 
@@ -147,6 +132,14 @@ Money-path items: 30 open, see `money-path-findings.md` (Checklist).
 | ✅  | Conduit overlays updated with the templates, checked in CI; `postcss` and `source-map-js` overrides raised                                                                                                                                                                                                                                                                                                                                        | `conduit/*/package.json`, `scripts/conduit/`, root `package.json` | #71 (Devin on Dependabot PRs) |
 | ✅  | Stale stored rate accepted a fiat order; 10% allowance rounded down; invoice suggestion hid a later blocker; wallet re-read lifted the pay-now block; order recovery removed unbought cart units                                                                                                                                                                                                                                                  | price binding, checkout, cart                                     | Batch 26 (#72, Devin #60/#61) |
 | ✅  | Two different NIP-09 deletion rules and the `env` quote and missing-rate messages (gone with the anonymous checkout's `authorizeAnonZapCheckout`, deleted in `3fc860ef`; details under the core split); template order notification with no seller-app link (owner's ruling 2026-11-24: `sellerAppUrl` empty by default, pairing explained in both `AGENTS.md`; details under the 2026-11-24 payment run)                                         | anonymous checkout, template                                      | Rechecked 2026-12-01          |
+| ✅  | Payment service's direct storage calls; shipping policy form ids; price preference hook storage; conversation `textQuery` and thread `limit`; publishing comment; restructure map note; `db` out of `internal.ts`; four wallet functions renamed; one settled-stock rule; checkout hook lint lines; two unused root exports; display copies (decision)                                                                                            | payment service, protocol, root API, checkout hooks               | Batch 27 (#74)                |
+| ✅  | Home page error on an empty shop; renamed listing caught at checkout; referral subdomains; old saved referrals (`tldts`); one Lightning address in both flows; checkout steps named; inbox lookup from checkout open (owner's ruling, 9 s kept); evidence-wait and fresh-profile pinned tests                                                                                                                                                     | shop home, checkout, referrals                                    | Batch 28 (#75)                |
+| ✅  | Mock mode sends a pasted invoice as pasted; buyer's own proof evidence line; older paid message told apart; sign-in write read back and key order; messages and stock updates take the order lock; pending stock line shown (T8)                                                                                                                                                                                                                  | sell Orders, payment evidence, sign-in                            | Batch 29 (#76, merged by #82) |
+| ✅  | First schema bump (decision); profile cache pruning (decision); `listPendingIds` reads index keys only (decision)                                                                                                                                                                                                                                                                                                                                 | `storage-dexie/database.ts`, profile cache, shipping outbox       | Batch 30 (#77, merged by #82) |
+| ✅  | Shopper-trust pure helpers moved to protocol                                                                                                                                                                                                                                                                                                                                                                                                      | `protocol/identity/`                                              | Batch 31 (#78, merged by #82) |
+| ✅  | `Bun audit`: `cross-spawn` pinned to 7.1.0 (#79); `minimatch` pinned to 11.0.9, GHSA-cf2h-pxjq-68xw (#81)                                                                                                                                                                                                                                                                                                                                         | root `package.json` `overrides`                                   | #79, #81                      |
+| ✅  | `example.com` image refused (reserved domain, by design); old wallet-confirmation checkpoints (dev profiles from before 2026-11-23); Orders hang (not seen in the local-relay order runs of #74-#78)                                                                                                                                                                                                                                              | sell product form, payment automation, sell Orders                | Owner's ruling 2026-12-01     |
+| ✅  | Decided, keep: `accepted`/`paymentConfirmed` after cancel (D6); buyer's secret does not mark the seller side paid (D2); identical purchase blocked while a pay-now order is pending (D7); last Network settings save wins (D14); database state as a page attribute, no new export (#77, option (a))                                                                                                                                              | order summary, checkout, Network settings, `ui`                   | Owner decisions 2026-12-02    |
 
 ## Status review (2026-11-26)
 
@@ -260,11 +253,13 @@ say `apps/`). Summary, so the sections can be read as history:
 - Fixed before it was logged (checked 2026-11-30; `6a85f8cf`, called on load in both templates' `main.tsx`): decision for the owner (security, new): the old `conduit` IndexedDB
   database is never deleted and still holds wallet credentials. Deleting it
   after a successful migration (or on sign-out) is recommended.
-- Decisions for the owner (new, minor): a `version(2)` schema bump to index
-  write intents by shipping event id (the first schema bump; old tabs get a
-  VersionError until reload); whether and how to prune the profile cache;
-  `listPendingIds` still reads every outbox row (no index marks a finished
-  job).
+- Decided by the owner 2026-12-01, done in batch 30 (#77): a `version(2)`
+  schema bump to index write intents by shipping event id (the first schema
+  bump; old tabs were expected to get a VersionError until reload, but they
+  do not: Dexie 4 reopens the upgraded database in a tab still on version-1
+  code, which keeps working; see "After batches 27-31"); whether and how to
+  prune the profile cache; `listPendingIds` still reads every outbox row (no
+  index marks a finished job).
 - Fixed 2026-11-26 (known-issues-13): `waitForZapReceipt` overrunning its
   timeout (every read and pause now ends at the deadline); `getOrderStatusDisplay`
   returning the shared entry; a refused saved paid update reported as
@@ -1458,8 +1453,9 @@ shipping, set up on the local relay only.
 Found on `main` after the merge of #68 (merge commit `591c43ba`) and the
 three Dependabot updates that followed it.
 
-- `Bun audit` (the Dependency Security workflow,
-  `.github/workflows/dependency-security.yml`) fails on `main`: a new
+- Fixed in #79 (`cross-spawn` pinned to 7.1.0). `Bun audit` (the
+  Dependency Security workflow, `.github/workflows/dependency-security.yml`)
+  fails on `main`: a new
   advisory, GHSA-ghv9-86vm-4v8m (critical, Windows only: command injection
   when spawning batch files), for `cross-spawn` 7.0.6, which `eslint` pulls
   in. Fixed in `cross-spawn` 7.1.0; a pin would go in the root
@@ -1511,9 +1507,10 @@ three Dependabot updates that followed it.
     them. On `main` today the overlays match (those PRs were not merged);
     #71 applies the updates to both and makes `conduit:check` compare the
     manifests, and closes the Dependabot PRs.
-  - `tldts` 7.6 (#67): `normalizeCheckoutSourceDomain` no longer accepts
-    `softr.app`, so a referral saved from `store.softr.app` by the older
-    build is cleared when the shopper comes back.
+  - Fixed in batch 28 (#75). `tldts` 7.6 (#67):
+    `normalizeCheckoutSourceDomain` no longer accepts `softr.app`, so a
+    referral saved from `store.softr.app` by the older build is cleared when
+    the shopper comes back.
   - Size ratchet (#60, #61): batches 23-25 grew files already over 500 lines
     (the cart repository, `order-actions.ts`, the Orders screen and their
     tests); see the existing "Files over 500 lines" row.
@@ -1547,3 +1544,148 @@ three Dependabot updates that followed it.
   (`APPLIED_REMOVALS_KEPT`), the same window the waiting-removal replays use;
   a tab that never had a stored cart gets no tracked removal, so its orders
   still match by content.
+
+## After batches 27-31 (2026-12-02)
+
+Merged on `main`: #74 (batch 27), #75 (batch 28), and #82, which carried
+#76, #77 and #78 (batches 29-31; they had been merged into their stacked
+branches, not `main`). Also the `Bun audit` pins #79 (`cross-spawn` 7.1.0)
+and #81 (`minimatch` 11.0.9, GHSA-cf2h-pxjq-68xw, published 2026-12-01).
+Tests 995 → 1,058; root API 608 names; boundaries 300 → 299.
+
+- Fixed in batch 27 (#74): the payment service's five direct storage calls
+  go through its dependencies; the shipping policy form takes an id source;
+  the price preference hook goes through a platform-web store; the unused
+  conversation `textQuery` and thread `limit` are removed; the publishing
+  comment moved to `order-publish.ts`; `restructure-map.md` says its paths
+  are as of `7a00d988`; `internal.ts` no longer exports `db`; four protocol
+  Lightning functions renamed (`…ForNetwork`); one settled-stock rule
+  (`isPendingStockDeliverySettled`); the 9 checkout hook lint lines removed;
+  `ConduitBrowserLocation` and `inferConduitAppOrigin` removed from the root;
+  the display copies use the root's `formatSats`, `titleCase` and
+  `getConversationPreview`, and one `withTimeout` in `protocol/kernel`
+  (owner's ruling 2026-12-01; this closes the "Display copies" decision).
+- Fixed in batch 28 (#75): an empty, healthy catalog says "No product
+  listings found yet."; a renamed listing is caught at checkout; a referral
+  from a subdomain reads as its registrable domain and one saved by the
+  older build stays readable; both flows record the Lightning address read
+  fresh first; the checkout breadcrumb names each step; the inbox lookup
+  starts when checkout opens and a send that waits shows "Finding the
+  seller's inbox…" (owner's ruling; the 9 s limit is kept, and since
+  `bc95d6de` the wait at send is capped at 9 s too); two pinned scenario
+  cases (the evidence wait, the fresh-profile check).
+- Reverted (`bc95d6de`): batch 28's move back to the stored cart after a
+  storage failure. The tab stays in memory until reload, as before, which
+  is safe. Devin's six findings are the design notes for a redesign: edits
+  made after recovery target the memory cart's old ids, so they can miss
+  their line or remove another tab's; a recovered memory-cart order leaves
+  its memory-only bought items to be merged back; a tab whose first storage
+  read failed drops new units of a product already stored; a replayed
+  cleanup subtracts the bought quantity twice (baseline changes must be
+  idempotent by removal id); a line's listing snapshot is lost after an add
+  and a remove (reconcile surviving lines, not only new batches); a tab that
+  never had a stored cart can never rejoin.
+- Fixed in batch 29 (#76): mock mode checks a pasted invoice and sends it as
+  pasted (it must be a regtest invoice; generated sources still send the
+  mock invoice); "Paid: your payment proof matches the invoice" on the
+  buyer's page with no local record; an older paid message that names no
+  evidence reads apart from a confirmation by hand; the sign-in write is
+  read back and session comparisons ignore key order; messages and manual
+  stock updates take the per-order lock; a stock update awaiting delivery
+  keeps its line ("Awaiting delivery"). Devin's fix-up (`278f5715`): a
+  restore whose remote-signer metadata the browser drops fails, installs no
+  authority and keeps the pairing for a later attempt.
+- Fixed in batch 30 (#77), the owner's storage decision of 2026-12-01:
+  database version 2 adds an index of write intents by shipping event id
+  and the shipping outbox's `pendingSince` (so `listPendingIds` reads index
+  keys only), and the never-pruned `profileFrontiers` table (`35e38f55`).
+  The profile cache keeps the newest 5,000 once a write passes 5,500 rows,
+  never the signed-in account or either party to an open order, including
+  buyers of the seller's open received orders. A tab whose database another
+  tab upgrades shows "This page was updated in another tab. Reload to keep
+  going." For this first bump, tabs opened before the deploy run version-1
+  code and cannot show it: Dexie 4 reopens the upgraded database in them and
+  they keep working, and version-2 code fills in the rows they write. The
+  money-path parts (the kept profile frontier at checkout and on payment
+  retries) are in `money-path-findings.md`.
+- Fixed in batch 31 (#78): about 600 lines of pure shopper-trust helpers
+  moved to `protocol/identity/` (`shopper-trust.ts` 1,788 → 1,217 lines),
+  byte-identical apart from export keywords, one line wrap and one
+  structural type.
+- Closed under the owner's ruling of 2026-12-01: the `example.com` image
+  refusal (the domain is reserved, by design); the pre-2026-11-23
+  wallet-confirmation checkpoints (old dev profiles only); the Orders hang
+  (the local-relay order runs behind #74-#78 went through the seller's
+  Orders page each time, and none reported a hang).
+- Logged as follow-ups (Open rows):
+  - Batch 27 (Devin #74): `withTimeout` stays in `protocol/kernel` (its only
+    callers, the signers and NWC, may import only `protocol/` and
+    `engine/ports`) and runs real timers; it moves behind a clock port if
+    one is added.
+  - Batch 28 (Devin #75): for a seller with no inbox list, the 9 s cap
+    covers only the wait for checkout's earlier lookup; the publish then
+    looks the inbox up itself inside the 60 s send limit, so a send can
+    wait about 9 s + 60 s (by design). The rule for re-reading an
+    incomplete follow list (`isFollowListUnconfirmed`) sits in the shop
+    template; it moves into core with the next root API change.
+  - Batch 29 (#76): the remaining sign-in storage cases from the core split
+    (revocation markers are never removed; `writePendingLocalKeyRemoval`
+    and `clearPendingLocalKeyRemoval`, the removal journal); the message box
+    and the order buttons are not greyed out while the other runs (the lock
+    refuses with "Another order action is already in progress.").
+  - Batch 30 (#77): two full scans of write intents remain, by
+    `listingJobId` (already indexed) and by `stockCheckpointId`; the three
+    old tables (`orders`, `messages`, `orderMessages`) were planned for
+    removal in version 2 and need a later version. From Devin's re-review
+    (`fb39b505`): the unscoped local profile scan
+    (`forEachCachedProfilePage`) reads only `profiles`, so a row a
+    version-1 tab rewrote older can show its older name in local search
+    (display only); the seller's own invoice issuance and profile edit
+    refuse until a fresh read when their own row is older than the kept
+    frontier, which only happens after a version-1 tab rewrites it (fails
+    safe).
+  - Batch 31 (#78): no test covers shopper trust, so the byte-identical
+    move is the only evidence it changed nothing;
+    `merchant-saved-invoice-query` and `private-inbox-pending-list`
+    (`packages/core/tests/`) depend on timing (`merchant-saved-invoice-query`
+    failed once during batch 31 and passed on every re-run).
+- Logged for a decision (Decisions rows), both from Devin's review of #76:
+  - A restore whose authority claim the browser refuses to save
+    (`AuthConnectionInvariantError` "authority") still retires the remote
+    pairing; only a dropped metadata write keeps it
+    (`shouldRetireRemoteSignerAfterRestoreFailure`). Keep, or treat it as a
+    storage failure too.
+  - A closed order with stock delivery pending hides the signed quantity
+    change (`shouldShowOrderStockAdjustment`) while the delivery notice
+    still offers a retry. Showing it would also bring up the restocking
+    prompt and "Message buyer", so it needs closed-order wording and a
+    decision on whether closed orders offer stock retries at all.
+- Owner decisions of 2026-12-02 (`decisions-log.md`): D2, D6, D7 and D14
+  keep today's behaviour (Completed); D1, D3, D4, D5, D8, D9, D10, D11,
+  D12, D15 and D16 are Open rows starting "Decided:"; D13 waits until a
+  seller hits it (a "Watch:" row). The #77 question is answered (a): the
+  database state reaches the notice through `<html
+data-database-connection>`, with no new root export.
+- Devin's last reviews, posted as #75 was retargeted and #82 opened
+  (2026-12-02; Open rows, all on `main`):
+  - #75 (🟡): after a seller renames an item, `getCartCommerceFingerprint`
+    still blocks checkout once the buyer has reviewed the new title; the
+    product page refreshes the cart line only when adding a unit, so at the
+    stock limit the buyer must remove and re-add the item.
+  - #75: `waitForSellerInbox` measures the inbox's age from when checkout
+    cached it, `resolveInboxDeclaration` from the relay observation, which
+    can be older, so a send can wait for a fresh relay read without showing
+    "Finding the seller's inbox…".
+  - #75: `placeCheckoutOrder` enters signing before order first's profile
+    lookup, so with a buyer inbox already known the signer prompt can show
+    while checkout is still reading the profile.
+  - #77 (🟡, money path): Orders' retry does not say why a payment was
+    blocked when the merchant's newest profile is unheld
+    (`money-path-findings.md`).
+  - #77: the unscoped local profile scan (the Open row above).
+  - #82: with more than 500 protected profiles outside the newest 5,000,
+    pruning leaves the cache above its trigger, so every new profile
+    reopens the order inbox before the profile read returns.
+  - #82: the mock-mode invoice test changes the generator's mock flag, not
+    the configured network, so regtest acceptance and mainnet rejection in
+    mock mode are untested.

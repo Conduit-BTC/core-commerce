@@ -84,6 +84,8 @@ const ACCEPTED_STATUSES = new Set([
 ])
 const SHIPPED_STATUSES = new Set(["shipped", "complete", "delivered"])
 const DELIVERED_STATUSES = new Set(["delivered", "complete"])
+// Statuses a paid order has passed: a later one of these does not take it back.
+const BEFORE_PAID_STATUSES = new Set(["pending", "invoiced", "accepted"])
 const TERMINAL_ACTION_STATUSES = new Set([
   "cancelled",
   "complete",
@@ -277,6 +279,15 @@ export function getEffectiveMerchantOrderStatus(
       continue
     }
 
+    // Statuses can share a second and then sort by event id, and another
+    // client may send "accepted" after "paid": paid never goes back.
+    if (
+      normalizeStatus(status) === "paid" &&
+      BEFORE_PAID_STATUSES.has(nextStatus)
+    ) {
+      continue
+    }
+
     if (nextStatus === "cancelled") {
       const resumeStatus = safeOperationalStatus(knownStatus)
       status = "cancelled"
@@ -375,7 +386,8 @@ export function getMerchantPaymentEvidence(
 
 const PAYMENT_EVIDENCE_LABELS: Record<PaymentEvidenceShown, string> = {
   payment_secret: "Paid: the payment secret matches the invoice",
-  buyer_proof: "Paid: your payment proof matches the invoice",
+  buyer_proof:
+    "Payment proof sent: your payment secret matches the invoice. The seller has not confirmed payment yet.",
   merchant_wallet: "Paid: confirmed by the merchant's wallet",
   merchant_confirmation: "Paid: confirmed by the merchant",
   merchant_unstated:

@@ -11,6 +11,15 @@ export type OrderPaymentAddressUpdate = {
   expectedUpdatedAt: number
 }
 
+/**
+ * The refusals for an address check that stops a payment before any wallet
+ * call, shown as they are by the payment service and by Orders' retry.
+ */
+export const CURRENT_PROFILE_UNHELD_MESSAGE =
+  "The merchant's newest profile could not be read from relays. Check the merchant's payment address on Orders before retrying. No payment was attempted."
+export const SAVED_ADDRESS_NOT_ELIGIBLE_MESSAGE =
+  "This order no longer accepts payment with its saved Lightning address."
+
 /** Assess the selected signed authority independently of lifecycle admission. */
 export function assessOrderPaymentAddress(
   context: SelectedProfileContext | undefined,

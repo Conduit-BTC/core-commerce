@@ -83,7 +83,6 @@ export type StagedOrderLifecycleInput = Pick<
   | "totalSats"
   | "totalMsats"
   | "currency"
-  | "pricingQuote"
   | "zapContent"
   | "shippingAddress"
   | "contactNote"
@@ -194,7 +193,6 @@ function immutableLifecycleSnapshot(
     totalSats: lifecycle.totalSats,
     totalMsats: lifecycle.totalMsats,
     currency: lifecycle.currency,
-    pricingQuote: lifecycle.pricingQuote,
     zapContent: lifecycle.zapContent,
     shippingAddress: lifecycle.shippingAddress,
     contactNote: lifecycle.contactNote,

@@ -74,6 +74,10 @@ export function deriveOrderLifecyclePhase(
 
   if (lifecycle.paymentStatus === "paid") return "in_progress"
 
+  // A definite failure moved no funds, whether or not the order was delivered
+  // (it read "in_progress" on a delivered order before).
+  if (lifecycle.paymentStatus === "failed") return "failed"
+
   if (
     lifecycle.paymentStatus === "paying" ||
     lifecycle.invoiceStatus === "requesting" ||
@@ -82,10 +86,6 @@ export function deriveOrderLifecyclePhase(
   ) {
     return "in_progress"
   }
-
-  // A delivered order with moved/paying funds already returned "in_progress"
-  // above, so reaching here with a failed payment means nothing landed.
-  if (lifecycle.paymentStatus === "failed") return "failed"
 
   return "pending"
 }
@@ -134,7 +134,10 @@ export type ObservedOrderPaymentReceiptResult =
       proofDeliveryClaimed: boolean
     }
   | { status: "missing"; lifecycle: null }
-  | { status: "request_mismatch"; lifecycle: OrderLifecycle }
+  | {
+      status: "request_mismatch" | "receipt_mismatch"
+      lifecycle: OrderLifecycle
+    }
 
 export type OrderPaymentReceiptTimeoutResult =
   | { status: "recorded" | "preserved"; lifecycle: OrderLifecycle }
@@ -254,6 +257,19 @@ export type InterruptedOrderProofDeliveryReconciliation =
 export const ORDER_PAYMENT_CLAIM_LEASE_MS = 15_000
 export const ORDER_PROOF_DELIVERY_CLAIM_LEASE_MS = 30_000
 export const LEGACY_ORDER_PAYMENT_RECOVERY_GRACE_MS = 5 * 60_000
+
+/**
+ * When a payment claim's lease ends. A claim saved without a lease (by older
+ * code, or a write outside the claim helpers) lasts one lease from the
+ * record's last write, rather than counting as already expired.
+ */
+export function getOrderPaymentClaimLeaseExpiresAt(
+  lifecycle: Pick<OrderLifecycle, "paymentClaimLeaseExpiresAt" | "updatedAt">
+): number {
+  return typeof lifecycle.paymentClaimLeaseExpiresAt === "number"
+    ? lifecycle.paymentClaimLeaseExpiresAt
+    : lifecycle.updatedAt + ORDER_PAYMENT_CLAIM_LEASE_MS
+}
 
 export const ORDER_PAYMENT_INTERRUPTED_BEFORE_WALLET_ERROR =
   "Payment setup was interrupted before a wallet request was sent."
@@ -397,6 +413,9 @@ export function getOrderPaymentTargetReplacementAdmission(
   lifecycle: OrderLifecycle | undefined
 ): OrderPaymentTargetReplacementAdmission {
   if (!lifecycle) return "missing"
+  // A claim in another document may be paying with the current target and
+  // its attempt token, whatever the status reads.
+  if (lifecycle.paymentClaimId) return "unsafe_state"
   return canStartOrReplaceOrderPayment(lifecycle)
     ? "replaceable"
     : "unsafe_state"

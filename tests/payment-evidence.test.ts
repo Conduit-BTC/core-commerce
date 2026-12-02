@@ -20,6 +20,7 @@ import { createHash } from "node:crypto"
 import {
   LEGACY_ORDER_PAYMENT_RECOVERY_GRACE_MS,
   buildOrderViewModel,
+  deriveOrderHeaderStatus,
   claimExternalOrderPaymentProof,
   claimOrderLifecyclePayment,
   confirmMerchantPayment,
@@ -60,6 +61,7 @@ import {
   bolt11PaymentSecretField,
   makeSignedBolt11Fixture,
 } from "./support/signed-bolt11-fixture"
+import { makeZapReceiptFixture } from "./support/zap-receipt-fixture"
 
 const testDb = new ConduitDB(`payment-evidence-${crypto.randomUUID()}`, {
   indexedDB,
@@ -676,14 +678,25 @@ describe("the buyer's view model exposes the evidence", () => {
     )
   })
 
-  it("known issues 29: with no record here, paid on the buyer's own proof whose secret matches its invoice names that proof; paid is unchanged, and the merchant's paid message still wins (was: no evidence)", () => {
+  it("money-path 36 (owner D2): with no record here, the buyer's own proof whose secret matches its invoice is a proof sent, not paid (was: paid); the merchant's paid message still makes it paid", () => {
     const relayOnly = view(null, [orderMessage(), walletProof()])
-    expect(isBuyerOrderPaid(relayOnly)).toBe(true)
-    expect(relayOnly.paymentStatus).toBe("paid")
+    expect(isBuyerOrderPaid(relayOnly)).toBe(false)
+    expect(relayOnly.paymentStatus).toBe("not_started")
+    expect(relayOnly.proofDeliveryStatus).toBe("sent")
     expect(relayOnly.paymentEvidence).toBe("buyer_proof")
     expect(getPaymentEvidenceLabel(relayOnly.paymentEvidence!)).toBe(
-      "Paid: your payment proof matches the invoice"
+      "Payment proof sent: your payment secret matches the invoice. The seller has not confirmed payment yet."
     )
+    // No pay action without a record, so nothing offers a second payment.
+    expect(relayOnly.merchantInvoiceAction).toBeNull()
+    expect(relayOnly.actionNeeded).toBe(false)
+    expect(deriveOrderHeaderStatus(relayOnly)).toEqual({
+      tone: "info",
+      primaryLabel: "Payment proof sent",
+      detailLabel: "Waiting for merchant",
+      actionNeeded: false,
+      showSpinner: true,
+    })
 
     const confirmed = view(null, [
       orderMessage(),
@@ -691,9 +704,11 @@ describe("the buyer's view model exposes the evidence", () => {
       paid("merchant_wallet"),
     ])
     expect(confirmed.paymentEvidence).toBe("merchant_wallet")
+    expect(isBuyerOrderPaid(confirmed)).toBe(true)
+    expect(confirmed.paymentStatus).toBe("paid")
   })
 
-  it("none when paid rests on something else: the buyer's own record without a checked secret, or with no record a proof that only names a zap receipt (both still paid); a shipping update is not paid (triage 7)", () => {
+  it("none when paid rests on something else: the buyer's own record without a checked secret (still paid), or with no record a proof that only names a zap receipt (money-path 36: not paid; was paid); a shipping update is not paid (triage 7)", () => {
     const own = view(lifecycle({ paymentStatus: "paid" }), [orderMessage()])
     expect(isBuyerOrderPaid(own)).toBe(true)
     expect(own.paymentEvidence).toBeUndefined()
@@ -705,7 +720,8 @@ describe("the buyer's view model exposes the evidence", () => {
     expect(ownWithProof.paymentEvidence).toBeUndefined()
 
     const zapOnly = view(null, [orderMessage(), zapProof()])
-    expect(isBuyerOrderPaid(zapOnly)).toBe(true)
+    expect(isBuyerOrderPaid(zapOnly)).toBe(false)
+    expect(zapOnly.proofDeliveryStatus).toBe("sent")
     expect(zapOnly.paymentEvidence).toBeUndefined()
 
     const shipped = view(lifecycle(), [orderMessage(), shipping()])
@@ -742,8 +758,45 @@ describe("the line both orders screens show", () => {
       "Paid: marked paid by the merchant, in an older message that does not say how"
     )
     expect(getPaymentEvidenceLabel("buyer_proof")).toBe(
-      "Paid: your payment proof matches the invoice"
+      "Payment proof sent: your payment secret matches the invoice. The seller has not confirmed payment yet."
     )
+  })
+})
+
+describe("money-path 36: the buyer's view with no record takes the roles from the conversation, not the first order message", () => {
+  it("an earlier order message the merchant sent the buyer does not swap the roles", () => {
+    const real = orderMessage()
+    // Well formed for its own author and recipient, so the parser keeps it.
+    const forged = message(merchant, buyer, "order", {
+      id: "order-1",
+      merchantPubkey: buyer,
+      buyerPubkey: merchant,
+      items: [
+        {
+          productId: `30402:${buyer}:other`,
+          quantity: 9,
+          priceAtPurchase: 1,
+          currency: "SATS",
+        },
+      ],
+      subtotal: 9,
+      currency: "SATS",
+      createdAt: 1,
+    })
+    const vm = buildOrderViewModel({
+      orderId: "order-1",
+      merchantPubkey: merchant,
+      lifecycle: null,
+      messages: [forged, real, paid("merchant_wallet")],
+      nowSeconds: 1_700_000_500,
+    })
+    expect(vm.items.map((item) => [item.productId, item.quantity])).toEqual([
+      [`30402:${merchant}:widget`, 1],
+    ])
+    expect(vm.totalSats).toBe(100)
+    expect(vm.merchantPaymentConfirmed).toBe(true)
+    expect(vm.merchantStatus).toBe("paid")
+    expect(isBuyerOrderPaid(vm)).toBe(true)
   })
 })
 
@@ -905,7 +958,13 @@ describe("the buyer's record: payment_secret where its own payment is recorded w
 
   it("recovery after the wallet reported success: the same check", async () => {
     const { invoice, paymentHash, preimage } = paidInvoice(21)
-    const good = await seed()
+    // The record holds the invoice handed to the wallet (money-path batch 35).
+    const handedOff = {
+      invoiceStatus: "received",
+      paymentStatus: "paying",
+      invoice,
+    } as const
+    const good = await seed(handedOff)
     await recordOrderPaymentWalletSuccessRecovery(good.orderId, {
       proofDeliveryStatus: "pending",
       invoice,
@@ -915,7 +974,7 @@ describe("the buyer's record: payment_secret where its own payment is recorded w
     expect((await stored(good.orderId))?.paymentStatus).toBe("paid")
     expect((await stored(good.orderId))?.paymentEvidence).toBe("payment_secret")
 
-    const wrong = await seed()
+    const wrong = await seed(handedOff)
     await recordOrderPaymentWalletSuccessRecovery(wrong.orderId, {
       proofDeliveryStatus: "pending",
       invoice,
@@ -984,17 +1043,20 @@ describe("the buyer's record: payment_secret where its own payment is recorded w
     expect((await stored(reported.orderId))?.paymentStatus).toBe("paid")
     expect((await stored(reported.orderId))?.paymentEvidence).toBeUndefined()
 
+    const zap = makeZapReceiptFixture(merchant)
     const zapped = await seed({
+      checkoutMode: "public_zap",
+      publicZapSigner: "shopper",
       invoiceStatus: "received",
       paymentStatus: "paying",
-      invoice,
-      zapRequestId: "f".repeat(64),
+      zapReceiptStatus: "waiting",
+      ...zap.record,
     })
     expect(
       (
         await recordObservedOrderPaymentReceipt(zapped.orderId, {
-          zapRequestId: "f".repeat(64),
-          zapReceiptId: "d".repeat(64),
+          zapRequestId: zap.record.zapRequestId,
+          zapReceipt: zap.receipt,
           proofDeliveryStatus: "sent",
         })
       ).status

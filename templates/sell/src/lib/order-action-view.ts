@@ -49,3 +49,28 @@ export function getMerchantOrderCancellationCopy({
     warning,
   }
 }
+
+/** The time, and the day too when it is not today, in the viewer's locale. */
+function formatInvoiceExpiry(ms: number): string {
+  const at = new Date(ms)
+  return at.toDateString() === new Date().toDateString()
+    ? at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+    : at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+}
+
+/**
+ * Why no new invoice can be made yet, and when one can (owner decision D1):
+ * an invoice sent for the order can still be paid until `payableUntilMs`.
+ * `canResend` when this device holds that invoice and offers Resend.
+ */
+export function getSentInvoiceBlockedNotice(
+  payableUntilMs: number,
+  canResend: boolean,
+  formatWhen: (ms: number) => string = formatInvoiceExpiry
+): string {
+  return `An invoice was sent and can still be paid until ${formatWhen(payableUntilMs)}. ${
+    canResend
+      ? "Resend it, or wait until it expires to make a new one."
+      : "Resend it from the device that made it, or wait until it expires to make a new one."
+  }`
+}

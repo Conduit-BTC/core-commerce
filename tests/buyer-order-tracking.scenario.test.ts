@@ -479,6 +479,39 @@ describe("T2 the merchant changed the payment address", () => {
     expect(events.addressUpdates).toEqual([])
     expect((await f.saved())?.paymentStatus).toBe("failed")
   })
+
+  // Devin, #77: the address check's "unheld" answer fell through to the
+  // payment service, which refused before any wallet call, and its message
+  // was dropped: nothing happened and the buyer was not told why. "Not
+  // eligible" was dropped the same way.
+  for (const [status, message] of [
+    [
+      "current_profile_unheld",
+      "The merchant's newest profile could not be read from relays. Check the merchant's payment address on Orders before retrying. No payment was attempted.",
+    ],
+    [
+      "not_eligible",
+      "This order no longer accepts payment with its saved Lightning address.",
+    ],
+  ] as const) {
+    it(`${status}: refuses with the payment service's message and asks no wallet`, async () => {
+      const f = await failedWalletOrder()
+      const before = await f.saved()
+      f.dependencies.checkOrderPaymentAddressUpdate = async () => ({ status })
+      const { scope, events } = await renderOrder(f.context.orderId, {
+        deps: f.dependencies,
+      })
+
+      await expect(
+        retryBuyerOrderPayment(scope, choose(WALLET))
+      ).rejects.toThrow(message)
+      expect(f.calls.invoicesRequested).toHaveLength(1)
+      expect(f.calls.invoicesPaid).toHaveLength(1)
+      expect(events.addressUpdates).toEqual([])
+      expect((await f.saved())?.paymentStatus).toBe("failed")
+      expect((await f.saved())?.invoice).toBe(before?.invoice)
+    })
+  }
 })
 
 // --- T3 --------------------------------------------------------------------

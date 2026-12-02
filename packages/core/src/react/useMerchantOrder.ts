@@ -32,6 +32,7 @@ import { matchesMerchantOrderAcceptance } from "../protocol/orders/merchant-orde
 import type { MerchantPaymentConfirmationTarget } from "../protocol/orders/merchant-order-action-view"
 import {
   getMerchantOrderSummary,
+  getMerchantSentInvoicePayableUntil,
   isMerchantGuestOrder,
 } from "../protocol/orders/merchant-order-phase"
 import {
@@ -310,6 +311,16 @@ export function useMerchantOrder(
     [selected]
   )
   const isGuestOrder = selected ? isMerchantGuestOrder(selected) : false
+  // A sent invoice that can still be paid blocks a new one until it expires:
+  // the view is derived again at that moment (one timer, no polling).
+  const sentInvoicePayableUntil = selected
+    ? getMerchantSentInvoicePayableUntil(selected)
+    : null
+  const sentInvoiceExpiry = useMemo(
+    () => (sentInvoicePayableUntil === null ? [] : [sentInvoicePayableUntil]),
+    [sentInvoicePayableUntil]
+  )
+  const sentInvoiceClock = useTimeBoundaryNow(sentInvoiceExpiry)
   const orderView = deriveMerchantOrderView({
     merchantPubkey: pubkey,
     selected,
@@ -322,6 +333,7 @@ export function useMerchantOrder(
     acceptedInventoryUnpublished:
       acceptedInventoryPublicationQuery.data ??
       acceptedInventoryPublicationQuery.isError,
+    nowMs: sentInvoiceClock,
   })
   const { merchantOrderState, canSendInvoice, selectedInvoiceScope } = orderView
   const { paymentPriceWarning, paymentPriceBlocker, ...invoiceForm } =

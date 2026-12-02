@@ -10,6 +10,7 @@ import {
   matchesMerchantOrderAcceptance,
 } from "../../protocol/orders/merchant-order-acceptance"
 import type { MerchantInventoryAcceptedOrder } from "../../db"
+import type { MerchantInventoryProduct } from "../../protocol/catalog"
 import {
   normalizeCurrencyIdentity,
   type PricingRateInput,
@@ -18,7 +19,7 @@ import {
   getOrderItemPriceBindingError,
   getOrderSubtotalBindingError,
 } from "../../protocol/orders/order-price-binding"
-import { recoverMerchantInventoryProduct } from "./merchant-inventory-recovery"
+import { checkFirstUseMerchantInventoryProduct } from "./merchant-inventory-recovery"
 import {
   orderSchema,
   type OrderSchema,
@@ -45,8 +46,8 @@ import {
 } from "../../platform-web/storage-dexie/merchant-inventory"
 import {
   bulkGetMerchantInventoryProductRows,
-  getMerchantInventoryAcceptedOrderRowByOrderId,
   getMerchantInventoryAcceptedOrderRowForOrder,
+  getOwnMerchantInventoryAcceptedOrderRow,
   withDefaultDatabase,
 } from "../../platform-web/storage-dexie/merchant-inventory-default-database"
 import {
@@ -137,7 +138,11 @@ export async function readMerchantAcceptedOrder(input: {
 }): Promise<MerchantInventoryAcceptedOrder | undefined> {
   const store = merchantAcceptanceStore(input.merchantPubkey)
   await protectMerchantAcceptanceHistory(store)
-  const saved = await getMerchantInventoryAcceptedOrderRowByOrderId(input)
+  // Another merchant's acceptance under the same order id is not this one's.
+  const saved = await getOwnMerchantInventoryAcceptedOrderRow(
+    input.merchantPubkey,
+    input.orderId
+  )
   store.assertCurrent()
   if (!saved) return undefined
   if (
@@ -253,6 +258,9 @@ export async function acceptMerchantOrder(
     | Awaited<ReturnType<typeof loadCachedProductTombstoneRowsByMerchantPubkey>>
     | undefined
   const items: MerchantInventoryOrderItem[] = []
+  // Rows first use creates; the acceptance transaction adds them, so a
+  // refused acceptance keeps none.
+  const firstUseProducts: MerchantInventoryProduct[] = []
   for (const item of order.items) {
     const committed = committedRows.get(item.productId)
     const observed = strongestObservedProduct(input.products, item.productId)
@@ -316,25 +324,19 @@ export async function acceptMerchantOrder(
     )
     if (priceBindingError) throw new Error(priceBindingError)
     if (!committed) {
-      const recovery = await withDefaultDatabase(
-        recoverMerchantInventoryProduct,
-        {
-          productCoordinate: product.id,
-          merchantPubkey: input.merchantPubkey,
-          signedProductEvent: source,
-          authenticatedPubkey: input.authenticatedPubkey,
-          shouldContinue: input.shouldContinue,
-        }
-      )
-      if (recovery.state === "unsafe_conflict")
+      const firstUse = await checkFirstUseMerchantInventoryProduct({
+        productCoordinate: product.id,
+        merchantPubkey: input.merchantPubkey,
+        signedProductEvent: source,
+        authenticatedPubkey: input.authenticatedPubkey,
+        shouldContinue: input.shouldContinue,
+      })
+      if (firstUse.state === "unsafe_conflict")
         throw new Error(
           "Known inventory evidence needs reconciliation before accepting this product."
         )
-      if (recovery.product.sourceProductEvent.id !== productTermsEventId)
-        throw new Error(
-          "The product changed during acceptance. Review it and try again."
-        )
-      committedRows.set(item.productId, recovery.product)
+      committedRows.set(item.productId, firstUse.product)
+      firstUseProducts.push(firstUse.product)
     }
     items.push({
       productCoordinate: item.productId,
@@ -366,6 +368,7 @@ export async function acceptMerchantOrder(
     items,
     priorStockAdjustments: input.priorStockAdjustments,
     deletionEvidence: productDeletionEvidenceKey(tombstones ?? []),
+    firstUseProducts,
   })
 }
 

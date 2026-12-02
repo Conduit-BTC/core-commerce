@@ -126,8 +126,12 @@ export function createMerchantOrderInvoice(
     captureFreshOrderAuthority,
     isCurrentOrderAction,
   } = scope
-  const { selectedInvoiceScope, canSendInvoice, operationalDelivery } =
-    scope.view
+  const {
+    selectedInvoiceScope,
+    canSendInvoice,
+    canCreateInvoice,
+    operationalDelivery,
+  } = scope.view
   const { invoiceAmountSats, invoiceNote } = form
   return runExclusiveOrderAction(scope.lock, async () => {
     try {
@@ -138,6 +142,11 @@ export function createMerchantOrderInvoice(
       assertBuyerHasNostrInbox(scope)
       if (!canSendInvoice) {
         throw new Error("This order is not eligible for an invoice.")
+      }
+      // An invoice the order's history says was sent can still be paid
+      // (owner decision D1): the same refusal as this device's saved one.
+      if (!canCreateInvoice) {
+        throw new Error("An invoice was already sent for this order.")
       }
       const amountSats = invoiceAmountSats ?? 0
       if (amountSats <= 0) {

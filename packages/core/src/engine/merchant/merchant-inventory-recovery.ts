@@ -51,6 +51,35 @@ export async function recoverMerchantInventoryProduct(input: {
       product: existing,
       alreadyCommitted: true,
     }
+  const checked = await checkFirstUseMerchantInventoryProduct(input)
+  if (checked.state !== "ready") return checked
+  return recoverMerchantInventoryProductTransaction(
+    db,
+    input,
+    productCoordinate,
+    merchantPubkey,
+    checked.product,
+    signedProductEvent
+  )
+}
+
+/**
+ * The inventory row first use would create from the exact signed product,
+ * checked but not written. Acceptance adds it in its own transaction, so a
+ * refused acceptance keeps none.
+ */
+export async function checkFirstUseMerchantInventoryProduct(input: {
+  merchantPubkey: string
+  productCoordinate: string
+  signedProductEvent: SignedPublicNostrEvent
+  authenticatedPubkey?: string | null
+  shouldContinue?: () => boolean
+  signal?: AbortSignal
+}): Promise<
+  | { state: "ready"; product: MerchantInventoryProduct }
+  | Extract<MerchantInventoryRecoveryResult, { state: "unsafe_conflict" }>
+> {
+  const { merchantPubkey, productCoordinate, signedProductEvent } = input
   if (
     input.signal?.aborted ||
     input.shouldContinue?.() === false ||
@@ -98,12 +127,16 @@ export async function recoverMerchantInventoryProduct(input: {
     (input.authenticatedPubkey && input.authenticatedPubkey !== merchantPubkey)
   )
     throw new Error("Merchant recovery session changed")
-  return recoverMerchantInventoryProductTransaction(
-    db,
-    input,
-    productCoordinate,
-    merchantPubkey,
-    source,
-    signedProductEvent
-  )
+  return {
+    state: "ready",
+    product: {
+      coordinate: productCoordinate,
+      merchantPubkey,
+      stock: source.stock,
+      revision: 0,
+      sourceProductEvent: signedProductEvent,
+      signedProductEvent,
+      publicationJobs: [],
+    },
+  }
 }

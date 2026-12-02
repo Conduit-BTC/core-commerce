@@ -81,7 +81,10 @@ import {
   saveMerchantOrderSort,
 } from "../lib/order-sort-preference"
 import { parseMerchantOrderSearch } from "../lib/order-search"
-import { getMerchantOrderCancellationCopy } from "../lib/order-action-view"
+import {
+  getMerchantOrderCancellationCopy,
+  getSentInvoiceBlockedNotice,
+} from "../lib/order-action-view"
 import { formatMerchantOrderAmount } from "../lib/order-summary-display"
 import { Check, ChevronRight, Copy, MessageCircle, Search } from "lucide-react"
 import { OrderStockPanel } from "../components/OrderStockPanel"
@@ -582,6 +585,8 @@ function OrdersWorkspace() {
     merchantPaid,
     currentReopenInput,
     canSendInvoice,
+    canCreateInvoice,
+    invoicePayableUntil,
     canRecordShipping,
     canRequestPaymentOutOfBand,
     actionView,
@@ -1174,6 +1179,14 @@ function OrdersWorkspace() {
                                         Invoice sent to the buyer's relay.
                                         Waiting for payment.
                                       </p>
+                                      {invoicePayableUntil !== null && (
+                                        <p>
+                                          {getSentInvoiceBlockedNotice(
+                                            invoicePayableUntil,
+                                            true
+                                          )}
+                                        </p>
+                                      )}
                                       <Button
                                         type="button"
                                         size="sm"
@@ -1218,7 +1231,25 @@ function OrdersWorkspace() {
                                     </div>
                                   )}
 
-                                  {!pendingInvoiceQuery.isPending &&
+                                  {invoicePayableUntil !== null &&
+                                    !pendingInvoiceQuery.isPending &&
+                                    !pendingInvoiceQuery.error &&
+                                    (!pendingInvoiceQuery.data ||
+                                      pendingInvoiceQuery.data.state ===
+                                        "none") && (
+                                      <p
+                                        role="status"
+                                        className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 text-xs text-[var(--text-secondary)]"
+                                      >
+                                        {getSentInvoiceBlockedNotice(
+                                          invoicePayableUntil,
+                                          false
+                                        )}
+                                      </p>
+                                    )}
+
+                                  {canCreateInvoice &&
+                                    !pendingInvoiceQuery.isPending &&
                                     !pendingInvoiceQuery.error &&
                                     (!pendingInvoiceQuery.data ||
                                       pendingInvoiceQuery.data.state ===

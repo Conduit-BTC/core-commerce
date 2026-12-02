@@ -34,6 +34,20 @@ export function getOrderPaymentFailureDetail(
   return "Payment could not be completed. Try again or contact the merchant if it keeps failing."
 }
 
+/**
+ * What the wallet answered to an unclear payment (owner decision D3): its own
+ * error code, and its message when core judged it short and safe to show.
+ */
+export function describeUnclearWalletAnswer(
+  vm: Pick<OrderViewModel, "unclearWalletAnswer">
+): string | null {
+  const answer = vm.unclearWalletAnswer
+  if (!answer) return null
+  return answer.message
+    ? `Your wallet answered with code ${answer.code}: "${answer.message}".`
+    : `Your wallet answered with code ${answer.code}.`
+}
+
 export function getOrderPaymentMethodLabel(
   vm: Pick<OrderViewModel, "checkoutMode" | "publicZapSigner">
 ): string {

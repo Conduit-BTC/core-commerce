@@ -76,6 +76,7 @@ import {
 import { getOrderReplyInboxNotice } from "../lib/order-reply-inbox-notice"
 import {
   buildOrderTimeline,
+  describeUnclearWalletAnswer,
   getOrderPaymentFailureDetail,
   getOrderPaymentMethodLabel,
 } from "../lib/order-view"
@@ -1122,9 +1123,14 @@ function OrderDetail({
                 : publicReceiptNotObserved
                   ? `${config.app.name} did not observe the matching public receipt. If your wallet shows payment, do not pay again. The receipt can still reconcile if it reaches the configured relays while this order remains available on this device.`
                   : showAmbiguousPayment
-                    ? showUnclearInvoice
-                      ? `Your wallet may have received the payment request, but ${config.app.name} couldn't confirm whether funds moved. Check your wallet first. If it did not pay, you can pay the same invoice above; an invoice can only be paid once.`
-                      : `Your wallet may have received the payment request, but ${config.app.name} couldn't confirm whether funds moved. Check your wallet and merchant messages before trying again.`
+                    ? [
+                        showUnclearInvoice
+                          ? `Your wallet may have received the payment request, but ${config.app.name} couldn't confirm whether funds moved. Check your wallet first. If it did not pay, you can pay the same invoice above; an invoice can only be paid once.`
+                          : `Your wallet may have received the payment request, but ${config.app.name} couldn't confirm whether funds moved. Check your wallet and merchant messages before trying again.`,
+                        describeUnclearWalletAnswer(vm),
+                      ]
+                        .filter(Boolean)
+                        .join(" ")
                     : showPaymentRecoveryAction && payment.staleWallet
                       ? "The previously selected saved wallet is unavailable. Explicitly choose another wallet, browser wallet, or manual payment."
                       : showPaymentRecoveryAction && !payment.hasStoredTarget

@@ -16,6 +16,7 @@ import {
 } from "../../../protocol/orders/order-summary"
 import { isKnownOrderStatus } from "../../../protocol/orders/order-schema"
 import { validateLightningInvoiceForPayment } from "../../wallet/lightning-network"
+import { getUnclearWalletAnswer } from "../../../protocol/checkout/payment-rails"
 import type { OrderDeliveryStatus } from "../../../protocol/orders/model"
 import type {
   OrderInvoiceStatus,
@@ -181,18 +182,9 @@ export function buildOrderViewModel(
 ): OrderViewModel {
   const { lifecycle, conversation } = input
   const messages = input.messages ?? conversation?.messages ?? undefined
-  const summary: OrderSummary | null = messages
-    ? extractOrderSummary(
-        messages,
-        lifecycle
-          ? {
-              buyerPubkey: lifecycle.buyerPubkey,
-              merchantPubkey: lifecycle.merchantPubkey,
-            }
-          : undefined
-      )
-    : null
 
+  // The merchant is the order's, not whoever sent the first order message;
+  // with no record, the buyer is the author of an order sent to it.
   const merchantPubkey =
     lifecycle?.merchantPubkey ??
     input.merchantPubkey ??
@@ -200,13 +192,25 @@ export function buildOrderViewModel(
     ""
   const buyerPubkey =
     lifecycle?.buyerPubkey ??
-    messages?.find((message) => message.type === "order")?.senderPubkey ??
+    messages?.find(
+      (message) =>
+        message.type === "order" &&
+        (!merchantPubkey || message.recipientPubkey === merchantPubkey)
+    )?.senderPubkey ??
     messages?.find(
       (message) =>
         message.type === "status_update" &&
         message.senderPubkey === merchantPubkey
     )?.recipientPubkey ??
     ""
+  const summary: OrderSummary | null = messages
+    ? extractOrderSummary(
+        messages,
+        buyerPubkey && merchantPubkey
+          ? { buyerPubkey, merchantPubkey }
+          : undefined
+      )
+    : null
 
   const paymentAttempt =
     input.paymentAttempt?.orderId === input.orderId &&
@@ -292,10 +296,12 @@ export function buildOrderViewModel(
 
   const proofFromMessages = summary?.paymentProofReceived ?? false
   // A shipping update is not payment; only the merchant's "paid" status is.
+  // With no record here the buyer's own proof message is a proof sent, not
+  // paid: only the seller's wallet check or the seller marks it paid (D2).
   const merchantPaymentConfirmed = summary?.paymentConfirmed === true
   const basePaymentStatus: OrderPaymentStatus = merchantPaymentConfirmed
     ? "paid"
-    : (lifecycle?.paymentStatus ?? (proofFromMessages ? "paid" : "not_started"))
+    : (lifecycle?.paymentStatus ?? "not_started")
 
   const proofDeliveryStatus: OrderProofDeliveryStatus =
     lifecycle?.proofDeliveryStatus ??
@@ -312,10 +318,9 @@ export function buildOrderViewModel(
     conversation?.status ?? null
   )
   const merchantStatus = merchantStatusProjection.status
-  // With no record here and no merchant confirmation, paid rests on the
-  // buyer's own proof message; it is named when that proof's secret matches
-  // its invoice. A proof that only names a zap receipt shows none, as with a
-  // record.
+  // With no record here and no merchant confirmation, the buyer's own proof
+  // message is named when its secret matches its invoice; it is a proof
+  // sent, not paid. A proof that only names a zap receipt shows none.
   const ownProofEvidence =
     !lifecycle &&
     !merchantPaymentConfirmed &&
@@ -389,6 +394,10 @@ export function buildOrderViewModel(
 
   const publicReceiptNotObserved =
     paymentStatus === "ambiguous" && zapReceiptStatus === "receipt_not_observed"
+  const unclearWalletAnswer =
+    paymentStatus === "ambiguous"
+      ? getUnclearWalletAnswer(lifecycle?.lastError)
+      : null
   const actionNeeded =
     orderDeliveryStatus === "failed" ||
     (!paymentPaid &&
@@ -472,6 +481,7 @@ export function buildOrderViewModel(
     zapRequestId: lifecycle?.zapRequestId ?? paymentAttempt?.zapRequestId,
     zapReceiptId: lifecycle?.zapReceiptId ?? paymentAttempt?.zapReceiptId,
     actionNeeded,
+    ...(unclearWalletAnswer ? { unclearWalletAnswer } : {}),
     merchantInvoiceAction,
     hasLifecycle: !!lifecycle,
   }

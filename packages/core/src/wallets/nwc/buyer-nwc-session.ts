@@ -15,6 +15,7 @@ import type {
   Nip47PayInvoiceRequest,
   Nip47PayResponse,
 } from "@getalby/sdk/nwc"
+import { formatWalletErrorReason } from "../../protocol/checkout/payment-rails"
 import type { ConduitAppId } from "../../protocol/kernel"
 import { getErrorMessage } from "../../protocol/kernel/client-error"
 import { withTimeout } from "../../protocol/kernel/timeout"
@@ -993,7 +994,7 @@ function isNip47WalletError(error: unknown): boolean {
 
 function getNip47WalletErrorMessage(error: unknown, fallback: string): string {
   const code = getNip47ErrorCode(error)
-  return code ? `${code}: ${fallback}` : fallback
+  return code ? formatWalletErrorReason(code, fallback) : fallback
 }
 
 function isNwcPrePublishError(error: unknown): boolean {

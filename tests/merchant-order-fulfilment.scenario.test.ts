@@ -429,6 +429,8 @@ type RenderOptions = {
   /** The account the merchant signer is ready for. */
   account?: string
   onRefreshAcceptedInventory?: () => void
+  /** The screen's clock; the current time by default. */
+  nowMs?: number
 }
 
 /** Build the order as the Orders screen renders it, and the scope it passes. */
@@ -476,6 +478,7 @@ async function render(orderId: string, options: RenderOptions = {}) {
     inventoryAcceptanceReady,
     paymentConfirmationTarget: options.paymentConfirmationTarget ?? null,
     acceptedInventoryUnpublished,
+    nowMs: options.nowMs ?? Date.now(),
   })
   const scope: MerchantOrderScope = {
     merchantPubkey: merchant,
@@ -630,7 +633,8 @@ describe("T1 accepting an order", () => {
     expect(world.published).toHaveLength(0)
     expect(world.notices).toEqual([
       "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
-      "Accepted locally. Inventory publication needs retry.",
+      // Money-path 36: the notice says why.
+      "Accepted locally. Inventory publication needs retry. Reconnect the merchant account before changing inventory.",
       "Accepted locally. The buyer notification and inventory publication can be retried.",
     ])
   })
@@ -719,9 +723,10 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
     })
     expect(await inventoryStock(names[0]!)).toBe(5)
     expect(world.revisions.map(stockOf)).toEqual(["3"])
+    // Money-path 36: the notice says why (was: the error was dropped).
     expect(world.notices.slice(-2)).toEqual([
       "Reserved stock released on this device. Signing and delivery may still be pending.",
-      "Reserved stock released locally. Inventory publication needs retry.",
+      "Reserved stock released locally. Inventory publication needs retry. Signer unavailable.",
     ])
 
     world.deps.resumeAcceptedOrderPublication = resume
@@ -1036,6 +1041,129 @@ describe("T3 sending and resending an invoice", () => {
   })
 })
 
+// Owner decision D1 (2026-12-02): no new invoice while the last one sent can
+// still be paid; one may be made once it expires; resend keeps working. The
+// rule reads the order's history, so it holds on another device too.
+describe("T3b a new invoice while the last one sent can still be paid", () => {
+  /** `bolt11()` is made at NOW with BOLT11's default hour of expiry. */
+  const PAYABLE_UNTIL = NOW + 3_600_000
+
+  /** The same seller on another device: the order's history, no saved invoice. */
+  function onAnotherDevice() {
+    const other = harness({
+      publish: async (input) => {
+        await input.onRecipientDeliveryStarting?.()
+        world.published.push(input)
+        echo(input)
+        return accepted
+      },
+    })
+    world.invoiceStore = other.store
+    world.stores = { ...world.stores, invoices: other.module }
+    return other
+  }
+
+  async function invoicedOrder() {
+    const { orderId } = await placeOrder([{ quantity: 1 }])
+    await accept(orderId)
+    await createMerchantOrderInvoice(
+      (await render(orderId)).scope,
+      "manual",
+      manualForm(bolt11())
+    )
+    expect(invoiceRequests()).toHaveLength(1)
+    return orderId
+  }
+
+  it("on another device, an invoice sent and not expired blocks a new one, says until when, and nothing is sent", async () => {
+    const orderId = await invoicedOrder()
+    onAnotherDevice()
+
+    const { view, scope } = await render(orderId, {
+      nowMs: PAYABLE_UNTIL - 1,
+    })
+    expect(view.canSendInvoice).toBe(true)
+    expect(view.canCreateInvoice).toBe(false)
+    expect(view.invoicePayableUntil).toBe(PAYABLE_UNTIL)
+    expect(
+      await failureOf(
+        createMerchantOrderInvoice(scope, "manual", manualForm(bolt11(8)))
+      )
+    ).toBe("An invoice was already sent for this order.")
+    expect(invoiceRequests()).toHaveLength(1)
+    expect(world.invoiceStore.rows.size).toBe(0)
+  })
+
+  it("from the moment it expires a new invoice can be made, and that one blocks the next", async () => {
+    const orderId = await invoicedOrder()
+    const other = onAnotherDevice()
+    other.clock.now = PAYABLE_UNTIL
+
+    const { view, scope } = await render(orderId, { nowMs: PAYABLE_UNTIL })
+    expect(view.canCreateInvoice).toBe(true)
+    expect(view.invoicePayableUntil).toBeNull()
+    const next = makeSignedBolt11Fixture({
+      hrp: "lnbc1000n",
+      createdAt: PAYABLE_UNTIL / 1000,
+      fields: [
+        bolt11PaymentHashField(new Uint8Array(32).fill(9)),
+        bolt11PaymentSecretField(),
+        bolt11PlainDescriptionField(),
+      ],
+    })
+    await createMerchantOrderInvoice(scope, "manual", manualForm(next))
+    expect(invoiceRequests()).toHaveLength(2)
+    expect(invoiceRequests()[1]!.payload).toMatchObject({ invoice: next })
+
+    const after = await render(orderId, { nowMs: PAYABLE_UNTIL })
+    expect(after.view.canCreateInvoice).toBe(false)
+    expect(after.view.invoicePayableUntil).toBe(PAYABLE_UNTIL + 3_600_000)
+  })
+
+  it("on the device that sent it, the same invoice can still be resent while a new one is refused", async () => {
+    const orderId = await invoicedOrder()
+
+    const { view, scope } = await render(orderId, {
+      nowMs: PAYABLE_UNTIL - 1,
+    })
+    expect(view.canSendInvoice).toBe(true)
+    expect(view.canCreateInvoice).toBe(false)
+    await resendMerchantOrderInvoice(scope)
+    expect(invoiceRequests()).toHaveLength(2)
+    expect(invoiceRequests()[1]!.payload).toEqual(invoiceRequests()[0]!.payload)
+    expect(
+      await failureOf(
+        createMerchantOrderInvoice(
+          (await render(orderId, { nowMs: PAYABLE_UNTIL - 1 })).scope,
+          "manual",
+          manualForm(bolt11(8))
+        )
+      )
+    ).toBe("An invoice was already sent for this order.")
+    expect(invoiceRequests()).toHaveLength(2)
+  })
+
+  it("paid and cancelled orders are unchanged: no invoice panel and no invoice", async () => {
+    for (const status of ["paid", "cancelled"]) {
+      const orderId = await invoicedOrder()
+      await merchantStatus(orderId, status)
+      world.published.length = 0
+      for (const nowMs of [PAYABLE_UNTIL - 1, PAYABLE_UNTIL]) {
+        const { view, scope } = await render(orderId, { nowMs })
+        expect(view.canSendInvoice).toBe(false)
+        expect(view.canCreateInvoice).toBe(false)
+        expect(view.invoicePayableUntil).toBeNull()
+        expect(
+          await failureOf(
+            createMerchantOrderInvoice(scope, "manual", manualForm(bolt11(8)))
+          )
+        ).toBe("This order is not eligible for an invoice.")
+      }
+      expect(invoiceRequests()).toHaveLength(0)
+    }
+  })
+})
+
 // --- T4 ---------------------------------------------------------------------
 
 const paidMessages = () =>
@@ -1182,7 +1310,7 @@ describe("T4 confirming payment by hand", () => {
     expect(world.events).toEqual(["message:status_update:paid"])
     expect(world.notices).toEqual([
       "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
-      "Accepted locally. Inventory publication needs retry.",
+      "Accepted locally. Inventory publication needs retry. Signer unavailable.",
     ])
 
     world.deps.resumeAcceptedOrderPublication = resume
@@ -1576,8 +1704,8 @@ describe("T5b the automatic check accepts an unaccepted order before paid (known
     )
     expect(paidMessages()).toHaveLength(0)
     expect(await acceptedRow(orderId)).toBeUndefined()
-    // The first-use row acceptance makes (money-path-findings), undebited.
-    expect(await inventoryStock(names[0]!)).toBe(1)
+    // Money-path 36: the refused acceptance keeps no first-use row (was: kept, undebited).
+    expect(await inventoryStock(names[0]!)).toBeUndefined()
     expect(world.revisions).toHaveLength(0)
     expect(actionsOf((await render(orderId)).view)).toEqual([
       "cancel",
@@ -1897,6 +2025,34 @@ describe("T7 retrying the acceptance publication", () => {
       "Reserved stock released on this device. Signing and delivery may still be pending.",
       "Reserved stock released locally. Inventory publication needs retry.",
     ])
+  })
+
+  it("money-path 36: a listing publish that throws says why, at acceptance and at the retry (was: the error was dropped)", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    const resume = world.deps.resumeAcceptedOrderPublication!
+    world.deps.resumeAcceptedOrderPublication = (input) =>
+      resumeMerchantOrderAcceptancePublication({
+        ...input,
+        publishProduct: async () => {
+          throw new Error("relay down")
+        },
+      })
+    await accept(orderId)
+    expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(world.notices).toEqual([
+      "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
+      "Accepted locally. Inventory publication needs retry. Publishing the listing update failed: relay down.",
+    ])
+
+    await retryMerchantAcceptancePublication((await render(orderId)).scope)
+    expect(world.notices.at(-1)).toBe(
+      "Accepted. Some inventory publication is still pending. Publishing the listing update failed: relay down."
+    )
+
+    world.deps.resumeAcceptedOrderPublication = resume
+    await retryMerchantAcceptancePublication((await render(orderId)).scope)
+    expect(world.revisions.map(stockOf)).toEqual(["3"])
+    expect(world.notices.at(-1)).toBe("Accepted inventory updates published.")
   })
 
   it("a listing publish that succeeds adds no retry notice", async () => {

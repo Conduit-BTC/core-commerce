@@ -357,7 +357,18 @@ export function parseOrderMessageRumorEvent(
   if (type === "order") {
     const payload = parseOrderRumorEvent(event)
     const orderId = getTagValue(event.tags ?? [], "order") ?? payload.id
-    return { ...messageBase(event, type, orderId), payload }
+    const message = { ...messageBase(event, type, orderId), payload }
+    // The order names its own id, buyer and merchant: they must be the
+    // message's order tag, author and recipient, as the checkout writes them.
+    const samePubkey = (left: string, right: string) =>
+      left.trim().toLowerCase() === right.trim().toLowerCase()
+    if (
+      orderId !== payload.id ||
+      !samePubkey(payload.buyerPubkey, message.senderPubkey) ||
+      !samePubkey(payload.merchantPubkey, message.recipientPubkey)
+    )
+      throw new Error("Order message identity does not match its order.")
+    return message
   }
 
   const orderId =

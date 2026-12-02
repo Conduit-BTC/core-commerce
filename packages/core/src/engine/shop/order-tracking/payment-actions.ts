@@ -11,7 +11,11 @@ import type {
   OrderLifecycle,
   OrderPaymentTarget,
 } from "../../../protocol/checkout/model"
-import type { OrderPaymentAddressUpdate } from "../../../protocol/checkout/order-payment-address"
+import {
+  CURRENT_PROFILE_UNHELD_MESSAGE,
+  SAVED_ADDRESS_NOT_ELIGIBLE_MESSAGE,
+  type OrderPaymentAddressUpdate,
+} from "../../../protocol/checkout/order-payment-address"
 import {
   canClaimPriorExpiredInvoiceReport,
   getRetryZapMode,
@@ -203,6 +207,14 @@ export async function retryBuyerOrderPayment(
       throw new Error(
         "The merchant's payment address changed. This order cannot safely switch addresses. Contact the merchant before retrying. No invoice was requested."
       )
+    }
+    // Refused by the payment service too, before any wallet call; said here,
+    // as the service's own refusal does not reach the screen (Devin, #77).
+    if (check.status === "current_profile_unheld") {
+      throw new Error(CURRENT_PROFILE_UNHELD_MESSAGE)
+    }
+    if (check.status === "not_eligible") {
+      throw new Error(SAVED_ADDRESS_NOT_ELIGIBLE_MESSAGE)
     }
     if (check.status === "unavailable") {
       scope.setNotice(

@@ -116,6 +116,7 @@ const merchantView = (messages: ParsedOrderMessage[]) => {
     inventoryAcceptanceConflict: false,
     inventoryAcceptanceReady: true,
     paymentConfirmationTarget: null,
+    nowMs: Date.now(),
   })
 }
 
