@@ -15,6 +15,9 @@ export function getMerchantCapabilityFallbackMessage(
   if (capability.outcome === "zap_candidate") {
     return "Ready to zap out. Checkout confirms the merchant payment endpoint before paying."
   }
+  if (capability.blockers.includes("low_stock_order_first")) {
+    return "Checkout is needed: few left, so the seller confirms this order first."
+  }
   if (capability.blockers.includes("price_unavailable")) {
     return "Checkout is needed to refresh the cart total."
   }

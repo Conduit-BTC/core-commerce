@@ -214,6 +214,20 @@ describe("checkout.underpaymentTolerancePercent", () => {
     expect(check(10, 0)).toBe(BELOW)
     expect(check(10, 10)).toBeNull()
     expect(check(9, 10)).toBe(BELOW)
+    // Devin's review of #92: the boundary is exact, with no floating-point
+    // extra sat (17,000 sats at 6.1% is 15,963, not 15,964).
+    const big = await product(
+      listing("lamp", { stock: 5, price: ["price", "17000", "USD"] })
+    )
+    const bigLine = (sats: number) =>
+      orderSchema.parse(fiatOrder("order-lamp", "lamp", 17000, sats)).items[0]!
+    const policy61 = { ...DEFAULT_POLICY, underpaymentTolerancePercent: 6.1 }
+    expect(
+      getOrderItemPriceBindingError(bigLine(15_963), big, rate, policy61)
+    ).toBeNull()
+    expect(
+      getOrderItemPriceBindingError(bigLine(15_962), big, rate, policy61)
+    ).toBe(BELOW)
     // A sats-priced line needs its exact price whatever the setting.
     const sats = await product(
       listing("badge", { stock: 5, price: ["price", "11", "SATS"] })
