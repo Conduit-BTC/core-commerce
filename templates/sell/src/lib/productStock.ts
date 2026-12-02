@@ -1,20 +1,23 @@
-import type { ProductFamilyInventorySummary } from "@conduit/core"
-
-const LOW_STOCK_THRESHOLD = 5
+import { config, type ProductFamilyInventorySummary } from "@conduit/core"
 
 interface ProductStockDisplay {
   label: string
   variant: "success" | "warning" | "error" | "neutral"
 }
 
+/**
+ * A listing's stock label. At or below `lowStockWarning` (the store setting
+ * `inventory.lowStockWarning`; 0 never warns) it is a warning.
+ */
 export function getProductStockDisplay(
-  stock: number | undefined
+  stock: number | undefined,
+  lowStockWarning = config.inventory.lowStockWarning
 ): ProductStockDisplay {
   if (typeof stock !== "number") {
     return { label: "Stock not tracked", variant: "neutral" }
   }
   if (stock === 0) return { label: "Sold out", variant: "error" }
-  if (stock <= LOW_STOCK_THRESHOLD) {
+  if (stock <= lowStockWarning) {
     return { label: `${stock} left`, variant: "warning" }
   }
   return { label: `${stock} in stock`, variant: "success" }

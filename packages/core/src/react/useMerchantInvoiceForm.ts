@@ -12,6 +12,7 @@ import {
 } from "../protocol/orders/order-price-binding"
 import type { OrderSchema } from "../protocol/orders/order-schema"
 import { normalizeCurrencyAmount } from "../protocol/pricing/index"
+import { getMerchantPriceBindingPolicy } from "../engine/merchant/merchant-order-acceptance"
 import { useMerchantPaymentAutomation } from "./useMerchantPaymentAutomation"
 import type { MerchantOrders } from "./useMerchantOrders"
 
@@ -129,6 +130,7 @@ export function useMerchantInvoiceForm(
             order,
             (orderProductRecords ?? []).map((record) => record.product),
             btcUsdRate,
+            getMerchantPriceBindingPolicy(),
             { fiatQuoteAccepted: accepted }
           )
         : null,
@@ -139,7 +141,9 @@ export function useMerchantInvoiceForm(
       ? null
       : invoiceSuggestion.status === "below_listing"
         ? `The buyer's quote does not match your listing: ${invoiceSuggestion.reason} The amount was not filled in.`
-        : "Your listing prices or exchange rates are not loaded, so the buyer's quoted total was not filled in. Check your listings before you set the invoice amount."
+        : invoiceSuggestion.status === "shipping_unpriced"
+          ? `${invoiceSuggestion.reason} The amount was not filled in: set it with the shipping you agreed with the buyer.`
+          : "Your listing prices or exchange rates are not loaded, so the buyer's quoted total was not filled in. Check your listings before you set the invoice amount."
   // Confirming payment on an unaccepted order accepts it; a price now below
   // the listing (e.g. raised after the buyer paid) needs the merchant's consent.
   // Consent is offered only when it is all the order lacks.
@@ -149,6 +153,7 @@ export function useMerchantInvoiceForm(
           order,
           (orderProductRecords ?? []).map((record) => record.product),
           btcUsdRate,
+          getMerchantPriceBindingPolicy(),
           { buyerQuoteAccepted: true }
         )
       : null
@@ -165,7 +170,9 @@ export function useMerchantInvoiceForm(
       ? null
       : invoiceSuggestion.status === "below_listing"
         ? `This order's price does not match your current listing: ${invoiceSuggestion.reason} Confirming accepts the order at the buyer's price.`
-        : "Your listing prices or exchange rates are not loaded, so this order's price was not checked against your listing. Confirming accepts the order at the buyer's price."
+        : invoiceSuggestion.status === "shipping_unpriced"
+          ? `${invoiceSuggestion.reason} Confirming accepts the order at the buyer's shipping.`
+          : "Your listing prices or exchange rates are not loaded, so this order's price was not checked against your listing. Confirming accepts the order at the buyer's price."
 
   // A newly selected order empties the form and sets the order's currency.
   useEffect(() => {

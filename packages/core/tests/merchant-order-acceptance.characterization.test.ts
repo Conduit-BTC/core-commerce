@@ -56,6 +56,8 @@ import {
 } from "../../../tests/support/merchant-inventory-fixture"
 
 const testDb = installMerchantInventoryTestDb()
+/** The seller's price checks at the default store settings. */
+const POLICY = { underpaymentTolerancePercent: 10, rateMaxAgeMs: 300_000 }
 
 const otherKey = new Uint8Array(32).fill(42)
 const otherMerchant = getPublicKey(otherKey)
@@ -1238,12 +1240,18 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
     const suggestion = suggestOrderInvoiceAmountSats(
       orderSchema.parse(lowball),
       [parseProductEvent(admission.event)],
-      null
+      null,
+      POLICY
     )
     expect(suggestion.status).toBe("below_listing")
     expect("amountSats" in suggestion).toBe(false)
     expect(
-      suggestOrderInvoiceAmountSats(orderSchema.parse(lowball), [], null).status
+      suggestOrderInvoiceAmountSats(
+        orderSchema.parse(lowball),
+        [],
+        null,
+        POLICY
+      ).status
     ).toBe("unverified")
 
     const honest = order("order-2", [{ name: "camera", quantity: 1 }], {
@@ -1254,7 +1262,8 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
       suggestOrderInvoiceAmountSats(
         orderSchema.parse(honest),
         [parseProductEvent(admission.event)],
-        null
+        null,
+        POLICY
       )
     ).toEqual({ status: "bound", amountSats: 500_000 })
     const shortTotal = { ...honest, subtotal: 1 }
@@ -1269,7 +1278,8 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
       suggestOrderInvoiceAmountSats(
         orderSchema.parse(shortTotal),
         [parseProductEvent(admission.event)],
-        null
+        null,
+        POLICY
       ).status
     ).toBe("below_listing")
   })
@@ -1346,11 +1356,11 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
     if (admission.status !== "verified") throw new Error("fixture")
     const products = [parseProductEvent(admission.event)]
     const parsed = orderSchema.parse(placed)
-    expect(suggestOrderInvoiceAmountSats(parsed, products, 80_000).status).toBe(
-      "below_listing"
-    )
     expect(
-      suggestOrderInvoiceAmountSats(parsed, products, 80_000, {
+      suggestOrderInvoiceAmountSats(parsed, products, 80_000, POLICY).status
+    ).toBe("below_listing")
+    expect(
+      suggestOrderInvoiceAmountSats(parsed, products, 80_000, POLICY, {
         fiatQuoteAccepted: true,
       })
     ).toEqual({ status: "bound", amountSats: 95_000 })
@@ -1401,14 +1411,19 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
     const products = [parseProductEvent(admission.event)]
     const override = { buyerQuoteAccepted: true }
     expect(
-      suggestOrderInvoiceAmountSats(orderSchema.parse(placed), products, null)
-        .status
+      suggestOrderInvoiceAmountSats(
+        orderSchema.parse(placed),
+        products,
+        null,
+        POLICY
+      ).status
     ).toBe("below_listing")
     expect(
       suggestOrderInvoiceAmountSats(
         orderSchema.parse(placed),
         products,
         null,
+        POLICY,
         override
       )
     ).toEqual({ status: "bound", amountSats: 10 })
@@ -1417,6 +1432,7 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
         orderSchema.parse(mismatched),
         products,
         null,
+        POLICY,
         override
       ).status
     ).toBe("below_listing")

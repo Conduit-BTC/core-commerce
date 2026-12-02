@@ -1,4 +1,5 @@
 import { useCallback } from "react"
+import { config } from "../config"
 import {
   getShopperPriceDisplay,
   getShopperSatsDisplay,
@@ -20,11 +21,17 @@ export function useShopperPricing() {
 
   const formatPrice = useCallback(
     (price: CommercePriceLike, options?: ShopperPriceDisplayOptions) =>
-      getShopperPriceDisplay(price, preference, quote, options),
+      getShopperPriceDisplay(price, preference, quote, {
+        maxRateAgeMs: config.pricing.rateMaxAgeMs,
+        ...options,
+      }),
     [preference, quote]
   )
   const formatSatsAmount = useCallback(
-    (sats: number) => getShopperSatsDisplay(sats, preference, quote),
+    (sats: number) =>
+      getShopperSatsDisplay(sats, preference, quote, {
+        maxRateAgeMs: config.pricing.rateMaxAgeMs,
+      }),
     [preference, quote]
   )
 

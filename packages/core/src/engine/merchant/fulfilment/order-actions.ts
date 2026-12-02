@@ -11,6 +11,7 @@ import type {
   OrderSchema,
 } from "../../../protocol/orders/order-schema"
 import { prepareShippingUpdate } from "../../../protocol/orders/shipping-update"
+import { getOrderPolicyShipping } from "../../../protocol/orders/order-price-binding"
 import { getOwnMerchantInventoryAcceptedOrderRow } from "../../../platform-web/storage-dexie/merchant-inventory-default-database"
 import {
   acceptMerchantOrder,
@@ -102,8 +103,11 @@ export async function commitMerchantOrderInventory(
     getProductsByIds: scope.deps?.getProductsByIds,
   })
   await scope.refreshAcceptedInventory(pubkey, order.id)
+  // Accepting does not price shipping the seller's policy does not price.
+  const shipping = getOrderPolicyShipping(order)
   scope.setInventoryNotice(
-    "Accepted and inventory saved on this device. Signing and delivery may still be pending."
+    "Accepted and inventory saved on this device. Signing and delivery may still be pending." +
+      (shipping.status === "unpriced" ? ` ${shipping.reason}` : "")
   )
   return result
 }

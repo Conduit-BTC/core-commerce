@@ -1,6 +1,8 @@
-// The first-party apps' legal versions and hosts. The paths are in
-// legal-paths.ts and re-exported here for the archived legal versions.
-export { PRODUCT_PRIVACY_PATH, PRODUCT_TERMS_PATH } from "./legal-paths"
+// Conduit's Product legal versions and official hosts, for Conduit's shop and
+// seller app (scripts/conduit/make_apps.ts copies conduit/common into both).
+// The page paths come from the component kit and are re-exported here for
+// the archived legal versions.
+export { PRODUCT_PRIVACY_PATH, PRODUCT_TERMS_PATH } from "@conduit/ui"
 
 export const PRODUCT_PRIVACY_CANONICAL_URL =
   "https://shop.conduit.market/privacy-policy" as const
@@ -39,28 +41,28 @@ export const PRODUCT_LEGAL_VERSION_HISTORY = Object.freeze([
     effectiveDate: "2026-08-09",
     lastUpdatedDate: "2026-08-09",
     archivedSource:
-      "packages/ui/src/legal/versions/product-legal-v1.0-2026-08-09.tsx",
+      "conduit/common/src/legal/versions/product-legal-v1.0-2026-08-09.tsx",
   }),
   Object.freeze({
     version: "conduit-product-legal-v1.1-2026-08-09",
     effectiveDate: "2026-08-09",
     lastUpdatedDate: "2026-08-09",
     archivedSource:
-      "packages/ui/src/legal/versions/product-legal-v1.1-2026-08-09.tsx",
+      "conduit/common/src/legal/versions/product-legal-v1.1-2026-08-09.tsx",
   }),
   Object.freeze({
     version: "conduit-product-legal-v1.2-2026-09-17",
     effectiveDate: "2026-09-17",
     lastUpdatedDate: "2026-09-17",
     archivedSource:
-      "packages/ui/src/legal/versions/product-legal-v1.2-2026-09-17.tsx",
+      "conduit/common/src/legal/versions/product-legal-v1.2-2026-09-17.tsx",
   }),
   Object.freeze({
     version: PRODUCT_LEGAL_VERSION,
     effectiveDate: PRODUCT_LEGAL_EFFECTIVE_DATE,
     lastUpdatedDate: PRODUCT_LEGAL_LAST_UPDATED_DATE,
     archivedSource:
-      "packages/ui/src/legal/versions/product-legal-v1.3-2026-09-17.tsx",
+      "conduit/common/src/legal/versions/product-legal-v1.3-2026-09-17.tsx",
   }),
 ])
 

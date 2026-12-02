@@ -1,5 +1,5 @@
-// Checks Conduit's overlay (conduit/shop, conduit/sell) against the template
-// sources scripts/conduit/make_apps.ts applies it to:
+// Checks Conduit's overlays (conduit/common, conduit/shop, conduit/sell)
+// against the template sources scripts/conduit/make_apps.ts applies them to:
 // - every overlay file differs from the template's file of the same path, or
 //   is new (the overlay holds only what makes Conduit's apps differ);
 // - every path an overlay's .remove list names exists in the template;
@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url"
 import { listFiles, walk } from "../templates/template_project"
 import {
   CONDUIT_APPS,
+  CONDUIT_COMMON,
   makeConduitApps,
   overlayDependenciesMatch,
   removedPaths,
@@ -37,16 +38,17 @@ try {
   makeConduitApps(out)
   for (const app of CONDUIT_APPS) {
     const template = new Set(listFiles(app.template))
-    for (const file of listFiles(app.overlay)) {
-      if (file === ".remove") continue
-      if (
-        template.has(file) &&
-        readFileSync(join(repo, app.overlay, file)).equals(
-          readFileSync(join(repo, app.template, file))
+    for (const overlay of [CONDUIT_COMMON, app.overlay])
+      for (const file of listFiles(overlay)) {
+        if (file === ".remove") continue
+        if (
+          template.has(file) &&
+          readFileSync(join(repo, overlay, file)).equals(
+            readFileSync(join(repo, app.template, file))
+          )
         )
-      )
-        problems.push(`${app.overlay}/${file}: same as ${app.template}/${file}`)
-    }
+          problems.push(`${overlay}/${file}: same as ${app.template}/${file}`)
+      }
     if (!overlayDependenciesMatch(app))
       problems.push(
         `${app.overlay}/package.json: dependencies differ from ${app.template}/package.json`
@@ -74,7 +76,7 @@ try {
           problems.push(`${app.name}/${file}: differs`)
     }
     console.log(
-      `${app.template} + ${app.overlay} -> ${app.name}: ${actual.size} files` +
+      `${app.template} + ${CONDUIT_COMMON} + ${app.overlay} -> ${app.name}: ${actual.size} files` +
         (against ? `, compared with ${join(against, app.name)}` : "")
     )
   }

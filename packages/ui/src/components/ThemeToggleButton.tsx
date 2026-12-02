@@ -1,10 +1,12 @@
 import { useState } from "react"
 import { Moon, Sun, SunMoon } from "lucide-react"
+import { useBrand } from "../brand"
 import { useTheme } from "../hooks/useTheme"
 import {
   DEFAULT_THEME_TOGGLE_CYCLE,
-  NAMED_THEMES,
   getNextThemePreferenceInCycle,
+  getThemeLabel,
+  type ThemeBrand,
   type ThemePreference,
 } from "../theme"
 import { cn } from "../utils"
@@ -17,11 +19,12 @@ export type ThemeToggleButtonProps = {
 /** Silent marker that makes a repeated announcement a new text change. */
 const REPEAT_MARKER = "\u200b"
 
-function getThemePreferenceLabel(preference: ThemePreference): string {
+function getThemePreferenceLabel(
+  preference: ThemePreference,
+  theme: ThemeBrand
+): string {
   if (preference === "system") return "System"
-  return (
-    NAMED_THEMES.find((theme) => theme.id === preference)?.label ?? preference
-  )
+  return getThemeLabel(preference, theme)
 }
 
 export function ThemeToggleButton({
@@ -29,6 +32,7 @@ export function ThemeToggleButton({
   cycle = DEFAULT_THEME_TOGGLE_CYCLE,
 }: ThemeToggleButtonProps) {
   const { preference, setPreference } = useTheme()
+  const { theme } = useBrand()
   /**
    * Only this button's own activations speak. Another tab or the device can
    * change the preference at any time; those updates change the icon, and the
@@ -38,7 +42,7 @@ export function ThemeToggleButton({
   const [announcement, setAnnouncement] = useState("")
 
   const nextPreference = getNextThemePreferenceInCycle(preference, cycle)
-  const label = `Appearance: ${getThemePreferenceLabel(preference)}. Switch to ${getThemePreferenceLabel(nextPreference)}`
+  const label = `Appearance: ${getThemePreferenceLabel(preference, theme)}. Switch to ${getThemePreferenceLabel(nextPreference, theme)}`
   const Icon =
     preference === "system" ? SunMoon : preference === "day-market" ? Sun : Moon
 
@@ -56,7 +60,7 @@ export function ThemeToggleButton({
         onClick={() => {
           setPreference(nextPreference)
           setAnnouncement((current) => {
-            const text = `Appearance set to ${getThemePreferenceLabel(nextPreference)}.`
+            const text = `Appearance set to ${getThemePreferenceLabel(nextPreference, theme)}.`
             return current === text ? `${text}${REPEAT_MARKER}` : text
           })
         }}

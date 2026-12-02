@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getShippingOptionsByCoordinates } from "../engine/catalog/shipping"
+import { getCheckoutLowStockBuffer } from "../engine/shop/checkout-authorization"
 import { getKnownWalletPaymentConstraint } from "../engine/wallet/wallet-readiness"
 import {
   getCartFulfillmentLane,
@@ -409,6 +410,7 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     merchantTrust,
     checkoutShippingCost,
     payNowOffered,
+    lowStockBuffer: getCheckoutLowStockBuffer(),
   })
 
   return {

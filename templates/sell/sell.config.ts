@@ -16,6 +16,7 @@
 // The relays, the Lightning network and other deployment values are not here:
 // they come from the environment (.env), see src/env.ts.
 import type { ConduitSettingsInput } from "@conduit/core/config"
+import type { UiBrand } from "@conduit/ui"
 
 const settings: ConduitSettingsInput = {
   app: {
@@ -42,6 +43,29 @@ const settings: ConduitSettingsInput = {
     // ("my-shop").
     clientTag: "my-shop",
   },
+  checkout: {
+    // How far, in percent, the sats a buyer quoted for a fiat-priced item
+    // may fall short of its price at your current exchange rate (the rate
+    // moves between checkout and your check). Accepting an order, the
+    // automatic payment check and the invoice amount use it. 0: the order
+    // must cover the current price exactly. 0 to 10, a whole number or one
+    // decimal (2.5). Sats-priced items always need their exact price.
+    // (The other checkout settings are the shop's; this app ignores them.)
+    underpaymentTolerancePercent: 10,
+  },
+  pricing: {
+    // How old an exchange rate may be, in milliseconds, for your price
+    // checks and the prices shown; an older rate counts as none. Fetched
+    // again at 80% of this age. 30000 (30 s) to 3600000 (1 hour). Use the
+    // same value as your shop.
+    rateMaxAgeMs: 300_000,
+  },
+  inventory: {
+    // The Products page marks a listing "<n> left" as a warning at or below
+    // this many units. 0: no low-stock warning ("Sold out" still shows).
+    // A whole number from 0 up.
+    lowStockWarning: 5,
+  },
   tips: {
     // Off: no "Leave a Tip" entry and no tip can be prepared. To turn tips
     // on, set enabled: true and say where tips go: the Lightning address
@@ -58,6 +82,37 @@ const settings: ConduitSettingsInput = {
 }
 
 export default settings
+
+// The brand: what the shared components show that is not a store setting
+// above. Neutral in this template; src/main.tsx passes it to the components
+// and vite.config.ts reads `theme` for the script that sets the theme before
+// the page paints.
+export const brand: UiBrand = {
+  // Where sign-in sends a visitor who has no Nostr key yet ("Need a Secret
+  // Key?"), an http(s) URL. null: no such link.
+  onboardingUrl: null,
+  // Wallet apps offered as a one-tap link when paying an invoice or a tip:
+  // "cash-app" (Cash App). Empty: Lightning wallet link, copy and QR only.
+  externalWalletLinks: [],
+  // Lines shown one at a time, shuffled, while checkout checks a payment.
+  // Empty: "Preparing your payment…".
+  checkoutLoadingLines: [],
+  theme: {
+    // The browser storage key that keeps the visitor's light or dark choice.
+    storageKey: "theme-preference",
+    // Keys this app kept that choice under before: read once, so returning
+    // visitors keep their theme. This template used the first until
+    // December 2026.
+    previousStorageKeys: ["conduit:theme-preference"],
+    // The names of the dark and light theme in the theme switch.
+    darkLabel: "Dark",
+    lightLabel: "Light",
+  },
+  // Links about the public media server a seller's image upload uses when
+  // they have set up none ({ name, homeUrl, serviceUrl, plansUrl, termsUrl,
+  // privacyUrl }). null: the server's address is shown without links.
+  mediaFallbackLinks: null,
+}
 
 /** Settings of this seller app that core does not read. */
 export interface SellerAppSettings {

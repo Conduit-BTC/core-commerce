@@ -18,7 +18,9 @@ import {
 import {
   getOrderItemPriceBindingError,
   getOrderSubtotalBindingError,
+  type OrderPriceBindingPolicy,
 } from "../../protocol/orders/order-price-binding"
+import { config } from "../../config"
 import { checkFirstUseMerchantInventoryProduct } from "./merchant-inventory-recovery"
 import {
   orderSchema,
@@ -214,6 +216,17 @@ function strongestObservedProduct(
   return strongest
 }
 
+/**
+ * The seller's price checks as its store settings set them: the fiat
+ * underpayment tolerance and the maximum rate age.
+ */
+export function getMerchantPriceBindingPolicy(): OrderPriceBindingPolicy {
+  return {
+    underpaymentTolerancePercent: config.checkout.underpaymentTolerancePercent,
+    rateMaxAgeMs: config.pricing.rateMaxAgeMs,
+  }
+}
+
 /** Local acceptance uses committed inventory and known evidence, without a mandatory relay read. */
 export async function acceptMerchantOrder(
   input: MerchantOrderAcceptanceSession & {
@@ -320,6 +333,7 @@ export async function acceptMerchantOrder(
       item,
       product,
       input.pricingRate ?? null,
+      getMerchantPriceBindingPolicy(),
       { buyerQuoteAccepted: input.buyerQuoteAccepted }
     )
     if (priceBindingError) throw new Error(priceBindingError)

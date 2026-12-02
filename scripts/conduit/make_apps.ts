@@ -1,9 +1,12 @@
 // Writes Conduit's two apps in their monorepo form: the template source
-// (templates/<id>, without its standalone/ folder), Conduit's overlay
-// (conduit/<id>) on top, and the paths conduit/<id>/.remove lists deleted.
-// The overlay holds exactly what makes Conduit's apps differ from the
-// templates: the store settings, index.html meta, the vite.config.ts about-page
-// metadata, artwork, legal pages, curated seller list and package name.
+// (templates/<id>, without its standalone/ folder), the files both of
+// Conduit's apps add (conduit/common: Conduit's legal pages) and Conduit's
+// overlay for the app (conduit/<id>) on top, and the paths
+// conduit/<id>/.remove lists deleted.
+// The overlays hold exactly what makes Conduit's apps differ from the
+// templates: the store settings and brand, index.html meta, the vite.config.ts
+// about-page metadata, artwork, legal pages, curated seller list and package
+// name.
 // `bun run conduit:check` compares the result with apps/.
 //
 // Usage: bun scripts/conduit/make_apps.ts <output directory>
@@ -29,6 +32,9 @@ export interface ConduitApp {
   template: string
   overlay: string
 }
+
+/** Files both apps get, laid out as in an app; the app's overlay goes on top. */
+export const CONDUIT_COMMON = "conduit/common"
 
 export const CONDUIT_APPS: ConduitApp[] = [
   { name: "market", template: "templates/shop", overlay: "conduit/shop" },
@@ -85,6 +91,8 @@ export function conduitAppFiles(app: ConduitApp): Map<string, string> {
   for (const file of listFiles(app.template))
     if (!file.startsWith("standalone/"))
       files.set(file, join(repo, app.template, file))
+  for (const file of listFiles(CONDUIT_COMMON))
+    files.set(file, join(repo, CONDUIT_COMMON, file))
   for (const file of listFiles(app.overlay))
     if (file !== REMOVE_LIST) files.set(file, join(repo, app.overlay, file))
   for (const file of removedPaths(app)) {
@@ -119,6 +127,6 @@ if (import.meta.main) {
   makeConduitApps(out)
   for (const app of CONDUIT_APPS)
     console.log(
-      `${join(out, app.name)}: ${app.template} + ${app.overlay} (${conduitAppFiles(app).size} files)`
+      `${join(out, app.name)}: ${app.template} + ${CONDUIT_COMMON} + ${app.overlay} (${conduitAppFiles(app).size} files)`
     )
 }

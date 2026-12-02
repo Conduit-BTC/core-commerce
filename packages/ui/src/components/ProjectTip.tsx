@@ -3,7 +3,6 @@ import { Copy, ExternalLink, Heart, QrCode } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import {
   config,
-  DEFAULT_PRICING_RATE_MAX_AGE_MS,
   formatApproxUsdFromSats,
   getCashAppLightningUrl,
   decodeLightningInvoiceMetadata,
@@ -17,6 +16,7 @@ import {
   type BtcUsdRateQuote,
   type PreparedProjectTip,
 } from "@conduit/core"
+import { useBrand } from "../brand"
 import { Button } from "./Button"
 import {
   Dialog,
@@ -88,12 +88,13 @@ export function ProjectTip({
   const openRef = useRef(false)
   const customAmountId = useId()
   const qrId = useId()
+  const cashAppOffered = useBrand().externalWalletLinks.includes("cash-app")
   const invoiceExpiresAt = tip
     ? decodeLightningInvoiceMetadata(tip.invoice).expiresAt
     : null
   const rateExpiresAtMs =
     rateQuote && rateQuote.source !== "env"
-      ? rateQuote.fetchedAt + DEFAULT_PRICING_RATE_MAX_AGE_MS + 1
+      ? rateQuote.fetchedAt + config.pricing.rateMaxAgeMs + 1
       : null
   const nowMs = useTimeBoundaryNow(
     [
@@ -103,7 +104,8 @@ export function ProjectTip({
   )
   const freshRateQuote = isPricingRateQuoteFresh(
     rateQuote,
-    Math.max(nowMs, Date.now())
+    Math.max(nowMs, Date.now()),
+    config.pricing.rateMaxAgeMs
   )
     ? rateQuote
     : null
@@ -228,13 +230,14 @@ export function ProjectTip({
       expectedAmountMsats: tip.amountMsats,
       nowSeconds: Math.floor(Math.max(nowMs, Date.now()) / 1_000),
     }).ok
-  const cashAppUrl = tip
-    ? getCashAppLightningUrl(
-        tip.invoice,
-        tip.amountMsats / 1_000,
-        Math.floor(Math.max(nowMs, Date.now()) / 1_000)
-      )
-    : null
+  const cashAppUrl =
+    tip && cashAppOffered
+      ? getCashAppLightningUrl(
+          tip.invoice,
+          tip.amountMsats / 1_000,
+          Math.floor(Math.max(nowMs, Date.now()) / 1_000)
+        )
+      : null
 
   return (
     <>

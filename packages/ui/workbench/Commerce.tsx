@@ -33,8 +33,8 @@ import {
 } from "@conduit/ui"
 
 export type ExampleState = "ready" | "loading" | "empty" | "error" | "pending"
-export const coffeeImage =
-  "https://shop.conduit.market/images/placeholders/product.png"
+// From the workbench's public folder (templates/shop/public).
+export const coffeeImage = "/images/placeholders/product.png"
 
 export function Commerce({
   state,

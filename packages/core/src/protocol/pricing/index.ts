@@ -2,6 +2,15 @@ export const SATS_PER_BTC = 100_000_000
 export const MSATS_PER_SAT = 1_000
 export const DEFAULT_PRICING_RATE_MAX_AGE_MS = 5 * 60_000
 
+/**
+ * How often to fetch the rate again for a maximum rate age: at 80% of it,
+ * so a fresh rate arrives before the last one turns stale, and no more often
+ * than every 15 s. 5 minutes gives 4.
+ */
+export function getPricingRateRefreshIntervalMs(maxAgeMs: number): number {
+  return Math.max(15_000, Math.floor(maxAgeMs * 0.8))
+}
+
 export type SourcePriceQuote = {
   amount: number
   currency: string

@@ -2,6 +2,7 @@
 // (saved wallet, browser wallet or a manual invoice), for a signed-in buyer, a
 // guest with an email, or a zap out armed in the cart HUD. The checkout
 // screen's own body over a CheckoutScope.
+import { config } from "../../../config"
 import type { CartPurchaseClaim } from "../../../protocol/cart/cart-repository-rules"
 import { getCartFulfillmentLane } from "../../../protocol/cart/cart-model"
 import {
@@ -216,7 +217,9 @@ export async function payCheckoutNow(
       )
     const checkoutPricing = buildCheckoutPricingIntent(
       authoritativeCheckoutItems,
-      freshPricingRate
+      freshPricingRate,
+      Date.now(),
+      config.pricing.rateMaxAgeMs
     )
     if (checkoutPricing.status !== "ok") {
       throw new Error(checkoutPricing.reason)

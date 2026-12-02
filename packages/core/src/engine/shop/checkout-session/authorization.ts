@@ -1,6 +1,7 @@
 // The checks right before checkout sends an order: current stock and signed
 // terms, a fresh price rate and an armed zap out that still matches. The
 // checkout screen's own bodies over a CheckoutScope.
+import { config } from "../../../config"
 import {
   getCartAvailabilityBlockingMessage,
   getCartAvailabilityVerificationMessage,
@@ -119,7 +120,12 @@ export async function getFreshPricingRateInput(
 ): Promise<PricingRateInput> {
   const { rateQuery: btcUsdRateQuery } = scope
   const currentRate = btcUsdRateQuery.data ?? null
-  const initial = buildCheckoutPricingIntent(items, currentRate)
+  const initial = buildCheckoutPricingIntent(
+    items,
+    currentRate,
+    Date.now(),
+    config.pricing.rateMaxAgeMs
+  )
   if (initial.status === "ok" || initial.code !== "stale_quote") {
     return currentRate
   }
