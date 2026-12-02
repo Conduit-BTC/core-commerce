@@ -233,8 +233,12 @@ const ms = (min: number, max: number): ConduitNumberRange => ({ min, max })
  */
 export const CONDUIT_ADVANCED_RANGES = {
   "advanced.relays.publishTimeoutMs.standard": ms(1_000, 60_000),
-  "advanced.relays.publishTimeoutMs.critical": ms(1_000, 60_000),
-  "advanced.relays.publishTimeoutMs.criticalRetry": ms(1_000, 120_000),
+  // A critical publish (an order) runs one round at `critical` and a retry at
+  // `criticalRetry` inside the order's 30-second delivery lease: raising them
+  // could let the lease lapse mid-send, so an order still being sent would
+  // look unsent and could be discarded. They may only be lowered.
+  "advanced.relays.publishTimeoutMs.critical": ms(1_000, 10_000),
+  "advanced.relays.publishTimeoutMs.criticalRetry": ms(1_000, 15_000),
   "advanced.relays.publicRead.connectTimeoutMs": ms(500, 30_000),
   "advanced.relays.publicRead.fetchTimeoutMs": ms(1_000, 60_000),
   "advanced.wallets.nwcConnectTimeoutsMs": ms(1_000, 60_000),
@@ -467,7 +471,7 @@ export const CONDUIT_CONFIG_DOCS: Readonly<Record<string, ConduitSettingDoc>> =
       ),
       advanced(
         "advanced.relays.publishTimeoutMs.critical",
-        "How long a critical-delivery publish waits."
+        "How long a critical-delivery publish (an order) waits; at most the default, so a round and its retry fit the order's 30 s delivery lease."
       ),
       advanced(
         "advanced.relays.publishTimeoutMs.criticalRetry",

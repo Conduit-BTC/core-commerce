@@ -244,6 +244,29 @@ describe("advanced", () => {
     )
   })
 
+  it("lets the critical publish timeouts only go down, so an order round fits its delivery lease (Devin, #98)", () => {
+    expect(() =>
+      defineConduitConfig({
+        network,
+        advanced: { relays: { publishTimeoutMs: { critical: 20_000 } } },
+      })
+    ).toThrow(
+      /advanced\.relays\.publishTimeoutMs\.critical must be a whole number from 1000 to 10000, not 20000\./
+    )
+    expect(() =>
+      defineConduitConfig({
+        network,
+        advanced: { relays: { publishTimeoutMs: { criticalRetry: 30_000 } } },
+      })
+    ).toThrow(/criticalRetry must be a whole number from 1000 to 15000/)
+    expect(
+      defineConduitConfig({
+        network,
+        advanced: { relays: { publishTimeoutMs: { critical: 8_000 } } },
+      }).advanced.relays.publishTimeoutMs.critical
+    ).toBe(8_000)
+  })
+
   it("is read where it is used, after configure()", () => {
     expect(backoffRetryDelayMs(10, 30_000)).toBe(1_800_000)
     configure(
