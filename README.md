@@ -11,11 +11,12 @@ changed freely, without touching the commerce logic.
 
 **Private and pre-release. Not for production use by others yet.**
 
-- The first release is `@conduit-markets/core` 0.1.0 (MIT), packaged for npm
-  under the dist-tag `next` but **not published yet**. Generated projects
-  depend on it from the npm registry, so they install once it is published;
-  until then `bun run template:check` installs the packed tarball in its
-  place (see "Publish core" below).
+- The first release, `@conduit-markets/core` 0.1.0 (MIT), is on npm
+  (published 2026-12-02 under the dist-tag `next`; npm also points `latest`
+  at it, because a package's first version always gets `latest`). Generated
+  projects install it from the npm registry. `bun run template:check` still
+  installs the packed tarball of the repository's core, so it tests
+  unpublished changes too (see "Publish core" below).
 - Release scope (owner, 2026-12-02): only critical issues are fixed before
   0.1.0, and fixes froze at batch 34. The remaining known issues wait until
   after the release.
@@ -103,8 +104,7 @@ bun scripts/templates/create_sell.ts ../my-seller    # its seller app
 
 Each generated project stands alone: it depends on `@conduit-markets/core`
 from npm (the version in `packages/core/package.json`) and installs and
-builds without this repository. It cannot install before that version is
-published.
+builds without this repository.
 
 **2. Read the guides.** Open each project with your coding assistant and
 start with its `AGENTS.md`: store settings, where the branding lives,
@@ -170,8 +170,9 @@ example `/products/...` and `/orders?order=...`), so the host must serve
 without it, direct product and order links return 404. With real money, use your own keys
 and wallets, and test one small order end to end first.
 
-To pick up a newer core later, generate again and move your changes across.
-That step goes away once core is published.
+To pick up a newer core later, update the dependency
+(`bun add @conduit-markets/core@<version>`). A change to the templates
+themselves still means generating again and moving your changes across.
 
 ## Work on this repository
 
@@ -220,9 +221,17 @@ Publish with npm, not `bun publish` (Bun reads `package.json` before
 ```sh
 cd packages/core
 npm publish --dry-run --tag next   # check the file list first
-npm publish --tag next             # needs an npm login with publish rights to @conduit-markets
+npm publish --tag next             # needs publish rights to @conduit-markets (see below)
 cd ../.. && bun run template:lock  # re-lock the templates against the published version, then commit both bun.lock files
 ```
+
+0.1.0 was published with a granular access token that has "Bypass
+two-factor authentication" on and read-and-write access to packages (the
+registry refuses a token without the bypass when the account uses 2FA).
+`~/.npmrc` holds only `//registry.npmjs.org/:_authToken=${NPM_TOKEN}`, the
+token is exported for the one command and deleted on npmjs.com after. npm
+removes direct publishing with a granular token in January 2027; before the
+next release, set up staged or trusted publishing.
 
 If a publish fails after packing, `bun scripts/support/pack_core.ts restore`
 puts the monorepo `package.json` back.
@@ -234,17 +243,17 @@ Done by 2026-12-03: the inversion (the templates became the source;
 Conduit's apps and a generated pair, Devin's review of the whole stack,
 every restructure item (batches 26 to 31), the first database upgrade, the
 owner's decisions of 2026-12-02 (batches 32 to 34), the money-path
-checklist (batches 35 to 37), the configuration pass (C0 to C5) and the
-npm packaging. Next:
+checklist (batches 35 to 37), the configuration pass (C0 to C5), the
+npm packaging, and `@conduit-markets/core` 0.1.0 on npm with both templates
+locked to it. Next:
 
-1. **Publish** `@conduit-markets/core` 0.1.0 under `next` (the owner, with
-   npm; see "Publish core"), then re-lock both templates against the
-   published version (`bun run template:lock`) in one PR.
+1. **Publishing setup** for the next release: staged or trusted publishing,
+   since direct publishing with a granular token ends in January 2027.
 2. **Rename the protocol tag names** that still say "conduit" (for example
    `conduit_shipping_table`) once, in core: write the new names, read old
    and new; then a real-payment run.
 3. **Security review.**
-4. Then the `latest` tag and 1.0, and possibly the two templates as their
+4. Then 1.0 under `latest`, and possibly the two templates as their
    own template repositories.
 5. **The deferred known issues** (`known-issues.md`, `money-path-findings.md`):
    after 0.1.0, as small PRs off `main`, each with an order run on a local
