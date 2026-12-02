@@ -1,0 +1,224 @@
+import { readFileSync, writeFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { format, resolveConfig } from "prettier"
+import {
+  CONDUIT_CONFIG_DEFAULTS,
+  CONDUIT_CONFIG_DOCS,
+  type ConduitSettingDoc,
+} from "../../packages/core/src/config-defaults"
+
+// Usage: bun scripts/config/generate_configuration_doc.ts [--check]
+//
+// Writes docs/CONFIGURATION.md from core's settings defaults and their rows
+// (packages/core/src/config-defaults.ts): one table per settings group.
+// With --check it writes nothing and fails when a key has no row, a row
+// names no key, or the committed document differs from what it would write.
+// `bun run config:doc` / `bun run config:check`; tests/config-defaults.test.ts
+// runs the check under `bun test`.
+
+export const CONFIGURATION_DOC_PATH = resolve(
+  import.meta.dir,
+  "../../docs/CONFIGURATION.md"
+)
+
+const GROUP_INTROS: Record<string, string> = {
+  app: "Store identity and links. Put the same `app` block in both apps' settings files.",
+  catalog: "Shop: where browsing starts.",
+  checkout:
+    "Shop: how buyers check out. The seller app's `underpaymentTolerancePercent` governs acceptance.",
+  tips: 'Both apps: the "Leave a Tip" entry.',
+  pricing:
+    "Both apps: exchange rates. Use the same values in the shop and the seller app.",
+  inventory: "Stock warnings and the order-first switch.",
+  listing:
+    "Seller app: what the product editor accepts. Limits marked (ceiling) may only be lowered.",
+  shipping: "Destinations and address checks.",
+  browse: "Shop: the products and sellers pages.",
+  search: "Shop: account and product search.",
+  profile: "Both apps: the profile form.",
+  messages: "Both apps: private messages.",
+  media: "Seller app: image and file uploads.",
+  trust: "Shop: seller verification.",
+  advanced:
+    "Integrator tuning, passed as `advanced` to `defineConduitConfig` (or `configureConduitApp`). A store owner leaves it out; every key keeps core's current value.",
+}
+
+type Defaults = Readonly<Record<string, unknown>>
+
+/** Every leaf key of the defaults, as a dotted path (a list is one leaf). */
+export function configurationKeys(defaults: Defaults, prefix = ""): string[] {
+  return Object.entries(defaults).flatMap(([name, value]) => {
+    const key = prefix ? `${prefix}.${name}` : name
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? configurationKeys(value as Defaults, key)
+      : [key]
+  })
+}
+
+/** Keys without a row and rows without a key. Empty when they match. */
+export function configurationDocProblems(
+  defaults: Defaults,
+  docs: Readonly<Record<string, ConduitSettingDoc>>
+): string[] {
+  const keys = configurationKeys(defaults)
+  return [
+    ...keys
+      .filter((key) => !(key in docs))
+      .map(
+        (key) =>
+          `${key} has no entry in CONDUIT_CONFIG_DOCS (packages/core/src/config-defaults.ts).`
+      ),
+    ...Object.keys(docs)
+      .filter((key) => !keys.includes(key))
+      .map(
+        (key) =>
+          `${key} is described in CONDUIT_CONFIG_DOCS but is not a key of CONDUIT_CONFIG_DEFAULTS.`
+      ),
+  ]
+}
+
+function valueAt(defaults: Defaults, key: string): unknown {
+  return key
+    .split(".")
+    .reduce<unknown>((value, name) => (value as Defaults)[name], defaults)
+}
+
+const UNITS: Array<[string, number]> = [
+  ["h", 3_600_000],
+  ["min", 60_000],
+  ["s", 1_000],
+]
+
+function duration(ms: number): string {
+  for (const [unit, size] of UNITS) {
+    if (ms >= size && ms % size === 0) return `${ms / size} ${unit}`
+  }
+  return `${ms} ms`
+}
+
+/** A duration key: its name, or the group it is in, ends in "Ms". */
+const isMilliseconds = (key: string) => /Ms($|\.)/.test(key)
+
+function formatValue(key: string, value: unknown): string {
+  if (value === null) return "none"
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "none"
+    return value.map((item) => formatValue(key, item)).join(", ")
+  }
+  if (typeof value === "number") {
+    if (isMilliseconds(key) && value >= 1_000)
+      return `${value} (${duration(value)})`
+    if (
+      /Bytes$/.test(key) &&
+      value >= 1024 * 1024 &&
+      value % (1024 * 1024) === 0
+    )
+      return `${value} (${value / (1024 * 1024)} MiB)`
+    return String(value)
+  }
+  if (typeof value === "string") return `"${value}"`
+  return String(value)
+}
+
+function formatRange(key: string, doc: ConduitSettingDoc): string {
+  if (typeof doc.range === "string") return doc.range
+  const { min, max, decimals } = doc.range
+  const places = decimals
+    ? `, ${decimals} decimal${decimals > 1 ? "s" : ""}`
+    : ""
+  return `${min}-${max}${isMilliseconds(key) ? " ms" : ""}${places}`
+}
+
+const cell = (text: string) => text.replaceAll("|", "\\|")
+
+/** The document, before formatting. */
+export function renderConfigurationDoc(
+  defaults: Defaults,
+  docs: Readonly<Record<string, ConduitSettingDoc>>
+): string {
+  const lines = [
+    "<!-- Generated by `bun run config:doc` from packages/core/src/config-defaults.ts. Do not edit by hand; `bun run config:check` fails when it is out of date. -->",
+    "",
+    "# Configuration",
+    "",
+    "Every setting `defineConduitConfig` accepts besides the relays (`network`) and the build, with its default. A config passes only the keys it changes; a bad value stops the app at start-up with one error listing every bad key.",
+    "",
+    "Who sets it:",
+    "",
+    "- **store setting**: the store owner, in the app's settings file (`shop.config.ts` / `sell.config.ts`).",
+    "- **env**: the deploy environment (`VITE_*`), which replaces the setting when set.",
+    "- **advanced**: an integrator, in `advanced`. Rarely needed.",
+    "",
+    "Ceilings, the fixed bounds some settings may lower but never raise, are in `packages/core/src/protocol/limits.ts`.",
+  ]
+  for (const group of Object.keys(defaults)) {
+    lines.push("", `## \`${group}\``, "")
+    if (GROUP_INTROS[group]) lines.push(GROUP_INTROS[group], "")
+    lines.push(
+      "| Key | Who sets it | Default | Range | What it does |",
+      "| --- | --- | --- | --- | --- |"
+    )
+    for (const key of configurationKeys(defaults).filter((key) =>
+      key.startsWith(`${group}.`)
+    )) {
+      const doc = docs[key]
+      if (!doc) continue
+      const who = doc.env ? `${doc.who}; env \`${doc.env}\`` : doc.who
+      lines.push(
+        `| \`${key}\` | ${who} | ${cell(formatValue(key, valueAt(defaults, key)))} | ${cell(formatRange(key, doc))} | ${cell(doc.what)} |`
+      )
+    }
+  }
+  return `${lines.join("\n")}\n`
+}
+
+/** The document as `bun run config:doc` writes it (Prettier-formatted). */
+export async function buildConfigurationDoc(
+  defaults: Defaults = CONDUIT_CONFIG_DEFAULTS,
+  docs: Readonly<Record<string, ConduitSettingDoc>> = CONDUIT_CONFIG_DOCS
+): Promise<string> {
+  const options = (await resolveConfig(CONFIGURATION_DOC_PATH)) ?? {}
+  return format(renderConfigurationDoc(defaults, docs), {
+    ...options,
+    parser: "markdown",
+  })
+}
+
+/** What `--check` reports: key problems, then whether the document is stale. */
+export async function checkConfigurationDoc(
+  defaults: Defaults = CONDUIT_CONFIG_DEFAULTS,
+  docs: Readonly<Record<string, ConduitSettingDoc>> = CONDUIT_CONFIG_DOCS,
+  path: string = CONFIGURATION_DOC_PATH
+): Promise<string[]> {
+  const problems = configurationDocProblems(defaults, docs)
+  if (problems.length > 0) return problems
+  let committed: string
+  try {
+    committed = readFileSync(path, "utf8")
+  } catch {
+    return ["docs/CONFIGURATION.md is missing: run `bun run config:doc`."]
+  }
+  return committed === (await buildConfigurationDoc(defaults, docs))
+    ? []
+    : ["docs/CONFIGURATION.md is out of date: run `bun run config:doc`."]
+}
+
+if (import.meta.main) {
+  if (process.argv.includes("--check")) {
+    const problems = await checkConfigurationDoc()
+    for (const problem of problems) console.error(problem)
+    if (problems.length > 0) process.exit(1)
+    console.log(
+      `docs/CONFIGURATION.md is up to date (${configurationKeys(CONDUIT_CONFIG_DEFAULTS).length} keys).`
+    )
+  } else {
+    const problems = configurationDocProblems(
+      CONDUIT_CONFIG_DEFAULTS,
+      CONDUIT_CONFIG_DOCS
+    )
+    for (const problem of problems) console.error(problem)
+    if (problems.length > 0) process.exit(1)
+    writeFileSync(CONFIGURATION_DOC_PATH, await buildConfigurationDoc())
+    console.log("Wrote docs/CONFIGURATION.md.")
+  }
+}

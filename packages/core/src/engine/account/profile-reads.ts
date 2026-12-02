@@ -1,3 +1,4 @@
+import { config } from "../../config"
 import type { PublicReadScope } from "../shop/public-feed-read-scope"
 import type { Filter } from "nostr-tools"
 import type { CachedProfile, Profile } from "../../protocol/identity/model"
@@ -92,8 +93,6 @@ interface ProfileReadDependencies {
   ) => CommerceQueryMeta
   readonly now: () => number
 }
-
-const PROFILE_CACHE_TTL_MS = 5 * 60_000
 
 function mergeContextualRelayHints(
   ...hints: readonly ContextualRelayHints[]
@@ -405,7 +404,7 @@ export async function getProfiles(
       hasProfileContent(cached) &&
       !isAuthenticatedOwner &&
       !query.requireCompleteEvidence &&
-      now() - cached.cachedAt < PROFILE_CACHE_TTL_MS
+      now() - cached.cachedAt < config.advanced.identity.profileCacheTtlMs
     ) {
       result[pubkey] = projectProfilePaymentAuthority(cached)
     } else {

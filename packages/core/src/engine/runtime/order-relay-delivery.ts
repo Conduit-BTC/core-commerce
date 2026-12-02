@@ -31,8 +31,8 @@ import type {
 } from "../ports/order-relay-delivery-repository"
 import { createOrderRelayDeliveryRepository } from "../../platform-web/storage-dexie/order-relay-delivery-repository"
 
-const RETRY_DELAY_MS = 60_000
-const FOREGROUND_RETRY_DELAY_MS = 15_000
+/** `advanced.outbox.orders`, read when a delivery is scheduled. */
+const orderRetryTiming = () => config.advanced.outbox.orders
 const ORDER_RELAY_DELIVERY_LEASE_MS = 30_000
 
 type PreparedOrderRelayDelivery = {
@@ -669,7 +669,8 @@ export async function recordOrderRelayDeliveryOutcomes(
       ...delivery,
       relayDelivery,
       nextRetryAt: retryable
-        ? timestamp + (input.retryDelayMs ?? FOREGROUND_RETRY_DELAY_MS)
+        ? timestamp +
+          (input.retryDelayMs ?? orderRetryTiming().foregroundRetryDelayMs)
         : undefined,
       updatedAt: timestamp,
     }
@@ -931,7 +932,7 @@ export async function retryOrderRelayDelivery(
             leaseOwner,
             wrapId: checkpoint.wrapId,
             outcomes: [{ relayUrl, status, generation: checkpoint.generation }],
-            retryDelayMs: RETRY_DELAY_MS,
+            retryDelayMs: orderRetryTiming().retryDelayMs,
           },
           { repository, now }
         )
@@ -949,7 +950,7 @@ export async function retryOrderRelayDelivery(
         released.nextRetryAt === undefined &&
         hasRetryablePublicTarget(released)
       ) {
-        released.nextRetryAt = now() + RETRY_DELAY_MS
+        released.nextRetryAt = now() + orderRetryTiming().retryDelayMs
       }
       return { ...current, orderRelayDelivery: released, updatedAt: now() }
     })

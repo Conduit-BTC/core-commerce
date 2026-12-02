@@ -1,3 +1,4 @@
+import { COMMERCE_MESSAGE_MAX_LENGTH } from "../limits"
 import {
   parseOrderMessageRumorEvent,
   type ParsedOrderMessage,
@@ -103,7 +104,7 @@ const SHIPPING_STATUSES = new Set([
   "delivered",
   "exception",
 ])
-const MAX_TEXT_LENGTH = 4000
+const MAX_TEXT_LENGTH = COMMERCE_MESSAGE_MAX_LENGTH
 
 function values(tags: string[][], key: string): string[][] {
   return tags.filter((tag) => tag[0] === key)

@@ -13,41 +13,30 @@ import { HEX_64 as HEX_PUBKEY_PATTERN } from "./protocol/kernel/hex"
 import { normalizePubkey } from "./protocol/kernel/pubkey"
 import { isValidLud16Address } from "./protocol/checkout/lightning-invoice"
 import { normalizeRepositoryUrl } from "./protocol/kernel/format"
-import { MAX_STOCK } from "./protocol/catalog/product-stock"
+import { SUPPORTED_PRODUCT_PRICE_CURRENCIES } from "./protocol/pricing"
+import { isCountryCode } from "./protocol/shipping/countries"
+import { STRICT_ADDRESS_COUNTRY_CODES } from "./protocol/shipping/address-validation"
+import { PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH } from "./protocol/identity/profile-search-ranking"
 import {
-  DEFAULT_PRODUCT_PRICE_CURRENCY,
-  SUPPORTED_PRODUCT_PRICE_CURRENCIES,
-} from "./protocol/pricing"
-import {
+  ACCOUNT_SEARCH_CANDIDATE_MAX,
+  BROWSE_PAGE_SIZE_MAX,
+  CHECKOUT_INTENT_MAX_ITEMS,
+  CHECKOUT_INTENT_MAX_QUANTITY_PER_LINE,
+  MAX_PRIVATE_FILE_BYTES,
   MAX_PRODUCT_TAG_COUNT,
   MAX_PRODUCT_TAG_LENGTH,
-  MIN_PRODUCT_TAG_COUNT,
-  RECOMMENDED_MAX_PRODUCT_TAG_COUNT,
-  RECOMMENDED_MIN_PRODUCT_TAG_COUNT,
-} from "./protocol/catalog/product-form"
-import {
   MAX_PRODUCT_VARIATION_AXES,
   MAX_PRODUCT_VARIATION_COUNT,
   MAX_PRODUCT_VARIATION_VALUE_LENGTH,
-} from "./protocol/catalog/product-variation-form"
+  MAX_STOCK,
+  PROFILE_FIELD_MAX_LENGTHS,
+  TIP_MAX_SATS,
+} from "./protocol/limits"
 import {
-  isCountryCode,
-  LOCKED_BLOCKED_SHIPPING_COUNTRY_CODES,
-} from "./protocol/shipping/countries"
-import { STRICT_ADDRESS_COUNTRY_CODES } from "./protocol/shipping/address-validation"
-import {
-  CHECKOUT_INTENT_MAX_ITEMS,
-  CHECKOUT_INTENT_MAX_QUANTITY_PER_LINE,
-} from "./protocol/checkout/checkout-intent"
-import { MERCHANT_PAGE_SIZE } from "./protocol/catalog/client-hydration"
-import { PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH } from "./protocol/identity/profile-search-ranking"
-import { ACCOUNT_SUGGESTION_LIMIT } from "./protocol/identity/account-search"
-import { PROFILE_FIELD_MAX_LENGTHS } from "./protocol/identity/profile-schema"
-import { MAX_PRIVATE_FILE_BYTES } from "./protocol/messaging/private-file-message"
-import {
-  PROJECT_TIP_AMOUNTS_SATS,
-  PROJECT_TIP_MIN_SATS,
-} from "./protocol/checkout/project-tip-authorization"
+  CONDUIT_ADVANCED_RANGES,
+  CONDUIT_CONFIG_DEFAULTS as DEFAULTS,
+  type ConduitNumberRange,
+} from "./config-defaults"
 import { normalizeBlossomServerRoot } from "./protocol/identity/media-server-list"
 import { normalizePublicHttpsUrl } from "./protocol/network/network-target-safety"
 
@@ -750,6 +739,27 @@ export interface ConduitConfigInput extends ConduitSettingsInput {
     relayUrl: string
     publicZapReceiptHints?: string
   }
+  /**
+   * Integrator tuning: relay timeouts, wallet connects, delivery retries,
+   * the profile cache and the rate fetch. Every key is optional and keeps
+   * the value core has always used; docs/CONFIGURATION.md lists each one's
+   * default and range. A store owner leaves this out.
+   */
+  advanced?: {
+    relays?: {
+      publishTimeoutMs?: Partial<
+        ConduitConfig["advanced"]["relays"]["publishTimeoutMs"]
+      >
+      publicRead?: Partial<ConduitConfig["advanced"]["relays"]["publicRead"]>
+    }
+    wallets?: { nwcConnectTimeoutsMs?: readonly number[] }
+    outbox?: {
+      orders?: Partial<ConduitConfig["advanced"]["outbox"]["orders"]>
+      listings?: Partial<ConduitConfig["advanced"]["outbox"]["listings"]>
+    }
+    identity?: Partial<ConduitConfig["advanced"]["identity"]>
+    pricing?: Partial<ConduitConfig["advanced"]["pricing"]>
+  }
 }
 
 const DEFAULT_RELAY_REQUIRED_MESSAGE =
@@ -757,6 +767,32 @@ const DEFAULT_RELAY_REQUIRED_MESSAGE =
   "An app writes it in its config file (network.defaultRelay in shop.config.ts or sell.config.ts) " +
   "or reads it from its environment (VITE_DEFAULT_RELAY_URL), and passes it to defineConduitConfig; " +
   "core has no built-in fallback relay."
+
+// The bad settings found by the `defineConduitConfig` call in progress, or
+// null outside one. While a call collects them, a bad setting is noted and a
+// fallback used in its place, so the call goes on to check every other key
+// and then throws once, listing them all.
+let settingIssues: string[] | null = null
+
+/** A bad setting: thrown outside `defineConduitConfig`; inside, noted, with `fallback` used. */
+function badSetting<T>(message: string, fallback: T): T {
+  if (!settingIssues) throw new Error(message)
+  settingIssues.push(message)
+  return fallback
+}
+
+/** `resolve()`, where a throw is a bad setting and `fallback` is used. */
+function settle<T>(resolve: () => T, fallback: T): T {
+  try {
+    return resolve()
+  } catch (error) {
+    if (!settingIssues) throw error
+    return badSetting(
+      error instanceof Error ? error.message : String(error),
+      fallback
+    )
+  }
+}
 
 function resolveSecondInboxRelay(value: unknown): string | null {
   if (value === undefined || value === null) return null
@@ -766,13 +802,14 @@ function resolveSecondInboxRelay(value: unknown): string | null {
     typeof value === "string" && !/[\s,]/.test(value.trim())
       ? normalizeConfiguredRelayUrl(value)
       : null
-  if (!relay) {
-    throw new Error(
+  return (
+    relay ??
+    badSetting(
       `${CONFIG_ERROR_PREFIX} network.secondInboxRelay must be one relay URL (wss://...), not ${JSON.stringify(value)}. ` +
-        "An app reads it from its environment (VITE_SECOND_INBOX_RELAY_URL); leave it unset for one inbox relay."
+        "An app reads it from its environment (VITE_SECOND_INBOX_RELAY_URL); leave it unset for one inbox relay.",
+      null
     )
-  }
-  return relay
+  )
 }
 
 // The values each store setting accepts. The `satisfies` makes a missing or
@@ -812,9 +849,10 @@ function resolveLightningNetwork(value: unknown): LightningNetwork {
     return "mainnet"
   }
   if (!LIGHTNING_NETWORKS.includes(network as LightningNetwork)) {
-    throw new Error(
+    return badSetting(
       `${CONFIG_ERROR_PREFIX} lightningNetwork must be one of ${quotedList(LIGHTNING_NETWORKS)}, not ${JSON.stringify(value)}. ` +
-        "An app reads it from its environment (VITE_LIGHTNING_NETWORK); leave it unset for mainnet."
+        "An app reads it from its environment (VITE_LIGHTNING_NETWORK); leave it unset for mainnet.",
+      "mainnet"
     )
   }
   return network as LightningNetwork
@@ -827,8 +865,9 @@ function resolveBooleanSetting(
 ): boolean {
   if (value === undefined || value === null) return fallback
   if (typeof value !== "boolean") {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} ${key} must be true or false, not ${JSON.stringify(value)}.`
+    return badSetting(
+      `${CONFIG_ERROR_PREFIX} ${key} must be true or false, not ${JSON.stringify(value)}.`,
+      fallback
     )
   }
   return value
@@ -836,14 +875,14 @@ function resolveBooleanSetting(
 
 /**
  * A number setting in [min, max]: whole, or with at most `decimals` decimal
- * places. Unset is the fallback; any other value out of range throws, never
- * clamped.
+ * places. Unset is the fallback; any other value out of range is a bad
+ * setting, never clamped.
  */
 function resolveNumberSetting(
   value: unknown,
   key: string,
   fallback: number,
-  { min, max, decimals = 0 }: { min: number; max: number; decimals?: number }
+  { min, max, decimals = 0 }: ConduitNumberRange
 ): number {
   if (value === undefined || value === null) return fallback
   const scaled = typeof value === "number" ? value * 10 ** decimals : NaN
@@ -858,8 +897,9 @@ function resolveNumberSetting(
       decimals === 0
         ? "a whole number"
         : `a number with at most ${decimals === 1 ? "one decimal" : `${decimals} decimals`}`
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} ${key} must be ${kind} from ${min} to ${max}, not ${JSON.stringify(value)}.`
+    return badSetting(
+      `${CONFIG_ERROR_PREFIX} ${key} must be ${kind} from ${min} to ${max}, not ${JSON.stringify(value)}.`,
+      fallback
     )
   }
   return value
@@ -884,8 +924,9 @@ function resolveOriginSetting(value: unknown, key: string): string | null {
     url.search ||
     url.hash
   ) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} ${key} must be an http(s) origin such as "https://shop.example.com", not ${JSON.stringify(value)}.`
+    return badSetting(
+      `${CONFIG_ERROR_PREFIX} ${key} must be an http(s) origin such as "https://shop.example.com", not ${JSON.stringify(value)}.`,
+      null
     )
   }
   return url.origin
@@ -896,12 +937,16 @@ const HOSTNAME_PATTERN = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/
 function resolveHostList(value: unknown, key: string): string[] {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value)) {
-    throw new Error(`${CONFIG_ERROR_PREFIX} ${key} must be a list of hosts.`)
+    return badSetting(
+      `${CONFIG_ERROR_PREFIX} ${key} must be a list of hosts.`,
+      []
+    )
   }
   return value.map((host: unknown, index) => {
     if (typeof host !== "string" || !HOSTNAME_PATTERN.test(host)) {
-      throw new Error(
-        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be a lowercase host name, not ${JSON.stringify(host)}.`
+      return badSetting(
+        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be a lowercase host name, not ${JSON.stringify(host)}.`,
+        String(host)
       )
     }
     return host
@@ -914,12 +959,16 @@ function resolveHostPairs(
 ): Array<readonly [string, string]> {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value)) {
-    throw new Error(`${CONFIG_ERROR_PREFIX} ${key} must be a list of pairs.`)
+    return badSetting(
+      `${CONFIG_ERROR_PREFIX} ${key} must be a list of pairs.`,
+      []
+    )
   }
   return value.map((pair: unknown, index) => {
     if (!Array.isArray(pair) || pair.length !== 2) {
-      throw new Error(
-        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be a [shop host, seller app host] pair.`
+      return badSetting(
+        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be a [shop host, seller app host] pair.`,
+        ["", ""] as const
       )
     }
     const [shop, seller] = resolveHostList(pair, `${key}[${index}]`)
@@ -974,16 +1023,19 @@ function resolveRateSources(
   value: unknown,
   pricingPolicy: ConduitConfig["checkoutPricingPolicy"]
 ): PricingRateSourceId[] {
-  if (value === undefined || value === null) return [...RATE_SOURCES]
+  const fallback = [...DEFAULTS.pricing.rateSources]
+  if (value === undefined || value === null) return fallback
   if (!Array.isArray(value)) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} pricing.rateSources must be a list of ${quotedList(RATE_SOURCES)}.`
+    return badSetting(
+      `${CONFIG_ERROR_PREFIX} pricing.rateSources must be a list of ${quotedList(RATE_SOURCES)}.`,
+      fallback
     )
   }
   for (const source of value as unknown[]) {
     if (!RATE_SOURCES.includes(source as PricingRateSourceId)) {
-      throw new Error(
-        `${CONFIG_ERROR_PREFIX} pricing.rateSources may only contain ${quotedList(RATE_SOURCES)}, not ${JSON.stringify(source)}.`
+      badSetting(
+        `${CONFIG_ERROR_PREFIX} pricing.rateSources may only contain ${quotedList(RATE_SOURCES)}, not ${JSON.stringify(source)}.`,
+        undefined
       )
     }
   }
@@ -995,8 +1047,9 @@ function resolveRateSources(
       ? ["mempool", "coinbase"]
       : ["mempool", "coinbase", "kraken"]
   if (!sources.some((source) => bitcoinSources.includes(source))) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} pricing.rateSources must include a BTC/USD source: one of ${quotedList(bitcoinSources)} under the "${pricingPolicy}" pricing policy.`
+    return badSetting(
+      `${CONFIG_ERROR_PREFIX} pricing.rateSources must include a BTC/USD source: one of ${quotedList(bitcoinSources)} under the "${pricingPolicy}" pricing policy.`,
+      fallback
     )
   }
   return sources
@@ -1023,8 +1076,9 @@ function resolveHttpUrlSetting(
     url.password ||
     url.hash
   ) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} ${key} must be an http(s) URL such as "${example}", not ${JSON.stringify(value)}.`
+    return badSetting(
+      `${CONFIG_ERROR_PREFIX} ${key} must be an http(s) URL such as "${example}", not ${JSON.stringify(value)}.`,
+      null
     )
   }
   return url.toString()
@@ -1040,51 +1094,61 @@ function resolvePublicHttpsSetting(
   if (value === undefined || value === null) return null
   if (typeof value === "string" && !value.trim()) return null
   const url = typeof value === "string" ? normalize(value.trim()) : null
-  if (!url) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} ${key} must be a public https ${example}, not ${JSON.stringify(value)}.`
+  return (
+    url ??
+    badSetting(
+      `${CONFIG_ERROR_PREFIX} ${key} must be a public https ${example}, not ${JSON.stringify(value)}.`,
+      null
     )
-  }
-  return url
+  )
 }
 
 function resolveConduitSettings(
   input: ConduitSettingsInput,
   pricingPolicy: ConduitConfig["checkoutPricingPolicy"] = "signed-v1"
 ): Pick<ConduitConfig, ConduitSettingsKey> {
-  const name: unknown = input.app?.name ?? "My Shop"
-  if (typeof name !== "string" || !name.trim()) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} app.name must be a non-empty string, not ${JSON.stringify(name)}.`
-    )
-  }
-  const clientTag: unknown = input.app?.clientTag ?? clientTagFromName(name)
-  if (typeof clientTag !== "string" || !CLIENT_TAG_PATTERN.test(clientTag)) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} app.clientTag must be 1 to 128 letters, digits, ".", "_" or "-", not ${JSON.stringify(clientTag)}.`
-    )
-  }
+  const requestedName: unknown = input.app?.name ?? DEFAULTS.app.name
+  const name =
+    typeof requestedName === "string" && requestedName.trim()
+      ? requestedName
+      : badSetting(
+          `${CONFIG_ERROR_PREFIX} app.name must be a non-empty string, not ${JSON.stringify(requestedName)}.`,
+          DEFAULTS.app.name
+        )
+  const requestedClientTag: unknown =
+    input.app?.clientTag ?? clientTagFromName(name)
+  const clientTag =
+    typeof requestedClientTag === "string" &&
+    CLIENT_TAG_PATTERN.test(requestedClientTag)
+      ? requestedClientTag
+      : badSetting(
+          `${CONFIG_ERROR_PREFIX} app.clientTag must be 1 to 128 letters, digits, ".", "_" or "-", not ${JSON.stringify(requestedClientTag)}.`,
+          clientTagFromName(name)
+        )
 
-  const requestedSource: unknown = input.catalog?.defaultSource ?? "combined"
+  const requestedSource: unknown =
+    input.catalog?.defaultSource ?? DEFAULTS.catalog.defaultSource
   // "conduit" is the earlier name of the curated source.
-  const defaultSource =
-    requestedSource === "conduit" ? "curated" : requestedSource
-  if (
-    !CATALOG_SOURCE_MODES.includes(defaultSource as ProductCatalogSourceMode)
-  ) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} catalog.defaultSource must be one of ${quotedList(CATALOG_SOURCE_MODES)}, not ${JSON.stringify(defaultSource)}.`
-    )
-  }
+  const source = requestedSource === "conduit" ? "curated" : requestedSource
+  const defaultSource = CATALOG_SOURCE_MODES.includes(
+    source as ProductCatalogSourceMode
+  )
+    ? (source as ProductCatalogSourceMode)
+    : badSetting(
+        `${CONFIG_ERROR_PREFIX} catalog.defaultSource must be one of ${quotedList(CATALOG_SOURCE_MODES)}, not ${JSON.stringify(source)}.`,
+        DEFAULTS.catalog.defaultSource
+      )
 
-  const curatedMerchantPubkeys: unknown =
-    input.catalog?.curatedMerchantPubkeys ?? []
-  if (!Array.isArray(curatedMerchantPubkeys)) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} catalog.curatedMerchantPubkeys must be a list of hex or npub public keys.`
-    )
-  }
-  const curatedHexPubkeys = curatedMerchantPubkeys.map(
+  const requestedPubkeys: unknown =
+    input.catalog?.curatedMerchantPubkeys ??
+    DEFAULTS.catalog.curatedMerchantPubkeys
+  const curatedMerchantPubkeys: unknown[] = Array.isArray(requestedPubkeys)
+    ? requestedPubkeys
+    : badSetting(
+        `${CONFIG_ERROR_PREFIX} catalog.curatedMerchantPubkeys must be a list of hex or npub public keys.`,
+        []
+      )
+  const curatedHexPubkeys = curatedMerchantPubkeys.flatMap(
     (pubkey: unknown, index) => {
       const hex =
         typeof pubkey !== "string"
@@ -1094,27 +1158,37 @@ function resolveConduitSettings(
             : pubkey.startsWith("npub1")
               ? normalizePubkey(pubkey)
               : null
-      if (!hex) {
-        throw new Error(
-          `${CONFIG_ERROR_PREFIX} catalog.curatedMerchantPubkeys[${index}] must be a 64-character lowercase hex public key or an npub key, not ${JSON.stringify(pubkey)}.`
-        )
-      }
       return hex
+        ? [hex]
+        : badSetting(
+            `${CONFIG_ERROR_PREFIX} catalog.curatedMerchantPubkeys[${index}] must be a 64-character lowercase hex public key or an npub key, not ${JSON.stringify(pubkey)}.`,
+            []
+          )
     }
   )
 
-  const flows: unknown = input.checkout?.flows ?? CHECKOUT_FLOWS
-  if (!Array.isArray(flows) || flows.length === 0) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} checkout.flows must list at least one of ${quotedList(CHECKOUT_FLOWS)}.`
+  const requestedFlows: unknown =
+    input.checkout?.flows ?? DEFAULTS.checkout.flows
+  let flows: ConduitCheckoutFlow[] = [...DEFAULTS.checkout.flows]
+  if (!Array.isArray(requestedFlows) || requestedFlows.length === 0) {
+    badSetting(
+      `${CONFIG_ERROR_PREFIX} checkout.flows must list at least one of ${quotedList(CHECKOUT_FLOWS)}.`,
+      undefined
     )
-  }
-  for (const flow of flows as unknown[]) {
-    if (!CHECKOUT_FLOWS.includes(flow as ConduitCheckoutFlow)) {
-      throw new Error(
-        `${CONFIG_ERROR_PREFIX} checkout.flows may only contain ${quotedList(CHECKOUT_FLOWS)}, not ${JSON.stringify(flow)}.`
-      )
+  } else {
+    for (const flow of requestedFlows as unknown[]) {
+      if (!CHECKOUT_FLOWS.includes(flow as ConduitCheckoutFlow)) {
+        badSetting(
+          `${CONFIG_ERROR_PREFIX} checkout.flows may only contain ${quotedList(CHECKOUT_FLOWS)}, not ${JSON.stringify(flow)}.`,
+          undefined
+        )
+      }
     }
+    const known = (requestedFlows as unknown[]).filter(
+      (flow): flow is ConduitCheckoutFlow =>
+        CHECKOUT_FLOWS.includes(flow as ConduitCheckoutFlow)
+    )
+    if (known.length > 0) flows = known
   }
 
   return {
@@ -1141,40 +1215,40 @@ function resolveConduitSettings(
       ),
     },
     catalog: {
-      defaultSource: defaultSource as ProductCatalogSourceMode,
+      defaultSource,
       curatedMerchantPubkeys: curatedHexPubkeys,
     },
     checkout: {
-      flows: [...new Set(flows as ConduitCheckoutFlow[])],
+      flows: [...new Set(flows)],
       guest: {
         enabled: resolveBooleanSetting(
           input.checkout?.guest?.enabled,
           "checkout.guest.enabled",
-          true
+          DEFAULTS.checkout.guest.enabled
         ),
         requirePhone: resolveBooleanSetting(
           input.checkout?.guest?.requirePhone,
           "checkout.guest.requirePhone",
-          false
+          DEFAULTS.checkout.guest.requirePhone
         ),
       },
       underpaymentTolerancePercent: resolveNumberSetting(
         input.checkout?.underpaymentTolerancePercent,
         "checkout.underpaymentTolerancePercent",
-        10,
+        DEFAULTS.checkout.underpaymentTolerancePercent,
         { min: 0, max: 10, decimals: 1 }
       ),
       limits: {
         maxLines: resolveNumberSetting(
           input.checkout?.limits?.maxLines,
           "checkout.limits.maxLines",
-          CHECKOUT_INTENT_MAX_ITEMS,
+          DEFAULTS.checkout.limits.maxLines,
           { min: 1, max: CHECKOUT_INTENT_MAX_ITEMS }
         ),
         maxQuantityPerLine: resolveNumberSetting(
           input.checkout?.limits?.maxQuantityPerLine,
           "checkout.limits.maxQuantityPerLine",
-          CHECKOUT_INTENT_MAX_QUANTITY_PER_LINE,
+          DEFAULTS.checkout.limits.maxQuantityPerLine,
           { min: 1, max: CHECKOUT_INTENT_MAX_QUANTITY_PER_LINE }
         ),
       },
@@ -1184,7 +1258,7 @@ function resolveConduitSettings(
       rateMaxAgeMs: resolveNumberSetting(
         input.pricing?.rateMaxAgeMs,
         "pricing.rateMaxAgeMs",
-        300_000,
+        DEFAULTS.pricing.rateMaxAgeMs,
         { min: 30_000, max: 3_600_000 }
       ),
       rateSources: resolveRateSources(
@@ -1196,13 +1270,13 @@ function resolveConduitSettings(
       lowStockBuffer: resolveNumberSetting(
         input.inventory?.lowStockBuffer,
         "inventory.lowStockBuffer",
-        0,
+        DEFAULTS.inventory.lowStockBuffer,
         { min: 0, max: MAX_STOCK }
       ),
       lowStockWarning: resolveNumberSetting(
         input.inventory?.lowStockWarning,
         "inventory.lowStockWarning",
-        5,
+        DEFAULTS.inventory.lowStockWarning,
         { min: 0, max: MAX_STOCK }
       ),
     },
@@ -1213,14 +1287,14 @@ function resolveConduitSettings(
         products: resolveNumberSetting(
           input.browse?.pageSizes?.products,
           "browse.pageSizes.products",
-          MERCHANT_PAGE_SIZE,
-          { min: 1, max: 100 }
+          DEFAULTS.browse.pageSizes.products,
+          { min: 1, max: BROWSE_PAGE_SIZE_MAX }
         ),
         sellers: resolveNumberSetting(
           input.browse?.pageSizes?.sellers,
           "browse.pageSizes.sellers",
-          MERCHANT_PAGE_SIZE,
-          { min: 1, max: 100 }
+          DEFAULTS.browse.pageSizes.sellers,
+          { min: 1, max: BROWSE_PAGE_SIZE_MAX }
         ),
       },
     },
@@ -1238,7 +1312,7 @@ function resolveConduitSettings(
       maxAttachmentBytes: resolveNumberSetting(
         input.messages?.maxAttachmentBytes,
         "messages.maxAttachmentBytes",
-        MAX_PRIVATE_FILE_BYTES,
+        DEFAULTS.messages.maxAttachmentBytes,
         { min: 1024, max: MAX_PRIVATE_FILE_BYTES }
       ),
     },
@@ -1274,25 +1348,29 @@ function resolveCodeListSetting(
 ): string[] {
   if (value === undefined || value === null) return [...fallback]
   if (!Array.isArray(value) || value.length === 0) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} ${key} must be a non-empty list of ${allowedText}.`
+    return badSetting(
+      `${CONFIG_ERROR_PREFIX} ${key} must be a non-empty list of ${allowedText}.`,
+      [...fallback]
     )
   }
   const seen = new Set<string>()
   for (const [index, code] of (value as unknown[]).entries()) {
     if (typeof code !== "string" || !allowed(code)) {
-      throw new Error(
-        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be one of ${allowedText}, not ${JSON.stringify(code)}.`
+      badSetting(
+        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be one of ${allowedText}, not ${JSON.stringify(code)}.`,
+        undefined
       )
-    }
-    if (seen.has(code)) {
-      throw new Error(
-        `${CONFIG_ERROR_PREFIX} ${key} lists ${JSON.stringify(code)} twice.`
+    } else if (seen.has(code)) {
+      badSetting(
+        `${CONFIG_ERROR_PREFIX} ${key} lists ${JSON.stringify(code)} twice.`,
+        undefined
       )
+    } else {
+      seen.add(code)
     }
-    seen.add(code)
   }
-  return [...seen]
+  // Only reached with bad codes noted: the fallback keeps the rest checkable.
+  return seen.size > 0 ? [...seen] : [...fallback]
 }
 
 /** The `listing` block: each limit at or below its ceiling in core. */
@@ -1303,34 +1381,34 @@ function resolveListingSettings(
   const currencies = resolveCodeListSetting(
     input?.currencies,
     "listing.currencies",
-    supported,
+    DEFAULTS.listing.currencies,
     (code) => supported.includes(code),
     `the supported price currencies (${supported.join(", ")})`
   )
-  const fallbackCurrency = currencies.includes(DEFAULT_PRODUCT_PRICE_CURRENCY)
-    ? DEFAULT_PRODUCT_PRICE_CURRENCY
+  const fallbackCurrency = currencies.includes(DEFAULTS.listing.defaultCurrency)
+    ? DEFAULTS.listing.defaultCurrency
     : currencies[0]!
-  const defaultCurrency: unknown = input?.defaultCurrency ?? fallbackCurrency
-  if (
-    typeof defaultCurrency !== "string" ||
-    !currencies.includes(defaultCurrency)
-  ) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} listing.defaultCurrency must be one of listing.currencies (${currencies.join(", ")}), not ${JSON.stringify(defaultCurrency)}.`
-    )
-  }
+  const requestedCurrency: unknown = input?.defaultCurrency ?? fallbackCurrency
+  const defaultCurrency =
+    typeof requestedCurrency === "string" &&
+    currencies.includes(requestedCurrency)
+      ? requestedCurrency
+      : badSetting(
+          `${CONFIG_ERROR_PREFIX} listing.defaultCurrency must be one of listing.currencies (${currencies.join(", ")}), not ${JSON.stringify(requestedCurrency)}.`,
+          fallbackCurrency
+        )
 
   const tags = input?.tags
   const maxTags = resolveNumberSetting(
     tags?.max,
     "listing.tags.max",
-    MAX_PRODUCT_TAG_COUNT,
+    DEFAULTS.listing.tags.max,
     { min: 1, max: MAX_PRODUCT_TAG_COUNT }
   )
   const minTags = resolveNumberSetting(
     tags?.min,
     "listing.tags.min",
-    Math.min(MIN_PRODUCT_TAG_COUNT, maxTags),
+    Math.min(DEFAULTS.listing.tags.min, maxTags),
     { min: 0, max: maxTags }
   )
   // The suggested range defaults to 5-12, moved inside a narrower [min, max];
@@ -1339,13 +1417,13 @@ function resolveListingSettings(
   const recommendedMin = resolveNumberSetting(
     tags?.recommended?.min,
     "listing.tags.recommended.min",
-    within(RECOMMENDED_MIN_PRODUCT_TAG_COUNT),
+    within(DEFAULTS.listing.tags.recommended.min),
     { min: minTags, max: maxTags }
   )
   const recommendedMax = resolveNumberSetting(
     tags?.recommended?.max,
     "listing.tags.recommended.max",
-    Math.max(within(RECOMMENDED_MAX_PRODUCT_TAG_COUNT), recommendedMin),
+    Math.max(within(DEFAULTS.listing.tags.recommended.max), recommendedMin),
     { min: recommendedMin, max: maxTags }
   )
 
@@ -1359,7 +1437,7 @@ function resolveListingSettings(
       maxLength: resolveNumberSetting(
         tags?.maxLength,
         "listing.tags.maxLength",
-        MAX_PRODUCT_TAG_LENGTH,
+        DEFAULTS.listing.tags.maxLength,
         { min: 1, max: MAX_PRODUCT_TAG_LENGTH }
       ),
       recommended: { min: recommendedMin, max: recommendedMax },
@@ -1368,19 +1446,19 @@ function resolveListingSettings(
       maxAxes: resolveNumberSetting(
         variations?.maxAxes,
         "listing.variations.maxAxes",
-        MAX_PRODUCT_VARIATION_AXES,
+        DEFAULTS.listing.variations.maxAxes,
         { min: 1, max: MAX_PRODUCT_VARIATION_AXES }
       ),
       maxCombinations: resolveNumberSetting(
         variations?.maxCombinations,
         "listing.variations.maxCombinations",
-        MAX_PRODUCT_VARIATION_COUNT,
+        DEFAULTS.listing.variations.maxCombinations,
         { min: 1, max: MAX_PRODUCT_VARIATION_COUNT }
       ),
       maxValueLength: resolveNumberSetting(
         variations?.maxValueLength,
         "listing.variations.maxValueLength",
-        MAX_PRODUCT_VARIATION_VALUE_LENGTH,
+        DEFAULTS.listing.variations.maxValueLength,
         { min: 1, max: MAX_PRODUCT_VARIATION_VALUE_LENGTH }
       ),
     },
@@ -1391,7 +1469,8 @@ function resolveListingSettings(
 function resolveShippingSettings(
   input: ConduitSettingsInput["shipping"]
 ): ConduitConfig["shipping"] {
-  const locked: readonly string[] = LOCKED_BLOCKED_SHIPPING_COUNTRY_CODES
+  // The default is the locked countries, which every list must keep.
+  const locked = DEFAULTS.shipping.blockedCountries
   const blockedCountries = resolveCodeListSetting(
     input?.blockedCountries,
     "shipping.blockedCountries",
@@ -1401,9 +1480,11 @@ function resolveShippingSettings(
   )
   const missing = locked.filter((code) => !blockedCountries.includes(code))
   if (missing.length > 0) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} shipping.blockedCountries must keep the locked countries ${locked.join(" ")}; missing ${missing.join(" ")}. Add codes to block more; the locked ones can not be removed.`
+    badSetting(
+      `${CONFIG_ERROR_PREFIX} shipping.blockedCountries must keep the locked countries ${locked.join(" ")}; missing ${missing.join(" ")}. Add codes to block more; the locked ones can not be removed.`,
+      undefined
     )
+    blockedCountries.push(...missing)
   }
   const strict: readonly string[] = STRICT_ADDRESS_COUNTRY_CODES
   return {
@@ -1411,7 +1492,7 @@ function resolveShippingSettings(
     strictAddressCountries: resolveCodeListSetting(
       input?.strictAddressCountries,
       "shipping.strictAddressCountries",
-      strict,
+      DEFAULTS.shipping.strictAddressCountries,
       (code) => strict.includes(code),
       `the countries with postal data (${strict.join(", ")})`
     ),
@@ -1422,26 +1503,24 @@ function resolveShippingSettings(
 function resolveSearchSettings(
   input: ConduitSettingsInput["search"]
 ): ConduitConfig["search"] {
-  // One relay read returns at most this many profiles per relay.
-  const candidateCeiling = 24
   const accountCandidateLimit = resolveNumberSetting(
     input?.accountCandidateLimit,
     "search.accountCandidateLimit",
-    20,
-    { min: 1, max: candidateCeiling }
+    DEFAULTS.search.accountCandidateLimit,
+    { min: 1, max: ACCOUNT_SEARCH_CANDIDATE_MAX }
   )
   return {
     minRemoteQueryLength: resolveNumberSetting(
       input?.minRemoteQueryLength,
       "search.minRemoteQueryLength",
-      PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH,
+      DEFAULTS.search.minRemoteQueryLength,
       { min: PROFILE_SEARCH_MIN_NETWORK_QUERY_LENGTH, max: 10 }
     ),
     accountCandidateLimit,
     profileResults: resolveNumberSetting(
       input?.profileResults,
       "search.profileResults",
-      Math.min(ACCOUNT_SUGGESTION_LIMIT, accountCandidateLimit),
+      Math.min(DEFAULTS.search.profileResults, accountCandidateLimit),
       { min: 1, max: accountCandidateLimit }
     ),
   }
@@ -1455,7 +1534,7 @@ function resolveProfileMaxLength(
   return resolveNumberSetting(
     input.profile?.maxLengths?.[field],
     `profile.maxLengths.${field}`,
-    PROFILE_FIELD_MAX_LENGTHS[field],
+    DEFAULTS.profile.maxLengths[field],
     { min: 1, max: PROFILE_FIELD_MAX_LENGTHS[field] }
   )
 }
@@ -1465,77 +1544,84 @@ function resolveTipSettings(
   input: ConduitSettingsInput["tips"],
   storeName: string
 ): ConduitConfig["tips"] {
-  const enabled = resolveBooleanSetting(input?.enabled, "tips.enabled", false)
+  const enabled = resolveBooleanSetting(
+    input?.enabled,
+    "tips.enabled",
+    DEFAULTS.tips.enabled
+  )
   const rawAddress: unknown = input?.lightningAddress
-  const lightningAddress =
+  const addressUnset =
     rawAddress === undefined ||
     rawAddress === null ||
     (typeof rawAddress === "string" && !rawAddress.trim())
-      ? null
-      : typeof rawAddress === "string" && isValidLud16Address(rawAddress)
-        ? rawAddress.trim().toLowerCase()
-        : undefined
-  if (lightningAddress === undefined) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} tips.lightningAddress must be a Lightning address such as "tips@example.com", not ${JSON.stringify(rawAddress)}.`
-    )
-  }
+  const lightningAddress = addressUnset
+    ? DEFAULTS.tips.lightningAddress
+    : typeof rawAddress === "string" && isValidLud16Address(rawAddress)
+      ? rawAddress.trim().toLowerCase()
+      : badSetting(
+          `${CONFIG_ERROR_PREFIX} tips.lightningAddress must be a Lightning address such as "tips@example.com", not ${JSON.stringify(rawAddress)}.`,
+          null
+        )
   const rawPubkey: unknown = input?.recipientPubkey
-  const recipientPubkey =
+  const pubkeyUnset =
     rawPubkey === undefined || rawPubkey === null || rawPubkey === ""
-      ? null
-      : typeof rawPubkey === "string" && HEX_PUBKEY_PATTERN.test(rawPubkey)
-        ? rawPubkey
-        : undefined
-  if (recipientPubkey === undefined) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} tips.recipientPubkey must be a 64-character lowercase hex public key, not ${JSON.stringify(rawPubkey)}.`
+  const recipientPubkey = pubkeyUnset
+    ? DEFAULTS.tips.recipientPubkey
+    : typeof rawPubkey === "string" && HEX_PUBKEY_PATTERN.test(rawPubkey)
+      ? rawPubkey
+      : badSetting(
+          `${CONFIG_ERROR_PREFIX} tips.recipientPubkey must be a 64-character lowercase hex public key, not ${JSON.stringify(rawPubkey)}.`,
+          null
+        )
+  // The default follows the store name ("Supporting My Shop." by default).
+  const defaultMessage = `Supporting ${storeName}.`
+  const requestedMessage: unknown = input?.message ?? defaultMessage
+  const message =
+    typeof requestedMessage === "string" && requestedMessage.trim()
+      ? requestedMessage
+      : badSetting(
+          `${CONFIG_ERROR_PREFIX} tips.message must be a non-empty string, not ${JSON.stringify(requestedMessage)}.`,
+          defaultMessage
+        )
+  // A malformed address or key is reported above, not again as missing.
+  if (enabled && !lightningAddress && addressUnset) {
+    badSetting(
+      `${CONFIG_ERROR_PREFIX} tips.lightningAddress is required when tips.enabled is true: the Lightning address tips are paid to.`,
+      undefined
     )
   }
-  const message: unknown = input?.message ?? `Supporting ${storeName}.`
-  if (typeof message !== "string" || !message.trim()) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} tips.message must be a non-empty string, not ${JSON.stringify(message)}.`
+  if (enabled && !recipientPubkey && pubkeyUnset) {
+    badSetting(
+      `${CONFIG_ERROR_PREFIX} tips.recipientPubkey is required when tips.enabled is true: the Nostr public key of the tip recipient.`,
+      undefined
     )
   }
-  if (enabled && !lightningAddress) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} tips.lightningAddress is required when tips.enabled is true: the Lightning address tips are paid to.`
-    )
-  }
-  if (enabled && !recipientPubkey) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} tips.recipientPubkey is required when tips.enabled is true: the Nostr public key of the tip recipient.`
-    )
-  }
-  const tipCeiling = 100_000_000
   const minSats = resolveNumberSetting(
     input?.minSats,
     "tips.minSats",
-    PROJECT_TIP_MIN_SATS,
-    { min: 1, max: tipCeiling }
+    DEFAULTS.tips.minSats,
+    { min: 1, max: TIP_MAX_SATS }
   )
   // Unset, the default amounts at or above the minimum (or the minimum).
-  const defaultPresets = PROJECT_TIP_AMOUNTS_SATS.filter(
+  const defaultPresets = DEFAULTS.tips.presetsSats.filter(
     (amount) => amount >= minSats
   )
-  const presets: unknown =
-    input?.presetsSats ??
-    (defaultPresets.length > 0 ? defaultPresets : [minSats])
-  if (
-    !Array.isArray(presets) ||
-    presets.length === 0 ||
-    presets.length > 6 ||
-    new Set(presets).size !== presets.length
-  ) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} tips.presetsSats must list 1 to 6 different amounts, not ${JSON.stringify(presets)}.`
-    )
-  }
-  const presetsSats = (presets as unknown[]).map((amount, index) =>
-    resolveNumberSetting(amount ?? NaN, `tips.presetsSats[${index}]`, 0, {
+  const fallbackPresets = defaultPresets.length > 0 ? defaultPresets : [minSats]
+  const requestedPresets: unknown = input?.presetsSats ?? fallbackPresets
+  const presets: readonly unknown[] =
+    Array.isArray(requestedPresets) &&
+    requestedPresets.length > 0 &&
+    requestedPresets.length <= 6 &&
+    new Set(requestedPresets).size === requestedPresets.length
+      ? requestedPresets
+      : badSetting(
+          `${CONFIG_ERROR_PREFIX} tips.presetsSats must list 1 to 6 different amounts, not ${JSON.stringify(requestedPresets)}.`,
+          fallbackPresets
+        )
+  const presetsSats = presets.map((amount, index) =>
+    resolveNumberSetting(amount ?? NaN, `tips.presetsSats[${index}]`, minSats, {
       min: minSats,
-      max: tipCeiling,
+      max: TIP_MAX_SATS,
     })
   )
   return {
@@ -1582,31 +1668,140 @@ function resolveBuildInfo(input: ConduitConfigInput): ConduitConfig["build"] {
 function resolveRelayListSetting(value: unknown, key: string): string[] {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value)) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} ${key} must be a list of relay URLs (wss://...).`
+    return badSetting(
+      `${CONFIG_ERROR_PREFIX} ${key} must be a list of relay URLs (wss://...).`,
+      []
     )
   }
-  value.forEach((url: unknown, index) => {
-    if (typeof url !== "string" || !normalizeConfiguredRelayUrl(url)) {
-      throw new Error(
-        `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be a relay URL (wss://...), not ${JSON.stringify(url)}.`
+  const urls = (value as unknown[]).filter((url, index) => {
+    if (typeof url === "string" && normalizeConfiguredRelayUrl(url)) return true
+    return badSetting(
+      `${CONFIG_ERROR_PREFIX} ${key}[${index}] must be a relay URL (wss://...), not ${JSON.stringify(url)}.`,
+      false
+    )
+  }) as string[]
+  return uniqueRelayUrlsExcluding(urls)
+}
+
+/**
+ * The `advanced` block: each number within its range in
+ * `CONDUIT_ADVANCED_RANGES`, each key left out at its default. A key that is
+ * not one of the defaults' is a bad setting too (most likely misspelt).
+ */
+function resolveAdvancedSettings(input: unknown): ConduitConfig["advanced"] {
+  const ranges: Readonly<Record<string, ConduitNumberRange>> =
+    CONDUIT_ADVANCED_RANGES
+  const resolve = (value: unknown, fallback: unknown, key: string): unknown => {
+    if (typeof fallback === "number") {
+      return resolveNumberSetting(value, key, fallback, ranges[key]!)
+    }
+    if (Array.isArray(fallback)) {
+      if (value === undefined || value === null) return [...fallback]
+      if (!Array.isArray(value) || value.length < 1 || value.length > 5) {
+        return badSetting(
+          `${CONFIG_ERROR_PREFIX} ${key} must list 1 to 5 timeouts, not ${JSON.stringify(value)}.`,
+          [...fallback]
+        )
+      }
+      return value.map((item: unknown, index) =>
+        resolveNumberSetting(
+          item ?? NaN,
+          `${key}[${index}]`,
+          fallback[0],
+          ranges[key]!
+        )
       )
     }
-  })
-  return uniqueRelayUrlsExcluding(value as string[])
+    const defaults = fallback as Record<string, unknown>
+    const given: Record<string, unknown> =
+      value === undefined || value === null
+        ? {}
+        : typeof value === "object" && !Array.isArray(value)
+          ? (value as Record<string, unknown>)
+          : badSetting(
+              `${CONFIG_ERROR_PREFIX} ${key} must be an object with ${quotedList(Object.keys(defaults))}, not ${JSON.stringify(value)}.`,
+              {}
+            )
+    for (const name of Object.keys(given)) {
+      if (!(name in defaults)) {
+        badSetting(
+          `${CONFIG_ERROR_PREFIX} ${key}.${name} is not a setting; ${key} has ${quotedList(Object.keys(defaults))}.`,
+          undefined
+        )
+      }
+    }
+    return Object.fromEntries(
+      Object.entries(defaults).map(([name, child]) => [
+        name,
+        resolve(given[name], child, `${key}.${name}`),
+      ])
+    )
+  }
+  const advanced = resolve(
+    input,
+    DEFAULTS.advanced,
+    "advanced"
+  ) as ConduitConfig["advanced"]
+  const listings = advanced.outbox.listings
+  if (listings.maxRetryDelayMs < listings.retryDelayMs) {
+    badSetting(
+      `${CONFIG_ERROR_PREFIX} advanced.outbox.listings.maxRetryDelayMs must be at least advanced.outbox.listings.retryDelayMs (${listings.retryDelayMs}), not ${listings.maxRetryDelayMs}.`,
+      undefined
+    )
+  }
+  return advanced
 }
 
 /**
  * Turn an app's settings into the resolved configuration core reads. Pure:
- * no environment, no browser. Throws on settings core cannot run with.
+ * no environment, no browser. Throws on settings core cannot run with: one
+ * error naming every bad key (one message per line), or just that key's
+ * message when only one is bad.
  */
 export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
-  const network = input?.network
+  const outer = settingIssues
+  const issues: string[] = []
+  settingIssues = issues
+  try {
+    const resolved = resolveConduitConfig(input)
+    if (resolved && issues.length === 0) return resolved
+  } catch (error) {
+    // A throw not noted as a bad setting: report it with those that were.
+    if (issues.length === 0) throw error
+    issues.push(error instanceof Error ? error.message : String(error))
+  } finally {
+    settingIssues = outer
+  }
+  throw new Error(
+    issues.length === 1
+      ? issues[0]
+      : `${CONFIG_ERROR_PREFIX} ${issues.length} settings are invalid:\n${issues.join("\n")}`
+  )
+}
+
+function resolvePricingPolicy(
+  input: ConduitConfigInput
+): ConduitConfig["checkoutPricingPolicy"] {
+  return input.checkoutPricingPolicy === "invoice-historical-1pct-v1"
+    ? "invoice-historical-1pct-v1"
+    : "signed-v1"
+}
+
+/** The resolved config, or null (with the reason noted) when there is no default relay. */
+function resolveConduitConfig(input: ConduitConfigInput): ConduitConfig | null {
+  const network: Partial<ConduitNetworkConfigInput> = input?.network ?? {}
   const defaultRelay =
-    typeof network?.defaultRelay === "string"
+    typeof network.defaultRelay === "string"
       ? normalizeConfiguredRelayUrl(network.defaultRelay)
       : null
-  if (!network || !defaultRelay) throw new Error(DEFAULT_RELAY_REQUIRED_MESSAGE)
+  if (!defaultRelay) {
+    badSetting(DEFAULT_RELAY_REQUIRED_MESSAGE, undefined)
+    // Every relay list derives from the default relay; check the rest.
+    resolveLightningNetwork(input?.lightningNetwork)
+    resolveConduitSettings(input ?? {}, resolvePricingPolicy(input ?? {}))
+    resolveAdvancedSettings(input?.advanced)
+    return null
+  }
   const secondInboxRelay = resolveSecondInboxRelay(network.secondInboxRelay)
   const retiredRelayUrls = resolveRelayListSetting(
     network.retiredRelays,
@@ -1631,12 +1826,13 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
       pairingRelayUrls.length > 3 ||
       !pairingRelayUrls.every((url) => url.startsWith("wss://")))
   ) {
-    throw new Error(
-      `${CONFIG_ERROR_PREFIX} network.pairingRelays must list one to three wss:// relay URLs that are not retired, not ${JSON.stringify(network.pairingRelays)}.`
+    badSetting(
+      `${CONFIG_ERROR_PREFIX} network.pairingRelays must list one to three wss:// relay URLs that are not retired, not ${JSON.stringify(network.pairingRelays)}.`,
+      undefined
     )
   }
 
-  const registry: readonly AppRelayDefinition[] = network.appRelays ?? [
+  const defaultRegistry: readonly AppRelayDefinition[] = [
     {
       url: defaultRelay,
       fallbackName: "Default relay",
@@ -1648,10 +1844,13 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
       nip17Preset: true,
     },
   ]
+  let registry: readonly AppRelayDefinition[] =
+    network.appRelays ?? defaultRegistry
   for (const relay of registry) {
     if (!normalizeConfiguredRelayUrl(relay.url)) {
-      throw new Error(
-        `${CONFIG_ERROR_PREFIX} network.appRelays contains an invalid relay URL: ${JSON.stringify(relay.url)}`
+      registry = badSetting(
+        `${CONFIG_ERROR_PREFIX} network.appRelays contains an invalid relay URL: ${JSON.stringify(relay.url)}`,
+        defaultRegistry
       )
     }
   }
@@ -1662,14 +1861,18 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
   ): string[] => registry.filter(include).map((relay) => relay.url)
 
   const e2eMode = input.e2e?.mode ?? ""
-  const e2eRelayUrls = resolveE2eRelayIsolation(
-    e2eMode,
-    input.e2e?.relayUrl ?? ""
+  const e2eRelayUrls = settle(
+    () => resolveE2eRelayIsolation(e2eMode, input.e2e?.relayUrl ?? ""),
+    []
   )
-  const e2ePublicZapReceiptHints = resolveE2ePublicZapReceiptHints(
-    e2eMode,
-    e2eRelayUrls,
-    input.e2e?.publicZapReceiptHints ?? ""
+  const e2ePublicZapReceiptHints = settle(
+    () =>
+      resolveE2ePublicZapReceiptHints(
+        e2eMode,
+        e2eRelayUrls,
+        input.e2e?.publicZapReceiptHints ?? ""
+      ),
+    false
   )
 
   const additionalDefaultRelays = uniqueConfiguredRelayUrls(
@@ -1714,10 +1917,7 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
   const dmCompatibilityOrderRelayUrls = uniqueConfiguredRelayUrls(
     registryUrls((relay) => relay.privateInbox)
   ).filter((url) => commerceDmFallbackRelaySet.has(url))
-  const checkoutPricingPolicy: ConduitConfig["checkoutPricingPolicy"] =
-    input.checkoutPricingPolicy === "invoice-historical-1pct-v1"
-      ? "invoice-historical-1pct-v1"
-      : "signed-v1"
+  const checkoutPricingPolicy = resolvePricingPolicy(input)
   const settings = resolveConduitSettings(input, checkoutPricingPolicy)
   const dmCompatibilityOrderRoutingEnabled =
     resolveDmCompatibilityOrderRoutingEnabled({
@@ -1796,6 +1996,7 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
     },
     build: resolveBuildInfo(input),
     ...settings,
+    advanced: resolveAdvancedSettings(input.advanced),
   }
 
   return applyE2eRelayIsolation(
@@ -1855,6 +2056,7 @@ const CONDUIT_CONFIG_KEYS = Object.keys({
   messages: true,
   media: true,
   trust: true,
+  advanced: true,
 } satisfies Record<keyof ConduitConfig, true>) as (keyof ConduitConfig)[]
 
 function notConfiguredError(key: string): Error {
@@ -2012,6 +2214,11 @@ export interface ConduitAppEnv {
    */
   settings?: ConduitSettingsInput
   /**
+   * Integrator tuning (`ConduitConfigInput.advanced`), written in the app's
+   * code and passed through as it is. Default: none (core's values).
+   */
+  advanced?: ConduitConfigInput["advanced"]
+  /**
    * The relays, written in the app's config file; the environment's relay
    * variables are added to them (see `conduitAppConfigInput`). Default:
    * none, so VITE_DEFAULT_RELAY_URL must name the default relay.
@@ -2104,6 +2311,7 @@ export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
     media: blossomServerUrl
       ? { ...env.settings?.media, fallbackServer: blossomServerUrl }
       : env.settings?.media,
+    advanced: env.advanced,
   }
 }
 

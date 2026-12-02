@@ -1458,8 +1458,10 @@ export async function fetchSignedEventsFanoutDetailed(
         const result = await fetchEventsFromRelay(
           relayUrl,
           filter,
-          options.connectTimeoutMs ?? 4_000,
-          options.fetchTimeoutMs ?? 8_000,
+          options.connectTimeoutMs ??
+            config.advanced.relays.publicRead.connectTimeoutMs,
+          options.fetchTimeoutMs ??
+            config.advanced.relays.publicRead.fetchTimeoutMs,
           connections,
           {
             ...options,

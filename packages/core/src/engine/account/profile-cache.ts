@@ -17,6 +17,7 @@ import {
   retainStrongestCachedProfileRow,
   type SelectedProfileContext,
 } from "../../protocol/identity/profile-frontier"
+import { config } from "../../config"
 
 /**
  * Atomically retain the kind-0 winner against the row current at commit time.
@@ -33,7 +34,10 @@ async function retainStrongestCachedProfiles(
     new Set(candidates.map((candidate) => candidate.pubkey))
   )
   return retainStrongestCachedProfilesTransaction(
-    { reduceCachedProfileRows },
+    {
+      reduceCachedProfileRows,
+      cacheLimit: config.advanced.identity.profileCacheLimit,
+    },
     candidates,
     pubkeys
   )

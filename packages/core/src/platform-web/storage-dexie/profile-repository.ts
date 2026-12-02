@@ -9,11 +9,12 @@ import { readAuthSession } from "../storage/auth-session-store"
 import { readRetainedInboxProjections } from "./commerce-inbox-store"
 import { db, type ProfileFrontierRow } from "./database"
 
-/** Profiles kept when the cache is pruned. */
+// Profiles kept when the cache is pruned: the caller's `cacheLimit`
+// (`advanced.identity.profileCacheLimit`), else this. Pruning runs after a
+// write leaves more rows than the limit plus PROFILE_CACHE_PRUNE_SLACK, so
+// once per 500 new profiles rather than on every write.
 const PROFILE_CACHE_LIMIT = 5_000
-// Pruning runs after a write leaves more rows than this, so once per 500 new
-// profiles rather than on every write.
-const PROFILE_CACHE_PRUNE_AT = 5_500
+const PROFILE_CACHE_PRUNE_SLACK = 500
 
 /**
  * Each account's stored profile, by pubkey (see `readStoredProfiles`): a
@@ -154,11 +155,14 @@ export async function retainStrongestCachedProfilesTransaction(
       candidates: readonly CachedProfile[],
       currentRows: readonly (CachedProfile | undefined)[]
     ) => CachedProfileRetentionResult & { updates: CachedProfile[] }
+    /** Profiles kept when the cache is pruned. Default PROFILE_CACHE_LIMIT. */
+    cacheLimit?: number
   },
   candidates: readonly CachedProfile[],
   pubkeys: string[]
 ) {
   const { reduceCachedProfileRows } = helpers
+  const cacheLimit = helpers.cacheLimit ?? PROFILE_CACHE_LIMIT
   let cachedProfiles = 0
   const retained = await db.transaction(
     "rw",
@@ -181,9 +185,9 @@ export async function retainStrongestCachedProfilesTransaction(
       return { rows, displacedPubkeys }
     }
   )
-  if (cachedProfiles > PROFILE_CACHE_PRUNE_AT) {
+  if (cachedProfiles > cacheLimit + PROFILE_CACHE_PRUNE_SLACK) {
     // The write has committed; a failed prune is left for the next write.
-    await pruneCachedProfiles().catch(() => undefined)
+    await pruneCachedProfiles(cacheLimit).catch(() => undefined)
   }
   return retained
 }
@@ -215,16 +219,16 @@ async function readOpenReceivedOrderBuyers(
 }
 
 /**
- * Keep PROFILE_CACHE_LIMIT profiles and delete the rest, in one transaction.
+ * Keep `cacheLimit` profiles and delete the rest, in one transaction.
  * Never deleted, and counted first: the signed-in account's profile, both
  * parties to every order lifecycle not completed or cancelled, and the buyer
  * of every open order the signed-in seller received. The rows left are the
  * newest others by `cachedAt` (when the stored kind-0 was last fetched or
- * seen again). A prune so ends at the limit, below PROFILE_CACHE_PRUNE_AT,
+ * seen again). A prune so ends at the limit, below the pruning threshold,
  * unless the never-deleted rows alone pass the limit; then only they remain.
  * A deleted row's signed kind-0 id and time stay in `profileFrontiers`.
  */
-async function pruneCachedProfiles(): Promise<void> {
+async function pruneCachedProfiles(cacheLimit: number): Promise<void> {
   // Session, order and profile pubkeys are all lowercase hex.
   const kept = new Set<string>()
   const ownPubkey = readAuthSession()?.userPubkey
@@ -246,7 +250,7 @@ async function pruneCachedProfiles(): Promise<void> {
         .orderBy("cachedAt")
         .reverse()
         .primaryKeys()
-      if (newestFirst.length <= PROFILE_CACHE_LIMIT) return
+      if (newestFirst.length <= cacheLimit) return
       await db.orderLifecycles
         .where("phase")
         .noneOf(["completed", "cancelled"])
@@ -257,8 +261,7 @@ async function pruneCachedProfiles(): Promise<void> {
       // The kept rows take their places first; the newest others fill the
       // rest of the limit.
       let room =
-        PROFILE_CACHE_LIMIT -
-        newestFirst.filter((pubkey) => kept.has(pubkey)).length
+        cacheLimit - newestFirst.filter((pubkey) => kept.has(pubkey)).length
       const pruned = newestFirst.filter(
         (pubkey) => !kept.has(pubkey) && room-- <= 0
       )

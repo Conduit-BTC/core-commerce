@@ -3,8 +3,8 @@ import type { SignedPublicNostrEvent } from "../kernel/signed-event"
 
 export const MAX_STORED_STOCK_DECISIONS = 500
 
-/** The largest stock count a listing or the seller's inventory holds. */
-export const MAX_STOCK = 2_147_483_647
+/** The largest stock count a listing or the seller's inventory holds (a ceiling in ../limits). */
+export { MAX_STOCK } from "../limits"
 
 export type ProductStockDecisionKind = "applied" | "declined" | "unpublished"
 
