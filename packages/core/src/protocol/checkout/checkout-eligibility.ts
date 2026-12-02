@@ -24,6 +24,7 @@ import {
   getShippingCheckoutState,
   isFastCheckoutEligible,
   isFastCheckoutInputPending,
+  isLowStockOrderFirst,
   type ShippingCheckoutState,
 } from "./checkout-validation"
 import type { MerchantPaymentProfileState } from "./merchant-payment-readiness"
@@ -62,6 +63,11 @@ interface CheckoutEligibilityInput {
   merchantTrust: { profileEvidenceState: MerchantPaymentProfileState }
   checkoutShippingCost: CheckoutShippingCostSummary
   payNowOffered: boolean
+  /**
+   * The shop's `inventory.lowStockBuffer`, or 0 when order first is not
+   * offered (paying at checkout then stays as it is). Default 0.
+   */
+  lowStockBuffer?: number
 }
 
 export type CheckoutEligibility = ReturnType<typeof deriveCheckoutEligibility>
@@ -93,6 +99,7 @@ export function deriveCheckoutEligibility(input: CheckoutEligibilityInput) {
     merchantTrust,
     checkoutShippingCost,
     payNowOffered,
+    lowStockBuffer = 0,
   } = input
   const { shipping, isShippingCheckout, isGuestCheckout } = form
   const destinationEligibility = !isShippingCheckout
@@ -169,6 +176,7 @@ export function deriveCheckoutEligibility(input: CheckoutEligibilityInput) {
     shippingState: shippingCheckoutState,
     shippingPriced: checkoutShippingCost.status !== "manual",
     addressValidForDirectPayment: currentAddressValidity.canDirectPay,
+    lowStockOrderFirst: isLowStockOrderFirst(checkoutItems, lowStockBuffer),
   }
   // Paying at checkout is one of the two flows. When the app does not offer
   // it (`payNowOffered` false) none of the eligibility values below is ever

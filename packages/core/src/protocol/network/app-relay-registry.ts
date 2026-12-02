@@ -129,6 +129,21 @@ export interface ConduitConfig {
       /** Whether a guest must give a phone number as well as an email. */
       requirePhone: boolean
     }
+    /**
+     * How far, in percent (0 to 10), a fiat-priced order line's sats quote
+     * may trail its conversion at the seller's current rate.
+     */
+    underpaymentTolerancePercent: number
+  }
+  pricing: {
+    /** How old an exchange rate may be for pricing, in milliseconds. */
+    rateMaxAgeMs: number
+  }
+  inventory: {
+    /** Checkout sends the order first when a purchase leaves fewer units; 0 is off. */
+    lowStockBuffer: number
+    /** The seller app warns at or below this many units; 0 is off. */
+    lowStockWarning: number
   }
   tips: {
     /** Whether the apps show the "Leave a Tip" entry. */

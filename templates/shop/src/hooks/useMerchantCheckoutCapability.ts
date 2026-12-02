@@ -84,7 +84,12 @@ export function useMerchantCheckoutCapability(input: {
     items.length > 0 ? getCartCostSummary(items, shopperPricing.quote) : null
   const pricingIntent =
     items.length > 0
-      ? buildCheckoutPricingIntent(items, shopperPricing.quote)
+      ? buildCheckoutPricingIntent(
+          items,
+          shopperPricing.quote,
+          Date.now(),
+          config.pricing.rateMaxAgeMs
+        )
       : null
   const isAllDigital = Boolean(
     items.length && items.every((item) => item.format === "digital")

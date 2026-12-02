@@ -7,8 +7,8 @@ import {
   DISPLAY_STORAGE_KEY,
   HISTORICAL_STORAGE_KEY,
   BTC_USD_DISPLAY_RATE_QUERY_KEY,
-  BTC_USD_RATE_STALE_MS,
-  BTC_USD_RATE_REFRESH_INTERVAL_MS,
+  getBtcUsdRateStaleMs,
+  getBtcUsdRateRefreshIntervalMs,
   parseEnvRate,
   getBtcUsdRateQueryKey,
   fetchBtcUsdRate,
@@ -48,12 +48,12 @@ function useRateQuery(displayOnly: boolean) {
     },
     initialData: stored ?? undefined,
     initialDataUpdatedAt: stored?.fetchedAt,
-    staleTime: env ? Number.POSITIVE_INFINITY : BTC_USD_RATE_STALE_MS,
+    staleTime: env ? Number.POSITIVE_INFINITY : getBtcUsdRateStaleMs(),
     gcTime: 30 * 60_000,
     refetchOnMount: true,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    refetchInterval: env ? false : BTC_USD_RATE_REFRESH_INTERVAL_MS,
+    refetchInterval: env ? false : getBtcUsdRateRefreshIntervalMs(),
   })
 }
 

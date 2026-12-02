@@ -6,6 +6,7 @@ import type {
   MerchantPaymentVerificationResult,
 } from "../../protocol/orders/merchant-payment-verification"
 import type { OrderSchema } from "../../protocol/orders/order-schema"
+import { getOrderPolicyShipping } from "../../protocol/orders/order-price-binding"
 import type { PricingRateInput } from "../../protocol/pricing"
 import { getProductsByIds } from "../catalog/commerce"
 import { publishMerchantAcceptedInventory } from "./fulfilment/acceptance-publication"
@@ -32,9 +33,10 @@ import {
  * it accepts the order as Confirm payment does: the price check at the
  * seller's current rate (never the buyer's price), stock set aside once, the
  * accepted listing published; no `accepted` message. A listing publish that
- * cannot finish stays saved for "Retry acceptance publication". Returns why
- * acceptance refused the order, or null once it is accepted. Throws when the
- * session changed, which is not a refusal.
+ * cannot finish stays saved for "Retry acceptance publication". An order
+ * whose shipping the seller's shipping policy does not price is left for the
+ * seller. Returns why acceptance refused the order, or null once it is
+ * accepted. Throws when the session changed, which is not a refusal.
  */
 export async function acceptMerchantOrderForWalletPayment(
   input: MerchantOrderAcceptanceSession & {
@@ -52,6 +54,9 @@ export async function acceptMerchantOrderForWalletPayment(
     authenticatedPubkey: input.authenticatedPubkey,
     shouldContinue: input.shouldContinue,
   }
+  // The buyer's shipping figure is not a price the seller set.
+  const shipping = getOrderPolicyShipping(input.order)
+  if (shipping.status === "unpriced") return shipping.reason
   try {
     // Every listing of the order, read as the Orders screen reads them, so a
     // newer revision is seen here too; acceptance reads none again.

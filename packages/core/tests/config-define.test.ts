@@ -141,7 +141,7 @@ describe("store settings", () => {
   const merchantB = "0123456789abcdef".repeat(4)
   type StoreSettings = Pick<
     ReturnType<typeof defineConduitConfig>,
-    "app" | "catalog" | "checkout" | "tips"
+    "app" | "catalog" | "checkout" | "tips" | "pricing" | "inventory"
   >
 
   test("every setting has a neutral default", () => {
@@ -158,6 +158,7 @@ describe("store settings", () => {
       checkout: {
         flows: ["pay_now", "order_first"],
         guest: { enabled: true, requirePhone: false },
+        underpaymentTolerancePercent: 10,
       },
       tips: {
         enabled: false,
@@ -165,6 +166,8 @@ describe("store settings", () => {
         recipientPubkey: null,
         message: "Supporting My Shop.",
       },
+      pricing: { rateMaxAgeMs: 300_000 },
+      inventory: { lowStockBuffer: 0, lowStockWarning: 5 },
     }
     for (const resolved of [
       defineConduitConfig({ network }),
@@ -174,6 +177,8 @@ describe("store settings", () => {
         catalog: {},
         checkout: { guest: {} },
         tips: {},
+        pricing: {},
+        inventory: {},
       }),
       firstParty(),
       firstParty({ settings: {} }),
@@ -183,6 +188,8 @@ describe("store settings", () => {
         catalog: resolved.catalog,
         checkout: resolved.checkout,
         tips: resolved.tips,
+        pricing: resolved.pricing,
+        inventory: resolved.inventory,
       }).toEqual(expected)
     }
   })
@@ -197,8 +204,11 @@ describe("store settings", () => {
       checkout: {
         flows: ["order_first", "order_first"],
         guest: { enabled: false, requirePhone: true },
+        underpaymentTolerancePercent: 2.5,
       },
       tips: { enabled: false },
+      pricing: { rateMaxAgeMs: 60_000 },
+      inventory: { lowStockBuffer: 3, lowStockWarning: 0 },
     } as const
     const expected: StoreSettings = {
       app: {
@@ -217,6 +227,7 @@ describe("store settings", () => {
       checkout: {
         flows: ["order_first"],
         guest: { enabled: false, requirePhone: true },
+        underpaymentTolerancePercent: 2.5,
       },
       tips: {
         enabled: false,
@@ -224,6 +235,8 @@ describe("store settings", () => {
         recipientPubkey: null,
         message: "Supporting Corner Shop.",
       },
+      pricing: { rateMaxAgeMs: 60_000 },
+      inventory: { lowStockBuffer: 3, lowStockWarning: 0 },
     }
     const pick = (
       resolved: ReturnType<typeof defineConduitConfig>
@@ -232,6 +245,8 @@ describe("store settings", () => {
       catalog: resolved.catalog,
       checkout: resolved.checkout,
       tips: resolved.tips,
+      pricing: resolved.pricing,
+      inventory: resolved.inventory,
     })
     expect(pick(defineConduitConfig({ network, ...settings }))).toEqual(
       expected
@@ -334,6 +349,57 @@ describe("store settings", () => {
         `@conduit/core config: ${key} must be true or false`
       )
     }
+  })
+
+  test("issue 80: the tolerance, rate age and stock settings throw out of range, naming the key and the range; never clamped", () => {
+    const define = (settings: unknown) =>
+      defineConduitConfig({
+        network,
+        ...(settings as Partial<Parameters<typeof defineConduitConfig>[0]>),
+      })
+    const tolerance = (value: unknown) =>
+      define({ checkout: { underpaymentTolerancePercent: value } }).checkout
+        .underpaymentTolerancePercent
+    expect(tolerance(0)).toBe(0)
+    expect(tolerance(10)).toBe(10)
+    expect(tolerance(0.7)).toBe(0.7)
+    for (const value of [-0.1, 10.1, 11, 2.55, Number.NaN, "5"]) {
+      expect(() => tolerance(value)).toThrow(
+        `@conduit/core config: checkout.underpaymentTolerancePercent must be a number with at most one decimal from 0 to 10, not ${JSON.stringify(value)}.`
+      )
+    }
+    const age = (value: unknown) =>
+      define({ pricing: { rateMaxAgeMs: value } }).pricing.rateMaxAgeMs
+    expect(age(30_000)).toBe(30_000)
+    expect(age(3_600_000)).toBe(3_600_000)
+    for (const value of [29_999, 3_600_001, 60_000.5, "300000"]) {
+      expect(() => age(value)).toThrow(
+        `@conduit/core config: pricing.rateMaxAgeMs must be a whole number from 30000 to 3600000, not ${JSON.stringify(value)}.`
+      )
+    }
+    for (const key of ["lowStockBuffer", "lowStockWarning"] as const) {
+      const stock = (value: unknown) =>
+        define({ inventory: { [key]: value } }).inventory[key]
+      expect(stock(0)).toBe(0)
+      expect(stock(2_147_483_647)).toBe(2_147_483_647)
+      for (const value of [-1, 1.5, 2_147_483_648]) {
+        expect(() => stock(value)).toThrow(
+          `@conduit/core config: inventory.${key} must be a whole number from 0 to 2147483647, not ${JSON.stringify(value)}.`
+        )
+      }
+    }
+    // The first-party preset passes the new groups through too.
+    expect(
+      firstParty({
+        settings: {
+          pricing: { rateMaxAgeMs: 45_000 },
+          inventory: { lowStockBuffer: 2 },
+        },
+      })
+    ).toMatchObject({
+      pricing: { rateMaxAgeMs: 45_000 },
+      inventory: { lowStockBuffer: 2, lowStockWarning: 5 },
+    })
   })
 })
 

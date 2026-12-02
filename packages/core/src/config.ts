@@ -12,6 +12,7 @@ import { HEX_64 as HEX_PUBKEY_PATTERN } from "./protocol/kernel/hex"
 import { normalizePubkey } from "./protocol/kernel/pubkey"
 import { isValidLud16Address } from "./protocol/checkout/lightning-invoice"
 import { normalizeRepositoryUrl } from "./protocol/kernel/format"
+import { MAX_STOCK } from "./protocol/catalog/product-stock"
 
 // Configuration for @conduit/core.
 //
@@ -25,9 +26,9 @@ import { normalizeRepositoryUrl } from "./protocol/kernel/format"
 // relays instead.
 //
 // The store settings (`ConduitSettingsInput`: store name and links, catalog,
-// checkout, tips and their recipient) are plain values an app writes in code,
-// not environment variables. Each has a neutral default, so an app passes
-// only the ones it changes.
+// checkout, tips and their recipient, pricing, inventory) are plain values an
+// app writes in code, not environment variables. Each has a neutral default,
+// so an app passes only the ones it changes.
 
 export {
   APP_RELAY_REGISTRY_VERSION,
@@ -503,6 +504,46 @@ export interface ConduitSettingsInput {
        */
       requirePhone?: boolean
     }
+    /**
+     * The seller's allowance for exchange-rate movement on a fiat-priced
+     * order, in percent: a line's sats quote may trail its conversion at the
+     * seller's current rate by at most this much. Used by order acceptance,
+     * the automatic paid check and the invoice suggestion, so the seller
+     * app's value governs them. 0: the order must cover the current price
+     * exactly. Sats-priced lines always need their exact listed price.
+     * Default 10; 0 to 10, a whole number or one decimal (2.5).
+     */
+    underpaymentTolerancePercent?: number
+  }
+  pricing?: {
+    /**
+     * How old an exchange rate may be before prices converted with it are
+     * stale, in milliseconds: checkout's quote (pay now refuses a stale one),
+     * the seller's price checks (an older rate counts as none) and the prices
+     * shown. The rate is fetched again at 80% of this age (at least every
+     * 15 s). A shop and its seller app should use the same value.
+     * Default 300000 (5 minutes); 30000 (30 s) to 3600000 (1 hour), whole
+     * milliseconds.
+     */
+    rateMaxAgeMs?: number
+  }
+  inventory?: {
+    /**
+     * Shop: when a purchase would leave a listing with fewer units than
+     * this (stock after the purchase < buffer), checkout does not take
+     * payment for that seller's order and sends it first ("Send order"); the
+     * buyer reads "Few left: the seller confirms this order first.". Listings
+     * without a stock count never trigger it. Only when "order_first" is in
+     * `checkout.flows`; otherwise paying at checkout stays as it is.
+     * Default 0 (off); a whole number from 0 to 2147483647.
+     */
+    lowStockBuffer?: number
+    /**
+     * Seller app: the Products page marks a listing "<n> left" as a warning
+     * at or below this many units. 0: no low-stock warning (sold out is
+     * still shown). Default 5; a whole number from 0 to 2147483647.
+     */
+    lowStockWarning?: number
   }
   tips?: {
     /**
@@ -664,6 +705,37 @@ function resolveBooleanSetting(
   return value
 }
 
+/**
+ * A number setting in [min, max]: whole, or with at most `decimals` decimal
+ * places. Unset is the fallback; any other value out of range throws, never
+ * clamped.
+ */
+function resolveNumberSetting(
+  value: unknown,
+  key: string,
+  fallback: number,
+  { min, max, decimals = 0 }: { min: number; max: number; decimals?: number }
+): number {
+  if (value === undefined || value === null) return fallback
+  const scaled = typeof value === "number" ? value * 10 ** decimals : NaN
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < min ||
+    value > max ||
+    Math.abs(scaled - Math.round(scaled)) > 1e-9
+  ) {
+    const kind =
+      decimals === 0
+        ? "a whole number"
+        : `a number with at most ${decimals === 1 ? "one decimal" : `${decimals} decimals`}`
+    throw new Error(
+      `${CONFIG_ERROR_PREFIX} ${key} must be ${kind} from ${min} to ${max}, not ${JSON.stringify(value)}.`
+    )
+  }
+  return value
+}
+
 /** An http(s) origin setting: unset or "" is null; anything else must parse. */
 function resolveOriginSetting(value: unknown, key: string): string | null {
   if (value === undefined || value === null) return null
@@ -741,7 +813,10 @@ function clientTagFromName(name: string): string {
 
 function resolveConduitSettings(
   input: ConduitSettingsInput
-): Pick<ConduitConfig, "app" | "catalog" | "checkout" | "tips"> {
+): Pick<
+  ConduitConfig,
+  "app" | "catalog" | "checkout" | "tips" | "pricing" | "inventory"
+> {
   const name: unknown = input.app?.name ?? "My Shop"
   if (typeof name !== "string" || !name.trim()) {
     throw new Error(
@@ -843,8 +918,36 @@ function resolveConduitSettings(
           false
         ),
       },
+      underpaymentTolerancePercent: resolveNumberSetting(
+        input.checkout?.underpaymentTolerancePercent,
+        "checkout.underpaymentTolerancePercent",
+        10,
+        { min: 0, max: 10, decimals: 1 }
+      ),
     },
     tips: resolveTipSettings(input.tips, name.trim()),
+    pricing: {
+      rateMaxAgeMs: resolveNumberSetting(
+        input.pricing?.rateMaxAgeMs,
+        "pricing.rateMaxAgeMs",
+        300_000,
+        { min: 30_000, max: 3_600_000 }
+      ),
+    },
+    inventory: {
+      lowStockBuffer: resolveNumberSetting(
+        input.inventory?.lowStockBuffer,
+        "inventory.lowStockBuffer",
+        0,
+        { min: 0, max: MAX_STOCK }
+      ),
+      lowStockWarning: resolveNumberSetting(
+        input.inventory?.lowStockWarning,
+        "inventory.lowStockWarning",
+        5,
+        { min: 0, max: MAX_STOCK }
+      ),
+    },
   }
 }
 
@@ -1140,6 +1243,8 @@ const CONDUIT_CONFIG_KEYS = Object.keys({
   catalog: true,
   checkout: true,
   tips: true,
+  pricing: true,
+  inventory: true,
 } satisfies Record<keyof ConduitConfig, true>) as (keyof ConduitConfig)[]
 
 function notConfiguredError(key: string): Error {
@@ -1353,6 +1458,8 @@ export function conduitAppConfigInput(env: ConduitAppEnv): ConduitConfigInput {
     catalog: env.settings?.catalog,
     checkout: env.settings?.checkout,
     tips: env.settings?.tips,
+    pricing: env.settings?.pricing,
+    inventory: env.settings?.inventory,
   }
 }
 

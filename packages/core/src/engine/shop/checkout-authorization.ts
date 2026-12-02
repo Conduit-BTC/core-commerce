@@ -1,3 +1,4 @@
+import { config } from "../../config"
 import {
   getCartCommerceFingerprint,
   getCartProductAvailability,
@@ -14,6 +15,10 @@ import type {
   CheckoutProductFulfillmentResolver,
   CheckoutShippingOptionReader,
 } from "../../protocol/checkout/checkout-authorization"
+import {
+  isLowStockOrderFirst,
+  LOW_STOCK_ORDER_FIRST_REASON,
+} from "../../protocol/checkout/checkout-validation"
 import type { PricingRateInput } from "../../protocol/pricing"
 import {
   getCartShippingOptionCoordinates,
@@ -23,6 +28,16 @@ import {
   hasCurrentShippingPolicyEvidence,
   type ParsedShippingOption,
 } from "../../protocol/shipping/shipping-option"
+
+/**
+ * The shop's low-stock buffer (`inventory.lowStockBuffer`) where order first
+ * is offered; 0 (off) where it is not, so paying at checkout stays.
+ */
+export function getCheckoutLowStockBuffer(): number {
+  return config.checkout.flows.includes("order_first")
+    ? config.inventory.lowStockBuffer
+    : 0
+}
 
 /**
  * Rebuilds one checkout snapshot from authoritative 30402 and 30406 reads.
@@ -92,6 +107,15 @@ export async function authorizeCurrentCheckoutItems(input: {
     )
   ) {
     return { status: "changed" }
+  }
+  // As with shipping that cannot be verified below: paying at checkout stops
+  // and order first goes on, here when the fresh stock would fall below the
+  // shop's low-stock buffer. The seller confirms the order first.
+  if (
+    input.mode === "direct_payment" &&
+    isLowStockOrderFirst(refreshedRawItems, getCheckoutLowStockBuffer())
+  ) {
+    throw new Error(LOW_STOCK_ORDER_FIRST_REASON)
   }
 
   const shippingCoordinates =

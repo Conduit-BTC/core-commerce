@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react"
+import { config } from "../config"
 import { CHECKOUT_PRICE_REFRESH_TIMEOUT_MS } from "../engine/shop/checkout-session/index"
 import type { CartItem } from "../protocol/cart/cart-model"
 import type { CheckoutPricingRefreshState } from "../protocol/checkout/checkout-eligibility"
@@ -22,16 +23,23 @@ export function useCheckoutPricingPreview(
   checkoutItems: CartItem[],
   btcUsdRate: PricingRateInput
 ) {
-  const staleAt = getCheckoutQuoteStaleAt(btcUsdRate)
+  const maxAgeMs = config.pricing.rateMaxAgeMs
+  const staleAt = getCheckoutQuoteStaleAt(btcUsdRate, maxAgeMs)
   const boundaries = useMemo(
     () => (staleAt === null ? [] : [staleAt]),
     [staleAt]
   )
   const quoteClock = useTimeBoundaryNow(boundaries)
   return useMemo(
-    () => buildCheckoutPricingIntent(checkoutItems, btcUsdRate, Date.now()),
+    () =>
+      buildCheckoutPricingIntent(
+        checkoutItems,
+        btcUsdRate,
+        Date.now(),
+        maxAgeMs
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- quoteClock advances when the quote expires
-    [btcUsdRate, checkoutItems, quoteClock]
+    [btcUsdRate, checkoutItems, maxAgeMs, quoteClock]
   )
 }
 
@@ -98,7 +106,8 @@ export function useCheckoutPriceRefresh(
         const next = buildCheckoutPricingIntent(
           checkoutItems,
           refetched,
-          Date.now()
+          Date.now(),
+          config.pricing.rateMaxAgeMs
         )
         setPricingRefreshFailedAt(next.status === "ok" ? null : Date.now())
       } catch {

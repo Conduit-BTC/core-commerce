@@ -115,7 +115,11 @@ function MarketProjectTipEntry({ className }: { className?: string }) {
         if (
           next &&
           !rateQuery.isFetching &&
-          !isPricingRateQuoteFresh(rateQuery.data)
+          !isPricingRateQuoteFresh(
+            rateQuery.data,
+            Date.now(),
+            config.pricing.rateMaxAgeMs
+          )
         ) {
           void rateQuery.refetch()
         }

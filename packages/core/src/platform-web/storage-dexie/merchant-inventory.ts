@@ -10,8 +10,8 @@ import {
   isValidSignedPublicNostrEvent,
   type SignedPublicNostrEvent,
 } from "../../protocol/kernel"
+import { MAX_STOCK } from "../../protocol/catalog/product-stock"
 
-const MAX_STOCK = 2_147_483_647
 const HEX_ID = /^[0-9a-f]{64}$/
 type Method = "ordinary"
 type Draft = NonNullable<MerchantInventoryPublicationJob["draft"]>
