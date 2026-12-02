@@ -19,6 +19,20 @@ function requireDefaultRelay(mode: string): void {
   }
 }
 
+// The same loopback rule core applies to VITE_E2E_RELAY_URL: ws:// on
+// 127.0.0.1, localhost or [::1], any port or path.
+function isLoopbackRelay(relay: string | undefined): boolean {
+  try {
+    const url = new URL(relay ?? "")
+    return (
+      url.protocol === "ws:" &&
+      ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
+    )
+  } catch {
+    return false
+  }
+}
+
 // Mock mode is for testing: what it publishes (test listings, orders) must
 // stay on a local relay, never reach the public default relay. Mock mode
 // changes payments, not relay routing, so it requires VITE_E2E_RELAY_URL
@@ -26,7 +40,7 @@ function requireDefaultRelay(mode: string): void {
 function requireLocalRelayInMockMode(mode: string): void {
   if (mode !== "mock") return
   const relay = loadEnv(mode, process.cwd(), "VITE_").VITE_E2E_RELAY_URL?.trim()
-  if (!relay || !/^ws:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(relay)) {
+  if (!isLoopbackRelay(relay)) {
     throw new Error(
       "Mock mode needs a local relay so test data never reaches a public relay: run `bun scripts/local-relay.ts` and set VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 in .env.mock.local."
     )
