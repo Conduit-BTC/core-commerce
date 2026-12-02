@@ -34,7 +34,9 @@ describe("each template ships its generated project's lockfile", () => {
       const path = join(repo, spec.standalone, LOCKFILE)
       expect(existsSync(path)).toBe(true)
       const text = readFileSync(path, "utf8")
-      const lock = Bun.JSONC.parse(text) as Lockfile
+      // bun.lock is JSON with trailing commas; Bun.JSONC is not in the Bun
+      // CI runs (1.3.5), so drop the trailing commas and parse it as JSON.
+      const lock = JSON.parse(text.replace(/,(\s*[}\]])/g, "$1")) as Lockfile
       const manifest = standaloneManifest(spec)
 
       // The project itself, with no workspaces of the repository.
