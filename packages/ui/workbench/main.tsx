@@ -32,8 +32,9 @@ import { Controls, FormExample, Overlays, Settings } from "./Controls"
 import { Foundations } from "./Reference"
 import "@conduit/ui/styles/site.css"
 import "./styles.css"
+import { WORKBENCH_THEME_KEYS } from "./theme-keys"
 
-initializeTheme()
+initializeTheme(WORKBENCH_THEME_KEYS)
 const sections = [
   ["commerce", "Commerce"],
   ["foundations", "Foundations"],
