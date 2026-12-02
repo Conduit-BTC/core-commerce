@@ -19,7 +19,7 @@ import {
   type ProductImageUploadPhase,
   type ProductImageUploadTarget,
 } from "@conduit-markets/core"
-import { useBrand } from "../brand"
+import { getMediaFallbackLinksFor, useBrand } from "../brand"
 import { Badge } from "./Badge"
 import { Button } from "./Button"
 import { Input } from "./Input"
@@ -137,7 +137,13 @@ export function ProductImageUrlCollectionField({
   uploadScopeId = id,
   networkSettingsHref = "/network",
 }: ProductImageUrlCollectionFieldProps) {
-  const { mediaFallbackLinks } = useBrand()
+  const { mediaFallbackLinks: brandFallbackLinks } = useBrand()
+  // The brand's provider links describe one server: name it only when it is
+  // the server uploads go to (an operator may set another Blossom server).
+  const mediaFallbackLinks = getMediaFallbackLinksFor(
+    brandFallbackLinks,
+    config.media.fallbackServer
+  )
   const inputRefs = useRef<Array<HTMLInputElement | null>>([])
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const uploadButtonRef = useRef<HTMLButtonElement | null>(null)

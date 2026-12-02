@@ -308,6 +308,48 @@ describe("shipping countries", () => {
       "unknown_country"
     )
   })
+
+  it("an empty strictAddressCountries turns the strict checks off (Devin, #95)", () => {
+    const resolved = defineConduitConfig({
+      network: { defaultRelay: "wss://relay.example.com" },
+      shipping: { strictAddressCountries: [] },
+    })
+    expect(resolved.shipping.strictAddressCountries).toEqual([])
+    expect(
+      validateAddressConsistency(
+        {
+          name: "Ada Lovelace",
+          street: "10 Downing Street",
+          city: "London",
+          postalCode: "12345",
+          country: "GB",
+        },
+        resolved.shipping
+      ).issues
+    ).toEqual([])
+  })
+})
+
+describe("shipping origins and the store's blocked destinations (Devin, #95)", () => {
+  it("a country the store blocks as a destination can still be the origin", async () => {
+    const { shippingCountryOptions, shippingOriginCountryOptions } =
+      await import("../templates/sell/src/components/ShippingPolicyPreview")
+    useSettings({
+      shipping: {
+        // The locked codes stay; the store adds its own country.
+        blockedCountries: [
+          ..."AF BY CU ER HT IR KP RU SD SS SY TM UA YE".split(" "),
+          "US",
+        ],
+      },
+    })
+    const codes = (options: { value: string }[]) =>
+      options.map((option) => option.value)
+    expect(codes(shippingCountryOptions())).not.toContain("US")
+    expect(codes(shippingOriginCountryOptions())).toContain("US")
+    // The locked list is never an origin either.
+    expect(codes(shippingOriginCountryOptions())).not.toContain("KP")
+  })
 })
 
 describe("search.minRemoteQueryLength", () => {

@@ -12,6 +12,22 @@ import { Combobox, Input, InputWithSuffix, Label } from "@conduit-markets/ui"
 import { ShippingWeightInput } from "./ShippingWeightInput"
 
 /** The countries the shipping editors offer: not the store's blocked ones. */
+/**
+ * Origin choices: where parcels leave from. Every shippable country,
+ * including ones the store blocks as destinations (a store may ship only
+ * abroad from its own country); the locked list is never shippable.
+ */
+export function shippingOriginCountryOptions(): {
+  value: string
+  label: string
+}[] {
+  return shippingCountriesExcept([]).map(({ code, name }) => ({
+    value: code,
+    label: name,
+  }))
+}
+
+/** Destination choices: shippable countries minus the store's blocked ones. */
 export function shippingCountryOptions(): { value: string; label: string }[] {
   return shippingCountriesExcept(config.shipping.blockedCountries).map(
     ({ code, name }) => ({ value: code, label: name })
