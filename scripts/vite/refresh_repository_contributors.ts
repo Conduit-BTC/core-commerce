@@ -1,6 +1,21 @@
 import { writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
-import { fetchRepositoryContributorSnapshot } from "./repository_contributors"
+// Refreshes the generated contributor snapshot for one repository:
+//   bun scripts/vite/refresh_repository_contributors.ts <owner/name>
+// (`bun run contributors:refresh` names Conduit's, the repository Conduit's
+// apps list on their About page).
+import {
+  fetchRepositoryContributorSnapshot,
+  type GitHubRepositoryName,
+} from "./repository_contributors"
+
+const repository = process.argv[2]?.trim()
+if (!repository || !/^[\w.-]+\/[\w.-]+$/.test(repository)) {
+  console.error(
+    "usage: bun scripts/vite/refresh_repository_contributors.ts <owner/name>"
+  )
+  process.exit(1)
+}
 
 async function readGitHubToken(): Promise<string> {
   const configuredToken =
@@ -21,7 +36,10 @@ async function readGitHubToken(): Promise<string> {
 }
 
 const token = await readGitHubToken()
-const snapshot = await fetchRepositoryContributorSnapshot({ token })
+const snapshot = await fetchRepositoryContributorSnapshot({
+  token,
+  repository: repository as GitHubRepositoryName,
+})
 const targetPath = fileURLToPath(
   new URL("./repository_contributors.generated.json", import.meta.url)
 )

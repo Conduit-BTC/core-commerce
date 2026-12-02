@@ -4,8 +4,6 @@ import type { Plugin } from "vite"
 const CONTRIBUTOR_MODULE_ID = "virtual:conduit-repository-contributors"
 const RESOLVED_CONTRIBUTOR_MODULE_ID = `\0${CONTRIBUTOR_MODULE_ID}`
 const GITHUB_GRAPHQL_URL = "https://api.github.com/graphql"
-const GITHUB_REPOSITORY_OWNER = "Conduit-BTC"
-const GITHUB_REPOSITORY_NAME = "conduit-mono"
 const CONTRIBUTOR_REFRESH_TIMEOUT_MS = 15_000
 const PULL_REQUESTS_PER_PAGE = 50
 const COMMITS_PER_PAGE = 100
@@ -66,7 +64,28 @@ type MutableContributor = Omit<RepositoryContributor, "commits"> & {
   commitIds: Set<string>
 }
 
+/** A GitHub repository, "owner/name". */
+export type GitHubRepositoryName = `${string}/${string}`
+
+function repositoryParts(repository: GitHubRepositoryName): {
+  owner: string
+  repo: string
+} {
+  const [owner, repo, ...rest] = repository.split("/")
+  if (!owner || !repo || rest.length) {
+    throw new Error(
+      `Contributor repository must be "owner/name", not ${JSON.stringify(repository)}`
+    )
+  }
+  return { owner, repo }
+}
+
 interface LoadRepositoryContributorSnapshotOptions {
+  /**
+   * The repository whose contributors the About page lists. None: the page
+   * shows its "unavailable" state, with no request and no snapshot.
+   */
+  repository?: GitHubRepositoryName | null
   fetchImpl?: typeof fetch
   generatedAt?: string
   token?: string | null
@@ -300,13 +319,16 @@ async function loadRemainingPullRequestCommits({
   contributor,
   fetchImpl,
   token,
+  repository,
 }: {
   pullRequestNumber: number
   cursor: string
   contributor: MutableContributor
   fetchImpl: typeof fetch
   token: string
+  repository: GitHubRepositoryName
 }): Promise<void> {
+  const { owner, repo } = repositoryParts(repository)
   let nextCursor: string | null = cursor
 
   while (nextCursor) {
@@ -315,8 +337,8 @@ async function loadRemainingPullRequestCommits({
       token,
       PULL_REQUEST_COMMITS_QUERY,
       {
-        owner: GITHUB_REPOSITORY_OWNER,
-        repo: GITHUB_REPOSITORY_NAME,
+        owner,
+        repo,
         number: pullRequestNumber,
         cursor: nextCursor,
         commitsPerPage: COMMITS_PER_PAGE,
@@ -352,17 +374,21 @@ export async function fetchRepositoryContributorSnapshot({
   fetchImpl = fetch,
   generatedAt = new Date().toISOString(),
   token,
-}: Required<Pick<LoadRepositoryContributorSnapshotOptions, "token">> &
-  Omit<
-    LoadRepositoryContributorSnapshotOptions,
-    "token" | "fallbackSnapshot" | "now"
-  >): Promise<RepositoryContributorSnapshot> {
+  repository: repositoryName,
+}: {
+  token: string | null
+  repository: GitHubRepositoryName
+} & Omit<
+  LoadRepositoryContributorSnapshotOptions,
+  "token" | "repository" | "fallbackSnapshot" | "now"
+>): Promise<RepositoryContributorSnapshot> {
   if (!token) {
     throw new Error(
       "A GitHub token is required to refresh contributor activity"
     )
   }
 
+  const { owner, repo } = repositoryParts(repositoryName)
   const contributors = new Map<string, MutableContributor>()
   let cursor: string | null = null
   let sourceRevision: string | null = null
@@ -373,8 +399,8 @@ export async function fetchRepositoryContributorSnapshot({
       token,
       PULL_REQUEST_ACTIVITY_QUERY,
       {
-        owner: GITHUB_REPOSITORY_OWNER,
-        repo: GITHUB_REPOSITORY_NAME,
+        owner,
+        repo,
         cursor,
         pullRequestsPerPage: PULL_REQUESTS_PER_PAGE,
         commitsPerPage: COMMITS_PER_PAGE,
@@ -418,6 +444,7 @@ export async function fetchRepositoryContributorSnapshot({
           contributor,
           fetchImpl,
           token,
+          repository: repositoryName,
         })
       }
     }
@@ -522,13 +549,16 @@ export async function loadRepositoryContributorSnapshot({
     null,
   fallbackSnapshot = generatedSnapshot,
   now = new Date(),
+  repository = null,
 }: LoadRepositoryContributorSnapshotOptions = {}): Promise<RepositoryContributorSnapshot> {
+  if (!repository) return unavailableSnapshot()
   if (token) {
     try {
       return await fetchRepositoryContributorSnapshot({
         fetchImpl,
         generatedAt,
         token,
+        repository,
       })
     } catch {
       // Continue to the bounded generated fallback.
@@ -542,7 +572,16 @@ export async function loadRepositoryContributorSnapshot({
     : unavailableSnapshot()
 }
 
-export function createRepositoryContributorsPlugin(): Plugin {
+/**
+ * The About page's contributor list for `repository` ("owner/name"): read
+ * from GitHub at build time with GITHUB_TOKEN or GH_TOKEN, else the
+ * generated snapshot beside this file (`bun run contributors:refresh` writes
+ * it for Conduit's repository, the one Conduit's apps name). No repository:
+ * the page shows its "unavailable" state.
+ */
+export function createRepositoryContributorsPlugin(
+  repository: GitHubRepositoryName | null = null
+): Plugin {
   let snapshotPromise: Promise<RepositoryContributorSnapshot> | null = null
 
   return {
@@ -554,9 +593,12 @@ export function createRepositoryContributorsPlugin(): Plugin {
     async load(id) {
       if (id !== RESOLVED_CONTRIBUTOR_MODULE_ID) return null
 
-      snapshotPromise ??= loadRepositoryContributorSnapshot()
+      snapshotPromise ??= loadRepositoryContributorSnapshot({ repository })
       const snapshot = await snapshotPromise
-      if (snapshot.status === "unavailable") {
+      // No repository named: nothing to refresh, nothing to warn about.
+      if (!repository) {
+        // The About page shows its "unavailable" state.
+      } else if (snapshot.status === "unavailable") {
         this.warn(
           "Repository contributor activity could not be refreshed and the generated fallback is invalid; the About page will show an unavailable state."
         )

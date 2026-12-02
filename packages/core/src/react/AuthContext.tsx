@@ -7,11 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import {
-  CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS,
-  CLAVE_PUSH_RELAY,
-  config,
-} from "../config"
+import { config } from "../config"
 import {
   prepareLocalKeyImport,
   pasteLocalKeyFromClipboard,
@@ -174,15 +170,6 @@ const INTERACTIVE_INJECTION_WAIT_MS = 2_000
 const RESTORE_INJECTION_WAIT_MS = 1_000
 
 const AuthContext = createContext<AuthContextValue | null>(null)
-/**
- * Nostr Connect pairing relays (two to three). Clave's push relay leads so a
- * backgrounded iOS signer still receives later requests; the app retains this
- * set for the session.
- */
-const NOSTR_CONNECT_RELAYS = [
-  CLAVE_PUSH_RELAY,
-  ...CANONICAL_CORE_PUBLIC_FALLBACK_RELAYS.slice(0, 2),
-]
 const NO_SIGNER_CAPABILITIES: AuthSignerCapabilities = {
   signEvent: false,
   nip44: false,
@@ -836,15 +823,21 @@ export function AuthProvider({
                   })
                 : null
               : nip46Flow === "nostrconnect"
-                ? await pairRemoteSignerFromNostrConnect(NOSTR_CONNECT_RELAYS, {
-                    signal: options.pairingSignal,
-                    onNostrConnectUri: (uri) => {
-                      if (attemptIsCurrent()) setNostrConnectUri(uri)
-                    },
-                    onAuthUrl,
-                    onAdapterInvalidated: handleRemoteSignerAdapterInvalidated,
-                    clientMetadata: signerClientMetadata,
-                  })
+                ? await pairRemoteSignerFromNostrConnect(
+                    // The configured pairing relays (network.pairingRelays;
+                    // the local relay under E2E isolation).
+                    config.pairingRelayUrls,
+                    {
+                      signal: options.pairingSignal,
+                      onNostrConnectUri: (uri) => {
+                        if (attemptIsCurrent()) setNostrConnectUri(uri)
+                      },
+                      onAuthUrl,
+                      onAdapterInvalidated:
+                        handleRemoteSignerAdapterInvalidated,
+                      clientMetadata: signerClientMetadata,
+                    }
+                  )
                 : options.bunkerUri
                   ? await pairRemoteSigner(options.bunkerUri, {
                       signal: options.pairingSignal,

@@ -2,6 +2,7 @@ import {
   normalizeFiatRates,
   type BtcUsdRateQuote,
 } from "../../protocol/pricing/index"
+import type { PricingRateSourceId } from "../../protocol/network/app-relay-registry"
 
 const MEMPOOL_PRICE_URL = "https://mempool.space/api/v1/prices"
 const COINBASE_SPOT_URL = "https://api.coinbase.com/v2/prices/BTC-USD/spot"
@@ -20,6 +21,11 @@ type TrustedPricingRateOptions = {
   fetchImpl?: typeof fetch
   nowMs?: () => number
   timeoutMs?: number
+  /**
+   * The sources this feed may ask (setting `pricing.rateSources`), each in
+   * its fixed order. Default: all of this feed's.
+   */
+  sources?: readonly PricingRateSourceId[]
 }
 
 function normalizeRequiredCurrencies(currencies: readonly string[]): string[] {
@@ -145,7 +151,8 @@ async function fetchFiatUsdRates(
   quote: BtcUsdRateQuote,
   fetchImpl: typeof fetch,
   timeoutMs: number,
-  desiredCurrencies: readonly string[]
+  desiredCurrencies: readonly string[],
+  allowed: (source: PricingRateSourceId) => boolean
 ): Promise<BtcUsdRateQuote> {
   const rates: FiatUsdRates = { ...quote.fiatUsdRates }
   const sources: NonNullable<BtcUsdRateQuote["fiatSources"]> = {
@@ -157,6 +164,7 @@ async function fetchFiatUsdRates(
     { url: EXCHANGE_RATE_USD_URL, source: "exchange-rate-api" },
   ] as const
   for (const provider of providers) {
+    if (!allowed(provider.source)) continue
     try {
       const json = await fetchJsonRecord(provider.url, fetchImpl, timeoutMs)
       const rawRates =
@@ -211,12 +219,24 @@ export async function fetchTrustedPricingRateQuote(
     ...requiredCurrencies,
     ...(options.preferredFiatCurrencies ?? []),
   ])
-  let quote: BtcUsdRateQuote
-  try {
-    quote = await fetchMempoolQuote(fetchImpl, timeoutMs, fetchedAt)
-  } catch {
-    quote = await fetchCoinbaseQuote(fetchImpl, timeoutMs, fetchedAt)
+  const allowed = (source: PricingRateSourceId) =>
+    !options.sources || options.sources.includes(source)
+  const bitcoinSources = [
+    { source: "mempool", fetchQuote: fetchMempoolQuote },
+    { source: "coinbase", fetchQuote: fetchCoinbaseQuote },
+  ] as const
+  let quote: BtcUsdRateQuote | null = null
+  let lastError: unknown = new Error("BTC/USD pricing is unavailable.")
+  for (const { source, fetchQuote } of bitcoinSources) {
+    if (!allowed(source)) continue
+    try {
+      quote = await fetchQuote(fetchImpl, timeoutMs, fetchedAt)
+      break
+    } catch (error) {
+      lastError = error
+    }
   }
+  if (!quote) throw lastError
 
   if (
     options.includeFiatRates === true ||
@@ -226,7 +246,8 @@ export async function fetchTrustedPricingRateQuote(
       quote,
       fetchImpl,
       timeoutMs,
-      desiredCurrencies
+      desiredCurrencies,
+      allowed
     )
   }
   if (!hasRequiredRates(quote.fiatUsdRates, requiredCurrencies)) {

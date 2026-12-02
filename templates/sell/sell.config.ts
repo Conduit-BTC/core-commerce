@@ -13,9 +13,13 @@
 // ("<name> Market") and links to this app's address; this app recognises the
 // notice only when its name, client tag and addresses match.
 //
-// The relays, the Lightning network and other deployment values are not here:
-// they come from the environment (.env), see src/env.ts.
-import type { ConduitSettingsInput } from "@conduit/core/config"
+// The relays are at the end (`network`); the environment (.env, see
+// src/env.ts) may replace the default relay. The Lightning network and other
+// deployment values are not here: they come from the environment.
+import type {
+  ConduitAppNetworkInput,
+  ConduitSettingsInput,
+} from "@conduit/core/config"
 import type { UiBrand } from "@conduit/ui"
 
 const settings: ConduitSettingsInput = {
@@ -42,6 +46,11 @@ const settings: ConduitSettingsInput = {
     // Left out, it is the store name in lowercase with "-" between words
     // ("my-shop").
     clientTag: "my-shop",
+    // The page "Report a Bug" opens, such as
+    // "https://github.com/you/your-shop/issues/new" (the report's details
+    // are added as GitHub issue-form fields). null: the source repository's
+    // new-issue page when VITE_SOURCE_URL names one, otherwise no link.
+    bugReportUrl: null,
   },
   checkout: {
     // How far, in percent, the sats a buyer quoted for a fiat-priced item
@@ -59,6 +68,19 @@ const settings: ConduitSettingsInput = {
     // again at 80% of this age. 30000 (30 s) to 3600000 (1 hour). Use the
     // same value as your shop.
     rateMaxAgeMs: 300_000,
+    // The public exchange-rate services the app may ask, each only when the
+    // ones before it fail. BTC/USD: "mempool" (mempool.space), "coinbase",
+    // "kraken"; fiat per USD: "frankfurter", "exchange-rate-api"
+    // (open.er-api.com), "floatrates", "ecb". Keep "mempool" or "coinbase".
+    rateSources: [
+      "mempool",
+      "coinbase",
+      "kraken",
+      "frankfurter",
+      "exchange-rate-api",
+      "floatrates",
+      "ecb",
+    ],
   },
   inventory: {
     // The Products page marks a listing "<n> left" as a warning at or below
@@ -79,9 +101,34 @@ const settings: ConduitSettingsInput = {
     // out, as here, it is "Supporting <app.name>.".
     // message: "Supporting My Shop.",
   },
+  media: {
+    // The Blossom media server uploads (product images, files sent in
+    // messages) use when the uploader has chosen none of their own; the app
+    // says so first and never adds it to their list. An https origin.
+    // VITE_BLOSSOM_SERVER_URL replaces it. null: an uploader must add a
+    // media server first. nostr.build runs this free public one.
+    fallbackServer: "https://blossom.nostr.build",
+  },
+  trust: {
+    // A trust-signals service the shop asks about sellers; this app does
+    // not use it. null: none.
+    verifyUrl: null,
+  },
 }
 
 export default settings
+
+// The relays. Every relay role (reading, publishing, private inboxes, zap
+// receipts, remote-signer pairing) uses the default relay unless you list
+// more: see ConduitNetworkConfigInput in @conduit/core/config for appRelays,
+// zapRelays, pairingRelays and the rest. VITE_DEFAULT_RELAY_URL in .env
+// replaces the default relay.
+export const network: ConduitAppNetworkInput = {
+  // One wss:// relay URL. A seller who has no private inbox gets one here,
+  // so buyers' orders and messages reach them on it: it must accept NIP-17
+  // private messages. Use the same relay as your shop.
+  defaultRelay: "wss://relay.conduit.market",
+}
 
 // The brand: what the shared components show that is not a store setting
 // above. Neutral in this template; src/main.tsx passes it to the components

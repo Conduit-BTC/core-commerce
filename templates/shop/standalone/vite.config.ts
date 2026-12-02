@@ -2,15 +2,18 @@ import { defineConfig, loadEnv, type Plugin } from "vite"
 import react from "@vitejs/plugin-react-swc"
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite"
 import { createThemeBootstrapScript } from "./src/ui/theme/definitions.ts"
-import shopSettings, { brand } from "./shop.config.ts"
+import shopSettings, { brand, network } from "./shop.config.ts"
 
 // The default relay is required: buyers and merchants reach each other
-// through it. Read from .env (see .env.example) or the process environment.
+// through it. It is network.defaultRelay in shop.config.ts;
+// VITE_DEFAULT_RELAY_URL (.env or the process environment) replaces it.
 function requireDefaultRelay(mode: string): void {
-  const relay = loadEnv(mode, process.cwd(), "VITE_").VITE_DEFAULT_RELAY_URL
-  if (!relay?.trim().startsWith("wss://")) {
+  const relay =
+    loadEnv(mode, process.cwd(), "VITE_").VITE_DEFAULT_RELAY_URL?.trim() ||
+    network.defaultRelay?.trim()
+  if (!relay?.startsWith("wss://")) {
     throw new Error(
-      "VITE_DEFAULT_RELAY_URL is not set. Copy .env.example to .env and set it to one relay URL (wss://...)."
+      "No default relay: set network.defaultRelay in shop.config.ts (or VITE_DEFAULT_RELAY_URL in .env) to one relay URL (wss://...)."
     )
   }
 }

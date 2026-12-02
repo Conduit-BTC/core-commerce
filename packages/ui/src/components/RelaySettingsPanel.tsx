@@ -28,7 +28,6 @@ import {
   config,
   areAccountNetworkRelayRowsReorderEquivalent,
   baselineRolesFromRows,
-  CANONICAL_APP_RELAY_DEFINITIONS,
   desiredRolesFromRows,
   hasUnpublishedRelayRoleChanges,
   isAccountNetworkRelayCommerceRelevant,
@@ -2203,14 +2202,13 @@ function NetworkReviewSection({
   )
 }
 
-const SECONDARY_APP_RELAY_URL = CANONICAL_APP_RELAY_DEFINITIONS.find(
-  (relay) => relay.operator === "ditto"
-)?.url
-
 function AppRelayRow({ row }: { row: AccountNetworkRelayRowView }) {
-  const qualificationNote = CANONICAL_APP_RELAY_DEFINITIONS.find(
+  // The app's relay registry (network.appRelays): the relay's note, and
+  // whether it is marked as the secondary relay.
+  const definition = config.appRelayDefinitions.find(
     (relay) => relay.url === row.url
-  )?.qualificationNote
+  )
+  const qualificationNote = definition?.qualificationNote
   const uses = [
     row.readEnabled ? "Read" : null,
     !row.readEnabled &&
@@ -2227,9 +2225,7 @@ function AppRelayRow({ row }: { row: AccountNetworkRelayRowView }) {
         <RelayIndicator row={row} />
         <RelayIdentity
           row={row}
-          urlAnnotation={
-            row.url === SECONDARY_APP_RELAY_URL ? "Secondary relay" : undefined
-          }
+          urlAnnotation={definition?.secondary ? "Secondary relay" : undefined}
         />
       </div>
       {uses.length > 0 ? (

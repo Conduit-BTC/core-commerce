@@ -329,12 +329,23 @@ export function MediaServerPreferencesSection({
           </ol>
         ) : (
           <div className="mt-3 rounded-[var(--radius-md)] border border-dashed border-[var(--border)] px-3 py-4 text-sm leading-6 text-[var(--text-secondary)]">
-            No media server preference is saved locally. Later {config.app.name}{" "}
-            media upload will visibly default to{" "}
-            <span className="font-mono text-[var(--text-primary)]">
-              https://blossom.nostr.build
-            </span>
-            . {config.app.name} will not add or publish that fallback for you.
+            {config.media.fallbackServer ? (
+              <>
+                No media server preference is saved locally. Later{" "}
+                {config.app.name} media upload will visibly default to{" "}
+                <span className="font-mono text-[var(--text-primary)]">
+                  {config.media.fallbackServer}
+                </span>
+                . {config.app.name} will not add or publish that fallback for
+                you.
+              </>
+            ) : (
+              <>
+                No media server preference is saved locally. Add a media server
+                below before uploading images or files: {config.app.name} has no
+                fallback server.
+              </>
+            )}
           </div>
         )}
       </PreferenceSectionBody>

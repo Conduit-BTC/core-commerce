@@ -68,7 +68,10 @@ export function parseEnvRate(): BtcUsdRateQuote | null {
 
 /** Current public observations are claims; historical verification is separate. */
 function fetchCurrentPublicRate(): Promise<BtcUsdRateQuote> {
-  return fetchCommonPricingRateQuote({ includeFiatRates: true })
+  return fetchCommonPricingRateQuote({
+    includeFiatRates: true,
+    sources: config.pricing.rateSources,
+  })
 }
 
 export function getBtcUsdRateQueryKey() {
@@ -82,7 +85,10 @@ export async function fetchBtcUsdRate(): Promise<BtcUsdRateQuote> {
     return fetchCurrentPublicRate()
   const env = parseEnvRate()
   if (env) return env
-  return fetchTrustedPricingRateQuote({ includeFiatRates: true })
+  return fetchTrustedPricingRateQuote({
+    includeFiatRates: true,
+    sources: config.pricing.rateSources,
+  })
 }
 
 /** Estimates only: this feed never supplies checkout pricing authority. */

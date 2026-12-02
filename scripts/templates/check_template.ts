@@ -4,7 +4,9 @@
 // forbidden reference in the project's own files, the vendored core or the
 // built bundle, and on any visible Conduit branding in the project's files,
 // the vendored core or the built bundle (the brand scan: BRAND_ALLOWED in
-// template_project.ts lists the code names it lets through).
+// template_project.ts lists the code names it lets through; the default relay,
+// TEMPLATE_DEFAULT_RELAY, only in the config file and the bundle; none of
+// Conduit's other hosts and keys, CONDUIT_VALUES, anywhere).
 //
 // The project installs from the lockfile it is generated with
 // (templates/<id>/standalone/bun.lock) with --frozen-lockfile, so a new
@@ -38,6 +40,8 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import {
   BRAND_ALLOWED,
+  CONDUIT_VALUES,
+  TEMPLATE_DEFAULT_RELAY,
   findBrandMentions,
   findForbidden,
   findVendorEscapes,
@@ -115,7 +119,12 @@ function bundleBrandHits(project: string): string[] {
   const hits: string[] = []
   for (const path of bundleFiles(join(project, "dist"))) {
     let rest = readFileSync(path, "utf8")
-    for (const [pattern] of BRAND_ALLOWED) rest = rest.replace(pattern, "")
+    // The bundle inlines the config file, and with it the default relay.
+    for (const [pattern] of [...BRAND_ALLOWED, TEMPLATE_DEFAULT_RELAY])
+      rest = rest.replace(pattern, "")
+    for (const value of CONDUIT_VALUES)
+      if (rest.includes(value))
+        hits.push(`${path.slice(project.length + 1)}: ${value}`)
     for (const match of rest.matchAll(/conduit/gi))
       hits.push(
         `${path.slice(project.length + 1)}: ...${rest
@@ -188,7 +197,10 @@ for (const spec of specs) {
     console.error(`template:check failed. Project: ${project}`)
     process.exit(1)
   }
-  const brand = [...findBrandMentions(project), ...bundleBrandHits(project)]
+  const brand = [
+    ...findBrandMentions(project, spec.configFile),
+    ...bundleBrandHits(project),
+  ]
   if (brand.length) {
     console.error(
       `\nConduit branding (${brand.length} lines):\n  ${brand.join("\n  ")}`

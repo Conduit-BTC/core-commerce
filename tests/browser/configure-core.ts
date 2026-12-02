@@ -9,7 +9,10 @@
 // Vite only replaces direct property access (import.meta.env.VITE_FOO), so
 // each variable is named in full.
 import { configureConduitApp } from "../../packages/core/src/config"
-import conduitSettings from "../../conduit/sell/sell.config"
+import conduitSettings, {
+  network as conduitNetwork,
+  sellerApp as conduitSellerApp,
+} from "../../conduit/sell/sell.config"
 import conduitCuratedSellers from "../../conduit/shop/src/data/market-merchants.json"
 
 export const conduitConfig = configureConduitApp({
@@ -18,7 +21,7 @@ export const conduitConfig = configureConduitApp({
   e2ePublicZapReceiptHints:
     import.meta.env.VITE_E2E_PUBLIC_ZAP_RECEIPT_HINTS ?? "",
   relayUrl: import.meta.env.VITE_RELAY_URL ?? "",
-  // The default relay. Unset, the first-party apps use relay.conduit.market.
+  // The default relay. Unset, Conduit's (network.defaultRelay below).
   defaultRelayUrl: import.meta.env.VITE_DEFAULT_RELAY_URL ?? "",
   secondInboxRelayUrl: import.meta.env.VITE_SECOND_INBOX_RELAY_URL ?? "",
   defaultRelays: import.meta.env.VITE_DEFAULT_RELAYS ?? "",
@@ -34,7 +37,9 @@ export const conduitConfig = configureConduitApp({
   nip89MerchantPubkey: import.meta.env.VITE_NIP89_MERCHANT_PUBKEY ?? "",
   nip89MarketDTag: import.meta.env.VITE_NIP89_MARKET_D_TAG ?? "",
   nip89MerchantDTag:
-    import.meta.env.VITE_NIP89_MERCHANT_D_TAG || "conduit-merchant",
+    import.meta.env.VITE_NIP89_MERCHANT_D_TAG ||
+    conduitSellerApp.nip89HandlerDTag ||
+    "",
   checkoutPricingPolicy: import.meta.env.VITE_CHECKOUT_PRICING_POLICY ?? "",
   runtimeHostname:
     typeof window === "undefined" ? null : window.location.hostname,
@@ -46,5 +51,9 @@ export const conduitConfig = configureConduitApp({
   settings: {
     app: conduitSettings.app,
     catalog: { curatedMerchantPubkeys: conduitCuratedSellers },
+    media: conduitSettings.media,
+    trust: conduitSettings.trust,
   },
+  // Conduit's relays, as its apps pass them.
+  network: conduitNetwork,
 })

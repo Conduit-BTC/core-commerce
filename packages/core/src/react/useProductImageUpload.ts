@@ -7,6 +7,7 @@ import {
   useState,
 } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { config } from "../config"
 import type { AccountSigner } from "../engine/ports/nostr-event-signer"
 import { useAuth, type AuthMethod } from "./AuthContext"
 import { readMediaServerPreferences } from "../engine/account/media-server-preferences"
@@ -275,6 +276,7 @@ export function useProductImageUpload(): ProductImageUploadController {
     resolution: query.data,
     localDraft,
     signerAvailable,
+    fallbackServer: config.media.fallbackServer,
   })
   const performUploadFile = useCallback(
     async (
@@ -321,6 +323,7 @@ export function useProductImageUpload(): ProductImageUploadController {
         resolution: resolutionRef.current,
         localDraft: readLocalProductImageServerDraft(activeOwner),
         signerAvailable: true,
+        fallbackServer: config.media.fallbackServer,
       })
       if (
         !sameTarget(request.target, latestTarget) ||
@@ -403,6 +406,7 @@ export function useProductImageUpload(): ProductImageUploadController {
             resolution: currentResolution,
             localDraft: readLocalProductImageServerDraft(activeOwner),
             signerAvailable: true,
+            fallbackServer: config.media.fallbackServer,
           })
           return (
             sameTarget(request.target, currentTarget) &&
