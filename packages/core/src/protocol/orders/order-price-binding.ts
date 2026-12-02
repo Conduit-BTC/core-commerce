@@ -124,7 +124,13 @@ export function getOrderItemPriceBindingError(
   const floor = fiat
     ? Math.max(
         1,
-        Math.ceil(listed.sats * (1 - policy.underpaymentTolerancePercent / 100))
+        // In tenths of a percent and integer sats, so 6.1% of 17,000 sats is
+        // exactly 15,963, not one more from floating-point error.
+        Math.ceil(
+          (listed.sats *
+            (1000 - Math.round(policy.underpaymentTolerancePercent * 10))) /
+            1000
+        )
       )
     : listed.sats
   return item.priceAtPurchase < floor ? BELOW_LISTING : null

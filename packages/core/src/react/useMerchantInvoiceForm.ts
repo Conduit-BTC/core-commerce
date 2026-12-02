@@ -10,6 +10,7 @@ import {
   getInvoiceTotalMismatchWarning,
   suggestOrderInvoiceAmountSats,
 } from "../protocol/orders/order-price-binding"
+import type { OrderInvoiceSuggestion } from "../protocol/orders/order-price-binding"
 import type { OrderSchema } from "../protocol/orders/order-schema"
 import { normalizeCurrencyAmount } from "../protocol/pricing/index"
 import { getMerchantPriceBindingPolicy } from "../engine/merchant/merchant-order-acceptance"
@@ -25,6 +26,19 @@ interface MerchantInvoiceFormOrder {
   accepted: boolean
   /** Confirming payment would accept the order first. */
   paymentAcceptsOrder: boolean
+}
+
+/**
+ * Whether confirming payment with the warning shown means the seller accepts
+ * the buyer's item prices (`buyerQuoteAccepted`). Only a warning about item
+ * prices or unloaded prices does; the unpriced-shipping warning is about
+ * shipping alone, so the item prices are still checked against the fresh
+ * listing at acceptance.
+ */
+export function isBuyerQuoteConsentWarning(
+  status: OrderInvoiceSuggestion["status"] | undefined
+): boolean {
+  return status === "below_listing" || status === "unverified"
 }
 
 /**
@@ -173,6 +187,10 @@ export function useMerchantInvoiceForm(
         : invoiceSuggestion.status === "shipping_unpriced"
           ? `${invoiceSuggestion.reason} Confirming accepts the order at the buyer's shipping.`
           : "Your listing prices or exchange rates are not loaded, so this order's price was not checked against your listing. Confirming accepts the order at the buyer's price."
+  /** Confirming with `paymentPriceWarning` accepts the buyer's item prices. */
+  const paymentPriceConsent =
+    paymentPriceWarning !== null &&
+    isBuyerQuoteConsentWarning(invoiceSuggestion?.status)
 
   // A newly selected order empties the form and sets the order's currency.
   useEffect(() => {
@@ -222,6 +240,7 @@ export function useMerchantInvoiceForm(
     nwcInvoiceAvailable,
     weblnAvailable,
     paymentPriceWarning,
+    paymentPriceConsent,
     paymentPriceBlocker,
   }
 }

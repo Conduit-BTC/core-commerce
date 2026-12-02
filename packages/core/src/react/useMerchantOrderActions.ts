@@ -89,7 +89,7 @@ export function useMerchantOrderActions(
     setReopenConfirmation,
     setReopenConfirmationError,
     setPaymentConfirmationTarget,
-    paymentPriceWarning,
+    paymentPriceConsent,
   } = order.dialogs
   const {
     buyerInboxKnown,
@@ -450,8 +450,10 @@ export function useMerchantOrderActions(
       orderId: paymentConfirmationSelection.orderId,
       delivery: operationalDelivery,
       order: selectedOrder,
-      // Only with the warning the dialog showed when the merchant confirmed.
-      buyerQuoteAccepted: paymentPriceWarning !== null,
+      // Only with an item-price warning the dialog showed when the merchant
+      // confirmed; the unpriced-shipping warning leaves the item prices to
+      // be checked against the fresh listing.
+      buyerQuoteAccepted: paymentPriceConsent,
     })
     setPaymentConfirmationTarget(null)
   }
