@@ -4,13 +4,13 @@
     "template-shop": {
       "package": "@conduit/template-shop",
       "outputDirectory": "templates/shop/dist",
-      "cloudflareProject": "conduit-market",
+      "cloudflareProject": null,
       "cloudflareStagingProject": null
     },
     "template-sell": {
       "package": "@conduit/template-sell",
       "outputDirectory": "templates/sell/dist",
-      "cloudflareProject": "conduit-merchant",
+      "cloudflareProject": null,
       "cloudflareStagingProject": null
     }
   },

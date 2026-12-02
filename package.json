@@ -75,6 +75,7 @@
     "template:check": "bun scripts/templates/check_template.ts",
     "template:check:shop": "bun scripts/templates/check_template.ts shop",
     "template:check:sell": "bun scripts/templates/check_template.ts sell",
+    "template:lock": "bun scripts/templates/check_template.ts --update-lock",
     "conduit:check": "bun scripts/conduit/check_apps.ts",
     "conduit:build": "bun scripts/conduit/build_apps.ts"
   },

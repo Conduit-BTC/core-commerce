@@ -26,8 +26,12 @@ beforeAll(() => {
 })
 afterAll(() => restoreWindow())
 
-/** A seller inbox lookup that waits for the test to answer it. */
-function heldLookup() {
+/**
+ * A seller inbox lookup that waits for the test to answer it. Its answer was
+ * observed on relays `observedAgoMs` before it is given (core's lookup can
+ * return a declaration it read earlier, still within its freshness).
+ */
+function heldLookup(observedAgoMs = 0) {
   const calls: Array<{ pubkey: string; requestingAccountPubkey: unknown }> = []
   let answer!: () => void
   const lookUp = ((
@@ -45,7 +49,7 @@ function heldLookup() {
           state: "declared",
           relayUrls: ["wss://inbox.example"],
           stale: false,
-          fetchedAt: 1,
+          fetchedAt: Date.now() - observedAgoMs,
         })
     })
   }) as unknown as NonNullable<
@@ -129,6 +133,30 @@ describe("the seller's inbox lookup in checkout", () => {
     expect(
       view.history.slice(rendered).some((render) => render.findingSellerInbox)
     ).toBe(false)
+    await view.unmount()
+    client.clear()
+  })
+
+  it("a result relays returned long ago is read again before the send, saying so, though it was cached here just now (was: aged from the caching, so the publish read it again unshown)", async () => {
+    // Observed 6 minutes ago: past the 5-minute freshness core's lookup
+    // applies, so the order publish would read the relays again.
+    const lookup = heldLookup(6 * 60_000)
+    const client = new QueryClient()
+    const view = await openCheckout(client, lookup.lookUp)
+    await view.run(async () => lookup.answer())
+    expect(lookup.calls).toHaveLength(1)
+
+    let send!: Promise<void>
+    await view.run(async () => {
+      send = view.result.waitForSellerInbox()
+    })
+    expect(view.result.findingSellerInbox).toBe(true)
+    expect(lookup.calls).toHaveLength(2)
+    await view.run(async () => {
+      lookup.answer()
+      await send
+    })
+    expect(view.result.findingSellerInbox).toBe(false)
     await view.unmount()
     client.clear()
   })

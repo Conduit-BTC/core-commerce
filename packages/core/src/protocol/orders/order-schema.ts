@@ -3,9 +3,9 @@ import { z } from "zod"
 import { normalizeCurrencyIdentity } from "../pricing"
 import {
   shippingPolicyQuoteSchema,
-  convertShippingMinor,
   hasSameShippingPolicyQuote,
 } from "../shipping/shipping-policy-quote"
+import { allocateShippingPolicySats } from "../shipping/shipping-policy-allocation"
 import {
   shippingMoneyToMinorUnits,
   normalizeShippingPolicyRegion,
@@ -244,29 +244,22 @@ export const orderSchema = z
           invalid = true
         }
       }
-      const groupAllocation = group.reduce(
-        (sum, item) => sum + (item.shippingAllocatedCostSats ?? 0),
-        0
-      )
-      let expectedAllocation = quote.amountSats
-      if (expectedAllocation === undefined) {
-        try {
-          // Historical native Bitcoin amounts are exact; legacy fiat quotes
-          // remain readable but cannot establish an automatic settlement amount.
-          expectedAllocation = convertShippingMinor(
-            quote.amountMinor,
-            quote.currency,
-            "SATS"
+      // Each line's share is the one checkout's allocation gives the quote
+      // (owner decision B, 2026-12-02): the same group total split another
+      // way is refused. A quote with no sats amount that cannot be converted
+      // (a legacy fiat quote) has no allocation and is refused, as before.
+      try {
+        const allocation = allocateShippingPolicySats(quote)
+        if (
+          group.some(
+            (item) =>
+              item.shippingAllocatedCostSats !== allocation.get(item.productId)
           )
-        } catch {
+        )
           invalid = true
-        }
-      }
-      if (
-        !Number.isSafeInteger(groupAllocation) ||
-        groupAllocation !== expectedAllocation
-      )
+      } catch {
         invalid = true
+      }
       if (invalid)
         context.addIssue({
           code: "custom",

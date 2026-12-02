@@ -6,18 +6,32 @@
 // the vendored core or the built bundle (the brand scan: BRAND_ALLOWED in
 // template_project.ts lists the code names it lets through).
 //
+// The project installs from the lockfile it is generated with
+// (templates/<id>/standalone/bun.lock) with --frozen-lockfile, so a new
+// project installs exactly what this check built.
+//
 // Usage: bun scripts/templates/check_template.ts [shop] [sell] [--keep]
+//          [--update-lock]
 // No template named: all of them (`bun run template:check`).
 // --keep leaves the generated projects in place (their paths are printed).
+// --update-lock (`bun run template:lock`) first writes each template's
+// lockfile: the repository's bun.lock, so every package the template shares
+// with the repository keeps the version the repository tested, reduced to
+// the generated project by `bun install --lockfile-only`. A package the
+// project resolves anew (a range the repository's lockfile does not satisfy,
+// or one the repository pins with an override) gets a version at least
+// minimumReleaseAge old (the project's bunfig.toml). Then the check runs.
 // Installing needs the npm registry for package metadata the local bun cache
 // does not hold; packages already in the cache are not downloaded again.
 import { execFileSync } from "node:child_process"
 import {
   copyFileSync,
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -27,13 +41,15 @@ import {
   findBrandMentions,
   findForbidden,
   findVendorEscapes,
+  LOCKFILE,
   TEMPLATES,
 } from "./template_project"
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const args = process.argv.slice(2)
 const keep = args.includes("--keep")
-const names = args.filter((arg) => arg !== "--keep")
+const updateLock = args.includes("--update-lock")
+const names = args.filter((arg) => arg !== "--keep" && arg !== "--update-lock")
 for (const name of names)
   if (!TEMPLATES[name]) {
     console.error(
@@ -130,7 +146,35 @@ for (const spec of specs) {
     project
   )
   copyFileSync(join(project, ".env.example"), join(project, ".env"))
-  step("install", "bun", ["install", "--prefer-offline"], project, project)
+  const lockfile = join(project, LOCKFILE)
+  if (updateLock) {
+    // The repository's lockfile, its root named as the project.
+    const rootName = JSON.parse(
+      readFileSync(join(repo, "package.json"), "utf8")
+    ).name as string
+    writeFileSync(
+      lockfile,
+      readFileSync(join(repo, LOCKFILE), "utf8").replace(
+        `"name": ${JSON.stringify(rootName)}`,
+        `"name": ${JSON.stringify(spec.packageName)}`
+      )
+    )
+    step("lock", "bun", ["install", "--lockfile-only"], project, project)
+    copyFileSync(lockfile, join(repo, spec.standalone, LOCKFILE))
+    console.log(`Wrote ${spec.standalone}/${LOCKFILE}`)
+  } else if (!existsSync(lockfile)) {
+    console.error(
+      `\ntemplate:check failed: ${spec.standalone}/${LOCKFILE} is missing. Run: bun run template:lock`
+    )
+    process.exit(1)
+  }
+  step(
+    "install",
+    "bun",
+    ["install", "--frozen-lockfile", "--prefer-offline"],
+    project,
+    project
+  )
   step("typecheck", "bun", ["run", "typecheck"], project, project)
   step("build", "bun", ["run", "build"], project, project)
 

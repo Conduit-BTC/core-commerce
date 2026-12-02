@@ -1,4 +1,5 @@
 import { decodeLightningInvoicePaymentHash } from "../../protocol/checkout/lightning-invoice"
+import { PrivateDeliveryAlreadyStagedError } from "../../protocol/messaging/private-message-delivery"
 import type { NwcLookupInvoiceResult } from "../../wallets/nwc/nwc"
 import type {
   MerchantPaymentRefusal,
@@ -225,7 +226,14 @@ export async function verifyMerchantPaymentCandidates({
       outcome = await runBackgroundOrderAction(order, readAt, async () => {
         const refusal = candidate.accepted ? null : await acceptOrder(candidate)
         if (refusal !== null) return refusal
-        await publishConfirmation(candidate)
+        try {
+          await publishConfirmation(candidate)
+        } catch (error) {
+          // The same paid update is already staged: another tab confirmed
+          // this order at the same moment and sends it (owner decision C,
+          // 2026-12-02). Counted as confirmed, with no second send.
+          if (!(error instanceof PrivateDeliveryAlreadyStagedError)) throw error
+        }
         recordOrderPaid(order)
         return null
       })

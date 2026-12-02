@@ -243,7 +243,7 @@ describe("the automatic payment check in two seller tabs", () => {
     expect(paidUpdatesToBuyer()).toHaveLength(1)
   })
 
-  it("both tabs read the order unpaid and confirm at once: one paid update; the tab that loses reports it and stops", async () => {
+  it("both tabs read the order unpaid and confirm at once: one paid update; the tab that loses counts it confirmed, with no error and no second send", async () => {
     await orderAcceptedAndInvoiced("order-race", 97)
 
     const tabA = openTab()
@@ -266,16 +266,21 @@ describe("the automatic payment check in two seller tabs", () => {
     // The two confirmations are one message: the same rumor, the same time.
     expect(paidUpdatesToBuyer()).toHaveLength(1)
 
-    // PINNED: the tab that finds the other's send already staged reports it
-    // as an error ("already staged") and leaves the order for its next
-    // pass; it does not count the order confirmed. Here tab B wins, as tab
-    // A first asks the wallet.
+    // Owner decision C (2026-12-02): the tab that finds the other's send
+    // already staged counts the order confirmed by the other tab, with no
+    // error (was: "Private message is already staged; retry the saved
+    // delivery", and the order left for its next pass). Here tab B wins, as
+    // tab A first asks the wallet.
     expect(confirmB).toBe("sent")
-    expect(passA).toMatchObject({ checked: 1, verified: 0, refused: [] })
-    expect(
-      passA.publishErrors.map((error) => (error as Error).message)
-    ).toEqual(["Private message is already staged; retry the saved delivery"])
-    expect(tabA.confirmedEvidence.size).toBe(0)
+    expect(passA).toMatchObject({
+      checked: 1,
+      verified: 1,
+      publishErrors: [],
+      refused: [],
+    })
+    expect(tabA.confirmedEvidence.size).toBe(1)
+    expect(tabA.published).toBe(1)
+    expect(paidUpdatesToBuyer()).toHaveLength(1)
 
     // Tab A's next pass reads the order paid and has nothing to confirm,
     // and so has a third tab.

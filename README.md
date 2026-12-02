@@ -170,7 +170,8 @@ Checks:
 ```sh
 bun run typecheck && bun run lint && bun test   # typecheck includes the test files
 bun run test:browser           # Playwright
-bun run template:check         # generates both templates, builds them, scans for leftover branding
+bun run template:check         # generates both templates, installs each from its lockfile (frozen), builds them, scans for leftover branding
+bun run template:lock          # after a dependency change: rewrites templates/*/standalone/bun.lock from the repository's bun.lock, then checks
 bun run conduit:check          # Conduit's overlay still applies cleanly to the templates
 bun run conduit:build          # builds Conduit's apps (after build:packages; delete apps/market and apps/merchant to rebuild); not in CI
 bun run api:check              # public API of @conduit/core unchanged (bun run api:update to accept a change)

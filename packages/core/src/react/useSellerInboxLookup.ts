@@ -9,7 +9,11 @@
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { resolveInboxDeclaration } from "../engine/messaging/private-message-routing"
-import { INBOX_DECLARATION_FRESHNESS_MS } from "../protocol/messaging/inbox-declaration-resolution"
+import {
+  currentEvidenceWasObservedAt,
+  INBOX_DECLARATION_FRESHNESS_MS,
+  type InboxDeclarationResolution,
+} from "../protocol/messaging/inbox-declaration-resolution"
 
 export function useSellerInboxLookup(input: {
   merchantPubkey: string | null | undefined
@@ -48,18 +52,28 @@ export function useSellerInboxLookup(input: {
     refetchOnReconnect: false,
   })
 
-  /** Waits for this lookup (started on open); never throws. */
+  /**
+   * Waits for this lookup (started on open); never throws. The result's age
+   * is measured as core's lookup measures it, from when relays returned it
+   * (`currentEvidenceWasObservedAt`), not from when it was cached here: one
+   * the publish would read again is read again here, saying so.
+   */
   const waitForSellerInbox = async (): Promise<void> => {
     if (!merchantPubkey) return
-    const state = queryClient.getQueryState(lookup.queryKey)
+    const state = queryClient.getQueryState<InboxDeclarationResolution>(
+      lookup.queryKey
+    )
     if (
       state?.status === "success" &&
-      Date.now() - state.dataUpdatedAt < lookup.staleTime
+      state.data &&
+      Date.now() - currentEvidenceWasObservedAt(state.data) < lookup.staleTime
     )
       return
     setFindingSellerInbox(true)
     try {
-      await queryClient.fetchQuery(lookup)
+      // staleTime 0: a result cached here recently but observed long ago is
+      // read again, not returned from the cache.
+      await queryClient.fetchQuery({ ...lookup, staleTime: 0 })
     } catch {
       // The order publish looks the inbox up itself.
     } finally {

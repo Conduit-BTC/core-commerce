@@ -140,7 +140,7 @@ async function pruneAfter(rows: CachedProfile[], userPubkey?: string) {
   await (userPubkey ? signedIn(userPubkey, write) : write())
 }
 
-test("a write past 5,500 profiles keeps the newest 5,000 and the ones still needed", async () => {
+test("a write past 5,500 profiles keeps 5,000: the ones still needed and the newest others", async () => {
   __resetProfileCacheTestOverrides()
   const own = "a".repeat(64)
   const openOrderMerchant = "c".repeat(64)
@@ -162,15 +162,48 @@ test("a write past 5,500 profiles keeps the newest 5,000 and the ones still need
 
   await signedIn(own, () => retainSelectedProfileRows([newest]))
 
-  // 5,600 rows: the newest 5,000, plus two older ones still needed.
-  expect(await testDb.profiles.count()).toBe(5_002)
+  // 5,600 rows: the two older ones still needed, and the newest 4,998 of
+  // the rest (batch 34: the kept rows count toward the 5,000).
+  expect(await testDb.profiles.count()).toBe(5_000)
   const kept = new Set(await testDb.profiles.toCollection().primaryKeys())
   expect(kept.has(newest.pubkey)).toBe(true)
-  expect(fillers.slice(-4_999).every((row) => kept.has(row.pubkey))).toBe(true)
+  expect(fillers.slice(-4_997).every((row) => kept.has(row.pubkey))).toBe(true)
   expect(kept.has(own)).toBe(true)
   expect(kept.has(openOrderMerchant)).toBe(true)
   expect(kept.has(closedOrderMerchant)).toBe(false)
-  expect(fillers.slice(0, 597).some((row) => kept.has(row.pubkey))).toBe(false)
+  expect(fillers.slice(0, 599).some((row) => kept.has(row.pubkey))).toBe(false)
+})
+
+// Known issues batch 34 (Devin, #82): the kept rows were kept on top of the
+// newest 5,000, so with more than 500 of them outside the newest 5,000 a
+// prune left the cache above 5,500 and every new profile pruned again,
+// reading the seller's order inbox each time.
+test("with 600 kept profiles outside the newest 5,000, a prune ends at 5,000 and the next write prunes nothing", async () => {
+  __resetProfileCacheTestOverrides()
+  const merchants = Array.from({ length: 600 }, (_, index) =>
+    pubkey(100_000 + index)
+  )
+  await testDb.profiles.bulkPut([
+    ...merchants.map((key, index) => profile(key, 1 + index)),
+    ...Array.from({ length: 5_000 }, (_, index) =>
+      profile(pubkey(index), 1_000 + index)
+    ),
+  ])
+  await testDb.orderLifecycles.bulkPut(
+    merchants.map((key, index) => order(`open-${index}`, key, "in_progress"))
+  )
+
+  await retainSelectedProfileRows([profile("e".repeat(64), 1_000_000)])
+
+  // Was 5,600: the newest 5,000 and the 600 kept ones.
+  expect(await testDb.profiles.count()).toBe(5_000)
+  const kept = new Set(await testDb.profiles.toCollection().primaryKeys())
+  expect(merchants.every((key) => kept.has(key))).toBe(true)
+  expect(kept.has("e".repeat(64))).toBe(true)
+
+  // Below the trigger: the next new profile is stored, nothing is pruned.
+  await retainSelectedProfileRows([profile("f".repeat(64), 1_000_001)])
+  expect(await testDb.profiles.count()).toBe(5_001)
 })
 
 test("a write below the margin prunes nothing", async () => {
@@ -429,7 +462,8 @@ test("a buyer with an open received order keeps their profile, with no payment l
   expect(kept.has(openBuyer)).toBe(true)
   expect(kept.has(completedBuyer)).toBe(false)
   expect(kept.has(cancelledBuyer)).toBe(false)
-  expect(await testDb.profiles.count()).toBe(5_001)
+  // The kept buyer counts toward the 5,000 (batch 34; was 5,001).
+  expect(await testDb.profiles.count()).toBe(5_000)
 })
 
 // --- Fix-up item 5: the scan pages through the index ---

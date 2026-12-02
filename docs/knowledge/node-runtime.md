@@ -5,7 +5,7 @@ and CI builds. Bun remains the application
 package manager and test runner. The supported Node release lines start at
 22.23.5, 24.22.3 and 26.13.1, the November 11, 2026 security releases.
 
-Cloudflare Pages updates for `conduit-market` and `conduit-merchant` are pending.
+Cloudflare Pages updates for Conduit's shop and seller Pages projects are pending.
 Before setting `NODE_VERSION=24.22.3` in Preview and Production, verify that a
 native Cloudflare preview can install that version and complete its build.
 The November 11 Landing preview failed with `node-build: definition not found:

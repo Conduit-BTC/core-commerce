@@ -110,6 +110,7 @@ import {
   type SignedListing,
 } from "./support/signed-listing-fixture"
 import { stubFetch } from "./support/fetch-stub"
+import { getCheckoutSendStatus } from "../templates/shop/src/lib/checkout-steps"
 
 installOrderPaymentTestDb()
 
@@ -1473,7 +1474,7 @@ describe("T2 pay later, signed in, physical, address covered", () => {
         authenticatedPubkey: BUYER,
       },
     ])
-    expect(events.steps).toEqual(["signing", "sending"])
+    expect(events.steps).toEqual(["sending", "signing", "sending"])
     expect(events.errors).toEqual([null])
     expect(publisher.calls).toHaveLength(1)
     const lifecycle = publisher.calls[0]!.options.orderLifecycle!
@@ -1542,7 +1543,7 @@ describe("T2 pay later, signed in, physical, address covered", () => {
     expect(attempts()).not.toContain(orderId)
     expect(await saved(orderId)).toBeUndefined()
     expect(events.errors).toEqual([null, "No relay could take the order."])
-    expect(events.steps).toEqual(["signing", "sending", "payment"])
+    expect(events.steps).toEqual(["sending", "signing", "sending", "payment"])
     expect(cart!.consumed).toHaveLength(0)
     expect(events.navigations).toHaveLength(0)
     expect(scope.paymentInFlight.current).toBe(false)
@@ -1667,6 +1668,47 @@ describe("known issues 28: the seller's inbox lookup started when checkout opene
       expect(publisher.calls).toHaveLength(1)
     })
   }
+})
+
+describe("known issues 34: order first reads the seller's profile before signing (Devin, #75)", () => {
+  it('while the profile read runs, checkout is not signing and asks nothing of the signer (was: "Confirm the order in your signer" during the read)', async () => {
+    const trace: Trace = []
+    const { scope, events, publisher } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      trace,
+    })
+    const read = scope.deps!.getProfiles!
+    let answer!: () => void
+    scope.deps = {
+      ...scope.deps,
+      getProfiles: ((input) => {
+        trace.push("profile held")
+        return new Promise((resolve) => (answer = () => resolve(read(input))))
+      }) as typeof read,
+    }
+
+    const send = placeCheckoutOrder(scope)
+    await eventually(() => expect(trace).toContain("profile held"))
+    expect(events.steps).toEqual(["sending"])
+    // The buyer's inbox is known: no relay-list approval either.
+    expect(
+      getCheckoutSendStatus({
+        step: events.steps.at(-1) as Parameters<
+          typeof getCheckoutSendStatus
+        >[0]["step"],
+        privateInboxSigning: false,
+        findingSellerInbox: false,
+      })
+    ).toBe("Sending your order to the merchant…")
+    expect(trace).not.toContain("inbox")
+
+    answer()
+    await send
+    expect(events.steps).toEqual(["sending", "signing", "sending"])
+    expect(trace.indexOf("profile")).toBeLessThan(trace.indexOf("inbox"))
+    expect(publisher.calls).toHaveLength(1)
+  })
 })
 
 // --- T3 ----------------------------------------------------------------------
@@ -2533,7 +2575,7 @@ describe("T9 every press ends: a message, Orders, or a send that says so (paid-r
     stock.scope.deps = { ...stock.scope.deps, relayTimeoutMs: RELAY_LIMIT_MS }
     await placeCheckoutOrder(stock.scope)
     expect(stock.events.errors).toEqual([null, CHECKOUT_RELAY_TIMEOUT_MESSAGE])
-    expect(stock.events.steps).toEqual(["signing", "payment"])
+    expect(stock.events.steps).toEqual(["sending", "signing", "payment"])
     expect(stock.publisher.calls).toHaveLength(0)
     expect(stock.cart!.captured).toHaveLength(0)
     expect(stock.scope.paymentInFlight.current).toBe(false)
@@ -2583,7 +2625,7 @@ describe("T9 every press ends: a message, Orders, or a send that says so (paid-r
 
     const orderId = publisher.calls[0]!.options.orderLifecycle!.orderId
     expect(events.errors).toEqual([null, CHECKOUT_RELAY_TIMEOUT_MESSAGE])
-    expect(events.steps).toEqual(["signing", "sending", "payment"])
+    expect(events.steps).toEqual(["sending", "signing", "sending", "payment"])
     expect(events.navigations).toHaveLength(0)
     expect(cart!.consumed).toHaveLength(0)
     expect(scope.paymentInFlight.current).toBe(false)

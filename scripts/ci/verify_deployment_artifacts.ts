@@ -53,17 +53,16 @@ for (const [app, appConfig] of Object.entries(profiles.apps)) {
     throw new Error(`${manifestPath} has the wrong source commit.`)
   }
 
-  if (appConfig.cloudflareProject) {
-    const assetsDirectory = resolve(appConfig.outputDirectory, "assets")
-    const compiledJavaScript = readdirSync(assetsDirectory)
-      .filter((name) => name.endsWith(".js"))
-      .map((name) => readFileSync(resolve(assetsDirectory, name), "utf8"))
-      .join("\n")
-    if (!compiledJavaScript.includes(manifest.publicConfigDigest)) {
-      throw new Error(
-        `${manifestPath} public config digest is not present in the compiled runtime.`
-      )
-    }
+  // Every app, whether or not the file names a Pages project for it.
+  const assetsDirectory = resolve(appConfig.outputDirectory, "assets")
+  const compiledJavaScript = readdirSync(assetsDirectory)
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => readFileSync(resolve(assetsDirectory, name), "utf8"))
+    .join("\n")
+  if (!compiledJavaScript.includes(manifest.publicConfigDigest)) {
+    throw new Error(
+      `${manifestPath} public config digest is not present in the compiled runtime.`
+    )
   }
 }
 
