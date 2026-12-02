@@ -4,6 +4,7 @@ import { useProfile } from "./useProfile"
 import { useUpdateProfile } from "./useUpdateProfile"
 import { isValidLud16Address } from "../protocol/checkout"
 import { getProfileLightningAddress } from "../protocol/identity/profile-payload"
+import { config } from "../config"
 
 export interface WalletAddressSuggestion {
   address: string
@@ -84,6 +85,14 @@ export function useWalletAddress({
     setSaved(false)
     if (address && !isValidLud16Address(address)) {
       setError("Enter a Lightning address, such as name@example.com.")
+      return false
+    }
+    // The store's limit for the profile field (profile.maxLengths.lud16).
+    const maxLength = config.profile.maxLengths.lud16
+    if (address.length > maxLength) {
+      setError(
+        `Lightning addresses can be at most ${maxLength} characters here.`
+      )
       return false
     }
     const expectedScope = scope
