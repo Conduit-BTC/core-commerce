@@ -5,7 +5,7 @@
  * admits it, the policy is parsed as the option read returns it, cart lines
  * come from `createCartItemFromProduct`, and `prepareCartFulfillment` (what
  * the checkout offer runs) attaches the signed quote for the destination.
- * Offline; nothing is published.
+ * Offline; nothing is published. A test may pass its own merchant key.
  */
 import { finalizeEvent, getPublicKey } from "nostr-tools/pure"
 import {
@@ -28,7 +28,9 @@ export const policyMerchant = getPublicKey(secret)
 const createdAt = Math.floor(Date.now() / 1000) - 3_600
 
 /** US only. Up to 500 g: 20 sats; up to 2 kg: 50 sats. */
-export async function signedPolicyOption(): Promise<ParsedShippingOption> {
+export async function signedPolicyOption(
+  key = secret
+): Promise<ParsedShippingOption> {
   const policy = parseShippingPolicy({
     version: 2,
     title: "Weight table",
@@ -50,7 +52,7 @@ export async function signedPolicyOption(): Promise<ParsedShippingOption> {
   const admission = await admitPublicEvent(
     finalizeEvent(
       { ...buildShippingPolicyEventDraft({ policy }), created_at: createdAt },
-      secret
+      key
     )
   )
   if (admission.status !== "verified") throw new Error("Policy refused")
@@ -68,10 +70,14 @@ export async function policyListing(input: {
   weightGrams?: number
   /** A shipping option the listing names instead of the policy. */
   shippingOptionId?: string
+  stock?: number
+  key?: Uint8Array
 }) {
+  const key = input.key ?? secret
+  const merchant = getPublicKey(key)
   const product = productSchema.parse({
-    id: `30402:${policyMerchant}:${input.dTag}`,
-    pubkey: policyMerchant,
+    id: `30402:${merchant}:${input.dTag}`,
+    pubkey: merchant,
     title: input.dTag,
     price: input.price,
     currency: "SATS",
@@ -81,9 +87,10 @@ export async function policyListing(input: {
           shippingWeightGrams: input.weightGrams ?? 100,
           shippingOptionId:
             input.shippingOptionId ??
-            getMerchantShippingPolicyCoordinate(policyMerchant),
+            getMerchantShippingPolicyCoordinate(merchant),
         }
       : {}),
+    ...(input.stock === undefined ? {} : { stock: input.stock }),
     createdAt: createdAt * 1_000,
     updatedAt: createdAt * 1_000,
   })
@@ -93,7 +100,7 @@ export async function policyListing(input: {
         ...buildProductListingEventDraft({ product, dTag: input.dTag }),
         created_at: createdAt,
       },
-      secret
+      key
     )
   )
   if (admission.status !== "verified") throw new Error("Product refused")
@@ -108,9 +115,10 @@ export async function preparedPolicyCart(
     listing: Awaited<ReturnType<typeof policyListing>>
     quantity: number
   }>,
-  destination = US
+  destination = US,
+  key = secret
 ): Promise<CartItem[]> {
-  const option = await signedPolicyOption()
+  const option = await signedPolicyOption(key)
   return prepareCartFulfillment(
     lines.map(({ listing, quantity }) => ({
       ...createCartItemFromProduct(listing),

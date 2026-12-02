@@ -1,3 +1,4 @@
+import type { CartItem } from "../cart/cart-model"
 import type { ShippingAddressSchema } from "../orders/order-schema"
 import {
   getAddressRegionRequirement,
@@ -298,6 +299,38 @@ export function getShippingStepBlockingMessage(params: {
 
 // ─── Fast checkout eligibility ────────────────────────────────────────────────
 
+/** What the buyer reads when few units would be left after the purchase. */
+export const LOW_STOCK_ORDER_FIRST_REASON =
+  "Few left: the seller confirms this order first."
+
+/**
+ * Whether this purchase would leave a listing with fewer units than
+ * `buffer` (the shop's `inventory.lowStockBuffer`): stock after the purchase
+ * < buffer. Lines of one listing count together; a listing without a stock
+ * count never does, and a buffer of 0 never does. Checkout then sends the
+ * order first instead of taking payment.
+ */
+export function isLowStockOrderFirst(
+  items: readonly Pick<
+    CartItem,
+    "merchantPubkey" | "productId" | "quantity" | "stock"
+  >[],
+  buffer: number
+): boolean {
+  if (!(buffer > 0)) return false
+  const listings = new Map<string, { stock: number; quantity: number }>()
+  for (const item of items) {
+    if (typeof item.stock !== "number") continue
+    const key = `${item.merchantPubkey}:${item.productId}`
+    const listing = listings.get(key) ?? { stock: item.stock, quantity: 0 }
+    listing.quantity += item.quantity
+    listings.set(key, listing)
+  }
+  return [...listings.values()].some(
+    ({ stock, quantity }) => stock - quantity < buffer
+  )
+}
+
 /** Invoice readiness is independent of the wallet used to pay it. */
 type InvoiceCheckoutEligibilityInput = {
   merchantLud16: string | undefined | null
@@ -312,6 +345,8 @@ type InvoiceCheckoutEligibilityInput = {
   shippingPriced?: boolean
   relayReady?: boolean
   addressValidForDirectPayment?: boolean
+  /** `isLowStockOrderFirst`: the seller confirms the order first. */
+  lowStockOrderFirst?: boolean
 }
 
 export function isFastCheckoutEligible(
@@ -481,5 +516,6 @@ export function getInvoiceCheckoutUnavailableReasons(
       "Order flow needs reliable order delivery before direct payment."
     )
   }
+  if (params.lowStockOrderFirst) reasons.push(LOW_STOCK_ORDER_FIRST_REASON)
   return reasons
 }

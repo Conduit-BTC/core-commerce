@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PRICING_RATE_MAX_AGE_MS,
+  getPricingRateRefreshIntervalMs,
   normalizeFiatRates,
   type BtcUsdRateQuote,
 } from "../../protocol/pricing/index"
@@ -17,8 +17,15 @@ const HISTORICAL_RATE_QUERY_KEY = [
   "invoice-historical-1pct-v1",
 ] as const
 export const BTC_USD_DISPLAY_RATE_QUERY_KEY = ["btc-usd-display-rate"] as const
-export const BTC_USD_RATE_STALE_MS = DEFAULT_PRICING_RATE_MAX_AGE_MS
-export const BTC_USD_RATE_REFRESH_INTERVAL_MS = 4 * 60_000
+/** How long a fetched rate stays fresh: the store setting `pricing.rateMaxAgeMs`. */
+export function getBtcUsdRateStaleMs(): number {
+  return config.pricing.rateMaxAgeMs
+}
+
+/** How often the rate is fetched again: before it turns stale. */
+export function getBtcUsdRateRefreshIntervalMs(): number {
+  return getPricingRateRefreshIntervalMs(config.pricing.rateMaxAgeMs)
+}
 
 type FiatUsdRates = Record<string, number>
 

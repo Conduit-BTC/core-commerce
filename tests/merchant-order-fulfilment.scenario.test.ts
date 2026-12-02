@@ -87,6 +87,20 @@ import {
   type MerchantPaymentRefusal,
 } from "../packages/core/src/protocol/orders/merchant-payment-verification"
 import type { PricingRateInput } from "../packages/core/src/protocol/pricing"
+import {
+  SHIPPING_NOT_POLICY_PRICED,
+  getOrderPolicyShipping,
+} from "../packages/core/src/protocol/orders/order-price-binding"
+import {
+  buildCheckoutPricingIntent,
+  orderSchema,
+  serializeOrderRumorContent,
+} from "../packages/core/src/internal"
+import {
+  US,
+  policyListing,
+  preparedPolicyCart,
+} from "./support/shipping-policy-cart-fixture"
 import { parsePrivateOrderProductFields } from "../packages/core/src/protocol/catalog/product-event"
 import type { CommerceProductRecord } from "../packages/core/src/protocol/catalog/product-selection"
 import {
@@ -96,6 +110,7 @@ import {
   installMerchantInventoryTestDb,
   listing,
   merchant,
+  merchantKey,
   order,
   signInMerchant,
 } from "./support/merchant-inventory-fixture"
@@ -1711,6 +1726,113 @@ describe("T5b the automatic check accepts an unaccepted order before paid (known
       "cancel",
       "confirm_payment",
     ])
+  })
+
+  it("money path (issue: shipping is the buyer's figure): a pay-now order with a physical line, no shipping quote and shipping 0 is left for the seller with the reason (was: accepted and paid); Accept order by hand says it too", async () => {
+    const { orderId, names } = await placeOrder(
+      [{ quantity: 1, physical: true }],
+      { shippingCostSats: 0, shippingCostStatus: "included" }
+    )
+    payNow(orderId, 10)
+
+    const result = await autoCheck(conversationsOf(orderId))
+    expect(result).toMatchObject({ checked: 1, verified: 0, publishErrors: [] })
+    expect(result.refused.map((refusal) => refusal.reason)).toEqual([
+      SHIPPING_NOT_POLICY_PRICED,
+    ])
+    expect(describeMerchantPaymentRefusals(result.refused)).toBe(
+      "A settled payment was left for you to confirm in Orders: Shipping isn't priced by your shipping policy: confirm it yourself."
+    )
+    expect(paidMessages()).toHaveLength(0)
+    expect(await acceptedRow(orderId)).toBeUndefined()
+    expect(await inventoryStock(names[0]!)).toBeUndefined()
+    expect(world.revisions).toHaveLength(0)
+
+    // The seller's own Accept order is not refused, and says why shipping is theirs.
+    await accept(orderId)
+    expect(await acceptedRow(orderId)).toBeDefined()
+    expect(world.notices.at(-1)).toBe(
+      `Accepted and inventory saved on this device. Signing and delivery may still be pending. ${SHIPPING_NOT_POLICY_PRICED}`
+    )
+  })
+
+  it("money path: a pay-now order whose shipped lines carry the seller's signed policy quote is still accepted and paid; a digital-only order is unchanged", async () => {
+    const suffix = crypto.randomUUID()
+    const kettle = await policyListing({
+      dTag: `kettle-${suffix}`,
+      price: 100,
+      format: "physical",
+      weightGrams: 300,
+      stock: 5,
+      key: merchantKey,
+    })
+    const ebook = await policyListing({
+      dTag: `ebook-${suffix}`,
+      price: 10,
+      format: "digital",
+      stock: 5,
+      key: merchantKey,
+    })
+    for (const listing of [kettle, ebook])
+      world.listings.set(listing.id, {
+        product: listing,
+        eventId: listing.signedProductEvent!.id,
+        addressId: listing.id,
+        dTag: listing.id.split(":")[2]!,
+        eventCreatedAt: listing.signedProductEvent!.created_at,
+      })
+    // As place-order.ts and pay-now.ts write it: the checkout price, the
+    // signed quote on the shipped line.
+    const items = await preparedPolicyCart(
+      [
+        { listing: kettle, quantity: 2 },
+        { listing: ebook, quantity: 1 },
+      ],
+      US,
+      merchantKey
+    )
+    const pricing = buildCheckoutPricingIntent(items, null)
+    if (pricing.status !== "ok") throw new Error(pricing.reason)
+    const orderId = `order-${suffix}`
+    const placed = orderSchema.parse({
+      id: orderId,
+      merchantPubkey: merchant,
+      buyerPubkey: buyer,
+      buyerIdentityKind: "signed_in",
+      items: pricing.items,
+      subtotal: pricing.totalSats,
+      currency: "SATS",
+      shippingCostSats: pricing.shippingCost.totalSats,
+      shippingCostStatus: pricing.shippingCost.status,
+      shippingAddress: {
+        name: "Ada",
+        street: "1 Main St",
+        city: "New York",
+        postalCode: "10001",
+        country: "US",
+      },
+      createdAt: 1_700_000_100,
+    })
+    expect(getOrderPolicyShipping(placed)).toEqual({
+      status: "policy",
+      sats: 50,
+    })
+    expect(placed.subtotal).toBe(260)
+    fromBuyer(orderId, "order", serializeOrderRumorContent(placed))
+    payNow(orderId, 260)
+    // Digital only: no shipping to price, accepted and paid as before.
+    const digital = await placeOrder([{ quantity: 1 }])
+    payNow(digital.orderId, 10)
+
+    const result = await autoCheck(conversationsOf(orderId, digital.orderId))
+    expect(result).toMatchObject({ checked: 2, verified: 2, refused: [] })
+    expect(await acceptedRow(orderId)).toBeDefined()
+    expect(await acceptedRow(digital.orderId)).toBeDefined()
+    expect(
+      paidMessages()
+        .map((message) => message.orderId)
+        .sort()
+    ).toEqual([orderId, digital.orderId].sort())
   })
 
   it("a fiat line waits for the seller's rate: refused without it, not tried again until the rate changes, then accepted and paid", async () => {

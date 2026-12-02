@@ -3,7 +3,6 @@ import { Copy, ExternalLink, Heart, QrCode } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import {
   config,
-  DEFAULT_PRICING_RATE_MAX_AGE_MS,
   formatApproxUsdFromSats,
   getCashAppLightningUrl,
   decodeLightningInvoiceMetadata,
@@ -95,7 +94,7 @@ export function ProjectTip({
     : null
   const rateExpiresAtMs =
     rateQuote && rateQuote.source !== "env"
-      ? rateQuote.fetchedAt + DEFAULT_PRICING_RATE_MAX_AGE_MS + 1
+      ? rateQuote.fetchedAt + config.pricing.rateMaxAgeMs + 1
       : null
   const nowMs = useTimeBoundaryNow(
     [
@@ -105,7 +104,8 @@ export function ProjectTip({
   )
   const freshRateQuote = isPricingRateQuoteFresh(
     rateQuote,
-    Math.max(nowMs, Date.now())
+    Math.max(nowMs, Date.now()),
+    config.pricing.rateMaxAgeMs
   )
     ? rateQuote
     : null

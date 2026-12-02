@@ -21,7 +21,11 @@ import {
 import { allocateShippingPolicyCosts } from "../shipping/shipping-policy-pricing"
 import type { CartItem } from "../cart/cart-model"
 
-/** How old a rate quote may be for a new sats price; merchant review too. */
+/**
+ * How old a rate quote may be for a new sats price, by default. Apps pass
+ * their store setting (`pricing.rateMaxAgeMs`); the seller's price checks
+ * take theirs.
+ */
 export const CHECKOUT_QUOTE_MAX_AGE_MS = DEFAULT_PRICING_RATE_MAX_AGE_MS
 
 export type CheckoutZapVisibility = "public_zap" | "private_checkout"
@@ -93,12 +97,13 @@ function isQuoteObject(
 
 /** The moment a price built on this rate quote turns stale; null if never. */
 export function getCheckoutQuoteStaleAt(
-  rateInput: PricingRateInput
+  rateInput: PricingRateInput,
+  maxAgeMs = CHECKOUT_QUOTE_MAX_AGE_MS
 ): number | null {
   return isQuoteObject(rateInput) &&
     rateInput.source !== "env" &&
     Number.isFinite(rateInput.fetchedAt)
-    ? rateInput.fetchedAt + CHECKOUT_QUOTE_MAX_AGE_MS + 1
+    ? rateInput.fetchedAt + maxAgeMs + 1
     : null
 }
 
@@ -171,10 +176,15 @@ export function getCheckoutShippingCost(
   )
 }
 
+/**
+ * The sats price of a new purchase. A fiat amount needs a rate quote no
+ * older than `maxAgeMs` (the app's `pricing.rateMaxAgeMs`).
+ */
 export function buildCheckoutPricingIntent(
   items: CartItem[],
   rateInput: PricingRateInput,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  maxAgeMs = CHECKOUT_QUOTE_MAX_AGE_MS
 ): CheckoutPricingIntent {
   // This constructs a new purchase, not a replay of an existing signed order.
   // Retained table allocations must not turn a retired currency into new support.
@@ -235,9 +245,7 @@ export function buildCheckoutPricingIntent(
         }
       }
 
-      if (
-        !isPricingRateQuoteFresh(rateInput, nowMs, CHECKOUT_QUOTE_MAX_AGE_MS)
-      ) {
+      if (!isPricingRateQuoteFresh(rateInput, nowMs, maxAgeMs)) {
         return {
           status: "error",
           code: "stale_quote",
@@ -299,9 +307,7 @@ export function buildCheckoutPricingIntent(
         }
       }
 
-      if (
-        !isPricingRateQuoteFresh(rateInput, nowMs, CHECKOUT_QUOTE_MAX_AGE_MS)
-      ) {
+      if (!isPricingRateQuoteFresh(rateInput, nowMs, maxAgeMs)) {
         return {
           status: "error",
           code: "stale_quote",

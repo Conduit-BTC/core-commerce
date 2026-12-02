@@ -377,7 +377,12 @@ function OrderSummary({
   })
   const merchantName = getMerchantDisplayName(merchantProfile, merchantPubkey)
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0)
-  const pricing = buildCheckoutPricingIntent(items, btcUsdRate)
+  const pricing = buildCheckoutPricingIntent(
+    items,
+    btcUsdRate,
+    Date.now(),
+    config.pricing.rateMaxAgeMs
+  )
   const pricingUnavailable = {
     state: "invalid" as const,
     primary:

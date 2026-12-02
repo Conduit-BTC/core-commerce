@@ -13,9 +13,11 @@
 import { useCallback, useEffect, useMemo } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getShippingOptionsByCoordinates } from "../engine/catalog/shipping"
+import { getCheckoutLowStockBuffer } from "../engine/shop/checkout-authorization"
 import { getKnownWalletPaymentConstraint } from "../engine/wallet/wallet-readiness"
 import {
   getCartFulfillmentLane,
+  getCartItemStockForAvailability,
   getCartPublicZapPolicy,
   type CartAvailabilityReadDecision,
   type CartProductAvailability,
@@ -409,6 +411,16 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     merchantTrust,
     checkoutShippingCost,
     payNowOffered,
+    lowStockBuffer: getCheckoutLowStockBuffer(),
+    // A restock or sale read since the item was added counts, not the cart's
+    // saved stock.
+    lowStockItems: checkoutItems.map((item) => ({
+      ...item,
+      stock: getCartItemStockForAvailability(
+        item,
+        checkoutAvailability.availabilityByProductId.get(item.productId)
+      ),
+    })),
   })
 
   return {

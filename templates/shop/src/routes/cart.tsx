@@ -165,7 +165,12 @@ function getCartSummaryPrice(
   formatPrice: PriceFormatter
 ): CartSummaryPrice {
   const summary = getCartCostSummary(items, btcUsdRate)
-  const pricing = buildCheckoutPricingIntent(items, btcUsdRate)
+  const pricing = buildCheckoutPricingIntent(
+    items,
+    btcUsdRate,
+    Date.now(),
+    config.pricing.rateMaxAgeMs
+  )
 
   if (!summary.itemPricesAvailable || pricing.status !== "ok") {
     return {
@@ -700,7 +705,12 @@ function MerchantCartCard({
     shouldContinue,
   })
   const summary = getCartSummaryPrice(group.items, btcUsdRate, formatPrice)
-  const pricing = buildCheckoutPricingIntent(group.items, btcUsdRate)
+  const pricing = buildCheckoutPricingIntent(
+    group.items,
+    btcUsdRate,
+    Date.now(),
+    config.pricing.rateMaxAgeMs
+  )
   const availabilityByProductId =
     readiness?.availabilityByProductId ??
     (new Map() as ReadonlyMap<string, CartProductAvailability>)

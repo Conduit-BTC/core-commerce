@@ -63,6 +63,23 @@ const settings: ConduitSettingsInput = {
       requirePhone: false,
     },
   },
+  pricing: {
+    // How old an exchange rate may be, in milliseconds, before prices
+    // converted with it are stale: paying now with a fiat-priced item needs
+    // a rate this fresh, and the rate is fetched again at 80% of this age.
+    // 30000 (30 s) to 3600000 (1 hour). Use the same value as your seller
+    // app: its price checks use its own.
+    rateMaxAgeMs: 300_000,
+  },
+  inventory: {
+    // Low-stock buffer: when a purchase would leave a listing with fewer
+    // units than this, checkout does not take payment for that seller's
+    // order and sends it first ("Send order"); the buyer reads "Few left:
+    // the seller confirms this order first.". Listings without a stock count
+    // never trigger it. Needs "order_first" in checkout.flows; without it
+    // paying at checkout stays. 0: off. A whole number from 0 up.
+    lowStockBuffer: 0,
+  },
   tips: {
     // Off: no "Leave a Tip" entry and no tip can be prepared. To turn tips
     // on, set enabled: true and say where tips go: the Lightning address

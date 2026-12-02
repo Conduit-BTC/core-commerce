@@ -12,6 +12,7 @@ import {
   getCartShippingDestinationEligibility,
   hasPhysicalItemsMissingShippingZone,
   deriveMerchantCheckoutCapability,
+  getCartItemStockForAvailability,
   type MerchantCheckoutCapability,
   type MerchantLnurlPreflight,
   buildShippingAddressFromForm,
@@ -84,7 +85,12 @@ export function useMerchantCheckoutCapability(input: {
     items.length > 0 ? getCartCostSummary(items, shopperPricing.quote) : null
   const pricingIntent =
     items.length > 0
-      ? buildCheckoutPricingIntent(items, shopperPricing.quote)
+      ? buildCheckoutPricingIntent(
+          items,
+          shopperPricing.quote,
+          Date.now(),
+          config.pricing.rateMaxAgeMs
+        )
       : null
   const isAllDigital = Boolean(
     items.length && items.every((item) => item.format === "digital")
@@ -195,6 +201,20 @@ export function useMerchantCheckoutCapability(input: {
     lnurl: lnurlPreflight,
     totalMsats:
       pricingIntent?.status === "ok" ? pricingIntent.totalMsats : null,
+    // The shop's low-stock buffer applies only where order first is
+    // offered (as at checkout); the freshest stock read counts.
+    lowStock: {
+      items: items.map((item) => ({
+        ...item,
+        stock: getCartItemStockForAvailability(
+          item,
+          input.readiness?.availabilityByProductId.get(item.productId)
+        ),
+      })),
+      buffer: config.checkout.flows.includes("order_first")
+        ? config.inventory.lowStockBuffer
+        : 0,
+    },
   })
 
   return {

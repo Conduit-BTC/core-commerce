@@ -43,6 +43,29 @@ const settings: ConduitSettingsInput = {
     // ("my-shop").
     clientTag: "my-shop",
   },
+  checkout: {
+    // How far, in percent, the sats a buyer quoted for a fiat-priced item
+    // may fall short of its price at your current exchange rate (the rate
+    // moves between checkout and your check). Accepting an order, the
+    // automatic payment check and the invoice amount use it. 0: the order
+    // must cover the current price exactly. 0 to 10, a whole number or one
+    // decimal (2.5). Sats-priced items always need their exact price.
+    // (The other checkout settings are the shop's; this app ignores them.)
+    underpaymentTolerancePercent: 10,
+  },
+  pricing: {
+    // How old an exchange rate may be, in milliseconds, for your price
+    // checks and the prices shown; an older rate counts as none. Fetched
+    // again at 80% of this age. 30000 (30 s) to 3600000 (1 hour). Use the
+    // same value as your shop.
+    rateMaxAgeMs: 300_000,
+  },
+  inventory: {
+    // The Products page marks a listing "<n> left" as a warning at or below
+    // this many units. 0: no low-stock warning ("Sold out" still shows).
+    // A whole number from 0 up.
+    lowStockWarning: 5,
+  },
   tips: {
     // Off: no "Leave a Tip" entry and no tip can be prepared. To turn tips
     // on, set enabled: true and say where tips go: the Lightning address

@@ -149,7 +149,9 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
     const authoritativeCheckoutItems = checkoutAuthorization.items
     const checkoutPricing = buildCheckoutPricingIntent(
       authoritativeCheckoutItems,
-      freshPricingRate
+      freshPricingRate,
+      Date.now(),
+      config.pricing.rateMaxAgeMs
     )
     if (checkoutPricing.status !== "ok") {
       throw new Error(checkoutPricing.reason)

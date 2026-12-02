@@ -54,6 +54,8 @@ import {
 import { installHookWindow, renderHook } from "./support/render-hook"
 
 const testDb = installMerchantInventoryTestDb()
+/** The seller's price checks at the default store settings. */
+const POLICY = { underpaymentTolerancePercent: 10, rateMaxAgeMs: 300_000 }
 
 beforeEach(() => {
   __resetProtectedReadSigner()
@@ -114,27 +116,36 @@ it("known issues 26: a stored rate older than checkout's quote limit neither acc
     "Refresh exchange rates before accepting this fiat-priced order."
   )
   expect(await testDb.merchantInventoryAcceptedOrders.count()).toBe(0)
-  expect(suggestOrderInvoiceAmountSats(parsed, products, stale)).toEqual({
+  expect(
+    suggestOrderInvoiceAmountSats(parsed, products, stale, POLICY)
+  ).toEqual({
     status: "unverified",
   })
 
   // A current observation, or a configured rate however old, still binds.
   const fresh = observedRate(MINUTE_MS)
-  expect(suggestOrderInvoiceAmountSats(parsed, products, fresh)).toEqual({
+  expect(
+    suggestOrderInvoiceAmountSats(parsed, products, fresh, POLICY)
+  ).toEqual({
     status: "bound",
     amountSats: 95_000,
   })
   expect(
-    suggestOrderInvoiceAmountSats(parsed, products, {
-      ...stale,
-      source: "env",
-    })
+    suggestOrderInvoiceAmountSats(
+      parsed,
+      products,
+      {
+        ...stale,
+        source: "env",
+      },
+      POLICY
+    )
   ).toEqual({ status: "bound", amountSats: 95_000 })
 
   // The seller's "Accept buyer's price" needs no rate; nor does the order
   // once accepted, whether replayed or invoiced.
   expect(
-    suggestOrderInvoiceAmountSats(parsed, products, stale, {
+    suggestOrderInvoiceAmountSats(parsed, products, stale, POLICY, {
       buyerQuoteAccepted: true,
     })
   ).toEqual({ status: "bound", amountSats: 95_000 })
@@ -157,7 +168,7 @@ it("known issues 26: a stored rate older than checkout's quote limit neither acc
     ).replayed
   ).toBe(true)
   expect(
-    suggestOrderInvoiceAmountSats(parsed, products, stale, {
+    suggestOrderInvoiceAmountSats(parsed, products, stale, POLICY, {
       fiatQuoteAccepted: true,
     })
   ).toEqual({ status: "bound", amountSats: 95_000 })
@@ -174,7 +185,12 @@ it("known issues 26: an 11-sat fiat listing refuses a 9-sat quote and accepts 10
 
   const nine = fiatOrder("order-9", "sticker", 11, 9)
   expect(
-    suggestOrderInvoiceAmountSats(orderSchema.parse(nine), products, rate)
+    suggestOrderInvoiceAmountSats(
+      orderSchema.parse(nine),
+      products,
+      rate,
+      POLICY
+    )
   ).toEqual({
     status: "below_listing",
     reason: "Order line quotes less than the signed product price.",
@@ -191,7 +207,12 @@ it("known issues 26: an 11-sat fiat listing refuses a 9-sat quote and accepts 10
 
   const ten = fiatOrder("order-10", "sticker", 11, 10)
   expect(
-    suggestOrderInvoiceAmountSats(orderSchema.parse(ten), products, rate)
+    suggestOrderInvoiceAmountSats(
+      orderSchema.parse(ten),
+      products,
+      rate,
+      POLICY
+    )
   ).toEqual({ status: "bound", amountSats: 10 })
   expect(
     (
@@ -239,7 +260,9 @@ describe("the invoice form of an order with a line whose listing is not loaded",
     const parsed = orderSchema.parse(placed)
     const mismatch =
       "Order line currency does not match the signed product price."
-    expect(suggestOrderInvoiceAmountSats(parsed, [camera], null)).toEqual({
+    expect(
+      suggestOrderInvoiceAmountSats(parsed, [camera], null, POLICY)
+    ).toEqual({
       status: "below_listing",
       reason: mismatch,
     })
