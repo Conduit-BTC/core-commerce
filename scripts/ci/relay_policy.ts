@@ -11,6 +11,14 @@ export interface RelayPolicyFinding {
   detail: string
 }
 
+// The files that write relay endpoints down: an app's config file (its
+// `network`). Core names no relay; it derives every role from the config.
+const endpointOwners = new Set([
+  "templates/shop/shop.config.ts",
+  "templates/sell/sell.config.ts",
+  "conduit/shop/shop.config.ts",
+  "conduit/sell/sell.config.ts",
+])
 // Existing shared policy owners; feature modules must consume their interfaces.
 const configuredGrantOwners = new Set([
   "packages/core/src/engine/account/account-network-local-state.ts",
@@ -124,11 +132,11 @@ export function inspectRelayPolicy(
         } catch {
           /* Invalid executable endpoints also fail ownership. */
         }
-        if (!loopback && !placeholder && path !== "packages/core/src/config.ts")
+        if (!loopback && !placeholder && !endpointOwners.has(path))
           add(
             node,
             "endpoint-owner",
-            "Executable relay endpoint must be centrally registered"
+            "Executable relay endpoint must be written in an app's config file (network)"
           )
       }
       if (ts.isCallExpression(node)) {

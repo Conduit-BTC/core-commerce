@@ -3,6 +3,7 @@ import {
   getCommitUrl,
   type ConduitBuildInfo,
 } from "./build-info"
+import { config } from "./config"
 import { getConduitNip89AppDefinition } from "./engine/runtime/nip89-app-identity"
 import { normalizeRepositoryUrl } from "./protocol/kernel/format"
 
@@ -20,8 +21,9 @@ function getBugReportAppLabel(app: BugReportAppId): string {
 }
 
 /**
- * A new-issue link on the app's source repository, or "" when the build names
- * no repository (then there is nowhere to report to).
+ * A new-issue link with the report's details: on the app's bug-report page
+ * (setting `app.bugReportUrl`), else on the build's source repository, or ""
+ * when there is neither (then there is nowhere to report to).
  */
 export function buildBugReportUrl({
   app,
@@ -29,8 +31,10 @@ export function buildBugReportUrl({
   buildInfo = conduitBuildInfo,
 }: BugReportUrlInput): string {
   const sourceUrl = normalizeRepositoryUrl(buildInfo.sourceUrl)
-  if (!sourceUrl) return ""
-  const url = new URL(`${sourceUrl}/issues/new`)
+  const reportUrl =
+    config.app.bugReportUrl ?? (sourceUrl ? `${sourceUrl}/issues/new` : null)
+  if (!reportUrl) return ""
+  const url = new URL(reportUrl)
   const commitUrl = getCommitUrl(buildInfo)
   const appLabel = getBugReportAppLabel(app)
 

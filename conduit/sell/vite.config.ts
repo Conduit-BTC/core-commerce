@@ -11,7 +11,11 @@ import { brand } from "./sell.config.ts"
 import { createAboutMetadataPlugin } from "../../scripts/vite/about_metadata.ts"
 
 const appDir = fileURLToPath(new URL(".", import.meta.url))
-const buildContract = createConduitBuildContract(appDir)
+// Conduit's repository: the About page's source link and contributors.
+const CONDUIT_REPOSITORY = "Conduit-BTC/conduit-mono"
+const buildContract = createConduitBuildContract(appDir, {
+  sourceUrl: `https://github.com/${CONDUIT_REPOSITORY}`,
+})
 
 export default defineConfig(({ command }) => ({
   define: buildContract.define,
@@ -19,7 +23,7 @@ export default defineConfig(({ command }) => ({
     createThemeBootstrapPlugin(brand.theme),
     TanStackRouterVite({ autoCodeSplitting: true }),
     react(),
-    createRepositoryContributorsPlugin(),
+    createRepositoryContributorsPlugin(CONDUIT_REPOSITORY),
     buildContract.deploymentManifestPlugin,
     createAboutMetadataPlugin({
       homeTitle: "Conduit Merchant",

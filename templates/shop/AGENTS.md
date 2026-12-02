@@ -22,7 +22,7 @@ counterpart (see "Pairing with a seller app" below).
 
 ```sh
 bun install
-cp .env.example .env          # then set VITE_DEFAULT_RELAY_URL
+cp .env.example .env          # optional; the relays are in shop.config.ts
 bun run dev                   # http://localhost:3000, real relays, real money
 bun run check                 # route tree, typecheck, production build
 ```
@@ -45,20 +45,26 @@ to other devices on your network (a phone, say), add `--host`:
 
 ### Environment (`.env`, never committed)
 
-- `VITE_DEFAULT_RELAY_URL` (required): one `wss://` relay URL.
-  `vite.config.ts` refuses to start or build without it. The app reads and
-  publishes public data on it in addition to the relays built into core
-  (`wss://relay.conduit.market`, `wss://relay.ditto.pub`). A shopper who
-  has no private inbox gets one on this relay, so the seller's order
-  updates and messages reach them here; it
-  must accept NIP-17 private messages. An inbox a shopper declared before
-  is never changed.
+- The relays are `network` in `shop.config.ts`. The default relay,
+  `network.defaultRelay`, is one `wss://` URL; every relay role (reading,
+  publishing, private inboxes, zap receipts, remote-signer pairing) uses it
+  unless `network` lists more (`appRelays`, `zapRelays`, `pairingRelays`; see
+  `ConduitNetworkConfigInput` in `@conduit/core/config`). A shopper who has
+  no private inbox gets one on the default relay, so the seller's order
+  updates and messages reach them there; it must accept NIP-17 private
+  messages. An inbox a shopper declared before is never changed.
+  `vite.config.ts` refuses to start or build without a `wss://` default
+  relay.
+- `VITE_DEFAULT_RELAY_URL` (optional): one `wss://` relay URL that replaces
+  `network.defaultRelay`.
 - `VITE_SECOND_INBOX_RELAY_URL` (optional): one more `wss://` relay URL
   that new private inboxes list beside the default relay.
-- Orders go to the seller's own inbox relays. The relays built into core
-  still carry product listings, profiles, the inbox lists themselves (so
-  each side can find the other's inbox) and messages for inboxes on those
-  relays.
+- Orders go to the seller's own inbox relays. The configured relays carry
+  product listings, profiles, the inbox lists themselves (so each side can
+  find the other's inbox) and messages for inboxes on those relays.
+- `VITE_BLOSSOM_SERVER_URL` (optional): replaces `media.fallbackServer` in
+  `shop.config.ts`, the media server an upload uses when the uploader has
+  chosen none.
 - `VITE_LIGHTNING_NETWORK`: `mainnet` (default), `signet`, `testnet` or
   `mock`. `.env.mock` sets `mock` for `--mode mock`. Any other value stops
   the app at start-up with an error naming the setting.
@@ -66,8 +72,9 @@ to other devices on your network (a phone, say), add `--host`:
   relay with `--mode mock`, every read and write goes to that relay alone.
 - `VITE_APP_VERSION`, `VITE_SOURCE_URL`: optional, shown on the About page.
   With `VITE_SOURCE_URL` (your repository) the About page links to it and
-  the footer gets a "Report a Bug" link to its issue tracker; without it
-  neither is shown.
+  the footer gets a "Report a Bug" link to its issue tracker
+  (`app.bugReportUrl` in `shop.config.ts` names another page); without
+  either neither is shown.
 
 ### Try it without real money
 
@@ -109,7 +116,8 @@ to pair:
   `app.shopUrl`, `app.sellerAppUrl` (and `app.previewHostPairs` if you use
   them). This shop's `sellerAppUrl` is the seller app's address; the seller
   app's `shopUrl` is this shop's address.
-- Same `VITE_DEFAULT_RELAY_URL` in both `.env` files.
+- Same default relay in both projects (`network.defaultRelay`, or
+  `VITE_DEFAULT_RELAY_URL` in both `.env` files).
 - Beside each order the shop sends the seller a notice: "A new order was
   sent to you through `<name>` Market." with a link to
   `<sellerAppUrl>/orders?order=<id>`. The seller app recognises the notice

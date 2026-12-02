@@ -1,9 +1,5 @@
 import type { OrderLifecycle, OrderRelayDeliveryStatus } from "../../db"
-import {
-  CANONICAL_APP_BACKPLANE_RELAYS,
-  HISTORICAL_COMPATIBILITY_ORDER_RELAYS,
-  RETIRED_CONDUIT_RELAY_URL,
-} from "../../config"
+import { config, type ConduitConfig } from "../../config"
 import { normalizePublicWebSocketUrl } from "../../protocol/network"
 import { relayTargetsFromUrls } from "../../protocol/network/relay-authority"
 import { type AccountNetworkLocalStateRepository } from "../ports/account-network-local-state-repository"
@@ -38,15 +34,6 @@ import { createOrderRelayDeliveryRepository } from "../../platform-web/storage-d
 const RETRY_DELAY_MS = 60_000
 const FOREGROUND_RETRY_DELAY_MS = 15_000
 const ORDER_RELAY_DELIVERY_LEASE_MS = 30_000
-// Historical compatibility registries. This is only used to
-// validate already-staged exact wraps; new plans use the current registry.
-const PRE_CUTOVER_COMPATIBILITY_ORDER_RELAYS = new Set(
-  HISTORICAL_COMPATIBILITY_ORDER_RELAYS
-)
-const HISTORICAL_CONDUIT_RELAYS = new Set([
-  ...CANONICAL_APP_BACKPLANE_RELAYS,
-  RETIRED_CONDUIT_RELAY_URL,
-])
 
 type PreparedOrderRelayDelivery = {
   rumorId: string
@@ -136,18 +123,32 @@ function hasRetryablePublicTarget(
   )
 }
 
-function isValidPersistedCompatibilityPlan(
-  relayUrls: readonly string[]
+/**
+ * A staged compatibility wrap's relays: the current registry's, or an
+ * earlier deployment's (`network.historicalOrderRelays`, validation of
+ * already-staged exact wraps only; new plans use the current registry) that
+ * names at least one of the operator's own relays, current backplane or
+ * retired.
+ */
+export function isValidPersistedCompatibilityPlan(
+  relayUrls: readonly string[],
+  cfg: Pick<
+    ConduitConfig,
+    "historicalOrderRelayUrls" | "appBackplaneRelayUrls" | "retiredRelayUrls"
+  > = config
 ): boolean {
+  if (isApprovedCompatibilityOrderRelayPlan(relayUrls)) return true
+  const historical = new Set(cfg.historicalOrderRelayUrls)
+  const operatorRelays = new Set([
+    ...cfg.appBackplaneRelayUrls,
+    ...cfg.retiredRelayUrls,
+  ])
   return (
-    isApprovedCompatibilityOrderRelayPlan(relayUrls) ||
-    (relayUrls.length > 0 &&
-      relayUrls.length <= MAX_COMPATIBILITY_ORDER_RELAYS &&
-      new Set(relayUrls).size === relayUrls.length &&
-      relayUrls.some((url) => HISTORICAL_CONDUIT_RELAYS.has(url)) &&
-      relayUrls.every((relayUrl) =>
-        PRE_CUTOVER_COMPATIBILITY_ORDER_RELAYS.has(relayUrl)
-      ))
+    relayUrls.length > 0 &&
+    relayUrls.length <= MAX_COMPATIBILITY_ORDER_RELAYS &&
+    new Set(relayUrls).size === relayUrls.length &&
+    relayUrls.some((url) => operatorRelays.has(url)) &&
+    relayUrls.every((relayUrl) => historical.has(relayUrl))
   )
 }
 

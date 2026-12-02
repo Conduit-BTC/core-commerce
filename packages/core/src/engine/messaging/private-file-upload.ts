@@ -11,6 +11,7 @@ import {
   loadMediaServerDraft,
 } from "../account/media-server-preferences"
 import { resolveProductImageUploadTarget } from "../../protocol/catalog/product-image-plan"
+import { config } from "../../config"
 import { encodeBlossomAuthorizationHeader } from "../../platform-web/media/blossom-auth"
 import { getAccountSigner } from "../account/session-signer"
 import {
@@ -50,6 +51,7 @@ export async function sendPrivateAttachment(
     signerAvailable: true,
     resolution,
     localDraft: loadMediaServerDraft(principal),
+    fallbackServer: config.media.fallbackServer,
   })
   if (target.kind !== "configured" && target.kind !== "fallback")
     throw new Error("Configure a usable media server in Network")

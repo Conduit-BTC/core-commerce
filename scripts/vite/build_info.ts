@@ -57,7 +57,13 @@ function getBranchName(): string {
   )
 }
 
-function getSourceUrl(): string {
+/**
+ * The app's source repository: VITE_SOURCE_URL, else the repository a GitHub
+ * Actions build runs in, else the app's own default (its vite.config.ts), else
+ * none ("": the About page shows no source link and bug reports need
+ * app.bugReportUrl).
+ */
+function getSourceUrl(fallback: string): string {
   const githubRepo = process.env.GITHUB_REPOSITORY?.trim()
   const githubServer = process.env.GITHUB_SERVER_URL?.trim()
 
@@ -65,11 +71,17 @@ function getSourceUrl(): string {
     process.env.VITE_SOURCE_URL?.trim() ||
     (githubRepo
       ? `${githubServer || "https://github.com"}/${githubRepo}`
-      : "https://github.com/Conduit-BTC/conduit-mono")
+      : fallback)
   )
 }
 
-export function createConduitBuildContract(appDir: string): {
+export function createConduitBuildContract(
+  appDir: string,
+  options: {
+    /** The source repository when the environment names none. Default: none. */
+    sourceUrl?: string
+  } = {}
+): {
   define: Record<string, string>
   deploymentManifestPlugin: Plugin
 } {
@@ -77,7 +89,7 @@ export function createConduitBuildContract(appDir: string): {
   const buildTime =
     process.env.VITE_BUILD_TIME?.trim() || new Date().toISOString()
   const commitSha = getCommitSha()
-  const sourceUrl = getSourceUrl()
+  const sourceUrl = getSourceUrl(options.sourceUrl?.trim() ?? "")
   const profile = resolveDeploymentProfile()
   const app = readAppId(appDir)
   const deploymentManifest = createPublicDeploymentManifest({

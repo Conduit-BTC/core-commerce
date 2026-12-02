@@ -129,8 +129,6 @@ export const BRAND_ALLOWED: Array<[RegExp, string]> = [
   [/@conduit\//g, "package names: @conduit/core, @conduit/ui"],
   [/\bconduit-core\b/g, "the vendored core folder"],
   [/virtual:conduit-repository-contributors/g, "a build-time module id"],
-  [/\brelay\.conduit\.market\b/g, "the default relay (owner ruling 2)"],
-  [/wss:\/\/conduit-congee\.fly\.dev/g, "a retired relay core filters out"],
   [
     /\bconduit-(?:commerce|local-key|remote-signer-vault|remote-signer|auth-operation)\b/g,
     "browser database and lock names",
@@ -148,6 +146,29 @@ export const BRAND_ALLOWED: Array<[RegExp, string]> = [
   [/\b\w*[a-z0-9]Conduit\w*/g, "identifiers: xConduitY"],
   [/\b\w*(?:CONDUIT_|_CONDUIT)\w*/g, "identifiers: CONDUIT_X, X_CONDUIT"],
   [/Sassetot-le-Mauconduit/g, "a French place name in the seller's area data"],
+]
+
+// The template's default relay (owner decision 2026-12-02): named in plain
+// sight in the project's config file (`network.defaultRelay`) and so in the
+// built bundle, and nowhere else: not in core, the kit or other files.
+export const TEMPLATE_DEFAULT_RELAY: [RegExp, string] = [
+  /\bwss:\/\/relay\.conduit\.market\b/g,
+  "the default relay in the config file (owner decision 2026-12-02)",
+]
+
+// Conduit's own hosts and keys that do not contain the word "conduit" (the
+// brand scan catches those): Conduit's relay registry, zap and pairing
+// relays, its trust provider and its tip recipient. None may appear in a
+// generated project, the vendored core or the bundle.
+export const CONDUIT_VALUES: readonly string[] = [
+  "relay.ditto.pub",
+  "search.brainstorm.world",
+  "api.brainstorm.world",
+  "relay.powr.build",
+  "nos.lol",
+  "relay.primal.net",
+  "relay.plebeian.market",
+  "9d92077c5e35af76f7b1cd84738000b7bafb43d20b0a26c18fe29fa838d27146",
 ]
 
 type Rel = string
@@ -309,15 +330,25 @@ export function findForbidden(project: string): string[] {
  * node_modules or build output), that name Conduit other than as one of
  * BRAND_ALLOWED.
  */
-export function findBrandMentions(project: string): string[] {
+export function findBrandMentions(
+  project: string,
+  configFile?: string
+): string[] {
   const hits: string[] = []
   for (const file of walk(project, ["node_modules", ".git", ".tanstack"])) {
     if (/^dist\//.test(file) || !isText(file)) continue
+    const allowed =
+      file === configFile
+        ? [...BRAND_ALLOWED, TEMPLATE_DEFAULT_RELAY]
+        : BRAND_ALLOWED
     const lines = readFileSync(join(project, file), "utf8").split("\n")
     lines.forEach((line, index) => {
       let rest = line
-      for (const [pattern] of BRAND_ALLOWED) rest = rest.replace(pattern, "")
-      if (/conduit/i.test(rest))
+      for (const [pattern] of allowed) rest = rest.replace(pattern, "")
+      if (
+        /conduit/i.test(rest) ||
+        CONDUIT_VALUES.some((value) => rest.includes(value))
+      )
         hits.push(`${file}:${index + 1}: ${line.trim().slice(0, 160)}`)
     })
   }

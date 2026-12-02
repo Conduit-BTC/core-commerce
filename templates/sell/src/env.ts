@@ -9,7 +9,7 @@
 // Vite only replaces direct property access (import.meta.env.VITE_FOO), so
 // each variable is named in full.
 import { configureConduitApp } from "@conduit/core/config"
-import sellSettings, { sellerApp } from "../sell.config"
+import sellSettings, { network, sellerApp } from "../sell.config"
 
 export const conduitConfig = configureConduitApp({
   mode: import.meta.env.MODE ?? "",
@@ -17,7 +17,7 @@ export const conduitConfig = configureConduitApp({
   e2ePublicZapReceiptHints:
     import.meta.env.VITE_E2E_PUBLIC_ZAP_RECEIPT_HINTS ?? "",
   relayUrl: import.meta.env.VITE_RELAY_URL ?? "",
-  // The default relay. Unset, the first-party apps use relay.conduit.market.
+  // The default relay. Unset, network.defaultRelay in sell.config.ts.
   defaultRelayUrl: import.meta.env.VITE_DEFAULT_RELAY_URL ?? "",
   // Optional second relay for new private inboxes (one wss:// URL).
   secondInboxRelayUrl: import.meta.env.VITE_SECOND_INBOX_RELAY_URL ?? "",
@@ -55,10 +55,16 @@ export const conduitConfig = configureConduitApp({
   sourceUrl: import.meta.env.VITE_SOURCE_URL ?? "",
   releaseChannel: import.meta.env.VITE_RELEASE_CHANNEL ?? "",
   publicConfigDigest: import.meta.env.VITE_PUBLIC_CONFIG_DIGEST ?? "",
+  // The media server uploads fall back to; unset, media.fallbackServer in
+  // sell.config.ts.
+  blossomServerUrl: import.meta.env.VITE_BLOSSOM_SERVER_URL ?? "",
   // The dev server prints the relay map to the browser console; a built app
   // (vite build) does not.
   printRelayMap: import.meta.env.DEV,
   // Store settings: name, addresses, client tag, tips. Edited in
   // sell.config.ts.
   settings: sellSettings,
+  // The relays, edited in sell.config.ts; the VITE_*RELAY* variables above
+  // add to them.
+  network,
 })

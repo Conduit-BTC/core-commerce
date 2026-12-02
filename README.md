@@ -94,9 +94,11 @@ start with its `AGENTS.md`: store settings, where the branding lives,
 recipes, and the rules a change must keep. `README.md` is the short
 version.
 
-**3. Set the relay.** In each project, `cp .env.example .env` and set
-`VITE_DEFAULT_RELAY_URL` to the **same** `wss://` relay in both. It must
-accept NIP-17 private messages: orders and updates travel there.
+**3. Set the relay.** Each project names its default relay in plain sight:
+`network.defaultRelay` in `shop.config.ts` / `sell.config.ts` (or
+`VITE_DEFAULT_RELAY_URL` in `.env`, copied from `.env.example`). Use the
+**same** `wss://` relay in both. It must accept NIP-17 private messages:
+orders and updates travel there.
 
 **4. Try it without real money first.** Mock mode keeps everything on a
 local relay:

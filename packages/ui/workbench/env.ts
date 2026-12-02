@@ -16,7 +16,9 @@ export const conduitConfig = configureConduitApp({
   e2ePublicZapReceiptHints:
     import.meta.env.VITE_E2E_PUBLIC_ZAP_RECEIPT_HINTS ?? "",
   relayUrl: import.meta.env.VITE_RELAY_URL ?? "",
-  // The default relay. Unset, the first-party apps use relay.conduit.market.
+  // The default relay. Unset, the local relay (`bun run relay:local:start`,
+  // network.defaultRelay below): the workbench reaches no public relay
+  // unless told to.
   defaultRelayUrl: import.meta.env.VITE_DEFAULT_RELAY_URL ?? "",
   secondInboxRelayUrl: import.meta.env.VITE_SECOND_INBOX_RELAY_URL ?? "",
   defaultRelays: import.meta.env.VITE_DEFAULT_RELAYS ?? "",
@@ -52,4 +54,5 @@ export const conduitConfig = configureConduitApp({
   // do (DEV is a boolean at run time; this package types every env value as
   // a string).
   printRelayMap: String(import.meta.env.DEV) === "true",
+  network: { defaultRelay: "ws://127.0.0.1:7777" },
 })

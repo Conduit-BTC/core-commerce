@@ -7,7 +7,6 @@ import {
   type MediaServerPreferenceResolution,
 } from "../identity/media-server-list"
 
-const PRODUCT_IMAGE_FALLBACK_SERVER = "https://blossom.nostr.build"
 export const PRODUCT_IMAGE_UPLOAD_AUTH_TTL_SECONDS = 5 * 60
 export const PRODUCT_IMAGE_SIGNER_TIMEOUT_MS = 60_000
 export const PRODUCT_IMAGE_UPLOAD_CAPABILITY_TIMEOUT_MS = 5_000
@@ -26,8 +25,9 @@ export type ProductImageUploadTarget =
       serverUrl: string
     }
   | {
+      /** The app's fallback server (setting `media.fallbackServer`). */
       kind: "fallback"
-      serverUrl: typeof PRODUCT_IMAGE_FALLBACK_SERVER
+      serverUrl: string
     }
   | {
       kind: "pending"
@@ -35,7 +35,12 @@ export type ProductImageUploadTarget =
     }
   | {
       kind: "unavailable"
-      reason: "disconnected" | "malformed_preferences" | "no_signer"
+      reason:
+        | "disconnected"
+        | "malformed_preferences"
+        | "no_signer"
+        /** The uploader chose no server and the app names no fallback. */
+        | "no_media_server"
     }
 
 export type ProductImageUploadPhase =
@@ -170,11 +175,17 @@ export function getProductImageUploadErrorMessage(
   }
 }
 
+/**
+ * Where an upload goes: the uploader's own first usable media server, or,
+ * when they have chosen none, `fallbackServer` (the app's
+ * `media.fallbackServer`; null: no upload until they choose one).
+ */
 export function resolveProductImageUploadTarget(input: {
   owner: string | null
   resolution?: MediaServerPreferenceResolution | null
   localDraft?: MediaServerDraftRecord | null
   signerAvailable: boolean
+  fallbackServer: string | null
 }): ProductImageUploadTarget {
   if (!input.owner) {
     return { kind: "unavailable", reason: "disconnected" }
@@ -196,7 +207,9 @@ export function resolveProductImageUploadTarget(input: {
       : { kind: "unavailable", reason: "malformed_preferences" }
   }
   if (preference.kind === "fallback")
-    return { kind: "fallback", serverUrl: PRODUCT_IMAGE_FALLBACK_SERVER }
+    return input.fallbackServer
+      ? { kind: "fallback", serverUrl: input.fallbackServer }
+      : { kind: "unavailable", reason: "no_media_server" }
   if (preference.kind === "malformed")
     return { kind: "unavailable", reason: "malformed_preferences" }
   return { kind: "pending", reason: "lookup_incomplete" }

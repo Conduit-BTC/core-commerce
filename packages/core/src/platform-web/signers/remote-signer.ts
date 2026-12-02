@@ -1047,13 +1047,13 @@ export async function pairRemoteSignerFromNostrConnect(
 ): Promise<RemoteSignerConnection> {
   const pairingRelayUrls = [...new Set(relayUrls)]
   if (
-    pairingRelayUrls.length < 2 ||
+    pairingRelayUrls.length < 1 ||
     pairingRelayUrls.length > 3 ||
     !pairingRelayUrls.every(isRelayUrl)
   ) {
     throw new RemoteSignerError(
       "invalid_uri",
-      "Nostr Connect pairing requires two to three secure relay URLs."
+      "Nostr Connect pairing requires one to three secure relay URLs."
     )
   }
 
