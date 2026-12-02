@@ -1,0 +1,89 @@
+name: Publish core
+
+# Publishes @conduit-markets/core to npm with trusted publishing (OIDC): no
+# npm token is stored anywhere. Run it by hand from main (Actions -> Publish
+# core -> Run workflow). The job waits for approval in the "npm-publish"
+# environment, then checks, packs and publishes packages/core at the version
+# in its package.json. Setup and the order of steps: README, "Publish core".
+
+on:
+  workflow_dispatch:
+    inputs:
+      dist-tag:
+        description: npm dist-tag for this version
+        type: choice
+        options: [next, latest]
+        default: next
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-core
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.5"
+      - run: bun install --frozen-lockfile
+
+      - name: Require npm 11.5.1 or later (trusted publishing)
+        run: |
+          version="$(npm --version)"
+          echo "npm $version"
+          test "$(printf '%s\n' 11.5.1 "$version" | sort -V | head -n1)" = 11.5.1
+
+      - name: Refuse a version that is already on npm
+        id: version
+        run: |
+          version="$(node -p 'require("./packages/core/package.json").version')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if npm view "@conduit-markets/core@$version" version >/dev/null 2>&1; then
+            echo "::error::@conduit-markets/core@$version is already published; raise the version in packages/core/package.json first."
+            exit 1
+          fi
+
+      - name: Check
+        run: |
+          bun run typecheck:tests
+          bun test
+          bun run cycles:check
+          bun run api:check
+          bun run template:check
+
+      - name: Publish
+        working-directory: packages/core
+        env:
+          DIST_TAG: ${{ inputs.dist-tag }}
+        run: npm publish --tag "$DIST_TAG"
+
+      # npm can take a few minutes to serve a new version, so this step waits
+      # and never fails the job: the publish above has already succeeded.
+      - name: Show the published version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if details="$(npm view "@conduit-markets/core@$VERSION" name version dist-tags dist.shasum dist.fileCount 2>/dev/null)"; then
+              printf '### @conduit-markets/core@%s\n\n```\n%s\n```\n' "$VERSION" "$details" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "Published; npm is still processing @conduit-markets/core@$VERSION." >> "$GITHUB_STEP_SUMMARY"

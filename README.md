@@ -216,22 +216,47 @@ packs it, `prepack` builds `dist` without source maps and writes the
 published form, whose `exports` name `dist` only
 (`scripts/support/pack_core.ts`); `postpublish` puts the monorepo form back.
 Publish with npm, not `bun publish` (Bun reads `package.json` before
-`prepack`):
+`prepack`).
+
+**Release steps.** Raise `version` in `packages/core/package.json` and add
+the entry to `packages/core/CHANGELOG.md` in a PR, merge it, then publish
+with the **Publish core** workflow (`.github/workflows/publish-core.yml`):
+Actions → Publish core → Run workflow on `main`, choosing the dist-tag
+(`next` until 1.0). The run waits for approval in the `npm-publish`
+environment, runs the checks, refuses a version that is already on npm and
+publishes with npm's trusted publishing (OIDC): no npm token exists
+anywhere. Then re-lock the templates against the new version in a PR:
 
 ```sh
-cd packages/core
-npm publish --dry-run --tag next   # check the file list first
-npm publish --tag next             # needs publish rights to @conduit-markets (see below)
-cd ../.. && bun run template:lock  # re-lock the templates against the published version, then commit both bun.lock files
+cd packages/core && npm publish --dry-run --tag next && cd ../..   # optional: the file list, locally
+bun run template:lock   # after the publish: re-lock both templates, then commit both bun.lock files
 ```
 
-0.1.0 was published with a granular access token that has "Bypass
-two-factor authentication" on and read-and-write access to packages (the
-registry refuses a token without the bypass when the account uses 2FA).
-`~/.npmrc` holds only `//registry.npmjs.org/:_authToken=${NPM_TOKEN}`, the
-token is exported for the one command and deleted on npmjs.com after. npm
-removes direct publishing with a granular token in January 2027; before the
-next release, set up staged or trusted publishing.
+**One-time setup, right before the first workflow release.** npm drops a
+trusted-publisher setting that has not published within 48 hours of being
+created, so create it only when a version is ready to go:
+
+1. GitHub → repository Settings → Environments → New environment
+   `npm-publish`; add yourself under "Required reviewers" and limit
+   deployment branches to `main`.
+2. npmjs.com → `@conduit-markets/core` → Settings → Trusted publishing →
+   GitHub Actions: organization `Conduit-BTC`, repository `core-commerce`,
+   workflow filename `publish-core.yml`, environment `npm-publish`, and
+   allow `npm publish` (new settings allow only staged publishing unless
+   `npm publish` is chosen; approving a staged version needs npm 2FA).
+3. Run the workflow within 48 hours. The first successful run validates the
+   setting.
+4. Then, on the same Settings page, set Publishing access to "Require
+   two-factor authentication and disallow tokens": trusted publishing keeps
+   working, and no token, even one that bypasses 2FA, can publish.
+
+The repository is private, so npm attaches no provenance statement; it
+does once the repository is public.
+
+0.1.0 was published by hand with a granular access token that had "Bypass
+two-factor authentication" on (the registry refuses a token without it when
+the account uses 2FA). npm removes direct publishing with such tokens around
+January 2027; the workflow above replaces it.
 
 If a publish fails after packing, `bun scripts/support/pack_core.ts restore`
 puts the monorepo `package.json` back.
@@ -247,8 +272,9 @@ checklist (batches 35 to 37), the configuration pass (C0 to C5), the
 npm packaging, and `@conduit-markets/core` 0.1.0 on npm with both templates
 locked to it. Next:
 
-1. **Publishing setup** for the next release: staged or trusted publishing,
-   since direct publishing with a granular token ends in January 2027.
+1. **Publishing setup**: the Publish core workflow is in place; the
+   one-time setup (environment, npm trusted publisher, then disallow
+   tokens) happens right before the next release (see "Publish core").
 2. **Rename the protocol tag names** that still say "conduit" (for example
    `conduit_shipping_table`) once, in core: write the new names, read old
    and new; then a real-payment run.
