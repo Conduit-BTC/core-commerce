@@ -1,7 +1,3 @@
-export {
-  CheckoutPaymentProgress,
-  type CheckoutPaymentProgressProps,
-} from "./CheckoutPaymentProgress"
 export { Avatar, AvatarImage, AvatarFallback } from "./Avatar"
 export {
   SearchSuggestions,

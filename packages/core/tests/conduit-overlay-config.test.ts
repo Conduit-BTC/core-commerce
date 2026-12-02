@@ -195,7 +195,7 @@ describe("Conduit's apps resolve as before C2", () => {
       expect(resolved.trust.verifyUrl).toBe(TRUST_SIGNALS_URL)
       expect(resolved.nip89MarketDTag).toBe("conduit-market")
       expect(resolved.app.bugReportUrl).toBe(
-        "https://github.com/Conduit-BTC/conduit-mono/issues/new"
+        "https://github.com/Conduit-BTC/core-commerce/issues/new"
       )
       expect(resolved.pricing.rateSources).toEqual([
         "mempool",

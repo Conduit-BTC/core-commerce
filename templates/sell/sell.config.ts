@@ -215,9 +215,6 @@ export const brand: UiBrand = {
   // Wallet apps offered as a one-tap link when paying an invoice or a tip:
   // "cash-app" (Cash App). Empty: Lightning wallet link, copy and QR only.
   externalWalletLinks: [],
-  // Lines shown one at a time, shuffled, while checkout checks a payment.
-  // Empty: "Preparing your payment…".
-  checkoutLoadingLines: [],
   theme: {
     // The browser storage key that keeps the visitor's light or dark choice.
     storageKey: "theme-preference",

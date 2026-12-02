@@ -29,7 +29,7 @@ Email `contact@conduitbtc.com` with a subject beginning `Security report:`.
 
 If GitHub private vulnerability reporting is enabled for this repository, you
 may instead use the
-[private GitHub vulnerability reporting flow](https://github.com/Conduit-BTC/conduit-mono/security/advisories/new).
+[private GitHub vulnerability reporting flow](https://github.com/Conduit-BTC/core-commerce/security/advisories/new).
 
 Do not open a public issue or pull request containing vulnerability details. If
 the email channel does not work, open a minimal public issue asking maintainers

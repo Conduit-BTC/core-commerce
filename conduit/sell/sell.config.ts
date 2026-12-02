@@ -37,7 +37,7 @@ const settings: ConduitSettingsInput = {
       "conduit-merchant-signet.pages.dev",
     ],
     // Bug reports go to the Conduit repository's issue form.
-    bugReportUrl: "https://github.com/Conduit-BTC/conduit-mono/issues/new",
+    bugReportUrl: "https://github.com/Conduit-BTC/core-commerce/issues/new",
   },
   tips: {
     // true: the "Leave a Tip" entry is shown. false: no tip entry and no tip
@@ -147,26 +147,6 @@ export const network: ConduitAppNetworkInput = {
 export const brand: UiBrand = {
   onboardingUrl: "https://nstart.me",
   externalWalletLinks: ["cash-app"],
-  checkoutLoadingLines: [
-    "HODLing the door…",
-    "Teaching ostriches to relay race…",
-    "Tiny money. Big adventure.",
-    "Somewhere, a banker just sighed.",
-    "Proof of patience…",
-    "Taking the secret warp pipe…",
-    "Checking behind the waterfall…",
-    "Rolling for initiative…",
-    "Calibrating the flux capacitor…",
-    "Resisting the urge to start another side quest…",
-    "Politely asking the progress bar to progress…",
-    "Doing computer things. Very important computer things.",
-    "Consulting the council of rubber ducks…",
-    "Giving the hamster a tiny espresso…",
-    "Loading a better loading message…",
-    "Teaching lightning some manners…",
-    "Giving the internet’s plumbing a pep talk…",
-    "Putting the fun in funds…",
-  ],
   theme: {
     // The key Conduit's apps have always used; nothing earlier to read.
     storageKey: "conduit:theme-preference",

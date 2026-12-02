@@ -36,11 +36,6 @@ export interface UiBrand {
    * when paying an invoice or a tip. Empty: none.
    */
   externalWalletLinks: readonly ExternalWalletLink[]
-  /**
-   * Lines shown one at a time, in a shuffled order, while checkout checks a
-   * payment. Empty: one plain line.
-   */
-  checkoutLoadingLines: readonly string[]
   /** The theme's storage key and names. */
   theme: ThemeBrand
   /**
@@ -54,7 +49,6 @@ export interface UiBrand {
 export const NEUTRAL_UI_BRAND: UiBrand = {
   onboardingUrl: null,
   externalWalletLinks: [],
-  checkoutLoadingLines: [],
   theme: DEFAULT_THEME_BRAND,
   mediaFallbackLinks: null,
 }

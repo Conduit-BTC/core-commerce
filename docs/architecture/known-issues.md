@@ -6,7 +6,7 @@ here.
 
 ## Summary (2026-12-03)
 
-49 open · 5 decisions · 273 completed
+49 open · 3 decisions · 275 completed
 
 ⬜ is still open or waiting for the owner, ✅ is fixed, gone or decided. The
 last column names the section below where the item was logged (Open,
@@ -86,13 +86,11 @@ Money-path items: 8 open, see `money-path-findings.md` (Checklist).
 
 ### Decisions for the owner
 
-|     | Item                                                                                                   | Where                                                  | Logged in            |
-| --- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | -------------------- |
-| ⬜  | A refused authority claim at restore still retires the remote pairing                                  | `platform-web/signers/auth-connect.ts`                 | Batch 29 (Devin #76) |
-| ⬜  | Closed orders hide a pending stock change; should they offer stock retries?                            | `protocol/catalog/product-stock.ts`                    | Batch 29 (Devin #76) |
-| ⬜  | Conduit's overlay points its source link and bug reports at `conduit-mono`; switch to `core-commerce`? | `conduit/*/*.config.ts`, `conduit/shop/vite.config.ts` | Config C2 (#94)      |
-| ⬜  | `CheckoutPaymentProgress` (the checkout loading lines) has no caller; delete it?                       | `packages/ui/src/components/`                          | Config C4 (#91)      |
-| ⬜  | The `LICENSE` legal-text exception now names `conduit/common/src/legal/versions/`; review it           | `LICENSE`                                              | Config C4 (#91)      |
+|     | Item                                                                                         | Where                                  | Logged in            |
+| --- | -------------------------------------------------------------------------------------------- | -------------------------------------- | -------------------- |
+| ⬜  | A refused authority claim at restore still retires the remote pairing                        | `platform-web/signers/auth-connect.ts` | Batch 29 (Devin #76) |
+| ⬜  | Closed orders hide a pending stock change; should they offer stock retries?                  | `protocol/catalog/product-stock.ts`    | Batch 29 (Devin #76) |
+| ⬜  | The `LICENSE` legal-text exception now names `conduit/common/src/legal/versions/`; review it | `LICENSE`                              | Config C4 (#91)      |
 
 ### Completed
 
@@ -143,6 +141,7 @@ Money-path items: 8 open, see `money-path-findings.md` (Checklist).
 | ✅  | Lightning address published as typed (the invoice fetch still lowercases it, LUD-16: owner decision D)                                                                                                                                                                                                                                                                                                                                            | `react/useWalletAddress.ts`                                       | Money-path batch 36 (#86)     |
 | ✅  | Order shipping from the seller's signed shipping policy, never the buyer's figure (fixed-rate and coordinated shipping are confirmed by hand for 0.1.0: owner, 2026-12-02)                                                                                                                                                                                                                                                                        | `protocol/orders/order-price-binding.ts`                          | Config C1 (#92)               |
 | ✅  | `@types/bun` pinned to 1.3.5, the version CI runs                                                                                                                                                                                                                                                                                                                                                                                                 | root `package.json`                                               | #93                           |
+| ✅  | Conduit's source, bug-report and security links name `core-commerce` (its contributor list still credits `conduit-mono`); `CheckoutPaymentProgress` and the `checkoutLoadingLines` brand setting deleted (owner, 2026-12-03)                                                                                                                                                                                                                      | `conduit/`, `packages/ui`, `SECURITY.md`                          | Owner answers (#99)           |
 
 ## Status review (2026-11-26)
 
@@ -1772,3 +1771,17 @@ npm release; batch 34 is the last fix batch before it.
   `CheckoutPaymentProgress`, the component that shows the checkout loading
   lines, has no caller (C4, #91); the `LICENSE` legal-text exception now
   names `conduit/common/src/legal/versions/` (C4, #91).
+
+## Owner answers (2026-12-03)
+
+- Conduit's About page source link, both apps' bug-report links,
+  `SECURITY.md` and the issue template's security link now name
+  `Conduit-BTC/core-commerce`. The About page's contributor list still
+  credits `Conduit-BTC/conduit-mono`, where the code was written; the
+  repository is private for now, so the source link works only for its
+  members until it is public.
+- `CheckoutPaymentProgress` had no caller and is deleted, with the
+  `checkoutLoadingLines` brand setting it alone read (both Conduit apps'
+  lines, the templates' empty setting and its test).
+- The `LICENSE` legal-text exception stays a Decisions row until the owner
+  has reviewed it.
