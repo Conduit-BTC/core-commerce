@@ -22,6 +22,8 @@ if [ "$TEMPLATE" = "1" ]; then
   if [ -f scripts/support/pack_core.ts ]; then
     bun scripts/support/pack_core.ts tarball $R > $R/core-pack.log 2>&1 || { echo "core pack failed"; tail -5 $R/core-pack.log; exit 1; }
     TGZ=$(ls $R/*.tgz | head -1)
+    # Bun caches a file: tarball by path: name it by its contents so a reused run label never installs a stale core.
+    H=$(sha256sum "$TGZ" | cut -c1-12); mv "$TGZ" "${TGZ%.tgz}-$H.tgz"; TGZ="${TGZ%.tgz}-$H.tgz"
     use_core_tarball() { python3 -c "import json,sys; p=sys.argv[1]+'/package.json'; d=json.load(open(p)); d['dependencies']['@conduit-markets/core']='file:'+sys.argv[2]; json.dump(d,open(p,'w'),indent=2)" "$1" "$TGZ"; rm -f "$1/bun.lock"; }
     use_core_tarball $R/shop
   fi
