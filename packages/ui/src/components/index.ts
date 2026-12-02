@@ -25,6 +25,7 @@ export { Button, buttonVariants, type ButtonProps } from "./Button"
 export { Breadcrumb } from "./Breadcrumb"
 export { LightningStrikeOverlay } from "./LightningStrikeOverlay"
 export {
+  getStoreTipMessage,
   ProjectTip,
   type ProjectTipPayResult,
   type ProjectTipProps,

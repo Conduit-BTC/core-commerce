@@ -11,6 +11,7 @@ import {
   decrementCartRepositoryItem,
   incrementCartRepositoryItem,
   refreshAndIncrementCartRepositoryItem,
+  refreshCartRepositoryItem,
   removeCartRepositoryItem,
 } from "../engine/shop/cart-repository"
 import {
@@ -69,6 +70,12 @@ export function useCart() {
     []
   )
 
+  const refreshItem = useCallback(
+    async (identity: CartItemIdentity, item: CartItemInput) =>
+      (await refreshCartRepositoryItem(identity, item)).changed,
+    []
+  )
+
   const decrementItem = useCallback((identity: CartItemIdentity) => {
     return decrementCartRepositoryItem(identity)
   }, [])
@@ -94,9 +101,11 @@ export function useCart() {
     persistenceMode: snap.persistenceMode,
     mutationSequence: snap.mutationSequence,
     revision: snap.revision,
+    unreadableLineCount: snap.unreadableLineCount,
     addItem,
     incrementItem,
     refreshAndIncrementItem,
+    refreshItem,
     decrementItem,
     removeItem,
     clear,

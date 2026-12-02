@@ -16,4 +16,12 @@ export interface OrderRelayDeliveryRepository {
     record: OrderLifecycle,
     assertCompatible: (current: OrderLifecycle) => void
   ): Promise<OrderRelayDeliveryStageResult>
+  /**
+   * Delete the order when `canDiscard` accepts the saved row and no payment
+   * attempt exists for it, in one write; false when it does not.
+   */
+  discard?(
+    orderId: string,
+    canDiscard: (current: OrderLifecycle) => boolean
+  ): Promise<boolean>
 }

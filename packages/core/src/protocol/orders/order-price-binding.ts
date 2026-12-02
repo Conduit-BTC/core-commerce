@@ -2,6 +2,7 @@
 import type { ProductSchema } from "../catalog/product-schema"
 import { CHECKOUT_QUOTE_MAX_AGE_MS } from "../checkout/checkout-payment"
 import {
+  formatSats,
   getPriceSats,
   isFiatCurrencyCode,
   isPricingRateQuoteFresh,
@@ -164,4 +165,24 @@ export function suggestOrderInvoiceAmountSats(
   return unverified
     ? { status: "unverified" }
     : { status: "bound", amountSats: order.subtotal }
+}
+
+/**
+ * The seller's warning when the invoice amount differs from the order's sats
+ * total. The buyer's app pays and reports only an invoice for exactly that
+ * total (`validateLightningInvoiceForPayment` against the saved order's
+ * `totalMsats`); the seller may still send it.
+ */
+export function getInvoiceTotalMismatchWarning(
+  order: Pick<OrderSchema, "subtotal" | "currency">,
+  invoiceAmountSats: number | null
+): string | null {
+  if (
+    !invoiceAmountSats ||
+    normalizeCurrencyIdentity(order.currency) !== "SATS" ||
+    invoiceAmountSats === order.subtotal
+  ) {
+    return null
+  }
+  return `This differs from the order total (${formatSats(order.subtotal)}). The buyer's app will refuse an invoice for a different amount.`
 }

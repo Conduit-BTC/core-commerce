@@ -53,6 +53,7 @@ let snapshot: CartRepositorySnapshot = {
   persistenceMode: "persistent",
   revision: 0,
   mutationSequence: 0,
+  unreadableLineCount: 0,
 }
 let initialization: Promise<void> | null = null
 let unsubscribeFromCanonical: (() => void) | null = null
@@ -60,6 +61,8 @@ let resumeListenersInstalled = false
 let memoryRecord: CanonicalCartRecord | null = null
 let publishedRecord: CanonicalCartRecord | null = null
 let operationQueue: Promise<void> = Promise.resolve()
+/** Stored lines the last read of the stored cart could not read (kept as they are). */
+let unreadableLineCount = 0
 /** The stored cart this tab's in-memory cart was taken from, and its batches. */
 let memoryFork: { migratedAt: number; batches: Set<string> } | null = null
 
@@ -269,7 +272,8 @@ function parseStoredRecord(value: StoredShoppingCart): CanonicalCartRecord {
     throw new Error("Unsupported or malformed canonical cart record")
   }
 
-  const { lines } = splitStoredLines(value.lines)
+  const { lines, unreadable } = splitStoredLines(value.lines)
+  unreadableLineCount = unreadable.length
   return { ...value, id: CART_RECORD_ID, version: CART_RECORD_VERSION, lines }
 }
 
@@ -369,11 +373,13 @@ function publishRecord(
     persistenceMode,
     revision: record.revision,
     mutationSequence,
+    unreadableLineCount,
   }
   const changed =
     !snapshot.hydrated ||
     snapshot.persistenceMode !== next.persistenceMode ||
     snapshot.revision !== next.revision ||
+    snapshot.unreadableLineCount !== next.unreadableLineCount ||
     getCartReviewFingerprint(snapshot.items) !==
       getCartReviewFingerprint(next.items)
   snapshot = next

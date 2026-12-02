@@ -101,6 +101,7 @@ import {
   getProfileNip05,
 } from "../components/MerchantIdentity"
 import { ProductVariationSelector } from "../components/ProductVariationSelector"
+import { getSetAsideCartNotice } from "../lib/cart-readiness"
 import { useMerchantCheckoutCapability } from "../hooks/useMerchantCheckoutCapability"
 import {
   useWallets,
@@ -1154,6 +1155,16 @@ function CartPage() {
     )
   }
 
+  const setAsideNotice = getSetAsideCartNotice(cart.unreadableLineCount)
+  const setAsideNoticeLine = setAsideNotice ? (
+    <p
+      role="status"
+      className="rounded-[var(--radius-md)] border border-warning/40 bg-warning/10 p-4 text-pretty text-sm text-[var(--text-secondary)]"
+    >
+      {setAsideNotice}
+    </p>
+  ) : null
+
   if (cart.items.length === 0) {
     return (
       <div className="space-y-6">
@@ -1167,6 +1178,8 @@ function CartPage() {
           <span>/</span>
           <span className="text-[var(--text-primary)]">Cart</span>
         </div>
+
+        {setAsideNoticeLine}
 
         <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-8 sm:p-10">
           <div className="max-w-xl space-y-4">
@@ -1299,6 +1312,7 @@ function CartPage() {
               not survive a reload or appear in another tab.
             </div>
           ) : null}
+          {setAsideNoticeLine}
 
           {cartReadiness.hasUnavailableItems ? (
             <div

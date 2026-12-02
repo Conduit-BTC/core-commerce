@@ -39,7 +39,8 @@ const settings: ConduitSettingsInput = {
     // A signed-in shopper can still switch source on the page; a visitor
     // who is not signed in always sees the curated list.
     defaultSource: "combined",
-    // The curated seller list: 64-character lowercase hex public keys.
+    // The curated seller list: 64-character lowercase hex public keys or
+    // npub1... keys (read as hex).
     // Kept in src/data/market-merchants.json; edit that file to change it.
     // Empty in this template: "curated" shows no products (and a visitor who
     // is not signed in sees none) until you add sellers.

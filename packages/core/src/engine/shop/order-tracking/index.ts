@@ -23,6 +23,7 @@ export {
 } from "./payment-actions"
 export {
   continueAcceptedBuyerCheckout,
+  discardUnsentBuyerOrder,
   finishAcceptedOrderRecovery,
   retryStagedOrderDelivery,
   type BuyerOrderCart,

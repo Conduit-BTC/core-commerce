@@ -159,6 +159,12 @@ export async function resolveCheckoutOrderAttempt(
   forgetCheckoutOrderAttempt(orderId)
 }
 
+/** A discarded unsent order: forget its attempt and this tab's guest key for it. */
+export function forgetDiscardedCheckoutOrder(orderId: string): void {
+  forgetCheckoutOrderAttempt(orderId)
+  clearSessionGuestOrderSigningIdentity(orderId)
+}
+
 /** Orders whose checkout, in this tab, is still finishing its own hand-off. */
 const handOffs = new Set<string>()
 const handOffListeners = new Set<(orderId: string) => void>()
