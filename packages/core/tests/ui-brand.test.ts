@@ -16,7 +16,6 @@ import {
   NEUTRAL_UI_BRAND,
   type UiBrand,
 } from "../../ui/src/brand"
-import { CheckoutPaymentProgress } from "../../ui/src/components/CheckoutPaymentProgress"
 import { InvoicePayment } from "../../ui/src/components/InvoicePayment"
 import { NoSignerSetupGuide } from "../../ui/src/components/SignerSwitch"
 import { ThemeToggleButton } from "../../ui/src/components/ThemeToggleButton"
@@ -108,26 +107,6 @@ function renderInvoice(brand?: UiBrand): string {
 const conduitBrandBefore: UiBrand = {
   onboardingUrl: "https://nstart.me",
   externalWalletLinks: ["cash-app"],
-  checkoutLoadingLines: [
-    "HODLing the door…",
-    "Teaching ostriches to relay race…",
-    "Tiny money. Big adventure.",
-    "Somewhere, a banker just sighed.",
-    "Proof of patience…",
-    "Taking the secret warp pipe…",
-    "Checking behind the waterfall…",
-    "Rolling for initiative…",
-    "Calibrating the flux capacitor…",
-    "Resisting the urge to start another side quest…",
-    "Politely asking the progress bar to progress…",
-    "Doing computer things. Very important computer things.",
-    "Consulting the council of rubber ducks…",
-    "Giving the hamster a tiny espresso…",
-    "Loading a better loading message…",
-    "Teaching lightning some manners…",
-    "Giving the internet’s plumbing a pep talk…",
-    "Putting the fun in funds…",
-  ],
   theme: {
     storageKey: "conduit:theme-preference",
     previousStorageKeys: [],
@@ -154,14 +133,9 @@ describe("the component kit", () => {
     const invoice = renderInvoice()
     expect(invoice).toContain("Open Lightning wallet")
     expect(invoice).not.toContain("Cash App")
-    const progress = render(
-      createElement(CheckoutPaymentProgress, { pausing: false })
-    )
-    expect(progress).toContain("Preparing your payment…")
     const toggle = render(createElement(ThemeToggleButton))
     expect(toggle).toContain("Appearance: System. Switch to Light")
-    for (const html of [invoice, progress, toggle])
-      expect(html).not.toMatch(/conduit/i)
+    for (const html of [invoice, toggle]) expect(html).not.toMatch(/conduit/i)
   })
 
   it("shows a brand's values", () => {
@@ -169,16 +143,6 @@ describe("the component kit", () => {
     expect(guide).toContain('href="https://nstart.me"')
     expect(guide).toContain(">nstart.me</a>")
     expect(renderInvoice(conduitBrandBefore)).toContain("Pay with Cash App")
-    const progress = render(
-      createElement(CheckoutPaymentProgress, { pausing: false }),
-      conduitBrandBefore
-    )
-    expect(
-      conduitBrandBefore.checkoutLoadingLines.some((line) =>
-        progress.includes(line)
-      )
-    ).toBe(true)
-    expect(progress).not.toContain("Preparing your payment…")
     expect(
       render(createElement(ThemeToggleButton), conduitBrandBefore)
     ).toContain("Appearance: System. Switch to Day Market")

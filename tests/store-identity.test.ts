@@ -78,7 +78,7 @@ const conduitApp = {
     "conduit-market-signet.pages.dev",
     "conduit-merchant-signet.pages.dev",
   ],
-  bugReportUrl: "https://github.com/Conduit-BTC/conduit-mono/issues/new",
+  bugReportUrl: "https://github.com/Conduit-BTC/core-commerce/issues/new",
 } satisfies ConduitSettingsInput["app"]
 // The media server and trust provider core used to name itself (before
 // config phase C2), now Conduit's settings.
