@@ -1344,15 +1344,18 @@ function resolveCodeListSetting(
   key: string,
   fallback: readonly string[],
   allowed: (code: string) => boolean,
-  allowedText: string
+  allowedText: string,
+  options: { allowEmpty?: boolean } = {}
 ): string[] {
   if (value === undefined || value === null) return [...fallback]
-  if (!Array.isArray(value) || value.length === 0) {
+  if (!Array.isArray(value) || (value.length === 0 && !options.allowEmpty)) {
     return badSetting(
-      `${CONFIG_ERROR_PREFIX} ${key} must be a non-empty list of ${allowedText}.`,
+      `${CONFIG_ERROR_PREFIX} ${key} must be a ${options.allowEmpty ? "" : "non-empty "}list of ${allowedText}.`,
       [...fallback]
     )
   }
+  // An allowed empty list means "none" (e.g. no strict address countries).
+  if (value.length === 0) return []
   const seen = new Set<string>()
   for (const [index, code] of (value as unknown[]).entries()) {
     if (typeof code !== "string" || !allowed(code)) {
@@ -1494,7 +1497,10 @@ function resolveShippingSettings(
       "shipping.strictAddressCountries",
       DEFAULTS.shipping.strictAddressCountries,
       (code) => strict.includes(code),
-      `the countries with postal data (${strict.join(", ")})`
+      `the countries with postal data (${strict.join(", ")})`,
+      // [] turns strict postal checks off everywhere (validateAddressConsistency
+      // then uses the relaxed checks).
+      { allowEmpty: true }
     ),
   }
 }
@@ -1808,6 +1814,18 @@ function resolveConduitConfig(input: ConduitConfigInput): ConduitConfig | null {
     "network.retiredRelays"
   )
   const retiredRelaySet = new Set(retiredRelayUrls)
+  // New private inboxes are set up on the default relay (and the second
+  // inbox relay): a retired one would leave inbox setup with no destination.
+  for (const [key, url] of [
+    ["network.defaultRelay", defaultRelay],
+    ["network.secondInboxRelay", secondInboxRelay],
+  ] as const) {
+    if (url && retiredRelaySet.has(url)) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} ${key} ${url} is listed in network.retiredRelays: name a relay that is still in use.`
+      )
+    }
+  }
   // Normal form, first-seen order, no duplicates and no retired relay.
   const uniqueConfiguredRelayUrls = (urls: readonly string[]): string[] =>
     uniqueRelayUrlsExcluding(urls, retiredRelaySet)

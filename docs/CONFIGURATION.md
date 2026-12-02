@@ -100,10 +100,10 @@ Seller app: what the product editor accepts. Limits marked (ceiling) may only be
 
 Destinations and address checks.
 
-| Key                               | Who sets it   | Default                                                                            | Range                              | What it does                                                              |
-| --------------------------------- | ------------- | ---------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------- |
-| `shipping.blockedCountries`       | store setting | "AF", "BY", "CU", "ER", "HT", "IR", "KP", "RU", "SD", "SS", "SY", "TM", "UA", "YE" | ISO codes, keeping the locked ones | Countries no destination list offers; the locked ones can not be removed. |
-| `shipping.strictAddressCountries` | store setting | "US", "CA", "GB", "AU", "NZ"                                                       | subset of US, CA, GB, AU, NZ       | Shop: countries whose delivery addresses are checked strictly.            |
+| Key                               | Who sets it   | Default                                                                            | Range                              | What it does                                                                                   |
+| --------------------------------- | ------------- | ---------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `shipping.blockedCountries`       | store setting | "AF", "BY", "CU", "ER", "HT", "IR", "KP", "RU", "SD", "SS", "SY", "TM", "UA", "YE" | ISO codes, keeping the locked ones | Countries no destination list offers; the locked ones can not be removed.                      |
+| `shipping.strictAddressCountries` | store setting | "US", "CA", "GB", "AU", "NZ"                                                       | subset of US, CA, GB, AU, NZ       | Shop: countries whose delivery addresses are checked strictly; [] turns the strict checks off. |
 
 ## `browse`
 

@@ -469,5 +469,26 @@ describe("core with only a default relay", () => {
         network: { ...network, retiredRelays: ["ftp://x"] },
       })
     ).toThrow(/network\.retiredRelays\[0\] must be a relay URL/)
+    // Devin's review of #94: a retired default relay would leave new private
+    // inboxes with nowhere to go.
+    expect(() =>
+      defineConduitConfig({
+        network: {
+          defaultRelay: "wss://old.example",
+          retiredRelays: ["wss://old.example"],
+        },
+      })
+    ).toThrow(
+      /network\.defaultRelay wss:\/\/old\.example is listed in network\.retiredRelays/
+    )
+    expect(() =>
+      defineConduitConfig({
+        network: {
+          defaultRelay: "wss://new.example",
+          secondInboxRelay: "wss://old.example",
+          retiredRelays: ["wss://old.example"],
+        },
+      })
+    ).toThrow(/network\.secondInboxRelay wss:\/\/old\.example is listed/)
   })
 })

@@ -403,7 +403,7 @@ export const CONDUIT_CONFIG_DOCS: Readonly<Record<string, ConduitSettingDoc>> =
     ),
     "shipping.strictAddressCountries": store(
       "subset of US, CA, GB, AU, NZ",
-      "Shop: countries whose delivery addresses are checked strictly."
+      "Shop: countries whose delivery addresses are checked strictly; [] turns the strict checks off."
     ),
     "browse.pageSizes.products": store(
       `1-${BROWSE_PAGE_SIZE_MAX} (ceiling)`,
