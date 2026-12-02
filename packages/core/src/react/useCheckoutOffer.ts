@@ -1,8 +1,9 @@
 // What the buyer can check out and how: the cart lines with shipping
 // prepared for the destination and the signed shipping terms they need, the
 // stock evidence, the price preview and its refresh, the merchant's
-// Lightning address and LNURL support, zap visibility and comment, the
-// wallet's limits and the eligibility of each checkout path.
+// Lightning address and LNURL support, the seller's inbox lookup, zap
+// visibility and comment, the wallet's limits and the eligibility of each
+// checkout path.
 //
 // The checkout screen calls this hook after useCheckoutSession and before
 // useCheckoutActions; the effects keep the order they had in the screen.
@@ -56,6 +57,7 @@ import {
 import { useBlockedWalletRefresh } from "./useBlockedWalletRefresh"
 import type { CheckoutSession } from "./useCheckoutSession"
 import { useMerchantTrustContext } from "./useMerchantTrustContext"
+import { useSellerInboxLookup } from "./useSellerInboxLookup"
 
 export type CheckoutOffer = ReturnType<typeof useCheckoutOffer>
 
@@ -257,6 +259,13 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
   // Lightning-address key control refresh; no invoice is requested here.
   const queryClient = useQueryClient()
   const lnurlPreflight = useMerchantLnurlPreflight(merchantLud16)
+  // Starts on open; a send waits for it and says so (findingSellerInbox).
+  const { findingSellerInbox, waitForSellerInbox } = useSellerInboxLookup({
+    merchantPubkey: selectedMerchant,
+    buyerPubkey: signedBuyerPubkey,
+    relayScope: session.relayScope,
+    shouldContinue: () => authGenerationRef.current === authGeneration,
+  })
   const lnurlProbing = lnurlPreflight.status === "pending"
   const lnurlPayAvailable = lnurlPreflight.status === "ready"
   const lnurlPayMetadata = lnurlPreflight.metadata
@@ -450,5 +459,7 @@ export function useCheckoutOffer(checkoutSession: CheckoutSession) {
     directCheckoutEligible,
     pricingOnlyFastCheckoutBlocker,
     showFastCheckoutSurface,
+    findingSellerInbox,
+    waitForSellerInbox,
   }
 }

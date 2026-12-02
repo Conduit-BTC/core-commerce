@@ -26,6 +26,18 @@ export function checkoutRelayTimeoutMs(scope: CheckoutScope): number {
 }
 
 /**
+ * The longest a send waits for a lookup it can go on without: the seller's
+ * inbox lookup checkout started when it opened, and order first's fresh
+ * profile read. The inbox lookup's own bound (3 s to connect, 6 s to read);
+ * the owner's ruling is 9 s.
+ */
+export const BEST_EFFORT_LOOKUP_MS = 9_000
+
+export function bestEffortLookupMs(scope: CheckoutScope): number {
+  return scope.deps?.bestEffortLookupMs ?? BEST_EFFORT_LOOKUP_MS
+}
+
+/**
  * `work`'s result, or `onTimeout()`'s once `timeoutMs` pass first. `work` is
  * not cancelled; a later failure of it is dropped.
  */
@@ -45,6 +57,20 @@ export async function withinRelayTimeLimit<T>(
   } finally {
     clearTimeout(timer)
   }
+}
+
+/**
+ * Before the order is published: the seller's inbox lookup checkout started
+ * when it opened, whose result the publish reuses. Best effort for at most
+ * `BEST_EFFORT_LOOKUP_MS`; past it, or when the lookup failed, the publish
+ * looks it up itself.
+ */
+export function waitForSellerInbox(scope: CheckoutScope): Promise<void> {
+  return withinRelayTimeLimit(
+    scope.waitForSellerInbox(),
+    () => undefined,
+    bestEffortLookupMs(scope)
+  )
 }
 
 /** Throws the relay timeout message: the order was not sent. */

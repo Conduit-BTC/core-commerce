@@ -34,7 +34,6 @@ import {
   getCatalogAuthorPubkeys,
   getProductCatalogQueryKey,
   getProductCatalogReadScope,
-  isProductDiscoveryReadIncomplete,
   isPerspectiveMarketplaceRead,
   refreshProductCatalogSources,
   retainedFollowSnapshotSupersedesLive,
@@ -46,6 +45,10 @@ import {
   selectProgressiveProductFrontier,
   getProductSourceRelayHintsByPubkey,
 } from "@conduit/core"
+import {
+  isFollowListDiscoveryStale,
+  isFollowListUnconfirmed,
+} from "../lib/marketBrowseModel"
 
 // One bounded progressive pass paints from cumulative callbacks while retaining
 // the wider catalog coverage previously reserved for a second full scan.
@@ -290,10 +293,10 @@ export function useProgressiveProducts(
       }),
     enabled: firstDegreeDiscoveryEnabled,
     staleTime: 60_000,
-    refetchInterval: (query) => {
-      const data = query.state.data as FollowListResult | undefined
-      return data && !data.meta.eventObserved ? 5_000 : false
-    },
+    refetchInterval: (query) =>
+      isFollowListUnconfirmed(query.state.data as FollowListResult | undefined)
+        ? 5_000
+        : false,
   })
   const retainedFirstDegreeQuery = useQuery({
     queryKey: [
@@ -386,13 +389,6 @@ export function useProgressiveProducts(
       resolveFirstDegreeAuthors,
     ]
   )
-  const firstDegreeReadIncomplete =
-    firstDegreeDiscoveryEnabled &&
-    isProductDiscoveryReadIncomplete(firstDegreeQuery.data?.meta)
-  const firstDegreeReadUnconfirmed =
-    firstDegreeDiscoveryEnabled &&
-    firstDegreeQuery.isSuccess &&
-    !firstDegreeQuery.data.meta.eventObserved
   const retainedFirstDegreeSupersedesLive =
     retainedFirstDegreeDiscoveryEnabled &&
     retainedFollowSnapshotSupersedesLive(
@@ -720,10 +716,11 @@ export function useProgressiveProducts(
       !hasAuthoritativeProgressiveSnapshot &&
       networkCount === 0 &&
       cachedCount > 0,
-    discoveryStale:
-      firstDegreeReadIncomplete ||
-      firstDegreeReadUnconfirmed ||
-      retainedFirstDegreeSupersedesLive,
+    discoveryStale: isFollowListDiscoveryStale({
+      enabled: firstDegreeDiscoveryEnabled,
+      result: firstDegreeQuery.data,
+      retainedSupersedesLive: retainedFirstDegreeSupersedesLive,
+    }),
     error:
       firstNetworkQuery.error ??
       progressiveQuery.error ??

@@ -77,6 +77,7 @@ import {
   type ShippingFormState,
 } from "../packages/core/src/internal"
 import { db } from "../packages/core/src/platform-web/storage-dexie/database"
+import { config } from "../packages/core/src/config"
 import { finalizeEvent, generateSecretKey } from "nostr-tools/pure"
 import {
   CHECKOUT_RELAY_TIMEOUT_MESSAGE,
@@ -535,6 +536,8 @@ type RenderOptions = {
   publisher?: ReturnType<typeof orderPublisher>
   profileLud16?: string
   runOrderPayment?: NonNullable<CheckoutSessionDependencies["runOrderPayment"]>
+  /** The seller's inbox lookup started on open; done by default. */
+  waitForSellerInbox?: CheckoutScope["waitForSellerInbox"]
   cart?: BuyerOrderCart
   /**
    * The saved-order lookup a send runs again before it captures the
@@ -785,6 +788,7 @@ function render(options: RenderOptions) {
     ensureBuyerPrivateInbox: async () => {
       trace.push("inbox")
     },
+    waitForSellerInbox: options.waitForSellerInbox ?? (async () => {}),
     getFreshLnurlMetadata: async (lud16) => {
       trace.push("lnurl")
       events.lnurlReads.push(lud16)
@@ -1384,7 +1388,8 @@ describe("T2 pay later, signed in, physical, address covered", () => {
     expect(lifecycle).toMatchObject({
       buyerIdentityKind: "signed_in",
       checkoutMode: "pay_later",
-      merchantLightningAddress: RENDERED_LUD16,
+      // Known issues 28: the address read fresh, as pay now records (T1).
+      merchantLightningAddress: PROFILE_LUD16,
       shippingZoneEligibility: "eligible",
       itemSubtotalSats: 100,
       shippingCostSats: 10,
@@ -1467,6 +1472,109 @@ describe("T2 pay later, signed in, physical, address covered", () => {
     expect(events.trace).toEqual([])
     expect(events.steps).toEqual([])
   })
+})
+
+describe("known issues 28: order first records the Lightning address pay now would", () => {
+  it("the address read fresh before sending, as pay now records, not the one the screen rendered (was: the rendered one)", async () => {
+    const { scope, events, publisher, profiles } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+    })
+    expect(scope.merchantLud16).toBe(RENDERED_LUD16)
+
+    await placeCheckoutOrder(scope)
+
+    expect(events.errors).toEqual([null])
+    expect(profiles.reads).toEqual([
+      { pubkeys: [MERCHANT], accountPubkey: BUYER },
+    ])
+    expect(
+      publisher.calls[0]!.options.orderLifecycle!.merchantLightningAddress
+    ).toBe(PROFILE_LUD16)
+  })
+
+  it("order first needs no address: a profile read that never answers is capped, the order is sent and records the address the screen rendered", async () => {
+    const { scope, events, publisher } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+    })
+    // The cap (BEST_EFFORT_LOOKUP_MS, 9 s) at 30 ms; the relay limit, which
+    // bounds the read itself, at 2 s.
+    scope.deps = {
+      ...scope.deps,
+      getProfiles: never,
+      bestEffortLookupMs: 30,
+      relayTimeoutMs: 2_000,
+    }
+
+    const started = Date.now()
+    await placeCheckoutOrder(scope)
+
+    expect(Date.now() - started).toBeLessThan(1_000)
+    expect(events.errors).toEqual([null])
+    expect(publisher.calls).toHaveLength(1)
+    expect(
+      publisher.calls[0]!.options.orderLifecycle!.merchantLightningAddress
+    ).toBe(RENDERED_LUD16)
+  })
+})
+
+describe("known issues 28: the seller's inbox lookup started when checkout opened", () => {
+  for (const [flow, press] of [
+    ["order first", placeCheckoutOrder],
+    ["pay now", payCheckoutNow],
+  ] as const) {
+    it(`${flow}: the order is published only once the lookup answered (was: the publish ran the lookup itself, with no message)`, async () => {
+      let answer!: () => void
+      const trace: Trace = []
+      const { scope, publisher } = render({
+        items: [cartItem(ebook)],
+        listings: [ebook],
+        trace,
+        publisher: orderPublisher(trace),
+        waitForSellerInbox: () => {
+          trace.push("seller inbox")
+          return new Promise<void>((resolve) => (answer = resolve))
+        },
+      })
+
+      const send = press(scope)
+      await eventually(() => expect(trace).toContain("seller inbox"))
+      expect(publisher.calls).toHaveLength(0)
+      answer()
+      await send
+
+      expect(trace.indexOf("seller inbox")).toBe(trace.indexOf("publish") - 1)
+      expect(publisher.calls).toHaveLength(1)
+    })
+  }
+
+  for (const [flow, press] of [
+    ["order first", placeCheckoutOrder],
+    ["pay now", payCheckoutNow],
+  ] as const) {
+    it(`${flow}: a lookup that never answers is waited for at most its own cap, then the order is sent (was: the relay limit, 60 s)`, async () => {
+      const { scope, events, publisher } = render({
+        items: [cartItem(ebook)],
+        listings: [ebook],
+        waitForSellerInbox: never,
+      })
+      // The cap (BEST_EFFORT_LOOKUP_MS, 9 s) at 30 ms; the relay limit far
+      // above the test's time (finite: a timer past 2^31 ms fires at once).
+      scope.deps = {
+        ...scope.deps,
+        bestEffortLookupMs: 30,
+        relayTimeoutMs: 600_000,
+      }
+
+      const started = Date.now()
+      await press(scope)
+
+      expect(Date.now() - started).toBeLessThan(1_000)
+      expect(events.errors).toEqual([null])
+      expect(publisher.calls).toHaveLength(1)
+    })
+  }
 })
 
 // --- T3 ----------------------------------------------------------------------
@@ -2146,6 +2254,62 @@ describe("known issues 18: pay now's pointer to order first follows the flows th
       ],
     ])
   })
+})
+
+describe("known issues 28: the two pay-now guards no scenario pinned (status review)", () => {
+  it("PINNED: while product and fulfillment evidence is still being checked, pay now waits: nothing is read, captured or sent, and it says why", async () => {
+    const { scope, events, publisher, cart, profiles } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+    })
+
+    await payCheckoutNow({ ...scope, checkoutEvidenceIsChecking: true })
+
+    expect(events.errors).toEqual([
+      `Wait while ${config.app.name} checks current product and fulfillment evidence.`,
+    ])
+    expect(events.steps).toEqual([])
+    expect(events.trace).toEqual([])
+    expect(profiles.reads).toHaveLength(0)
+    expect(cart!.captured).toHaveLength(0)
+    expect(publisher.calls).toHaveLength(0)
+    expect(scope.paymentInFlight.current).toBe(false)
+  })
+
+  for (const orderFirstOffered of [true, false]) {
+    it(`PINNED: the fresh profile read finds no Lightning address: pay now stops before anything is captured or sent (order first ${orderFirstOffered ? "offered" : "not offered"})`, async () => {
+      const { scope, events, publisher, cart, profiles } = render({
+        items: [cartItem(ebook)],
+        listings: [ebook],
+        profileLud16: "",
+        orderFirstOffered,
+      })
+      // The screen rendered an address from its earlier profile read.
+      expect(scope.merchantLud16).toBe(RENDERED_LUD16)
+
+      await payCheckoutNow(scope)
+
+      expect(profiles.reads).toEqual([
+        { pubkeys: [MERCHANT], accountPubkey: BUYER },
+      ])
+      expect(events.errors).toEqual([
+        null,
+        checkoutMessageText(
+          {
+            text: "The merchant's current profile does not include a Lightning address.",
+            fallback: "blocked",
+          },
+          orderFirstOffered
+        ),
+      ])
+      expect(events.trace).toEqual(["profile"])
+      expect(events.lnurlReads).toEqual([])
+      expect(cart!.captured).toHaveLength(0)
+      expect(publisher.calls).toHaveLength(0)
+      expect(events.runs).toHaveLength(0)
+      expect(scope.paymentInFlight.current).toBe(false)
+    })
+  }
 })
 
 // --- T9 ----------------------------------------------------------------------

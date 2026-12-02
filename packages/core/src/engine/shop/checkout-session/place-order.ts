@@ -36,9 +36,12 @@ import {
   resolveCheckoutOrderAttempt,
   trackCheckoutHandOff,
 } from "./order-attempt"
+import { readFreshMerchantLud16 } from "./pay-now-steps"
 import {
+  bestEffortLookupMs,
   checkoutRelayTimeoutMs,
   publishOrderWithinRelayTimeLimit,
+  waitForSellerInbox,
   withinRelayTimeLimit,
 } from "./relay-time-limit"
 import type { CheckoutScope } from "./scope"
@@ -59,7 +62,7 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
     checkoutRecoveryIsChecking,
     checkoutRecoveryBlockingMessage,
     checkoutEvidenceIsChecking,
-    merchantLud16,
+    merchantLud16: renderedMerchantLud16,
     cart,
     paymentInFlight: paymentInFlightRef,
     setError,
@@ -111,12 +114,26 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
   setStep("signing")
 
   try {
+    // The Lightning address both flows record: the one read fresh first
+    // (pay now's rule), when it confirms the profile within the cap
+    // (BEST_EFFORT_LOOKUP_MS). A read that fails, times out or cannot
+    // confirm it records the address the screen rendered, and the order goes
+    // on: order first needs none. The read runs beside the inbox setup.
+    const freshMerchantLud16 = withinRelayTimeLimit(
+      readFreshMerchantLud16(scope, selectedMerchant).then(
+        (read) => (read.confirmed ? read.lud16 : renderedMerchantLud16),
+        () => renderedMerchantLud16
+      ),
+      () => renderedMerchantLud16,
+      bestEffortLookupMs(scope)
+    )
     // Best effort: past the limit the order goes on without the inbox.
     await withinRelayTimeLimit(
       ensureBuyerPrivateInbox(),
       () => undefined,
       relayTimeoutMs
     )
+    const merchantLud16 = await freshMerchantLud16
     const freshPricingRate = await getFreshPricingRateInput(
       scope,
       checkoutItems
@@ -213,7 +230,7 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
       buyerIdentityKind,
       merchantPubkey: selectedMerchant,
       checkoutMode: "pay_later",
-      merchantLightningAddress: merchantLud16 ?? undefined,
+      merchantLightningAddress: merchantLud16,
       items: buildLifecycleItems(items),
       itemSubtotalSats: checkoutPricing.itemSubtotalSats,
       shippingCostSats:
@@ -234,6 +251,7 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
       checkoutPurchase: getStoredPurchaseBatches(purchaseClaim),
     }
 
+    await waitForSellerInbox(scope)
     setStep("sending")
 
     const delivery = await publishOrderWithinRelayTimeLimit(

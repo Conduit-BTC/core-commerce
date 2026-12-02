@@ -4,8 +4,10 @@ import {
   getProductShippingPresetEligibility,
   getProfileName,
   isPriceSort,
+  isProductDiscoveryReadIncomplete,
   normalizePublicMediaUrl,
   type CommerceProductRecord,
+  type FollowListResult,
   type MarketBrowseSortOption,
   type MerchantIdentityView,
   type PreparedProductFamily,
@@ -26,6 +28,40 @@ function getBrowsePriceProduct(
 ): Product {
   return (
     familiesByProductId[product.id]?.priceSummary.minimum?.product ?? product
+  )
+}
+
+/**
+ * The shopper's follow list is not settled yet: the read found none and was
+ * incomplete (a relay failed, timed out or capped it), so it is read again.
+ * A complete read that found none is a shopper who follows nobody: settled.
+ */
+export function isFollowListUnconfirmed(
+  result: FollowListResult | undefined
+): boolean {
+  return (
+    !!result &&
+    !result.meta.eventObserved &&
+    isProductDiscoveryReadIncomplete(result.meta)
+  )
+}
+
+/**
+ * The catalog's sellers from follows are not settled: the follow-list read
+ * was incomplete or found no list it could confirm, or a newer list retained
+ * on this device supersedes what relays returned. The products page then
+ * says the catalog may be incomplete instead of "No product listings".
+ */
+export function isFollowListDiscoveryStale(input: {
+  enabled: boolean
+  result: FollowListResult | undefined
+  retainedSupersedesLive: boolean
+}): boolean {
+  if (!input.enabled) return false
+  return (
+    isProductDiscoveryReadIncomplete(input.result?.meta) ||
+    isFollowListUnconfirmed(input.result) ||
+    input.retainedSupersedesLive
   )
 }
 

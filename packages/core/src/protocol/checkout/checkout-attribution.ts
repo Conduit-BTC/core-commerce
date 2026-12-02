@@ -1,4 +1,4 @@
-import { normalizeCheckoutSourceDomain } from "./checkout-source-domain"
+import { readCheckoutSourceDomain } from "./checkout-source-domain"
 import {
   resolveCheckoutPartnerCode,
   resolveCheckoutPartnerDomain,
@@ -17,11 +17,10 @@ export function resolveCheckoutAttribution(
   registry?: readonly CheckoutPartnerRegistration[]
 ): CheckoutAttribution | undefined {
   if (input.source) {
-    const domain = normalizeCheckoutSourceDomain(input.source.domain)
-    if (
-      domain !== input.source.domain ||
-      !["claimed", "referrer"].includes(input.source.method)
-    )
+    // A subdomain counts as its registrable domain; a referral saved by an
+    // older build stays readable (readCheckoutSourceDomain).
+    const domain = readCheckoutSourceDomain(input.source.domain)
+    if (!domain || !["claimed", "referrer"].includes(input.source.method))
       return undefined
     const mappedPartner = resolveCheckoutPartnerDomain(domain, registry)
     const partnerCode =
