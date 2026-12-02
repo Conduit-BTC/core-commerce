@@ -151,7 +151,23 @@ function savedPaidUpdateRefused(reason: string): Error {
   )
 }
 
-/** Why the saved confirmation cannot be sent for this input; null when it can. */
+/**
+ * The tags without the seller app's own labels: its NIP-89 `client` tags
+ * (`["client", <app name>, <handler address>, <relay hint>]`), which
+ * `buildMerchantOrderRumorTags` adds from the store name and the app's
+ * NIP-89 settings. They say which app wrote the message, not what it says,
+ * and change whenever those settings do.
+ */
+function withoutAppLabels(tags: string[][]): string[][] {
+  return tags.filter((tag) => tag[0] !== "client")
+}
+
+/**
+ * Why the saved confirmation cannot be sent for this input; null when it can.
+ * A saved confirmation that differs only in the app's labels is sent as it
+ * was saved, old labels included (owner decision D4, 2026-12-02): one paid
+ * message, never signed again.
+ */
 function getSavedPaidConfirmationConflict(
   saved: SavedPaidConfirmation,
   intent: unknown[],
@@ -178,8 +194,8 @@ function getSavedPaidConfirmationConflict(
     )
       return "is damaged"
     if (
-      JSON.stringify(rumor.tags) !==
-      JSON.stringify(buildMerchantOrderRumorTags(input))
+      JSON.stringify(withoutAppLabels(rumor.tags)) !==
+      JSON.stringify(withoutAppLabels(buildMerchantOrderRumorTags(input)))
     )
       return "has different tags from this update"
     if (

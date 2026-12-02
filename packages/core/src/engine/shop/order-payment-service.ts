@@ -84,6 +84,8 @@ import {
 import { payCheckoutInvoice } from "../wallet/payment-rails"
 import {
   assessOrderPaymentAddress,
+  CURRENT_PROFILE_UNHELD_MESSAGE,
+  SAVED_ADDRESS_NOT_ELIGIBLE_MESSAGE,
   type OrderPaymentAddressUpdate,
 } from "../../protocol/checkout/order-payment-address"
 import {
@@ -969,13 +971,9 @@ function assertAdmittedPaymentAddress(
         "The merchant's payment address changed. Check the updated address on Orders before retrying. No payment was attempted."
       )
     case "current_profile_unheld":
-      throw new OrderPaymentAuthorityError(
-        "The merchant's newest profile could not be read from relays. Check the merchant's payment address on Orders before retrying. No payment was attempted."
-      )
+      throw new OrderPaymentAuthorityError(CURRENT_PROFILE_UNHELD_MESSAGE)
     case "not_eligible":
-      throw new OrderPaymentAuthorityError(
-        "This order no longer accepts payment with its saved Lightning address."
-      )
+      throw new OrderPaymentAuthorityError(SAVED_ADDRESS_NOT_ELIGIBLE_MESSAGE)
   }
 }
 

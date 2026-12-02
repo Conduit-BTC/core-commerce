@@ -1,3 +1,4 @@
+import { decodeLightningInvoiceMetadata } from "../checkout/lightning-invoice"
 import { findOrderConversation } from "./order-conversation"
 import {
   extractOrderSummary,
@@ -175,17 +176,82 @@ export function getMerchantConversationState(
   }
 }
 
-export function canMerchantIssueOrderInvoice(input: {
+interface MerchantInvoiceStepInput {
   buyerInboxKnown: boolean
   queue: MerchantOrderQueue | null
   state: MerchantOrderState
-}): boolean {
+}
+
+/**
+ * The order is at the invoice step, so the invoice panel is shown: a new
+ * invoice when `canMerchantIssueOrderInvoice` allows one, else the saved
+ * invoice to resend. Accepted, not paid, not closed, no payment reported,
+ * and the buyer can be replied to.
+ */
+export function isMerchantOrderAtInvoiceStep(
+  input: MerchantInvoiceStepInput
+): boolean {
   return (
     input.buyerInboxKnown &&
     input.queue === "unpaid_review" &&
     !isMerchantOrderPaid(input.state) &&
     !input.state.paymentObserved &&
     !!input.state.accepted
+  )
+}
+
+/** BOLT11's default expiry, for a sent invoice whose own can't be read. */
+const DEFAULT_INVOICE_EXPIRY_MS = 3_600_000
+
+/**
+ * Until when (ms) an invoice the order's history says the merchant sent the
+ * buyer can still be paid: the latest BOLT11 expiry among them, or an hour
+ * (BOLT11's default) after it was sent when its expiry can't be read (a mock
+ * invoice). Null when none was sent. It is read from the messages, not from
+ * this device's saved invoice, so another device and a reload see the same.
+ */
+export function getMerchantSentInvoicePayableUntil(
+  conversation: MerchantConversationSummary
+): number | null {
+  let payableUntil: number | null = null
+  for (const message of conversation.messages ?? []) {
+    if (
+      message.type !== "payment_request" ||
+      message.senderPubkey !== conversation.merchantPubkey ||
+      message.recipientPubkey !== conversation.buyerPubkey
+    )
+      continue
+    const expiresAt = decodeLightningInvoiceMetadata(
+      message.payload.invoice
+    ).expiresAt
+    const until =
+      expiresAt === null
+        ? message.createdAt + DEFAULT_INVOICE_EXPIRY_MS
+        : expiresAt * 1_000
+    if (!Number.isFinite(until)) continue
+    payableUntil = payableUntil === null ? until : Math.max(payableUntil, until)
+  }
+  return payableUntil
+}
+
+/**
+ * A new invoice may be made: the order is at the invoice step and no invoice
+ * sent for it can still be paid (owner decision D1, 2026-12-02), so the buyer
+ * never holds two payable invoices for one order. One may be made from the
+ * moment the last one expires. Resending the saved invoice is not a new
+ * invoice and is not limited by this.
+ */
+export function canMerchantIssueOrderInvoice(
+  input: MerchantInvoiceStepInput & {
+    /** From `getMerchantSentInvoicePayableUntil`. */
+    sentInvoicePayableUntil: number | null
+    nowMs: number
+  }
+): boolean {
+  return (
+    isMerchantOrderAtInvoiceStep(input) &&
+    (input.sentInvoicePayableUntil === null ||
+      input.nowMs >= input.sentInvoicePayableUntil)
   )
 }
 

@@ -309,19 +309,6 @@ export function buildPayNowOrderRecord(
     totalSats: pricing.totalSats,
     totalMsats: pricing.totalMsats,
     currency: "SATS",
-    pricingQuote: pricing.quote
-      ? {
-          rate: pricing.quote.rate,
-          fetchedAt: pricing.quote.fetchedAt,
-          source: String(pricing.quote.source),
-          fiatSource: pricing.quote.fiatSource
-            ? String(pricing.quote.fiatSource)
-            : undefined,
-          fiatUsdRates: pricing.quote.fiatUsdRates
-            ? { ...pricing.quote.fiatUsdRates }
-            : undefined,
-        }
-      : undefined,
     zapContent: input.zapContent,
     // The merchant receives guest fulfillment/contact data inside the
     // encrypted order. Do not retain another plaintext copy in IndexedDB.

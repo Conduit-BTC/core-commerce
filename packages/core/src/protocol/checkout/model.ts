@@ -197,13 +197,6 @@ export interface OrderLifecycle {
   totalSats: number
   totalMsats: number
   currency: "SATS"
-  pricingQuote?: {
-    rate: number
-    fetchedAt: number
-    source: string
-    fiatSource?: string
-    fiatUsdRates?: Record<string, number>
-  }
 
   /**
    * Zap-request comment captured at checkout, replayed verbatim when a

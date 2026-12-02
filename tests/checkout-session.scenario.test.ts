@@ -29,6 +29,7 @@ import {
 import {
   armHudZapIntent,
   buildCheckoutPricingIntent,
+  type BtcUsdRateQuote,
   buildOrderViewModel,
   checkoutMessageText,
   consumeHudZapIntent,
@@ -37,7 +38,9 @@ import {
   deriveCheckoutAutoZapState,
   deriveCheckoutEligibility,
   deriveOrderLifecyclePhase,
+  extractOrderSummary,
   findCheckoutOrderRecoveryForPurchase,
+  getMerchantOrderSummary,
   getCartCommerceFingerprint,
   getCartFulfillmentLane,
   getCartProductAvailability,
@@ -54,6 +57,7 @@ import {
   hasPhysicalItemsMissingShippingZone,
   listCheckoutOrderAttemptIds,
   listSessionGuestOrderIds,
+  parseOrderMessageRumorEvent,
   payCheckoutInvoice,
   payCheckoutNow,
   placeCheckoutOrder,
@@ -68,6 +72,7 @@ import {
   type CheckoutScope,
   type CheckoutSessionDependencies,
   type HudZapAuthorization,
+  type MerchantConversationSummary,
   type OrderLifecycle,
   type OrderPaymentContext,
   type OrderPaymentDependencies,
@@ -547,6 +552,8 @@ type RenderOptions = {
   savedOrderLookup?: NonNullable<
     CheckoutSessionDependencies["findCheckoutOrderRecoveryForPurchase"]
   >
+  /** The exchange rate the screen holds; none by default. */
+  rate?: BtcUsdRateQuote
 }
 
 /** A verified stock read returning `listings`. */
@@ -655,7 +662,7 @@ function render(options: RenderOptions) {
   }
   const pricingPreview = buildCheckoutPricingIntent(
     checkoutItems,
-    null,
+    options.rate ?? null,
     Date.now()
   )
   const paymentPathEnabled = pricingPreview.status === "ok"
@@ -762,8 +769,8 @@ function render(options: RenderOptions) {
     weblnAvailable: false,
     shopperPricing: { formatSatsAmount },
     rateQuery: {
-      data: null,
-      refetch: async () => ({ data: null }),
+      data: options.rate ?? null,
+      refetch: async () => ({ data: options.rate ?? null }),
     },
     availability: {
       refresh: async () => {
@@ -947,7 +954,7 @@ describe("T1 pay now with a saved wallet", () => {
       shippingZoneEligibility: "not_required",
       addressValidity: "not_required",
     })
-    expect(lifecycle.pricingQuote).toBeUndefined()
+    expect(lifecycle).not.toHaveProperty("pricingQuote")
     expect(lifecycle.shippingAddress).toBeUndefined()
     // Known issues 17: the order keeps the batches captured for it.
     expect(lifecycle.checkoutPurchase).toEqual({
@@ -1105,6 +1112,91 @@ describe("T1 pay now with a saved wallet", () => {
     expect(attempts()).toContain(orderId)
     // The next buyer session in this tab must not inherit the address.
     expect(sessionStore.getItem(SHIPPING_DRAFT_KEY)).toBeNull()
+  })
+})
+
+// Owner decision D5 (2026-12-02): the exchange-rate quote goes in neither
+// order flow. Pay now sent it in the order message and saved it on the order;
+// no Conduit seller screen read it.
+describe("D5: pay now sends no price quote", () => {
+  it("with a rate quote at hand, neither the order message nor the saved order carries it", async () => {
+    const rate: BtcUsdRateQuote = {
+      rate: 100_000,
+      fetchedAt: Date.now(),
+      source: "env",
+    }
+    const { scope, publisher, events } = render({
+      items: [cartItem(ebook)],
+      listings: [ebook],
+      rate,
+    })
+
+    await payCheckoutNow(scope)
+
+    expect(events.errors).toEqual([null])
+    expect(publisher.calls).toHaveLength(1)
+    const { rumor, options } = publisher.calls[0]!
+    const content = JSON.parse(rumor.content) as Record<string, unknown>
+    expect(content).toMatchObject({ subtotal: 100, currency: "SATS" })
+    expect(content).not.toHaveProperty("pricingQuote")
+    expect(options.orderLifecycle).not.toHaveProperty("pricingQuote")
+    expect(
+      (await saved(options.orderLifecycle!.orderId)) ?? {}
+    ).not.toHaveProperty("pricingQuote")
+  })
+
+  it("an older order message that carries a quote still parses, and both apps read it as one without", () => {
+    const order = {
+      id: "order-with-quote",
+      merchantPubkey: MERCHANT,
+      buyerPubkey: BUYER,
+      items: [
+        {
+          productId: ebook.product.id,
+          quantity: 1,
+          priceAtPurchase: 100,
+          currency: "SATS",
+        },
+      ],
+      subtotal: 100,
+      currency: "SATS",
+      createdAt: 1_700_000_000_000,
+    }
+    const parse = (content: object) =>
+      parseOrderMessageRumorEvent({
+        id: "1".repeat(64),
+        pubkey: BUYER,
+        kind: 16,
+        created_at: 1_700_000_000,
+        tags: [
+          ["p", MERCHANT],
+          ["type", "order"],
+          ["order", order.id],
+        ],
+        content: JSON.stringify(content),
+      } as never)
+    const withQuote = parse({
+      ...order,
+      pricingQuote: { rate: 100_000, fetchedAt: 1, source: "mempool" },
+    })
+    const without = parse(order)
+
+    expect(withQuote.type).toBe("order")
+    expect(withQuote.payload).toEqual(without.payload)
+    const participants = { buyerPubkey: BUYER, merchantPubkey: MERCHANT }
+    expect(extractOrderSummary([withQuote], participants)).toEqual(
+      extractOrderSummary([without], participants)
+    )
+    const conversation = (message: typeof withQuote) =>
+      ({
+        orderId: order.id,
+        buyerPubkey: BUYER,
+        merchantPubkey: MERCHANT,
+        messages: [message],
+      }) as unknown as MerchantConversationSummary
+    expect(getMerchantOrderSummary(conversation(withQuote))).toEqual(
+      getMerchantOrderSummary(conversation(without))
+    )
   })
 })
 

@@ -2,8 +2,9 @@
  * What some seller-app surfaces say (2026-11-25 paid-run findings): the
  * header's account name for a seller with no profile yet
  * (`templates/sell/src/components/MerchantHeader.tsx`), the dashboard's
- * order cards (`templates/sell/src/lib/order-phase.ts`), and the Orders
- * page's "Awaiting invoice" card (`useMerchantOrders`).
+ * order cards (`templates/sell/src/lib/order-phase.ts`), the Orders
+ * page's "Awaiting invoice" card (`useMerchantOrders`), and why the invoice
+ * panel offers no new invoice (`templates/sell/src/lib/order-action-view.ts`).
  */
 import { describe, expect, it } from "bun:test"
 import {
@@ -14,6 +15,7 @@ import { formatNpub } from "../packages/core/src/protocol/kernel/format"
 import { isMerchantConversationAwaitingInvoice } from "../packages/core/src/protocol/orders/merchant-order-phase"
 import { buildMerchantConversationSummaries } from "../packages/core/src/protocol/orders/order-conversation-projections"
 import { getMerchantAccountName } from "../templates/sell/src/components/MerchantHeader"
+import { getSentInvoiceBlockedNotice } from "../templates/sell/src/lib/order-action-view"
 import { getDashboardOrderCounts } from "../templates/sell/src/lib/order-phase"
 
 const buyer = "b".repeat(64)
@@ -140,5 +142,24 @@ describe("the Orders page's Awaiting invoice card", () => {
         .map((conversation) => conversation.orderId)
         .sort()
     ).toEqual(["accepted", "new"])
+  })
+})
+
+// Owner decision D1 (2026-12-02): the seller is told why no new invoice can
+// be made and when one can.
+describe("the Orders invoice panel while a sent invoice can still be paid", () => {
+  it("says until when, and to resend it here or from the device that made it, or to wait", () => {
+    const until = Date.UTC(2026, 11, 2, 14, 5)
+    const at = (ms: number) => new Date(ms).toISOString()
+    expect(getSentInvoiceBlockedNotice(until, true, at)).toBe(
+      `An invoice was sent and can still be paid until ${at(until)}. Resend it, or wait until it expires to make a new one.`
+    )
+    expect(getSentInvoiceBlockedNotice(until, false, at)).toBe(
+      `An invoice was sent and can still be paid until ${at(until)}. Resend it from the device that made it, or wait until it expires to make a new one.`
+    )
+    // The default names the time, and the day too when it is not today.
+    expect(getSentInvoiceBlockedNotice(Date.now() + 60_000, true)).toContain(
+      "can still be paid until "
+    )
   })
 })

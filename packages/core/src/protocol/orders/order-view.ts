@@ -6,6 +6,7 @@ import {
 } from "./order-status"
 import { normalizeLightningInvoice } from "../checkout/lightning-invoice"
 import { hasUnclearInvoice } from "../checkout/order-payment-rules"
+import type { UnclearWalletAnswer } from "../checkout/payment-rails"
 import type { BuyerConversationSummary } from "./order-conversation-summary"
 import type {
   OrderAddressValidity,
@@ -145,6 +146,12 @@ export interface OrderViewModel {
 
   /** True when the buyer has a concrete next action (drives the list marker). */
   actionNeeded: boolean
+
+  /**
+   * On an unclear payment, what the wallet answered: its error code, and its
+   * message when short and safe to show. Absent otherwise.
+   */
+  unclearWalletAnswer?: UnclearWalletAnswer
 
   /** Latest merchant invoice projected into an Orders-owned action. */
   merchantInvoiceAction: MerchantInvoiceAction | null
