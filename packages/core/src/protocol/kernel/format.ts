@@ -79,3 +79,11 @@ export function normalizeSafeHttpUrl(
     return null
   }
 }
+
+/** A label from an identifier: "in_progress" becomes "In Progress". */
+export function titleCase(value: string): string {
+  return value
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+}

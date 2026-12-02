@@ -17,6 +17,7 @@ import type {
 } from "@getalby/sdk/nwc"
 import type { ConduitAppId } from "../../protocol/kernel"
 import { getErrorMessage } from "../../protocol/kernel/client-error"
+import { withTimeout } from "../../protocol/kernel/timeout"
 import {
   getNwcPayInvoiceAmount,
   parseGetInfoResult,
@@ -252,7 +253,9 @@ export class BuyerNwcSession {
       this.warmPromise ??
       (this.snapshot.status === "unreachable" ? this.warm() : null)
     if (warming)
-      await withTimeout(warming, paymentWarmWaitMs, "get_info").catch(() => {})
+      await withNwcTimeout(warming, paymentWarmWaitMs, "get_info").catch(
+        () => {}
+      )
     return this.snapshot
   }
 
@@ -301,7 +304,7 @@ export class BuyerNwcSession {
     }
 
     try {
-      const result = await withTimeout(
+      const result = await withNwcTimeout(
         preconnectResult.client.payInvoice(request),
         input.timeoutMs,
         "pay_invoice"
@@ -477,7 +480,7 @@ export class BuyerNwcSession {
     try {
       const client = this.getOrCreateClient(connection)
       await connectNwcRelays(client, connection, NWC_WARM_RELAY_TIMEOUT_MS)
-      const result = await withTimeout(
+      const result = await withNwcTimeout(
         client.getBalance(),
         NWC_BALANCE_TIMEOUT_MS,
         "get_balance"
@@ -557,7 +560,7 @@ export class BuyerNwcSession {
         return this.snapshot
       }
       await connectNwcRelays(client, connection, NWC_WARM_RELAY_TIMEOUT_MS)
-      const result = await withTimeout(
+      const result = await withNwcTimeout(
         client.getBudget(),
         NWC_BALANCE_TIMEOUT_MS,
         "get_budget"
@@ -606,7 +609,7 @@ export class BuyerNwcSession {
     try {
       const client = this.getOrCreateClient(connection)
       await connectNwcRelays(client, connection, NWC_WARM_RELAY_TIMEOUT_MS)
-      const result = await withTimeout(client.getInfo(), 10_000, "get_info")
+      const result = await withNwcTimeout(client.getInfo(), 10_000, "get_info")
       const info = parseGetInfoResult(result)
       const status = info.methods.some((method) =>
         ["pay_invoice", "make_invoice", "lookup_invoice"].includes(method)
@@ -805,7 +808,7 @@ async function connectNwcRelays(
   )
 
   try {
-    await withTimeout(
+    await withNwcTimeout(
       Promise.any(
         connection.relays.map((relay) =>
           pool.ensureRelay!(relay, { connectionTimeout: timeoutMs })
@@ -892,25 +895,16 @@ function readString(
   return typeof candidate === "string" ? candidate : null
 }
 
-async function withTimeout<T>(
+function withNwcTimeout<T>(
   promise: Promise<T>,
   timeoutMs: number,
   method: string
 ): Promise<T> {
-  let timeout: ReturnType<typeof setTimeout> | undefined
-
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timeout = setTimeout(() => {
-          reject(new Error(`NWC ${method} timed out after ${timeoutMs}ms`))
-        }, timeoutMs)
-      }),
-    ])
-  } finally {
-    if (timeout) clearTimeout(timeout)
-  }
+  return withTimeout(
+    promise,
+    timeoutMs,
+    `NWC ${method} timed out after ${timeoutMs}ms`
+  )
 }
 
 function disconnectedSnapshot(): NwcSessionSnapshot {

@@ -1,3 +1,7 @@
+// Buyer order-message publishing, shared by checkout and the payment service
+// so both publish identically. No React: it gift-wraps a kind-16 order rumor
+// to the merchant and, for signed-in buyers, a buyer self-copy. Guest orders
+// go to the merchant only and keep just the redacted local lifecycle record.
 import { EVENT_KINDS } from "../../protocol/kernel/kinds"
 import type { PrivateMessageEvent } from "../../protocol/messaging/model"
 import { appendConduitClientTag } from "../runtime/nip89-app-identity"

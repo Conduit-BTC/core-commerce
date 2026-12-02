@@ -1,5 +1,13 @@
 # Restructuring map: conduit core-commerce
 
+> **History (2026-12-01).** This map, and `restructure-map.json`, describe
+> the code at commit `7a00d988` (2026-11-22): every path, line number and
+> count is as measured then. The two apps it names, `apps/market` and
+> `apps/merchant`, are now `templates/shop` and `templates/sell`; most of
+> their `lib/` and `hooks/` logic moved into `packages/core`, so an old app
+> path is not a path in a template today. For the current layout read the
+> root `README.md` and the summary at the top of `known-issues.md`.
+
 Repository `core-commerce`, branch `delete-forward`, commit `7a00d988`. Measured on 2026-11-22. This is a read-only analysis; nothing in the repository was changed.
 
 **What this document is.** A map from today's files to the target layout decided by the owner: one `@conduit/core` package whose folders are layers (`protocol/` pure rules, `engine/` headless workflows and port interfaces, `platform-web/` browser implementations, `wallets/`, `react/`), a components-only `packages/ui`, and thin apps. A machine-readable companion, `restructure-map.json`, has one record for each of the 499 source files.

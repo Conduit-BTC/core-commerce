@@ -8,8 +8,8 @@
 // render, so the zap out gate calls the latest payNow. paymentInFlightRef is
 // the one send and pay lock; the screen may read it, never write it. The
 // state setters and refs its effects use are useCheckoutSession's. They are
-// stable, so each deps array is the one the screen had; the lint rule cannot
-// see that across hooks and is silenced on those lines.
+// stable, so listing them in the deps arrays (the lint rule cannot see that
+// across hooks) runs each effect exactly when the screen's did.
 import { useEffect } from "react"
 import {
   payCheckoutNow,
@@ -241,8 +241,7 @@ export function useCheckoutActions(
     ) {
       setError(null)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters and refs are stable
-  }, [error, shippingAttempted, shippingErrors.length])
+  }, [error, setError, shippingAttempted, shippingErrors.length])
 
   // ─── Order-first path (existing flow) ───────────────────────────────────
 
@@ -370,13 +369,15 @@ export function useCheckoutActions(
       },
       replace: true,
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters and refs are stable
   }, [
     authGeneration,
+    autoZapAuthorizationGenerationRef,
+    autoZapStartedRef,
     navigate,
     search.intent,
     selectedMerchant,
     selectedPurchase?.id,
+    setAutoZapAuthorization,
   ])
 
   const { autoZapInputsResolving, checkoutFlowBlockingMessage } =
@@ -457,18 +458,23 @@ export function useCheckoutActions(
     autoZapAuthorizationGenerationRef.current = null
     setAutoZapAuthorization(null)
     void payNowRef.current(autoZapAuthorization)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- session setters and refs are stable
   }, [
     autoZapAuthorization,
+    autoZapAuthorizationGenerationRef,
     autoZapInputsResolving,
+    autoZapStartedRef,
     authGeneration,
     checkoutItems,
     fastEligible,
     firstFastUnavailableReason,
     hasUnavailableCheckoutItems,
+    payNowRef,
     pricingPreview,
     selectedMerchant,
     selectedPurchase?.id,
+    setAutoZapAuthorization,
+    setError,
+    setStep,
     signerConnected,
     signedBuyerPubkey,
   ])

@@ -1,9 +1,9 @@
 import { config } from "../../config"
 import {
-  getCashAppLightningUrl as getCashAppLightningUrlOn,
-  getLightningNetworkMismatchMessage as getLightningNetworkMismatchMessageOn,
-  isInvoiceCompatibleWithCurrentNetwork as isInvoiceCompatibleWithNetwork,
-  validateLightningInvoiceForPayment as validateLightningInvoiceForPaymentOn,
+  getCashAppLightningUrlForNetwork,
+  getLightningNetworkMismatchMessageForNetwork,
+  isInvoiceCompatibleWithNetwork,
+  validateLightningInvoiceForPaymentOnNetwork,
   validateZapReceiptEvent,
   type LightningInvoiceNetwork,
   type LightningInvoiceValidation,
@@ -30,7 +30,7 @@ export function getCashAppLightningUrl(
   expectedAmountSats: number | null,
   nowSeconds = Math.floor(Date.now() / 1_000)
 ): string | null {
-  return getCashAppLightningUrlOn(
+  return getCashAppLightningUrlForNetwork(
     invoice,
     expectedAmountSats,
     config.lightningNetwork,
@@ -47,7 +47,10 @@ export function isInvoiceCompatibleWithCurrentNetwork(
 export function getLightningNetworkMismatchMessage(
   invoice: string
 ): string | null {
-  return getLightningNetworkMismatchMessageOn(invoice, config.lightningNetwork)
+  return getLightningNetworkMismatchMessageForNetwork(
+    invoice,
+    config.lightningNetwork
+  )
 }
 
 export function validateLightningInvoiceForPayment(input: {
@@ -59,7 +62,7 @@ export function validateLightningInvoiceForPayment(input: {
   /** Payment reports may preserve an invoice after it expired; payment may not. */
   allowExpired?: boolean
 }): LightningInvoiceValidation {
-  return validateLightningInvoiceForPaymentOn({
+  return validateLightningInvoiceForPaymentOnNetwork({
     ...input,
     lightningNetwork: config.lightningNetwork,
   })

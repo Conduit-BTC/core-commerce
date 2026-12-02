@@ -1,3 +1,4 @@
+import { formatSats } from "@conduit/core"
 import {
   cn,
   Select,
@@ -28,8 +29,9 @@ const STATUS_COLORS: Record<StatusSlice["key"], string> = {
   cancelled: "var(--text-muted)",
 }
 
-function formatSats(sats: number): string {
-  return `${Math.round(sats).toLocaleString()} sats`
+/** Chart totals can carry fractions of a sat; show whole sats. */
+function formatWholeSats(sats: number): string {
+  return formatSats(Math.round(sats))
 }
 
 function ChartCard({
@@ -263,12 +265,12 @@ function RevenueOverTimeChart({
       ) : (
         <>
           <div className="mb-3 tabular-nums text-2xl font-semibold text-secondary-300">
-            {formatSats(total)}
+            {formatWholeSats(total)}
           </div>
           <VerticalBarChart
             points={points}
             color={MONEY_COLOR}
-            formatValue={formatSats}
+            formatValue={formatWholeSats}
             ariaLabel={`Paid revenue over time, ${rangeLabel}`}
           />
         </>

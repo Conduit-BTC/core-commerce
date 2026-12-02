@@ -12,13 +12,13 @@
  */
 import { describe, expect, it } from "bun:test"
 import {
-  db,
   AMBIGUOUS_PAYMENT_WARNING,
   canSubmitExternalPaymentReport,
   isOrderPaymentRunning,
   runOrderPayment,
   submitExternalPaymentProof,
 } from "../packages/core/src/internal"
+import { db } from "../packages/core/src/platform-web/storage-dexie/database"
 import {
   fixture,
   installOrderPaymentTestDb,

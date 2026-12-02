@@ -101,6 +101,7 @@ export {
   publishMerchantPaymentConfirmation,
 } from "./engine/merchant/order-payment-release"
 export { buildProductListingEventDraft } from "./engine/merchant/product-event-drafts"
+export { createShippingPolicyDraft } from "./engine/merchant/shipping-policy-draft"
 export { buildShippingPolicyEventDraft } from "./engine/merchant/shipping-policy-event-draft"
 export { CommerceInbox } from "./engine/messaging/commerce-inbox"
 export {
@@ -203,7 +204,6 @@ export {
   type PublicRelayReadSocket,
   verifySignedEvents,
 } from "./platform-web/relay/relay-reader"
-export { db } from "./platform-web/storage-dexie/database"
 export { getLocalProductStockRecoveryForOrder } from "./platform-web/storage-dexie/local-product-stock"
 export {
   acceptMerchantInventoryOrder,
@@ -430,10 +430,7 @@ export {
   parseShippingOptionEvent,
 } from "./protocol/shipping/shipping-option"
 export { allocateShippingPolicySats } from "./protocol/shipping/shipping-policy-allocation"
-export {
-  createShippingPolicyDraft,
-  getProductShippingMeasurements,
-} from "./protocol/shipping/shipping-policy-form"
+export { getProductShippingMeasurements } from "./protocol/shipping/shipping-policy-form"
 export {
   getMerchantShippingPolicyCoordinate,
   parseShippingPolicy,

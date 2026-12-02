@@ -7,6 +7,8 @@ import {
   getDirectMessageThread,
   projectCommerceInbox,
 } from "../src/internal"
+import { getCachedMerchantConversationList } from "../src"
+import type { CachedOrderMessage } from "../src/db"
 import type { ParsedDirectMessage } from "../src"
 import type { ParsedOrderMessage } from "../src"
 import { extractOrderSummary } from "../src/internal"
@@ -743,5 +745,42 @@ describe("committed snapshot metadata", () => {
     expect(projectCommerceInbox(committed, buyer).buyer.meta.stale).toBe(false)
     committed.diagnostics.historyRanges[0]!.admissionRejected = true
     expect(projectCommerceInbox(committed, buyer).buyer.meta.stale).toBe(true)
+  })
+})
+
+describe("conversation list queries (known issues 27)", () => {
+  it("applies limit and counterpartyPubkey and does not claim text search", async () => {
+    const rows = [
+      order("from-buyer", buyer, merchant, "order-1"),
+      order("from-other", other, merchant, "order-2"),
+    ].map(
+      (message) =>
+        ({
+          rawContent: JSON.stringify(message),
+        }) as unknown as CachedOrderMessage
+    )
+    __setCommerceTestOverrides({ getCachedOrderMessages: async () => rows })
+    const all = await getCachedMerchantConversationList({
+      principalPubkey: merchant,
+    })
+    expect(all.data.map((row) => row.buyerPubkey).sort()).toEqual(
+      [buyer, other].sort()
+    )
+    const fromBuyer = await getCachedMerchantConversationList({
+      principalPubkey: merchant,
+      counterpartyPubkey: buyer,
+    })
+    expect(fromBuyer.data.map((row) => row.orderId)).toEqual(["order-1"])
+    const limited = await getCachedMerchantConversationList({
+      principalPubkey: merchant,
+      limit: 1,
+    })
+    expect(limited.data).toHaveLength(1)
+    // Conversation reads take no text query, so they must not advertise one.
+    expect(all.meta.capabilities.textSearch).toBe(false)
+    expect(
+      projectCommerceInbox(snapshot(), merchant).merchant.meta.capabilities
+        .textSearch
+    ).toBe(false)
   })
 })

@@ -5,7 +5,6 @@ import type { ParsedOrderMessage } from "./order-message"
 export interface ConversationListQuery {
   principalPubkey: string
   limit?: number
-  textQuery?: string
   counterpartyPubkey?: string
 }
 

@@ -6,7 +6,7 @@
  */
 import { spyOn } from "bun:test"
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
-import { db } from "../../packages/core/src/internal"
+import { db } from "../../packages/core/src/platform-web/storage-dexie/database"
 import { ConduitDB } from "../../packages/core/src/db"
 import {
   CART_RECORD_ID,

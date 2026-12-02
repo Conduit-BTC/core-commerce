@@ -19,7 +19,6 @@ export interface DirectMessageThreadQuery {
   principalPubkey: string
   counterpartyPubkey: string
   transport: ParsedDirectMessage["transport"]
-  limit?: number
 }
 
 export interface DirectMessageThread {

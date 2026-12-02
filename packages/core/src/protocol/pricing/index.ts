@@ -736,7 +736,8 @@ function formatFiatPrice(
   }).format(amount)
 }
 
-function formatSats(sats: number): string {
+/** A sats amount in the runtime's locale, as "1,234 sats". */
+export function formatSats(sats: number): string {
   return `${sats.toLocaleString()} sats`
 }
 

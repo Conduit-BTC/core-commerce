@@ -19,10 +19,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import {
-  db,
   type BuyerOrderCart,
   type BuyerOrderScope,
 } from "../packages/core/src/internal"
+import { db } from "../packages/core/src/platform-web/storage-dexie/database"
 import { finishAcceptedOrderRecovery } from "../packages/core/src/engine/shop/order-tracking/recovery-actions"
 import { groupCartPurchases } from "../packages/core/src/protocol/cart/cart-model"
 import {

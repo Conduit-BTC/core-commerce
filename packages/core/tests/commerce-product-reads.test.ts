@@ -11,7 +11,7 @@ import {
 import { indexedDB, IDBKeyRange } from "fake-indexeddb"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
 import { config } from "../src"
-import { db } from "../src/internal"
+import { db } from "../src/platform-web/storage-dexie/database"
 import { ConduitDB } from "../src/db"
 import {
   __resetCommerceTestOverrides,

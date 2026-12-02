@@ -8,7 +8,8 @@ import {
   type OrderPaymentContext,
   type OrderPaymentDependencies,
 } from "../packages/core/src/internal"
-import { db, type OrderLifecycle } from "../packages/core/src/internal"
+import { type OrderLifecycle } from "../packages/core/src/internal"
+import { db } from "../packages/core/src/platform-web/storage-dexie/database"
 import { ConduitDB } from "../packages/core/src/db"
 import { makeSignedBolt11Fixture } from "./support/signed-bolt11-fixture"
 

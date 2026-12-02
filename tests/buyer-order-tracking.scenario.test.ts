@@ -31,7 +31,6 @@ import {
   claimExternalOrderPaymentProof,
   confirmBuyerPaymentAddressUpdate,
   continueAcceptedBuyerCheckout,
-  db,
   decodeLightningInvoiceMetadata,
   deriveBuyerOrderActions,
   deriveOrderHeaderStatus,
@@ -61,6 +60,7 @@ import {
   type ParsedOrderMessage,
   type PrivateMessageEvent,
 } from "../packages/core/src/internal"
+import { db } from "../packages/core/src/platform-web/storage-dexie/database"
 import * as orderPublish from "../packages/core/src/engine/shop/order-publish"
 import type { CommerceInboxSnapshot } from "../packages/core/src/engine/messaging/commerce-inbox"
 import { projectCommerceInbox } from "../packages/core/src/engine/catalog/commerce"

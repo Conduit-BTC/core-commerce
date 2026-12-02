@@ -8,29 +8,13 @@ import type { ParsedDirectMessage } from "../messaging/private-message"
 import { groupOrderConversationMessages } from "./order-conversation"
 import { extractOrderSummary } from "./order-summary"
 import { getEffectiveMerchantOrderStatus } from "./order-status"
+import {
+  defaultOrderAmountDisplay,
+  getConversationPreview,
+} from "./order-conversation-display"
 
-function getConversationPreview(message: ParsedOrderMessage): string {
-  switch (message.type) {
-    case "order":
-      return `Order for ${message.payload.subtotal} ${message.payload.currency}`
-    case "payment_request":
-      return message.payload.note ?? "Invoice sent"
-    case "status_update":
-      return (
-        message.payload.note ?? `Status updated to ${message.payload.status}`
-      )
-    case "shipping_update":
-      return message.payload.note ?? "Shipping updated"
-    case "receipt":
-      return message.payload.note ?? "Payment received"
-    case "message":
-      return message.payload.note
-    case "payment_proof":
-      return "Payment proof shared"
-    default:
-      return "Order update"
-  }
-}
+/** List previews keep a status update's status as sent, not its display label. */
+const statusAsSent = (status: string) => status
 
 export function buildBuyerConversationSummaries(
   messages: ParsedOrderMessage[],
@@ -64,7 +48,11 @@ export function buildBuyerConversationSummaries(
         summary.items.length > 0
           ? `${summary.subtotal} ${summary.currency}`
           : null,
-      preview: getConversationPreview(latest),
+      preview: getConversationPreview(
+        latest,
+        defaultOrderAmountDisplay,
+        statusAsSent
+      ),
       messageCount: bucket.length,
       messages: bucket,
       context: bucket.some((message) => message.type === "order")
@@ -113,7 +101,11 @@ export function buildMerchantConversationSummaries(
         summary.items.length > 0
           ? `${summary.subtotal} ${summary.currency}`
           : null,
-      preview: getConversationPreview(latest),
+      preview: getConversationPreview(
+        latest,
+        defaultOrderAmountDisplay,
+        statusAsSent
+      ),
       messageCount: bucket.length,
       messages: bucket,
       context: bucket.some((message) => message.type === "order")

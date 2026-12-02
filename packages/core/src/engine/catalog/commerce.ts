@@ -56,7 +56,8 @@ import {
   type CommerceInbox,
   type CommerceInboxSnapshot,
 } from "../messaging/commerce-inbox"
-import type { CachedOrderMessage, CachedProfile } from "../../db"
+import type { CachedOrderMessage } from "../../protocol/orders/model"
+import type { CachedProfile } from "../../protocol/identity/model"
 import { config } from "../../config"
 import { configuredRelayTargets } from "../account/account-network-local-state"
 import {
@@ -487,7 +488,7 @@ const PRODUCT_CAPABILITIES: CommerceCapabilities = {
 
 const CONVERSATION_CAPABILITIES: CommerceCapabilities = {
   sortModes: ["updated_at_desc"],
-  textSearch: true,
+  textSearch: false,
   protectedSummaries: true,
   canonicalFreshness: false,
   cursorPagination: false,

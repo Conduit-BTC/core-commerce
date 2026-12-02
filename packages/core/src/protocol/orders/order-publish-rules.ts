@@ -1,15 +1,9 @@
+// Buyer order publishing rules: the delivery result and publish phase types,
+// the publish error, rumor preparation and the delivery notice. The
+// publishing itself is in engine/shop/order-publish.ts.
 import { getEventHash } from "nostr-tools"
 import type { PrivateMessageEvent } from "../messaging/model"
 import type { OrderDeliveryRoute, OrderRelayDeliveryRecord } from "./model"
-
-/**
- * Shared buyer order-message publishing (extracted from `checkout.tsx` so the
- * route and the route-independent payment service publish identically).
- *
- * These helpers have no React dependencies: they gift-wrap a kind-16 order
- * rumor to the merchant and, for authenticated buyers, a buyer self-copy. Guest
- * orders are merchant-only and keep only the redacted local lifecycle record.
- */
 
 export type BuyerMessageDeliveryResult = {
   buyerSelfCopyError: string | null
