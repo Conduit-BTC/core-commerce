@@ -18,6 +18,20 @@ function requireDefaultRelay(mode: string): void {
   }
 }
 
+// Mock mode is for testing: what it publishes (test listings, orders) must
+// stay on a local relay, never reach the public default relay. Mock mode
+// changes payments, not relay routing, so it requires VITE_E2E_RELAY_URL
+// (the local relay that scripts/local-relay.ts runs) in .env.mock.local.
+function requireLocalRelayInMockMode(mode: string): void {
+  if (mode !== "mock") return
+  const relay = loadEnv(mode, process.cwd(), "VITE_").VITE_E2E_RELAY_URL?.trim()
+  if (!relay || !/^ws:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(relay)) {
+    throw new Error(
+      "Mock mode needs a local relay so test data never reaches a public relay: run `bun scripts/local-relay.ts` and set VITE_E2E_RELAY_URL=ws://127.0.0.1:7777 in .env.mock.local."
+    )
+  }
+}
+
 // Sets the saved colour theme before the page paints, so it does not flash.
 function themeBootstrap(): Plugin {
   return {
@@ -104,6 +118,7 @@ function noContributors(): Plugin {
 
 export default defineConfig(({ mode }) => {
   requireDefaultRelay(mode)
+  requireLocalRelayInMockMode(mode)
   return {
     plugins: [
       themeBootstrap(),

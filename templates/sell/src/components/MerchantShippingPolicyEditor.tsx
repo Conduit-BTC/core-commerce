@@ -153,7 +153,9 @@ export function MerchantShippingPolicyEditor() {
   let policy: ShippingPolicy | null = null
   let validationError: string | null = null
   try {
-    policy = buildShippingPolicyFromDraft(draft)
+    policy = buildShippingPolicyFromDraft(draft, {
+      blockedCountries: config.shipping.blockedCountries,
+    })
   } catch (error) {
     validationError = errorMessage(error)
   }
