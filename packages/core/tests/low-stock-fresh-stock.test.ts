@@ -29,6 +29,7 @@ const ready = {
       maxSendable: 1_000_000_000,
       tag: "payRequest",
       allowsNostr: true,
+      metadata: '[["text/plain","Shop"]]',
     },
   },
   totalMsats: 100_000,
