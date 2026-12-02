@@ -1046,6 +1046,17 @@ export async function pairRemoteSignerFromNostrConnect(
   options: PairNostrConnectSignerOptions = {}
 ): Promise<RemoteSignerConnection> {
   const pairingRelayUrls = [...new Set(relayUrls)]
+  // Local mock mode isolates every relay role to the local ws:// relay, which
+  // a phone signer can't reach: say so instead of a URL error.
+  if (
+    pairingRelayUrls.length > 0 &&
+    pairingRelayUrls.every((url) => url.startsWith("ws://"))
+  ) {
+    throw new RemoteSignerError(
+      "invalid_uri",
+      "Pairing a phone signer needs a public wss:// relay, and this local test mode uses only the local relay. Sign in with a browser extension or a secret key here."
+    )
+  }
   if (
     pairingRelayUrls.length < 1 ||
     pairingRelayUrls.length > 3 ||
