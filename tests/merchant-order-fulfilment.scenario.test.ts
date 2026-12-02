@@ -630,7 +630,8 @@ describe("T1 accepting an order", () => {
     expect(world.published).toHaveLength(0)
     expect(world.notices).toEqual([
       "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
-      "Accepted locally. Inventory publication needs retry.",
+      // Money-path 36: the notice says why.
+      "Accepted locally. Inventory publication needs retry. Reconnect the merchant account before changing inventory.",
       "Accepted locally. The buyer notification and inventory publication can be retried.",
     ])
   })
@@ -719,9 +720,10 @@ describe("T2 declining, cancelling, refund requested and reopening", () => {
     })
     expect(await inventoryStock(names[0]!)).toBe(5)
     expect(world.revisions.map(stockOf)).toEqual(["3"])
+    // Money-path 36: the notice says why (was: the error was dropped).
     expect(world.notices.slice(-2)).toEqual([
       "Reserved stock released on this device. Signing and delivery may still be pending.",
-      "Reserved stock released locally. Inventory publication needs retry.",
+      "Reserved stock released locally. Inventory publication needs retry. Signer unavailable.",
     ])
 
     world.deps.resumeAcceptedOrderPublication = resume
@@ -1182,7 +1184,7 @@ describe("T4 confirming payment by hand", () => {
     expect(world.events).toEqual(["message:status_update:paid"])
     expect(world.notices).toEqual([
       "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
-      "Accepted locally. Inventory publication needs retry.",
+      "Accepted locally. Inventory publication needs retry. Signer unavailable.",
     ])
 
     world.deps.resumeAcceptedOrderPublication = resume
@@ -1576,8 +1578,8 @@ describe("T5b the automatic check accepts an unaccepted order before paid (known
     )
     expect(paidMessages()).toHaveLength(0)
     expect(await acceptedRow(orderId)).toBeUndefined()
-    // The first-use row acceptance makes (money-path-findings), undebited.
-    expect(await inventoryStock(names[0]!)).toBe(1)
+    // Money-path 36: the refused acceptance keeps no first-use row (was: kept, undebited).
+    expect(await inventoryStock(names[0]!)).toBeUndefined()
     expect(world.revisions).toHaveLength(0)
     expect(actionsOf((await render(orderId)).view)).toEqual([
       "cancel",
@@ -1897,6 +1899,34 @@ describe("T7 retrying the acceptance publication", () => {
       "Reserved stock released on this device. Signing and delivery may still be pending.",
       "Reserved stock released locally. Inventory publication needs retry.",
     ])
+  })
+
+  it("money-path 36: a listing publish that throws says why, at acceptance and at the retry (was: the error was dropped)", async () => {
+    const { orderId, names } = await placeOrder([{ quantity: 2 }])
+    const resume = world.deps.resumeAcceptedOrderPublication!
+    world.deps.resumeAcceptedOrderPublication = (input) =>
+      resumeMerchantOrderAcceptancePublication({
+        ...input,
+        publishProduct: async () => {
+          throw new Error("relay down")
+        },
+      })
+    await accept(orderId)
+    expect(await inventoryStock(names[0]!)).toBe(3)
+    expect(world.notices).toEqual([
+      "Accepted and inventory saved on this device. Signing and delivery may still be pending.",
+      "Accepted locally. Inventory publication needs retry. Publishing the listing update failed: relay down.",
+    ])
+
+    await retryMerchantAcceptancePublication((await render(orderId)).scope)
+    expect(world.notices.at(-1)).toBe(
+      "Accepted. Some inventory publication is still pending. Publishing the listing update failed: relay down."
+    )
+
+    world.deps.resumeAcceptedOrderPublication = resume
+    await retryMerchantAcceptancePublication((await render(orderId)).scope)
+    expect(world.revisions.map(stockOf)).toEqual(["3"])
+    expect(world.notices.at(-1)).toBe("Accepted inventory updates published.")
   })
 
   it("a listing publish that succeeds adds no retry notice", async () => {

@@ -652,6 +652,15 @@ async function deliverReceiptLinkedProof(
   }
 }
 
+/** One sentence for the order's record: what failed after payment, and why. */
+function failureSentence(what: string, caught: unknown): string {
+  const reason =
+    caught instanceof Error && caught.message.trim()
+      ? caught.message.trim()
+      : "unknown error"
+  return `${what}: ${reason}${/[.!?]$/.test(reason) ? "" : "."}`
+}
+
 /** Publish a proof, then save the outcome on the payment attempt and order. */
 async function publishAndRecordPaymentProof(
   orderId: string,
@@ -1952,6 +1961,9 @@ async function runOrderPaymentInternal(
         zapRequestId,
       }
       paymentMoved = true
+      // Failures after the wallet paid are recorded on the order; none of
+      // them makes the paid order retryable.
+      const unrecorded: string[] = []
       try {
         await dependencies.savePaymentAttempt({
           id: orderId,
@@ -1971,6 +1983,12 @@ async function runOrderPaymentInternal(
         })
       } catch (e) {
         console.warn("Failed to persist payment attempt", e)
+        unrecorded.push(
+          failureSentence(
+            "The payment attempt could not be saved on this device",
+            e
+          )
+        )
       }
 
       const proofDeliveryClaimedAt = Date.now()
@@ -2060,15 +2078,25 @@ async function runOrderPaymentInternal(
         )
         proofPublished = true
         deliveryNotice = getDeliveryNotice(proofDelivery, "Payment proof")
-      } catch {
+      } catch (e) {
         // Payment is already durable; a failed transport only needs a retry.
+        unrecorded.unshift(failureSentence("Proof delivery failed", e))
       }
 
       const proofDeliveryStatus = proofPublished ? "sent" : "retry_needed"
       proofDeliveryOutcome = proofDeliveryStatus
       await dependencies
         .updatePaymentAttempt(orderId, { proofDeliveryStatus })
-        .catch((e) => console.warn("Failed to update proof status", e))
+        .catch((e) => {
+          console.warn("Failed to update proof status", e)
+          unrecorded.push(
+            failureSentence(
+              "The proof delivery status could not be saved on the payment attempt",
+              e
+            )
+          )
+        })
+      const lastError = unrecorded.length ? unrecorded.join(" ") : undefined
       try {
         await patchClaim({
           paymentClaimId: undefined,
@@ -2076,18 +2104,19 @@ async function runOrderPaymentInternal(
           ...(proofPublished
             ? { deliveryNotice: deliveryNotice ?? undefined }
             : {}),
+          ...(lastError ? { lastError } : {}),
         })
       } catch (error) {
         if (!(error instanceof PaymentClaimSupersededError)) throw error
         const recorded = await dependencies.recordOrderPaymentProofDelivery(
           orderId,
           proofDeliveryStatus,
-          proofPublished
-            ? {
-                deliveryNotice: deliveryNotice ?? undefined,
-                lastError: undefined,
-              }
-            : {},
+          {
+            ...(proofPublished
+              ? { deliveryNotice: deliveryNotice ?? undefined }
+              : {}),
+            lastError,
+          },
           paymentClaimId
         )
         emit(orderId, { lifecycle: recorded.lifecycle })

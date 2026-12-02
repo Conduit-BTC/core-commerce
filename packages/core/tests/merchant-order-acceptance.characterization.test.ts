@@ -386,7 +386,7 @@ describe("merchant inventory: accepting an order (acceptMerchantInventoryOrder)"
     expect(product?.publicationJobs[0]?.productStock).toBe(2)
   })
 
-  it("an untracked product is accepted without a debit or a publication job, but its revision still advances", async () => {
+  it("money-path 36: an untracked product is accepted in any quantity (stock not tracked) without a debit, a publication job or a revision change (was: its revision still advanced)", async () => {
     const event = await seed("untracked")
     const result = await accept("order-1", [
       inventoryItem("untracked", 1_000, event),
@@ -403,7 +403,7 @@ describe("merchant inventory: accepting an order (acceptMerchantInventoryOrder)"
       coordinate("untracked")
     )
     expect(product?.stock).toBeUndefined()
-    expect(product?.revision).toBe(1)
+    expect(product?.revision).toBe(0)
     expect(product?.publicationJobs).toEqual([])
   })
 
@@ -535,7 +535,7 @@ describe("merchant inventory: accepting an order (acceptMerchantInventoryOrder)"
   })
 
   describe("prior stock adjustments for the same order", () => {
-    it("credits a prior full debit so acceptance does not debit again, and queues no publication", async () => {
+    it("credits a prior full debit so acceptance does not debit again, queues no publication and leaves the revision (money-path 36; was: revision advanced)", async () => {
       const event = await seed("widget", 5)
       const result = await accept(
         "order-1",
@@ -556,7 +556,7 @@ describe("merchant inventory: accepting an order (acceptMerchantInventoryOrder)"
         coordinate("widget")
       )
       expect(product?.stock).toBe(5)
-      expect(product?.revision).toBe(1)
+      expect(product?.revision).toBe(0)
       expect(product?.publicationJobs).toEqual([])
     })
 
@@ -847,7 +847,12 @@ describe("merchant inventory: resuming publication", () => {
         throw new Error("relay down")
       },
     })
-    expect(second).toEqual({ signed: 0, delivered: 0, pending: 1 })
+    expect(second).toEqual({
+      signed: 0,
+      delivered: 0,
+      pending: 1,
+      error: "Publishing the listing update failed: relay down",
+    })
 
     const published: string[] = []
     const third = await resumeMerchantInventoryPublication({
@@ -864,7 +869,7 @@ describe("merchant inventory: resuming publication", () => {
     expect(signCalls).toBe(1)
   })
 
-  it("a sign failure is swallowed: nothing is published and the job stays pending with its draft retained", async () => {
+  it("money-path 36: a sign failure is reported (was: swallowed); nothing is published and the job stays pending with its draft retained for a retry", async () => {
     await acceptedWidget()
     let publishCalls = 0
     const result = await resumeMerchantInventoryPublication({
@@ -878,13 +883,31 @@ describe("merchant inventory: resuming publication", () => {
         return true
       },
     })
-    expect(result).toEqual({ signed: 0, delivered: 0, pending: 1 })
+    expect(result).toEqual({
+      signed: 0,
+      delivered: 0,
+      pending: 1,
+      error: "Signing the listing update failed: user rejected",
+    })
     expect(publishCalls).toBe(0)
     const job = (
       await getMerchantInventoryProduct(testDb, coordinate("widget"))
     )?.publicationJobs[0]
     expect(job?.state).toBe("awaiting_signature")
     expect(job?.draft?.created_at).toBe(1_700_000_200)
+
+    // The retry signs the retained draft and publishes it.
+    const retry = await resumeMerchantInventoryPublication({
+      db: testDb,
+      merchantPubkey: merchant,
+      sign,
+      publish: async () => {
+        publishCalls += 1
+        return true
+      },
+    })
+    expect(retry).toEqual({ signed: 1, delivered: 1, pending: 0 })
+    expect(publishCalls).toBe(1)
   })
 
   it("throws when the signer returns an event that differs from the retained draft", async () => {
@@ -1447,7 +1470,7 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
     ).toBe(false)
   })
 
-  it("refuses when stock is insufficient; first-use inventory is still created, undebited", async () => {
+  it("money-path 36: refuses when stock is insufficient and keeps no first-use inventory (was: created, undebited)", async () => {
     const event = listing("widget", { stock: 1 })
     await expect(
       acceptMerchantOrder({
@@ -1456,13 +1479,41 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
         products: [observed(event)],
       })
     ).rejects.toThrow("Insufficient ordinary stock")
-    const product = await getMerchantInventoryProduct(
-      testDb,
-      coordinate("widget")
-    )
-    expect(product?.stock).toBe(1)
-    expect(product?.revision).toBe(0)
+    expect(
+      await getMerchantInventoryProduct(testDb, coordinate("widget"))
+    ).toBeUndefined()
     expect(await testDb.merchantInventoryAcceptedOrders.count()).toBe(0)
+
+    // The same listing, read again with more stock, is accepted afterwards.
+    const restocked = listing("widget", {
+      stock: 5,
+      createdAt: event.created_at + 10,
+    })
+    const accepted = await acceptMerchantOrder({
+      ...session(),
+      order: order("order-1", [{ name: "widget", quantity: 2 }]),
+      products: [observed(event), observed(restocked)],
+    })
+    expect(accepted.order.items[0]?.remainingStock).toBe(3)
+  })
+
+  it("money-path 36: a later line refused at its checks leaves no first-use inventory for an earlier line", async () => {
+    const widget = listing("widget", { stock: 5 })
+    const camera = listing("camera", {
+      stock: 5,
+      price: ["price", "500000", "SATS"],
+    })
+    await expect(
+      acceptMerchantOrder({
+        ...session(),
+        order: order("order-1", [
+          { name: "widget", quantity: 1 },
+          { name: "camera", quantity: 1 },
+        ]),
+        products: [observed(widget), observed(camera)],
+      })
+    ).rejects.toThrow("Order line quotes less than the signed product price.")
+    expect(await testDb.merchantInventoryProducts.count()).toBe(0)
   })
 
   it("refuses without a signed product, for another merchant's order, and for a signed-out or changed session", async () => {
@@ -1824,20 +1875,42 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
       )
     })
 
-    it("PINNED: a saved acceptance of another merchant under the same order id is returned as a conflict error, not hidden", async () => {
+    it("money-path 36: a saved acceptance of another merchant under the same order id is not this merchant's: none is read (was: a conflict error); accepting it here is still refused", async () => {
       await accepted()
       __resetProtectedReadSigner()
       signIn(otherKey)
-      await expect(
-        readMerchantAcceptedOrder({
+      const theirs = {
+        ...order("order-1", [{ name: "widget", quantity: 2 }]),
+        merchantPubkey: otherMerchant,
+      }
+      expect(
+        await readMerchantAcceptedOrder({
           merchantPubkey: otherMerchant,
           orderId: "order-1",
-          order: {
-            ...order("order-1", [{ name: "widget", quantity: 2 }]),
-            merchantPubkey: otherMerchant,
-          },
+          order: theirs,
+        })
+      ).toBeUndefined()
+      // The saved rows are keyed by order id alone, so the other merchant's
+      // acceptance on this device still blocks this one.
+      await expect(
+        acceptMerchantOrder({
+          merchantPubkey: otherMerchant,
+          authenticatedPubkey: otherMerchant,
+          shouldContinue: () => true,
+          order: theirs,
+          products: [],
         })
       ).rejects.toThrow("Order ID has conflicting accepted terms.")
+      // The first merchant still reads its own acceptance.
+      __resetProtectedReadSigner()
+      signIn()
+      expect(
+        await readMerchantAcceptedOrder({
+          merchantPubkey: merchant,
+          orderId: "order-1",
+          order: order("order-1", [{ name: "widget", quantity: 2 }]),
+        })
+      ).toBeDefined()
     })
   })
 
@@ -1923,7 +1996,7 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
       expect(product?.publicationJobs[0]?.state).toBe("delivered")
     })
 
-    it("with no account signer the failure is swallowed and the job stays pending", async () => {
+    it("money-path 36: with no account signer the failure is reported (was: swallowed) and the job stays pending", async () => {
       await acceptOne()
       let publishCalls = 0
       const result = await resumeMerchantOrderAcceptancePublication({
@@ -1933,7 +2006,13 @@ describe("merchant order acceptance (acceptMerchantOrder)", () => {
           return true
         },
       })
-      expect(result).toEqual({ signed: 0, delivered: 0, pending: 1 })
+      expect(result).toEqual({
+        signed: 0,
+        delivered: 0,
+        pending: 1,
+        error:
+          "Signing the listing update failed: Merchant signer is unavailable.",
+      })
       expect(publishCalls).toBe(0)
     })
 

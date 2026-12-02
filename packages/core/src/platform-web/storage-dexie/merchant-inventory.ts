@@ -210,6 +210,12 @@ export async function acceptMerchantInventoryOrder(input: {
    * catalog read from another device) refuses the commit.
    */
   deletionEvidence?: string
+  /**
+   * Inventory rows built from the exact signed listings for products with no
+   * row yet. Each is added in this transaction, only when the product still
+   * has no row, so a refused acceptance keeps none.
+   */
+  firstUseProducts?: readonly MerchantInventoryProduct[]
 }): Promise<{ replayed: boolean; order: MerchantInventoryAcceptedOrder }> {
   const {
     db,
@@ -303,6 +309,7 @@ export async function acceptMerchantInventoryOrder(input: {
         )
       const products = new Map<string, MerchantInventoryProduct>()
       const debitedProducts = new Set<string>()
+      const createdProducts = new Set<string>()
       const priorStock = await db.localProductStockCheckpoints
         .where("orderId")
         .equals(orderId)
@@ -353,6 +360,25 @@ export async function acceptMerchantInventoryOrder(input: {
           product = await db.merchantInventoryProducts.get(
             item.productCoordinate
           )
+          if (!product) {
+            const firstUse = input.firstUseProducts?.find(
+              (row) => row.coordinate === item.productCoordinate
+            )
+            if (firstUse) {
+              if (firstUse.stock !== undefined)
+                requireStock(firstUse.stock, "stock")
+              if (
+                firstUse.revision !== 0 ||
+                firstUse.publicationJobs.length !== 0 ||
+                firstUse.sourceProductEvent.id !==
+                  firstUse.signedProductEvent.id ||
+                !isExactSource(firstUse.signedProductEvent, firstUse.coordinate)
+              )
+                throw new Error("Committed merchant product unavailable")
+              product = { ...firstUse, publicationJobs: [] }
+              createdProducts.add(product.coordinate)
+            }
+          }
           if (!product || product.merchantPubkey !== merchantPubkey)
             throw new Error("Committed merchant product unavailable")
           if (
@@ -386,12 +412,14 @@ export async function acceptMerchantInventoryOrder(input: {
           remainingStock: product.stock,
         })
       }
+      // Only a debit changes a row: untracked stock and stock a prior
+      // decision for this order already took keep their revision.
       for (const product of products.values()) {
-        product.revision += 1
         if (
           product.stock !== undefined &&
           debitedProducts.has(product.coordinate)
         ) {
+          product.revision += 1
           const nextJob = job(
             `${orderId}:product:${product.coordinate}`,
             product.revision,
@@ -399,7 +427,7 @@ export async function acceptMerchantInventoryOrder(input: {
           )
           nextJob.productStock = product.stock
           product.publicationJobs.push(nextJob)
-        }
+        } else if (!createdProducts.has(product.coordinate)) continue
         await db.merchantInventoryProducts.put(product)
       }
       input.assertCurrent?.()
@@ -596,10 +624,24 @@ export async function resumeMerchantInventoryPublication(input: {
   coordinates?: readonly string[]
   sign(draft: Draft): Promise<SignedPublicNostrEvent>
   publish(signed: SignedPublicNostrEvent): Promise<boolean | "superseded">
-}): Promise<{ signed: number; delivered: number; pending: number }> {
+}): Promise<{
+  signed: number
+  delivered: number
+  pending: number
+  /** The first signing or publishing failure; its job stays for a retry. */
+  error?: string
+}> {
   const { db, merchantPubkey, sign, publish } = input
   let signed = 0
   let delivered = 0
+  let error: string | undefined
+  const failed = (step: string, caught: unknown) => {
+    error ??= `${step} the listing update failed: ${
+      caught instanceof Error && caught.message
+        ? caught.message
+        : "unknown error"
+    }`
+  }
   const records = (
     await db.merchantInventoryProducts
       .where("merchantPubkey")
@@ -616,7 +658,8 @@ export async function resumeMerchantInventoryPublication(input: {
       let event: SignedPublicNostrEvent
       try {
         event = await sign(prepared.draft)
-      } catch {
+      } catch (caught) {
+        failed("Signing", caught)
         break
       }
       // A failed local save must prevent publication, including on retry.
@@ -640,8 +683,9 @@ export async function resumeMerchantInventoryPublication(input: {
       let acknowledged: boolean | "superseded" = false
       try {
         acknowledged = await publish(work.signedEvent)
-      } catch {
-        /* retained for retry */
+      } catch (caught) {
+        // Retained for retry.
+        failed("Publishing", caught)
       }
       if (acknowledged) {
         await markDelivered(
@@ -663,5 +707,5 @@ export async function resumeMerchantInventoryPublication(input: {
       sum + record.publicationJobs.filter(isInventoryPublicationPending).length,
     0
   )
-  return { signed, delivered, pending }
+  return { signed, delivered, pending, ...(error ? { error } : {}) }
 }

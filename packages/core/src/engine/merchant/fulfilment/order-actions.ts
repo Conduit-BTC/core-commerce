@@ -146,17 +146,24 @@ async function publishAcceptedInventory(
   orderId: string,
   done: string
 ): Promise<void> {
-  const unpublished = await publishMerchantAcceptedInventory({
+  const { pending, error } = await publishMerchantAcceptedInventory({
     merchantPubkey: authority.accountPubkey,
     authenticatedPubkey: scope.authenticatedPubkey,
     shouldContinue: () => scope.isCurrentOrderAction(authority),
     orderId,
     resume: scope.deps?.resumeAcceptedOrderPublication,
   })
-  if (unpublished)
+  if (pending)
     scope.setInventoryNotice(
-      `${done} locally. Inventory publication needs retry.`
+      `${done} locally. Inventory publication needs retry.${withReason(error)}`
     )
+}
+
+/** The failure's own words after a notice, as one more sentence. */
+function withReason(error: string | undefined): string {
+  const reason = error?.trim()
+  if (!reason) return ""
+  return ` ${reason}${/[.!?]$/.test(reason) ? "" : "."}`
 }
 
 /** Accept, decline, cancel or complete the order: the status the action names. */
@@ -525,7 +532,7 @@ export function retryMerchantAcceptancePublication(
     }
     scope.setInventoryNotice(
       result.pending
-        ? "Accepted. Some inventory publication is still pending."
+        ? `Accepted. Some inventory publication is still pending.${withReason(result.error)}`
         : "Accepted inventory updates published."
     )
   })

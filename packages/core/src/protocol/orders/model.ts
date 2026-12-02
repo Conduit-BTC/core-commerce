@@ -52,9 +52,9 @@ export type PaymentEvidenceKind =
  * What an orders screen says a paid order rests on: an evidence kind, or one
  * of two grounds no record names. `buyer_proof`: the buyer's own proof
  * message, read back with no record on this device, whose payment secret
- * hashes to its invoice. `merchant_unstated`: the merchant's paid message
- * names no evidence (sent before the field, or with a value this client does
- * not know).
+ * hashes to its invoice; a proof sent, not paid (owner decision D2).
+ * `merchant_unstated`: the merchant's paid message names no evidence (sent
+ * before the field, or with a value this client does not know).
  */
 export type PaymentEvidenceShown =
   PaymentEvidenceKind | "buyer_proof" | "merchant_unstated"

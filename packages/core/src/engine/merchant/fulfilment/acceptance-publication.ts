@@ -146,28 +146,36 @@ export function resumeMerchantOrderAcceptancePublication(input: Session) {
 /**
  * Sign and publish the listing revisions this device's stock moves left, as
  * acceptance does. Core keeps a failed listing publish for retry without
- * throwing, so the order's revisions are read back after it returns. True
- * when one is still unpublished ("Retry acceptance publication").
+ * throwing, so the order's revisions are read back after it returns.
+ * `pending` when one is still unpublished ("Retry acceptance publication");
+ * `error` says why, when signing or publishing failed.
  */
 export async function publishMerchantAcceptedInventory(
   input: Session & {
     orderId: string
     resume?: typeof resumeMerchantOrderAcceptancePublication
   }
-): Promise<boolean> {
+): Promise<{ pending: boolean; error?: string }> {
+  let error: string | undefined
   try {
-    await (input.resume ?? resumeMerchantOrderAcceptancePublication)({
+    const result = await (
+      input.resume ?? resumeMerchantOrderAcceptancePublication
+    )({
       merchantPubkey: input.merchantPubkey,
       authenticatedPubkey: input.authenticatedPubkey,
       shouldContinue: input.shouldContinue,
     })
+    error = result.error
     const accepted = await getOwnMerchantInventoryAcceptedOrderRow(
       input.merchantPubkey,
       input.orderId
     )
-    return !!accepted && (await hasUnpublishedAcceptedInventory(accepted))
-  } catch {
+    const pending =
+      !!accepted && (await hasUnpublishedAcceptedInventory(accepted))
+    return pending && error ? { pending, error } : { pending }
+  } catch (caught) {
     // A throw, or an unreadable result, keeps the retry.
-    return true
+    error ??= caught instanceof Error ? caught.message : undefined
+    return error ? { pending: true, error } : { pending: true }
   }
 }
