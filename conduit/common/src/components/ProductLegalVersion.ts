@@ -2,7 +2,7 @@
 // seller app (scripts/conduit/make_apps.ts copies conduit/common into both).
 // The page paths come from the component kit and are re-exported here for
 // the archived legal versions.
-export { PRODUCT_PRIVACY_PATH, PRODUCT_TERMS_PATH } from "@conduit/ui"
+export { PRODUCT_PRIVACY_PATH, PRODUCT_TERMS_PATH } from "@conduit-markets/ui"
 
 export const PRODUCT_PRIVACY_CANONICAL_URL =
   "https://shop.conduit.market/privacy-policy" as const

@@ -7,7 +7,7 @@ import {
   type ShippingTableDraft,
   US_LISTING_AREA_STATES,
   type ShippingWeightUnit,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   Button,
   Checkbox,
@@ -15,7 +15,7 @@ import {
   Input,
   InputWithSuffix,
   Label,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import { ShippingWeightInput } from "./ShippingWeightInput"
 
 const countries = SHIPPING_COUNTRIES.map(({ code, name }) => ({

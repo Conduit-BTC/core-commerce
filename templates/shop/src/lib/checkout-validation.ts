@@ -1,4 +1,4 @@
-import type { ShippingFieldKey } from "@conduit/core"
+import type { ShippingFieldKey } from "@conduit-markets/core"
 
 /**
  * The delivery form's input ids. The inputs use them, and the checkout

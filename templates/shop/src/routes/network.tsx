@@ -8,13 +8,13 @@ import {
   useAccountNetworkSettings,
   useAuth,
   useCommerceInbox,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   CommerceInboxRecovery,
   RelaySettingsPanel,
   SignerRecoveryNotice,
   UnpublishedRelayChangesDialog,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import { requireAuth } from "../lib/auth"
 
 export const Route = createFileRoute("/network")({

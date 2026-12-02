@@ -2,10 +2,10 @@ import {
   config,
   getDefaultCatalogSource,
   type ProductCatalogSourceMode,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { Link } from "@tanstack/react-router"
 import { LayoutGrid, Store, type LucideIcon } from "lucide-react"
-import { SegmentedControl, SegmentedControlItem } from "@conduit/ui"
+import { SegmentedControl, SegmentedControlItem } from "@conduit-markets/ui"
 
 const MARKET_SOURCE_OPTIONS: ProductCatalogSourceMode[] = [
   "combined",

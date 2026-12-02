@@ -1,9 +1,9 @@
 import type {
   MerchantProductFormValues,
   ProductVariationCombination,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import type { ComponentProps } from "react"
-import { Checkbox } from "@conduit/ui"
+import { Checkbox } from "@conduit-markets/ui"
 import { ProductShippingMeasurements } from "./ProductShippingMeasurements"
 
 type ShippingForm = Pick<

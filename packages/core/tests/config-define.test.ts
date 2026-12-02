@@ -481,11 +481,11 @@ describe("store settings", () => {
         ...(settings as Partial<Parameters<typeof defineConduitConfig>[0]>),
       })
     expect(() => define({ app: { name: "   " } })).toThrow(
-      '@conduit/core config: app.name must be a non-empty string, not "   ".'
+      '@conduit-markets/core config: app.name must be a non-empty string, not "   ".'
     )
     expect(() => define({ app: { name: 7 } })).toThrow(/app\.name must be/)
     expect(() => define({ catalog: { defaultSource: "everyone" } })).toThrow(
-      '@conduit/core config: catalog.defaultSource must be one of "following", "curated", "combined", not "everyone".'
+      '@conduit-markets/core config: catalog.defaultSource must be one of "following", "curated", "combined", not "everyone".'
     )
     expect(() =>
       define({ catalog: { curatedMerchantPubkeys: merchantA } })
@@ -502,11 +502,11 @@ describe("store settings", () => {
           catalog: { curatedMerchantPubkeys: [merchantA, malformed] },
         })
       ).toThrow(
-        `@conduit/core config: catalog.curatedMerchantPubkeys[1] must be a 64-character lowercase hex public key or an npub key, not ${JSON.stringify(malformed)}.`
+        `@conduit-markets/core config: catalog.curatedMerchantPubkeys[1] must be a 64-character lowercase hex public key or an npub key, not ${JSON.stringify(malformed)}.`
       )
     }
     expect(() => define({ checkout: { flows: [] } })).toThrow(
-      '@conduit/core config: checkout.flows must list at least one of "pay_now", "order_first".'
+      '@conduit-markets/core config: checkout.flows must list at least one of "pay_now", "order_first".'
     )
     expect(() => define({ checkout: { flows: "pay_now" } })).toThrow(
       /checkout\.flows must list at least one/
@@ -514,7 +514,7 @@ describe("store settings", () => {
     expect(() =>
       define({ checkout: { flows: ["pay_now", "pay_later"] } })
     ).toThrow(
-      '@conduit/core config: checkout.flows may only contain "pay_now", "order_first", not "pay_later".'
+      '@conduit-markets/core config: checkout.flows may only contain "pay_now", "order_first", not "pay_later".'
     )
     for (const [settings, key] of [
       [{ checkout: { guest: { enabled: "false" } } }, "checkout.guest.enabled"],
@@ -525,7 +525,7 @@ describe("store settings", () => {
       [{ tips: { enabled: "no" } }, "tips.enabled"],
     ] as const) {
       expect(() => define(settings)).toThrow(
-        `@conduit/core config: ${key} must be true or false`
+        `@conduit-markets/core config: ${key} must be true or false`
       )
     }
   })
@@ -544,7 +544,7 @@ describe("store settings", () => {
     expect(tolerance(0.7)).toBe(0.7)
     for (const value of [-0.1, 10.1, 11, 2.55, Number.NaN, "5"]) {
       expect(() => tolerance(value)).toThrow(
-        `@conduit/core config: checkout.underpaymentTolerancePercent must be a number with at most one decimal from 0 to 10, not ${JSON.stringify(value)}.`
+        `@conduit-markets/core config: checkout.underpaymentTolerancePercent must be a number with at most one decimal from 0 to 10, not ${JSON.stringify(value)}.`
       )
     }
     const age = (value: unknown) =>
@@ -553,7 +553,7 @@ describe("store settings", () => {
     expect(age(3_600_000)).toBe(3_600_000)
     for (const value of [29_999, 3_600_001, 60_000.5, "300000"]) {
       expect(() => age(value)).toThrow(
-        `@conduit/core config: pricing.rateMaxAgeMs must be a whole number from 30000 to 3600000, not ${JSON.stringify(value)}.`
+        `@conduit-markets/core config: pricing.rateMaxAgeMs must be a whole number from 30000 to 3600000, not ${JSON.stringify(value)}.`
       )
     }
     for (const key of ["lowStockBuffer", "lowStockWarning"] as const) {
@@ -563,7 +563,7 @@ describe("store settings", () => {
       expect(stock(2_147_483_647)).toBe(2_147_483_647)
       for (const value of [-1, 1.5, 2_147_483_648]) {
         expect(() => stock(value)).toThrow(
-          `@conduit/core config: inventory.${key} must be a whole number from 0 to 2147483647, not ${JSON.stringify(value)}.`
+          `@conduit-markets/core config: inventory.${key} must be a whole number from 0 to 2147483647, not ${JSON.stringify(value)}.`
         )
       }
     }
@@ -586,7 +586,7 @@ describe("store settings", () => {
         network,
         ...(settings as Partial<Parameters<typeof defineConduitConfig>[0]>),
       })
-    const prefix = "@conduit/core config:"
+    const prefix = "@conduit-markets/core config:"
     const whole = (key: string, min: number, max: number, value: unknown) =>
       `${prefix} ${key} must be a whole number from ${min} to ${max}, not ${JSON.stringify(value)}.`
     const cases: Array<[unknown, string]> = [
@@ -803,7 +803,7 @@ describe("first-party app configuration", () => {
     }
     for (const typo of ["mainet", "Mainnet", "mocks", "regtest", "true"]) {
       expect(() => firstParty({ lightningNetwork: typo })).toThrow(
-        `@conduit/core config: lightningNetwork must be one of "mainnet", "signet", "testnet", "mock", not ${JSON.stringify(typo)}. ` +
+        `@conduit-markets/core config: lightningNetwork must be one of "mainnet", "signet", "testnet", "mock", not ${JSON.stringify(typo)}. ` +
           "An app reads it from its environment (VITE_LIGHTNING_NETWORK); leave it unset for mainnet."
       )
     }
@@ -916,7 +916,7 @@ describe("private inbox relays", () => {
       42,
     ]) {
       expect(() => inboxOf({ secondInboxRelay: malformed })).toThrow(
-        `@conduit/core config: network.secondInboxRelay must be one relay URL (wss://...), not ${JSON.stringify(malformed)}.`
+        `@conduit-markets/core config: network.secondInboxRelay must be one relay URL (wss://...), not ${JSON.stringify(malformed)}.`
       )
       expect(() => inboxOf({ secondInboxRelay: malformed })).toThrow(
         /VITE_SECOND_INBOX_RELAY_URL/

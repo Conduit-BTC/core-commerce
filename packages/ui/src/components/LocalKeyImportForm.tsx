@@ -2,7 +2,7 @@ import { Check, Clipboard, KeyRound } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 import { Button } from "./Button"
 import { Input } from "./Input"
-import { clearLocalKeyClipboard } from "@conduit/core"
+import { clearLocalKeyClipboard } from "@conduit-markets/core"
 
 /** Uncontrolled input: only core's local-key boundary reads import/clipboard text. */
 export function LocalKeyImportForm({

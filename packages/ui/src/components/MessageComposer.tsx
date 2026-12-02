@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from "react"
 import { Paperclip, Send } from "lucide-react"
-import type { AccountInboxSendResult } from "@conduit/core"
+import type { AccountInboxSendResult } from "@conduit-markets/core"
 import { cn } from "../utils"
 import { Button } from "./Button"
 import { Input } from "./Input"

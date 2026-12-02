@@ -1,4 +1,4 @@
-import { config, type InboxDeclarationStatus } from "@conduit/core"
+import { config, type InboxDeclarationStatus } from "@conduit-markets/core"
 
 type ProductInboxGuidanceAction = "continue" | "retry" | "setup" | "wait"
 

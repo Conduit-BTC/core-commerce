@@ -5,7 +5,7 @@ import {
   getProductSelection,
   useCart,
   useProductCartFulfillment,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { useEffect, useMemo, useState } from "react"
 import { ProductGridCard, type ProductGridCardProps } from "./ProductGridCard"
 

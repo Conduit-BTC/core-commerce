@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react"
-import { Avatar, AvatarFallback, AvatarImage } from "@conduit/ui"
+import { Avatar, AvatarFallback, AvatarImage } from "@conduit-markets/ui"
 import { MerchantAvatarFallback } from "./MerchantIdentity"
 
 export function ConversationProfilePicture({

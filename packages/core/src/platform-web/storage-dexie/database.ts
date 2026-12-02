@@ -289,7 +289,7 @@ export function watchDatabaseConnection(
 export const db = new ConduitDB()
 
 // The root API is frozen, so the page reads the connection state from this
-// attribute on <html> (DatabaseUpdateNotice in @conduit/ui shows the notice).
+// attribute on <html> (DatabaseUpdateNotice in @conduit-markets/ui shows the notice).
 watchDatabaseConnection(db, (state) => {
   if (typeof document === "undefined") return
   document.documentElement.setAttribute("data-database-connection", state)

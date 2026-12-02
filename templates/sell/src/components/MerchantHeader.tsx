@@ -35,7 +35,7 @@ import {
   useAuth,
   useProfile,
   useMerchantReadinessState,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   Avatar,
   AvatarFallback,
@@ -55,7 +55,7 @@ import {
   StatusPill,
   ThemeToggleButton,
   cn,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 
 import { sellerApp } from "../../sell.config"
 import { SignerSwitch } from "./SignerSwitch"
@@ -344,7 +344,7 @@ function MerchantAccountMenu() {
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
         <button
           type="button"
           aria-label="Open merchant account menu"

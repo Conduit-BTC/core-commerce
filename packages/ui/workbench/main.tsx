@@ -1,4 +1,4 @@
-// Must stay the first import: it configures @conduit/core before anything
+// Must stay the first import: it configures @conduit-markets/core before anything
 // below calls it.
 import "./env"
 import { StrictMode, useState, useSyncExternalStore } from "react"
@@ -19,18 +19,18 @@ import {
   TabsList,
   TabsTrigger,
   ThemeToggleButton,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import {
   getServerThemeSnapshot,
   getThemeSnapshot,
   initializeTheme,
   setThemePreference,
   subscribeToTheme,
-} from "@conduit/ui/theme"
+} from "@conduit-markets/ui/theme"
 import { Commerce, Orders, type ExampleState } from "./Commerce"
 import { Controls, FormExample, Overlays, Settings } from "./Controls"
 import { Foundations } from "./Reference"
-import "@conduit/ui/styles/site.css"
+import "@conduit-markets/ui/styles/site.css"
 import "./styles.css"
 import { WORKBENCH_THEME_KEYS } from "./theme-keys"
 
@@ -244,7 +244,7 @@ function Workbench() {
         </Tabs>
       </main>
       <footer className="border-t border-[var(--border)] pt-4 text-pretty text-xs text-[var(--text-secondary)]">
-        @conduit/ui · Development / local preview only · Current theme:{" "}
+        @conduit-markets/ui · Development / local preview only · Current theme:{" "}
         {theme.resolvedTheme} · Shared visual foundation · Validate each
         consuming workflow.
       </footer>

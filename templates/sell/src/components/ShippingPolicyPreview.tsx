@@ -7,8 +7,8 @@ import {
   shippingMoneyToMinorUnits,
   type ShippingPolicy,
   type ShippingWeightUnit,
-} from "@conduit/core"
-import { Combobox, Input, InputWithSuffix, Label } from "@conduit/ui"
+} from "@conduit-markets/core"
+import { Combobox, Input, InputWithSuffix, Label } from "@conduit-markets/ui"
 import { ShippingWeightInput } from "./ShippingWeightInput"
 
 /** The countries the shipping editors offer: not the store's blocked ones. */

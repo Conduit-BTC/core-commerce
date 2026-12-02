@@ -9,8 +9,8 @@ import {
   useAuth,
   useProfile,
   getProductPaymentSetupState,
-} from "@conduit/core"
-import { Button } from "@conduit/ui"
+} from "@conduit-markets/core"
+import { Button } from "@conduit-markets/ui"
 
 export function ProductPaymentSetupNotice({
   merchantPubkey,

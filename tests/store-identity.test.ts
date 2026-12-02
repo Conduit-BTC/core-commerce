@@ -339,7 +339,7 @@ describe("store identity settings", () => {
         app: { shopUrl: "https://shop.example/store" },
       })
     ).toThrow(
-      '@conduit/core config: app.shopUrl must be an http(s) origin such as "https://shop.example.com", not "https://shop.example/store".'
+      '@conduit-markets/core config: app.shopUrl must be an http(s) origin such as "https://shop.example.com", not "https://shop.example/store".'
     )
     expect(() =>
       defineConduitConfig({ network, app: { sellerAppUrl: "ftp://sell" } })
@@ -426,7 +426,7 @@ describe("store identity settings", () => {
     expect(() =>
       defineConduitConfig({ network, tips: { enabled: true } })
     ).toThrow(
-      "@conduit/core config: tips.lightningAddress is required when tips.enabled is true"
+      "@conduit-markets/core config: tips.lightningAddress is required when tips.enabled is true"
     )
     expect(() =>
       defineConduitConfig({
@@ -434,7 +434,7 @@ describe("store identity settings", () => {
         tips: { enabled: true, lightningAddress: "tips@shop.example" },
       })
     ).toThrow(
-      "@conduit/core config: tips.recipientPubkey is required when tips.enabled is true"
+      "@conduit-markets/core config: tips.recipientPubkey is required when tips.enabled is true"
     )
     expect(() =>
       defineConduitConfig({
@@ -442,7 +442,7 @@ describe("store identity settings", () => {
         tips: { lightningAddress: "https://shop.example/tips" },
       })
     ).toThrow(
-      '@conduit/core config: tips.lightningAddress must be a Lightning address such as "tips@example.com", not "https://shop.example/tips".'
+      '@conduit-markets/core config: tips.lightningAddress must be a Lightning address such as "tips@example.com", not "https://shop.example/tips".'
     )
     expect(() =>
       defineConduitConfig({
@@ -450,12 +450,12 @@ describe("store identity settings", () => {
         tips: { recipientPubkey: "A".repeat(64) },
       })
     ).toThrow(
-      `@conduit/core config: tips.recipientPubkey must be a 64-character lowercase hex public key, not "${"A".repeat(64)}".`
+      `@conduit-markets/core config: tips.recipientPubkey must be a 64-character lowercase hex public key, not "${"A".repeat(64)}".`
     )
     expect(() =>
       defineConduitConfig({ network, tips: { message: "  " } })
     ).toThrow(
-      '@conduit/core config: tips.message must be a non-empty string, not "  ".'
+      '@conduit-markets/core config: tips.message must be a non-empty string, not "  ".'
     )
     // Turned off, no tip is prepared even with a recipient.
     expect(

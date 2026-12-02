@@ -43,7 +43,7 @@ import {
   useCheckoutIntentImport,
   useCheckoutOffer,
   useCheckoutSession,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   Avatar,
   AvatarFallback,
@@ -58,7 +58,7 @@ import {
   SelectTrigger,
   SignerRecoveryNotice,
   Textarea,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import {
   MerchantAvatarFallback,
   Nip05TrustIndicator,
@@ -1669,7 +1669,7 @@ function CheckoutPage() {
                         Zap visibility
                       </div>
                       <div className="mt-4 grid gap-2 lg:grid-cols-2">
-                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                         <button
                           type="button"
                           aria-pressed={zapMode === "public_zap_as_shopper"}
@@ -1695,7 +1695,7 @@ function CheckoutPage() {
                             {publicZapModeDescription}
                           </span>
                         </button>
-                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                        {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                         <button
                           type="button"
                           aria-pressed={zapMode === "private_checkout"}

@@ -2,9 +2,9 @@ import {
   displayShippingWeight,
   shippingWeightInputToGrams,
   type ShippingWeightUnit,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { useState } from "react"
-import { InputWithSuffix, type InputProps } from "@conduit/ui"
+import { InputWithSuffix, type InputProps } from "@conduit-markets/ui"
 
 export function ShippingWeightInput({
   value,

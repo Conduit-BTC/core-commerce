@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { config } from "@conduit/core"
+import { config } from "@conduit-markets/core"
 
 // Placeholder: this store has not published its privacy policy. Before the
 // store takes orders, the store owner replaces this page (this file,

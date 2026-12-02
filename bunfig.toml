@@ -9,6 +9,6 @@ hoistPattern = ["@types/*"]
 minimumReleaseAge = 259200
 
 [test]
-# @conduit/core reads no environment and throws until configure() is called.
+# @conduit-markets/core reads no environment and throws until configure() is called.
 # This preload configures it the way the first-party apps do, with defaults.
 preload = ["./scripts/support/configure_core.ts"]

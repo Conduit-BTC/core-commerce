@@ -1,5 +1,5 @@
 import { redirect } from "@tanstack/react-router"
-import { readAuthSession } from "@conduit/core"
+import { readAuthSession } from "@conduit-markets/core"
 
 function getStoredPubkey(): string | null {
   return readAuthSession()?.userPubkey ?? null

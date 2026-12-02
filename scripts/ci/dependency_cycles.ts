@@ -118,7 +118,7 @@ export function collectCoreSelfImports(root = "packages/core/src"): string[] {
         function visit(node: ts.Node) {
           if (
             ts.isStringLiteralLike(node) &&
-            /^@conduit\/core(?:\/|$)/.test(node.text)
+            /^@conduit-markets\/core(?:\/|$)/.test(node.text)
           ) {
             const parent = node.parent
             if (

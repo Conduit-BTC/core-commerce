@@ -1,7 +1,7 @@
 import {
   getProductInboxPublishStep,
   privateInboxSetupAllowsPublish,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { describe, expect, it } from "bun:test"
 import type {
   EnsurePrivateInboxOutcome,

@@ -1,9 +1,9 @@
 import type {
   WalletDescriptor,
   CheckoutPaymentTargetOption,
-} from "@conduit/core"
-import { SelectContent, SelectItem, SelectValue } from "@conduit/ui"
-import { getWalletProviderDescription } from "@conduit/core/wallets/wallet-provider-label"
+} from "@conduit-markets/core"
+import { SelectContent, SelectItem, SelectValue } from "@conduit-markets/ui"
+import { getWalletProviderDescription } from "@conduit-markets/core/wallets/wallet-provider-label"
 
 interface PaymentTargetPresentationInput {
   target: CheckoutPaymentTargetOption["target"]

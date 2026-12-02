@@ -5,7 +5,7 @@ import {
   type CommercePriceLike,
   type CommercePriceSortDirection,
   type PricingRateInput,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 
 export function getComparablePriceValue(
   product: CommercePriceLike,

@@ -4,8 +4,8 @@ import type {
   WalletBalanceState,
   WalletBudgetState,
   WalletPaymentConstraint,
-} from "@conduit/core"
-import { Button } from "@conduit/ui"
+} from "@conduit-markets/core"
+import { Button } from "@conduit-markets/ui"
 import { formatBalanceFreshness } from "../lib/wallet-readiness"
 
 /** What the buyer can still do when the selected wallet cannot pay. */

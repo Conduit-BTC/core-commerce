@@ -30,7 +30,7 @@ import {
   mergeRelayHintsByPubkey,
   isRemoteMarketSearchEligible,
   MARKET_SEARCH_QUERY_POLICY,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { getMerchantIdentityView } from "../lib/marketBrowseModel"
 import { useMerchantIdentities } from "./useMerchantIdentities"
 import { useProgressiveProducts } from "./useProgressiveProducts"

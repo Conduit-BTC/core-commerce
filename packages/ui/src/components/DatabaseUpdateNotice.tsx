@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react"
 import { Button } from "./Button"
 import { StatePanel } from "./StatePanel"
 
-// Set on <html> by @conduit/core (platform-web/storage-dexie/database.ts)
+// Set on <html> by @conduit-markets/core (platform-web/storage-dexie/database.ts)
 // when another tab changes the browser database's schema version.
 const CONNECTION_ATTRIBUTE = "data-database-connection"
 

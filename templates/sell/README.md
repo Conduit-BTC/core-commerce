@@ -6,8 +6,8 @@ orders as encrypted Nostr messages, invoices and confirms payment over
 Lightning, ships, and talks to buyers.
 
 This project was generated from a Nostr seller app. The commerce logic is in
-`@conduit/core`, shipped built in `vendor/conduit-core/`; the screens and the
-component kit (`src/ui/`) are yours to change.
+`@conduit-markets/core`, an npm package; the screens and the component kit
+(`src/ui/`) are yours to change.
 
 ## Start
 

@@ -2,7 +2,7 @@ import {
   normalizeProductJsonDisplaySummary,
   type Product,
   type ProductImage,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 
 const PRODUCT_SUMMARY_FALLBACK =
   "This listing does not include a merchant-written summary yet. Product pricing, identity, and the order flow are still available."

@@ -13,7 +13,7 @@ import {
   config,
   type MediaServerDraftActionResult,
   type MediaServerPreferencesView,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { Button } from "./Button"
 import {
   AlertDialog,

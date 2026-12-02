@@ -7,8 +7,8 @@
  * paths are covered here; fiat conversion and shipping-policy quotes are not.
  */
 import { describe, expect, it } from "bun:test"
-import { buildCheckoutPricingIntent } from "@conduit/core"
-import type { CartItem } from "@conduit/core"
+import { buildCheckoutPricingIntent } from "@conduit-markets/core"
+import type { CartItem } from "@conduit-markets/core"
 
 const merchant = "a".repeat(64)
 

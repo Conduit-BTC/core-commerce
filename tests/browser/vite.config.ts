@@ -16,7 +16,7 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: "@conduit/core",
+        find: "@conduit-markets/core",
         replacement: resolve(import.meta.dirname, "../../packages/core/src"),
       },
       ...["react", "react-dom/client", "@tanstack/react-query"].map((name) => ({

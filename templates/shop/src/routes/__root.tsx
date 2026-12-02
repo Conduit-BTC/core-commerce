@@ -14,7 +14,7 @@ import {
   normalizePubkey,
   pubkeyToNpub,
   useAuth,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   ErrorPage,
   LegalFooter,
@@ -22,7 +22,7 @@ import {
   NotFoundPage,
   SignerAuthUrlNotice,
   isProductLegalPath,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import {
   MarketHeader,
   type MarketChromeState,

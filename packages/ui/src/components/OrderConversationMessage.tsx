@@ -6,8 +6,8 @@ import {
   normalizePublicMediaUrl,
   type OrderAmountFormatter,
   type ParsedOrderMessage,
-} from "@conduit/core"
-import { defaultOrderAmountDisplay } from "@conduit/core/protocol/orders/order-conversation-display"
+} from "@conduit-markets/core"
+import { defaultOrderAmountDisplay } from "@conduit-markets/core/protocol/orders/order-conversation-display"
 import { Badge } from "./Badge"
 import { Button } from "./Button"
 

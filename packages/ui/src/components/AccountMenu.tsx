@@ -1,6 +1,6 @@
 import { ChevronDown, LogOut, RadioTower, UserRound } from "lucide-react"
 import { type ReactNode, useState } from "react"
-import { normalizePublicMediaUrl } from "@conduit/core"
+import { normalizePublicMediaUrl } from "@conduit-markets/core"
 import { Avatar, AvatarFallback, AvatarImage } from "./Avatar"
 import { Button } from "./Button"
 import {

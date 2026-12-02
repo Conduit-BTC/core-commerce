@@ -1,4 +1,4 @@
-import { config } from "@conduit/core"
+import { config } from "@conduit-markets/core"
 import { createFileRoute, Link } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/zapouts")({ component: ZapoutsPage })

@@ -1,4 +1,4 @@
-import type { OrderQueueTab } from "@conduit/core"
+import type { OrderQueueTab } from "@conduit-markets/core"
 import { isOrderQueueTab } from "./order-phase"
 
 type MerchantOrdersSearch = {

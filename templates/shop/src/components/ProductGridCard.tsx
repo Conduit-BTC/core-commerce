@@ -10,13 +10,13 @@ import {
   getProductSelection,
   getProductSelectionImages,
   type MarketProductFamily,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   ProductCard,
   ProductCardSkeleton,
   ProductCartAction,
   cn,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import {
   getVariationPanelPlacement,

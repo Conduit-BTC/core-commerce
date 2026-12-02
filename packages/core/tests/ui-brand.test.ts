@@ -47,7 +47,7 @@ function kitFiles(dir: string = kit): string[] {
 
 // Code names that may contain "conduit": package names and identifiers.
 const CODE_NAMES = [
-  /@conduit\/[a-z]+/g,
+  /@conduit-markets\/[a-z]+/g,
   /\b[Cc]onduit[A-Z]\w*/g,
   /\b\w*[a-z0-9]Conduit\w*/g,
   /\b\w*(?:CONDUIT_|_CONDUIT)\w*/g,

@@ -12,7 +12,7 @@ import {
   useUpdateProfile,
   type Profile,
   type ProfileFormValues,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   Avatar,
   AvatarFallback,
@@ -24,7 +24,7 @@ import {
   SignedActionStatus,
   SignerRecoveryNotice,
   Textarea,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import { Check, Copy, Globe, PencilLine, UserRound, Zap } from "lucide-react"
 import { requireAuth } from "../lib/auth"
 import { RichProfileText } from "../components/RichProfileText"
@@ -348,7 +348,7 @@ function ProfilePage() {
                         />
                       </Badge>
                     ) : null}
-                    {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                    {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                     <button
                       type="button"
                       onClick={() => void copyPubkey()}

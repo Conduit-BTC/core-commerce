@@ -1,12 +1,12 @@
 import { useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { useWalletBalanceUpdates } from "@conduit/core/react/useWallets"
-import { useAuth, useMerchantPaymentAutomation } from "@conduit/core"
+import { useWalletBalanceUpdates } from "@conduit-markets/core/react/useWallets"
+import { useAuth, useMerchantPaymentAutomation } from "@conduit-markets/core"
 import {
   useWalletAddress,
   type WalletAddressSuggestion,
-} from "@conduit/core/react/useWalletAddress"
-import { Wallets, Button } from "@conduit/ui"
+} from "@conduit-markets/core/react/useWalletAddress"
+import { Wallets, Button } from "@conduit-markets/ui"
 export const Route = createFileRoute("/wallet")({ component: WalletsPage })
 function WalletsPage() {
   const auth = useAuth()

@@ -1,4 +1,4 @@
-import { config, type InboxDeclarationStatus } from "@conduit/core"
+import { config, type InboxDeclarationStatus } from "@conduit-markets/core"
 
 /**
  * Merchant replies (accepted, invoice, shipped) are private messages sent to

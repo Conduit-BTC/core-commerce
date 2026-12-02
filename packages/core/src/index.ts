@@ -1,4 +1,4 @@
-// The public surface of @conduit/core: exactly the names the apps and
+// The public surface of @conduit-markets/core: exactly the names the apps and
 // packages/ui import, each from the file that declares it. Tests and scripts
 // that need more import ./internal, which exports everything.
 

@@ -1,4 +1,7 @@
-import { config, type ProductFamilyInventorySummary } from "@conduit/core"
+import {
+  config,
+  type ProductFamilyInventorySummary,
+} from "@conduit-markets/core"
 
 interface ProductStockDisplay {
   label: string

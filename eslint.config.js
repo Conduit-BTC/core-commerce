@@ -55,13 +55,13 @@ export default [
           selector:
             "JSXOpeningElement[name.name=/^(button|input|select|textarea)$/]",
           message:
-            "Use the shared @conduit/ui control. Keep workflow state in the app.",
+            "Use the shared @conduit-markets/ui control. Keep workflow state in the app.",
         },
         {
           selector:
             "JSXOpeningElement:has(> JSXAttribute[name.name='role'][value.value=/^(dialog|alertdialog|combobox|listbox|menu|menubar|tab|tablist)$/])",
           message:
-            "Use @conduit/ui for shared keyboard, focus and overlay behavior.",
+            "Use @conduit-markets/ui for shared keyboard, focus and overlay behavior.",
         },
       ],
     },

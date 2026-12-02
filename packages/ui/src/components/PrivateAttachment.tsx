@@ -2,7 +2,7 @@ import { useState } from "react"
 import {
   downloadAndDecryptPrivateFile,
   type ParsedDirectMessage,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { Button } from "./Button"
 
 /** No remote fetch occurs until the reader explicitly requests the attachment. */

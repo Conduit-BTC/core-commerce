@@ -24,7 +24,10 @@ function readPackageVersion(appDir: string): string {
 }
 
 function readAppId(appDir: string): string {
-  return readPackageJson(appDir).name?.replace(/^@conduit\//, "") || "unknown"
+  return (
+    readPackageJson(appDir).name?.replace(/^@conduit-markets\//, "") ||
+    "unknown"
+  )
 }
 
 function readGitValue(args: string[]): string {

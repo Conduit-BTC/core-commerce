@@ -39,7 +39,7 @@ import {
   useShopperPricing,
   getShopperPreferencesSaveBlockers,
   type ShopperPresetsUnlockPolicy,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   PageLayout,
   AlertDialog,
@@ -60,7 +60,7 @@ import {
   SignerRecoveryNotice,
   StatusPill,
   Switch,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import { requireAuth } from "../lib/auth"
 import { isClearedRemoteShopperPreset } from "../lib/shopper-presets-ui"
 

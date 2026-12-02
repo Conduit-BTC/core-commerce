@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "apps": {
     "template-shop": {
-      "package": "@conduit/template-shop",
+      "package": "@conduit-markets/template-shop",
       "outputDirectory": "templates/shop/dist",
       "cloudflareProject": null,
       "cloudflareStagingProject": null
     },
     "template-sell": {
-      "package": "@conduit/template-sell",
+      "package": "@conduit-markets/template-sell",
       "outputDirectory": "templates/sell/dist",
       "cloudflareProject": null,
       "cloudflareStagingProject": null

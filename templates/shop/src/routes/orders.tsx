@@ -23,7 +23,7 @@ import {
   useBuyerOrders,
   useSelectedBuyerOrder,
   useShopperPricing,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 
 import {
   CommerceInboxRecovery,
@@ -52,7 +52,7 @@ import {
   SheetTrigger,
   StatusPill,
   StatusStepper,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import {
   Check,
   ChevronRight,
@@ -216,7 +216,7 @@ function OrderListCard({
 }) {
   const itemTitle = row.vm.items[0]?.displayTitle ?? "Order"
   return (
-    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
+    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes.
     <button
       type="button"
       onClick={onClick}
@@ -301,7 +301,7 @@ function MobileOrderFilterPills({
         {options.map((option) => {
           const active = tab === option.value
           return (
-            // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
+            // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes.
             <button
               key={option.value}
               type="button"
@@ -368,7 +368,7 @@ function MobileOrdersScroller({
             {rows.map((row) => {
               const active = row.id === selectedOrderId
               return (
-                // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
+                // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes.
                 <button
                   key={row.id}
                   type="button"
@@ -1356,7 +1356,7 @@ function OrderDetail({
 
             {/* Order details (technical, collapsed) */}
             <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
-              {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+              {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
               <button
                 type="button"
                 onClick={() => setDetailsOpen((open) => !open)}
@@ -1829,7 +1829,7 @@ function OrdersPage() {
                     <MobileOrderFilterPills tab={tab} onChange={setTab} />
                   </div>
                   <SheetTrigger asChild>
-                    {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes. */}
+                    {/* eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes. */}
                     <button
                       type="button"
                       className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--text-primary)] transition-[border-color,background-color] hover:border-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]"

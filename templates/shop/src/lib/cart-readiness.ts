@@ -1,4 +1,4 @@
-import type { MerchantCheckoutCapability } from "@conduit/core"
+import type { MerchantCheckoutCapability } from "@conduit-markets/core"
 
 export function getMerchantCapabilityFallbackMessage(
   capability: MerchantCheckoutCapability

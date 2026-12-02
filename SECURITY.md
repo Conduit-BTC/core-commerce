@@ -16,7 +16,7 @@ it, including:
 - Lightning and payment-adjacent client flows.
 - Privacy-sensitive data handling in Market and Merchant.
 - Deployable code in `apps/`, including `@conduit/posthog-proxy`.
-- `@conduit/core` and `@conduit/ui`.
+- `@conduit-markets/core` and `@conduit-markets/ui`.
 - Dependency integrity, GitHub Actions, build provenance, and release inputs.
 
 Private infrastructure, credentials, customer data, operational runbooks, and

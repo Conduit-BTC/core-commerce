@@ -51,7 +51,7 @@ import {
 import { normalizeBlossomServerRoot } from "./protocol/identity/media-server-list"
 import { normalizePublicHttpsUrl } from "./protocol/network/network-target-safety"
 
-// Configuration for @conduit/core.
+// Configuration for @conduit-markets/core.
 //
 // Core reads no environment. An app turns its own environment into a typed
 // object with `defineConduitConfig` and hands it over with `configure`, first
@@ -81,7 +81,7 @@ export {
   type RelayBucketId,
 } from "./protocol/network/app-relay-registry"
 
-const CONFIG_ERROR_PREFIX = "@conduit/core config:"
+const CONFIG_ERROR_PREFIX = "@conduit-markets/core config:"
 const RELAY_DEBUG_BANNER = "RELAY MAP"
 
 function parseRelayList(raw: string): string[] {
@@ -1859,7 +1859,7 @@ const CONDUIT_CONFIG_KEYS = Object.keys({
 
 function notConfiguredError(key: string): Error {
   return new Error(
-    `@conduit/core is not configured: config.${key} was read before configure() was called. ` +
+    `@conduit-markets/core is not configured: config.${key} was read before configure() was called. ` +
       "Call configure(defineConduitConfig({ ... })) from the first module the app's entry file imports " +
       "(see templates/shop/src/env.ts). Tests and scripts get a configured core from scripts/support/configure_core.ts " +
       "(preloaded by `bun test` through bunfig.toml)."

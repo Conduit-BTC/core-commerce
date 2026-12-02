@@ -4,7 +4,7 @@ import {
   type PointerEventHandler,
   type ReactNode,
 } from "react"
-import type { CardPriceLabel, ProductImage } from "@conduit/core"
+import type { CardPriceLabel, ProductImage } from "@conduit-markets/core"
 import { Badge } from "./Badge"
 import { Button } from "./Button"
 import { ProductImageFrame } from "./ProductImageFrame"

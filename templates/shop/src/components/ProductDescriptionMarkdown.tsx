@@ -1,9 +1,9 @@
-import { resolveProfileReference } from "@conduit/core"
+import { resolveProfileReference } from "@conduit-markets/core"
 import { forwardRef } from "react"
 import { Link } from "@tanstack/react-router"
 import Markdown, { type Components, type UrlTransform } from "react-markdown"
 import remarkGfm from "remark-gfm"
-import { cn } from "@conduit/ui"
+import { cn } from "@conduit-markets/ui"
 
 const ALLOWED_MARKDOWN_ELEMENTS = [
   "a",

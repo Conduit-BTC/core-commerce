@@ -1,4 +1,4 @@
-import { config } from "@conduit/core"
+import { config } from "@conduit-markets/core"
 import { TanStackRouterDevtools } from "@tanstack/router-devtools"
 import { useEffect, type ReactNode } from "react"
 

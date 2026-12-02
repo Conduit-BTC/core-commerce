@@ -1,6 +1,6 @@
 // Buyer app: environment to core configuration.
 //
-// Reads this app's Vite environment and configures @conduit/core. Core reads
+// Reads this app's Vite environment and configures @conduit-markets/core. Core reads
 // no environment itself and throws on the first use of its configuration
 // until configure() has run, so the entry file imports this module before
 // anything else. Importing core is safe before that; calling it is not, so
@@ -8,7 +8,7 @@
 //
 // Vite only replaces direct property access (import.meta.env.VITE_FOO), so
 // each variable is named in full.
-import { configureConduitApp } from "@conduit/core/config"
+import { configureConduitApp } from "@conduit-markets/core/config"
 import shopSettings, { network } from "../shop.config"
 
 export const conduitConfig = configureConduitApp({

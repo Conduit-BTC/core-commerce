@@ -15,7 +15,7 @@ import {
   type AuthContextValue,
   getWalletDisplayLabels,
   type WalletDescriptor,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   AlertDialog,
   AlertDialogContent,
@@ -46,14 +46,14 @@ import { StatusPill } from "./StatusPill"
 import type {
   WalletAddressController,
   WalletAddressSuggestion,
-} from "@conduit/core/react/useWalletAddress"
+} from "@conduit-markets/core/react/useWalletAddress"
 import { ProfileLightningAddressEditor } from "./ProfileLightningAddressEditor"
 import {
   type UseWalletsReturn,
   type WalletRuntimeState,
-} from "@conduit/core/react/useWallets"
-import type { NwcSessionSnapshot } from "@conduit/core/wallets/nwc/buyer-nwc-session"
-import { getWalletProviderDescription } from "@conduit/core/wallets/wallet-provider-label"
+} from "@conduit-markets/core/react/useWallets"
+import type { NwcSessionSnapshot } from "@conduit-markets/core/wallets/nwc/buyer-nwc-session"
+import { getWalletProviderDescription } from "@conduit-markets/core/wallets/wallet-provider-label"
 import { PageLayout } from "./Layout"
 
 export function Wallets({

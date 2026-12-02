@@ -1,7 +1,7 @@
 # core-commerce
 
-Nostr commerce on Lightning: a shared commerce library (`@conduit/core`) and
-two starter projects built on it, a **shop** (shoppers browse signed listings,
+Nostr commerce on Lightning: a shared commerce library
+(`@conduit-markets/core`) and two starter projects built on it, a **shop** (shoppers browse signed listings,
 order over encrypted Nostr messages and pay over Lightning) and a **seller
 app** (sellers publish products, handle orders, invoices, shipping and
 messages). Each starter is meant to be opened with a coding assistant and
@@ -11,9 +11,11 @@ changed freely, without touching the commerce logic.
 
 **Private and pre-release. Not for production use by others yet.**
 
-- `@conduit/core` is **not published to npm**. The templates carry their own
-  built copy of core (see "Use the templates" below), so nothing needs npm
-  today.
+- `@conduit-markets/core` 0.1.0 is packaged for npm (dist-tag `next`) but
+  **not published yet**. Generated projects depend on it from the npm
+  registry, so they install once it is published; until then
+  `bun run template:check` installs the packed tarball in its place (see
+  "Publish core" below).
 - The template inversion and 25 batches of fixes were merged on 2026-12-01
   (#30 to #68, merge commit `591c43ba`). The templates are the source of the
   screens; Conduit's own shop and seller app are the templates plus the
@@ -57,7 +59,7 @@ changed freely, without touching the commerce logic.
 
 | Path                | What it is                                                                                                     |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `packages/core`     | `@conduit/core`: protocol, order and payment logic, storage, wallets, React hooks.                             |
+| `packages/core`     | `@conduit-markets/core` (npm): protocol, order and payment logic, storage, wallets, React hooks.               |
 | `packages/ui`       | Shared component kit (copied into each generated project as `src/ui/`).                                        |
 | `templates/shop`    | The shop: screens, generic store settings, `AGENTS.md`; `standalone/` holds its generated-project build files. |
 | `templates/sell`    | The seller app, laid out the same way.                                                                         |
@@ -80,14 +82,14 @@ folders outside it):
 
 ```sh
 bun install
-bun run build:packages                               # builds core and ui; the generators need core built
 bun scripts/templates/create_shop.ts ../my-shop      # the shop
 bun scripts/templates/create_sell.ts ../my-seller    # its seller app
 ```
 
-Each generated project is self-contained: core is included, built, in
-`vendor/conduit-core/`, so it installs and builds without npm and without
-this repository.
+Each generated project stands alone: it depends on `@conduit-markets/core`
+from npm (the version in `packages/core/package.json`) and installs and
+builds without this repository. It cannot install before that version is
+published.
 
 **2. Read the guides.** Open each project with your coding assistant and
 start with its `AGENTS.md`: store settings, where the branding lives,
@@ -172,11 +174,11 @@ Checks:
 ```sh
 bun run typecheck && bun run lint && bun test   # typecheck includes the test files
 bun run test:browser           # Playwright
-bun run template:check         # generates both templates, installs each from its lockfile (frozen), builds them, scans for leftover branding
-bun run template:lock          # after a dependency change: rewrites templates/*/standalone/bun.lock from the repository's bun.lock, then checks
+bun run template:check         # packs core, generates both templates, installs each from its lockfile with core from the tarball, builds them, scans for leftover branding
+bun run template:lock          # after a dependency change: rewrites templates/*/standalone/bun.lock from the repository's bun.lock (core from npm once published, else the tarball), then checks
 bun run conduit:check          # Conduit's overlay still applies cleanly to the templates
 bun run conduit:build          # builds Conduit's apps (after build:packages; delete apps/market and apps/merchant to rebuild); not in CI
-bun run api:check              # public API of @conduit/core unchanged (bun run api:update to accept a change)
+bun run api:check              # public API of @conduit-markets/core unchanged (bun run api:update to accept a change)
 bun run boundaries:check && bun run cycles:check
 ```
 
@@ -187,6 +189,26 @@ Rules that apply to every change and every test:
 - Wallet connection strings (NWC) and private keys are secrets: never in the
   repository, logs, issues or notes.
 - Never bypass the pre-commit hook.
+
+### Publish core
+
+`packages/core/package.json` is written for the monorepo (its `exports`
+point at `src`, and at `dist` under the `conduit-built` condition). When npm
+packs it, `prepack` builds `dist` without source maps and writes the
+published form, whose `exports` name `dist` only
+(`scripts/support/pack_core.ts`); `postpublish` puts the monorepo form back.
+Publish with npm, not `bun publish` (Bun reads `package.json` before
+`prepack`):
+
+```sh
+cd packages/core
+npm publish --dry-run --tag next   # check the file list first
+npm publish --tag next             # needs an npm login with publish rights to @conduit-markets
+cd ../.. && bun run template:lock  # re-lock the templates against the published version, then commit both bun.lock files
+```
+
+If a publish fails after packing, `bun scripts/support/pack_core.ts restore`
+puts the monorepo `package.json` back.
 
 ## Roadmap
 
@@ -231,7 +253,7 @@ each batch is one PR off `main`, with an order run on a local relay:
 6. Rename the protocol tag names that still say "conduit" (for example
    `conduit_shipping_table`) once, in core: write the new names, read old and
    new; then a real-payment run.
-7. Security review, then publish `@conduit/core` to npm, and possibly the two
+7. Security review, then publish `@conduit-markets/core` to npm, and possibly the two
    templates as their own template repositories.
 
 ## More

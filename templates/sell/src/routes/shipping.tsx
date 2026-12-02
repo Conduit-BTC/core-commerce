@@ -28,8 +28,13 @@ import {
   shippingOptionToConfig,
   selectConduitShippingOption,
   shouldHydrateShippingConfig,
-} from "@conduit/core"
-import { PageLayout, Badge, Button, SignedActionStatus } from "@conduit/ui"
+} from "@conduit-markets/core"
+import {
+  PageLayout,
+  Badge,
+  Button,
+  SignedActionStatus,
+} from "@conduit-markets/ui"
 import { MerchantShippingPolicyEditor } from "../components/MerchantShippingPolicyEditor"
 import { ListingAreaPicker } from "../components/ListingAreaPicker"
 import { ShippingDestinationsEditor } from "../components/ShippingDestinationsEditor"

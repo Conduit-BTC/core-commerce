@@ -8,8 +8,8 @@ import {
   getConduitNip89AppDefinition,
   getConduitNip89HandlerAddress,
   pubkeyToNpub,
-} from "@conduit/core"
-import { AboutPagePanel } from "@conduit/ui"
+} from "@conduit-markets/core"
+import { AboutPagePanel } from "@conduit-markets/ui"
 
 export const Route = createFileRoute("/about")({
   component: AboutPage,

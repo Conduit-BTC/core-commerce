@@ -1,9 +1,9 @@
 import type {
   ProductVariationAxis,
   ProductVariationCombination,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { useId } from "react"
-import { Badge, Button, Checkbox } from "@conduit/ui"
+import { Badge, Button, Checkbox } from "@conduit-markets/ui"
 
 interface ProductCombinationMatrixProps {
   axes: readonly ProductVariationAxis[]

@@ -1,4 +1,4 @@
-// Must stay the first import: it configures @conduit/core before anything
+// Must stay the first import: it configures @conduit-markets/core before anything
 // below calls it.
 import "./env"
 import { StrictMode } from "react"
@@ -26,19 +26,19 @@ import {
   pruneExpiredCheckoutShippingSession,
   pruneExpiredSessionGuestOrderSigningIdentities,
   ShopperPresetsProvider,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import {
   BrandProvider,
   DatabaseUpdateNotice,
   isProductLegalPath,
-} from "@conduit/ui"
-import { initializeTheme } from "@conduit/ui/theme"
+} from "@conduit-markets/ui"
+import { initializeTheme } from "@conduit-markets/ui/theme"
 import poppinsMediumUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-500.woff2?url"
 import poppinsRegularUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-400.woff2?url"
 import poppinsSemiBoldUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-600.woff2?url"
 import { brand } from "../shop.config"
 import { routeTree } from "./routeTree.gen"
-import "@conduit/ui/styles/site.css"
+import "@conduit-markets/ui/styles/site.css"
 import "./styles/index.css"
 
 captureCheckoutIntentFragment()

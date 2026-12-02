@@ -5,8 +5,8 @@ assistant. Shoppers browse signed listings from independent sellers, order
 over encrypted Nostr messages and pay over Lightning.
 
 This project was generated from a Nostr buyer app. The commerce logic is in
-`@conduit/core`, shipped built in `vendor/conduit-core/`; the screens and the
-component kit (`src/ui/`) are yours to change.
+`@conduit-markets/core`, an npm package; the screens and the component kit
+(`src/ui/`) are yours to change.
 
 ## Start
 

@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, type ReactNode } from "react"
 import { MessageCircle, Send, X } from "lucide-react"
-import type { OrderAmountFormatter, ParsedOrderMessage } from "@conduit/core"
+import type {
+  OrderAmountFormatter,
+  ParsedOrderMessage,
+} from "@conduit-markets/core"
 import { Button } from "./Button"
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "./Dialog"
 import { Input } from "./Input"

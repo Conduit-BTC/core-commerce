@@ -1,4 +1,4 @@
-import { config, getIdentityUrl, getProductUrl } from "@conduit/core"
+import { config, getIdentityUrl, getProductUrl } from "@conduit-markets/core"
 
 /** The shop's page for a product, or null when no shop address is known. */
 export function getShareableProductUrl(

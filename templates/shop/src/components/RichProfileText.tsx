@@ -1,7 +1,7 @@
-import { resolveProfileReference } from "@conduit/core"
+import { resolveProfileReference } from "@conduit-markets/core"
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { cn } from "@conduit/ui"
+import { cn } from "@conduit-markets/ui"
 
 const LINK_PATTERN =
   /((?:https?:\/\/|web\+nostr:|nostr:)[^\s]+|(?:npub|nprofile|note|nevent)1[023456789acdefghjklmnpqrstuvwxyz]+)/giu

@@ -1,11 +1,11 @@
 import { getPublicFeedReadPlan } from "../packages/core/src/internal"
-import { fetchSignedEventsFanoutDetailed } from "@conduit/core"
+import { fetchSignedEventsFanoutDetailed } from "@conduit-markets/core"
 import { emptyAccountNetworkLocalState } from "../packages/core/src/internal"
 import { searchNetworkProfiles } from "../packages/core/src/internal"
 import { readLatestFollowLists } from "../packages/core/src/internal"
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
-import { config } from "@conduit/core"
+import { config } from "@conduit-markets/core"
 import type {
   CachedProfile,
   CachedProduct,

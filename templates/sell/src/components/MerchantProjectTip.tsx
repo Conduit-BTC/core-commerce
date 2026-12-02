@@ -14,8 +14,8 @@ import {
   type PreparedProjectTip,
   classifyMerchantTipPaymentError,
   useNwcConnection,
-} from "@conduit/core"
-import { ProjectTip, type ProjectTipPayResult } from "@conduit/ui"
+} from "@conduit-markets/core"
+import { ProjectTip, type ProjectTipPayResult } from "@conduit-markets/ui"
 
 export function MerchantProjectTip({ className }: { className?: string }) {
   // The app's `tips.enabled` setting: off, the tip entry is not rendered.

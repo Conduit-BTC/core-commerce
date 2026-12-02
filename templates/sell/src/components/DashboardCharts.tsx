@@ -1,4 +1,4 @@
-import { formatSats } from "@conduit/core"
+import { formatSats } from "@conduit-markets/core"
 import {
   cn,
   Select,
@@ -6,7 +6,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@conduit/ui"
+} from "@conduit-markets/ui"
 import {
   DASHBOARD_RANGE_OPTIONS,
   getDashboardRangeLabel,

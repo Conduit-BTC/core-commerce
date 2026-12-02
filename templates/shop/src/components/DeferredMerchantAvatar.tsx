@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { Avatar, AvatarFallback, AvatarImage } from "@conduit/ui"
+import { Avatar, AvatarFallback, AvatarImage } from "@conduit-markets/ui"
 import { MerchantAvatarFallback } from "./MerchantIdentity"
 
 /** Radix preloads AvatarImage, so mount it only near a visible row. */

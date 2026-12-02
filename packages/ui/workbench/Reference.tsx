@@ -1,4 +1,9 @@
-import { SectionGrid, StatusPill, SummaryList, SummaryRow } from "@conduit/ui"
+import {
+  SectionGrid,
+  StatusPill,
+  SummaryList,
+  SummaryRow,
+} from "@conduit-markets/ui"
 
 export function Foundations() {
   return (

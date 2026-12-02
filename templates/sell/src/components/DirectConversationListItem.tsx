@@ -2,8 +2,8 @@ import {
   formatNpub,
   getConversationMessageDisplayContent,
   type DirectConversationSummary,
-} from "@conduit/core"
-import { Badge } from "@conduit/ui"
+} from "@conduit-markets/core"
+import { Badge } from "@conduit-markets/ui"
 import { BuyerAvatar, merchantListCardClass } from "./OrderListItem"
 
 export function DirectConversationListItem({
@@ -20,7 +20,7 @@ export function DirectConversationListItem({
   onClick: () => void
 }) {
   return (
-    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit/ui when this surface changes.
+    // eslint-disable-next-line no-restricted-syntax -- Legacy control; adopt @conduit-markets/ui when this surface changes.
     <button
       type="button"
       onClick={onClick}

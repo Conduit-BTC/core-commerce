@@ -1,4 +1,4 @@
-import { config } from "@conduit/core"
+import { config } from "@conduit-markets/core"
 import { ExternalLink, X } from "lucide-react"
 import { Button } from "./Button"
 

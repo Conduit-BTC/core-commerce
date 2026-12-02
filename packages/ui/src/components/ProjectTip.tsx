@@ -13,7 +13,7 @@ import {
   useTimeBoundaryNow,
   type BtcUsdRateQuote,
   type PreparedProjectTip,
-} from "@conduit/core"
+} from "@conduit-markets/core"
 import { useBrand } from "../brand"
 import { Button } from "./Button"
 import {
