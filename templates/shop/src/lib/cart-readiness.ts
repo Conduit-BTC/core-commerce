@@ -35,3 +35,11 @@ export function getMerchantCapabilityFallbackMessage(
   }
   return "Checkout is needed to confirm shipping and payment readiness."
 }
+
+/** The cart's notice for stored lines it could not read and set aside. */
+export function getSetAsideCartNotice(count: number): string | null {
+  if (count <= 0) return null
+  return count === 1
+    ? "One item couldn't be loaded and was set aside."
+    : `${count} items couldn't be loaded and were set aside.`
+}

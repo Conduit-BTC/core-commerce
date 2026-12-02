@@ -24,7 +24,10 @@ import {
   canClaimManualInvoiceReport,
   type OrderViewModel,
 } from "../../../protocol/orders/order-view"
-import type { retryOrderRelayDelivery } from "../../runtime/order-relay-delivery"
+import type {
+  discardUnsentOrder,
+  retryOrderRelayDelivery,
+} from "../../runtime/order-relay-delivery"
 import type { GuestOrderSigningIdentity } from "../guest-order-identity"
 import { checkOrderPaymentAddressUpdate } from "../order-payment-address"
 import { runOrderRetryPayment } from "../order-payment-retry"
@@ -42,6 +45,7 @@ import {
 
 export type BuyerOrderActionDependencies = Partial<OrderPaymentDependencies> & {
   retryOrderRelayDelivery?: typeof retryOrderRelayDelivery
+  discardUnsentOrder?: typeof discardUnsentOrder
 }
 
 /** One buyer order as the screen rendered it, with its fences and screen updates. */

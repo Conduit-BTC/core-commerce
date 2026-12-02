@@ -196,6 +196,19 @@ function ProductPage() {
     : undefined
   const productCartBlocked =
     productCartFulfillment.isChecking || !productCartCandidate
+  // Reviewing a newer revision of the listing brings its cart line up to it,
+  // quantity unchanged (also at the stock limit), so checkout no longer
+  // refuses the line for changes the shopper has now seen.
+  useEffect(() => {
+    if (!cartItem || !productCartCandidate) return
+    void cart.refreshItem(cartItem, productCartCandidate).catch(() => {})
+    // The line and the two listing revisions decide when to refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    cartItem?.cartLineId,
+    cartItem?.productEventId,
+    productCartCandidate?.productEventId,
+  ])
   const cartQuantity = cartItem?.quantity ?? 0
   const cartActionScope = JSON.stringify([
     productId,

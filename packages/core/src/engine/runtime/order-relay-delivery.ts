@@ -740,6 +740,78 @@ function orderRetryLeg(
   }
 }
 
+/** A retry found none of the unsent order's saved relays usable; nothing was sent. */
+export class UnsentOrderRelaysUnusableError extends Error {
+  constructor() {
+    super(
+      "Nothing was sent: none of the relays this order was saved for can be used now. The seller may have changed their inbox relays, or your relay settings exclude them."
+    )
+    this.name = "UnsentOrderRelaysUnusableError"
+  }
+}
+
+/**
+ * Whether the buyer may discard this saved order: no relay ever accepted it,
+ * no payment touched it, and no send holds it now.
+ */
+export function isUnsentOrderDiscardable(
+  lifecycle: OrderLifecycle,
+  nowMs: number
+): boolean {
+  const delivery = lifecycle.orderRelayDelivery
+  return (
+    !!delivery &&
+    lifecycle.orderDeliveryStatus !== "sent" &&
+    !delivery.relayDelivery.some(
+      (target) =>
+        target.status === "acked" || target.acknowledgedAt !== undefined
+    ) &&
+    !(
+      delivery.deliveryLeaseOwner &&
+      (delivery.deliveryLeaseExpiresAt ?? 0) > nowMs
+    ) &&
+    lifecycle.paymentStatus === "not_started" &&
+    lifecycle.invoiceStatus === "not_requested" &&
+    lifecycle.proofDeliveryStatus === "not_started" &&
+    !lifecycle.invoice &&
+    !lifecycle.paymentHash &&
+    !lifecycle.preimage &&
+    !lifecycle.paymentClaimId &&
+    !lifecycle.zapRequestId
+  )
+}
+
+/**
+ * Discard an unsent order (`isUnsentOrderDiscardable`) and its staged
+ * delivery, so the same cart can be ordered again. The repository checks the
+ * saved row, and that no payment attempt exists, in the same write.
+ */
+export async function discardUnsentOrder(
+  orderId: string,
+  activeBuyerPubkey: string,
+  options: {
+    repository?: OrderRelayDeliveryRepository
+    now?: () => number
+  } = {}
+): Promise<void> {
+  const repository = options.repository ?? dexieRepository
+  if (!repository.discard) {
+    throw new Error("Order relay delivery repository cannot discard records.")
+  }
+  const timestamp = (options.now ?? Date.now)()
+  const discarded = await repository.discard(
+    orderId,
+    (current) =>
+      current.buyerPubkey === activeBuyerPubkey &&
+      isUnsentOrderDiscardable(current, timestamp)
+  )
+  if (!discarded) {
+    throw new Error(
+      "This order can no longer be discarded. Reopen it to see its status."
+    )
+  }
+}
+
 export async function retryOrderRelayDelivery(
   orderId: string,
   activeBuyerPubkey: string,
@@ -802,9 +874,7 @@ export async function retryOrderRelayDelivery(
         retryInput(unclaimed, unclaimedDelivery)
       )))
   ) {
-    throw new Error(
-      "Nothing was sent: none of the relays this order was saved for can be used now. The seller may have changed their inbox relays, or your relay settings exclude them."
-    )
+    throw new UnsentOrderRelaysUnusableError()
   }
 
   const claimed = await repository.update(orderId, (current) => {

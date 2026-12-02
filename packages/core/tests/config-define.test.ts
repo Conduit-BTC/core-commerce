@@ -254,6 +254,22 @@ describe("store settings", () => {
     ).toEqual(["pay_now"])
   })
 
+  test("known issues 33 (D10): reads an npub key in the curated list as hex", () => {
+    const resolved = defineConduitConfig({
+      network,
+      catalog: {
+        curatedMerchantPubkeys: [
+          merchantA,
+          "npub1424242424242424242424242424242424242424242424242424qamrcaj",
+        ],
+      },
+    })
+    expect(resolved.catalog.curatedMerchantPubkeys).toEqual([
+      merchantA,
+      merchantA,
+    ])
+  })
+
   test("copies the curated list instead of keeping the app's array", () => {
     const list = [merchantA]
     const resolved = defineConduitConfig({
@@ -292,7 +308,7 @@ describe("store settings", () => {
           catalog: { curatedMerchantPubkeys: [merchantA, malformed] },
         })
       ).toThrow(
-        `@conduit/core config: catalog.curatedMerchantPubkeys[1] must be a 64-character lowercase hex public key, not ${JSON.stringify(malformed)}.`
+        `@conduit/core config: catalog.curatedMerchantPubkeys[1] must be a 64-character lowercase hex public key or an npub key, not ${JSON.stringify(malformed)}.`
       )
     }
     expect(() => define({ checkout: { flows: [] } })).toThrow(

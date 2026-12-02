@@ -61,6 +61,7 @@ import {
   ReceiptText,
   RotateCw,
   ShoppingBag,
+  Trash2,
 } from "lucide-react"
 import { ConversationProfilePicture } from "../components/ConversationProfilePicture"
 import { MarketProjectTip } from "../components/MarketProjectTip"
@@ -574,6 +575,7 @@ function OrderDetail({
     actionsReady,
     busy,
     error: recoveryError,
+    discardOffered,
     flags,
     payment,
     addressUpdate: paymentAddressUpdate,
@@ -596,6 +598,7 @@ function OrderDetail({
   const merchantName = getMerchantDisplayName(profile, row.merchantPubkey)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [messagesOpen, setMessagesOpen] = useState(false)
+  const [discardOpen, setDiscardOpen] = useState(false)
   const {
     manualInvoiceAccess,
     boundMerchantInvoiceExpiresAt,
@@ -733,8 +736,58 @@ function OrderDetail({
               {recoveryError}
             </p>
           )}
+          {discardOffered && (
+            <>
+              <p className="mt-3 text-pretty text-sm text-[var(--text-secondary)]">
+                Contact the seller, or discard this unsent order and order
+                again.
+              </p>
+              <Button
+                variant="outline"
+                className="mt-3 h-10 px-4 text-sm"
+                disabled={busy}
+                onClick={() => setDiscardOpen(true)}
+              >
+                <Trash2 className="h-4 w-4" />
+                Discard
+              </Button>
+            </>
+          )}
         </StatusNotice>
       )}
+
+      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard this unsent order?</AlertDialogTitle>
+            <AlertDialogDescription className="leading-6">
+              No relay accepted it and nothing was paid. It is removed from this
+              device, and you can order the same cart again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setDiscardOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={busy}
+              onClick={() => {
+                setDiscardOpen(false)
+                void run.discardUnsentOrder()
+              }}
+            >
+              Discard order
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {showFinishAcceptedOrderRecovery && !showExternalWallet && (
         <StatusNotice variant="info" title="Finish saving this order">

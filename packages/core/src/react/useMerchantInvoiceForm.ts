@@ -6,7 +6,10 @@ import {
 import { getProfilePaymentAddress } from "../protocol/identity/profile-frontier"
 import type { MerchantInvoiceActionSource } from "../protocol/orders/merchant-invoice-rules"
 import { normalizeInvoiceCurrencyChoice } from "../protocol/orders/merchant-order-view"
-import { suggestOrderInvoiceAmountSats } from "../protocol/orders/order-price-binding"
+import {
+  getInvoiceTotalMismatchWarning,
+  suggestOrderInvoiceAmountSats,
+} from "../protocol/orders/order-price-binding"
 import type { OrderSchema } from "../protocol/orders/order-schema"
 import { normalizeCurrencyAmount } from "../protocol/pricing/index"
 import { useMerchantPaymentAutomation } from "./useMerchantPaymentAutomation"
@@ -114,6 +117,10 @@ export function useMerchantInvoiceForm(
     (invoiceSource === "manual" && !invoice.trim())
   )
 
+  const invoiceTotalWarning = order
+    ? getInvoiceTotalMismatchWarning(order, invoiceAmountSats)
+    : null
+
   const orderProductRecords = orderProductsQuery.data?.data
   const invoiceSuggestion = useMemo(
     () =>
@@ -201,6 +208,7 @@ export function useMerchantInvoiceForm(
     invoiceAmountNumber,
     invoiceAmountSats,
     invoicePriceWarning,
+    invoiceTotalWarning,
     invoiceReady,
     nwc,
     profileInvoiceAvailable,

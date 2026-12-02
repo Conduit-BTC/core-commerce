@@ -11,6 +11,9 @@
  * The follow list is read by core's `getFollowPubkeys` over an injected relay
  * answer; the page's own rules (`isMarketBrowseRefreshStale`,
  * `getResultPresentation`) classify the empty catalog. No relay, no IndexedDB.
+ *
+ * Known issues batch 33 (owner decision D10): while the curated seller list
+ * is empty, the empty page also says where to add sellers.
  */
 import { afterEach, describe, expect, it, spyOn } from "bun:test"
 import { getPublicKey } from "nostr-tools"
@@ -27,6 +30,7 @@ import { readLatestFollowLists } from "../packages/core/src/engine/account/follo
 import { db } from "../packages/core/src/platform-web/storage-dexie/database"
 import { getResultPresentation } from "../packages/ui/src/result-presentation"
 import {
+  getEmptyCatalogMessage,
   isFollowListDiscoveryStale,
   isFollowListUnconfirmed,
 } from "../templates/shop/src/lib/marketBrowseModel"
@@ -102,6 +106,20 @@ describe("a signed-in buyer who follows nobody, on a healthy relay", () => {
   it('the page says "No product listings found yet." (was: "Products couldn\'t be loaded")', async () => {
     expect(presentEmptyCatalog(await readFollowList("success"))).toBe(
       "complete_empty"
+    )
+  })
+})
+
+describe("known issues 33 (D10): the empty page's message", () => {
+  const empty = { isSearching: false, isRemoteSearchEligible: false }
+  it("says where to add sellers while the curated list is empty", () => {
+    expect(getEmptyCatalogMessage({ ...empty, curatedListEmpty: true })).toBe(
+      "No product listings found yet. Add sellers' keys to src/data/market-merchants.json to show their products."
+    )
+  })
+  it("says only that there are none once the list has sellers", () => {
+    expect(getEmptyCatalogMessage({ ...empty, curatedListEmpty: false })).toBe(
+      "No product listings found yet."
     )
   })
 })

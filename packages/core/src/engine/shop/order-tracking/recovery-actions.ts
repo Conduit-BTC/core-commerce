@@ -16,8 +16,14 @@ import {
   requiresAcceptedOrderPaymentContinuation,
 } from "../../../protocol/checkout/checkout-order-attempt"
 import type { OrderLifecycle } from "../../../protocol/checkout/model"
-import { retryOrderRelayDelivery } from "../../runtime/order-relay-delivery"
-import { resolveCheckoutOrderAttempt } from "../checkout-session/order-attempt"
+import {
+  discardUnsentOrder,
+  retryOrderRelayDelivery,
+} from "../../runtime/order-relay-delivery"
+import {
+  forgetDiscardedCheckoutOrder,
+  resolveCheckoutOrderAttempt,
+} from "../checkout-session/order-attempt"
 import {
   retryBuyerOrderPayment,
   type BuyerOrderScope,
@@ -108,6 +114,24 @@ export async function retryStagedOrderDelivery(
   }
   if (requiresAcceptedOrderPaymentContinuation(retried)) return
   await finishAcceptedOrderRecovery(scope, cart, retried)
+}
+
+/**
+ * Discard an order no relay accepted and no payment touched, with its staged
+ * delivery and checkout marker, so the same cart can be ordered again.
+ */
+export async function discardUnsentBuyerOrder(
+  scope: BuyerOrderScope
+): Promise<void> {
+  if (!scope.shouldContinueBuyerSession()) {
+    throw new Error("The buyer session changed. Reopen this order to continue.")
+  }
+  await (scope.deps?.discardUnsentOrder ?? discardUnsentOrder)(
+    scope.orderId,
+    scope.buyerPubkey
+  )
+  forgetDiscardedCheckoutOrder(scope.orderId)
+  await scope.refreshLifecycles()
 }
 
 export async function continueAcceptedBuyerCheckout(

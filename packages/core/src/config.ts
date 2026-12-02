@@ -9,6 +9,7 @@ import {
   type RelayBucketConfig,
 } from "./protocol/network/app-relay-registry"
 import { HEX_64 as HEX_PUBKEY_PATTERN } from "./protocol/kernel/hex"
+import { normalizePubkey } from "./protocol/kernel/pubkey"
 import { isValidLud16Address } from "./protocol/checkout/lightning-invoice"
 import { normalizeRepositoryUrl } from "./protocol/kernel/format"
 
@@ -477,7 +478,7 @@ export interface ConduitSettingsInput {
     defaultSource?: ProductCatalogSourceMode | "conduit"
     /**
      * The app's curated seller list, as 64-character lowercase hex public
-     * keys. Default: empty.
+     * keys or `npub1...` keys (read as hex). Default: empty.
      */
     curatedMerchantPubkeys?: readonly string[]
   }
@@ -770,16 +771,27 @@ function resolveConduitSettings(
     input.catalog?.curatedMerchantPubkeys ?? []
   if (!Array.isArray(curatedMerchantPubkeys)) {
     throw new Error(
-      `${CONFIG_ERROR_PREFIX} catalog.curatedMerchantPubkeys must be a list of hex public keys.`
+      `${CONFIG_ERROR_PREFIX} catalog.curatedMerchantPubkeys must be a list of hex or npub public keys.`
     )
   }
-  curatedMerchantPubkeys.forEach((pubkey: unknown, index) => {
-    if (typeof pubkey !== "string" || !HEX_PUBKEY_PATTERN.test(pubkey)) {
-      throw new Error(
-        `${CONFIG_ERROR_PREFIX} catalog.curatedMerchantPubkeys[${index}] must be a 64-character lowercase hex public key, not ${JSON.stringify(pubkey)}.`
-      )
+  const curatedHexPubkeys = curatedMerchantPubkeys.map(
+    (pubkey: unknown, index) => {
+      const hex =
+        typeof pubkey !== "string"
+          ? null
+          : HEX_PUBKEY_PATTERN.test(pubkey)
+            ? pubkey
+            : pubkey.startsWith("npub1")
+              ? normalizePubkey(pubkey)
+              : null
+      if (!hex) {
+        throw new Error(
+          `${CONFIG_ERROR_PREFIX} catalog.curatedMerchantPubkeys[${index}] must be a 64-character lowercase hex public key or an npub key, not ${JSON.stringify(pubkey)}.`
+        )
+      }
+      return hex
     }
-  })
+  )
 
   const flows: unknown = input.checkout?.flows ?? CHECKOUT_FLOWS
   if (!Array.isArray(flows) || flows.length === 0) {
@@ -815,7 +827,7 @@ function resolveConduitSettings(
     },
     catalog: {
       defaultSource: defaultSource as ProductCatalogSourceMode,
-      curatedMerchantPubkeys: [...(curatedMerchantPubkeys as string[])],
+      curatedMerchantPubkeys: curatedHexPubkeys,
     },
     checkout: {
       flows: [...new Set(flows as ConduitCheckoutFlow[])],
