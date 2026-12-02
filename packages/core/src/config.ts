@@ -1154,6 +1154,18 @@ export function defineConduitConfig(input: ConduitConfigInput): ConduitConfig {
     "network.retiredRelays"
   )
   const retiredRelaySet = new Set(retiredRelayUrls)
+  // New private inboxes are set up on the default relay (and the second
+  // inbox relay): a retired one would leave inbox setup with no destination.
+  for (const [key, url] of [
+    ["network.defaultRelay", defaultRelay],
+    ["network.secondInboxRelay", secondInboxRelay],
+  ] as const) {
+    if (url && retiredRelaySet.has(url)) {
+      throw new Error(
+        `${CONFIG_ERROR_PREFIX} ${key} ${url} is listed in network.retiredRelays: name a relay that is still in use.`
+      )
+    }
+  }
   // Normal form, first-seen order, no duplicates and no retired relay.
   const uniqueConfiguredRelayUrls = (urls: readonly string[]): string[] =>
     uniqueRelayUrlsExcluding(urls, retiredRelaySet)

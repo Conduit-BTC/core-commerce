@@ -76,3 +76,22 @@ export function BrandProvider({
 export function useBrand(): UiBrand {
   return useContext(BrandContext)
 }
+
+/**
+ * The brand's media-provider links, only when they describe `fallbackServer`
+ * (the server uploads go to): an operator may point uploads at another
+ * Blossom server, whose terms the brand's links don't cover.
+ */
+export function getMediaFallbackLinksFor(
+  links: UiBrand["mediaFallbackLinks"],
+  fallbackServer: string | null
+): UiBrand["mediaFallbackLinks"] {
+  if (!links || !fallbackServer) return null
+  try {
+    return new URL(links.serviceUrl).origin === new URL(fallbackServer).origin
+      ? links
+      : null
+  } catch {
+    return null
+  }
+}
