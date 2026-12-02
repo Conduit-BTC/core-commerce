@@ -1,5 +1,5 @@
 import { sameSignedPublicEvent } from "../../protocol/kernel"
-import { db } from "./database"
+import { db, shippingJobPendingSince } from "./database"
 import type {
   CachedProduct,
   CachedProductTombstone,
@@ -1571,8 +1571,12 @@ export async function commitLocalProductWrite(
             intentId: intent.id,
           })
         }
-        for (const job of shippingJobs)
-          await db.localProductShippingOutbox.add(job)
+        for (const job of shippingJobs) {
+          await db.localProductShippingOutbox.add({
+            ...job,
+            pendingSince: shippingJobPendingSince(job),
+          })
+        }
         if (stock) await db.localProductStockCheckpoints.add(stock)
         if (listingJob) {
           await db.productListingOutbox.add({

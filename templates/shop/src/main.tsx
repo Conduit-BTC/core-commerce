@@ -27,7 +27,7 @@ import {
   pruneExpiredSessionGuestOrderSigningIdentities,
   ShopperPresetsProvider,
 } from "@conduit/core"
-import { isProductLegalPath } from "@conduit/ui"
+import { DatabaseUpdateNotice, isProductLegalPath } from "@conduit/ui"
 import { initializeTheme } from "@conduit/ui/theme"
 import poppinsMediumUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-500.woff2?url"
 import poppinsRegularUrl from "../../../packages/ui/src/assets/fonts/poppins-latin-400.woff2?url"
@@ -164,6 +164,7 @@ if (isProductLegalEntry) {
   root.render(
     <StrictMode>
       <RouterProvider router={router} />
+      <DatabaseUpdateNotice />
     </StrictMode>
   )
 } else {
@@ -191,6 +192,7 @@ if (isProductLegalEntry) {
         </AuthProvider>
         {SHOW_DEVTOOLS && <ReactQueryDevtools />}
       </QueryClientProvider>
+      <DatabaseUpdateNotice />
     </StrictMode>
   )
 }

@@ -487,7 +487,8 @@ describe("delivery failures and retries", () => {
         return accepted
       },
     })
-    const input = request()
+    // A source that generates an invoice: with mock payments on, the mock one.
+    const input = request({ source: { type: "webln" } })
     await expect(h.module.createAndDeliver(input)).rejects.toThrow(
       "signer unavailable"
     )
@@ -625,22 +626,62 @@ describe("invoice sources", () => {
     )
   })
 
-  it("PINNED: with mock payments on, the selected source is ignored and the mock invoice is saved without any validation, for one hour", async () => {
+  it("PINNED: with mock payments on, a source that generates an invoice is not asked and the mock invoice is saved without any validation, for one hour", async () => {
     const h = harness({
       isMockPayments: () => true,
       makeMockInvoice: ({ amountSats, memo }) => ({
         invoice: ` mock:${amountSats}:${memo} `,
       }),
     })
-    const input = request({
-      source: { type: "manual", invoice: "ignored-real-invoice" },
-    })
+    const input = request({ source: { type: "webln" } })
     await h.module.createAndDeliver(input)
     const saved = await h.store.get(merchant, input.orderId)
     expect(saved?.source).toBe("mock")
     expect(saved?.invoice).toBe(`mock:100:Conduit order ${input.orderId}`)
     expect(saved?.invoiceExpiresAt).toBe(NOW_SECONDS + 3600)
     expect(h.published[0]?.payload.invoice).toBe(saved!.invoice)
+  })
+
+  it("known issues 29: with mock payments on, a pasted invoice is sent as pasted and checked as one, and no mock invoice is made (was: ignored, and a mock invoice sent)", async () => {
+    const mockInvoices: string[] = []
+    const h = harness({
+      isMockPayments: () => true,
+      makeMockInvoice: ({ amountSats, memo }) => {
+        mockInvoices.push(`mock:${amountSats}:${memo}`)
+        return { invoice: `mock:${amountSats}:${memo}` }
+      },
+    })
+    const pasted = invoiceFixture()
+    const input = request({ source: { type: "manual", invoice: pasted } })
+    await h.module.createAndDeliver(input)
+    const saved = await h.store.get(merchant, input.orderId)
+    expect(saved?.source).toBe("manual")
+    expect(saved?.invoice).toBe(pasted)
+    expect(saved?.invoiceExpiresAt).toBe(EXPIRES_AT)
+    expect(h.published).toHaveLength(1)
+    expect(h.published[0]?.payload.invoice).toBe(pasted)
+
+    // Checked as today: a pasted invoice for another amount, or not an
+    // invoice at all, is refused; nothing is saved or sent.
+    const writes = h.store.history.length
+    await expect(
+      h.module.createAndDeliver(
+        request({
+          source: {
+            type: "manual",
+            invoice: invoiceFixture({ hrp: "lnbc2000n" }),
+          },
+        })
+      )
+    ).rejects.toThrow("The invoice amount does not match this order total.")
+    await expect(
+      h.module.createAndDeliver(
+        request({ source: { type: "manual", invoice: "not-an-invoice" } })
+      )
+    ).rejects.toThrow()
+    expect(h.store.history).toHaveLength(writes)
+    expect(h.published).toHaveLength(1)
+    expect(mockInvoices).toEqual([])
   })
 
   it("a saved wallet invoice keeps its receiving-wallet binding, which is returned only for the exact invoice, amount and buyer", async () => {

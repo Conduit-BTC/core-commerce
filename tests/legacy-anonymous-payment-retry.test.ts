@@ -19,11 +19,13 @@ const testDb = new ConduitDB(`anonymous-retry-${crypto.randomUUID()}`, {
 })
 const originalOrders = db.orderLifecycles
 const originalProfiles = db.profiles
+const originalProfileFrontiers = db.profileFrontiers
 let restoreTransaction: () => void
 beforeAll(async () => {
   await testDb.open()
   db.orderLifecycles = testDb.orderLifecycles
   db.profiles = testDb.profiles
+  db.profileFrontiers = testDb.profileFrontiers
   const transaction = spyOn(db, "transaction").mockImplementation(
     testDb.transaction.bind(testDb)
   )
@@ -33,6 +35,7 @@ afterAll(async () => {
   restoreTransaction()
   db.orderLifecycles = originalOrders
   db.profiles = originalProfiles
+  db.profileFrontiers = originalProfileFrontiers
   await testDb.delete()
 })
 

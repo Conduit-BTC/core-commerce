@@ -293,6 +293,8 @@ export interface MerchantOrderStockView {
   stockAdjustments: OrderStockAdjustment[]
   stockMutationDisabledKeys: Set<string>
   unpublishedStockKeys: Set<string>
+  /** Lines shown as signed while their delivery is pending; locked. */
+  pendingStockKeys: Set<string>
   selectedStockDelivery: StockDeliveryState | null
   stockDeliveryCanRetry: boolean
 }
@@ -339,24 +341,29 @@ export function deriveMerchantOrderStockView(
             stockDelivery.adjustment.key === adjustment.key
               ? stockDelivery.adjustment
               : null
-          const storedDecision =
+          const persistedDecision =
             journalStockDecision(localStockJournal, adjustment.addressId) ??
             stockDecisionStore.get(
               pubkey,
               selected.orderId,
               adjustment.addressId
             )
-          const persistedDecision = pendingAdjustment
-            ? {
-                kind: "applied" as const,
-                decidedAt: 0,
-                adjustment: pendingAdjustment,
-              }
-            : storedDecision
-          const adjustmentForDecision = pendingAdjustment ?? adjustment
+          // A line whose signed update awaits delivery is shown as signed and
+          // locked, not hidden: that delivery is its one lock, so the
+          // session key is not asked as well.
+          if (pendingAdjustment) {
+            return shouldShowOrderStockAdjustment({
+              adjustment: pendingAdjustment,
+              orderStatus: merchantOrderState.status,
+              hasSessionDecision: false,
+              persistedDecision,
+            })
+              ? [pendingAdjustment]
+              : []
+          }
           if (
             !shouldShowOrderStockAdjustment({
-              adjustment: adjustmentForDecision,
+              adjustment,
               orderStatus: merchantOrderState.status,
               hasSessionDecision: sessionStockDecisionKeys.has(
                 `${pubkey}:${adjustment.key}`
@@ -368,13 +375,14 @@ export function deriveMerchantOrderStockView(
           }
           return [
             getOrderStockAdjustmentForDisplay({
-              adjustment: adjustmentForDecision,
+              adjustment,
               persistedDecision,
             }),
           ]
         })
   const stockMutationDisabledKeys = new Set<string>()
   const unpublishedStockKeys = new Set<string>()
+  const pendingStockKeys = new Set<string>()
   for (const adjustment of stockAdjustments) {
     const hasPendingDelivery = Boolean(
       stockDelivery &&
@@ -393,6 +401,7 @@ export function deriveMerchantOrderStockView(
             adjustment.addressId
           ))
         : null
+    if (hasPendingDelivery) pendingStockKeys.add(adjustment.key)
     if (
       persistedDecision?.kind === "unpublished" &&
       !hasPendingDelivery &&
@@ -422,6 +431,7 @@ export function deriveMerchantOrderStockView(
     stockAdjustments,
     stockMutationDisabledKeys,
     unpublishedStockKeys,
+    pendingStockKeys,
     selectedStockDelivery,
     stockDeliveryCanRetry,
   }

@@ -7,6 +7,7 @@ import {
   writeAuthSession,
 } from "../storage/auth-session-store"
 import {
+  authSessionsEqual,
   parseAuthSession,
   type AuthSession,
   type AuthStorage,
@@ -342,7 +343,7 @@ export async function persistRemoteSignerSession(
   }
   const rollbackOwnedMetadata = (): void => {
     const current = readAuthSessionForCleanup(storage, "persist session")
-    if (JSON.stringify(current) !== JSON.stringify(connection.session)) return
+    if (!authSessionsEqual(current, connection.session)) return
     if (!forgetAuthSession(storage)) {
       throw new RemoteSignerError(
         "unavailable",
@@ -396,7 +397,7 @@ async function rollbackNewRemoteSignerSession(
 ): Promise<void> {
   if (connection.clientKeyAlreadyPersisted) return
   const current = readAuthSessionForCleanup(storage, "rollback session")
-  if (JSON.stringify(current) === JSON.stringify(connection.session)) {
+  if (authSessionsEqual(current, connection.session)) {
     if (!forgetAuthSession(storage)) {
       throw new RemoteSignerError(
         "unavailable",

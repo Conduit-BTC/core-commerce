@@ -53,6 +53,7 @@ import {
 } from "../../protocol/checkout/order-payment-rules"
 import { validateLightningInvoiceForPayment } from "../../engine/wallet/lightning-network"
 import { createRetainedSelectedProfileContext } from "../../engine/account/profile-cache"
+import { readStoredProfiles } from "./profile-repository"
 
 /**
  * Durable buyer-side order lifecycle repository (CND-122).
@@ -748,38 +749,47 @@ export async function fenceClaimedOrderLifecyclePaymentAuthority(
   paymentClaimId: string,
   merchantPubkey: string
 ): Promise<ClaimedOrderLifecyclePaymentAuthorityFenceResult> {
-  return db.transaction("rw", db.orderLifecycles, db.profiles, async () => {
-    const lifecycle = await db.orderLifecycles.get(orderId)
-    if (!lifecycle) return { status: "missing", lifecycle: null }
-    if (
-      !paymentClaimId ||
-      !lifecycle.paymentClaimId ||
-      lifecycle.paymentClaimId !== paymentClaimId ||
-      lifecycle.phase === "cancelled" ||
-      lifecycle.phase === "completed" ||
-      lifecycle.paymentStatus === "paid" ||
-      lifecycle.proofDeliveryStatus === "sent"
-    ) {
-      return { status: "claim_mismatch", lifecycle }
-    }
+  return db.transaction(
+    "rw",
+    db.orderLifecycles,
+    db.profiles,
+    db.profileFrontiers,
+    async () => {
+      const lifecycle = await db.orderLifecycles.get(orderId)
+      if (!lifecycle) return { status: "missing", lifecycle: null }
+      if (
+        !paymentClaimId ||
+        !lifecycle.paymentClaimId ||
+        lifecycle.paymentClaimId !== paymentClaimId ||
+        lifecycle.phase === "cancelled" ||
+        lifecycle.phase === "completed" ||
+        lifecycle.paymentStatus === "paid" ||
+        lifecycle.proofDeliveryStatus === "sent"
+      ) {
+        return { status: "claim_mismatch", lifecycle }
+      }
 
-    const now = Date.now()
-    const updated = mergeOrderLifecyclePatch(
-      lifecycle,
-      { paymentClaimLeaseExpiresAt: now + ORDER_PAYMENT_CLAIM_LEASE_MS },
-      now
-    )
-    await db.orderLifecycles.put(updated)
-    const durableProfile = await db.profiles.get(merchantPubkey)
-    return {
-      status: "fenced",
-      lifecycle: updated,
-      selectedProfileContext: createRetainedSelectedProfileContext(
-        merchantPubkey,
-        durableProfile
-      ),
+      const now = Date.now()
+      const updated = mergeOrderLifecyclePatch(
+        lifecycle,
+        { paymentClaimLeaseExpiresAt: now + ORDER_PAYMENT_CLAIM_LEASE_MS },
+        now
+      )
+      await db.orderLifecycles.put(updated)
+      // The kept frontier with the row: a newer profile whose content is gone
+      // must stop the payment, not read as no profile.
+      const [durableProfile] = (await readStoredProfiles([merchantPubkey]))
+        .selected
+      return {
+        status: "fenced",
+        lifecycle: updated,
+        selectedProfileContext: createRetainedSelectedProfileContext(
+          merchantPubkey,
+          durableProfile
+        ),
+      }
     }
-  })
+  )
 }
 
 export async function renewOrderLifecyclePaymentClaim(

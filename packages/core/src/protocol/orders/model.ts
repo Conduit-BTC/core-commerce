@@ -49,6 +49,17 @@ export type PaymentEvidenceKind =
   "payment_secret" | "merchant_wallet" | "merchant_confirmation"
 
 /**
+ * What an orders screen says a paid order rests on: an evidence kind, or one
+ * of two grounds no record names. `buyer_proof`: the buyer's own proof
+ * message, read back with no record on this device, whose payment secret
+ * hashes to its invoice. `merchant_unstated`: the merchant's paid message
+ * names no evidence (sent before the field, or with a value this client does
+ * not know).
+ */
+export type PaymentEvidenceShown =
+  PaymentEvidenceKind | "buyer_proof" | "merchant_unstated"
+
+/**
  * Which write lane delivered the kind-16 order message (CND-208):
  * the recipient's declared NIP-17 inbox, or the temporary bounded
  * compatibility route used only while no usable declaration exists.

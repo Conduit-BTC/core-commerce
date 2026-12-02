@@ -11,7 +11,7 @@ import type {
   OrderAddressValidity,
   OrderBuyerIdentityKind,
   OrderDeliveryStatus,
-  PaymentEvidenceKind,
+  PaymentEvidenceShown,
 } from "./model"
 import type {
   OrderCheckoutMode,
@@ -112,9 +112,11 @@ export interface OrderViewModel {
   addressValidity: OrderAddressValidity
   /**
    * What "paid" rests on: the buyer's own checked payment secret, else the
-   * merchant's latest paid status message. Absent when neither exists.
+   * merchant's latest paid status message, else (no record on this device)
+   * the buyer's own proof message whose secret matches its invoice. Absent
+   * when none exists.
    */
-  paymentEvidence?: PaymentEvidenceKind
+  paymentEvidence?: PaymentEvidenceShown
 
   // Merchant-driven state, observed from the conversation.
   merchantStatus: KnownOrderStatus | null

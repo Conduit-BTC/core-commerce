@@ -16,7 +16,7 @@
 
 import { isKnownOrderStatus, type KnownOrderStatus } from "./order-schema"
 import type { ParsedOrderMessage } from "./order-message"
-import type { PaymentEvidenceKind } from "./model"
+import type { PaymentEvidenceShown } from "./model"
 import { titleCase } from "../kernel/format"
 
 type OrderStatusTone = "success" | "info" | "warning" | "error" | "neutral"
@@ -52,7 +52,7 @@ export interface MerchantOrderState {
   /** Merchant-confirmed payment has been observed. */
   paid?: boolean
   /** What the merchant's latest paid status message says the payment rests on. */
-  paymentEvidence?: PaymentEvidenceKind
+  paymentEvidence?: PaymentEvidenceShown
   /** Buyer payment evidence has been observed, but may still need verification. */
   paymentObserved?: boolean
   /** The buyer specifically reported an external payment. */
@@ -350,14 +350,16 @@ export function isMerchantOrderPaid(state: MerchantOrderState): boolean {
 /**
  * What the merchant's latest paid status message says the payment rests on.
  * A paid message without the field, or with a value this client does not
- * know, is the merchant's word. A correction that reopens a cancellation
- * restores a status and is not a new confirmation, so it is skipped. With no
- * paid message there is no evidence, even where the order counts as paid.
+ * know, is the merchant's word with no evidence named (`merchant_unstated`),
+ * told apart from an explicit confirmation by hand. A correction that
+ * reopens a cancellation restores a status and is not a new confirmation, so
+ * it is skipped. With no paid message there is no evidence, even where the
+ * order counts as paid.
  */
 export function getMerchantPaymentEvidence(
   messages: readonly ParsedOrderMessage[],
   participants: MerchantOrderParticipants
-): PaymentEvidenceKind | undefined {
+): PaymentEvidenceShown | undefined {
   const confirmations = merchantStatusMessages(messages, participants).filter(
     (message) =>
       normalizeStatus(message.payload.status) === "paid" &&
@@ -365,19 +367,23 @@ export function getMerchantPaymentEvidence(
   )
   const latest = confirmations[confirmations.length - 1]
   if (!latest) return undefined
-  return latest.payload.evidence === "merchant_wallet"
-    ? "merchant_wallet"
-    : "merchant_confirmation"
+  const { evidence } = latest.payload
+  return evidence === "merchant_wallet" || evidence === "merchant_confirmation"
+    ? evidence
+    : "merchant_unstated"
 }
 
-const PAYMENT_EVIDENCE_LABELS: Record<PaymentEvidenceKind, string> = {
+const PAYMENT_EVIDENCE_LABELS: Record<PaymentEvidenceShown, string> = {
   payment_secret: "Paid: the payment secret matches the invoice",
+  buyer_proof: "Paid: your payment proof matches the invoice",
   merchant_wallet: "Paid: confirmed by the merchant's wallet",
   merchant_confirmation: "Paid: confirmed by the merchant",
+  merchant_unstated:
+    "Paid: marked paid by the merchant, in an older message that does not say how",
 }
 
 /** One short line for an orders screen, next to its paid state. */
-export function getPaymentEvidenceLabel(kind: PaymentEvidenceKind): string {
+export function getPaymentEvidenceLabel(kind: PaymentEvidenceShown): string {
   return PAYMENT_EVIDENCE_LABELS[kind]
 }
 

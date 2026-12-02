@@ -69,6 +69,7 @@ const swappedTables = [
   "orderLifecycles",
   "paymentAttempts",
   "profiles",
+  "profileFrontiers",
 ] as const
 const originalTables = Object.fromEntries(
   swappedTables.map((name) => [name, db[name]])
@@ -170,6 +171,12 @@ const walletProof = () =>
   message(buyer, merchant, "payment_proof", {
     invoice: walletPaid.invoice,
     preimage: walletPaid.preimage,
+  })
+// A public zap's proof: it names the zap request and receipt, no secret.
+const zapProof = () =>
+  message(buyer, merchant, "payment_proof", {
+    zapRequestId: "d".repeat(64),
+    zapReceiptId: "e".repeat(64),
   })
 
 describe("the merchant's status message schema", () => {
@@ -533,19 +540,24 @@ describe("the merchant's order state exposes its own latest paid message's evide
     ).toMatchObject({ paid: true, paymentEvidence: "merchant_confirmation" })
   })
 
-  it("an older paid message without the field, or with a value this client does not know, is the merchant's word", () => {
+  it("known issues 29: an older paid message without the field, or with a value this client does not know, is the merchant's word with no evidence named, told apart from a confirmation by hand (was: both merchant_confirmation)", () => {
     expect(state([orderMessage(), paid()]).paymentEvidence).toBe(
-      "merchant_confirmation"
+      "merchant_unstated"
     )
     expect(state([orderMessage(), paid("bank_transfer")]).paymentEvidence).toBe(
-      "merchant_confirmation"
+      "merchant_unstated"
     )
+    expect(
+      state([orderMessage(), paid("merchant_confirmation")]).paymentEvidence
+    ).toBe("merchant_confirmation")
+    // Still paid, and still accepted, either way.
+    expect(isMerchantOrderPaid(state([orderMessage(), paid()]))).toBe(true)
   })
 
   it("the latest paid message wins", () => {
     expect(
       state([orderMessage(), paid("merchant_wallet"), paid()]).paymentEvidence
-    ).toBe("merchant_confirmation")
+    ).toBe("merchant_unstated")
     expect(
       state([orderMessage(), paid(), paid("merchant_wallet")]).paymentEvidence
     ).toBe("merchant_wallet")
@@ -645,13 +657,13 @@ describe("the buyer's view model exposes the evidence", () => {
     ).toBe("payment_secret")
   })
 
-  it("otherwise the merchant's latest paid message; one without the field is the merchant's word", () => {
+  it("otherwise the merchant's latest paid message; one without the field is the merchant's word with no evidence named (known issues 29)", () => {
     expect(
       view(lifecycle(), [orderMessage(), paid("merchant_wallet")])
         .paymentEvidence
     ).toBe("merchant_wallet")
     expect(view(lifecycle(), [orderMessage(), paid()]).paymentEvidence).toBe(
-      "merchant_confirmation"
+      "merchant_unstated"
     )
     expect(
       view(lifecycle({ paymentStatus: "failed" }), [
@@ -660,18 +672,41 @@ describe("the buyer's view model exposes the evidence", () => {
       ]).paymentEvidence
     ).toBe("merchant_confirmation")
     expect(view(null, [orderMessage(), paid()]).paymentEvidence).toBe(
-      "merchant_confirmation"
+      "merchant_unstated"
     )
   })
 
-  it("none when paid rests on something else: the buyer's own record without a checked secret or the buyer's proof in relay history (both still paid); a shipping update is not paid (triage 7)", () => {
+  it("known issues 29: with no record here, paid on the buyer's own proof whose secret matches its invoice names that proof; paid is unchanged, and the merchant's paid message still wins (was: no evidence)", () => {
+    const relayOnly = view(null, [orderMessage(), walletProof()])
+    expect(isBuyerOrderPaid(relayOnly)).toBe(true)
+    expect(relayOnly.paymentStatus).toBe("paid")
+    expect(relayOnly.paymentEvidence).toBe("buyer_proof")
+    expect(getPaymentEvidenceLabel(relayOnly.paymentEvidence!)).toBe(
+      "Paid: your payment proof matches the invoice"
+    )
+
+    const confirmed = view(null, [
+      orderMessage(),
+      walletProof(),
+      paid("merchant_wallet"),
+    ])
+    expect(confirmed.paymentEvidence).toBe("merchant_wallet")
+  })
+
+  it("none when paid rests on something else: the buyer's own record without a checked secret, or with no record a proof that only names a zap receipt (both still paid); a shipping update is not paid (triage 7)", () => {
     const own = view(lifecycle({ paymentStatus: "paid" }), [orderMessage()])
     expect(isBuyerOrderPaid(own)).toBe(true)
     expect(own.paymentEvidence).toBeUndefined()
+    // A record that holds no checked secret: the proof message does not add one.
+    const ownWithProof = view(lifecycle({ paymentStatus: "paid" }), [
+      orderMessage(),
+      walletProof(),
+    ])
+    expect(ownWithProof.paymentEvidence).toBeUndefined()
 
-    const relayOnly = view(null, [orderMessage(), walletProof()])
-    expect(isBuyerOrderPaid(relayOnly)).toBe(true)
-    expect(relayOnly.paymentEvidence).toBeUndefined()
+    const zapOnly = view(null, [orderMessage(), zapProof()])
+    expect(isBuyerOrderPaid(zapOnly)).toBe(true)
+    expect(zapOnly.paymentEvidence).toBeUndefined()
 
     const shipped = view(lifecycle(), [orderMessage(), shipping()])
     expect(isBuyerOrderPaid(shipped)).toBe(false)
@@ -701,6 +736,13 @@ describe("the line both orders screens show", () => {
     )
     expect(getPaymentEvidenceLabel("merchant_confirmation")).toBe(
       "Paid: confirmed by the merchant"
+    )
+    // Known issues 29: the two grounds no record names.
+    expect(getPaymentEvidenceLabel("merchant_unstated")).toBe(
+      "Paid: marked paid by the merchant, in an older message that does not say how"
+    )
+    expect(getPaymentEvidenceLabel("buyer_proof")).toBe(
+      "Paid: your payment proof matches the invoice"
     )
   })
 })

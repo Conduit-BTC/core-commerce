@@ -42,7 +42,7 @@ interface MerchantShippingDraft {
 }
 
 /** The order an action holds against the automatic payment check. */
-const actionOrder = (
+export const actionOrder = (
   merchantPubkey: string | null,
   orderId: string | undefined
 ): OrderActionTarget | undefined =>
@@ -414,8 +414,11 @@ export function sendMerchantShippingUpdate(
   })
 }
 
-/** Send the buyer a message on the order. Not behind the order action lock. */
-export async function sendMerchantOrderNote(
+/**
+ * Send the buyer a message on the order. Behind the order action lock, so it
+ * cannot run beside an accept, confirm, cancel or stock update of the order.
+ */
+export function sendMerchantOrderNote(
   scope: MerchantOrderScope,
   content: string
 ) {
@@ -427,30 +430,33 @@ export async function sendMerchantOrderNote(
     isCurrentOrderAction,
   } = scope
   const { operationalDelivery } = scope.view
-  const authority = captureFreshOrderAuthority()
-  const actionConversation = selected
-  if (!pubkey || !actionConversation || authority.accountPubkey !== pubkey) {
-    throw new Error("No ready merchant signer for this order")
-  }
-  assertBuyerHasNostrInbox(scope)
-  const preparedContent = content.trim()
-  if (!preparedContent) throw new Error("Message is required")
-  const delivery = await (
-    scope.deps?.publishMerchantOrderMessage ?? publishMerchantOrderMessage
-  )({
-    merchantPubkey: pubkey,
-    buyerPubkey: actionConversation.buyerPubkey,
-    orderId: actionConversation.orderId,
-    type: "message",
-    payload: {
-      note: preparedContent,
-    },
-    delivery: operationalDelivery,
-    signerInteraction: "external",
-    authenticatedPubkey,
-    shouldContinue: () => isCurrentOrderAction(authority),
+  const target = actionOrder(pubkey, selected?.orderId)
+  return runExclusiveOrderActionOn(scope.lock, target, async () => {
+    const authority = captureFreshOrderAuthority()
+    const actionConversation = selected
+    if (!pubkey || !actionConversation || authority.accountPubkey !== pubkey) {
+      throw new Error("No ready merchant signer for this order")
+    }
+    assertBuyerHasNostrInbox(scope)
+    const preparedContent = content.trim()
+    if (!preparedContent) throw new Error("Message is required")
+    const delivery = await (
+      scope.deps?.publishMerchantOrderMessage ?? publishMerchantOrderMessage
+    )({
+      merchantPubkey: pubkey,
+      buyerPubkey: actionConversation.buyerPubkey,
+      orderId: actionConversation.orderId,
+      type: "message",
+      payload: {
+        note: preparedContent,
+      },
+      delivery: operationalDelivery,
+      signerInteraction: "external",
+      authenticatedPubkey,
+      shouldContinue: () => isCurrentOrderAction(authority),
+    })
+    return { authority, actionConversation, content, delivery }
   })
-  return { authority, actionConversation, content, delivery }
 }
 
 /**
