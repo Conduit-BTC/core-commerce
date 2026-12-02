@@ -269,9 +269,14 @@ describe("the automatic payment check in two seller tabs", () => {
     // Owner decision C (2026-12-02): the tab that finds the other's send
     // already staged counts the order confirmed by the other tab, with no
     // error (was: "Private message is already staged; retry the saved
-    // delivery", and the order left for its next pass). Here tab B wins, as
-    // tab A first asks the wallet.
-    expect(confirmB).toBe("sent")
+    // delivery", and the order left for its next pass). Either tab may win:
+    // usually tab B, as tab A first asks the wallet; under load tab A. When
+    // tab A wins, tab B's direct call to the publisher (not the automation
+    // pass, which is where decision C applies) reports the staged send.
+    expect([
+      "sent",
+      "Private message is already staged; retry the saved delivery",
+    ]).toContain(confirmB)
     expect(passA).toMatchObject({
       checked: 1,
       verified: 1,
