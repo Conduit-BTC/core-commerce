@@ -7,7 +7,7 @@ app** (sellers publish products, handle orders, invoices, shipping and
 messages). Each starter is meant to be opened with a coding assistant and
 changed freely, without touching the commerce logic.
 
-## Status (2026-12-01)
+## Status (2026-12-02)
 
 **Private and pre-release. Not for production use by others yet.**
 
@@ -19,6 +19,12 @@ changed freely, without touching the commerce logic.
   screens; Conduit's own shop and seller app are the templates plus the
   `conduit/` overlay. The former `apps/` folder is kept on the
   `apps-archive` branch, and the stacked branches are kept for reference.
+- Batches 26 to 31 were merged on 2026-12-01 and 2026-12-02 (#72, #74, #75,
+  and #82, which carried #76 to #78). They close every open item from the
+  restructure. Batch 30 is the first database upgrade (version 2): a tab
+  left open on an older version shows "This page was updated in another
+  tab", and the profile cache keeps the newest 5,000 profiles. Dependency
+  pins #79 and #81 keep `bun audit` clean.
 - Verified with real Lightning payments on a local relay:
   - 2026-11-30, Conduit's apps: pay at checkout with a connected wallet, an
     outside-wallet payment reported by the buyer, order first, cancel and
@@ -26,16 +32,21 @@ changed freely, without touching the commerce logic.
   - 2026-12-01, a generated shop and seller pair with LNbits wallets: order
     first, the seller's invoice confirmed paid automatically by the seller's
     wallet, stock set aside on accept and returned on cancel.
-- Acceptance now checks every order line against the signed listing price
+  - Every batch since runs the same order flow on a local relay with a
+    regtest invoice (stock 5 → 3).
+- Acceptance checks every order line against the signed listing price
   (Devin's #59, ported in batch 24). The automatic payment check confirms
   only invoices the seller created from their receiving wallet, which the
-  seller can send only after accepting the order; it would also accept an
-  unaccepted order with the same price check first (batch 25, a safeguard
-  the screens do not reach today).
-- Open defects, owner decisions and what each batch fixed are in
-  [`docs/architecture/known-issues.md`](docs/architecture/known-issues.md)
-  (summary tables at the top). More fixes and a security review come before
-  any npm release.
+  seller can send only after accepting the order.
+- Open items:
+  - [`docs/architecture/known-issues.md`](docs/architecture/known-issues.md):
+    63 open, 2 waiting for an owner decision.
+  - [`docs/architecture/money-path-findings.md`](docs/architecture/money-path-findings.md):
+    33 open, none waiting for a decision.
+  - Both have summary tables at the top. The owner decided 16 open questions
+    on 2026-12-02 ([`decisions-log.md`](docs/architecture/decisions-log.md));
+    11 of them are work, listed as "Decided:" rows.
+  - More fixes and a security review come before any npm release.
 - Conduit's apps are generated on demand: `bun run build:packages`, then
   `bun run conduit:build` writes them into `apps/` (ignored by git) and
   builds `apps/market/dist` and `apps/merchant/dist`. It refuses an
@@ -176,17 +187,48 @@ Rules that apply to every change and every test:
 
 ## Roadmap
 
-Done by 2026-12-01: the inversion (the templates became the source;
+Done by 2026-12-02: the inversion (the templates became the source;
 `apps/` moved to the `apps-archive` branch), real-payment runs for both
-Conduit's apps and a generated pair, Devin's review of the whole stack, and
-the price binding at acceptance. Next:
+Conduit's apps and a generated pair, Devin's review of the whole stack, the
+price binding at acceptance, every restructure item (batches 26 to 31), the
+first database upgrade, and the owner's 16 decisions of 2026-12-02. Next,
+each batch is one PR off `main`, with an order run on a local relay:
 
-1. The open items in `known-issues.md`, as small PRs off `main`.
-2. The owner decisions listed there.
-3. Rename the protocol tag names that still say "conduit" (for example
+1. **Batch 32, money and orders:**
+   - no second invoice while the first can still be paid (D1);
+   - a failed automatic "paid" message is retried as saved (D4);
+   - the wallet's own code on the "unclear" payment screen (D3);
+   - no price quote in order messages (D5);
+   - Orders says why a payment retry was blocked.
+2. **The money-path checklist** (`money-path-findings.md`, 30 items after
+   batch 32), in three batches:
+   - the buyer's payment record (13): every write that can mark an order
+     paid, or change who may pay it, checks its claim, its state and its
+     evidence;
+   - acceptance, inventory and what counts as paid (12): stock rows,
+     untracked stock, dropped publish and payment errors, order roles and
+     status, message checks,
+     the invoice module, shipping amounts, the published Lightning address;
+   - the five untested areas: the seller's order message, the
+     shipping-quote wire form, the order publishers and NIP-17 wrapping, the
+     shipping-policy pricing path, and payment automation across tabs.
+3. **Batch 33, shop and seller experience:**
+   - a Discard button for an unsent order (D8);
+   - a notice for a set-aside cart item (D9);
+   - the empty shop explains where to add sellers, and the list takes `npub`
+     keys (D10);
+   - neutral tip wording (D11) and the tips note in the guide (D12);
+   - Devin's checkout findings (a renamed item at the stock limit; the
+     signer prompt during the profile read).
+4. **Batch 34, infrastructure:** new projects ship with a lockfile (D15);
+   Conduit's project names leave the deployment profiles (D16); the
+   profile cache's pruning margin.
+5. `known-issues.md` and `money-path-findings.md` updated once those
+   batches merge; then the remaining open items, as small PRs off `main`.
+6. Rename the protocol tag names that still say "conduit" (for example
    `conduit_shipping_table`) once, in core: write the new names, read old and
    new; then a real-payment run.
-4. Security review, then publish `@conduit/core` to npm, and possibly the two
+7. Security review, then publish `@conduit/core` to npm, and possibly the two
    templates as their own template repositories.
 
 ## More
