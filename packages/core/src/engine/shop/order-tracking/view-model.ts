@@ -16,6 +16,7 @@ import {
 } from "../../../protocol/orders/order-summary"
 import { isKnownOrderStatus } from "../../../protocol/orders/order-schema"
 import { validateLightningInvoiceForPayment } from "../../wallet/lightning-network"
+import { getUnclearWalletAnswer } from "../../../protocol/checkout/payment-rails"
 import type { OrderDeliveryStatus } from "../../../protocol/orders/model"
 import type {
   OrderInvoiceStatus,
@@ -389,6 +390,10 @@ export function buildOrderViewModel(
 
   const publicReceiptNotObserved =
     paymentStatus === "ambiguous" && zapReceiptStatus === "receipt_not_observed"
+  const unclearWalletAnswer =
+    paymentStatus === "ambiguous"
+      ? getUnclearWalletAnswer(lifecycle?.lastError)
+      : null
   const actionNeeded =
     orderDeliveryStatus === "failed" ||
     (!paymentPaid &&
@@ -472,6 +477,7 @@ export function buildOrderViewModel(
     zapRequestId: lifecycle?.zapRequestId ?? paymentAttempt?.zapRequestId,
     zapReceiptId: lifecycle?.zapReceiptId ?? paymentAttempt?.zapReceiptId,
     actionNeeded,
+    ...(unclearWalletAnswer ? { unclearWalletAnswer } : {}),
     merchantInvoiceAction,
     hasLifecycle: !!lifecycle,
   }

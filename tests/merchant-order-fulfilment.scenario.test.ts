@@ -429,6 +429,8 @@ type RenderOptions = {
   /** The account the merchant signer is ready for. */
   account?: string
   onRefreshAcceptedInventory?: () => void
+  /** The screen's clock; the current time by default. */
+  nowMs?: number
 }
 
 /** Build the order as the Orders screen renders it, and the scope it passes. */
@@ -476,6 +478,7 @@ async function render(orderId: string, options: RenderOptions = {}) {
     inventoryAcceptanceReady,
     paymentConfirmationTarget: options.paymentConfirmationTarget ?? null,
     acceptedInventoryUnpublished,
+    nowMs: options.nowMs ?? Date.now(),
   })
   const scope: MerchantOrderScope = {
     merchantPubkey: merchant,
@@ -1033,6 +1036,129 @@ describe("T3 sending and resending an invoice", () => {
     ).rejects.toThrow(
       "Could not redeliver the saved invoice. Refresh and try again."
     )
+  })
+})
+
+// Owner decision D1 (2026-12-02): no new invoice while the last one sent can
+// still be paid; one may be made once it expires; resend keeps working. The
+// rule reads the order's history, so it holds on another device too.
+describe("T3b a new invoice while the last one sent can still be paid", () => {
+  /** `bolt11()` is made at NOW with BOLT11's default hour of expiry. */
+  const PAYABLE_UNTIL = NOW + 3_600_000
+
+  /** The same seller on another device: the order's history, no saved invoice. */
+  function onAnotherDevice() {
+    const other = harness({
+      publish: async (input) => {
+        await input.onRecipientDeliveryStarting?.()
+        world.published.push(input)
+        echo(input)
+        return accepted
+      },
+    })
+    world.invoiceStore = other.store
+    world.stores = { ...world.stores, invoices: other.module }
+    return other
+  }
+
+  async function invoicedOrder() {
+    const { orderId } = await placeOrder([{ quantity: 1 }])
+    await accept(orderId)
+    await createMerchantOrderInvoice(
+      (await render(orderId)).scope,
+      "manual",
+      manualForm(bolt11())
+    )
+    expect(invoiceRequests()).toHaveLength(1)
+    return orderId
+  }
+
+  it("on another device, an invoice sent and not expired blocks a new one, says until when, and nothing is sent", async () => {
+    const orderId = await invoicedOrder()
+    onAnotherDevice()
+
+    const { view, scope } = await render(orderId, {
+      nowMs: PAYABLE_UNTIL - 1,
+    })
+    expect(view.canSendInvoice).toBe(true)
+    expect(view.canCreateInvoice).toBe(false)
+    expect(view.invoicePayableUntil).toBe(PAYABLE_UNTIL)
+    expect(
+      await failureOf(
+        createMerchantOrderInvoice(scope, "manual", manualForm(bolt11(8)))
+      )
+    ).toBe("An invoice was already sent for this order.")
+    expect(invoiceRequests()).toHaveLength(1)
+    expect(world.invoiceStore.rows.size).toBe(0)
+  })
+
+  it("from the moment it expires a new invoice can be made, and that one blocks the next", async () => {
+    const orderId = await invoicedOrder()
+    const other = onAnotherDevice()
+    other.clock.now = PAYABLE_UNTIL
+
+    const { view, scope } = await render(orderId, { nowMs: PAYABLE_UNTIL })
+    expect(view.canCreateInvoice).toBe(true)
+    expect(view.invoicePayableUntil).toBeNull()
+    const next = makeSignedBolt11Fixture({
+      hrp: "lnbc1000n",
+      createdAt: PAYABLE_UNTIL / 1000,
+      fields: [
+        bolt11PaymentHashField(new Uint8Array(32).fill(9)),
+        bolt11PaymentSecretField(),
+        bolt11PlainDescriptionField(),
+      ],
+    })
+    await createMerchantOrderInvoice(scope, "manual", manualForm(next))
+    expect(invoiceRequests()).toHaveLength(2)
+    expect(invoiceRequests()[1]!.payload).toMatchObject({ invoice: next })
+
+    const after = await render(orderId, { nowMs: PAYABLE_UNTIL })
+    expect(after.view.canCreateInvoice).toBe(false)
+    expect(after.view.invoicePayableUntil).toBe(PAYABLE_UNTIL + 3_600_000)
+  })
+
+  it("on the device that sent it, the same invoice can still be resent while a new one is refused", async () => {
+    const orderId = await invoicedOrder()
+
+    const { view, scope } = await render(orderId, {
+      nowMs: PAYABLE_UNTIL - 1,
+    })
+    expect(view.canSendInvoice).toBe(true)
+    expect(view.canCreateInvoice).toBe(false)
+    await resendMerchantOrderInvoice(scope)
+    expect(invoiceRequests()).toHaveLength(2)
+    expect(invoiceRequests()[1]!.payload).toEqual(invoiceRequests()[0]!.payload)
+    expect(
+      await failureOf(
+        createMerchantOrderInvoice(
+          (await render(orderId, { nowMs: PAYABLE_UNTIL - 1 })).scope,
+          "manual",
+          manualForm(bolt11(8))
+        )
+      )
+    ).toBe("An invoice was already sent for this order.")
+    expect(invoiceRequests()).toHaveLength(2)
+  })
+
+  it("paid and cancelled orders are unchanged: no invoice panel and no invoice", async () => {
+    for (const status of ["paid", "cancelled"]) {
+      const orderId = await invoicedOrder()
+      await merchantStatus(orderId, status)
+      world.published.length = 0
+      for (const nowMs of [PAYABLE_UNTIL - 1, PAYABLE_UNTIL]) {
+        const { view, scope } = await render(orderId, { nowMs })
+        expect(view.canSendInvoice).toBe(false)
+        expect(view.canCreateInvoice).toBe(false)
+        expect(view.invoicePayableUntil).toBeNull()
+        expect(
+          await failureOf(
+            createMerchantOrderInvoice(scope, "manual", manualForm(bolt11(8)))
+          )
+        ).toBe("This order is not eligible for an invoice.")
+      }
+      expect(invoiceRequests()).toHaveLength(0)
+    }
   })
 })
 

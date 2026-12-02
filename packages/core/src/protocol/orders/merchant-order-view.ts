@@ -27,6 +27,8 @@ import {
   getMerchantConversationQueue,
   getMerchantConversationState,
   getMerchantOrderFulfillment,
+  getMerchantSentInvoicePayableUntil,
+  isMerchantOrderAtInvoiceStep,
   type MerchantOrderCommunication,
   type MerchantOrderFulfillment,
   type MerchantOrderQueue,
@@ -102,6 +104,8 @@ interface MerchantOrderViewInput {
   paymentConfirmationTarget: MerchantPaymentConfirmationTarget | null
   /** A listing revision the order's accepted stock left is not yet delivered. */
   acceptedInventoryUnpublished?: boolean
+  /** The screen's clock, for whether a sent invoice can still be paid. */
+  nowMs: number
 }
 
 export interface MerchantOrderView {
@@ -115,7 +119,15 @@ export interface MerchantOrderView {
   reopenTransition: MerchantOrderReopenTransition | null
   currentReopenInput: MerchantReopenInput | null
   selectedQueue: MerchantOrderQueue | null
+  /** The invoice panel is shown: a new invoice, or the saved one to resend. */
   canSendInvoice: boolean
+  /** A new invoice may be made; resending the saved one is not limited. */
+  canCreateInvoice: boolean
+  /**
+   * Why no new invoice may be made: an invoice sent for the order can still
+   * be paid until then (ms). Null when that is not the reason.
+   */
+  invoicePayableUntil: number | null
   selectedInvoiceScope: {
     merchantPubkey: string
     buyerPubkey: string
@@ -148,6 +160,7 @@ export function deriveMerchantOrderView(
     inventoryAcceptanceReady,
     paymentConfirmationTarget,
     acceptedInventoryUnpublished = false,
+    nowMs,
   } = input
   const conversationState = selected
     ? getMerchantConversationState(selected)
@@ -195,11 +208,22 @@ export function deriveMerchantOrderView(
         }
       : null
   const selectedQueue = selected ? getMerchantConversationQueue(selected) : null
-  const canSendInvoice = canMerchantIssueOrderInvoice({
+  const invoiceStep = {
     buyerInboxKnown,
     queue: selectedQueue,
     state: merchantOrderState,
+  }
+  const canSendInvoice = isMerchantOrderAtInvoiceStep(invoiceStep)
+  const sentInvoicePayableUntil = selected
+    ? getMerchantSentInvoicePayableUntil(selected)
+    : null
+  const canCreateInvoice = canMerchantIssueOrderInvoice({
+    ...invoiceStep,
+    sentInvoicePayableUntil,
+    nowMs,
   })
+  const invoicePayableUntil =
+    canSendInvoice && !canCreateInvoice ? sentInvoicePayableUntil : null
   const selectedInvoiceScope =
     pubkey && selected
       ? {
@@ -252,6 +276,8 @@ export function deriveMerchantOrderView(
     currentReopenInput,
     selectedQueue,
     canSendInvoice,
+    canCreateInvoice,
+    invoicePayableUntil,
     selectedInvoiceScope,
     canRecordShipping,
     canRequestPaymentOutOfBand,

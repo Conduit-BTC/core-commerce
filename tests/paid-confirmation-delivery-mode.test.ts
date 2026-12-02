@@ -20,6 +20,9 @@
  * Known issues batch 15 (item 4): the rule that a wallet confirmation must
  * carry evidence "merchant_wallet" had no test of its own.
  *
+ * Owner decision D4 (2026-12-02): a difference in the seller app's own labels
+ * alone no longer refuses the saved confirmation; it is sent as saved.
+ *
  * The real inbox store on in-memory IndexedDB, with a signer holding a
  * throwaway key. Nothing is published.
  */
@@ -27,6 +30,7 @@ import { afterEach, expect, test } from "bun:test"
 import { finalizeEvent, getPublicKey } from "nostr-tools"
 import * as nip44 from "nostr-tools/nip44"
 import { IDBKeyRange, indexedDB } from "fake-indexeddb"
+import { config, configure } from "../packages/core/src/config"
 import { ConduitDB } from "../packages/core/src/db"
 import {
   getProtectedReadAuthorization,
@@ -229,4 +233,72 @@ test("a wallet confirmation must carry evidence merchant_wallet: the merchant's 
   )
   expect(JSON.parse(saved.content).evidence).toBe("merchant_wallet")
   expect(await database.commerceInboxDeliveries.count()).toBe(1)
+})
+
+// Owner decision D4 (2026-12-02): a saved paid update is sent exactly as it
+// was saved when the only difference is the seller app's own labels, its
+// NIP-89 `client` tag (the store name, the app's handler address and relay
+// hint). Was refused: "has different tags from this update".
+test("a saved paid update whose app labels changed since is returned as saved, once, and a real tag difference is still refused", async () => {
+  const original = { ...config }
+  const labelled = (name: string, nip89MerchantPubkey: string | null) =>
+    configure({
+      ...original,
+      app: { ...original.app, name },
+      nip89MerchantPubkey,
+    })
+  try {
+    labelled("Old Shop", "e".repeat(64))
+    const { store, database } = openStore()
+    const first = await getPaidInvoiceConfirmationRumor(
+      confirmation("buyer_and_self"),
+      store,
+      () => {}
+    )
+    expect(first.tags.filter((tag) => tag[0] === "client")).toEqual([
+      [
+        "client",
+        "Old Shop Merchant Portal",
+        `31990:${"e".repeat(64)}:conduit-merchant`,
+        original.nip89RelayHint!,
+      ],
+    ])
+    const saved = await database.commerceInboxDeliveries.toArray()
+
+    for (const [name, pubkey] of [
+      ["New Shop", "e".repeat(64)],
+      ["Old Shop", "f".repeat(64)],
+      ["New Shop", null],
+    ] as const) {
+      labelled(name, pubkey)
+      const again = await getPaidInvoiceConfirmationRumor(
+        confirmation("buyer_and_self"),
+        store,
+        () => {}
+      )
+      // The saved message itself: same id, old labels, no new signature.
+      expect(again).toEqual(first)
+      expect(await database.commerceInboxDeliveries.toArray()).toEqual(saved)
+    }
+
+    const refusal = await getPaidInvoiceConfirmationRumor(
+      {
+        ...confirmation("buyer_and_self"),
+        tags: [
+          ["status", "paid"],
+          ["note", "later"],
+        ],
+      },
+      store,
+      () => {}
+    ).then(
+      () => "returned",
+      (error: Error) => error.message
+    )
+    expect(refusal).toBe(
+      "This order's saved paid update has different tags from this update, so it was not sent again."
+    )
+  } finally {
+    configure(original)
+  }
 })

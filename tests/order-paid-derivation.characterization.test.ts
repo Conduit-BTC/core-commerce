@@ -24,7 +24,9 @@ import {
   getMerchantConversationState,
   getMerchantOrderPhase,
 } from "../packages/core/src/internal"
+import { getMerchantSentInvoicePayableUntil } from "../packages/core/src/protocol/orders/merchant-order-phase"
 import { invoiceFixture, realPreimages } from "./support/order-payment-fixture"
+import { makeSignedBolt11Fixture } from "./support/signed-bolt11-fixture"
 
 const buyer = "b".repeat(64)
 const merchant = "a".repeat(64)
@@ -264,6 +266,8 @@ describe("merchant side: when the dashboard treats an order as paid", () => {
         buyerInboxKnown,
         queue: queue(messages),
         state: state(messages),
+        sentInvoicePayableUntil: null,
+        nowMs: 0,
       })
     expect(can([orderMessage()])).toBe(false)
     expect(can([orderMessage(), status("accepted")])).toBe(true)
@@ -274,16 +278,50 @@ describe("merchant side: when the dashboard treats an order as paid", () => {
     )
   })
 
-  it("PINNED: an invoice already sent does not stop a second one from being offered here", () => {
-    const messages = [orderMessage(), status("accepted"), invoice()]
-    expect(state(messages).invoiceSent).toBe(true)
-    expect(
+  // Was PINNED: "an invoice already sent does not stop a second one from
+  // being offered here". Owner decision D1 (2026-12-02).
+  it("an invoice the history says was sent stops a new one until it expires", () => {
+    const signed = makeSignedBolt11Fixture({
+      hrp: "lnbc1000n",
+      createdAt: 1_800_000_000,
+    })
+    const messages = [
+      orderMessage(),
+      status("accepted"),
+      message(merchant, buyer, "payment_request", { invoice: signed }),
+    ]
+    const until = getMerchantSentInvoicePayableUntil(conversation(messages))
+    // BOLT11's default expiry: an hour after the invoice was made.
+    expect(until).toBe((1_800_000_000 + 3_600) * 1_000)
+    const can = (nowMs: number) =>
       canMerchantIssueOrderInvoice({
         buyerInboxKnown: true,
         queue: queue(messages),
         state: state(messages),
+        sentInvoicePayableUntil: until,
+        nowMs,
       })
-    ).toBe(true)
+    expect(state(messages).invoiceSent).toBe(true)
+    expect(can(until! - 1)).toBe(false)
+    expect(can(until!)).toBe(true)
+
+    // An invoice whose expiry can't be read (a mock invoice) counts for
+    // BOLT11's default hour after it was sent.
+    const mock = invoice()
+    expect(
+      getMerchantSentInvoicePayableUntil(
+        conversation([orderMessage(), status("accepted"), mock])
+      )
+    ).toBe(mock.createdAt + 3_600_000)
+    // An invoice in a message the merchant did not send does not count.
+    expect(
+      getMerchantSentInvoicePayableUntil(
+        conversation([
+          orderMessage(),
+          message(buyer, merchant, "payment_request", { invoice: signed }),
+        ])
+      )
+    ).toBeNull()
   })
 
   it("a shipping update moves the order to shipped; cancelled, complete and refund_requested are closed", () => {

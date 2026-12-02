@@ -307,7 +307,6 @@ export async function payCheckoutNow(
         ? buildBuyerNote(checkoutForm)
         : buildContactNote(checkoutForm),
       createdAt: orderCreatedAt,
-      pricingQuote: checkoutPricing.quote,
     }
     const validatedOrderPayload = orderSchema.parse(orderPayload)
 
