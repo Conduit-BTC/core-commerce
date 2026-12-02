@@ -8,6 +8,7 @@ import {
 } from "./nip07-signer"
 import {
   abandonRemoteSignerConnection,
+  requiresRemoteSignerSessionCleanup,
   rollbackAndAbandonRemoteSignerConnection,
   type RemoteSignerConnection,
 } from "./remote-signer"
@@ -150,6 +151,31 @@ export async function connectNip07SignerForAuth(
   }
 
   throw normalizeSignerConnectError(lastError, mode)
+}
+
+export class AuthConnectionInvariantError extends Error {
+  constructor(
+    readonly code: "authority" | "storage",
+    message: string
+  ) {
+    super(message)
+    this.name = "AuthConnectionInvariantError"
+  }
+}
+
+/**
+ * A failed restore retires the saved remote pairing only when the pairing is
+ * unusable or authority could not be claimed. A verified pairing whose
+ * refreshed metadata the browser did not save stays for a later attempt.
+ */
+export function shouldRetireRemoteSignerAfterRestoreFailure(
+  error: unknown
+): boolean {
+  return (
+    (error instanceof AuthConnectionInvariantError &&
+      error.code !== "storage") ||
+    requiresRemoteSignerSessionCleanup(error)
+  )
 }
 
 export async function resolveFailedAuthAttempt(options: {

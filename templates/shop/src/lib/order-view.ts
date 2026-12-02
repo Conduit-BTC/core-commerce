@@ -233,8 +233,9 @@ function copyFor(
 }
 
 /**
- * Paid on the merchant's word alone: its paid status (by hand or from its
- * wallet) is the only evidence, and this app never started a payment receipt.
+ * Paid on the merchant's word alone: its paid status (by hand, from its
+ * wallet, or an older one that names neither) is the only evidence, and this
+ * app never started a payment receipt.
  * Every buyer path that records a payment of its own starts one, so a receipt
  * that never started was never sent.
  */
@@ -243,7 +244,8 @@ function isPaidOnMerchantConfirmationOnly(vm: OrderViewModel): boolean {
     isBuyerOrderPaid(vm) &&
     vm.proofDeliveryStatus === "not_started" &&
     (vm.paymentEvidence === "merchant_wallet" ||
-      vm.paymentEvidence === "merchant_confirmation")
+      vm.paymentEvidence === "merchant_confirmation" ||
+      vm.paymentEvidence === "merchant_unstated")
   )
 }
 

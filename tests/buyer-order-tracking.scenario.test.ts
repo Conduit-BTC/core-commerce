@@ -34,6 +34,7 @@ import {
   decodeLightningInvoiceMetadata,
   deriveBuyerOrderActions,
   deriveOrderHeaderStatus,
+  getPaymentEvidenceLabel,
   listCheckoutOrderAttemptIds,
   parseOrderMessageRumorEvent,
   payBuyerMerchantInvoice,
@@ -1423,7 +1424,7 @@ describe("T11 report a payment made to an unclear order's invoice", () => {
 /** The merchant's paid status for one order; `evidence` as its app sends it. */
 function merchantPaid(
   orderId: string,
-  evidence?: "merchant_wallet"
+  evidence?: "merchant_wallet" | "merchant_confirmation"
 ): ParsedOrderMessage {
   sequence += 1
   return parseOrderMessageRumorEvent({
@@ -1511,12 +1512,37 @@ describe("T12 the order progress once the merchant's wallet confirms payment", (
     const { f, invoice } = await invoicedPayLaterOrder()
     expect(f.calls.invoicesPaid).toHaveLength(0)
 
+    // Confirmation by hand names its evidence (known issues 29: the case
+    // used an older paid message without it, which now reads apart).
+    const { view, row } = await timelineOf(f.context.orderId, [
+      merchantInvoice(f.context.orderId, invoice),
+      merchantPaid(f.context.orderId, "merchant_confirmation"),
+    ])
+
+    expect(view.paymentEvidence).toBe("merchant_confirmation")
+    expect(row("receipt")).toMatchObject({
+      status: "complete",
+      title: "No receipt needed",
+    })
+    expect(row("payment")).toMatchObject({
+      status: "complete",
+      title: "Payment confirmed",
+      subtitle: "The merchant confirmed the payment.",
+    })
+  })
+
+  it("known issues 29: an older paid message that names no evidence reads apart from a confirmation by hand, and still claims no payment or receipt", async () => {
+    const { f, invoice } = await invoicedPayLaterOrder()
+
     const { view, row } = await timelineOf(f.context.orderId, [
       merchantInvoice(f.context.orderId, invoice),
       merchantPaid(f.context.orderId),
     ])
 
-    expect(view.paymentEvidence).toBe("merchant_confirmation")
+    expect(view.paymentEvidence).toBe("merchant_unstated")
+    expect(getPaymentEvidenceLabel(view.paymentEvidence!)).toBe(
+      "Paid: marked paid by the merchant, in an older message that does not say how"
+    )
     expect(row("receipt")).toMatchObject({
       status: "complete",
       title: "No receipt needed",

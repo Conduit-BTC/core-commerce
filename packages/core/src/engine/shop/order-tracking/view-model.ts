@@ -312,13 +312,25 @@ export function buildOrderViewModel(
     conversation?.status ?? null
   )
   const merchantStatus = merchantStatusProjection.status
+  // With no record here and no merchant confirmation, paid rests on the
+  // buyer's own proof message; it is named when that proof's secret matches
+  // its invoice. A proof that only names a zap receipt shows none, as with a
+  // record.
+  const ownProofEvidence =
+    !lifecycle &&
+    !merchantPaymentConfirmed &&
+    summary?.paymentProofSecretMatches
+      ? "buyer_proof"
+      : undefined
+  const merchantEvidence =
+    messages && merchantPubkey && buyerPubkey
+      ? getMerchantPaymentEvidence(messages, { merchantPubkey, buyerPubkey })
+      : undefined
   const paymentEvidence =
     lifecycle?.paymentStatus === "paid" &&
     lifecycle.paymentEvidence === "payment_secret"
       ? "payment_secret"
-      : messages && merchantPubkey && buyerPubkey
-        ? getMerchantPaymentEvidence(messages, { merchantPubkey, buyerPubkey })
-        : undefined
+      : (merchantEvidence ?? ownProofEvidence)
   const basePaymentPaid = isBuyerOrderPaid({
     paymentStatus: basePaymentStatus,
     merchantStatus,

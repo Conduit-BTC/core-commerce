@@ -206,6 +206,11 @@ export function inspectAuthSessionStorage(
   return session ? { status: "session", session } : { status: "invalid" }
 }
 
+/**
+ * Save the session and read it back: false when the browser refused the
+ * write, dropped it without an error, or another write replaced it, so the
+ * caller reports that the session was not saved.
+ */
 export function writeAuthSession(
   session: AuthSession,
   storage: AuthStorage | undefined = getDefaultAuthStorage()
@@ -213,9 +218,10 @@ export function writeAuthSession(
   if (!storage) return false
   const parsed = parseAuthSession(JSON.stringify(session))
   if (!parsed || isAuthSessionRevoked(parsed, storage)) return false
+  const encoded = JSON.stringify(parsed)
   try {
-    storage.setItem(AUTH_STORAGE_KEY, JSON.stringify(parsed))
-    return true
+    storage.setItem(AUTH_STORAGE_KEY, encoded)
+    return storage.getItem(AUTH_STORAGE_KEY) === encoded
   } catch {
     return false
   }

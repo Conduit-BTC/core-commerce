@@ -1,4 +1,5 @@
 import { decodeLightningInvoiceAmount } from "../checkout"
+import { isLightningPaymentPreimageForInvoice } from "../checkout/lightning-invoice"
 import { MSATS_PER_SAT, normalizeCurrencyIdentity } from "../pricing"
 import { isMerchantOrderAccepted, isMerchantOrderPaid } from "./order-status"
 import {
@@ -74,6 +75,8 @@ export type OrderSummary = {
     invoice: string
   } | null
   paymentProofReceived: boolean
+  /** The latest proof counts because its payment secret hashes to its invoice. */
+  paymentProofSecretMatches: boolean
   paymentProofCount: number
   paymentProofAmount: number | null
   paymentProofCurrency: string | null
@@ -313,6 +316,12 @@ export function extractOrderSummary(
     : null
   const invoiceCurrency = invoiceAmount === null ? null : "SATS"
   const paymentProofReceived = Boolean(latestPaymentProof)
+  const proofInvoice = latestPaymentProof?.payload.invoice?.trim()
+  const proofPreimage = latestPaymentProof?.payload.preimage?.trim()
+  const paymentProofSecretMatches =
+    !!proofInvoice &&
+    !!proofPreimage &&
+    isLightningPaymentPreimageForInvoice(proofInvoice, proofPreimage)
   const paymentProofAmount = latestPaymentProof?.payload.amount ?? null
   const paymentProofCurrency = latestPaymentProof?.payload.currency ?? null
   const paymentReportReceived = Boolean(latestPaymentReport)
@@ -362,6 +371,7 @@ export function extractOrderSummary(
           }
         : null,
     paymentProofReceived,
+    paymentProofSecretMatches,
     paymentProofCount,
     paymentProofAmount,
     paymentProofCurrency,

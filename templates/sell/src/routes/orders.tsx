@@ -590,6 +590,7 @@ function OrdersWorkspace() {
     stockAdjustments,
     stockMutationDisabledKeys,
     unpublishedStockKeys,
+    pendingStockKeys,
     selectedStockDelivery,
     stockDeliveryCanRetry,
   } = order.stockView
@@ -1016,6 +1017,7 @@ function OrdersWorkspace() {
                               stockMutationDisabledKeys
                             }
                             unpublishedStockKeys={unpublishedStockKeys}
+                            pendingStockKeys={pendingStockKeys}
                             delivery={selectedStockDelivery}
                             deliveryNeedsAttention={stockDeliveryCanRetry}
                             pending={orderActionPending}
