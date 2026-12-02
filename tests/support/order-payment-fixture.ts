@@ -38,6 +38,7 @@ export function installOrderPaymentTestDb(): void {
     "orderLifecycles",
     "paymentAttempts",
     "profiles",
+    "profileFrontiers",
   ] as const
   const originalTables = Object.fromEntries(
     swappedTables.map((name) => [name, db[name]])

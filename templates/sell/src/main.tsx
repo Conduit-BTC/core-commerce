@@ -15,7 +15,7 @@ import {
   startProductDeletionDeliveryWorker,
   startProductListingDeliveryWorker,
 } from "@conduit/core"
-import { isProductLegalPath } from "@conduit/ui"
+import { DatabaseUpdateNotice, isProductLegalPath } from "@conduit/ui"
 import { initializeTheme } from "@conduit/ui/theme"
 import { routeTree } from "./routeTree.gen"
 import { isMerchantPublicAboutPath } from "./lib/publicRoutes"
@@ -62,6 +62,7 @@ if (isPublicEntry) {
   root.render(
     <StrictMode>
       <RouterProvider router={router} />
+      <DatabaseUpdateNotice />
     </StrictMode>
   )
 } else {
@@ -79,6 +80,7 @@ if (isPublicEntry) {
         </AuthProvider>
         {SHOW_DEVTOOLS && <ReactQueryDevtools />}
       </QueryClientProvider>
+      <DatabaseUpdateNotice />
     </StrictMode>
   )
 }

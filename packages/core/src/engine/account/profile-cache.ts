@@ -56,10 +56,14 @@ function selectRetainedProfileRow(
 ): CachedProfile | undefined {
   const pending = unpersistedProfileRows.get(pubkey)
   if (!pending) return durable
-  if (!hasKnownProfileFrontier(durable)) return pending
-  if (compareCachedProfileFrontiers(durable, pending) >= 0) {
+  if (
+    hasKnownProfileFrontier(durable) &&
+    compareCachedProfileFrontiers(durable, pending) >= 0
+  ) {
     unpersistedProfileRows.delete(pubkey)
   }
+  // A pruned account's kept frontier (an id and time, no content) still
+  // outranks an older row this session failed to store.
   return retainStrongestCachedProfileRow(durable, pending)
 }
 
@@ -106,7 +110,16 @@ export function createSelectedProfileContext(input: {
               : ("malformed" as const),
           },
         }
-      : {}),
+      : row?.eventId &&
+          Number.isSafeInteger(row.eventCreatedAt) &&
+          row.eventCreatedAt! >= 0
+        ? {
+            unheldFrontier: {
+              eventId: row.eventId,
+              eventCreatedAt: row.eventCreatedAt!,
+            },
+          }
+        : {}),
     freshness: known
       ? input.observed
         ? "observed"
@@ -128,9 +141,11 @@ export function createSelectedProfileContext(input: {
 /**
  * Select the exact durable or session-retained kind-0 owner synchronously.
  *
- * Callers that already hold an IndexedDB transaction can read `db.profiles`
- * inside that transaction, then use this helper without opening another async
- * boundary that could separate the durable row from the session frontier.
+ * Callers that already hold an IndexedDB transaction over `db.profiles` and
+ * `db.profileFrontiers` can read the stored profile there with
+ * `readStoredProfiles` (so a kept frontier is not lost), then use this helper
+ * without opening another async boundary that could separate the durable row
+ * from the session frontier.
  */
 export function createRetainedSelectedProfileContext(
   pubkey: string,

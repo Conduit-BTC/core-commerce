@@ -287,6 +287,7 @@ export {
   SettingsRow,
 } from "./Layout"
 export { StatePanel } from "./StatePanel"
+export { DatabaseUpdateNotice } from "./DatabaseUpdateNotice"
 export {
   Table,
   TableHeader,

@@ -40,6 +40,9 @@ type SwappedTable =
   | "products"
   | "localProductShippingOutbox"
   | "profiles"
+  | "profileFrontiers"
+  | "orderLifecycles"
+  | "commerceInboxRecords"
 
 /**
  * Swap the inventory, stock checkpoint, tombstone and inbox-key tables (plus
