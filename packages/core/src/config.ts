@@ -1270,12 +1270,13 @@ function resolveCodeListSetting(
   key: string,
   fallback: readonly string[],
   allowed: (code: string) => boolean,
-  allowedText: string
+  allowedText: string,
+  options: { allowEmpty?: boolean } = {}
 ): string[] {
   if (value === undefined || value === null) return [...fallback]
-  if (!Array.isArray(value) || value.length === 0) {
+  if (!Array.isArray(value) || (value.length === 0 && !options.allowEmpty)) {
     throw new Error(
-      `${CONFIG_ERROR_PREFIX} ${key} must be a non-empty list of ${allowedText}.`
+      `${CONFIG_ERROR_PREFIX} ${key} must be a ${options.allowEmpty ? "" : "non-empty "}list of ${allowedText}.`
     )
   }
   const seen = new Set<string>()
@@ -1413,7 +1414,10 @@ function resolveShippingSettings(
       "shipping.strictAddressCountries",
       strict,
       (code) => strict.includes(code),
-      `the countries with postal data (${strict.join(", ")})`
+      `the countries with postal data (${strict.join(", ")})`,
+      // [] turns strict postal checks off everywhere (validateAddressConsistency
+      // then uses the relaxed checks).
+      { allowEmpty: true }
     ),
   }
 }

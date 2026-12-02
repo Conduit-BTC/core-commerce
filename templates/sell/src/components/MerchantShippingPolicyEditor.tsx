@@ -39,7 +39,7 @@ import {
 
 import { ShippingTableEditor } from "./ShippingTableEditor"
 import {
-  shippingCountryOptions,
+  shippingOriginCountryOptions,
   ShippingPolicyPreview,
 } from "./ShippingPolicyPreview"
 
@@ -331,7 +331,7 @@ export function MerchantShippingPolicyEditor() {
               <Combobox
                 id="policy-origin"
                 value={draft.originCountry}
-                options={shippingCountryOptions()}
+                options={shippingOriginCountryOptions()}
                 placeholder="Choose origin country"
                 searchPlaceholder="Search countries"
                 onValueChange={(originCountry) =>
