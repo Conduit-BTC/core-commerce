@@ -111,15 +111,16 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
   let purchaseClaim: CartPurchaseClaim | null = null
 
   setError(null)
-  setStep("signing")
+  // The send has started (the buttons say so); nothing asks the signer yet.
+  setStep("sending")
 
   try {
     // The Lightning address both flows record: the one read fresh first
     // (pay now's rule), when it confirms the profile within the cap
     // (BEST_EFFORT_LOOKUP_MS). A read that fails, times out or cannot
     // confirm it records the address the screen rendered, and the order goes
-    // on: order first needs none. The read runs beside the inbox setup.
-    const freshMerchantLud16 = withinRelayTimeLimit(
+    // on: order first needs none.
+    const merchantLud16 = await withinRelayTimeLimit(
       readFreshMerchantLud16(scope, selectedMerchant).then(
         (read) => (read.confirmed ? read.lud16 : renderedMerchantLud16),
         () => renderedMerchantLud16
@@ -127,13 +128,15 @@ export async function placeCheckoutOrder(scope: CheckoutScope): Promise<void> {
       () => renderedMerchantLud16,
       bestEffortLookupMs(scope)
     )
+    // Only then signing: the signer prompt shows once checkout is ready, not
+    // while it still reads the seller's profile.
+    setStep("signing")
     // Best effort: past the limit the order goes on without the inbox.
     await withinRelayTimeLimit(
       ensureBuyerPrivateInbox(),
       () => undefined,
       relayTimeoutMs
     )
-    const merchantLud16 = await freshMerchantLud16
     const freshPricingRate = await getFreshPricingRateInput(
       scope,
       checkoutItems

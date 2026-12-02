@@ -215,12 +215,14 @@ async function readOpenReceivedOrderBuyers(
 }
 
 /**
- * Keep the newest PROFILE_CACHE_LIMIT profiles by `cachedAt` (when the stored
- * kind-0 was last fetched or seen again) and delete the rest, in one
- * transaction. Never deleted: the signed-in account's profile, both parties
- * to every order lifecycle not completed or cancelled, and the buyer of
- * every open order the signed-in seller received. A deleted row's signed
- * kind-0 id and time stay in `profileFrontiers`.
+ * Keep PROFILE_CACHE_LIMIT profiles and delete the rest, in one transaction.
+ * Never deleted, and counted first: the signed-in account's profile, both
+ * parties to every order lifecycle not completed or cancelled, and the buyer
+ * of every open order the signed-in seller received. The rows left are the
+ * newest others by `cachedAt` (when the stored kind-0 was last fetched or
+ * seen again). A prune so ends at the limit, below PROFILE_CACHE_PRUNE_AT,
+ * unless the never-deleted rows alone pass the limit; then only they remain.
+ * A deleted row's signed kind-0 id and time stay in `profileFrontiers`.
  */
 async function pruneCachedProfiles(): Promise<void> {
   // Session, order and profile pubkeys are all lowercase hex.
@@ -240,12 +242,11 @@ async function pruneCachedProfiles(): Promise<void> {
     db.profileFrontiers,
     db.orderLifecycles,
     async () => {
-      const older = await db.profiles
+      const newestFirst = await db.profiles
         .orderBy("cachedAt")
         .reverse()
-        .offset(PROFILE_CACHE_LIMIT)
         .primaryKeys()
-      if (older.length === 0) return
+      if (newestFirst.length <= PROFILE_CACHE_LIMIT) return
       await db.orderLifecycles
         .where("phase")
         .noneOf(["completed", "cancelled"])
@@ -253,7 +254,14 @@ async function pruneCachedProfiles(): Promise<void> {
           kept.add(order.buyerPubkey)
           kept.add(order.merchantPubkey)
         })
-      const pruned = older.filter((pubkey) => !kept.has(pubkey))
+      // The kept rows take their places first; the newest others fill the
+      // rest of the limit.
+      let room =
+        PROFILE_CACHE_LIMIT -
+        newestFirst.filter((pubkey) => kept.has(pubkey)).length
+      const pruned = newestFirst.filter(
+        (pubkey) => !kept.has(pubkey) && room-- <= 0
+      )
       // The display data goes; the newest signed profile's id and time stay,
       // so an older profile a relay returns later is still refused.
       const { selected } = await readStoredProfiles(pruned)

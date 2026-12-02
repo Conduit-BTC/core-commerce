@@ -179,17 +179,64 @@ describe("the shipping-quote group wire form", () => {
     )
   })
 
-  it("PINNED: an allocation moved between the lines of a group is accepted; only the group's total is checked", () => {
+  it("an allocation moved between the lines of a group is refused: each line's share is re-derived from the quote (owner decision B; was accepted, only the group's total was checked)", () => {
     const sent = wire()
     sent.items[0]!.shippingAllocatedCostSats = 10
     sent.items[1]!.shippingAllocatedCostSats = 40
-    // The order and group totals are unchanged (50 sats); the split the
-    // quote gives (34/16) is not re-derived when the order is read.
-    const payload = read(JSON.stringify(sent)).payload as OrderSchema
-    expect(payload.items.map((item) => item.shippingAllocatedCostSats)).toEqual(
-      [10, 40, undefined]
+    // The order and group totals are unchanged (50 sats); the quote gives
+    // 34/16.
+    expect(refusal(JSON.stringify(sent))).toContain(
+      "Shipping quote group or destination does not match the order."
     )
-    expect(payload.shippingCostSats).toBe(50)
+    // The split checkout made reads as sent.
+    const payload = read(serializeOrderRumorContent(order))
+      .payload as OrderSchema
+    expect(payload.items.map((item) => item.shippingAllocatedCostSats)).toEqual(
+      [34, 16, undefined]
+    )
+  })
+
+  it("orders checkout prices for other quantities read back with the split checkout made (uneven remainders included)", async () => {
+    for (const [kettles, mugs] of [
+      [1, 1],
+      [1, 2],
+      [3, 1],
+      [4, 3],
+    ] as const) {
+      const items = await preparedPolicyCart([
+        {
+          listing: await policyListing({
+            dTag: "kettle",
+            price: 100,
+            format: "physical",
+            weightGrams: 300,
+          }),
+          quantity: kettles,
+        },
+        {
+          listing: await policyListing({
+            dTag: "mug",
+            price: 50,
+            format: "physical",
+            weightGrams: 200,
+          }),
+          quantity: mugs,
+        },
+      ])
+      const pricing = buildCheckoutPricingIntent(items, null)
+      if (pricing.status !== "ok") throw new Error(pricing.reason)
+      const placed = orderSchema.parse({
+        ...order,
+        items: pricing.items,
+        subtotal: pricing.totalSats,
+        shippingCostSats: pricing.shippingCost.totalSats,
+      })
+      const payload = read(serializeOrderRumorContent(placed))
+        .payload as OrderSchema
+      expect(
+        payload.items.map((item) => item.shippingAllocatedCostSats)
+      ).toEqual(pricing.items.map((item) => item.shippingAllocatedCostSats))
+    }
   })
 
   it("a group allocation that no longer adds up to the quote is refused", () => {

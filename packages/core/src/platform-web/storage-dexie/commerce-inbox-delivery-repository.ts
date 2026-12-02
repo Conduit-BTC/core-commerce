@@ -1,3 +1,4 @@
+import { PrivateDeliveryAlreadyStagedError } from "../../protocol/messaging/private-message-delivery"
 import { assertPrivateMessageSignerSessionCurrent } from "../../protocol/messaging/private-message-signer-session"
 import {
   assertInboxTransportDeliveryRow,
@@ -45,9 +46,7 @@ export function stagePrivateDeliveryTransaction(
       store.assertCurrent()
       const id = store.key(logicalId)
       if (await store.database.commerceInboxDeliveries.get(id))
-        throw new Error(
-          "Private message is already staged; retry the saved delivery"
-        )
+        throw new PrivateDeliveryAlreadyStagedError()
       await store.database.commerceInboxDeliveries.put({
         id,
         accountPubkey: store.principal,

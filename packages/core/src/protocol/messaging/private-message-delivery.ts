@@ -54,6 +54,19 @@ export class PrivateMessageRelayReadinessError extends Error {
   }
 }
 
+/**
+ * The exact message (the same rumor, so the same delivery row) is already
+ * staged on this device: another tab, or an earlier attempt, saved it and
+ * holds or held its delivery. Retrying the saved delivery sends it; staging
+ * it again would not.
+ */
+export class PrivateDeliveryAlreadyStagedError extends Error {
+  constructor() {
+    super("Private message is already staged; retry the saved delivery")
+    this.name = "PrivateDeliveryAlreadyStagedError"
+  }
+}
+
 export function privateMessageCounterparty(
   principal: string,
   recipients: readonly string[]

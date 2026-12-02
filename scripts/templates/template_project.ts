@@ -19,9 +19,10 @@
 //   dependency;
 // - templates/<id>/standalone on top: the files whose standalone form
 //   differs from the monorepo form (package.json, tsconfig.json,
-//   vite.config.ts, tailwind.config.js, src/vite-env.d.ts, .gitignore); its
-//   package.json gets the spec's package name and the template source's and
-//   the kit's dependencies.
+//   vite.config.ts, tailwind.config.js, src/vite-env.d.ts, .gitignore,
+//   bunfig.toml) and the project's lockfile (bun.lock, refreshed by
+//   `bun run template:lock`); its package.json gets the spec's package name
+//   and the template source's and the kit's dependencies.
 // The output directory must be outside the repository and absent or empty.
 // Core must be built first (bun run --filter @conduit/core build).
 import { execFileSync } from "node:child_process"
@@ -43,6 +44,8 @@ const CORE = "packages/core"
 const KIT_OUT = "src/ui"
 const CORE_OUT = "vendor/conduit-core"
 const LOCAL_RELAY = "scripts/dev/relay_bun.ts"
+/** The generated project's lockfile, kept in the template's standalone/. */
+export const LOCKFILE = "bun.lock"
 
 export interface TemplateSpec {
   /** Short name: create_<id>.ts, the check's project folder. */
@@ -193,8 +196,9 @@ function leftOut(path: Rel, rules: Array<[RegExp, string]>): string | null {
 
 function isText(path: string): boolean {
   return (
-    /\.(ts|tsx|js|mjs|cjs|json|css|html|md|svg|txt|webmanifest)$/.test(path) ||
-    /(^|\/)\.(env[^/]*|gitignore)$/.test(path)
+    /\.(ts|tsx|js|mjs|cjs|json|css|html|md|svg|txt|webmanifest|lock)$/.test(
+      path
+    ) || /(^|\/)\.(env[^/]*|gitignore)$/.test(path)
   )
 }
 
@@ -360,6 +364,38 @@ export function findVendorEscapes(project: string): string[] {
   if (existsSync(join(project, CORE_OUT, "src")))
     hits.push(`${CORE_OUT}/src exists`)
   return hits
+}
+
+/**
+ * The generated project's package.json: the standalone manifest with the
+ * spec's package name, and the dependencies of the standalone manifest (its
+ * scripts'), the kit and the template source (the last two win), with core
+ * as the vendored folder.
+ */
+export function standaloneManifest(
+  spec: TemplateSpec
+): Record<string, unknown> {
+  const sourceManifest = readJson(join(repo, spec.source, "package.json"))
+  const kitManifest = readJson(join(repo, "packages/ui/package.json"))
+  const typescript: Record<string, [string, string]> = {
+    "@typescript/native": ["typescript", "^7.0.2"],
+  }
+  const manifest: Record<string, unknown> = {
+    name: spec.packageName,
+    ...readJson(join(repo, spec.standalone, "package.json")),
+  }
+  manifest.dependencies = sortedRecord({
+    ...(manifest.dependencies as Record<string, string>),
+    ...withoutWorkspace(kitManifest.dependencies),
+    ...withoutWorkspace(sourceManifest.dependencies),
+    "@conduit/core": `file:./${CORE_OUT}`,
+  })
+  manifest.devDependencies = sortedRecord({
+    ...(manifest.devDependencies as Record<string, string>),
+    ...withoutWorkspace(kitManifest.devDependencies, typescript),
+    ...withoutWorkspace(sourceManifest.devDependencies, typescript),
+  })
+  return manifest
 }
 
 /** Parses `<output directory>` from the command line and generates `spec` there. */
@@ -529,34 +565,17 @@ export function createTemplate(spec: TemplateSpec, out: string): void {
   put(`${CORE_OUT}/package.json`, vendorText, "")
   count("core", vendorText)
 
-  // 4. The standalone forms on top; package.json gets the package name and
-  // the dependencies.
-  const sourceManifest = readJson(join(sourceRoot, "package.json"))
-  const kitManifest = readJson(join(repo, "packages/ui/package.json"))
-  const typescript: Record<string, [string, string]> = {
-    "@typescript/native": ["typescript", "^7.0.2"],
-  }
+  // 4. The standalone forms on top: package.json with the package name and
+  // the dependencies, and the lockfile those were checked with (bun.lock).
   const standaloneRoot = join(repo, spec.standalone)
   for (const file of standaloneFiles) {
     const source = join(standaloneRoot, file)
-    let text = isText(file) ? readFileSync(source, "utf8") : null
-    if (file === "package.json") {
-      const manifest = { name: spec.packageName, ...readJson(source) }
-      // The standalone manifest's own dependencies (its scripts') come
-      // first; the source's and the kit's versions win.
-      manifest.dependencies = sortedRecord({
-        ...(manifest.dependencies as Record<string, string>),
-        ...withoutWorkspace(kitManifest.dependencies),
-        ...withoutWorkspace(sourceManifest.dependencies),
-        "@conduit/core": `file:./${CORE_OUT}`,
-      })
-      manifest.devDependencies = sortedRecord({
-        ...(manifest.devDependencies as Record<string, string>),
-        ...withoutWorkspace(kitManifest.devDependencies, typescript),
-        ...withoutWorkspace(sourceManifest.devDependencies, typescript),
-      })
-      text = `${JSON.stringify(manifest, null, 2)}\n`
-    }
+    const text =
+      file === "package.json"
+        ? `${JSON.stringify(standaloneManifest(spec), null, 2)}\n`
+        : isText(file)
+          ? readFileSync(source, "utf8")
+          : null
     put(file, text, source)
     count("standalone", text)
   }
