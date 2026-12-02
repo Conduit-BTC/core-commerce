@@ -800,7 +800,7 @@ export async function observeOrderPublicZapReceipt(
       const receiptRecord =
         await dependencies.recordObservedOrderPaymentReceipt(orderId, {
           zapRequestId: lifecycle.zapRequestId,
-          zapReceiptId: receipt.id,
+          zapReceipt: receipt,
           proofDeliveryStatus,
           proofDeliveryClaimId,
         })

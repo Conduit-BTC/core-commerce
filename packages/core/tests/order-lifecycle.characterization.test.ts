@@ -24,7 +24,6 @@ import {
   claimOrderLifecyclePrivateFallbackPayment,
   claimOrderLifecycleUpdatedAddressPayment,
   claimOrderPaymentProofDelivery,
-  createOrderLifecycle,
   deriveOrderLifecyclePhase,
   fenceClaimedOrderLifecyclePaymentAuthority,
   getOrderLifecycle,
@@ -60,6 +59,7 @@ import {
   bolt11PaymentSecretField,
   makeSignedBolt11Fixture,
 } from "../../../tests/support/signed-bolt11-fixture"
+import { makeZapReceiptFixture } from "../../../tests/support/zap-receipt-fixture"
 
 const testDb = new ConduitDB(`order-lifecycle-${crypto.randomUUID()}`, {
   indexedDB,
@@ -212,53 +212,14 @@ function attemptFor(
   }
 }
 
-/** What checkout passes to createOrderLifecycle: no phase, no timestamps. */
-function creationInput(
-  record: OrderLifecycle
-): Omit<OrderLifecycle, "phase" | "createdAt" | "updatedAt"> {
-  const input: Partial<OrderLifecycle> = { ...record }
-  delete input.phase
-  delete input.createdAt
-  delete input.updatedAt
-  return input as Omit<OrderLifecycle, "phase" | "createdAt" | "updatedAt">
-}
-
-describe("creating a lifecycle record", () => {
-  it("stores the record with a derived phase and timestamps", async () => {
-    const before = Date.now()
-    const input = creationInput(await seed({ orderId: "unused-template" }))
-    const created = await createOrderLifecycle({
-      ...input,
-      orderId: "create-1",
-      orderDeliveryStatus: "pending",
-    })
-    expect(created.phase).toBe("pending")
-    expect(created.createdAt).toBeGreaterThanOrEqual(before)
-    expect(created.updatedAt).toBe(created.createdAt)
-    expect(await getOrderLifecycle("create-1")).toEqual(created)
+describe("a lifecycle record", () => {
+  // Money-path batch 35: createOrderLifecycle, which replaced a whole record
+  // (paid state and proof included) and only tests called, is gone; checkout
+  // stages the record through the relay delivery repository.
+  it("reads a stored record by order id", async () => {
+    const lifecycle = await seed()
+    expect(await getOrderLifecycle(lifecycle.orderId)).toEqual(lifecycle)
     expect(await getOrderLifecycle("create-none")).toBeUndefined()
-  })
-
-  it("PINNED: creating again for the same order id replaces the whole record, including a paid state and its proof", async () => {
-    const paid = await seed({
-      paymentStatus: "paid",
-      invoiceStatus: "received",
-      preimage: PREIMAGE,
-      invoice: "lnbc-old",
-    })
-    const input = creationInput(paid)
-    await createOrderLifecycle({
-      ...input,
-      paymentStatus: "not_started",
-      invoiceStatus: "not_requested",
-      preimage: undefined,
-      invoice: undefined,
-    })
-    const after = await stored(paid.orderId)
-    expect(after?.paymentStatus).toBe("not_started")
-    expect(after?.preimage).toBeUndefined()
-    // createdAt is also reset unless the caller passes it.
-    expect(after?.createdAt).not.toBe(paid.createdAt)
   })
 
   it("derives the phase from the status fields", () => {
@@ -298,14 +259,23 @@ describe("creating a lifecycle record", () => {
     expect(
       deriveOrderLifecyclePhase({ ...base, paymentStatus: "failed" })
     ).toBe("failed")
-    // A failed payment on a delivered order is still "in progress".
+    // Money-path batch 35: a failed payment on a delivered order is "failed"
+    // (was "in_progress"), with or without an invoice; nothing moved.
     expect(
       deriveOrderLifecyclePhase({
         ...base,
         orderDeliveryStatus: "sent",
         paymentStatus: "failed",
       })
-    ).toBe("in_progress")
+    ).toBe("failed")
+    expect(
+      deriveOrderLifecyclePhase({
+        ...base,
+        orderDeliveryStatus: "sent",
+        invoiceStatus: "received",
+        paymentStatus: "failed",
+      })
+    ).toBe("failed")
     // Ambiguous and manual_required on an undelivered order fall to "pending".
     expect(
       deriveOrderLifecyclePhase({ ...base, paymentStatus: "ambiguous" })
@@ -458,10 +428,18 @@ describe("claiming a payment attempt", () => {
     )
   })
 
-  it("PINNED: an order stored without a payment target can never be claimed (always snapshot_mismatch)", async () => {
+  it("an order stored without a payment target is not claimed against a guessed one (snapshot_mismatch) until the buyer's choice is saved, as the retry action does first", async () => {
     const lifecycle = await seed({ paymentTarget: undefined })
     const result = await claimOrderLifecyclePayment(claimInput(lifecycle))
     expect(result.status).toBe("snapshot_mismatch")
+    // retryBuyerOrderPayment saves the chosen target before it claims.
+    expect(
+      (await replaceOrderPaymentTarget(lifecycle.orderId, { type: "manual" }))
+        .status
+    ).toBe("updated")
+    expect(
+      (await claimOrderLifecyclePayment(claimInput(lifecycle))).status
+    ).toBe("claimed")
   })
 
   it("reports missing, rejects an empty claim id, and honours a late shouldContinue veto", async () => {
@@ -629,6 +607,7 @@ describe("writes fenced by the claim (patchClaimedOrderLifecyclePayment)", () =>
       paymentClaimId: undefined,
       invoiceStatus: "received",
       paymentStatus: "paid",
+      invoice: invoiceFixture().invoice,
       preimage: PREIMAGE,
     })
     const paid = await stored(lifecycle.orderId)
@@ -653,7 +632,10 @@ describe("writes fenced by the claim (patchClaimedOrderLifecyclePayment)", () =>
     await patchClaimedOrderLifecyclePayment(lifecycle.orderId, "claim-1", {
       paymentStatus: "paid",
       proofDeliveryStatus: "sent",
+      invoice: invoiceFixture().invoice,
+      preimage: PREIMAGE,
     })
+    expect((await stored(lifecycle.orderId))?.paymentStatus).toBe("paid")
     expect(
       (
         await patchClaimedOrderLifecyclePayment(lifecycle.orderId, "claim-1", {
@@ -678,18 +660,41 @@ describe("writes fenced by the claim (patchClaimedOrderLifecyclePayment)", () =>
     ).toBe("patched")
   })
 
-  it("PINNED: the fence does not require proof; the claim owner can mark an order paid with no invoice and no preimage", async () => {
+  it("money-path batch 35: the claim owner marks paid only with an invoice and the wallet's secret (was: with neither)", async () => {
+    const { invoice } = invoiceFixture()
+    for (const patch of [
+      { paymentClaimId: undefined, paymentStatus: "paid" },
+      { paymentStatus: "paid", invoice },
+      { paymentStatus: "paid", preimage: PREIMAGE },
+      { paymentStatus: "paid", invoice, preimage: "" },
+    ] as const) {
+      const lifecycle = await claimed()
+      const before = await stored(lifecycle.orderId)
+      const result = await patchClaimedOrderLifecyclePayment(
+        lifecycle.orderId,
+        "claim-1",
+        patch
+      )
+      expect(result.status).toBe("claim_mismatch")
+      expect(await stored(lifecycle.orderId)).toEqual(before)
+    }
+    // The invoice recorded at the hand-off counts; the secret need not check
+    // against it here (a wallet that returns another value still paid).
     const lifecycle = await claimed()
-    const result = await patchClaimedOrderLifecyclePayment(
-      lifecycle.orderId,
-      "claim-1",
-      { paymentClaimId: undefined, paymentStatus: "paid" }
-    )
-    expect(result.status).toBe("patched")
-    const saved = await stored(lifecycle.orderId)
-    expect(saved?.paymentStatus).toBe("paid")
-    expect(saved?.invoice).toBeUndefined()
-    expect(saved?.preimage).toBeUndefined()
+    await patchClaimedOrderLifecyclePayment(lifecycle.orderId, "claim-1", {
+      invoiceStatus: "received",
+      paymentStatus: "paying",
+      invoice,
+    })
+    expect(
+      (
+        await patchClaimedOrderLifecyclePayment(lifecycle.orderId, "claim-1", {
+          paymentStatus: "paid",
+          preimage: "not-a-preimage",
+        })
+      ).status
+    ).toBe("patched")
+    expect((await stored(lifecycle.orderId))?.paymentStatus).toBe("paid")
   })
 
   it("records a failed result, releases the claim, and the order can then be claimed again with a clean slate", async () => {
@@ -716,8 +721,9 @@ describe("writes fenced by the claim (patchClaimedOrderLifecyclePayment)", () =>
     expect(saved?.invoiceStatus).toBe("failed")
     expect(saved?.lastError).toBe("Wallet rejected the payment.")
     expect(saved?.paymentClaimId).toBeUndefined()
-    // A failed payment on a delivered order keeps the "in_progress" bucket.
-    expect(saved?.phase).toBe("in_progress")
+    // Money-path batch 35: a failed payment on a delivered order reads
+    // "failed" (was "in_progress").
+    expect(saved?.phase).toBe("failed")
     // The failed write itself leaves the old invoice on the record.
     expect(saved?.invoice).toBe(invoice)
 
@@ -790,7 +796,10 @@ describe("writes fenced by the claim (patchClaimedOrderLifecyclePayment)", () =>
     ).toBe("claim_mismatch")
     await patchClaimedOrderLifecyclePayment(lifecycle.orderId, "claim-1", {
       paymentStatus: "paid",
+      invoice: invoiceFixture().invoice,
+      preimage: PREIMAGE,
     })
+    expect((await stored(lifecycle.orderId))?.paymentStatus).toBe("paid")
     expect(
       (
         await fenceClaimedOrderLifecyclePaymentAuthority(
@@ -999,7 +1008,7 @@ describe("reconciling after a reload (reconcileInterruptedOrderPayment)", () => 
     expect((await stored(lifecycle.orderId))?.paymentStatus).toBe("paid")
   })
 
-  it("PINNED: an attempt row without proof blocks the 'never reached the wallet' recovery, and the stale claim id is left on the order", async () => {
+  it("an attempt row without proof blocks the 'never reached the wallet' recovery; money-path batch 35: the expired claim is released (was: kept), and the order still cannot be claimed", async () => {
     const lifecycle = await claimed()
     await testDb.paymentAttempts.put(attemptFor(lifecycle))
     await expireLease(lifecycle.orderId)
@@ -1009,8 +1018,12 @@ describe("reconciling after a reload (reconcileInterruptedOrderPayment)", () => 
     )
     expect(result.status).toBe("not_interrupted")
     const saved = await stored(lifecycle.orderId)
-    expect(saved?.paymentClaimId).toBe("claim-1")
-    // With the claim id still present, nothing can claim the order.
+    expect(result.lifecycle).toEqual(saved!)
+    expect(saved?.paymentClaimId).toBeUndefined()
+    expect(saved?.paymentClaimLeaseExpiresAt).toBeUndefined()
+    expect(saved?.invoiceStatus).toBe("requesting")
+    expect(saved?.paymentStatus).toBe("not_started")
+    // The status, not a stale claim, keeps the order from being claimed.
     expect(
       (
         await claimOrderLifecyclePayment(
@@ -1020,13 +1033,24 @@ describe("reconciling after a reload (reconcileInterruptedOrderPayment)", () => 
     ).toBe("unsafe_state")
   })
 
-  it("PINNED: a claimed order already showing a terminal status keeps its stale claim id after reconciliation (not_interrupted)", async () => {
-    for (const patch of [
-      { paymentStatus: "failed", invoiceStatus: "failed" },
-      { paymentStatus: "manual_required", invoiceStatus: "manual_required" },
-      { paymentStatus: "ambiguous", invoiceStatus: "received" },
-      { paymentStatus: "paid", invoiceStatus: "received" },
-    ] as Array<Partial<OrderLifecycle>>) {
+  it("money-path batch 35: a claimed order already showing a terminal status keeps its status and loses its expired claim (was: the stale claim id was kept, blocking the order)", async () => {
+    for (const [patch, claimable] of [
+      [{ paymentStatus: "failed", invoiceStatus: "failed" }, "admissible"],
+      [
+        { paymentStatus: "manual_required", invoiceStatus: "manual_required" },
+        "unsafe_state",
+      ],
+      [
+        { paymentStatus: "ambiguous", invoiceStatus: "received" },
+        "unsafe_state",
+      ],
+      [{ paymentStatus: "paid", invoiceStatus: "received" }, "unsafe_state"],
+    ] as Array<
+      [
+        Partial<OrderLifecycle>,
+        ReturnType<typeof getOrderLifecyclePaymentAdmission>,
+      ]
+    >) {
       const lifecycle = await claimed()
       await testDb.orderLifecycles.update(lifecycle.orderId, patch)
       await expireLease(lifecycle.orderId)
@@ -1035,18 +1059,37 @@ describe("reconciling after a reload (reconcileInterruptedOrderPayment)", () => 
         "claim-1"
       )
       expect(result.status).toBe("not_interrupted")
-      expect((await stored(lifecycle.orderId))?.paymentClaimId).toBe("claim-1")
+      const saved = await stored(lifecycle.orderId)
+      expect(saved?.paymentClaimId).toBeUndefined()
+      expect(saved?.paymentStatus).toBe(patch.paymentStatus!)
+      expect(saved?.invoiceStatus).toBe(patch.invoiceStatus!)
+      expect(
+        getOrderLifecyclePaymentAdmission(
+          saved,
+          claimInput(lifecycle, { paymentClaimId: "claim-2" })
+        )
+      ).toBe(claimable)
     }
   })
 
-  it("PINNED: a claim with no lease timestamp is treated as expired immediately", async () => {
-    const lifecycle = await seed({
+  it("money-path batch 35: a claim with no lease timestamp lasts one lease from the record's last write (was: expired immediately)", async () => {
+    const recent = await seed({
       paymentClaimId: "claim-1",
       invoiceStatus: "requesting",
+      updatedAt: Date.now(),
     })
     expect(
-      (await reconcileInterruptedOrderPayment(lifecycle.orderId, "claim-1"))
-        .status
+      (await reconcileInterruptedOrderPayment(recent.orderId, "claim-1")).status
+    ).toBe("claim_active")
+    expect((await stored(recent.orderId))?.paymentClaimId).toBe("claim-1")
+
+    const old = await seed({
+      paymentClaimId: "claim-1",
+      invoiceStatus: "requesting",
+      updatedAt: Date.now() - ORDER_PAYMENT_CLAIM_LEASE_MS - 1,
+    })
+    expect(
+      (await reconcileInterruptedOrderPayment(old.orderId, "claim-1")).status
     ).toBe("recovered_before_payment")
   })
 
@@ -1068,6 +1111,12 @@ describe("recovery after the wallet reported success", () => {
     const lifecycle = await seed()
     await claimOrderLifecyclePayment(claimInput(lifecycle))
     const { invoice, paymentHash } = invoiceFixture()
+    // The claim records the invoice before it goes to the wallet.
+    await patchClaimedOrderLifecyclePayment(lifecycle.orderId, "claim-1", {
+      invoiceStatus: "received",
+      paymentStatus: "paying",
+      invoice,
+    })
     const result = await recordOrderPaymentWalletSuccessRecovery(
       lifecycle.orderId,
       {
@@ -1088,28 +1137,75 @@ describe("recovery after the wallet reported success", () => {
     expect(saved?.proofDeliveryStatus).toBe("retry_needed")
   })
 
-  it("PINNED: it is not fenced by claim or state; it marks any order paid, including a cancelled one or one never claimed", async () => {
-    const lifecycle = await seed({ phase: "cancelled" })
-    const result = await recordOrderPaymentWalletSuccessRecovery(
-      lifecycle.orderId,
-      { proofDeliveryStatus: "retry_needed", invoice: "x", preimage: "y" }
-    )
-    expect(result.status).toBe("recorded")
-    const saved = await stored(lifecycle.orderId)
-    expect(saved?.paymentStatus).toBe("paid")
-    expect(saved?.phase).toBe("cancelled")
+  it("money-path batch 35: it counts only for the invoice the order handed to the wallet, with a secret (was: any order, any strings)", async () => {
+    const { invoice, paymentHash } = invoiceFixture()
+    const other = invoiceFixture(8).invoice
+    for (const [overrides, input] of [
+      // Never claimed, no invoice recorded.
+      [{}, { invoice, preimage: PREIMAGE }],
+      // Another invoice recorded.
+      [{ invoice: other }, { invoice, preimage: PREIMAGE }],
+      // No secret from the wallet.
+      [{ invoice }, { invoice, preimage: "" }],
+      [{ invoice }, { invoice: "", preimage: PREIMAGE }],
+    ] as Array<
+      [Partial<OrderLifecycle>, { invoice: string; preimage: string }]
+    >) {
+      const lifecycle = await seed(overrides)
+      const result = await recordOrderPaymentWalletSuccessRecovery(
+        lifecycle.orderId,
+        { proofDeliveryStatus: "retry_needed", paymentHash, ...input }
+      )
+      expect(result.status).toBe("preserved")
+      expect(await stored(lifecycle.orderId)).toEqual(lifecycle)
+    }
+  })
+
+  it("money-path batch 35: with that invoice it needs no claim and no state: an unclear, unclaimed or cancelled order the wallet paid is recorded paid", async () => {
+    const { invoice, paymentHash } = invoiceFixture()
+    for (const overrides of [
+      // Browser recovery released the claim and held the attempt as unclear.
+      {
+        invoiceStatus: "received",
+        paymentStatus: "ambiguous",
+        invoice,
+        lastError: ORDER_PAYMENT_INTERRUPTED_AFTER_WALLET_ERROR,
+      },
+      { phase: "cancelled", invoiceStatus: "received", invoice },
+    ] as Array<Partial<OrderLifecycle>>) {
+      const lifecycle = await seed(overrides)
+      const result = await recordOrderPaymentWalletSuccessRecovery(
+        lifecycle.orderId,
+        {
+          proofDeliveryStatus: "retry_needed",
+          invoice,
+          paymentHash,
+          preimage: PREIMAGE,
+        }
+      )
+      expect(result.status).toBe("recorded")
+      const saved = await stored(lifecycle.orderId)
+      expect(saved?.paymentStatus).toBe("paid")
+      expect(saved?.phase).toBe(overrides.phase ?? "in_progress")
+    }
   })
 
   it("never downgrades a sent proof and reports missing for an unknown order", async () => {
+    const { invoice } = invoiceFixture()
     const lifecycle = await seed({
       paymentStatus: "paid",
       proofDeliveryStatus: "sent",
+      invoice,
     })
-    await recordOrderPaymentWalletSuccessRecovery(lifecycle.orderId, {
-      proofDeliveryStatus: "retry_needed",
-      invoice: "x",
-      preimage: "y",
-    })
+    expect(
+      (
+        await recordOrderPaymentWalletSuccessRecovery(lifecycle.orderId, {
+          proofDeliveryStatus: "retry_needed",
+          invoice,
+          preimage: "y",
+        })
+      ).status
+    ).toBe("recorded")
     expect((await stored(lifecycle.orderId))?.proofDeliveryStatus).toBe("sent")
     expect(
       await recordOrderPaymentWalletSuccessRecovery("no-such-order", {
@@ -1177,15 +1273,21 @@ describe("payment proof delivery", () => {
     )
   })
 
-  it("PINNED: claiming proof delivery does not check that the order is paid", async () => {
-    const lifecycle = await seed()
-    expect(
-      (await claimOrderPaymentProofDelivery(lifecycle.orderId, "proof-a"))
-        .status
-    ).toBe("claimed")
-    const saved = await stored(lifecycle.orderId)
-    expect(saved?.proofDeliveryStatus).toBe("pending")
-    expect(saved?.paymentStatus).toBe("not_started")
+  it("money-path batch 35: claiming proof delivery needs a paid order (was: any order)", async () => {
+    for (const paymentStatus of [
+      "not_started",
+      "paying",
+      "manual_required",
+      "ambiguous",
+      "failed",
+    ] as const) {
+      const lifecycle = await seed({ paymentStatus })
+      expect(
+        (await claimOrderPaymentProofDelivery(lifecycle.orderId, "proof-a"))
+          .status
+      ).toBe("preserved")
+      expect(await stored(lifecycle.orderId)).toEqual(lifecycle)
+    }
   })
 
   it("recording 'sent' clears the proof claim and is final", async () => {
@@ -1322,6 +1424,8 @@ describe("payment proof delivery", () => {
 })
 
 describe("zap receipt observation", () => {
+  const zap = makeZapReceiptFixture(merchant)
+  const zapRequestId = zap.record.zapRequestId
   const waiting = (overrides: Partial<OrderLifecycle> = {}) =>
     seed({
       checkoutMode: "public_zap",
@@ -1331,16 +1435,15 @@ describe("zap receipt observation", () => {
       invoiceStatus: "received",
       paymentStatus: "paying",
       zapReceiptStatus: "waiting",
-      zapRequestId: "zap-request-1",
-      invoice: "lnbc-zap",
+      ...zap.record,
       ...overrides,
     })
 
-  it("PINNED: a receipt id for the matching zap request marks the order paid and takes the claim away from its owner; the receipt itself is not inspected here", async () => {
+  it("a valid receipt for the matching zap request marks the order paid and takes the claim away from its owner", async () => {
     const lifecycle = await waiting()
     const result = await recordObservedOrderPaymentReceipt(lifecycle.orderId, {
-      zapRequestId: "zap-request-1",
-      zapReceiptId: "receipt-1",
+      zapRequestId,
+      zapReceipt: zap.receipt,
       proofDeliveryStatus: "pending",
       proofDeliveryClaimId: "proof-a",
     })
@@ -1350,21 +1453,48 @@ describe("zap receipt observation", () => {
     const saved = await stored(lifecycle.orderId)
     expect(saved?.paymentStatus).toBe("paid")
     expect(saved?.zapReceiptStatus).toBe("observed")
-    expect(saved?.zapReceiptId).toBe("receipt-1")
+    expect(saved?.zapReceiptId).toBe(zap.receipt.id)
     expect(saved?.paymentClaimId).toBeUndefined()
     expect(saved?.proofDeliveryStatus).toBe("pending")
     expect(saved?.proofDeliveryClaimId).toBe("proof-a")
     expect(saved?.preimage).toBeUndefined()
   })
 
+  it("money-path batch 35: the receipt itself is checked against the record (was: a matching zap request id alone marked paid)", async () => {
+    const otherSigner = makeZapReceiptFixture(
+      merchant,
+      new Uint8Array(32).fill(9)
+    )
+    const cases: Array<[Partial<OrderLifecycle>, typeof zap.receipt]> = [
+      // Signed by a key other than the LNURL server's.
+      [{}, otherSigner.receipt],
+      // A tampered receipt (its signature no longer checks).
+      [{}, { ...zap.receipt, created_at: zap.receipt.created_at + 1 }],
+      // The record's amount or invoice is not the receipt's.
+      [{ totalMsats: 100_000 }, zap.receipt],
+      [{ invoice: invoiceFixture().invoice }, zap.receipt],
+      // No public receipt context on the record.
+      [{ zapLnurl: undefined }, zap.receipt],
+    ]
+    for (const [overrides, zapReceipt] of cases) {
+      const lifecycle = await waiting(overrides)
+      const result = await recordObservedOrderPaymentReceipt(
+        lifecycle.orderId,
+        { zapRequestId, zapReceipt, proofDeliveryStatus: "sent" }
+      )
+      expect(result.status).toBe("receipt_mismatch")
+      expect(await stored(lifecycle.orderId)).toEqual(lifecycle)
+    }
+  })
+
   it("refuses a receipt for a different or empty zap request", async () => {
     const lifecycle = await waiting()
-    for (const zapRequestId of ["zap-request-2", ""]) {
+    for (const requestId of ["zap-request-2", ""]) {
       expect(
         (
           await recordObservedOrderPaymentReceipt(lifecycle.orderId, {
-            zapRequestId,
-            zapReceiptId: "receipt-1",
+            zapRequestId: requestId,
+            zapReceipt: zap.receipt,
             proofDeliveryStatus: "sent",
           })
         ).status
@@ -1376,8 +1506,8 @@ describe("zap receipt observation", () => {
   it("without a proof claim id the proof is queued for retry", async () => {
     const lifecycle = await waiting()
     const result = await recordObservedOrderPaymentReceipt(lifecycle.orderId, {
-      zapRequestId: "zap-request-1",
-      zapReceiptId: "receipt-1",
+      zapRequestId,
+      zapReceipt: zap.receipt,
       proofDeliveryStatus: "pending",
     })
     if (result.status !== "recorded") throw new Error("unreachable")
@@ -1391,7 +1521,7 @@ describe("zap receipt observation", () => {
     const unpaid = await waiting()
     const result = await recordOrderPaymentReceiptTimeout(
       unpaid.orderId,
-      "zap-request-1"
+      zapRequestId
     )
     expect(result.status).toBe("recorded")
     let saved = await stored(unpaid.orderId)
@@ -1403,7 +1533,7 @@ describe("zap receipt observation", () => {
     expect(saved?.paymentClaimId).toBe("claim-1")
 
     const paid = await waiting({ paymentStatus: "paid", preimage: PREIMAGE })
-    await recordOrderPaymentReceiptTimeout(paid.orderId, "zap-request-1")
+    await recordOrderPaymentReceiptTimeout(paid.orderId, zapRequestId)
     saved = await stored(paid.orderId)
     expect(saved?.paymentStatus).toBe("paid")
     expect(saved?.zapReceiptStatus).toBe("receipt_not_observed")
@@ -1416,18 +1546,15 @@ describe("zap receipt observation", () => {
   it("a timeout after the receipt was observed changes nothing", async () => {
     const lifecycle = await waiting()
     await recordObservedOrderPaymentReceipt(lifecycle.orderId, {
-      zapRequestId: "zap-request-1",
-      zapReceiptId: "receipt-1",
+      zapRequestId,
+      zapReceipt: zap.receipt,
       proofDeliveryStatus: "sent",
     })
     const observed = await stored(lifecycle.orderId)
+    expect(observed?.zapReceiptStatus).toBe("observed")
     expect(
-      (
-        await recordOrderPaymentReceiptTimeout(
-          lifecycle.orderId,
-          "zap-request-1"
-        )
-      ).status
+      (await recordOrderPaymentReceiptTimeout(lifecycle.orderId, zapRequestId))
+        .status
     ).toBe("preserved")
     expect(await stored(lifecycle.orderId)).toEqual(observed)
   })
@@ -1559,15 +1686,36 @@ describe("manual and merchant-invoice payments", () => {
     expect(await stored(lifecycle.orderId)).toEqual(first)
   })
 
-  it("PINNED: with a stored manual invoice, any string is accepted as the invoice; the claim does not validate it", async () => {
-    const lifecycle = await seed({
+  it("money-path batch 35: a stored manual invoice must be a real invoice for the order's total whose hash is the one recorded (was: any string)", async () => {
+    const manual = {
       invoiceStatus: "manual_required",
       paymentStatus: "manual_required",
-      invoice: "not-an-invoice",
+    } as const
+    for (const overrides of [
+      { invoice: "not-an-invoice" },
+      // For another amount.
+      {
+        invoice: invoiceFixture().invoice,
+        totalMsats: 200_000,
+        totalSats: 200,
+      },
+      // Not the payment hash recorded with it.
+      { invoice: invoiceFixture().invoice, paymentHash: "e".repeat(64) },
+    ] as Array<Partial<OrderLifecycle>>) {
+      const lifecycle = await seed({ ...manual, ...overrides })
+      expect(
+        (await claimExternalOrderPaymentProof(lifecycle.orderId, "proof-a"))
+          .status
+      ).toBe("preserved")
+      expect(await stored(lifecycle.orderId)).toEqual(lifecycle)
+    }
+    // Expired is fine: a report has no expiry limit.
+    const expired = await seed({
+      ...manual,
+      invoice: invoiceFixture(7, 1_600_000_000).invoice,
     })
     expect(
-      (await claimExternalOrderPaymentProof(lifecycle.orderId, "proof-a"))
-        .status
+      (await claimExternalOrderPaymentProof(expired.orderId, "proof-a")).status
     ).toBe("claimed")
   })
 
@@ -1769,17 +1917,20 @@ describe("changing where or how to pay before any payment could have moved", () 
     ).toEqual({ status: "missing", lifecycle: null })
   })
 
-  it("PINNED: replacing the target is allowed while another document holds a payment claim, if the order's status still reads failed", async () => {
+  it("money-path batch 35: replacing the target is refused while a payment claim is held, even if the status reads failed (was: allowed)", async () => {
     const lifecycle = await seed({
       paymentStatus: "failed",
       invoiceStatus: "failed",
       paymentClaimId: "claim-1",
       paymentClaimLeaseExpiresAt: Date.now() + 10_000,
+      walletPaymentAttemptId: "11111111-1111-4111-8111-111111111111",
+      paymentTarget: { type: "wallet", walletId: "w-1", providerId: "nwc" },
     })
     expect(
       (await replaceOrderPaymentTarget(lifecycle.orderId, { type: "webln" }))
         .status
-    ).toBe("updated")
+    ).toBe("unsafe_state")
+    expect(await stored(lifecycle.orderId)).toEqual(lifecycle)
   })
 
   it("records a preparation failure without ever holding a claim", async () => {
@@ -2003,7 +2154,7 @@ describe("legacy rows without a claim token", () => {
     )
   })
 
-  it("PINNED: a legacy row marked paid with a pending proof but no invoice is turned back into a failed, payable order", async () => {
+  it("money-path batch 35: a legacy row marked paid with a pending proof but no invoice stays paid and is never payable again (was: turned back into a failed, payable order)", async () => {
     const lifecycle = await seed({
       paymentStatus: "paid",
       invoiceStatus: "received",
@@ -2013,58 +2164,107 @@ describe("legacy rows without a claim token", () => {
     const result = await reconcileLegacyInterruptedOrderPayment(
       lifecycle.orderId
     )
-    expect(result.status).toBe("recovered_before_payment")
+    expect(result.status).toBe("restored_paid")
     const saved = await stored(lifecycle.orderId)
-    expect(saved?.paymentStatus).toBe("failed")
+    expect(saved?.paymentStatus).toBe("paid")
+    expect(saved?.proofDeliveryStatus).toBe("retry_needed")
     expect(getOrderLifecyclePaymentAdmission(saved, claimInput(saved!))).toBe(
-      "admissible"
+      "unsafe_state"
     )
+
+    // A public zap marked paid with no invoice and no receipt is held as
+    // unclear, not made payable either.
+    const zap = await seed({
+      checkoutMode: "public_zap",
+      publicZapSigner: "shopper",
+      paymentStatus: "paid",
+      invoiceStatus: "received",
+      proofDeliveryStatus: "pending",
+      updatedAt: stale,
+    })
+    expect(
+      (await reconcileLegacyInterruptedOrderPayment(zap.orderId)).status
+    ).toBe("marked_ambiguous")
+    expect((await stored(zap.orderId))?.paymentStatus).toBe("ambiguous")
+  })
+
+  it("money-path batch 35: restoring a legacy row from a saved attempt keeps the attempt's zap receipt (was: dropped)", async () => {
+    const { invoice, paymentHash } = invoiceFixture()
+    const lifecycle = await seed({
+      checkoutMode: "public_zap",
+      publicZapSigner: "shopper",
+      paymentStatus: "paying",
+      invoiceStatus: "received",
+      zapReceiptStatus: "waiting",
+      invoice,
+      zapRequestId: "f".repeat(64),
+      updatedAt: stale,
+    })
+    await testDb.paymentAttempts.put(
+      attemptFor(lifecycle, {
+        invoice,
+        paymentHash,
+        zapRequestId: "f".repeat(64),
+        zapReceiptId: "d".repeat(64),
+      })
+    )
+    expect(
+      (await reconcileLegacyInterruptedOrderPayment(lifecycle.orderId)).status
+    ).toBe("restored_paid")
+    const saved = await stored(lifecycle.orderId)
+    expect(saved?.paymentStatus).toBe("paid")
+    expect(saved?.zapReceiptId).toBe("d".repeat(64))
+    expect(saved?.zapReceiptStatus).toBe("observed")
   })
 })
 
 describe("unfenced writes and housekeeping", () => {
-  it("PINNED: patchOrderLifecycle has no fence at all; it can mark an order paid, or turn a paid order back into a failed one", async () => {
+  it("money-path batch 35: patchOrderLifecycle writes only the recovery marker and the delivery notice; it can no longer mark paid or turn paid into failed (was: any field)", async () => {
     const lifecycle = await seed()
+    // @ts-expect-error payment state is not a patchable field
     await patchOrderLifecycle(lifecycle.orderId, { paymentStatus: "paid" })
-    expect((await stored(lifecycle.orderId))?.paymentStatus).toBe("paid")
-    await patchOrderLifecycle(lifecycle.orderId, {
+    expect((await stored(lifecycle.orderId))?.paymentStatus).toBe("not_started")
+
+    const paid = await seed({
+      paymentStatus: "paid",
+      invoiceStatus: "received",
+      checkoutRecoveryPending: true,
+    })
+    const patched = await patchOrderLifecycle(paid.orderId, {
+      checkoutRecoveryPending: false,
+      deliveryNotice: "Sent to 2 relays.",
       paymentStatus: "failed",
       invoiceStatus: "failed",
-    })
-    const saved = await stored(lifecycle.orderId)
-    expect(saved?.paymentStatus).toBe("failed")
-    expect(getOrderLifecyclePaymentAdmission(saved, claimInput(saved!))).toBe(
-      "admissible"
-    )
+      paymentClaimId: "claim-x",
+      phase: "completed",
+    } as Parameters<typeof patchOrderLifecycle>[1])
+    const saved = await stored(paid.orderId)
+    expect(patched).toEqual(saved!)
+    expect(saved?.paymentStatus).toBe("paid")
+    expect(saved?.invoiceStatus).toBe("received")
+    expect(saved?.paymentClaimId).toBeUndefined()
+    expect(saved?.phase).toBe("in_progress")
+    expect(saved?.checkoutRecoveryPending).toBe(false)
+    expect(saved?.deliveryNotice).toBe("Sent to 2 relays.")
+    expect(saved?.createdAt).toBe(paid.createdAt)
   })
 
-  it("PINNED: patchOrderLifecycle reads and writes outside a transaction, so two overlapping patches lose one update", async () => {
+  it("money-path batch 35: patchOrderLifecycle runs in one transaction, so an overlapping payment claim or patch is not lost (was: one update lost)", async () => {
     const lifecycle = await seed()
     await Promise.all([
-      patchOrderLifecycle(lifecycle.orderId, { lastError: "first" }),
-      patchOrderLifecycle(lifecycle.orderId, { deliveryNotice: "second" }),
+      patchOrderLifecycle(lifecycle.orderId, { deliveryNotice: "first" }),
+      claimOrderLifecyclePayment(claimInput(lifecycle)),
+      patchOrderLifecycle(lifecycle.orderId, {
+        checkoutRecoveryPending: false,
+      }),
     ])
     const saved = await stored(lifecycle.orderId)
+    expect(saved?.deliveryNotice).toBe("first")
+    expect(saved?.checkoutRecoveryPending).toBe(false)
+    expect(saved?.paymentClaimId).toBe("claim-1")
+    expect(saved?.invoiceStatus).toBe("requesting")
     expect(
-      [saved?.lastError, saved?.deliveryNotice].filter(Boolean)
-    ).toHaveLength(1)
-  })
-
-  it("patchOrderLifecycle recomputes the phase, stamps completedAt once, keeps orderId and createdAt, and ignores unknown orders", async () => {
-    const lifecycle = await seed()
-    const completed = await patchOrderLifecycle(lifecycle.orderId, {
-      phase: "completed",
-    })
-    expect(completed?.phase).toBe("completed")
-    expect(completed?.completedAt).toBe(completed?.updatedAt)
-    const again = await patchOrderLifecycle(lifecycle.orderId, {
-      paymentStatus: "failed",
-    })
-    expect(again?.phase).toBe("completed")
-    expect(again?.completedAt).toBe(completed?.completedAt)
-    expect(again?.createdAt).toBe(lifecycle.createdAt)
-    expect(
-      await patchOrderLifecycle("no-such-order", { lastError: "x" })
+      await patchOrderLifecycle("no-such-order", { deliveryNotice: "x" })
     ).toBeUndefined()
   })
 
