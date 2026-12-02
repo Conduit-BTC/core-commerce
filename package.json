@@ -77,6 +77,8 @@
     "template:check:sell": "bun scripts/templates/check_template.ts sell",
     "template:lock": "bun scripts/templates/check_template.ts --update-lock",
     "conduit:check": "bun scripts/conduit/check_apps.ts",
+    "config:doc": "bun scripts/config/generate_configuration_doc.ts",
+    "config:check": "bun scripts/config/generate_configuration_doc.ts --check",
     "conduit:build": "bun scripts/conduit/build_apps.ts"
   },
   "dependencies": {

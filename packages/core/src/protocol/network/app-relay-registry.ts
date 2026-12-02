@@ -261,6 +261,39 @@ export interface ConduitConfig {
      */
     verifyUrl: string | null
   }
+  /** Integrator tuning (`advanced` in `defineConduitConfig`); see config-defaults.ts. */
+  advanced: {
+    relays: {
+      /** Publish timeouts, in milliseconds: standard, critical, and a critical retry. */
+      publishTimeoutMs: {
+        standard: number
+        critical: number
+        criticalRetry: number
+      }
+      /** Public relay reads that name no timeouts of their own, in milliseconds. */
+      publicRead: { connectTimeoutMs: number; fetchTimeoutMs: number }
+    }
+    wallets: {
+      /** NWC relay connect attempts before a payment, in milliseconds each. */
+      nwcConnectTimeoutsMs: number[]
+    }
+    outbox: {
+      /** Order delivery retry delays, in milliseconds. */
+      orders: { retryDelayMs: number; foregroundRetryDelayMs: number }
+      /** Listing delivery retry delay and its backoff cap, in milliseconds. */
+      listings: { retryDelayMs: number; maxRetryDelayMs: number }
+    }
+    identity: {
+      /** How long a cached profile is used without a relay read, in milliseconds. */
+      profileCacheTtlMs: number
+      /** Profiles kept on this device when the cache is pruned. */
+      profileCacheLimit: number
+    }
+    pricing: {
+      /** How long one exchange-rate fetch may take, in milliseconds. */
+      rateFetchTimeoutMs: number
+    }
+  }
 }
 
 /**

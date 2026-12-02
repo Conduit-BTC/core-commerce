@@ -1,6 +1,7 @@
 // Zod schemas for the kind-0 profile and the profile edit form.
 import { z } from "zod"
 import { normalizePublicMediaUrl } from "../network"
+import { PROFILE_FIELD_MAX_LENGTHS } from "../limits"
 
 const publicMediaUrlSchema = z
   .string()
@@ -9,14 +10,8 @@ const publicMediaUrlSchema = z
     "URL must use a public http or https destination"
   )
 
-/** Longest value, in UTF-16 code units, the profile form accepts per field. */
-export const PROFILE_FIELD_MAX_LENGTHS = {
-  name: 50,
-  displayName: 100,
-  about: 500,
-  nip05: 100,
-  lud16: 100,
-} as const
+/** Longest value, in UTF-16 code units, the profile form accepts per field (a ceiling in ../limits). */
+export { PROFILE_FIELD_MAX_LENGTHS }
 
 /**
  * Profile form schema — allows empty strings so users can clear fields.

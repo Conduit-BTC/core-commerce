@@ -1,7 +1,8 @@
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js"
 import { normalizePublicHttpsUrl } from "../network/network-target-safety"
+import { MAX_PRIVATE_FILE_BYTES } from "../limits"
 /** NIP-17 kind-15 AES-GCM byte handling. Callers own upload and explicit download UI. */
-export const MAX_PRIVATE_FILE_BYTES = 8 * 1024 * 1024
+export { MAX_PRIVATE_FILE_BYTES }
 
 interface PrivateFileEnvelope {
   algorithm: "aes-gcm"

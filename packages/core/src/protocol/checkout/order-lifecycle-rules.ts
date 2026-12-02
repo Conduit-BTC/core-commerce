@@ -11,6 +11,10 @@ import type { SelectedProfileContext } from "../identity/profile-frontier"
 import type { ParsedOrderMessage } from "../orders/order-message"
 import { getEffectiveMerchantOrderStatus } from "../orders/order-status"
 import { extractOrderSummary } from "../orders/order-summary"
+import {
+  ORDER_PAYMENT_CLAIM_LEASE_MS,
+  ORDER_PROOF_DELIVERY_CLAIM_LEASE_MS,
+} from "../limits"
 
 export const GUEST_ORDER_LOCAL_RETENTION_MS = 24 * 60 * 60 * 1_000
 export const MAX_PRIOR_EXPIRED_MANUAL_INVOICES = 32
@@ -254,8 +258,7 @@ export type InterruptedOrderProofDeliveryReconciliation =
     }
   | { status: "missing"; lifecycle: null }
 
-export const ORDER_PAYMENT_CLAIM_LEASE_MS = 15_000
-export const ORDER_PROOF_DELIVERY_CLAIM_LEASE_MS = 30_000
+export { ORDER_PAYMENT_CLAIM_LEASE_MS, ORDER_PROOF_DELIVERY_CLAIM_LEASE_MS }
 export const LEGACY_ORDER_PAYMENT_RECOVERY_GRACE_MS = 5 * 60_000
 
 /**

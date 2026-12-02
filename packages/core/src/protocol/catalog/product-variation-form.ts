@@ -6,6 +6,11 @@ import type { ProductImage } from "./model"
 import { MAX_PRODUCT_TITLE_LENGTH, type ProductSchema } from "./product-schema"
 import { getProductStockInputError } from "./product-stock"
 import {
+  MAX_PRODUCT_VARIATION_AXES,
+  MAX_PRODUCT_VARIATION_COUNT,
+  MAX_PRODUCT_VARIATION_VALUE_LENGTH,
+} from "../limits"
+import {
   resolvePublishedProductFulfillmentIntentForTarget,
   type ProductPublicationFulfillmentIntent,
 } from "./product-publishing-rules"
@@ -37,10 +42,12 @@ const MEASUREMENT_FIELDS = [
 
 // Ceilings. Families are read and edited up to these; a seller app's
 // `listing.variations` may set lower limits for publishing.
-export const MAX_PRODUCT_VARIATION_AXES = 3
-export const MAX_PRODUCT_VARIATION_COUNT = 64
+export {
+  MAX_PRODUCT_VARIATION_AXES,
+  MAX_PRODUCT_VARIATION_COUNT,
+  MAX_PRODUCT_VARIATION_VALUE_LENGTH,
+}
 const MAX_PRODUCT_VARIATION_AXIS_VALUES = MAX_PRODUCT_VARIATION_COUNT
-export const MAX_PRODUCT_VARIATION_VALUE_LENGTH = 40
 
 /**
  * The seller app's variation limits (`config.listing.variations`), each at or

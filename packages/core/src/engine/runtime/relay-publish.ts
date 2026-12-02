@@ -55,9 +55,8 @@ import {
 } from "../../protocol/network/relay-authority"
 import { createDefaultAccountNetworkRoutingPolicy } from "../../protocol/network/account-network-routing-policy"
 
-const STANDARD_PUBLISH_TIMEOUT_MS = 5_000
-const CRITICAL_PUBLISH_TIMEOUT_MS = 10_000
-const CRITICAL_RETRY_PUBLISH_TIMEOUT_MS = 15_000
+/** `advanced.relays.publishTimeoutMs`, read when a publish starts. */
+const publishTimeouts = () => config.advanced.relays.publishTimeoutMs
 /** Grants for a URL learned from somebody else's event (inbox, relay list, hint). */
 const FOREIGN_RELAY_GRANTS: ReadonlySet<RelayGrant["kind"]> = new Set([
   "recipient_nip17",
@@ -1084,8 +1083,8 @@ export async function publishWithPlannerProgressive(
     await runRound(
       targets.relayUrls,
       input.relayAuthentication
-        ? CRITICAL_RETRY_PUBLISH_TIMEOUT_MS
-        : CRITICAL_PUBLISH_TIMEOUT_MS
+        ? publishTimeouts().criticalRetry
+        : publishTimeouts().critical
     )
 
     // Preserve the existing bounded critical retry only for a complete
@@ -1104,7 +1103,7 @@ export async function publishWithPlannerProgressive(
           statuses.get(relayUrl) !== "cancelled"
       )
       if (retryRelayUrls.length > 0) {
-        await runRound(retryRelayUrls, CRITICAL_RETRY_PUBLISH_TIMEOUT_MS)
+        await runRound(retryRelayUrls, publishTimeouts().criticalRetry)
       }
     }
 
@@ -1247,7 +1246,7 @@ export async function publishSignedEventToRelay(
     relayUrls: [relayUrl],
     relayTargets: input.relayTarget ? [input.relayTarget] : [],
     requiredRelayCount: 1,
-    timeoutMs: CRITICAL_PUBLISH_TIMEOUT_MS,
+    timeoutMs: publishTimeouts().critical,
   })
   return result.relayAttempts[0]?.status ?? "policy_blocked"
 }
@@ -1590,8 +1589,8 @@ export async function publishWithPlanner(
         requiredRelayCount: 1,
         timeoutMs:
           input.deliveryMode === "critical"
-            ? CRITICAL_RETRY_PUBLISH_TIMEOUT_MS
-            : STANDARD_PUBLISH_TIMEOUT_MS,
+            ? publishTimeouts().criticalRetry
+            : publishTimeouts().standard,
         accountPubkey: input.accountPubkey,
         authenticatedPubkey: input.authenticatedPubkey,
         ownerSelectedRelayUrls: ownerSelectedPublishRelayUrls,
@@ -1648,10 +1647,10 @@ export async function publishWithPlanner(
   }
 
   const publishTimeoutMs = input.relayAuthentication
-    ? CRITICAL_RETRY_PUBLISH_TIMEOUT_MS
+    ? publishTimeouts().criticalRetry
     : input.deliveryMode === "critical"
-      ? CRITICAL_PUBLISH_TIMEOUT_MS
-      : STANDARD_PUBLISH_TIMEOUT_MS
+      ? publishTimeouts().critical
+      : publishTimeouts().standard
   assertShouldContinue()
   const primary = await publishSignedEventPlan({
     intent: input.intent,
@@ -1714,7 +1713,7 @@ export async function publishWithPlanner(
           retryRelayUrls.includes(target.url)
         ),
         requiredRelayCount: 1,
-        timeoutMs: CRITICAL_RETRY_PUBLISH_TIMEOUT_MS,
+        timeoutMs: publishTimeouts().criticalRetry,
         accountPubkey: input.accountPubkey,
         authenticatedPubkey: input.authenticatedPubkey,
         ownerSelectedRelayUrls: ownerSelectedPublishRelayUrls,
@@ -1802,8 +1801,8 @@ export async function publishWithPlanner(
         requiredRelayCount: 1,
         timeoutMs:
           input.deliveryMode === "critical"
-            ? CRITICAL_RETRY_PUBLISH_TIMEOUT_MS
-            : STANDARD_PUBLISH_TIMEOUT_MS,
+            ? publishTimeouts().criticalRetry
+            : publishTimeouts().standard,
         accountPubkey: input.accountPubkey,
         authenticatedPubkey: input.authenticatedPubkey,
         ownerSelectedRelayUrls: ownerSelectedPublishRelayUrls,

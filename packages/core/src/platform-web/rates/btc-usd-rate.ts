@@ -71,6 +71,7 @@ function fetchCurrentPublicRate(): Promise<BtcUsdRateQuote> {
   return fetchCommonPricingRateQuote({
     includeFiatRates: true,
     sources: config.pricing.rateSources,
+    totalTimeoutMs: config.advanced.pricing.rateFetchTimeoutMs,
   })
 }
 
@@ -88,6 +89,7 @@ export async function fetchBtcUsdRate(): Promise<BtcUsdRateQuote> {
   return fetchTrustedPricingRateQuote({
     includeFiatRates: true,
     sources: config.pricing.rateSources,
+    timeoutMs: config.advanced.pricing.rateFetchTimeoutMs,
   })
 }
 

@@ -13,12 +13,14 @@ import {
   MERCHANT_SHIPPING_POLICY_D_TAG,
 } from "../shipping/shipping-policy-model"
 import { EVENT_KINDS } from "../kernel"
+import { ORDER_NOTE_MAX_LENGTH } from "../limits"
 
 /**
- * The longest order, status or shipping note, in characters. A ceiling: notes
- * from other apps are read up to it, so it is not a store setting.
+ * The longest order, status or shipping note, in characters. A ceiling (in
+ * ../limits): notes from other apps are read up to it, so it is not a store
+ * setting.
  */
-export const ORDER_NOTE_MAX_LENGTH = 2000
+export { ORDER_NOTE_MAX_LENGTH }
 
 /**
  * Shipping address schema

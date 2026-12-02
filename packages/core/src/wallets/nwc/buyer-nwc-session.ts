@@ -17,6 +17,7 @@ import type {
 } from "@getalby/sdk/nwc"
 import { formatWalletErrorReason } from "../../protocol/checkout/payment-rails"
 import type { ConduitAppId } from "../../protocol/kernel"
+import { config } from "../../config"
 import { getErrorMessage } from "../../protocol/kernel/client-error"
 import { withTimeout } from "../../protocol/kernel/timeout"
 import {
@@ -129,8 +130,10 @@ type NwcSessionListener = (snapshot: NwcSessionSnapshot) => void
 
 const NWC_WARM_RELAY_TIMEOUT_MS = 10_000
 const NWC_BALANCE_TIMEOUT_MS = 10_000
-const NWC_PAYMENT_RELAY_CONNECT_TIMEOUTS_MS = [10_000, 15_000, 20_000] as const
-/** A payment waits for a wallet refresh no longer than its last relay connect. */
+/**
+ * A payment waits for a wallet refresh no longer than its last relay connect
+ * (the last of the default `advanced.wallets.nwcConnectTimeoutsMs`).
+ */
 const NWC_PAYMENT_WARM_WAIT_MS = 20_000
 /** An unreachable wallet a screen shows is tried again after this long. */
 const NWC_REWARM_DELAY_MS = 15_000
@@ -689,7 +692,7 @@ export class BuyerNwcSession {
       }
     }
 
-    for (const timeoutMs of NWC_PAYMENT_RELAY_CONNECT_TIMEOUTS_MS) {
+    for (const timeoutMs of config.advanced.wallets.nwcConnectTimeoutsMs) {
       const client = this.getOrCreateClient(connection)
       try {
         await connectNwcRelays(client, connection, timeoutMs)
