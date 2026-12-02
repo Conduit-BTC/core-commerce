@@ -112,7 +112,15 @@ function parseGrams(value: string, label: string, optional = false): number {
 }
 
 export function buildShippingPolicyFromDraft(
-  draft: ShippingPolicyDraft
+  draft: ShippingPolicyDraft,
+  options: {
+    /**
+     * The store's blocked destinations (`shipping.blockedCountries`): a rate
+     * to one of them, domestic ones included when the origin is blocked, is
+     * refused, so the policy never publishes rates the store doesn't ship.
+     */
+    blockedCountries?: readonly string[]
+  } = {}
 ): ShippingPolicy {
   const money = (value: string, label: string) => {
     try {
@@ -187,6 +195,20 @@ export function buildShippingPolicyFromDraft(
     domestic: table(draft.domestic, true),
     international: table(draft.international, false),
   })
+  const blocked = new Set(options.blockedCountries ?? [])
+  const blockedRates = [
+    ...new Set(
+      [policy.domestic, policy.international]
+        .flatMap((rates) => rates?.rules ?? [])
+        .map((rule) => rule.country)
+        .filter((country) => blocked.has(country))
+    ),
+  ]
+  if (blockedRates.length > 0) {
+    throw new Error(
+      `Remove the rates for countries this store doesn't ship to: ${blockedRates.join(", ")}.`
+    )
+  }
   return policy
 }
 
