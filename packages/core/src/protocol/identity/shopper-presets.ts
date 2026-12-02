@@ -11,6 +11,7 @@ import {
 import { SHIPPING_COUNTRIES } from "../shipping"
 import { EVENT_KINDS } from "../kernel"
 import { normalizeHexPubkey } from "../kernel/pubkey"
+import { SHOPPER_PRESET_PASSWORD_MIN_CHARACTERS } from "../limits"
 
 export const SHOPPER_PRESETS_D_TAG = "conduit/shopper-presets"
 export const SHOPPER_PRESETS_FORMAT = "nostr-shopper-presets"
@@ -25,7 +26,6 @@ export const SHOPPER_PRESETS_KDF = {
 export const SHOPPER_PRESETS_NONCE_LENGTH = 24
 export const MAX_SHOPPER_PRESETS_PLAINTEXT_BYTES = 8_192
 const MAX_SHOPPER_PRESETS_ENVELOPE_BYTES = 16_384
-const SHOPPER_PRESET_PASSWORD_MIN_CHARACTERS = 16
 export const SHOPPER_PRESET_PASSWORD_MAX_BYTES = 1_024
 
 export const SHOPPER_PAYMENT_RAILS = [

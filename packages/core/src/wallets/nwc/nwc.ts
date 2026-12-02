@@ -33,6 +33,7 @@ import { normalizeURL } from "nostr-tools/utils"
 
 import { decodeLightningInvoiceAmount } from "../../protocol/checkout"
 import type { ConduitAppId } from "../../protocol/kernel"
+import { config } from "../../config"
 
 export interface NwcConnection {
   walletPubkey: string
@@ -126,8 +127,6 @@ export const __nwcTestInternals = {
   },
 }
 
-const NWC_PROBE_RELAY_CONNECT_TIMEOUTS_MS = [10_000] as const
-const NWC_PAYMENT_RELAY_CONNECT_TIMEOUTS_MS = [10_000, 15_000, 20_000] as const
 /**
  * What the seller sees when none of the wallet's relays answers. Never the
  * transport's own text, which differs by browser ("No Promise in Promise.any
@@ -479,10 +478,11 @@ async function createPreparedNwcClient(
   connection: NwcConnection,
   mode: "probe" | "payment"
 ): Promise<NwcClientLike> {
+  // `advanced.wallets.nwcConnectTimeoutsMs`: a payment tries each, a probe
+  // only the first.
+  const connectTimeouts = config.advanced.wallets.nwcConnectTimeoutsMs
   const timeouts =
-    mode === "payment"
-      ? NWC_PAYMENT_RELAY_CONNECT_TIMEOUTS_MS
-      : NWC_PROBE_RELAY_CONNECT_TIMEOUTS_MS
+    mode === "payment" ? connectTimeouts : connectTimeouts.slice(0, 1)
   for (const timeoutMs of timeouts) {
     const client = createNwcClient(connection)
 

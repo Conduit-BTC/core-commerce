@@ -2,9 +2,10 @@ import { z } from "zod"
 import { normalizeCurrencyIdentity } from "../pricing"
 import { isVerifiedNostrEvent, type VerifiedNostrEvent } from "../kernel"
 import { shippingMoneyToMinorUnits } from "../shipping/shipping-policy-model"
+import { MAX_PRODUCT_TITLE_LENGTH, PRODUCT_SUMMARY_MAX_LENGTH } from "../limits"
 
-/** Longest product title, in UTF-16 code units, for listings and variations. */
-export const MAX_PRODUCT_TITLE_LENGTH = 200
+// Longest product title and summary: ceilings in ../limits.
+export { MAX_PRODUCT_TITLE_LENGTH }
 
 /** Product extension of the commerce protocol; not an Open Markets physical-property tag. */
 export const productShippingAdjustmentsSchema = z
@@ -96,7 +97,7 @@ export const productSchema = z.object({
     .optional(),
   pubkey: z.string(),
   title: z.string().min(1).max(MAX_PRODUCT_TITLE_LENGTH),
-  summary: z.string().max(5000).optional(),
+  summary: z.string().max(PRODUCT_SUMMARY_MAX_LENGTH).optional(),
   price: z.number().min(0),
   currency: z.string().default("USD"),
   priceSats: z.number().int().min(0).optional(),

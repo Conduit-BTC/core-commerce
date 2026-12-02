@@ -95,6 +95,8 @@ published.
 start with its `AGENTS.md`: store settings, where the branding lives,
 recipes, and the rules a change must keep. `README.md` is the short
 version.
+Every setting, with its default and range, is listed in
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md) (generated: `bun run config:doc`).
 
 **3. Set the relay.** Each project names its default relay in plain sight:
 `network.defaultRelay` in `shop.config.ts` / `sell.config.ts` (or

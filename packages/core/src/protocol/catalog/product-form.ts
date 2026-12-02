@@ -16,6 +16,7 @@ import {
   type ProductZapMessagePolicy,
 } from "./product-schema"
 import { getProductStockInputError } from "./product-stock"
+import { MAX_PRODUCT_TAG_COUNT, MAX_PRODUCT_TAG_LENGTH } from "../limits"
 import type { ShippingConfig } from "../shipping/shipping-option"
 import { isShippingComplete } from "../checkout/merchant-readiness"
 import { DEFAULT_PRODUCT_PRICE_CURRENCY } from "../pricing"
@@ -40,8 +41,7 @@ import {
 export const MIN_PRODUCT_TAG_COUNT = 3
 export const RECOMMENDED_MIN_PRODUCT_TAG_COUNT = 5
 export const RECOMMENDED_MAX_PRODUCT_TAG_COUNT = 12
-export const MAX_PRODUCT_TAG_COUNT = 24
-export const MAX_PRODUCT_TAG_LENGTH = 40
+export { MAX_PRODUCT_TAG_COUNT, MAX_PRODUCT_TAG_LENGTH }
 
 /** A seller app's tag rules: `config.listing.tags`. */
 export interface ProductTagRules {

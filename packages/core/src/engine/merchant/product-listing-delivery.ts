@@ -53,8 +53,8 @@ import type {
   ProductListingPublisherResult,
 } from "../../protocol/catalog/product-listing-delivery-plan"
 
-const DEFAULT_RETRY_DELAY_MS = 30_000
-const MAX_RETRY_DELAY_MS = 30 * 60_000
+/** `advanced.outbox.listings`, read when a retry is scheduled. */
+const listingRetryTiming = () => config.advanced.outbox.listings
 const MAX_PAIR_DELIVERY_CONCURRENCY = 6
 
 /**
@@ -308,13 +308,13 @@ export function getNow(options?: { now?: () => number }): number {
 }
 
 export function getRetryDelayMs(options?: { retryDelayMs?: number }): number {
-  const configured = options?.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS
+  const configured = options?.retryDelayMs ?? listingRetryTiming().retryDelayMs
   return Number.isFinite(configured) && configured >= 0
     ? Math.floor(configured)
-    : DEFAULT_RETRY_DELAY_MS
+    : listingRetryTiming().retryDelayMs
 }
 
-/** The retry delay after `failures` misses in a row: doubling, at most 30 minutes. */
+/** The retry delay after `failures` misses in a row: doubling, at most `advanced.outbox.listings.maxRetryDelayMs` (30 minutes). */
 export function backoffRetryDelayMs(
   failures: number,
   retryDelayMs: number
@@ -322,7 +322,7 @@ export function backoffRetryDelayMs(
   const exponent = Math.min(Math.max(1, failures) - 1, 16)
   return Math.max(
     retryDelayMs,
-    Math.min(MAX_RETRY_DELAY_MS, retryDelayMs * 2 ** exponent)
+    Math.min(listingRetryTiming().maxRetryDelayMs, retryDelayMs * 2 ** exponent)
   )
 }
 

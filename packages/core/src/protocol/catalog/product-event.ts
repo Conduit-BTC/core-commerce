@@ -1,5 +1,9 @@
 // Pure kind-30402 product event rules: parsing, canonical tags and display cleanup.
 import type { SignedPublicNostrEvent } from "../kernel"
+import {
+  MAX_PRODUCT_IMAGE_CANDIDATES,
+  PRODUCT_SUMMARY_MAX_LENGTH,
+} from "../limits"
 import { isVerifiedNostrEvent, type VerifiedNostrEvent } from "../kernel"
 import {
   canonicalizeProductPrice,
@@ -26,9 +30,8 @@ import {
 } from "./product-event-evidence"
 
 export const PRODUCT_SHIPPING_ADJUSTMENTS_TAG = "conduit_shipping_adjustments"
-export const MAX_PRODUCT_IMAGE_CANDIDATES = 12
+export { MAX_PRODUCT_IMAGE_CANDIDATES }
 const PRODUCT_JSON_DISPLAY_PROJECTION_MAX_DEPTH = 3
-const PRODUCT_SUMMARY_MAX_LENGTH = 5000
 export const PRODUCT_ADDRESS_PATTERN = /^30402:([0-9a-f]{64}):([\s\S]+)$/i
 export const PRODUCT_PUBLIC_ZAPS_TAG = "checkout_public_zaps"
 export const PRODUCT_ZAP_MESSAGE_POLICY_TAG = "checkout_zap_message_policy"
