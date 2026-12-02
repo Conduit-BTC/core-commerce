@@ -36,6 +36,7 @@
 // once that version is published. Then the check runs.
 // Installing needs the npm registry for package metadata the local bun cache
 // does not hold; packages already in the cache are not downloaded again.
+import { createHash } from "node:crypto"
 import { execFileSync } from "node:child_process"
 import {
   copyFileSync,
@@ -182,7 +183,14 @@ function installWithCoreTarball(
   const manifest = JSON.parse(manifestText) as {
     dependencies: Record<string, string>
   }
-  const local = `core-${manifest.dependencies[CORE_PACKAGE]}.tgz`
+  // Bun caches a file: tarball by its path, and the version is the same on
+  // every run, so the check's install names the copy by its contents: it
+  // always installs the core just packed, never a cached earlier one. The
+  // lock refresh keeps the plain name the committed lockfile records.
+  const version = manifest.dependencies[CORE_PACKAGE]
+  const local = args.includes("--lockfile-only")
+    ? `core-${version}.tgz`
+    : `core-${version}-${createHash("sha256").update(readFileSync(tarball)).digest("hex").slice(0, 12)}.tgz`
   copyFileSync(tarball, join(project, local))
   manifest.dependencies[CORE_PACKAGE] = `file:./${local}`
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
