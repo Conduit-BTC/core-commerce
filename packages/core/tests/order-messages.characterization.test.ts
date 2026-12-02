@@ -268,31 +268,41 @@ describe("wire format: the buyer's order message", () => {
     expect(parsed.orderId).toBe("order-1")
   })
 
-  it("PINNED: the order id tag and the payload id are not compared; the tag wins", () => {
-    const parsed = parse(
-      rumor({
-        from: buyer,
-        to: merchant,
-        type: "order",
-        orderId: "another-order",
-        content: JSON.stringify(order),
-      })
-    )
-    expect(parsed.orderId).toBe("another-order")
-    expect(parsed.type === "order" && parsed.payload.id).toBe("order-1")
+  it("money-path 36: an order whose order id tag differs from its payload id is refused (was: the tag won)", () => {
+    expect(() =>
+      parse(
+        rumor({
+          from: buyer,
+          to: merchant,
+          type: "order",
+          orderId: "another-order",
+          content: JSON.stringify(order),
+        })
+      )
+    ).toThrow("Order message identity does not match its order.")
   })
 
-  it("PINNED: the payload's buyerPubkey and merchantPubkey are not compared with the rumor's author and recipient", () => {
-    const parsed = parse(
+  it("money-path 36: an order whose payload names another buyer or merchant than its author and recipient is refused (was: not compared)", () => {
+    for (const [from, to] of [
+      [stranger, merchant],
+      [buyer, stranger],
+      [merchant, buyer],
+    ] as const)
+      expect(() =>
+        parse(
+          rumor({ from, to, type: "order", content: JSON.stringify(order) })
+        )
+      ).toThrow("Order message identity does not match its order.")
+    // Hex keys compare without regard to case, as the order publisher does.
+    const upper = parse(
       rumor({
-        from: stranger,
-        to: merchant,
+        from: buyer,
+        to: merchant.toUpperCase(),
         type: "order",
-        content: JSON.stringify(order),
+        content: JSON.stringify({ ...order, buyerPubkey: buyer.toUpperCase() }),
       })
     )
-    expect(parsed.senderPubkey).toBe(stranger)
-    expect(parsed.type === "order" && parsed.payload.buyerPubkey).toBe(buyer)
+    expect(upper.type).toBe("order")
   })
 
   it("an order that fails the schema throws rather than parsing loosely", () => {
@@ -1038,10 +1048,43 @@ describe("order status: the effective merchant status", () => {
     )
   })
 
-  it("PINNED: statuses are not a state machine; a later 'accepted' replaces an earlier 'paid'", () => {
+  it("money-path 36: a later 'accepted', 'invoiced' or 'pending' does not take a paid order back (was: 'accepted' replaced 'paid'); later steps still move it on", () => {
     const paid = status("paid", { createdAt: 1_700_000_100 })
     const accepted = status("accepted", { createdAt: 1_700_000_200 })
-    expect(effective([orderMessage(), paid, accepted]).status).toBe("accepted")
+    const pending = status("pending", { createdAt: 1_700_000_300 })
+    const processing = status("processing", { createdAt: 1_700_000_400 })
+    expect(effective([orderMessage(), paid, accepted])).toEqual({
+      status: "paid",
+      knownStatus: "paid",
+    })
+    expect(effective([orderMessage(), paid, pending]).status).toBe("paid")
+    const invoiced = status("invoiced", { createdAt: 1_700_000_350 })
+    expect(effective([orderMessage(), paid, invoiced]).status).toBe("paid")
+    // The same second: the event id decides the order, and paid still holds.
+    const samePaid = status("paid", { createdAt: 1_700_000_500, id: hex("1") })
+    const sameAccepted = status("accepted", {
+      createdAt: 1_700_000_500,
+      id: hex("2"),
+    })
+    expect(effective([orderMessage(), samePaid, sameAccepted]).status).toBe(
+      "paid"
+    )
+    expect(effective([orderMessage(), paid, accepted, processing]).status).toBe(
+      "processing"
+    )
+    // Before paid, accepted still follows pending as before.
+    expect(effective([orderMessage(), accepted, pending]).status).toBe(
+      "pending"
+    )
+    // A cancellation of a paid order still reopens to paid.
+    const cancelled = status("cancelled", { createdAt: 1_700_000_600 })
+    const reopened = status("paid", {
+      createdAt: 1_700_000_700,
+      reopens: cancelled.id,
+    })
+    expect(
+      effective([orderMessage(), paid, accepted, cancelled, reopened]).status
+    ).toBe("paid")
   })
 
   it("ignores status updates that are not from the merchant to the buyer", () => {
@@ -1298,7 +1341,7 @@ describe("order status: what the summary says about payment", () => {
     ).toEqual(none)
   })
 
-  it("PINNED: without explicit participants, the roles come from the first order message in the array", () => {
+  it("money-path 36: without explicit participants, roles come from the order messages only when they all agree (was: from the first order message in the array)", () => {
     const attackerOrder = parse(
       rumor({
         from: stranger,
@@ -1313,16 +1356,45 @@ describe("order status: what the summary says about payment", () => {
       stranger,
       merchant
     )
-    expect(
-      extractOrderSummary([attackerOrder, orderMessage(), attackerProof])
-        .paymentProofReceived
-    ).toBe(true)
+    const noRoles = extractOrderSummary([
+      attackerOrder,
+      orderMessage(),
+      attackerProof,
+    ])
+    expect(noRoles.paymentProofReceived).toBe(false)
+    expect(noRoles.items).toEqual([])
     expect(
       extractOrderSummary(
         [attackerOrder, orderMessage(), attackerProof],
         participants
       ).paymentProofReceived
     ).toBe(false)
+    // One order, or several that agree: its author is the buyer as before.
+    expect(
+      extractOrderSummary([orderMessage(), walletProof()]).paymentProofReceived
+    ).toBe(true)
+  })
+
+  it("money-path 36: with participants, the items come from the buyer's own order, not an earlier order message from anyone else", () => {
+    const attackerOrder = parse(
+      rumor({
+        from: stranger,
+        to: merchant,
+        type: "order",
+        content: JSON.stringify({
+          ...order,
+          buyerPubkey: stranger,
+          items: [{ ...order.items[0]!, quantity: 9, title: "Forged" }],
+          subtotal: 450,
+        }),
+        createdAt: 1_600_000_000,
+      })
+    )
+    const s = extractOrderSummary([attackerOrder, orderMessage()], participants)
+    expect(s.items.map((item) => [item.title, item.quantity])).toEqual([
+      ["Widget", 2],
+    ])
+    expect(s.subtotal).toBe(100)
   })
 
   it("the latest invoice wins and its amount is decoded from the invoice, falling back to the message amount", () => {

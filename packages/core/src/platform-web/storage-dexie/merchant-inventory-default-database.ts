@@ -10,12 +10,6 @@ export function withDefaultDatabase<I extends { db: ConduitDB }, R>(
   return operation({ db, ...input })
 }
 
-export function getMerchantInventoryAcceptedOrderRowByOrderId(input: {
-  orderId: string
-}) {
-  return db.merchantInventoryAcceptedOrders.get(input.orderId)
-}
-
 export function getMerchantInventoryAcceptedOrderRowForOrder(order: {
   id: string
 }) {

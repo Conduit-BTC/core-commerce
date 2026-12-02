@@ -78,7 +78,9 @@ export function useWalletAddress({
   }, [existing, owner, generation])
   const save = async (address: string) => {
     if (!owner || !current() || publisher.isPending) return false
-    address = address.trim().toLowerCase()
+    // Published as typed: a provider may read the name case-sensitively.
+    // Every check that compares addresses ignores case.
+    address = address.trim()
     setSaved(false)
     if (address && !isValidLud16Address(address)) {
       setError("Enter a Lightning address, such as name@example.com.")

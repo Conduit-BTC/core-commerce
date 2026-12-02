@@ -160,10 +160,11 @@ describe("buyer side: when the Orders page shows an order as paid", () => {
     }
   })
 
-  it("PINNED: with no local record, the buyer's own proof message in relay history is enough to show paid", () => {
+  it("money-path 36 (owner D2): with no local record, the buyer's own proof message in relay history is a proof sent, not paid (was PINNED: enough to show paid)", () => {
     const vm = view(null, [orderMessage(), walletProof()])
-    expect(vm.paymentStatus).toBe("paid")
-    expect(isBuyerOrderPaid(vm)).toBe(true)
+    expect(vm.paymentStatus).toBe("not_started")
+    expect(vm.proofDeliveryStatus).toBe("sent")
+    expect(isBuyerOrderPaid(vm)).toBe(false)
     // With a local record, the record wins over the message.
     expect(paid(lifecycle(), [orderMessage(), walletProof()])).toBe(false)
   })
@@ -252,10 +253,10 @@ describe("merchant side: when the dashboard treats an order as paid", () => {
     expect(queue(messages)).toBe("paid_fulfill")
   })
 
-  it("PINNED: 'paid' is remembered from any earlier status; a later 'accepted' leaves the order in paid_fulfill", () => {
+  it("'paid' is remembered from any earlier status; a later 'accepted' leaves the order in paid_fulfill, and its status paid (money-path 36; was 'accepted')", () => {
     const messages = [orderMessage(), status("paid"), status("accepted")]
     const s = state(messages)
-    expect(s.status).toBe("accepted")
+    expect(s.status).toBe("paid")
     expect(s.paid).toBe(true)
     expect(queue(messages)).toBe("paid_fulfill")
   })

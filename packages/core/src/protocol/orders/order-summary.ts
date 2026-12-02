@@ -144,6 +144,30 @@ function invoiceAmountSats(
   return null
 }
 
+/**
+ * Without participants, the roles the order messages name: their author is
+ * the buyer and their recipient the merchant, only when they all agree.
+ */
+function orderMessageRoles(
+  messages: readonly ParsedOrderMessage[]
+): OrderSummaryParticipants | undefined {
+  const orders = messages.filter((message) => message.type === "order")
+  const first = orders[0]
+  if (
+    !first ||
+    orders.some(
+      (order) =>
+        order.senderPubkey !== first.senderPubkey ||
+        order.recipientPubkey !== first.recipientPubkey
+    )
+  )
+    return undefined
+  return {
+    buyerPubkey: first.senderPubkey,
+    merchantPubkey: first.recipientPubkey,
+  }
+}
+
 export function isExternalPaymentReportMessage(
   message: ParsedOrderMessage
 ): boolean {
@@ -153,7 +177,7 @@ export function isExternalPaymentReportMessage(
 /**
  * Extract a structured order summary from a list of parsed order messages.
  *
- * Finds the first `order` message for items/shipping, the latest
+ * Finds the buyer's first `order` message for items/shipping, the latest
  * `payment_request` for invoice info, the latest payment proof with evidence
  * for buyer-paid confirmation, and the latest `shipping_update` for tracking.
  */
@@ -161,11 +185,9 @@ export function extractOrderSummary(
   messages: ParsedOrderMessage[],
   participants?: OrderSummaryParticipants
 ): OrderSummary {
-  const firstOrder = messages.find((m) => m.type === "order")
-  const buyerPubkey =
-    participants?.buyerPubkey ?? firstOrder?.senderPubkey ?? ""
-  const merchantPubkey =
-    participants?.merchantPubkey ?? firstOrder?.recipientPubkey ?? ""
+  const roles = participants ?? orderMessageRoles(messages)
+  const buyerPubkey = roles?.buyerPubkey ?? ""
+  const merchantPubkey = roles?.merchantPubkey ?? ""
   const isBuyerToMerchant = (message: ParsedOrderMessage) =>
     !!buyerPubkey &&
     !!merchantPubkey &&
@@ -176,6 +198,9 @@ export function extractOrderSummary(
     !!merchantPubkey &&
     message.senderPubkey === merchantPubkey &&
     message.recipientPubkey === buyerPubkey
+  const firstOrder = messages.find(
+    (message) => message.type === "order" && isBuyerToMerchant(message)
+  )
   const latestInvoice = [...messages]
     .reverse()
     .find(

@@ -500,6 +500,16 @@ export function deriveOrderHeaderStatus(vm: OrderViewModel): OrderHeaderStatus {
       showSpinner: true,
     }
   }
+  // The buyer's own proof read back with no record here: sent, not paid (D2).
+  if (vm.proofDeliveryStatus === "sent") {
+    return {
+      tone: "info",
+      primaryLabel: "Payment proof sent",
+      detailLabel: "Waiting for merchant",
+      actionNeeded: false,
+      showSpinner: true,
+    }
+  }
   if (vm.merchantStatus === "accepted") {
     return {
       tone: "info",
