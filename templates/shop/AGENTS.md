@@ -91,17 +91,35 @@ price lookups (BTC/USD rate) still go to public price services.
    `bun -e 'import { generateSecretKey, nip19 } from "nostr-tools"; console.log(nip19.nsecEncode(generateSecretKey()))'`
    and paste it in Sign In.
 
-Pay-now orders on a local relay: "Hold to zap out" pays a public zap, whose
-receipt (kind 9735) the seller's Lightning address provider publishes to the
-relays named in the zap request, and a provider cannot reach a local relay.
-When the buyer pays with a wallet connected in the shop, the shop sends the
-seller a payment proof at once, and the seller confirms the order by hand
-(Confirm payment) after checking that their wallet received the amount. After
-a payment from an outside wallet no proof goes out on its own (the shop waits
-for the receipt); the buyer presses "Report payment to merchant" on the order,
-and the seller can then confirm it. Invoices the seller sends after an order are
-confirmed automatically when the seller's wallet connection sees them paid.
-On public relays the receipt arrives normally.
+Payments in mock mode cannot finish. Pay now asks the seller's Lightning
+address (a real one, over the internet) for an invoice, and mock mode refuses
+the mainnet invoice it returns after the order has been sent; an invoice the
+seller sends after an order is a fake one the shop can neither pay nor
+report. A mock order becomes paid only when the seller confirms it by hand.
+
+Real payments with every order still on the local relay: start the shop as
+in step 2 with `VITE_LIGHTNING_NETWORK=mainnet bun run dev:mock` (and the
+seller app the same way). Mock mode keeps the relay isolation; the variable
+turns real Lightning on, and the MOCK badge goes away, so nothing on screen
+says the money is real. Use small amounts and wallets made for testing.
+
+How a payment is confirmed, on a local relay or not:
+
+- Pay now ("Hold to zap out") asks the seller's Lightning address for a
+  private invoice. It is a public zap only when the buyer chooses "Public
+  zap as shopper".
+- Paid with a wallet connected in the shop: the shop checks the wallet's
+  payment secret against the invoice and sends the seller a payment proof
+  at once. The seller confirms by hand (Confirm payment).
+- Paid from an outside wallet (QR or copied invoice): the buyer presses
+  "Report payment to merchant" on the order, then the seller confirms.
+- A public zap's receipt (kind 9735) is published by the seller's Lightning
+  address provider to the relays named in the zap request. A provider cannot
+  reach a local relay, so there the shop relies on the proof or the report
+  above; on public relays the receipt arrives normally.
+- An invoice the seller sends after an order is confirmed automatically only
+  when the seller created it with their receiving wallet in the seller app
+  and that app is open; otherwise the seller confirms by hand.
 
 Delete `.local-relay/` to start from an empty relay.
 

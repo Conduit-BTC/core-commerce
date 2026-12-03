@@ -49,7 +49,8 @@ order notices link to this app's order page and are recognised here.
 - Stock reserved by accepting an order, and released by cancelling it, is
   recorded in this browser; use one device for order handling.
 - Automatic payment checks run only while the app is open, with the
-  receiving wallet connected.
+  receiving wallet connected, and only for invoices created with that
+  wallet on Orders; pay-now orders and other invoices are confirmed by hand.
 - The relays are `network` in `sell.config.ts`: by default one relay,
   `network.defaultRelay`, does every job. New private inboxes are on it
   (`VITE_SECOND_INBOX_RELAY_URL` adds a second).
