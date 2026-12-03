@@ -52,5 +52,6 @@ and rules.
   "Fill the curated seller list" in `AGENTS.md`).
 - Tips are off. To turn them on, give the recipient's Lightning address and
   Nostr public key in the `tips` settings (see `AGENTS.md`).
-- No lockfile is shipped; `bun install` resolves the newest versions the
-  ranges in `package.json` allow.
+- `bun.lock` is shipped, so `bun install` installs the versions this
+  template was tested with; `bun update` moves to newer versions within the
+  ranges in `package.json`.
