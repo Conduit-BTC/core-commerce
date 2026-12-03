@@ -130,6 +130,44 @@ function noContributors(): Plugin {
   }
 }
 
+// Vite restarts itself when a config file changes (shop.config.ts, this file):
+// it closes the old server, then starts the new one. Under Bun (`bun --bun
+// run dev`), once a browser tab has connected, the old server stops listening
+// but never reports that it has closed, so the restart hangs and the shop
+// stops answering until dev is restarted. Under Bun, this reports the close
+// as soon as the server has stopped listening.
+function finishRestartUnderBun(): Plugin {
+  return {
+    name: "shop-finish-restart-under-bun",
+    configureServer(server) {
+      const http = server.httpServer
+      if (!process.versions.bun || !http || !("closeAllConnections" in http))
+        return
+      const close = http.close.bind(http)
+      http.close = (callback) => {
+        close()
+        http.closeAllConnections()
+        const closed = setInterval(() => {
+          if (http.listening) return
+          clearInterval(closed)
+          callback?.()
+        }, 50)
+        return http
+      }
+    },
+  }
+}
+
+// Under Bun, Vite's file watcher loses a file once something saves it by
+// replacing it (writing a new file and renaming it over the old one), as
+// many editors, coding assistants and `git switch` or `git stash` do: later
+// saves of that file no longer reach the page. Checking the files every
+// 100 ms instead does not have that problem. Under Node.js, Vite watches as
+// usual.
+const watchUnderBun = process.versions.bun
+  ? { usePolling: true, interval: 100 }
+  : undefined
+
 export default defineConfig(({ mode }) => {
   requireDefaultRelay(mode)
   requireLocalRelayInMockMode(mode)
@@ -140,9 +178,10 @@ export default defineConfig(({ mode }) => {
       TanStackRouterVite({ autoCodeSplitting: true }),
       react(),
       noContributors(),
+      finishRestartUnderBun(),
     ],
     resolve: { dedupe: ["react", "react-dom"] },
     // This machine only; `bun run dev --host` opens it to the network.
-    server: { port: 3000 },
+    server: { port: 3000, watch: watchUnderBun },
   }
 })
