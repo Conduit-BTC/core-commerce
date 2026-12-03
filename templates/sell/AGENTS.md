@@ -101,20 +101,32 @@ network), so in mock mode it must be a regtest invoice (`lnbcrt…`); a
 mainnet, testnet or signet invoice is refused. Paste only an invoice you are
 ready to have paid.
 
-Pay-now orders on a local relay: a shop's "Hold to zap out" is a public zap,
-whose receipt (kind 9735) your Lightning address provider publishes to the
-relays named in the zap request, and a provider cannot reach a local relay.
-This app never reads receipts; the shop does. When the buyer paid with a
-wallet connected in the shop, the shop sends you a payment proof at once:
-check that your wallet received the amount, then press Confirm payment. When
-they paid from an outside wallet, no proof arrives on its own (the shop waits
-for the receipt); the buyer presses "Report payment to merchant" in the shop,
-and Confirm payment appears for you once that report arrives. An order you
-have accepted also offers Confirm payment received, before any invoice, for a
-payment you checked in your wallet yourself. The automatic check (your wallet
-connection looking up the invoice) confirms your own invoices, but a pay-now
-order only when it is priced in sats and the invoice equals its subtotal. On
-public relays the receipt arrives normally.
+Real payments with every order still on the local relay: start the app as
+in step 2 with `VITE_LIGHTNING_NETWORK=mainnet bun run dev:mock` (and the
+shop the same way). Mock mode keeps the relay isolation; the variable turns
+real Lightning on, and the `mock` badge goes away, so nothing on screen says
+the money is real. Use small amounts and wallets made for testing.
+
+How a paid order is confirmed, on a local relay or not:
+
+- **Automatically** only for an invoice you created on Orders with "My
+  receiving wallet", in this browser: while the app is open, it looks the
+  invoice up in that wallet and confirms the payment when it is settled.
+- **By hand** for everything else: an invoice from your Lightning address, a
+  browser wallet, the older wallet connection or a pasted invoice, and every
+  pay-now order (the buyer paid your Lightning address at checkout). When
+  the buyer paid with a wallet connected in the shop, the shop sends you a
+  payment proof at once: check that your wallet received the amount, then
+  press Confirm payment. When they paid from an outside wallet, the buyer
+  presses "Report payment to merchant" in the shop, and Confirm payment
+  appears for you once that report arrives. An order you have accepted also
+  offers Confirm payment received, before any invoice, for a payment you
+  checked in your wallet yourself.
+- A shop's pay-now is a private invoice from your Lightning address unless
+  the buyer chooses a public zap. A public zap's receipt (kind 9735) is
+  published by your Lightning address provider to the relays named in the
+  zap request, which cannot be a local relay. This app never reads
+  receipts; the shop does.
 
 Delete `.local-relay/` to start from an empty relay.
 
@@ -326,8 +338,10 @@ stock)`. The buttons an order offers come from core
   `@conduit-markets/core/react/useWallets`, `useWalletAddress` from
   `@conduit-markets/core/react/useWalletAddress`, and the kit's `Wallets`. With a
   receiving wallet connected over Nostr Wallet Connect, the app checks each
-  open invoice against that wallet and publishes the payment confirmation
-  when the wallet shows it paid. It runs only while the app is open.
+  open invoice created with that wallet (on Orders, "My receiving wallet",
+  in this browser) and publishes the payment confirmation when the wallet
+  shows it paid. It runs only while the app is open; every other payment,
+  pay-now orders included, is confirmed by hand.
 - **Network** (`src/routes/network.tsx`): `useAccountNetworkSettings`,
   `useCommerceInbox`.
 - **Profile** (`src/routes/profile.tsx`): `useProfile`, `useUpdateProfile`,

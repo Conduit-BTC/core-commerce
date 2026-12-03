@@ -565,16 +565,6 @@ function OrderSummary({
   )
 }
 
-// ─── Fast checkout eligibility ────────────────────────────────────────────────
-
-/**
- * Returns true when all preconditions for the fast zap path are met:
- *   - buyer has a Lightning payment path
- *   - merchant profile has a lud16 address
- *   - the LNURL endpoint declares allowsNostr (zap support)
- *
- * The `lnurlAllowsNostr` flag must be resolved ahead of time (async probe).
- */
 // ─── Checkout page ────────────────────────────────────────────────────────────
 
 function CheckoutPage() {
