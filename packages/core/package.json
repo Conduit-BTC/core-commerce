@@ -116,7 +116,7 @@
     "clsx": "^2.1.1",
     "country-list": "^2.4.1",
     "dexie": "^4.4.7",
-    "libphonenumber-js": "^1.13.17",
+    "libphonenumber-js": "^1.13.18",
     "nostr-tools": "2.26.1",
     "tailwind-merge": "^3.7.1",
     "tldts": "7.6.2",
