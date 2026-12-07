@@ -76,3 +76,13 @@ bun ~/core-commerce-tools/tools/tx.ts dump ~/core-commerce-tools/tx-current.json
 - `step6-notes.md` and `template-brief.md` are raw working notes; the
   repository's `docs/architecture/` is the record.
 
+
+## Briefs and notes (added 2026-12-07)
+
+- `briefs/`: the brief each sub-task was given (configuration stages, known
+  issues batches, money path, docs, the inversion, commerce-demo), kept as
+  the record of what was asked.
+- `notes/`: working notes kept from the session: owner rulings of
+  2026-11-24, the configuration design and audit, pending decisions and
+  known-issues lists, documentation follow-ups, the 24–25 Nov work log and
+  the commerce-demo 0.1.0 release notes.

@@ -1,0 +1,23 @@
+- The payment-proof evidence check accepts any verification state other than `verification_failed` and `disputed`; the schema allows any non-empty string, so an unknown state counts as evidence. (The check being presence-only is already in the money-path findings.)
+- The last return of `parseOrderMessageRumorEvent` is unreachable; `messageBase` sets the recipient to an empty string when there is no `p` tag.
+- `isMerchantOrderPaid` returns true for any shipping update or a shipped, complete or delivered status, with no payment confirmation observed.
+- In the order summary, `accepted` and `paymentConfirmed` stay true after a later cancellation; `invoiceAmount` falls back across sats, msats and a raw amount, mixing units; currency defaults to USD when there is no order message.
+- `getOrderStatusDisplay` returns the shared display table entry by reference.
+- `decodeCommerceMessageRumor` guards `rumor.tags ?? []` one line after already reading `rumor.tags`.
+- Eight functions in `engine/wallet/lightning-network.ts` share names with the pure ones in `protocol/checkout/lightning-invoice.ts` but have different signatures; the package root exports the config-bound ones.
+- `waitForZapReceipt` can run about 3.5 seconds past its timeout, and a timeout of 0 still does one read.
+- Two different NIP-09 deletion rules: the anonymous checkout bounds both `e` and `a` tags by timestamp and compares the address exactly; order acceptance bounds only `a` tags and lowercases author and event id.
+- The anonymous checkout hard-codes `https://shop.conduit.market/` and the `conduit-market` client tag; a quote with source `env` is rejected as "stale"; a missing rate with fiat shipping surfaces as "requires merchant-coordinated shipping".
+- `getMerchantOrderDeliveryRecipients` has no production caller.
+- `getPaidInvoiceConfirmationRumor` turns every validation failure into "Saved paid confirmation binding changed".
+- `merchantAcceptanceBinding`, a pure hash helper, sits in a storage file (`merchant-acceptance-privacy.ts`) and keeps `matchesMerchantOrderAcceptance` and the acceptance bindings out of `protocol/`.
+- About 600 lines of pure scoring, parsing and merge helpers stay inside `engine/merchant/shopper-trust.ts` (and smaller clusters in other engine files) because they are private to one workflow; moving them to `protocol/` means exporting them.
+- `applyShopperRelayTransportAuthority` and `applyShopperTrustRelayAuthority` have identical bodies; three owner-relay-authority readers are near-duplicates; three hex-pubkey normalisers behave differently (null, throw, case-insensitive).
+- `preserveStrongestOwnFollowList` stamps `cachedAt` with `Date.now()` although a `now` parameter is in scope.
+- `storeCachedDirectMessages` looks up the ambient signer at write time and returns silently when signed out, the hazard the order-message path avoids.
+- `ConversationListQuery.textQuery` exists and the capability says text search is supported, but no conversation read applies it; `getDirectMessageConversationList` ignores `limit` and `counterpartyPubkey`; `DirectMessageThreadQuery.limit` is never applied.
+- Three test-override fields in commerce are never read (`deleteCachedDirectMessages`, `persistProtectedInboxMessages`, `persistLegacyDirectMessages`).
+- `uniqueStrings` exists as six identical private copies and `getTagValue` as two across the engine files.
+- `tests/core-boundaries.test.ts` uses `legacy/commerce.ts` as its example of an unchecked path; the file no longer exists.
+- Sign-in session storage: `writeAuthSession` and `bumpAuthRevision` do not read back and report success when a write is silently dropped; `revokeAuthSessionAuthority` reports `freshRevisionPersisted: false` and `authorityRevoked: true` with no marker written when the record is absent or replaced; `writePendingLocalKeyRemoval` stores a literal `null` and returns true for a session that does not re-parse; `clearPendingLocalKeyRemoval` returns true while `removalPending` stays on the auth record; revocation markers are never removed; `cleanupInvalidatedAuthSession` erases an unparsable stored record as if it were the expected session; `authSessionsEqual` is key-order sensitive.
+- `bumpAuthRevision` and `markAuthSessionRevoked` have no caller outside their own file.

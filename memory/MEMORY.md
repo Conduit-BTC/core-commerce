@@ -7,3 +7,4 @@
 - [VM workspace](vm-workspace.md) — work runs on throwaway VMs; code on `main` + PR branches, tools and notes on `restructure-tools`; setup steps for a new machine
 - [Restructure working tools](restructure-working-tools.md) — scratch tools in ~/core-commerce-tools (checks, transaction fingerprint, Dexie audit, browser loader) and how sub-tasks were briefed and reviewed
 - [Repo direction and to-do order](repo-direction-and-todo-order.md) — seller template required first; invert template source only after owner confirms
+- [Stacked PR merge handoff](stacked-pr-merge-handoff.md) — retarget every stacked PR to main before the owner merges; re-runs reuse the old merge SHA
