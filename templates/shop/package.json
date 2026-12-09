@@ -30,8 +30,8 @@
     "@tanstack/react-query-devtools": "^5.108.4",
     "@tanstack/router-core": "^1.171.16",
     "@tanstack/router-devtools": "^1.167.4",
-    "@tanstack/router-generator": "^1.168.0",
-    "@tanstack/router-plugin": "^1.169.0",
+    "@tanstack/router-generator": "^1.169.0",
+    "@tanstack/router-plugin": "^1.170.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -39,6 +39,6 @@
     "postcss": "^8.5.34",
     "tailwindcss": "^4.3.4",
     "@typescript/native": "npm:typescript@^7.0.2",
-    "vite": "^8.4.0"
+    "vite": "^8.4.1"
   }
 }
