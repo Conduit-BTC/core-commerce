@@ -32,7 +32,7 @@
     },
     "packages/core": {
       "name": "@conduit-markets/core",
-      "version": "0.0.1",
+      "version": "0.1.0",
       "dependencies": {
         "@getalby/sdk": "^9.0.0",
         "@noble/ciphers": "^2.4.0",
@@ -43,7 +43,7 @@
         "dexie": "^4.4.7",
         "libphonenumber-js": "^1.13.17",
         "nostr-tools": "2.26.1",
-        "tailwind-merge": "^3.7.1",
+        "tailwind-merge": "^3.7.3",
         "tldts": "7.6.2",
         "zod": "^4.6.7",
       },
@@ -75,9 +75,9 @@
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "cmdk": "^1.1.1",
-        "lucide-react": "^1.83.0",
+        "lucide-react": "^1.87.0",
         "qrcode.react": "^4.2.0",
-        "tailwind-merge": "^3.7.1",
+        "tailwind-merge": "^3.7.3",
       },
       "devDependencies": {
         "@types/react": "^19.3.3",
@@ -98,7 +98,7 @@
         "@conduit-markets/ui": "workspace:*",
         "@tanstack/react-query": "^5.108.4",
         "@tanstack/react-router": "^1.170.46",
-        "lucide-react": "^1.83.0",
+        "lucide-react": "^1.87.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
@@ -126,7 +126,7 @@
         "@conduit-markets/ui": "workspace:*",
         "@tanstack/react-query": "^5.108.4",
         "@tanstack/react-router": "^1.170.46",
-        "lucide-react": "^1.83.0",
+        "lucide-react": "^1.87.0",
         "nostr-tools": "2.26.1",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -1017,7 +1017,7 @@
 
     "lru-cache": ["lru-cache@5.1.1", "", { "dependencies": { "yallist": "^3.0.2" } }, "sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w=="],
 
-    "lucide-react": ["lucide-react@1.83.0", "", { "peerDependencies": { "@types/react": "*", "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react"] }, "sha512-bYosQeQphbbNtdWT4DvY1/wlen2CcsZEQI/pMykcQ8twiu+T7m7cY7s8hOTJiMEAs3nUxCkeCxTe4ohczS5jhA=="],
+    "lucide-react": ["lucide-react@1.87.0", "", { "peerDependencies": { "@types/react": "*", "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react"] }, "sha512-SknCZh7z3kMrElgPqccejETuS8GQwm69UoISu9XyeyXZIXdVUmrBukvbfAsy81JwrrojoiyZmnYRo/uzABIpFw=="],
 
     "magic-string": ["magic-string@0.30.21", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.5" } }, "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ=="],
 
@@ -1303,7 +1303,7 @@
 
     "supports-preserve-symlinks-flag": ["supports-preserve-symlinks-flag@1.0.0", "", {}, "sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w=="],
 
-    "tailwind-merge": ["tailwind-merge@3.7.1", "", {}, "sha512-v7y4BV4FUlO8exj/4M5UXKeoowDiuugVUg3tkMNIyOUCOHy5xp8+5aWQeXCtZ2491sUV1YPsVeM9EveZ6/xuZQ=="],
+    "tailwind-merge": ["tailwind-merge@3.7.3", "", {}, "sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ=="],
 
     "tailwindcss": ["tailwindcss@4.3.5", "", {}, "sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ=="],
 
