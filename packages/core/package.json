@@ -119,7 +119,7 @@
     "libphonenumber-js": "^1.13.17",
     "nostr-tools": "2.26.1",
     "tailwind-merge": "^3.7.1",
-    "tldts": "7.6.2",
+    "tldts": "7.6.4",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
