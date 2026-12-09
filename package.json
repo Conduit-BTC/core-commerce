@@ -88,7 +88,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@getalby/sdk": "^9.0.0",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@types/bun": "1.4.5",
     "@types/node": "26.6.11",
     "@typescript/native": "npm:typescript@^7.0.2",
