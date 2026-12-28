@@ -129,7 +129,7 @@
   "devDependencies": {
     "@tanstack/react-query": "^5.108.7",
     "@types/country-list": "^2.1.4",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@typescript/native": "npm:typescript@^7.0.2"
   }
 }
